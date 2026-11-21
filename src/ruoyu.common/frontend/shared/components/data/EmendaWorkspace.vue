@@ -61,7 +61,7 @@
           <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
           <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" @load="loadSource" />
         </template>
-        <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
+        <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
           <div class="question-head">
             <div class="question-title">
               <div class="question-labels">
@@ -119,18 +119,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
 import { useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, addPractice } = useEmendaWorkspace(props)
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, addPractice } = useEmendaWorkspace(props, focusReviewedQuestion)
 const subjectFilter = ref(0)
 const subjectIds = computed(() => [...new Set(questions.value.map(view => view.question.subject))])
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
 watch([() => selected.value?.id, version], () => { subjectFilter.value = 0 })
 const container = ref<HTMLDialogElement>()
+async function focusReviewedQuestion(id: string) {
+  await nextTick()
+  if (!container.value?.open) return
+  const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
+  question?.focus({ preventScroll: true })
+  question?.scrollIntoView({ block: 'start' })
+}
 function showDetail(id: string) {
   container.value?.showModal()
   void openJob(id)

@@ -1,16 +1,27 @@
 <template>
-  <section v-if="region" class="crop-layout" :data-panel="panel" aria-label="调整裁切范围">
-    <div class="mobile-views" role="group" aria-label="裁切视图">
+  <section v-if="region" class="crop-layout" :class="{ fullscreen }" :style="{ '--source-aspect': source && source.height > 0 ? source.width / source.height : 1 }" :data-panel="panel" aria-label="调整裁切范围">
+    <header v-if="fullscreen" class="canvas-head">
+      <button type="button" class="canvas-back" aria-label="返回单题核对" :disabled="busy" @click="emit('back')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+      </button>
+      <button type="button" class="source-menu" :aria-expanded="settings" :disabled="busy" @click="settings = !settings; panel = 'source'">
+        <strong>{{ title }}</strong><span>
+          手动裁切 · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
+        </span>
+      </button>
+      <button type="button" class="save-crop" :disabled="busy || !canSave || !image?.url" @click="emit('save')">{{ busy ? '保存中…' : '保存裁切' }}</button>
+    </header>
+    <div v-if="!fullscreen" class="mobile-views" role="group" aria-label="裁切视图">
       <button type="button" :aria-pressed="panel === 'source'" @click="panel = 'source'">原图框选</button>
       <button type="button" :aria-pressed="panel === 'preview'" @click="panel = 'preview'">裁切预览</button>
     </div>
-    <div class="canvas-card">
-      <header><strong>原始照片</strong><div class="selectors">
-        <select v-if="regions.length > 1" v-model.number="part" aria-label="题图片段"><option v-for="(_, index) in regions" :key="index" :value="index">片段 {{ index + 1 }}</option></select>
-        <select :value="region.sourceId" aria-label="框选原图" @change="changeSource"><option v-for="(entry, index) in sources" :key="entry.id" :value="entry.id">原图 {{ index + 1 }}</option></select>
-        <button v-if="image?.url" type="button" :aria-pressed="zoomed" @click="toggleZoom">{{ zoomed ? '适合窗口' : '放大原图' }}</button>
+    <div class="canvas-card" :class="{ settings }">
+      <header v-show="!fullscreen || settings"><strong>原始照片</strong><div class="selectors">
+        <select v-if="regions.length > 1" v-model.number="part" :disabled="busy" aria-label="题图片段"><option v-for="(_, index) in regions" :key="index" :value="index">片段 {{ index + 1 }}</option></select>
+        <select :value="region.sourceId" :disabled="busy" aria-label="框选原图" @change="changeSource"><option v-for="(entry, index) in sources" :key="entry.id" :value="entry.id">原图 {{ index + 1 }}</option></select>
+        <button v-if="!fullscreen && image?.url" type="button" :aria-pressed="zoomed" @click="toggleZoom">{{ zoomed ? '适合窗口' : '放大原图' }}</button>
       </div></header>
-      <div v-if="zoomed" class="view-tools" role="group" aria-label="放大后的手势">
+      <div v-if="zoomed && !fullscreen" class="view-tools" role="group" aria-label="放大后的手势">
           <button type="button" :aria-pressed="panning" @click="panning = true">平移查看</button>
           <button type="button" :aria-pressed="!panning" @click="panning = false">编辑选框</button>
       </div>
@@ -22,26 +33,49 @@
         </div>
         <p v-else role="status">{{ image?.loading ? '正在读取原图…' : image?.error || '原图尚未读取。' }} <button v-if="!image?.loading" type="button" @click="emit('load', region.sourceId)">读取原图</button></p>
       </div>
-      <div class="tools"><span class="key previous">已保存</span><span class="key current">当前选框</span>
+      <div v-show="!fullscreen || settings" class="tools"><span class="key previous">已保存</span><span class="key current">当前选框</span>
         <details><summary>精确微调</summary><div class="bounds"><label v-for="edge in edges" :key="edge.key">{{ edge.label }}（%）
-          <input type="number" min="0" max="100" step="0.1" :value="Number((region[edge.key]*100).toFixed(2))" @change="setEdge(edge.key, $event)" />
+          <input type="number" :disabled="busy" min="0" max="100" step="0.1" :value="Number((region[edge.key]*100).toFixed(2))" @change="setEdge(edge.key, $event)" />
         </label></div></details>
+        <button v-if="fullscreen" type="button" @click="settings = false">返回画布</button>
       </div>
     </div>
     <section class="result-card"><header><strong>裁切结果</strong><span>实时预览</span></header>
       <div class="preview-mat">
-        <div v-if="image?.url && ratio && displayBox" class="result" :style="{ aspectRatio: ratio, width: ratio * 240 + 'px' }">
+        <div v-if="image?.url && ratio && displayBox" class="result" :style="{ aspectRatio: ratio, width: fullscreen ? 'min(100cqw, calc(100cqh * ' + ratio + '))' : ratio * 240 + 'px' }">
           <img :src="image.url" alt="当前裁切效果" :style="{ width: 100/(displayBox.x1-displayBox.x0)+'%', left: -100*displayBox.x0/(displayBox.x1-displayBox.x0)+'%', top: -100*displayBox.y0/(displayBox.y1-displayBox.y0)+'%' }" />
         </div><p v-else>读取照片后显示预览</p>
       </div>
     </section>
+    <p v-if="fullscreen && message" class="canvas-message" role="status">{{ message }}</p>
+    <nav v-if="fullscreen" class="canvas-tools" aria-label="裁切工具">
+      <button v-for="tool in canvasTools" :key="tool.key" type="button" :disabled="busy || !image?.url"
+        :aria-pressed="tool.key === 'zoom' ? zoomed : tool.key === activeTool" @click="selectTool(tool.key)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="tool.path" /></svg>
+        {{ tool.key === 'zoom' && zoomed ? '适合屏幕' : tool.label }}
+      </button>
+    </nav>
   </section>
 </template>
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { EmendaRegion, EmendaSource, EmendaImageState } from '../../types/emenda'
-const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState> }>()
-const emit = defineEmits<{ change: [regions: EmendaRegion[]]; load: [sourceId: string] }>()
+const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; title?: string; busy?: boolean; canSave?: boolean; message?: string }>()
+const emit = defineEmits<{ change: [regions: EmendaRegion[]]; load: [sourceId: string]; back: []; save: [] }>()
+const canvasTools = [
+  { key: 'edit', label: '调框', path: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5' },
+  { key: 'pan', label: '平移', path: 'M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5c0 5-3 7-7 7-2 0-4-1-5-3l-4-5a1.5 1.5 0 0 1 2-2l2 2' },
+  { key: 'zoom', label: '放大', path: 'M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Zm-2 4.5L21 21M7 10h6m-3-3v6' },
+  { key: 'preview', label: '预览', path: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
+] as const
+const settings = ref(false)
+const activeTool = computed(() => panel.value === 'preview' ? 'preview' : panning.value ? 'pan' : 'edit')
+function selectTool(key: typeof canvasTools[number]['key']) {
+  settings.value = false
+  panel.value = key === 'preview' ? 'preview' : 'source'
+  if (key === 'zoom' || (key === 'pan' && !zoomed.value)) void toggleZoom()
+  if (key !== 'preview') panning.value = key === 'pan'
+}
 const part = ref(0)
 const mat = ref<HTMLElement>()
 const zoomed = ref(false)
@@ -55,9 +89,10 @@ async function toggleZoom() {
   if (!zoomed.value || !surface || !box) return
   const stage = surface.querySelector<HTMLElement>('.stage')
   if (!stage) return
+  const stageRect = stage.getBoundingClientRect(), surfaceRect = surface.getBoundingClientRect()
   surface.scrollTo({
-    left: stage.clientWidth * (box.x0 + box.x1) / 2 - surface.clientWidth / 2,
-    top: stage.clientHeight * (box.y0 + box.y1) / 2 - surface.clientHeight / 2,
+    left: surface.scrollLeft + stageRect.left - surfaceRect.left + stage.clientWidth * (box.x0 + box.x1) / 2 - surface.clientWidth / 2,
+    top: surface.scrollTop + stageRect.top - surfaceRect.top + stage.clientHeight * (box.y0 + box.y1) / 2 - surface.clientHeight / 2,
   })
 }
 const panel = ref<'source' | 'preview'>('source')
@@ -73,7 +108,13 @@ const ratio = computed(() => {
 const edges = [{ key: 'x0', label: '左' }, { key: 'y0', label: '上' }, { key: 'x1', label: '右' }, { key: 'y1', label: '下' }] as const
 let pan: { pointerId: number; x: number; y: number; left: number; top: number } | undefined
 let drag: { pointerId: number; x: number; y: number; action: string; initial: EmendaRegion } | undefined
-watch(() => region.value?.sourceId, id => { cancel(); if (id) emit('load', id) }, { immediate: true })
+watch([part, () => region.value?.sourceId], ([, id]) => {
+  cancel()
+  zoomed.value = false
+  panning.value = false
+  if (id) emit('load', id)
+}, { immediate: true })
+watch(() => props.busy, busy => { if (busy) cancel() })
 function position(box: EmendaRegion) {
   return { left: box.x0 * 100 + '%', top: box.y0 * 100 + '%', width: (box.x1 - box.x0) * 100 + '%', height: (box.y1 - box.y0) * 100 + '%' }
 }
@@ -94,7 +135,7 @@ function point(event: PointerEvent) {
   return { x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) }
 }
 function start(event: PointerEvent) {
-  if (drag || pan || event.button !== 0 || !region.value) return
+  if (props.busy || drag || pan || event.button !== 0 || !region.value) return
   if (panning.value) {
     if (event.pointerType === 'mouse' && mat.value) {
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -197,5 +238,59 @@ p { font-size: 13px; color: var(--ink-muted); }
   summary { display: list-item; align-content: center; }
   .bounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mat, .preview-mat { min-height: 160px; padding: 18px 12px; }
+}
+/* A single canvas fills the phone dialog. The stage itself is the image's
+   coordinate system in both layouts, including when zoomed and scrolled. */
+.fullscreen {
+  display: grid; position: relative; width: 100%; height: 100%; gap: 0; align-items: stretch;
+  grid-template: "head" auto "message" auto "canvas" minmax(0, 1fr) "tools" auto / minmax(0, 1fr);
+  color: #f4f6f8; background: #0e1724;
+}
+.canvas-head, .canvas-tools { display: flex; align-items: center; color: #f4f6f8; background: #172331; }
+.canvas-head { grid-area: head; flex-wrap: nowrap; gap: 6px; justify-content: start; min-height: 54px; padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(5px, env(safe-area-inset-left)); border-color: #ffffff20; }
+.canvas-head button, .canvas-tools button { min-height: 44px; background: transparent; color: inherit; border: 0; cursor: pointer; }
+.fullscreen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.canvas-back { display: grid; place-items: center; flex: none; width: 44px; }
+.source-menu { display: grid; align-content: center; min-width: 0; padding: 0; text-align: left; }
+.source-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 16px/1.35 var(--font-sans); }
+.source-menu span { color: #b3c1d0; font-size: 12px; }
+.canvas-head .save-crop { margin-left: auto; flex: none; padding-inline: 13px; border-radius: 8px; color: #104937; background: #c3f3df; font-weight: 700; }
+.canvas-head .save-crop:disabled { background: #30404d; color: #afc1cd; cursor: default; }
+.fullscreen .canvas-card, .fullscreen .result-card {
+  grid-area: canvas; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0; min-width: 0; border: 0; border-radius: 0; background: #0e1724;
+}
+.fullscreen .canvas-card header { grid-row: 1; }
+.fullscreen .canvas-card .tools { grid-row: 3; background: var(--paper-high); color: var(--ink); }
+.fullscreen .canvas-card .key { display: none; }
+.fullscreen .canvas-card details { margin: 0; }
+.fullscreen .canvas-card.settings { overflow: auto; }
+.fullscreen .canvas-card.settings .tools { max-height: 48dvh; overflow: auto; }
+.fullscreen .result-card { grid-template-rows: minmax(0, 1fr); padding: 8px; }
+.fullscreen .result-card header, .fullscreen[data-panel=source] .result-card, .fullscreen[data-panel=preview] .canvas-card { display: none; }
+.fullscreen .mat, .fullscreen .preview-mat { container-type: size; min-height: 0; max-height: none; min-width: 0; padding: 0; background: #0e1724; }
+.fullscreen .mat { grid-row: 2; display: flex; overflow: auto; overscroll-behavior: contain; }
+.fullscreen .mat p { margin: auto; padding: 16px; color: white; }
+.fullscreen .mat p button { color: var(--ink); }
+.fullscreen .stage { flex: none; margin: auto; overflow: hidden; max-width: none; width: min(calc(100cqw - 12px), calc((100cqh - 12px) * var(--source-aspect))); }
+.fullscreen .zoomed .stage { width: min(calc(200cqw - 24px), calc((200cqh - 24px) * var(--source-aspect))); }
+.fullscreen .stage img { width: 100%; max-height: none; }
+.fullscreen .old { display: none; }
+.fullscreen .selection { border: 1.5px solid #0d8068; background: transparent; box-shadow: 0 0 0 200vmax #101b2c4d; }
+.fullscreen .selection i { width: 15px; height: 15px; background: transparent; border: solid #50e6b7; border-radius: 1px; filter: drop-shadow(0 0 1px #063d32); }
+.fullscreen .selection i::after { inset: -12px; }
+.fullscreen i[data-corner=nw] { top: -2px; left: -2px; border-width: 4px 0 0 4px; }
+.fullscreen i[data-corner=ne] { top: -2px; right: -2px; border-width: 4px 4px 0 0; }
+.fullscreen i[data-corner=sw] { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; }
+.fullscreen i[data-corner=se] { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; }
+.canvas-tools { grid-area: tools; justify-content: space-around; border-top: 1px solid #ffffff20; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); }
+.canvas-tools button { display: grid; place-content: center; justify-items: center; gap: 2px; width: 23%; height: 48px; border-radius: 8px; font-size: 12px; color: #ccd7e2; }
+.canvas-tools button[aria-pressed=true] { background: #24433f; color: #a5f2d2; }
+.canvas-message { grid-area: message; padding: 8px 12px; color: #fff2cc; background: #453a24; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fullscreen { grid-template: "head head" auto "message message" auto "canvas tools" minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .canvas-head { min-height: 44px; padding-block: 0; }
+  .canvas-tools { flex-direction: column; padding-inline-end: max(8px, env(safe-area-inset-right)); border-left: 1px solid #ffffff20; border-top: 0; }
+  .canvas-tools button { width: 48px; }
 }
 </style>

@@ -24,7 +24,7 @@ function requestKey() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
-export function useEmendaWorkspace(props: WorkspaceProps) {
+export function useEmendaWorkspace(props: WorkspaceProps, afterRecrop?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), questions = ref<EmendaQuestionView[]>([]), version = ref(0), detailLoading = ref(false)
@@ -317,6 +317,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
       if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
         notice.value = command.kind === 'request-images' ? '已记录此题的补图提示。'
           : command.kind === 'append-images' ? '补图已追加到原题，仍待审核。' : '调整已保存，没有自动确认错题。'
+        if (command.kind === 'recrop' && questionId) afterRecrop?.(questionId)
       }
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }

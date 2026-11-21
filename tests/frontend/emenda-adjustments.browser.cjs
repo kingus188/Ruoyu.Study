@@ -7,7 +7,7 @@ const { createFixture } = require('./emenda-fixture.cjs')
 const screenshots = process.env.EMENDA_SCREENSHOT_DIR
 async function capture(page, name, selector = 'dialog.editor[open]') {
   const dialog = page.locator(selector)
-  assert(await dialog.evaluate(el => [el, el.querySelector('.scroll, .detail-body')].every(
+  assert(await dialog.evaluate(el => [el, el.querySelector('.fullscreen, .scroll, .detail-body')].every(
     area => area && area.scrollWidth <= area.clientWidth + 1
   )), name + ' overflows horizontally')
   const previewFits = await dialog.locator('.preview-mat .result:visible').evaluateAll(results => results.every(result => {
@@ -21,19 +21,27 @@ async function capture(page, name, selector = 'dialog.editor[open]') {
   await dialog.screenshot({ path: path.join(screenshots, name + '.png'), animations: 'disabled' })
 }
 
-async function dragHandle(page, stage, touch) {
+async function touchDrag(page, start, end) {
+  const session = await page.context().newCDPSession(page)
+  try {
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+    for (const fraction of [.25, .5, .75, 1]) {
+      const point = { x:start.x + (end.x-start.x)*fraction, y:start.y + (end.y-start.y)*fraction }
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } finally { await session.detach() }
+}
+
+async function dragHandle(page, stage, touch, x1, y1) {
   const handle = stage.locator('[data-corner=se]')
   await handle.scrollIntoViewIfNeeded()
   const corner = await handle.boundingBox(), photo = await stage.boundingBox()
   assert(corner && photo)
   const start = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 }
-  const end = { x: photo.x + photo.width * .96, y: photo.y + photo.height * .71 }
+  const end = { x: photo.x + photo.width * x1, y: photo.y + photo.height * y1 }
   if (touch) {
-    const session = await page.context().newCDPSession(page)
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
-    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] })
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await session.detach()
+    await touchDrag(page, start, end)
   } else {
     await page.mouse.move(start.x, start.y)
     await page.mouse.down()
@@ -48,6 +56,13 @@ async function run() {
   const base = 'http://127.0.0.1:' + server.address().port
   const browser = await chromium.launch({ headless: true })
   try {
+    const worksheet = await browser.newPage({ viewport: { width: 740, height: 1080 } })
+    await worksheet.goto(require('node:url').pathToFileURL(path.join(__dirname, 'fixtures/emenda-worksheet.html')).href)
+    await worksheet.evaluate(() => document.fonts.ready)
+    const sourcePng = await worksheet.screenshot()
+    const exercise = await worksheet.locator('#question-12').boundingBox()
+    const manualRegion = { sourceId:'source-2', x0:.038, x1:.962, y0:(exercise.y+2)/1080, y1:(exercise.y+exercise.height-42)/1080 }
+    const targetBottom = (exercise.y + exercise.height - 2) / 1080
     for (const [role, width, height] of [
       ['user', 390, 844], ['teacher', 320, 568], ['assistant', 375, 667],
       ['user', 1024, 768], ['teacher', 1280, 850], ['assistant', 1180, 820],
@@ -55,6 +70,9 @@ async function run() {
       const mobile = width < 781
       const name = role + '-' + width
       const sourceHeight = role === 'assistant' ? 1024 : 320
+      const initial = mobile ? manualRegion : {sourceId:'source-2',x0:.02,y0:.07,x1:.96,y1:.45}
+      const otherParts = mobile && role === 'assistant' ? [{ sourceId:'source-1', x0:.1, x1:.9, y0:.1, y1:.3 }] : []
+      let committed, saveAttempts = 0
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, locale: 'zh-CN', deviceScaleFactor: 1 })
       const errors = [], writes = []
       page.setDefaultTimeout(10000)
@@ -66,13 +84,31 @@ async function run() {
       })
       await page.route('**/sample-job?*', async route => {
         const result = await (await route.fetch()).json(), view = result.data.questions[0]
-        Object.assign(view.question,{questionNumber:'12', subject:2, statement:'解方程：3(x − 2) = 12。', studentAnswer:'x = 14/3',referenceAnswer:'x = 6',explanation:'先分配括号外的系数，再移项。',evidence:'作答第一行把 3(x − 2) 展开为 3x − 2。',regions:[{sourceId:'source-2',x0:.02,y0:.07,x1:.96,y1:.45}]})
-        view.images = view.images.slice(0, 1)
-        for (const source of result.data.sources) Object.assign(source,{width:720,height:sourceHeight})
+        Object.assign(view.question,{questionNumber:'12', subject:2, statement:'解方程：3(x − 2) = 12。', studentAnswer:'x = 14/3',referenceAnswer:'x = 6',explanation:'先分配括号外的系数，再移项。',evidence:'作答第一行把 3(x − 2) 展开为 3x − 2。',regions:[committed || initial, ...otherParts]})
+        view.images = view.images.slice(0, 1 + otherParts.length)
+        if (committed) result.data.version = 3
+        for (const source of result.data.sources) Object.assign(source, mobile ? {width:740,height:1080} : {width:720,height:sourceHeight})
         await route.fulfill({json:result})
       })
-      await page.route('**/sample-job/sources/*?*', route => route.fulfill({contentType:'image/svg+xml',body:samplePage(sourceHeight)}))
-      await page.route('**/q1/images/*/*?*', route => route.fulfill({contentType:'image/svg+xml',body:samplePage(142)}))
+      await page.route('**/sample-job/sources/*?*', route => route.fulfill(mobile ? {contentType:'image/png',body:sourcePng} : {contentType:'image/svg+xml',body:samplePage(sourceHeight)}))
+      await page.route('**/q1/images/*/*?*', async route => {
+        if (!mobile) return route.fulfill({contentType:'image/svg+xml',body:samplePage(142)})
+        const {x0,y0,x1,y1} = committed || initial
+        const crop = await worksheet.screenshot({clip:{x:x0*740,y:y0*1080,width:(x1-x0)*740,height:(y1-y0)*1080}})
+        await route.fulfill({contentType:'image/png',body:crop})
+      })
+      await page.route('**/questions/q1/recrop?*', route => {
+        const body = route.request().postDataJSON()
+        assert.equal(route.request().method(), 'POST')
+        assert.equal(body.expectedVersion, 2)
+        assert.deepEqual(body.regions.slice(1), otherParts)
+        assert.equal(body.regions[0].sourceId, initial.sourceId)
+        assert(Math.abs(body.regions[0].y1 - targetBottom) < .015)
+        saveAttempts++
+        if (saveAttempts === 1) return route.fulfill({status:503,json:{success:false,errorCode:'EMENDA_UNAVAILABLE'}})
+        committed = body.regions[0]
+        return route.fulfill({json:{success:true,data:{success:true}}})
+      })
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
         enabled:true, canUpload:role === 'user', canReview:role !== 'user', canReadOriginals:true, canReviseQuestion:true, canSuggest:true, canSupplement:true,
       } } }))
@@ -104,34 +140,66 @@ async function run() {
       await capture(page, name + '-record', 'dialog.extraction-dialog[open]')
       await question.getByRole('button', { name:role === 'user' ? /查看要求并补图/ : /调整这道题/ }).click()
       if (role === 'user') await question.getByRole('button', {name:'题图调整'}).click()
+      const manual = question.getByRole('button', { name:'手动调框', exact:true })
+      if (mobile) await manual.click()
       const stage = question.locator('.stage')
       await stage.scrollIntoViewIfNeeded()
       assert(await stage.evaluate(el => {
         const photo = el.querySelector('img').getBoundingClientRect(), box = el.getBoundingClientRect()
         return Math.abs(photo.width - box.width) < 1 && Math.abs(photo.height - box.height) < 1
       }), name + ' crop coordinates do not match the source image')
-      await question.getByRole('button', { name: '放大原图' }).click()
-      assert(await question.locator('.mat').evaluate(el => el.scrollWidth > el.clientWidth))
-      await question.getByRole('button', { name: '编辑选框' }).click()
-      await question.getByRole('button', { name: '适合窗口' }).click()
-      await dragHandle(page, stage, mobile)
-      const bottom = parseFloat(await stage.locator('.selection').evaluate(el => el.style.height)) / 100 + .07
-      assert(Math.abs(bottom - .71) < .02)
-      assert(await question.getByRole('button', { name:'保存裁切' }).isEnabled())
       if (mobile) {
-        const save = await question.getByRole('button', { name: '保存裁切' }).boundingBox()
-        assert(save && save.y >= 0 && save.y + save.height <= height + 1)
-        await question.getByRole('button', { name: '裁切预览' }).click()
+        assert((await stage.boundingBox()).width > width * .88, 'worksheet should fill the available phone width')
+        assert(await question.getByRole('button', {name:'保存裁切'}).isDisabled())
+        await question.getByRole('button', {name:'手动裁切 · 原图', exact:false}).click()
+        const sourcePicker = question.getByLabel('框选原图')
+        assert(await sourcePicker.isVisible())
+        if (otherParts.length) {
+          const partPicker = question.getByLabel('题图片段')
+          await partPicker.selectOption('1')
+          assert.equal(await sourcePicker.inputValue(), 'source-1')
+          await partPicker.selectOption('0')
+          assert.equal(await sourcePicker.inputValue(), initial.sourceId)
+        }
+        await question.getByText('精确微调', {exact:true}).click()
+        assert(await question.getByRole('spinbutton').first().isVisible())
+        await question.getByRole('button', {name:'返回画布'}).click()
+        await question.getByRole('button', { name:'放大', exact:true }).click()
+        await question.getByRole('button', { name:'平移', exact:true }).click()
+        const mat = question.locator('.mat'), bounds = await mat.boundingBox()
+        const start = {x:bounds.x + bounds.width*.55, y:bounds.y + bounds.height*.55}
+        const beforePan = await mat.evaluate(el => el.scrollTop)
+        await touchDrag(page, start, { x:start.x, y:start.y - 65 })
+        await page.waitForFunction(before => document.querySelector('.fullscreen .mat').scrollTop > before + 8, beforePan)
+        assert(await question.getByRole('button', {name:'保存裁切'}).isDisabled())
+      } else {
+        await question.getByRole('button', { name:'放大原图' }).click()
+      }
+      assert(await question.locator('.mat').evaluate(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight))
+      await question.getByRole('button', { name:mobile ? '调框' : '编辑选框', exact:true }).click()
+      await question.getByRole('button', { name:mobile ? '适合屏幕' : '适合窗口' }).click()
+      const target = mobile ? targetBottom : .71
+      await dragHandle(page, stage, mobile, initial.x1, target)
+      const bottom = await stage.locator('.selection').evaluate(el => (parseFloat(el.style.height) + parseFloat(el.style.top))/100)
+      assert(Math.abs(bottom - target) < .015)
+      const save = question.getByRole('button', {name:'保存裁切'})
+      assert(await save.isEnabled())
+      await capture(page, name + '-crop')
+      if (mobile) {
+        await question.getByRole('button', {name:'预览', exact:true}).click()
         assert(await question.getByAltText('当前裁切效果').isVisible())
-        await question.getByRole('button', { name: '原图框选' }).click()
+        await capture(page, name + '-preview')
         await page.setViewportSize({ width: height, height: width })
-        await question.getByRole('button', { name: '保存裁切' }).scrollIntoViewIfNeeded()
-        const action = await question.getByRole('button', { name: '保存裁切' }).boundingBox()
+        const toolbar = await question.locator('.canvas-tools').boundingBox()
+        assert(toolbar.width < toolbar.height && toolbar.x > height / 2)
+        await capture(page, name + '-landscape-preview')
+        const action = await save.boundingBox()
         assert(action && action.y >= 0 && action.y + action.height <= width + 1)
         await page.setViewportSize({ width, height })
+        await question.getByRole('button', {name:'返回单题核对'}).click()
+        assert(await manual.evaluate(el => el === document.activeElement))
+        assert.equal(saveAttempts, 0)
       }
-      await question.locator('.scroll').evaluate(el => el.scrollTop = 0)
-      await capture(page, name + '-crop')
       await question.getByRole('button', { name:'AI 重提' }).click()
       await question.getByText('对照上传原图', { exact: true }).click()
       await question.getByAltText('核对说明时参照的上传原图').waitFor()
@@ -168,9 +236,25 @@ async function run() {
       assert.equal(await page.locator('dialog.editor[open]').count(), 0)
       const confirm = question.getByRole('button', { name:'确认错题', exact:true })
       if (role === 'user') assert(await confirm.isDisabled())
-      else {
+      else if (!mobile) {
         await confirm.click()
         await question.getByText('审核状态：已确认').waitFor()
+      }
+      if (mobile) {
+        await question.locator('.launch').click()
+        if (role === 'user') await question.getByRole('button', {name:'题图调整'}).click()
+        else if (!await manual.isVisible()) await question.getByRole('button', {name:'题图调整'}).click()
+        await manual.click()
+        await save.click()
+        await question.locator('.canvas-message').waitFor()
+        assert.equal(saveAttempts, 1)
+        assert(await save.isEnabled())
+        await save.click()
+        await details.getByText('调整已保存，没有自动确认错题。').waitFor()
+        assert.equal(saveAttempts, 2)
+        assert.equal(await details.locator('dialog.editor[open]').count(), 0)
+        assert(await question.evaluate(el => el === document.activeElement))
+        await question.getByText('审核状态：待审核').waitFor()
       }
       await page.getByRole('button', { name: '关闭详情', exact: true }).click()
       assert.equal(await page.locator('dialog[open]').count(), 0)

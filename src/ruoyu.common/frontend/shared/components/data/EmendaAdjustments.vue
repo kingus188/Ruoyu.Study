@@ -5,8 +5,13 @@
       {{ view ? (item?.supplementReason ? '查看要求并补图' : '调整这道题') : '指出漏题或错分' }}
       <span class="arrow" aria-hidden="true">›</span>
     </button>
-    <dialog ref="dialog" class="editor" :aria-label="view ? '单题核对' : '重新提取'" @close="expanded = false">
-      <template v-if="expanded">
+    <dialog ref="dialog" class="editor" :class="{ immersive: fullCrop }" @cancel="onCancel" :aria-label="view ? '单题核对' : '重新提取'" @close="expanded = false; fullCrop = false">
+      <EmendaCropEditor v-if="expanded && fullCrop && view" fullscreen
+        :title="view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目'"
+        :regions="regions" :originals="view.question.regions" :sources="sources" :images="images"
+        :busy="busy" :can-save="ready" :message="error || (!available ? '当前服务尚未开放保存裁切。' : '')"
+        @change="regions = $event" @load="emit('load', $event)" @back="leaveCanvas" @save="submit" />
+      <template v-else-if="expanded">
         <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }} · 版本 {{ version }}</span>
           <h2>{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
           <button class="close" type="button" aria-label="关闭调整" @click="dialog?.close()">×</button>
@@ -19,12 +24,18 @@
             <fieldset :disabled="busy" class="content">
               <div class="section-head" :class="{ framing: mode === 'recrop' }"><div class="mode-description"><h3>{{ titles[mode] }}</h3><p>{{ descriptions[mode] }}</p></div>
                 <div v-if="view && group !== 'judgment'" class="switcher" aria-label="操作方式">
-                  <button v-for="choice in choices" :key="choice.key" type="button" :aria-pressed="mode === choice.key" @click="mode = choice.key">{{ choice.label }}</button>
+                  <button v-for="choice in choices" :key="choice.key" type="button" :aria-pressed="mode === choice.key" :data-choice="choice.key" @click="chooseMode(choice.key)">{{ choice.label }}</button>
                 </div>
                 <details v-if="mode === 'recrop'" class="gesture-help"><summary>调框说明</summary><p>{{ descriptions.recrop }}</p></details>
               </div>
               <template v-if="mode === 'recrop' && view">
-                <EmendaCropEditor v-if="canRead" :regions="regions" :originals="view.question.regions" :sources="sources" :images="images" @change="regions = $event" @load="emit('load', $event)" />
+                <p v-if="!regions.length" class="message">此题暂无可调整的裁切范围。</p>
+                <section v-else-if="phone && canRead" class="reference">
+                  <span class="overline">当前题图</span>
+                  <img v-if="firstCrop" :src="firstCrop" alt="本题已保存的第一张题图" />
+                  <p>点「手动调框」进入全屏编辑。</p>
+                </section>
+                <EmendaCropEditor v-else-if="canRead" :regions="regions" :originals="view.question.regions" :sources="sources" :images="images" @change="regions = $event" @load="emit('load', $event)" />
                 <p v-else class="message">本门户尚未开放原图重框。</p>
               </template>
               <template v-if="mode === 'suggest'">
@@ -75,14 +86,15 @@
         </div>
         <footer><p>{{ footnote }}</p><div>
           <button type="button" class="secondary" :disabled="busy" @click="suggestion && mode === 'suggest' ? clearSuggestion() : dialog?.close()">{{ suggestion && mode === 'suggest' ? '放弃建议' : '关闭' }}</button>
-          <button type="button" class="primary" :disabled="busy || !ready" @click="submit">{{ busy ? '处理中…' : actionLabel }}</button>
+          <button v-if="!(phone && mode === 'recrop')" type="button" class="primary" :disabled="busy || !ready" @click="submit">{{ busy ? '处理中…' : actionLabel }}</button>
         </div></footer>
       </template>
     </dialog>
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import EmendaCropEditor from './EmendaCropEditor.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
 import type { EmendaOptions, EmendaSource, EmendaQuestionView, EmendaSuggestion, EmendaImageState, EmendaRegion, EmendaItem } from '../../types/emenda'
@@ -94,6 +106,26 @@ const props = defineProps<{
 const emit = defineEmits<{ load: [id: string] }>()
 type Mode = Exclude<Adjustment['kind'], 'apply'>
 const dialog = ref<HTMLDialogElement>(), refining = ref(false), lastInstruction = ref('')
+const fullCrop = ref(false)
+const phone = useMediaQuery('(max-width: 780px), (pointer: coarse) and (max-height: 500px)')
+function chooseMode(next: Mode) {
+  mode.value = next
+  if (next === 'recrop' && phone.value && canRead.value && regions.value.length) {
+    fullCrop.value = true
+    nextTick(() => dialog.value?.querySelector<HTMLButtonElement>('.canvas-back')?.focus())
+  }
+}
+async function leaveCanvas() {
+  if (props.busy) return
+  fullCrop.value = false
+  await nextTick()
+  dialog.value?.querySelector<HTMLButtonElement>('[data-choice=recrop]')?.focus()
+}
+function onCancel(event: Event) {
+  if (!fullCrop.value) return
+  event.preventDefault()
+  void leaveCanvas()
+}
 const expanded = ref(false), mode = ref<Mode>(props.view ? 'recrop' : 'suggest')
 const scope = ref<'location' | 'batch'>('location')
 const instruction = ref(''), missing = ref(''), reason = ref(''), fileError = ref('')
@@ -278,5 +310,9 @@ footer > div { gap: 8px; flex: none; }
   .editor[open] { display: block; overflow-y: auto; }
   .scroll { overflow: visible; }
   .head, footer { padding-block: 8px; }
+}
+.editor.immersive[open] {
+  display: block; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
+  margin: 0; overflow: hidden; border: 0; border-radius: 0; background: #0e1724;
 }
 </style>

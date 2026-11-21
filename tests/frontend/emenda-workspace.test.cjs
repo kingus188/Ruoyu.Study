@@ -27,6 +27,7 @@ function page(handler, extra = {}) {
   const scope = vue.effectScope()
   function child(name) {
     const childFile = path.resolve(path.dirname(filename), name)
+    if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
     const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
     return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))
