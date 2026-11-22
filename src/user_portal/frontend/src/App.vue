@@ -219,7 +219,7 @@ const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
 function startResubmission(status: string) {
   if (capture.value) capture.value.startResubmission(status)
-  else showToast('拆题服务暂不可用，请稍后再试。', 'warning')
+  else showToast('错题分析服务暂不可用，请稍后再试。', 'warning')
 }
 const desktop = useMediaQuery(DESKTOP_QUERY)
 

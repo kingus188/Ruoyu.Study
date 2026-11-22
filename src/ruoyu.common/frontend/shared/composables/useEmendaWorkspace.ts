@@ -8,12 +8,12 @@ class RequestFailure extends Error {
 }
 const failureText = (error: unknown) => {
   if (error instanceof RequestFailure) {
-    if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：识题服务未配置或未开启。'
+    if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
     if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
     if (error.status === 404) return '失败：记录不存在或已移除。'
-    if (error.status >= 500) return '暂不可用：识题服务未能响应，请稍后手动重试。'
+    if (error.status >= 500) return '暂不可用：错题分析服务未能响应，请稍后手动重试。'
   }
   return '失败：请求未完成，请核对当前状态后手动重试。'
 }
@@ -251,7 +251,7 @@ export function useEmendaWorkspace(props: WorkspaceProps) {
     } catch (cause) {
       if (isCurrent(generation)) {
         uploadError.value = cause instanceof RequestFailure && cause.status === 400
-          ? '拆题服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
+          ? '错题分析服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
           : failureText(cause)
       }
     } finally {
