@@ -11,6 +11,8 @@ public static class EmendaHttpClientExtensions
         configuration.GetSection(EmendaServiceOptions.SectionName).Bind(options);
         options.Validate();
         services.AddSingleton(options);
+        services.AddHttpClient<EmendaAnalysisClient>(client => { client.MaxResponseContentBufferSize = 2 * 1024 * 1024; client.Timeout = TimeSpan.FromSeconds(120); })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpClient<IEmendaHttpClient, EmendaHttpClient>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

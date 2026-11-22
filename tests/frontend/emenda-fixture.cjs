@@ -44,7 +44,7 @@ function createFixture() {
         if (route === '/api/auth/check-teacher') { json({ success: true, isTeacher: role === 'teacher' }); return }
         if (route === '/api/enum-options') { json({ subjects: [{ value: 3, displayName: '英语' }], grades: [] }); return }
         if (route === '/api/student/open-subjects') { json({ success: true, subjects: [3], data: [{ subject: 3, subjectName: '英语' }] }); return }
-        if (route === '/api/emenda/options') { ok({ enabled: state.enabled, canUpload: state.enabled && role === 'user', canReview: state.enabled && role !== 'user' }); return }
+        if (route === '/api/emenda/options') { ok({ enabled: state.enabled, canUpload: state.enabled && role === 'user', canReview: state.enabled }); return }
         if (route.startsWith('/api/emenda/')) {
           const delay = state.delay
           if (delay) await new Promise(resolve => setTimeout(resolve, delay))

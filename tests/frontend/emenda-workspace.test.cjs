@@ -27,6 +27,7 @@ function page(handler, extra = {}) {
   const scope = vue.effectScope()
   function child(name) {
     const childFile = path.resolve(path.dirname(filename), name)
+    if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
     const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
     return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))
@@ -50,6 +51,22 @@ test('disabled extraction shows learner unavailability without offering whole-im
   assert.match(await p.html(), /错题分析服务暂不可用/)
   assert.doesNotMatch(await p.html(), /type="file"|提交识题/)
   await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
+})
+
+test('staff queue reports a failed list read outside the record dialog and clears it on refresh', async () => {
+  let unavailable = true
+  const p = page((url, options) => url.includes('/extractions?') && unavailable ? fail() : routes(url, options), { reviewer: true })
+  await flush()
+  assert.ok(p.ui.listError.value)
+  assert.equal(p.ui.error.value, '')
+  const queue = (await p.html()).split('<dialog')[0]
+  assert.ok(queue.includes(p.ui.listError.value))
+  assert.doesNotMatch(queue, /当前学生暂无新识题任务/)
+  unavailable = false
+  await p.ui.loadJobs()
+  assert.equal(p.ui.listError.value, '')
+  assert.equal(p.ui.jobs.value.length, 1)
+  p.dispose()
 })
 
 test('multi-source one-question preserves exact part order and duplicate/HTML-looking numbers as text', async () => {
@@ -226,6 +243,26 @@ test('legacy options never submit unimplemented adjustment APIs or learner confi
   assert.match(await p.html(), /当前门户尚未开放确认操作/); p.dispose()
 })
 
+test('staff crop entries require original access and revision capability, with at most 32 saved parts', async () => {
+  const view = q()
+  view.question.regions = Array.from({ length:32 }, () => ({sourceId:'s2',x0:0,y0:0,x1:1,y1:1}))
+  view.images = view.question.regions.map(() => ({sourceId:'s2'}))
+  const data = job({ questions:[view] })
+  const p = page((url, options) => url.endsWith('/options')
+    ? ok({enabled:true,canReadOriginals:false,canReviseQuestion:true})
+    : routes(url, options, {job:data}), {reviewer:true})
+  await flush(); await p.ui.openJob('job1')
+  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
+  p.ui.options.value.canReadOriginals = true
+  p.ui.options.value.canReviseQuestion = false
+  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
+  p.ui.options.value.canReviseQuestion = true
+  const html = await p.html()
+  assert.match(html, /修改第 32 张裁图/)
+  assert.match(html, /class="add-crop" disabled[^>]*>已达 32 张裁图上限/)
+  p.dispose()
+})
+
 test('zero-item upload can propose without committing, but not from history', async () => {
   const empty = job({ questions: [] })
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
@@ -269,7 +306,9 @@ test('mixed-subject job sends only the selected question crop; stale save does n
   await p.ui.adjust('q2', { kind:'recrop', regions })
   const writes = p.calls.filter(call => call.options.method === 'POST')
   assert.equal(writes.length, 1); assert.ok(writes[0].url.includes('/job1/questions/q2/recrop?'))
-  assert.deepEqual(JSON.parse(writes[0].options.body), { kind:'recrop', regions, expectedVersion:2 })
+  const { requestKey, ...change } = JSON.parse(writes[0].options.body)
+  assert.match(requestKey, /^[0-9a-f-]{36}$/)
+  assert.deepEqual(change, { kind:'recrop', regions, expectedVersion:2 })
   assert.match(p.ui.error.value, /冲突/); assert.equal(p.ui.items.value.q1.reviewStatus, 1)
   assert.equal(p.ui.selected.value.questions.length, 2); p.dispose()
 })

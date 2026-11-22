@@ -67,7 +67,7 @@ internal static class EmendaWireValidation
 
     internal static void Questions(List<EmendaQuestionView> questions)
     {
-        Valid(questions.Count <= 32 && questions.Select(v => v.Question.Id).Distinct().Count() == questions.Count);
+        Valid(questions.Select(v => v.Question.Id).Distinct().Count() == questions.Count);
         foreach (var view in questions)
         {
             var q = view.Question;
@@ -75,7 +75,8 @@ internal static class EmendaWireValidation
                 && (q.QuestionNumber == null || Text(q.QuestionNumber, 64, true) && q.QuestionNumber.Trim() == q.QuestionNumber && !q.QuestionNumber.Any(char.IsControl))
                 && (q.StudentAnswer == null || Text(q.StudentAnswer, 8000)) && Text(q.ReferenceAnswer, 16000)
                 && Text(q.Explanation, 16000) && Text(q.Evidence, 16000) && q.Outcome is "correct" or "incorrect" or "unknown"
-                && q.Regions.Count is >= 1 and <= 32 && view.Images.Count == q.Regions.Count
+                && q.Regions.Count is >= 1 and <= 32
+                && (view.Images.Count == q.Regions.Count || q.Outcome != "incorrect" && view.Images.Count == 0)
                 && (view.ItemId == null || view.ItemId != Guid.Empty));
             if (q.Outcome != "unknown") Valid(!string.IsNullOrWhiteSpace(q.StudentAnswer) && !string.IsNullOrWhiteSpace(q.ReferenceAnswer) && !string.IsNullOrWhiteSpace(q.Evidence));
             for (var index = 0; index < q.Regions.Count; index++)
@@ -84,6 +85,7 @@ internal static class EmendaWireValidation
                 Valid(region.SourceId != Guid.Empty && double.IsFinite(region.X0) && double.IsFinite(region.X1)
                     && double.IsFinite(region.Y0) && double.IsFinite(region.Y1) && region.X0 >= 0 && region.X0 < region.X1
                     && region.X1 <= 1 && region.Y0 >= 0 && region.Y0 < region.Y1 && region.Y1 <= 1);
+                if (view.Images.Count == 0) continue;
                 var crop = view.Images[index];
                 Valid(crop.SourceId == region.SourceId && crop.Region == region && !string.IsNullOrWhiteSpace(crop.Path)
                     && crop.Width is > 0 and <= 8192 && crop.Height is > 0 and <= 8192

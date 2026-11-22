@@ -15,13 +15,31 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     private const long UploadLimit = EmendaHttpClient.MaxUploadImages * 15L * 1024 * 1024 + 65536;
 
     [HttpGet("options")]
-    public IActionResult Options() => Ok(new { success = true, data = new { enabled = EmendaEnabled, canUpload = EmendaEnabled, canReview = false } });
+    public IActionResult Options() => Ok(new { success = true, data = new
+    {
+        enabled = EmendaEnabled, canUpload = EmendaEnabled, canReview = EmendaEnabled,
+        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled,
+        canAddQuestion = RevisionsEnabled, canAnalyzeRegion = AnalysisEnabled
+    } });
 
     private async Task<StudentInfo> StudentAsync(string? requested, CancellationToken ct)
     {
         var student = await students.ResolveAsync(User, requested, ct);
         return student ?? throw new EmendaResourceException(403, "EMENDA_FORBIDDEN");
     }
+
+    protected override async Task<string> RevisionStudentAsync(string? requested, CancellationToken ct) =>
+        (await StudentAsync(requested, ct)).Id;
+
+    [HttpPost("extractions/{id:guid}/questions/{question:guid}/review")]
+    public Task<IActionResult> ReviewAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaReviewRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    {
+        if (body.ReviewStatus != 2 || body.ReturnReason != null) return Failure(400, "EMENDA_INVALID_REQUEST");
+        var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
+        var actor = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        if (string.IsNullOrWhiteSpace(actor) || actor.Length > 36) return Failure(403, "EMENDA_FORBIDDEN");
+        return await ReviewBoundQuestionAsync(job, question, actor, body, ct);
+    }, ct);
 
     [HttpGet("extractions")]
     public Task<IActionResult> ListAsync([FromQuery] string? studentId, [FromQuery] int page = 1, CancellationToken ct = default) =>

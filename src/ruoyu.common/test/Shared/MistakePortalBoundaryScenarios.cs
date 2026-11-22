@@ -172,7 +172,10 @@ public abstract class MistakePortalBoundaryScenarios
                 using var socket = await listener.AcceptTcpClientAsync(); using var stream = socket.GetStream();
                 var buffer = new byte[4096]; var text = "";
                 while (!text.Contains("\r\n\r\n")) { var read = await stream.ReadAsync(buffer); Assert.True(read > 0); text += Encoding.ASCII.GetString(buffer, 0, read); }
-                Assert.StartsWith("DELETE ", text); Assert.Contains("Content-Length: 0", text);
+                Assert.StartsWith("DELETE ", text);
+                var length = text.Split("\r\n").SingleOrDefault(line => line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+                if (length != null) Assert.Equal("0", length.Split(':', 2)[1].Trim());
+                Assert.DoesNotContain("Transfer-Encoding:", text, StringComparison.OrdinalIgnoreCase);
             });
             using var response = await SendAsync(session.Client, IsUser ? "delete" : "return");
             Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode); await server.WaitAsync(TimeSpan.FromSeconds(5));

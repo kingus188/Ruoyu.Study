@@ -9,7 +9,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Emenda;
 
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public abstract class EmendaControllerBase(IEmendaHttpClient client, EmendaServiceOptions options) : ControllerBase
+public abstract partial class EmendaControllerBase(IEmendaHttpClient client, EmendaServiceOptions options) : ControllerBase
 {
     protected IEmendaHttpClient EmendaClient => client;
     protected bool EmendaEnabled => options.Enabled;
@@ -26,6 +26,27 @@ public abstract class EmendaControllerBase(IEmendaHttpClient client, EmendaServi
         catch (EmendaFailureException error) { return Failure(error.StatusCode, error.ErrorCode); }
         catch (BadHttpRequestException error) { return Failure(error.StatusCode, "EMENDA_INVALID_REQUEST"); }
         catch (InvalidDataException) { return Failure(400, "EMENDA_INVALID_REQUEST"); }
+    }
+
+    protected bool RevisionsEnabled => EmendaEnabled && options.CallerRevisionsEnabled;
+    protected bool AnalysisEnabled => RevisionsEnabled && options.RegionAnalysisEnabled;
+    protected abstract Task<string> RevisionStudentAsync(string? requested, CancellationToken ct);
+    protected virtual bool HasRevisionAccess(EmendaJob job) => true;
+    protected virtual bool CanEditSubject(int subject) => subject is >= 1 and <= 9;
+
+    protected async Task<IActionResult> ReviewBoundQuestionAsync(EmendaJob job, Guid question, string reviewer, EmendaReviewRequest body, CancellationToken ct)
+    {
+        if (body.ExpectedVersion < 1) return Failure(400, "EMENDA_INVALID_REQUEST");
+        if (job.Version != body.ExpectedVersion) return Failure(409, "EMENDA_VERSION_CONFLICT");
+        var item = await RequireMistakeAsync(job, question, ct);
+        if (item.ReviewStatus != MistakeReviewStatus.PendingReview) return Failure(409, "EMENDA_REVIEW_REJECTED");
+        if (body.ReviewStatus is not (2 or 3) || body.RootCause?.Length > 8000 || body.ReturnReason?.Length > 2000 ||
+            body.ReviewStatus == 3 && string.IsNullOrWhiteSpace(body.ReturnReason))
+            return Failure(400, "EMENDA_INVALID_REQUEST");
+        var result = await EmendaClient.ReviewAsync(job.Id, question, body.ExpectedVersion, Guid.Parse(item.Id),
+            body.ReviewStatus, reviewer, body.RootCause, body.ReturnReason, ct);
+        if (!result.Success) return Failure(409, "EMENDA_REVIEW_REJECTED");
+        return Ok(new { success = true, data = result });
     }
 
     protected async Task<EmendaJob> RequireJobAsync(Guid id, string studentId, CancellationToken ct)

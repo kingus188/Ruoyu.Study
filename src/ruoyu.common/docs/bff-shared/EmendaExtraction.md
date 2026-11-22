@@ -8,18 +8,27 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
-Learners review their linked student's mistakes. Staff review only questions within their assigned subjects. A mixed-subject upload need not be resubmitted; when a reviewer reframes a question, original pages may be shown without masking other subjects. Never replace an entire job with the subset visible in the browser. Confirmation uses `canReview` (currently false in the learner BFF). Historical rejections remain readable; they are not requests for more images.
+The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. Each question keeps its ordered images alongside the recognized answer and judgment evidence on desktop, and stacks them on phones. Reviewers can return to the task list by closing the record.
 
-The following are **reserved Portal-to-BFF operations, not deployed Emenda endpoints**. Each optional capability defaults to unavailable. The browser sends the displayed `expectedVersion` and the selected `studentId` to the BFF, which must independently authorize the user, student and scope. History is read-only. On a version conflict, refresh rather than replay. After a committed adjustment (`data.success: true`), reload the job. Generating a suggestion updates only the local draft.
+The question opens an adjustment editor with side navigation on desktop and full-screen tools on phones. Desktop shows the source and live crop together. On phones, Manual framing opens a dedicated edge-to-edge canvas. The header provides the question, source/part selection, precision controls and Save. The toolbar provides framing, panning, zoom and preview and moves to the side in landscape. Preview and Back preserve the local draft. Only Save submits it, then focus returns to the same question in the refreshed record. Reviewers can enlarge the source, pan to the relevant work, then edit the frame or enter precise bounds. The AI instruction form can display an authorized original on demand. A suggestion requires explicit adoption. A pending supplement request opens the photo picker with the reviewer’s instructions and the question evidence. Mistake confirmation remains a separate action on the question.
 
-| Capability | Operation relative to the job or its `questions/{questionId}` |
+When current-version question revision and original-image access are available, selecting a crop opens that specific part on its original page in the full-screen editor. **添加裁图** starts a blank frame on an uploaded page. Both entry points use **保存裁切**. The save request for the displayed question replaces the selected region or appends the new region after all saved regions, preserving the order and coordinates of its other parts. Preview and cancellation leave the saved list intact. The portal limits the list to the 32 regions accepted by its extraction reader. Historical snapshots display their crops read-only.
+
+Adding a crop attaches evidence to an existing question. For a missed question, open **指出漏题或错分** on the completed upload and select **从原图圈出一道漏题**. This also works when the upload has no questions. Frame the statement and original answer together, then enter the subject, statement, actual and reference answers, and evidence. The printed label is optional. **AI 辅助填写** can draft the fields from the selected region. A correct or inconclusive analysis does not fill a mistake draft. Saving adds one pending item with its own question UUID.
+
+For an existing mistake, Manual framing saves the selected crop. **AI 重提** can analyze an individual part, preview a suggested frame, and save the revised ordered regions. Preparing or abandoning either draft performs no revision. Every successful single-question save reopens the same upload and focuses the affected card by its stable (or newly returned) question UUID. Each pending card has one **确认错题** action. A mapped learner, an enrolled teacher, or an enrolled assistant with the linked student and assigned subject may confirm. The first accepted action completes the pending transition. A conflicting reviewer reloads the current record. A saved revision itself never confirms the item.
+
+| Capability | Portal operation and scope |
 |---|---|
-| `canReadOriginals` | Staff fetch `sources/{sourceId}` on demand when framing or previewing. The BFF must provide the available original-page metadata. |
-| `canReviseQuestion` | POST `recrop` with ordered regions, or `not-mistake` with a reason. Neither operation confirms the item or requests new images. |
-| `canSuggest` | POST `suggest` with instruction, scope and optional previousId. The response is `{id,expectedVersion,changes:[{questionId?,summary,regions}]}`. Refine, preview or discard it without publishing. Only POST `apply` with suggestionId and the edited regions for each change publishes. The BFF coordinates upstream analysis and verifies scope, suggestion ownership and version. |
-| `canSupplement` | POST `request-images` with a reason; show the current item's optional `supplementReason`. POST `append-images` (multipart expectedVersion and repeated images) to append to that item without replacing its originals, duplicating it or confirming it. |
+| `canReadOriginals` | Read an original belonging to the authorized upload. With revisions enabled, staff may inspect the original (including other subjects on the same page) when at least one question is in scope or the job has no questions. |
+| `canReviseQuestion` | POST `questions/{questionId}/recrop` with ordered regions, or `not-mistake` with the reason. |
+| `canAddQuestion` | POST `missing-question` with the draft fields and source regions. Staff can choose only their assigned subjects. |
+| `canAnalyzeRegion` | POST `analyze-region` with the version, region, optional existing question ID, and an upright JPEG preview of the source page bounded to 1400 pixels on its longest side. The BFF authorizes the job, subject and source, supplies the trusted grade and forwards a single page and region hint to AI Tutor. It selects the overlapping prediction with greatest intersection-over-union within the allowed subject. No match, an error or generation alone produces no write. |
+| `canSuggest`, `canSupplement` | Reserved for record-wide natural-language proposals and supplemental-photo operations. These capabilities have independent upstream dependencies. |
 
-Upstream: [AI suggestions](https://github.com/philfanzhou/Emenda/issues/18), [supplemental images](https://github.com/philfanzhou/Emenda/issues/19), [single-question revisions](https://github.com/philfanzhou/Emenda/issues/20). Existing subject filters and historical Student upload workflows are unchanged.
+Revision writes include a request key and expected version. The BFF reads the complete caller-owned job, applies only the authorized question delta, and sends the full draft set to Emenda's conditional caller revision endpoint. The browser never supplies sibling drafts. Emenda serializes publication and confirmation; existing question and item IDs survive recropping. The BFF returns the saved question ID after publication. Historical snapshots remain read-only.
+
+The portals apply no per-upload question-count limit when reading an extraction, consuming AI suggestions or saving a missing question. This includes saving question 33 on a record with 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
 
 ## Configuration and deployment
 
@@ -30,6 +39,8 @@ Each participating BFF has the same independent section:
 | `EmendaService__Enabled` | No, defaults false | Enable only after paired upstream acceptance |
 | `EmendaService__BaseUrl` | Yes | Explicit operator-owned Emenda origin/base URL, not the old Mistake URL |
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
+| `EmendaService__CallerRevisionsEnabled` | Optional, default false | Enable after the target supports caller-scoped `PUT /api/intake/extractions/{id}/questions` ([Emenda PR 17](https://github.com/philfanzhou/Emenda/pull/17)). |
+| `EmendaService__TutorBaseUrl`, `EmendaService__TutorAnalysisKey` | For regional AI assistance | Configure the trusted AI Tutor origin and its server-only `X-Emenda-Analysis-Key` for `/api/v1/problems/analyze-images`. Manual changes use only Emenda. |
 
 No URL/key is returned to the browser. When disabled, options hide the upload controls, the learner sees the unavailable state and business requests return `503 EMENDA_UNAVAILABLE`. Invalid enabled configuration fails startup. Existing Mistake and Student clients are unchanged. The typed client disables redirects, cookies, request logging and automatic retries, applies finite network/body limits, and maps upstream service-auth failures to a dependency error rather than a Portal `401` that logs the user out.
 
@@ -45,22 +56,22 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 
 | Route under `/api/emenda` | Learner | Staff | Behavior |
 |---|---|---|---|
-| `GET /options` | Yes | Yes | Enabled/upload/review capability booleans only |
+| `GET /options` | Yes | Yes | Enabled, upload/review, revision, regional AI capabilities and staff subject IDs |
 | `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff questions filtered by assigned subjects, with upstream `hasMore` preserved |
 | `POST /extractions` | Yes | No | Multipart `studentId`, `sourceKey`, repeated `images`; canonical grade comes from Student, 1–30 JPEG/PNG, at most 15 MiB each |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/versions/{version}?studentId=` | Yes | Yes | Historical snapshot; staff subjects checked independently in that version |
-| `GET /extractions/{job}/sources/{source}?studentId=` | Yes | No | Retained original, byte length and SHA-256 checked |
+| `GET /extractions/{job}/sources/{source}?studentId=` | Yes | With revision access | Retained original, byte length and SHA-256 checked |
 | `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified; API part index starts at 0 |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
-| `POST /extractions/{job}/questions/{question}/review?studentId=` | No | Yes | `{expectedVersion,reviewStatus:2|3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
+| `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 | `GET /extractions/{job}/questions/{question}/practices?studentId=` | Yes | Yes | Only the bound item's practice history |
 | `POST /extractions/{job}/questions/{question}/practices?studentId=` | Yes | No | `{studentAnswer,isCorrect,comments}`, confirmed item required; explicit self-reported correction, not AI grading; no arbitrary image path writes |
 
 The upload route alone raises the multipart/request budget to `30*15 MiB+65536`; existing 20 MiB upload endpoints are unchanged. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
 
-Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Advanced group correction/merge/split is **not** proxied through service API keys: upstream `/admin/api/extractions/.../questions` requires its own administrator session plus CSRF, and the portals do not fabricate that session or widen the contract.
+Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Single-question saves use the caller revision API. Administrative endpoints and their sessions remain separate.
 
 Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/review`, including the inspected version and bound item UUID. Emenda serializes the version check and domain write under the same job lock as administrator revisions; a revision racing the BFF preflight returns a conflict instead of confirming unseen content. The legacy lifecycle review route refuses extraction-generated items. Completed or rejected items cannot be reviewed again until a content revision explicitly returns them to pending review.
 
@@ -74,7 +85,7 @@ Per-question item/history read sequences also reject older refreshes within the 
 
 ## Verification
 
-After building both Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. This loopback test covers mobile learner and desktop staff re-framing, preview/discard of a synthetic suggestion, and the supplement prompt; it does not verify unreleased upstream endpoints.
+After building both active Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. The loopback test opens learner and teacher roles at desktop and phone sizes. It exercises touch and mouse framing, zoom, crop preview, original-image lookup, suggestion preview and discard, and the supplement prompt. It also checks the learner confirmation restriction. Optional screenshots can be saved by setting `EMENDA_SCREENSHOT_DIR`. Deployed endpoint verification requires a paired environment.
 
 Tests exercise the adapter rather than source-string wiring:
 
@@ -83,7 +94,7 @@ Tests exercise the adapter rather than source-string wiring:
 - Learner ownership, authoritative upload identity/grade, crop membership/digest and confirmed-practice boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 
-Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three participating frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
+Run `node tests/frontend/emenda-confirm-flow.browser.cjs` with Playwright available to exercise mobile saves, returned focus, cross-role confirmation and conflicting stale pages. Set `EMENDA_SCREENSHOT_DIR` for per-portal images. Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three participating frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
 
 > Historical implementation record from before the Assistant Portal was retired.
 
