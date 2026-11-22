@@ -189,6 +189,8 @@ Use Lexarbor v0.2.0-rc.5 or a compatible version. Student forwards learner reque
 
 Single-unit practice requires a Lexarbor build containing [the unit practice endpoints](https://github.com/philfanzhou/Lexarbor/blob/560d1329f1a6d78bbe68166da0e936493b321a78/src/Lexarbor.Service/Learning/UnitPracticeEndpoints.cs). The v0.2.0-rc.5 tag predates those routes. The choice and mixed question modes also require [Lexarbor PR #440](https://github.com/philfanzhou/Lexarbor/pull/440), merged as `59c954fd`, which migrates Lexarbor's learner schema to version 4. Upgrade Lexarbor before the User Portal: an older Lexarbor ignores the mode and starts a spelling session, which the portal rejects as an unexpected response. Student forwards the new request fields unchanged. Lexarbor's learning service also needs its own catalog origin and catalog-scoped key to create the practice snapshot. Saving a missed word uses Lexarbor's existing meaning-submissions key (`Lexarbor:Integration:ApiKey`) to resolve the word and meaning. A successful book lookup through Student only verifies Student's catalog configuration. The [live mobile integration check](../../../../../tests/integration/docs/README.md#single-unit-practice) exercises both reads, grading and correction.
 
+For the unit practice book picker, deploy Lexarbor with `GET /api/vocabulary-books/unit-practice` first, then Student and the User Portal.
+
 | Student setting | Purpose |
 |---|---|
 | `Lexarbor:BaseUrl` | Internal HTTPS Lexarbor origin. An explicitly configured trusted HTTP test origin requires `Lexarbor:AllowInsecureHttp=true`. |

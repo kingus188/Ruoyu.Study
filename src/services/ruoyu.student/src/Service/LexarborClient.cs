@@ -31,10 +31,11 @@ public sealed class LexarborClient : ILexarborClient
     }
 
     /// <summary>启用词书；补充词书（ADR-0027）不在计划可选书单中。</summary>
-    public async Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<LexarborBook>> GetBooksAsync(bool forUnitPractice = false, CancellationToken cancellationToken = default)
     {
-        var books = await GetListAsync<LexarborBookList, IReadOnlyList<LexarborBook>>("api/vocabulary-books/all", BookNotFound, static list => (IReadOnlyList<LexarborBook>)list.Books, cancellationToken).ConfigureAwait(false);
-        return books.Where(book => !IsSupplementary(book.Id)).ToList();
+        var path = forUnitPractice ? "api/vocabulary-books/unit-practice" : "api/vocabulary-books/all";
+        var list = await GetAsync<LexarborBookList>(path, BookNotFound, cancellationToken).ConfigureAwait(false);
+        return list.Books.Where(book => !IsSupplementary(book.Id)).ToList();
     }
 
     public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default)

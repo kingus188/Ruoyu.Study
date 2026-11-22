@@ -42,7 +42,7 @@ public sealed class VocabularyPlanBoundaryTests
         using var anonymous = Client(factory, false);
         (await anonymous.GetAsync($"/api/vocabulary/catalog/books?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var client = Client(factory);
-        foreach (var path in new[] { "/api/vocabulary/catalog/books", $"/api/vocabulary/catalog/books?studentId={OtherId}", $"/api/vocabulary/students/{OtherId}/plan" })
+        foreach (var path in new[] { "/api/vocabulary/catalog/books", $"/api/vocabulary/catalog/books?studentId={OtherId}", $"/api/vocabulary/catalog/books/unit-practice?studentId={OtherId}", $"/api/vocabulary/students/{OtherId}/plan" })
             (await client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         factory.StudentFetcherException = new HttpRequestException("private error");
         (await client.GetAsync($"/api/vocabulary/catalog/books?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);

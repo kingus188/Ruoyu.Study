@@ -149,7 +149,7 @@ public sealed class VocabularyCatalogHttpEndpointTests
 
         public List<string> RequestedBookIds { get; } = [];
 
-        public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<LexarborBook>> GetBooksAsync(bool forUnitPractice = false, CancellationToken cancellationToken = default) =>
             BooksError is null ? Task.FromResult(Books) : Task.FromException<IReadOnlyList<LexarborBook>>(BooksError);
 
         public Task<IReadOnlyList<LexarborUnit>> GetUnitsAsync(string bookId, CancellationToken cancellationToken = default)

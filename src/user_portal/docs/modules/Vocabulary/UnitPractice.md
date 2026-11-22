@@ -20,7 +20,7 @@ The existing vocabulary study layer renders every question. It retains the mobil
 
 ## Portal and Student routes
 
-All four routes use the base path `/api/vocabulary/students/{studentId}/unit-practice`. The authenticated BFF verifies the account's access to that student. Student forwards the canonical request through the existing learner gateway, including provisioning and store binding. Browser credentials stay at the Portal. Book and unit selection use the existing catalog endpoints. Adding a word uses the [authorized notebook item route](Notebook.md).
+All four routes use the base path `/api/vocabulary/students/{studentId}/unit-practice`. The authenticated BFF verifies the account's access to that student. Student forwards the canonical request through the existing learner gateway, including provisioning and store binding. Browser credentials stay at the Portal. The picker reads `GET /api/vocabulary/catalog/books/unit-practice?studentId={studentId}`. Student requests the practice list from Lexarbor and applies its configured supplementary-book exclusion. Students see enabled, manually maintained books, including imported books that share a name with the AI supplement. Unit selection uses the existing catalog units endpoint. Adding a word uses the [authorized notebook item route](Notebook.md).
 
 | Operation | Request | Response |
 | --- | --- | --- |

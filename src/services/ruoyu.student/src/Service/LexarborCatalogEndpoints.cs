@@ -11,7 +11,10 @@ public static class LexarborCatalogEndpoints
     public static void MapLexarborCatalog(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/vocabulary");
-        group.MapGet("/catalog/books", GetCatalogBooks);
+        group.MapGet("/catalog/books", (ILexarborClient catalog, CancellationToken ct) =>
+            GetCatalogBooksAsync(catalog, false, ct));
+        group.MapGet("/catalog/books/unit-practice", (ILexarborClient catalog, CancellationToken ct) =>
+            GetCatalogBooksAsync(catalog, true, ct));
         group.MapGet("/catalog/books/{bookId}/units", GetCatalogBookUnits);
         group.MapGet("/notebook/search", Search);
     }
@@ -30,11 +33,11 @@ public static class LexarborCatalogEndpoints
         catch (LexarborCatalogException error) { return CatalogError(error); }
     }
 
-    private static async Task<IResult> GetCatalogBooks(ILexarborClient lexarbor, CancellationToken cancellationToken)
+    private static async Task<IResult> GetCatalogBooksAsync(ILexarborClient lexarbor, bool forUnitPractice, CancellationToken cancellationToken)
     {
         try
         {
-            var books = await lexarbor.GetBooksAsync(cancellationToken).ConfigureAwait(false);
+            var books = await lexarbor.GetBooksAsync(forUnitPractice, cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { success = true, data = new { books } });
         }
         catch (LexarborCatalogException error)
