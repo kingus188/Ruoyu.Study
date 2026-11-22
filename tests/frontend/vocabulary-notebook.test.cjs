@@ -152,7 +152,8 @@ test('an unknown word opens the submission form and posts the definition for rev
 test('a keyword only matching longer words counts as unknown and opens the form',async()=>{
  const p=page(false,(url,options)=>Promise.resolve(url.includes('/search')?reply({items:[match('m1','running','跑步')]}):reply({items:[]})))
  await flush()
- assert.match(await p.html(),/词库里没有的词，可以自己填写释义/)
+ assert.match(await p.html(), /查看生词本/)
+ assert.doesNotMatch(await p.html(), /最近加入/)
  p.ui.keyword.value='RUN ';await p.ui.search();await flush()
  const html=await p.html()
  assert.equal(p.ui.showSubmit.value,true);assert.equal(p.ui.draft.word,'RUN')
@@ -229,6 +230,31 @@ function photoBackend(candidates = preview.candidates) {
  }
  return backend
 }
+
+for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} photo confirmation skips existing meanings after the selection changes`, async () => {
+ const pear = meaning('pear-fruit', 'pear', '梨')
+ const tree = meaning('pear-tree', 'pear', '梨树')
+ const backend = photoBackend([{ word: 'pear', state: 'matched', meaningId: tree.meaningId, meanings: [pear, tree] }])
+ const p = page(teacher, backend.handler, { photoStatus: backend.handler })
+ try {
+  await flush()
+  await p.ui.importPhoto(photo())
+  backend.recognize()
+  await p.ui.refreshPhoto()
+  const row = p.ui.candidates.value[0]
+  assert.equal(row.checked, true)
+  row.choice = pear.meaningId
+  assert.doesNotMatch(await p.html(), /aria-label="选择 pear"/)
+  assert.equal(p.ui.checkedCount.value, 0)
+  assert.equal(p.ui.incompleteCount.value, 0)
+  await p.ui.addCandidates()
+  assert.equal(backend.selections.length, 0)
+  row.choice = tree.meaningId
+  assert.match(await p.html(), /aria-label="选择 pear"/)
+  await p.ui.addCandidates()
+  assert.deepEqual(backend.selections, [[{ key: 0, word: 'pear', meaningId: 'pear-tree' }]])
+ } finally { p.dispose() }
+})
 
 for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} can return while recognition is running and later recover the preview`, async () => {
  const backend = photoBackend()

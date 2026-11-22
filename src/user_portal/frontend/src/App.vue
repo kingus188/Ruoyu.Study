@@ -97,13 +97,14 @@
         <section v-else class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习设置</button>
-            <button type="button" role="tab" :aria-selected="vocabularySection === 'notebook'" :class="{ active: vocabularySection === 'notebook' }" @click="setVocabularySection('notebook')">生词本</button>
+            <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
-          <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans')" @session="vocabularySession = $event" />
-          <VocabularyPlans v-else-if="vocabularySection === 'plans'" embedded />
-          <VocabularyNotebook v-else-if="vocabularySection === 'notebook'" :key="userInfo?.userId" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
+          <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
+          <template v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`">
+            <VocabularyPlans :initial-edit="openScopeEditor" />
+            <VocabularyNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" />
+          </template>
           <VocabularyStats v-else embedded />
         </section>
       </div>
@@ -193,7 +194,7 @@ import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
-type VocabularySection = 'learning' | 'plans' | 'notebook' | 'statistics'
+type VocabularySection = 'learning' | 'plans' | 'statistics'
 type DailyModule = 'vocabulary' | 'listening'
 
 // The sign-in line comes from the rotation pool (ADR-0030); the default stays when the pool is empty or unreachable.
@@ -287,7 +288,9 @@ const setTab = (tab: string) => {
   activeTab.value = tab as TabId
 }
 
-const setVocabularySection = (section: VocabularySection) => {
+const openScopeEditor = ref(false)
+const setVocabularySection = (section: VocabularySection, editScope = false) => {
+  openScopeEditor.value = editScope
   vocabularySection.value = section
   nextTick(() => vocabPageRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }

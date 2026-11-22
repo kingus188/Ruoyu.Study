@@ -207,18 +207,22 @@ export function useVocabularyPlans() {
     await loadUnits()
   }
 
-  async function mutate() {
-    if (!studentId.value || saving.value || loading.value || unitsLoading.value || !ready.value) return
+  async function mutate(field: 'scope' | 'count' | 'all' = 'all', count = dailyNewWords.value) {
+    if (!studentId.value || saving.value || loading.value || (field !== 'count' && unitsLoading.value) || !ready.value) return
     const active = plans.value.active
-    const expanding = teacherControlled.value && scopeChanged.value
-    if ((!teacherControlled.value || expanding) && !unitsReady.value) return
-    if (teacherControlled.value && (expanding ? !expansionValid.value || dailyNewWords.value < active!.dailyNewWords
-      : dailyNewWords.value <= active!.dailyNewWords)) {
+    const writeScope = field !== 'count'
+    const writeCount = !active || field !== 'scope'
+    const expanding = teacherControlled.value && writeScope && scopeChanged.value
+    if (writeScope && (!teacherControlled.value || expanding) && !unitsReady.value) return
+    if (writeCount && (!Number.isInteger(count) || count < 1 || count > 200)) {
+      error.value = '每组词数须为 1–200 的整数'; return
+    }
+    if (teacherControlled.value && (expanding ? !expansionValid.value || (writeCount && count < active!.dailyNewWords)
+      : !writeCount || count <= active!.dailyNewWords)) {
       error.value = '老师控制的计划只能追加词书或单元、提高每组词数'; return
     }
-    if ((drafts().some(row => !row.bookId) || !Number.isInteger(dailyNewWords.value) || dailyNewWords.value < 1 || dailyNewWords.value > 200)) {
-      error.value = '请选择词书，每组词数须为 1–200 的整数'; return
-    }
+    if (writeScope && drafts().some(row => !row.bookId)) { error.value = '请选择词书'; return }
+    if (!writeScope && !active) { dailyNewWords.value = count; return true }
     const rows = drafts()
     // One book on both sides keeps the original bookId / unitIds contract; otherwise send the whole list.
     const single = rows.length === 1 && (!active || planSegments(active).length === 1) && !teacherControlled.value
@@ -230,15 +234,17 @@ export function useVocabularyPlans() {
     error.value = ''
     notice.value = ''
     let refresh = false
+    let saved = false
     try {
       const path = active ? `plans/${encodeURIComponent(active.id)}?studentId=${encodeURIComponent(id)}` :
         `students/${encodeURIComponent(id)}/plans`
-      const body = teacherControlled.value
-        ? { version: active!.version, ...(expanding ? listBody : {}), dailyNewWords: dailyNewWords.value }
-        : { ...(active ? { version: active.version } : {}), ...(single ? { bookId: rows[0]!.bookId, unitIds: [...rows[0]!.unitIds] } : listBody),
-          dailyNewWords: dailyNewWords.value }
+      const scopeBody = single ? { bookId: rows[0]!.bookId, unitIds: [...rows[0]!.unitIds] } : listBody
+      const body = { ...(active ? { version: active.version } : {}),
+        ...(writeScope && (!teacherControlled.value || expanding) ? scopeBody : {}),
+        ...(writeCount ? { dailyNewWords: count } : {}) }
       await request(path, controller, active ? 'PUT' : 'POST', body)
       if (!current(epoch, id) || controller.signal.aborted) return
+      saved = true
       notice.value = active ? '计划已更新' : '计划已创建'
       refresh = true
     } catch (failure) {
@@ -252,6 +258,7 @@ export function useVocabularyPlans() {
       if (current(epoch, id)) saving.value = false
     }
     if (refresh && current(epoch, id)) await reload()
+    return saved && current(epoch, id)
   }
 
   function reset() {
@@ -270,5 +277,5 @@ export function useVocabularyPlans() {
   return { studentId, books, units, plans, loading, saving, unitsLoading, unitsReady, unitsError, ready, error, notice,
     bookId, unitIds, dailyNewWords, teacherControlled,
     segments, segmentIndex, currentLocked, wholeBookLocked, lockedUnit, usedElsewhere, scopeChanged, expansionValid, canSave,
-    reload, selectBook, selectSegment, addSegment, removeSegment, retryUnits, toggleUnit, wholeBook, save: () => mutate() }
+    reload, selectBook, selectSegment, addSegment, removeSegment, retryUnits, toggleUnit, wholeBook, save: mutate }
 }

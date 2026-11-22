@@ -436,27 +436,32 @@ const studentDrawer = (initialView, extra = {}) => vocabProps(['student-b'], { u
 // Neighboring components are stubs named by their import path (wrapped once by the CommonJS default interop).
 const stub = (view, name) => view.nodes.find(node => [node?.type?.name, node?.type?.default?.name].some(n => n === `./${name}.vue` || n === `@shared/components/data/${name}.vue`))
 
-test('the student drawer has the notebook, settings and learning-status tabs, opens on the requested one and saves only from settings', async () => {
-  const h = harness()
-  const props = studentDrawer('notebook')
+test('the plan tab offers notebook and scope actions for the same student; scope saves leave it open', async () => {
+  const h = harness({ detailPlan: activePlan('student-b') })
+  const props = studentDrawer('settings')
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
     let view = c.render()
-    assert.match(view.text, /Student B/)
-    for (const label of ['生词本', '学习设置', '学习情况']) assert.ok(view.button(label), label)
-    assert.equal(view.button('学习概览'), undefined, 'the overview tab is gone')
-    assert.equal(stub(view, 'VocabularyOverview'), undefined)
+    for (const label of ['学习计划', '学习情况']) assert.ok(view.button(label))
+    assert.equal(view.button('生词本'), undefined)
     const notebook = stub(view, 'VocabularyNotebook')
     assert.equal(notebook.props['student-id'], 'student-b'); assert.ok('teacher' in notebook.props)
-    assert.equal(view.button('保存设置'), undefined, 'no save button outside the settings tab')
-    view.button('学习设置').props.onClick(); await settle()
+    const count = stub(view, 'VocabularyPlanCount')
+    assert.ok(await count.props.save(24))
+    assert.deepEqual(Object.keys(h.requests.find(r => r.method === 'PUT').body).sort(), ['dailyNewWords', 'version'])
+    const scope = stub(view, 'VocabularyPlanScope')
+    assert.equal(scope.props.action, '调整范围')
+    scope.props.onToggle(); await settle()
     view = c.render()
-    assert.equal(c.ui.studentView.value, 'settings')
-    assert.ok(view.button('保存设置'))
-    assert.doesNotMatch(view.text, /共 \d+ 人/, 'the one student is the title, not a target list')
-    props.visible = false; await settle(); props.initialView = 'settings'; props.visible = true; await settle()
-    assert.equal(c.ui.studentView.value, 'settings', 'each open starts on the requested tab')
+    assert.ok(view.button('保存词书与单元'))
+    c.ui.vocabScope.value = formValue([{ bookId: 'book-1', unitIds: ['unit-1'] }], 25)
+    await c.ui.handleSubmit(); await settle()
+    assert.deepEqual(Object.keys(h.requests.filter(r => r.method === 'PUT').at(-1).body).sort(), ['segments', 'version'])
+    assert.equal(c.ui.editingScope.value, false)
+    assert.ok(stub(c.render(), 'VocabularyNotebook'))
+    assert.ok(h.events.some(([name]) => name === 'created'))
+    assert.ok(!h.events.some(([name]) => name === 'close'))
   } finally { c.stop() }
 })
 
@@ -474,10 +479,10 @@ test('opening reads the requested tab and list even when visible arrives before 
     assert.equal(status.props['student-id'], 'student-b')
     assert.equal(status.props['initial-view'], 'due')
     assert.deepEqual({ ...status.props['initial-counts'] }, { mastered: 210, due: 96, errorProne: 7 })
-    assert.equal(c.render().button('保存设置'), undefined, 'no save button on the learning-status tab')
+    assert.equal(c.render().button('保存词书与单元'), undefined, 'no save button on the learning-status tab')
     props.visible = false; props.initialView = undefined; await settle()
-    props.visible = true; props.initialView = 'notebook'; await settle()
-    assert.equal(c.ui.studentView.value, 'notebook', 'a reopen takes the new tab, not the last one')
+    props.visible = true; props.initialView = 'settings'; await settle()
+    assert.equal(c.ui.studentView.value, 'settings', 'a reopen takes the new tab, not the last one')
   } finally { c.stop() }
 })
 
@@ -502,6 +507,7 @@ test('student-controlled settings warn about the transfer and offer no revoke', 
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
+    stub(c.render(), 'VocabularyPlanScope').props.onToggle(); await settle()
     const view = c.render()
     assert.match(view.text, /原本由学生自己管理，保存后转为由你管理/)
     assert.equal(view.button('撤销指派'), undefined)
@@ -514,6 +520,7 @@ test('teacher-controlled settings hand control back after confirmation and close
   const c = h.component('CreateTaskModal', props)
   try {
     props.visible = true; await settle()
+    stub(c.render(), 'VocabularyPlanScope').props.onToggle(); await settle()
     const view = c.render()
     const revoke = view.button('撤销指派')
     assert.match(revoke.props.class, /task-button--danger/, 'revoke stays visually separate from saving')

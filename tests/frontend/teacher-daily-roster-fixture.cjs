@@ -70,7 +70,7 @@ const listeningDays = (studentId, month) => {
   }
   return days
 }
-// Synthetic notebooks for the drawer's 生词本 tab; the search matches by prefix like Lexarbor.
+// Synthetic notebooks for the drawer's plan tab; the search matches by prefix like Lexarbor.
 const notebooks = {}
 const notebookOf = studentId => notebooks[studentId] ??= [{ id: `nb-${studentId}`, wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'student', addedAt: '2026-10-16T08:00:00Z', learned: false }]
 const notebookSearch = keyword => keyword && 'library'.startsWith(keyword) ? [{ wordId: 'w-library', word: 'library', wordKey: 'library', phoneticUk: null, phoneticUs: 'ˈlaɪbreri', bookId: 'b1', bookName: '人教版八年级上册', meaningId: 'm-library', partOfSpeech: 'n.', meaning: '图书馆', meaningKey: '图书馆' }] : []
@@ -127,6 +127,7 @@ const server = http.createServer(async (req, res) => {
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/plan$/))) { ok({ active: planOf(m[1]), latestFinished: null }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/check-ins$/))) { ok(checkIns(m[1], url.searchParams.get('from'), url.searchParams.get('to'))); return }
     if (api === '/api/admin/vocabulary/notebook/search') { ok({ items: notebookSearch((url.searchParams.get('keyword') || '').trim().toLowerCase()) }); return }
+    if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/notebook(\/items(?:\/([^/]+)\/remove)?)?$/))) {
       const items = notebookOf(m[1])
       if (m[3]) { notebooks[m[1]] = items.filter(item => item.id !== m[3]); ok(null); return }

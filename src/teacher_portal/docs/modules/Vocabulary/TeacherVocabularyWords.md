@@ -13,7 +13,7 @@ A teacher sees exactly which words a student has mastered, which meanings are du
 
 ## Page
 
-The Daily roster's 已掌握, 待复习 and 易错词 numbers on each vocabulary card are buttons. Each opens the student's drawer (`CreateTaskModal`) at the 学习情况 tab with that list selected; 管理 still opens 学习设置. The drawer's tabs are 生词本, 学习设置 and 学习情况.
+The Daily roster's 已掌握, 待复习 and 易错词 numbers on each vocabulary card are buttons. Each opens the student's drawer (`CreateTaskModal`) at the 学习情况 tab with that list selected; 管理 opens 学习计划, with scope editing and notebook actions together.
 
 The tab is designed for phones first:
 

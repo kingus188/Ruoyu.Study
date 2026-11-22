@@ -157,7 +157,7 @@ test('teacher books on a student page keep their book and units; a whole book ca
     let html = await c.html()
     assert.equal((html.match(/老师安排/g) ?? []).length, 2)
     assert.doesNotMatch(html, /换书|>移除</)
-    assert.equal((html.match(/调整单元/g) ?? []).length, 1, 'only the book with units can be extended')
+    assert.equal((html.match(/追加单元/g) ?? []).length, 1, 'only the book with units can be extended')
     c.ui.toggleAdjust(0)
     html = await c.html()
     assert.match(html, /可以在老师安排的单元后追加单元，或改为整本书/)
