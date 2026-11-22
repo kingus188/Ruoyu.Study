@@ -49,7 +49,13 @@ async function scenario(base, viewport) {
   })
   await page.route('**/api/admin/vocabulary/plans/*', async route => {
     if (route.request().method() !== 'PUT') return route.continue()
-    assert.deepEqual(Object.keys(route.request().postDataJSON()).sort(), ['dailyNewWords','version'])
+    const payload = route.request().postDataJSON()
+    if (route.request().url().endsWith(students[1].id.replace('2222222','4444444'))) {
+      assert.deepEqual(payload, { version: 3, dailyNewWords: 30 })
+      writes.push('takeover')
+      return route.continue()
+    }
+    assert.deepEqual(payload, { version: 3, dailyNewWords: 25 })
     writes.push('save')
     await new Promise(resolve => { releaseSave = resolve; saveStarted() })
     return route.continue()
@@ -149,6 +155,12 @@ async function scenario(base, viewport) {
     await settings.getByRole('button',{name:'接管当前计划',exact:true}).waitFor()
     assert.equal(await settings.getByRole('spinbutton').count(),0)
     assert.equal(await settings.getByRole('button',{name:'撤销指派',exact:true}).count(),0)
+    assert(!writes.includes('takeover'))
+    await settings.getByRole('button',{name:'接管当前计划',exact:true}).click()
+    await settings.getByText('老师安排',{exact:true}).waitFor()
+    assert.equal(writes.filter(w => w === 'takeover').length,1)
+    await settings.getByRole('button',{name:'调整范围',exact:true}).click()
+    await settings.getByRole('button',{name:'撤销指派',exact:true}).waitFor()
     await settings.getByRole('button',{name:'关闭学习计划',exact:true}).click(); await settings.waitFor({state:'hidden'})
     await page.getByRole('tab',{name:/听课文/}).first().click()
     await page.locator('.rr:not(.rr--head)').first().click()
