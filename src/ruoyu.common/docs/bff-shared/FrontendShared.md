@@ -38,7 +38,7 @@
 
 ### 账号菜单与站点权限
 
-所有已确认目标统一发出 `switch-portal(role)`，由两端 `useAuth.navigateToPortal` 调用共享 `portalSwitch.ts`。每次提交目标端认证 JSON SSO，成功安装当前账号凭据后才导航；不依赖目标已有登录。接口、账号/权限检查、存储隔离和兼容策略的唯一合同见 [同域连续切换](./PortalAuthBff.md#同域连续切换契约)。
+Selecting another site in the account menu or the student profile opens the same confirmation dialog. Users can cancel, switch once, or select the checkbox to make the destination their default for future sign-ins in this browser. The shell emits `switch-portal(role, remember)` on confirmation. See the [switching contract](./PortalAuthBff.md#同域连续切换契约).
 
 两端均使用 `PortalAccountMenu`。顶栏账号入口只保留头像、当前站点文字与下拉箭头，沿用学生切换入口的轻量样式；默认、悬停和展开时均无外框、底色或阴影，保留至少 44px 的触摸高度和键盘焦点提示。桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
 

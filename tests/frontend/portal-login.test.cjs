@@ -230,7 +230,7 @@ function collect(node, out = []) {
   else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
   return out
 }
-function dialog(portal, handler) {
+function dialog(portal, handler, extraProps = {}) {
   const lifecycle = [], requests = [], scope = vue.effectScope()
   const h = harness(portal, (url, init = {}) => {
     requests.push({ url, init })
@@ -244,7 +244,7 @@ function dialog(portal, handler) {
   const script = compileScript(descriptor, { id: 'login-ui' })
   const template = compileTemplate({ source: descriptor.template.content, filename, id: 'login-ui', compilerOptions: { bindingMetadata: script.bindings } })
   assert.deepEqual(template.errors, [])
-  const props = { role: portal === 'user' ? 'student' : portal }
+  const props = { role: portal === 'user' ? 'student' : portal, ...extraProps }
   const ui = scope.run(() => h.load(filename + '.script', script.content).default.setup(props, { expose: () => {} }))
   const render = h.load(filename + '.render', template.code).render
   const view = () => {
@@ -262,6 +262,49 @@ function noPrivateOutput(d) {
   const output = JSON.stringify({ logs: d.logs, storage: [...d.storage], error: d.ui.errorMessage.value })
   for (const secret of [password.password, sms.phone, sms.code, disabled.message]) assert.equal(output.includes(secret), false)
 }
+
+for (const [portal, target, targetPath] of [['user', 'teacher', '/teacher/'], ['teacher', 'student', '/']]) {
+  test(`${portal}: explicit login follows only its account default and drops it on revoked access`, async () => {
+    let admitted = true
+    const d = dialog(portal, async url => {
+      if (url.includes('login-options')) return json(enabled)
+      if (!url.endsWith('/sso')) return json(reply())
+      return admitted ? json(reply({ students: [{ id: 'linked', name: 'Student' }] })) : new Response(null, { status: 403 })
+    })
+    const navigation = []
+    d.context.window.location = { assign: path => navigation.push(path) }
+    try {
+      d.storage.set('defaultPortal:another-account', target)
+      await d.open(); fillPassword(d); await d.ui.handleLogin()
+      assert.equal(d.requests.some(r => r.url.endsWith('/sso')), false)
+
+      d.auth.logout()
+      d.storage.set('defaultPortal:identity-1', target)
+      await d.open(); fillSms(d); await d.ui.handleLogin()
+      assert.deepEqual(navigation, [targetPath])
+      assert.equal(d.requests.at(-1).url, targetPath + 'api/auth/sso')
+
+      admitted = false
+      d.auth.logout()
+      await d.open(); fillPassword(d); await d.ui.handleLogin()
+      assert.deepEqual(navigation, [targetPath])
+      assert.equal(d.auth.isLoggedIn.value, true)
+      assert.equal(d.storage.has('defaultPortal:identity-1'), false)
+      assert.equal(d.storage.get('defaultPortal:another-account'), target)
+    } finally { d.stop() }
+  })
+}
+
+test('a student reminder takes precedence over a remembered teacher site on sign-in', async () => {
+  const d = dialog('user', url => url.includes('login-options') ? json(enabled) : json(reply()), { stayOnSite: true })
+  try {
+    d.storage.set('defaultPortal:identity-1', 'teacher')
+    await d.open(); fillPassword(d); await d.ui.handleLogin()
+    assert.equal(d.auth.isLoggedIn.value, true)
+    assert.equal(d.requests.some(r => r.url.endsWith('/sso')), false)
+    assert.equal(d.storage.get('defaultPortal:identity-1'), 'teacher')
+  } finally { d.stop() }
+})
 
 test('student login copy points at 错题 for every entry; staff copy is unchanged', async () => {
   const stale = /个人中心|我的页面|学习记录|学习资料/

@@ -151,6 +151,8 @@ async function open(page, trigger = '.topbar-account') {
       await s.page.getByRole('button', { name: '个人中心', exact: true }).click()
       const switched = s.page.waitForResponse(r => r.url() === base + '/teacher/api/auth/sso', { timeout: 3000 })
       await s.page.getByRole('button', { name: /进入教师端/ }).click()
+      await s.page.getByRole('checkbox', { name: '下次登录时默认进入教师站' }).check()
+      await s.page.getByRole('button', { name: '设为默认并切换' }).click()
       const response = await switched, request = response.request()
       check(response.status() === 200, 'profile teacher shortcut exchanges successfully')
       check(request.method() === 'POST' && !!request.headers().authorization
@@ -159,6 +161,17 @@ async function open(page, trigger = '.topbar-account') {
       await s.page.locator('.topbar-account').waitFor()
       check(await s.page.evaluate(() => JSON.parse(localStorage.getItem('teacherData'))?.userInfo?.userId === 'fixture-id'), 'profile shortcut installs the same account')
       check(await s.page.evaluate(() => localStorage.getItem('authToken')) === sourceToken, 'profile shortcut preserves the source session')
+
+      // Visit the student site once, then explicitly sign in again there.
+      await open(s.page)
+      await s.page.locator('button.menu-site').filter({ hasText: '学生' }).click()
+      await s.page.getByRole('button', { name: '仅本次切换' }).click()
+      await s.page.waitForURL(base + '/')
+      await open(s.page)
+      await s.page.getByRole('button', { name: '退出登录', exact: true }).last().click()
+      await s.login()
+      await s.page.waitForURL(base + '/teacher/')
+      check(await s.page.evaluate(() => localStorage.getItem('defaultPortal:fixture-id')) === 'teacher', 'a new student sign-in follows the remembered teacher site')
     } finally { await s.context.close() }
   }
   {
@@ -169,6 +182,7 @@ async function open(page, trigger = '.topbar-account') {
       await s.login(staff)
       await open(s.page)
       await s.page.locator('button.menu-site').filter({ hasText: '学生' }).click()
+      await s.page.getByRole('button', { name: '仅本次切换' }).click()
       await s.page.waitForURL(base + '/')
       await s.page.locator('.topbar-account').waitFor()
       await open(s.page)
@@ -180,6 +194,7 @@ async function open(page, trigger = '.topbar-account') {
         await route.fulfill({ response })
       })
       await s.page.locator('button.menu-site').filter({ hasText: '教师' }).click()
+      await s.page.getByRole('button', { name: '仅本次切换' }).click()
       await s.page.waitForURL(base + '/teacher/')
       check(JSON.stringify(fields) === JSON.stringify(['refreshToken']), 'authorized teacher entry uses authenticated JSON SSO')
       check(true, `${staff}: authorized round trip`)
