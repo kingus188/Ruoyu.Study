@@ -7,7 +7,7 @@
 <title>若愚智库 · 教师端（重设计样稿）</title>
 <style>
 /* ============================================================
-   设计令牌 Design Tokens（三端共用）
+   设计令牌 Design Tokens（两端共用）
    ============================================================ */
 :root{
   --bg:#F3F4F7;
@@ -762,7 +762,7 @@ fieldset.fs[disabled]{opacity:.62}
 </head>
 <body>
 <div class="stage">
-  <aside class="stage-note"><b>K3 · 能力核对版</b>三端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">六端入口与功能对照 →</a></aside>
+  <aside class="stage-note"><b>K3 · 能力核对版</b>两端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">门户入口与功能对照 →</a></aside>
 
   <div class="device" id="device">
     <header class="appbar" id="appbar"></header>
@@ -779,7 +779,7 @@ fieldset.fs[disabled]{opacity:.62}
     <div class="toast-zone" id="toastZone"></div>
   </div>
 
-  <aside class="stage-note"><b>K3 · 能力核对版</b>三端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">六端入口与功能对照 →</a></aside>
+  <aside class="stage-note"><b>K3 · 能力核对版</b>两端界面按当前实现整理。<br>所有数据与操作均为本地演示。<br><a href="index.html">门户入口与功能对照 →</a></aside>
 </div>
 
 <script>
@@ -918,7 +918,7 @@ function avColor(name){ let h = 0; for (const c of name) h = (h * 31 + c.charCod
 </script>
 <script>
 /* ============================================================
- * 功能补全层 · 通用（三端共用）
+ * 功能补全层 · 通用（两端共用）
  * 对照 src/*_portal/frontend 与 ruoyu.common/frontend/shared 真实组件补齐：
  * LoginDialog（双登录方式）、ChangePasswordDialog、ConfirmDialog、
  * CalendarGrid / StudentCheckInCalendar、词书目录、记忆阶段与易错词义。
@@ -1768,7 +1768,7 @@ function openPortalSheet(){
           ${p.key===PORTAL.key ? `<span style="color:var(--brand)">${ic('check',16)}</span>` : ic('right',14)}
         </button>`).join('')}
     </div>
-    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">三个角色共用同一条错题流水线</p>` });
+    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">学生上传，教师审核</p>` });
   $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
 }
 
