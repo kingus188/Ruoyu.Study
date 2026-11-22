@@ -12,7 +12,13 @@ export function preferredPortal(accountId: string, storage: Storage = localStora
   return role === 'student' || role === 'teacher' ? role : null
 }
 
+export async function switchToDefaultPortal(source: PortalRole, accountId: string, token: string): Promise<boolean> {
+  const target = preferredPortal(accountId)
+  return !target || target === source || switchPortal(source, target, accountId, token)
+}
+
 interface SwitchOptions {
+  preserveDefaultOnDenial?: boolean
   remember?: boolean
   request?: typeof fetch
   storage?: Storage
@@ -21,7 +27,7 @@ interface SwitchOptions {
 
 /** Use only this Portal's credentials; replace a destination only after a confirmed same-account grant. */
 export async function switchPortal(source: PortalRole, target: PortalRole, accountId: string, accessToken: string,
-  { remember = false, request = fetch, storage = localStorage,
+  { remember = false, preserveDefaultOnDenial = false, request = fetch, storage = localStorage,
     navigate = path => window.location.assign(path) }: SwitchOptions = {}): Promise<boolean> {
   if (source === target) return true
   const from = portalStorageKeys[source], to = portalStorageKeys[target]
@@ -44,7 +50,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     if (!current()) throw new Error('账号已变化，本次切换已取消')
     if (response.status === 401) return false
     if (response.status === 403) {
-      if (preferredPortal(accountId, storage) === target) storage.removeItem(preferenceKey(accountId))
+      if (!preserveDefaultOnDenial && preferredPortal(accountId, storage) === target) storage.removeItem(preferenceKey(accountId))
       throw new Error('当前账号没有目标门户权限，或目标登录方式不可用')
     }
     if (!response.ok) throw new Error('切换暂时不可用，请稍后重试')

@@ -53,6 +53,9 @@ public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
     {
         private static readonly string[] OwnedStudentIds = { "student", "good", "bad", "synthetic-student" };
 
+        public Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken) =>
+            FetchAsync(userId, cancellationToken);
+
         public Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();

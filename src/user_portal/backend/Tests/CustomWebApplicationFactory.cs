@@ -17,6 +17,7 @@ namespace WebApi.Tests;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     public Mock<HttpMessageHandler> MockIdentityHttpHandler { get; } = new();
+    public Mock<HttpMessageHandler> MockTeacherHandler { get; } = new();
     public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<IMistakeHttpClient> MockMistakeClient { get; } = new();
 
@@ -67,6 +68,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureTestServices(services =>
         {
+            services.AddHttpClient("TeacherPortal").ConfigurePrimaryHttpMessageHandler(() => MockTeacherHandler.Object);
             services.AddHttpClient("IdentityService")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
@@ -93,6 +95,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                     var logger = loggerFactory?.CreateLogger<StudentInfoFetcher>() ?? NullLogger<StudentInfoFetcher>.Instance;
                     var realFetcher = new StudentInfoFetcher(MockStudentClient.Object, logger);
                     return await realFetcher.FetchAsync(userId, ct);
+                });
+            mockFetcher.Setup(f => f.FetchStrictAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns<string, CancellationToken>((id, ct) =>
+                {
+                    FetcherRequestedAccountIds.Add(id);
+                    if (StudentFetcherException != null) return Task.FromException<List<StudentInfo>>(StudentFetcherException);
+                    if (AllowedStudents != null) return Task.FromResult(AllowedStudents);
+                    return new StudentInfoFetcher(MockStudentClient.Object, NullLogger<StudentInfoFetcher>.Instance)
+                        .FetchStrictAsync(id, ct);
                 });
             services.RemoveAll(typeof(IStudentInfoFetcher));
             services.AddSingleton(mockFetcher.Object);

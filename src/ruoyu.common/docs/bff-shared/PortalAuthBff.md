@@ -346,6 +346,12 @@ public class EnumOptionsSettings
 
 The browser saves a default site under the authenticated account ID when the user opts in and the target SSO succeeds. A one-time switch preserves the previous choice. On a later password or SMS sign-in, a different default triggers one ordinary SSO request. The destination checks current teacher membership or student mapping before navigation. A 403 removes the matching default. An ambiguous or temporary failure keeps the preference and leaves the user signed in on the source site. Session restoration, SSO arrivals and explicit student reminder links keep their requested destination.
 
+### Student sign-in without a linked student
+
+On an explicit student password or SMS sign-in with a confirmed empty mapping, the student site checks teacher membership. A confirmed teacher proceeds directly through the normal teacher SSO admission, even from a student reminder or with a saved student default. This path neither reads nor updates the default site, including on denial. The teacher landing page accepts an empty student list without a binding prompt.
+
+When both checks confirm absence, the student site offers account switching. An unavailable mapping or membership lookup leaves the source session open with a retry action. Retrying reads the authenticated account's mappings again. A failed teacher exchange also offers retry. Session restoration does not start this automatic exchange. Deploy the student BFF before the frontend so that an empty mapping can be confirmed.
+
 发布顺序：先部署允许多跳的 SignaCore，确认两条有向信任和目标准入，再同步发布两个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
 
 验证：共享认证测试、两个门户后端测试、两端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。

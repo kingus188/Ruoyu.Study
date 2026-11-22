@@ -16,4 +16,7 @@ public interface IStudentInfoFetcher
     /// not canceled, are logged and converted to an empty list.
     /// </summary>
     Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Reads current mappings and propagates unavailable or malformed responses.</summary>
+    Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken = default);
 }

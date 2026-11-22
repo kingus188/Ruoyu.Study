@@ -15,7 +15,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
-    :hide-student-switch="activeTab === 'vocabulary'"
+    :hide-student-switch="activeTab === 'vocabulary' || students.length === 0"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -101,18 +101,6 @@
     </template>
 
     <Transition name="toast">
-      <div v-if="showNoStudentTip" class="app-tip app-tip--warn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16v.1"/>
-        </svg>
-        <span>未找到关联的学生信息，请联系管理员绑定学生账号</span>
-        <button class="tip-close" aria-label="关闭提示" @click="dismissTip">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    </Transition>
-
-    <Transition name="toast">
       <div v-if="showSsoError" class="app-tip app-tip--bad">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16v.1"/>
@@ -170,7 +158,7 @@ const baseTabs = [
 ]
 
 const {
-  isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
+  isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector,
   showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
@@ -201,8 +189,6 @@ const { showToast } = useToast()
 
 const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
 const showChangePassword = ref(false)
-const showNoStudentTip = ref(false)
-const tipDismissed = ref(false)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -273,18 +259,6 @@ watch(isLoggedIn, (signedIn) => {
   })
 }, { immediate: true })
 
-watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
-  if (loggedIn && !hasStu && !tipDismissed.value) {
-    showNoStudentTip.value = true
-  } else {
-    showNoStudentTip.value = false
-  }
-})
-
-const dismissTip = () => {
-  showNoStudentTip.value = false
-  tipDismissed.value = true
-}
 async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
   try { await navigateToPortal(target, remember) }
   catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
@@ -363,12 +337,6 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
   line-height: 1.5;
   box-shadow: var(--shadow-elevated);
   backdrop-filter: blur(12px);
-}
-
-.app-tip--warn {
-  border: 1px solid var(--color-accent-yellow-border);
-  background: color-mix(in srgb, var(--color-accent-yellow-bg) 96%, transparent);
-  color: var(--color-accent-yellow);
 }
 
 .app-tip--bad {

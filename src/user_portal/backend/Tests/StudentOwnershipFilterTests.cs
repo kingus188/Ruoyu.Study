@@ -263,6 +263,9 @@ public class StudentOwnershipFilterCancellationTests : IClassFixture<StudentOwne
 
     public sealed class BlockingFetcher : IStudentInfoFetcher
     {
+        public Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken) =>
+            FetchAsync(userId, cancellationToken);
+
         public TaskCompletionSource Entered { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Canceled { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

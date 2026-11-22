@@ -29,19 +29,7 @@ public class StudentInfoFetcher : IStudentInfoFetcher
         {
             var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId, cancellationToken);
 
-            if (studentResponse.Students.Count == 0)
-            {
-                return [];
-            }
-
-            return studentResponse.Students.Select(p => new StudentInfo
-            {
-                Id = p.Id,
-                Name = p.Name,
-                Grade = p.Grade,
-                GradeName = GradeConstants.DisplayNames.TryGetValue(p.Grade, out var name) ? name : "其他",
-                IsDefault = p.IsDefault
-            }).ToList();
+            return MapStudents(studentResponse);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -55,4 +43,20 @@ public class StudentInfoFetcher : IStudentInfoFetcher
             return [];
         }
     }
+
+    public async Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var response = await _studentClient.GetStudentsByIdentityAccountIdStrictAsync(userId, cancellationToken);
+        return MapStudents(response);
+    }
+
+    private static List<StudentInfo> MapStudents(StudentsByAccountResult studentResponse) =>
+        studentResponse.Students.Select(p => new StudentInfo
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Grade = p.Grade,
+            GradeName = GradeConstants.DisplayNames.TryGetValue(p.Grade, out var name) ? name : "其他",
+            IsDefault = p.IsDefault
+        }).ToList();
 }

@@ -117,6 +117,8 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 }
 ```
 
+A successful check returns a boolean membership result. Missing account identity returns 401. A failed, timed-out or malformed response from the teacher service returns 503. Student password/SMS login and `/api/auth/me` return `studentLookupConfirmed` alongside `hasStudent` and `students`. An empty list establishes absence only after a confirmed lookup. See the [sign-in routing contract](../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#student-sign-in-without-a-linked-student).
+
 ---
 
 ### 获取教师门户配置
