@@ -45,6 +45,7 @@ function issuedQuestion(id, kind, direction) {
   }
   return { id, kind, direction, prompt: direction === 'ChineseToEnglish' ? '你好' : kind === 'Review' ? 'greet' : kind === 'Extra' ? 'extra' : 'hello', options: direction === 'ChineseToEnglish' ? [{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}] : [{optionId:'a',text:kind==='Review'?'问候':'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}], expiresAt: '2030-01-01T12:00:00Z' }
 }
+let extraReviewBatch = null
 let dailyTarget = 1, reviewsAllDue = 3, unlocatable = false, activeRace = false;
 // teacherAdjustedAt: undefined omits the field (older Student), otherwise sent on today and the active plan.
 let teacherAdjustedAt;
@@ -59,6 +60,7 @@ const server = http.createServer(async (req, res) => {
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
   if (url.pathname === '/__control') {
+    if (body.reset) extraReviewBatch = null
     dailyTarget = body.reset ? 1 : body.dailyTarget ?? dailyTarget
     learned = body.learned ?? learned
     reviewed = body.reviewed ?? reviewed
@@ -83,6 +85,7 @@ const server = http.createServer(async (req, res) => {
           newWords: { target: dailyTarget, learned },
           learning: { required: dailyTarget, completed: Math.min(learned, dailyTarget), fillReviewRequired: 0, fillReviewCompleted: 0 },
           review: { inScopeRequired: dailyTarget, inScopeCompleted: reviewed, allDue: Math.max(0, dailyTarget + 4 - reviewed) },
+          extraReviewBatchSize: dailyTarget * 2, extraReviewBatch,
           dayCompleted, completedAt: dayCompleted ? '2026-10-11T12:00:00Z' : null, canLearnExtra: dayCompleted, teacherAdjustedAt }
       }
       if (url.pathname.endsWith('/audio')) {
@@ -109,6 +112,17 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname.endsWith('/questions/next')) {
         if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return}
+        if(body.mode === 'extra-review') {
+          if (learned < dailyTarget || reviewed < dailyTarget) { json({ success: false }, 409); return }
+          if (!extraReviewBatch || extraReviewBatch.completedAt && extraReviewBatch.id !== body.extraBatchId) {
+            extraReviewBatch = { id: body.extraBatchId, target: dailyTarget * 2, required: dailyTarget * 2, completed: 0, completedAt: null }
+          }
+          if (extraReviewBatch.completedAt) { ok({status: 'done', reason: 'extra-batch-completed', extraBatch: extraReviewBatch}); return }
+          const id = 'batch-' + extraReviewBatch.id + '-' + extraReviewBatch.completed
+          scores.set(id, { kind: 'Review', batch: true, direction: 'EnglishToChinese' })
+          ok({ status: 'question', question: issuedQuestion(id, 'Review', 'EnglishToChinese'), extraBatch: extraReviewBatch })
+          return
+        }
         if(body.mode==='new'&&learned>=dailyTarget){ok({status:'done',reason:'new-words-completed'});return}
         if(body.mode==='review'&&reviewed>=dailyTarget&&!reviewRepeat){ok({status:'done',reason:'no-due-reviews'});return}
         const id=`question-${++issued}`,direction=directionOverride ?? 'EnglishToChinese',kind=body.mode==='review'?'Review':body.mode==='extra'?'Extra':'New'
@@ -120,7 +134,7 @@ const server = http.createServer(async (req, res) => {
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
         if(answerDelay) await new Promise(resolve => setTimeout(resolve, answerDelay))
         const correct = row.fill ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
-        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=Math.min(dailyTarget,reviewed+1);reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        if(!row.result){answerCount++;if(row.batch){extraReviewBatch.completed++;if(extraReviewBatch.completed===extraReviewBatch.required)extraReviewBatch.completedAt='2026-10-11T14:00:00Z'}else if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=Math.min(dailyTarget,reviewed+1);reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
         ok(row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')

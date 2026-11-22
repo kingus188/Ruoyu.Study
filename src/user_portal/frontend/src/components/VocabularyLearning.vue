@@ -18,7 +18,12 @@
             <div class="bar"><i :style="{ width: percent(dailyProgress.done, dailyProgress.total) + '%' }"></i></div>
             <p class="hint">新词 {{ newWordProgress.total }} 个 · 复习 {{ reviewRequired }} 个</p>
           </div>
-          <p v-if="today.dayCompleted" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+          <template v-if="today.dayCompleted">
+            <p class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+            <p v-if="canStartExtra" class="hint">{{ today.extraReviewBatch?.completedAt === null
+              ? `上次复习到 ${today.extraReviewBatch.completed} / ${today.extraReviewBatch.required}，点「再来一组」继续。`
+              : `再来一组可复习最多 ${today.extraReviewBatchSize} 个已学词。` }}</p>
+          </template>
           <div v-else-if="noTaskToday" class="expand-prompt" role="status">
             <p v-if="today.learning">今天暂无任务。可以在「学习计划」追加词书或单元，明天继续学习。</p>
             <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。可以在「学习计划」追加词书或单元。</p>
@@ -134,11 +139,11 @@
           </div>
           <div v-else-if="finished" class="study-main done">
             <div class="study-done">
-              <span class="done-mark" :data-unavailable="finished === 'no-reviewable-due-cards' || undefined" aria-hidden="true">{{ finished === 'no-reviewable-due-cards' ? '!' : '✓' }}</span>
+              <span class="done-mark" :data-unavailable="(finished === 'no-reviewable-due-cards' || finished === 'no-reviewable-words') || undefined" aria-hidden="true">{{ (finished === 'no-reviewable-due-cards' || finished === 'no-reviewable-words') ? '!' : '✓' }}</span>
               <h2>{{ finishedTitle }}</h2>
               <p v-if="finishedDetail">{{ finishedDetail }}</p>
-              <button v-if="finished === 'scope-exhausted' || finished === 'extra-batch-completed' && today?.newWords.exhausted" class="secondary" @click="openPlans">去追加词书或单元</button>
-              <p v-if="finished === 'extra-batch-completed' && extraBatch">本组已学 <b>{{ extraBatch.completed }} / {{ extraBatch.required }}</b> 个词</p>
+              <button v-if="finished === 'scope-exhausted'" class="secondary" @click="openPlans">去追加词书或单元</button>
+              <p v-if="finished === 'extra-batch-completed' && extraBatch">本组已复习 <b>{{ extraBatch.completed }} / {{ extraBatch.required }}</b> 个词</p>
               <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
               <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
             </div>
@@ -404,15 +409,14 @@ function optionMark(optionId: string) {
   if (qResult.value) return qResult.value.correctOptionId === optionId ? 'correct' : qSelected.value === optionId ? 'wrong' : ''
   return qSelected.value === optionId ? 'selected' : ''
 }
-const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组学习已完成'
+const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组复习已完成'
+  : finished.value === 'no-reviewable-words' ? '暂无可复习的词'
   : !noPlan.value && mode.value !== 'extra' && (today.value?.dayCompleted || ['daily-learning-completed', 'daily-reviews-completed', 'new-words-completed'].includes(finished.value ?? '')) ? '今日学习已完成'
   : finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')
     : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题' : '今日新词已学完')
 // Plans never complete on their own (ADR-0019 continuous plans): reviews continue and new words need a larger scope.
-const finishedDetail = computed(() => finished.value === 'extra-batch-completed'
-  ? (today.value?.newWords.exhausted ? '计划范围内的新词已学完，追加词书或单元后可以继续。' : '可以再学一组，或返回今日。')
-  : finished.value === 'scope-exhausted' ? '计划仍在进行，复习会每天分批安排。可以在计划页追加词书或单元，继续学习新词。'
+const finishedDetail = computed(() => finished.value === 'scope-exhausted' ? '计划仍在进行，复习会每天分批安排。可以在计划页追加词书或单元，继续学习新词。'
   : finished.value === 'no-reviewable-due-cards' ? '还有到期词，但当前词库内容无法出题，请稍后重试。' : '')
 // Fill questions keep the layer inside the visual viewport so 提交 stays above the on-screen keyboard.
 const viewportBox = ref<{ top: number; height: number } | null>(null)

@@ -17,7 +17,7 @@ Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../..
 | 方法与路径 | 参数 |
 |---|---|
 | `GET students/{studentId}/today` | query: `localDate`, `tzOffsetMinutes` |
-| `POST students/{studentId}/questions/next` | 同上 query；body: `{mode:"new"\|"review"\|"extra",extraBatchId?:GUID}` |
+| `POST students/{studentId}/questions/next` | 同上 query；body: `{mode:"new"\|"review"\|"extra"\|"extra-review",extraBatchId?:GUID}` |
 | `GET questions/{questionId}/audio?studentId=…&locale=en-GB\|en-US` | 只读题目发音；locale 严格区分大小写且恰好一次 |
 | `POST questions/{questionId}/answer?studentId=…` | body: `{optionId\|letters\|unknown:true,elapsedMs,localDate,tzOffsetMinutes}` |
 
@@ -85,7 +85,7 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 The Today card and study header share one word counter. The numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`. For older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
 
-Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. The second opens an eligible extra batch. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
+Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. The second opens a review batch after check-in. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
 
 ### 专注答题层
 
@@ -128,8 +128,8 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 
 ## 有限继续学习批次
 
-**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The batch contains additional new words, with its own server word count.
+**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The portal requests `mode: "extra-review"`. The batch targets the daily total (50 for a 25+25 plan) and counts distinct previously learned words. Due words come first, then early reviews. The independent batch counter uses the actual available count, even when all new words in scope have been learned. Answers update memory scheduling.
 
-After the last word, **本组完成** requests the final status. On `extra-batch-completed` the summary shows the actual completed batch size, including a short final batch, and offers scope expansion when exhausted. Another batch requires an explicit **再来一组**. Older servers without batch metadata use the answer count as a fallback.
+After the last word, **本组完成** requests the final status. On `extra-batch-completed` the summary shows the actual completed batch size, including a short batch. With no eligible cards, the portal displays 暂无可复习的词. Another batch requires an explicit **再来一组**. The button is enabled only when the provider advertises `extraReviewBatchSize`. Legacy `extra` batches are kept separate.
 
-BFF只接受extra模式的合法extraBatchId，规范化后转发；批次响应严格投影id/target/required/completed/completedAt，计数须非负且 completed<=required<=target，本批完成时还须完成时间与数量一致。词表、定位、答案和未知字段丢弃。账户关联、取消、迟到响应隔离、答案和发音保护沿用既有边界。
+BFF接受extra或extra-review模式的合法extraBatchId，规范化后转发；批次响应严格投影id/target/required/completed/completedAt，计数须非负且 completed<=required<=target，本批完成时还须完成时间与数量一致。词表、定位、答案和未知字段丢弃。账户关联、取消、迟到响应隔离、答案和发音保护沿用既有边界。

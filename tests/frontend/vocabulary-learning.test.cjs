@@ -7,7 +7,7 @@ const ts = portal('typescript'), vue = portal('vue'), compiler = portal('@vue/co
 const { renderToString } = portal('@vue/server-renderer')
 const flush = async () => { for(let i=0;i<12;i++) { await new Promise(r=>setImmediate(r)); await vue.nextTick() } }
 const response = (data,status=200,code='') => new Response(JSON.stringify({success:status===200,data,errorCode:code}),{status})
-const snapshot = done => ({planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
+const snapshot = done => ({extraReviewBatchSize:2,planId:'plan',localDate:'2026-10-11',newWords:{target:1,learned:done?1:0},review:{inScopeRequired:1,inScopeCompleted:done?1:0,allDue:5},dayCompleted:!!done,completedAt:done?'2026-10-11T12:00:00Z':null,canLearnExtra:!!done})
 const question = {id:'question',kind:'New',direction:'EnglishToChinese',prompt:'hello',options:[{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}],expiresAt:'2030-01-01T12:00:00Z'}
 const score = result => ({questionId:'question',result,correctOptionId:'a',rating:result==='Correct'?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'})
 function vocabularyModule(file) {
@@ -53,7 +53,7 @@ test('new words unknown/wrong, due review and extra obey server snapshots and mo
  });await flush();assert.equal(h.state.today.value.review.allDue,5);assert.equal(h.state.today.value.review.inScopeRequired,1)
  await h.state.next('new');await h.state.answer(null);assert.equal(h.state.result.value.result,'Unknown');assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,true)
  await h.state.next('review');await h.state.answer('b');assert.equal(h.state.result.value.result,'Wrong');assert.equal(h.state.today.value.dayCompleted,true)
- await h.state.next('extra');assert.equal(JSON.parse(h.requests.filter(r=>r.url.includes('/next?')).at(-1).options.body).mode,'extra')
+ await h.state.next('extra');assert.equal(JSON.parse(h.requests.filter(r=>r.url.includes('/next?')).at(-1).options.body).mode,'extra-review')
  for(const r of h.requests.filter(r=>r.url.includes('/answer?'))) {const body=JSON.parse(r.options.body);assert.match(body.localDate,/^\d{4}-\d{2}-\d{2}$/);assert.ok(body.tzOffsetMinutes>=-720&&body.tzOffsetMinutes<=840);assert.ok(body.elapsedMs>=0)}
  h.dispose()
 })
@@ -288,7 +288,7 @@ test('layer header shows the current mode progress from server snapshots',async(
  await h.state.start('new');assert.deepEqual({...h.state.progress.value[0]},{label:'今日学习进度',done:3,total:8})
  await h.state.start('review');assert.deepEqual({...h.state.progress.value[0]},{label:'今日学习进度',done:3,total:8});assert.match(layer(await rendered(h.state)),/<span>今日学习进度<\/span><b>3 \/ 8<\/b>/)
  inScope=3;await h.state.refresh();assert.deepEqual({...h.state.progress.value[0]},{label:'今日学习进度',done:5,total:8})
- await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',text:'已答 0'});await h.state.answer('a');assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',text:'已答 1'});h.dispose()
+ await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',text:'已答 0'});await h.state.answer('a');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',text:'已答 1'});h.dispose()
 })
 test('mode entries honor canLearnExtra and every action locks during a request',async()=>{
  let hold=false,holdToday=false,resolve,resolveToday;const pending=new Promise(r=>resolve=r),pendingToday=new Promise(r=>resolveToday=r)
@@ -313,7 +313,7 @@ for(const mode of ['extra','review'])for(const phase of ['next','done-snapshot']
  const html=layer(await rendered(h.state));assert.ok(h.state.error.value);assert.match(html,/>重试<\/button>/)
  if(phase==='next')assert.match(html,correctMark);else{assert.equal(h.state.finished.value,'no-due-reviews');assert.doesNotMatch(html,correctMark)}
  fail=false;await h.state.retry();const calls=h.requests.filter(r=>r.url.includes('/next?'))
- assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
+ assert.equal(JSON.parse(calls.at(-1).options.body).mode,mode==='extra'?'extra-review':mode);assert.equal(h.state.question.value.id,'q-2');assert.equal(h.state.result.value,null)
  assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1);h.dispose()
 })
 test('today card highlights one server-derived next step and the layer has no mode switches',async()=>{
@@ -857,13 +857,13 @@ test('both daily completion responses use the daily session summary',async()=>{
  }
 })
 
-test('finishing either daily group does not offer another batch when new words are exhausted',async()=>{
+test('daily completion unlocks review batches even when new words are exhausted',async()=>{
  for(const mode of ['new','review']) {
   const h=harness((url,o)=>url.includes('/today?')?response({...exhausted(20,true),
-   learning:{required:20,completed:20,fillReviewRequired:20,fillReviewCompleted:20},extraBatchSize:20})
+   learning:{required:20,completed:20,fillReviewRequired:20,fillReviewCompleted:20},extraReviewBatchSize:20})
    :url.includes('/questions/next?')?response({status:'done',reason:mode==='new'?'daily-learning-completed':'daily-reviews-completed'}):basic(url,o))
   await flush();await h.state.start(mode)
-  assert.equal(h.state.nextMode.value,null)
+  assert.equal(h.state.nextMode.value,'extra')
   const html = layer(await rendered(h.state))
   assert.doesNotMatch(html,/继续 · 新词已学完/)
   if (mode === 'new') {
@@ -875,69 +875,83 @@ test('finishing either daily group does not offer another batch when new words a
  }
 })
 
+test('a legacy new-word batch cannot enable or resume extra review',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(true),extraReviewBatchSize:undefined,
+  extraBatchSize:25,extraBatch:{id:'old-new-batch',target:25,required:25,completed:3,completedAt:null}}):basic(url,o))
+ await flush();assert.equal(h.state.canStartExtra.value,false)
+ await h.state.start('extra');assert.equal(h.requests.some(r=>r.url.includes('/next?')),false)
+ h.dispose()
+})
+test('a learner without reviewable words sees the empty review result and can return to Today',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response(snapshot(true)):
+  url.includes('/next?')?response({status:'done',reason:'no-reviewable-words',extraBatch:{id:'empty',target:50,required:0,completed:0,completedAt:'2026-10-26T12:00:00Z'}}):basic(url,o))
+ await flush();await h.state.start('extra');const html=layer(await rendered(h.state))
+ assert.match(html,/暂无可复习的词/);assert.match(html,/>返回今日</)
+ assert.doesNotMatch(html,/去追加词书或单元|>再来一组</);h.dispose()
+})
 test('extra batches resume server word progress, stop at twenty and require an explicit new round',async()=>{
  let batch={id:'55555555-5555-4555-8555-555555555555',target:20,required:20,completed:7,completedAt:null},issued=0
  const h=harness((url,o)=>{
   if(isAudio(url))return response(audioResult('en-US','missing'))
-  if(url.includes('/today?'))return response({...snapshot(true),newWords:{target:20,learned:20+batch.completed},extraBatchSize:20,extraBatch:{...batch}})
+  if(url.includes('/today?'))return response({...snapshot(true),newWords:{target:20,learned:20},extraReviewBatchSize:20,extraReviewBatch:{...batch}})
   if(url.includes('/questions/next?')){
    const requested=JSON.parse(o.body).extraBatchId
    if(batch.completedAt&&requested!==batch.id)batch={id:requested,target:20,required:20,completed:0,completedAt:null}
    return response(batch.completedAt?{status:'done',reason:'extra-batch-completed',extraBatch:{...batch}}
-    :{status:'question',question:{...question,id:'extra-'+(++issued),kind:'Extra'},extraBatch:{...batch}})
+    :{status:'question',question:{...question,id:'extra-'+(++issued),kind:'Review'},extraBatch:{...batch}})
   }
   batch.completed++;if(batch.completed===20)batch.completedAt='2026-10-26T12:00:00Z'
   return response({...score('Correct'),questionId:'extra-'+issued})
  });await flush();assert.equal(h.state.canStartExtra.value,true)
- await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',done:7,total:20})
+ await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:7,total:20})
  await h.state.answer('a');assert.equal(h.state.progress.value[0].done,8)
  await h.state.exit();await h.state.start('extra');assert.equal(h.state.progress.value[0].done,8)
  while(batch.completed<20){await h.state.answer('a');if(batch.completed<20)await h.state.next()}
  assert.equal(h.state.progress.value[0].done,20);assert.match(layer(await rendered(h.state)),/>本组完成<\/button>/)
  await h.state.next();assert.equal(h.state.finished.value,'extra-batch-completed')
- let html=layer(await rendered(h.state));assert.match(html,/本组学习已完成/);assert.match(html,/20 \/ 20/)
+ let html=layer(await rendered(h.state));assert.match(html,/本组复习已完成/);assert.match(html,/20 \/ 20/)
  assert.equal(h.state.nextMode.value,'extra');assert.match(html,/>再来一组</)
  const before=issued;await h.state.next('extra');assert.equal(issued,before)
  const completedId=batch.id;await h.state.start('extra');assert.notEqual(batch.id,completedId)
- assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',done:0,total:20});h.dispose()
+ assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:0,total:20});h.dispose()
 })
 
 test('extra issuance retry keeps the same batch request id and server progress',async()=>{
  let fail=true,firstId
  const batch={id:'55555555-5555-4555-8555-555555555555',target:20,required:20,completed:4,completedAt:null}
  const h=harness((url,o)=>{
-  if(url.includes('/today?'))return response({...snapshot(true),extraBatchSize:20,extraBatch:batch})
+  if(url.includes('/today?'))return response({...snapshot(true),extraReviewBatchSize:20,extraReviewBatch:batch})
   if(url.includes('/questions/next?')){
    const id=JSON.parse(o.body).extraBatchId
    if(fail){firstId=id;fail=false;return response(null,503)}
-   assert.equal(id,firstId);return response({status:'question',question:{...question,kind:'Extra'},extraBatch:batch})
+   assert.equal(id,firstId);return response({status:'question',question:{...question,kind:'Review'},extraBatch:batch})
   }
   return response(score('Correct'))
  });await flush();await h.state.start('extra');assert.ok(h.state.error.value)
- await h.state.retry();assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',done:4,total:20})
+ await h.state.retry();assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:4,total:20})
  h.dispose()
 })
 
-test('the final short batch shows its actual word goal and offers scope expansion',async()=>{
+test('short review batches show their actual word count with no scope expansion',async()=>{
  const batch={id:'55555555-5555-4555-8555-555555555555',target:20,required:3,completed:2,completedAt:null}
  const h=harness((url,o)=>{
-  if(url.includes('/today?'))return response({...snapshot(true),newWords:{target:20,learned:20+batch.completed,exhausted:true},learning:{required:20,completed:20,fillReviewRequired:0,fillReviewCompleted:0},extraBatchSize:20,extraBatch:{...batch}})
-  if(url.includes('/next?'))return response(batch.completedAt?{status:'done',reason:'extra-batch-completed',extraBatch:{...batch}}:{status:'question',question:{...question,kind:'Extra'},extraBatch:{...batch}})
+  if(url.includes('/today?'))return response({...snapshot(true),newWords:{target:20,learned:20,exhausted:true},learning:{required:20,completed:20,fillReviewRequired:0,fillReviewCompleted:0},extraReviewBatchSize:20,extraReviewBatch:{...batch}})
+  if(url.includes('/next?'))return response(batch.completedAt?{status:'done',reason:'extra-batch-completed',extraBatch:{...batch}}:{status:'question',question:{...question,kind:'Review'},extraBatch:{...batch}})
   if(url.includes('/answer?')){batch.completed++;batch.completedAt='2026-10-26T12:00:00Z';return response(score('Correct'))}
   return basic(url,o)
  })
  await flush();assert.equal(h.state.canStartExtra.value,true)
- await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',done:2,total:3})
+ await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:2,total:3})
  await h.state.answer('a');await h.state.next()
- assert.equal(h.state.canStartExtra.value,false)
- assert.deepEqual({...h.state.progress.value[0]},{label:'加练进度',done:3,total:3})
- assert.match(layer(await rendered(h.state)),/去追加词书或单元/)
- assert.equal(h.state.nextMode.value,null)
+ assert.equal(h.state.canStartExtra.value,true)
+ assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:3,total:3})
+ assert.doesNotMatch(layer(await rendered(h.state)),/去追加词书或单元/)
+ assert.equal(h.state.nextMode.value,'extra')
  assert.equal(h.state.finished.value,'extra-batch-completed');h.dispose()
 })
 
 test('plain HTTP can start an extra batch without crypto.randomUUID',async()=>{
- const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(true),extraBatchSize:20}):basic(url,o),{crypto:undefined})
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(true),extraReviewBatchSize:20}):basic(url,o),{crypto:undefined})
  await flush();await h.state.start('extra')
  const id=JSON.parse(h.requests.find(r=>r.url.includes('/next?')).options.body).extraBatchId
  assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)

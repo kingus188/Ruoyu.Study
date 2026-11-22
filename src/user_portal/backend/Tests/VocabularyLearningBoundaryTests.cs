@@ -683,9 +683,11 @@ public sealed class VocabularyLearningBoundaryTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExtraBatchCanonicalizationAndProgressProjectionExcludeSavedWordsAsync(bool done)
+    [InlineData(false, "extra")]
+    [InlineData(true, "extra")]
+    [InlineData(false, "extra-review")]
+    [InlineData(true, "extra-review")]
+    public async Task ExtraBatchCanonicalizationAndProgressProjectionExcludeSavedWordsAsync(bool done, string mode)
     {
         using var f = new VocabularyFactory(); using var c = Client(f);
         const string batch = "55555555-5555-4555-8555-555555555555";
@@ -701,14 +703,15 @@ public sealed class VocabularyLearningBoundaryTests
             f.Handler.Data.AsObject().Remove("reason");
             f.Handler.Data["question"] = new JsonObject
             {
-                ["id"] = Question, ["kind"] = "Extra", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-26T12:00:00Z",
-                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Option, ["text"] = $"Option {i}" }).ToArray()),
+                ["id"] = Question, ["kind"] = mode == "extra-review" ? "Review" : "Extra", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-26T12:00:00Z",
+                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Guid.NewGuid().ToString(), ["text"] = $"Option {i}" }).ToArray()),
             };
         }
         using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
-            Json(new JsonObject { ["Mode"] = " EXTRA ", ["extraBatchId"] = "{" + batch + "}" }.ToJsonString()));
+            Json(new JsonObject { ["Mode"] = $" {mode.ToUpperInvariant()} ", ["extraBatchId"] = "{" + batch + "}" }.ToJsonString()));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         f.Handler.Requests.Single().Body!["extraBatchId"]!.GetValue<string>().Should().Be(batch);
+        f.Handler.Requests.Single().Body!["mode"]!.GetValue<string>().Should().Be(mode);
         var text = await response.Content.ReadAsStringAsync();
         text.Should().NotContain("answer-canary").And.NotContain("words");
         var progress = JsonNode.Parse(text)!["data"]!["extraBatch"]!.AsObject();

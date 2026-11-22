@@ -619,7 +619,7 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 
 ## 继续学习批次
 
-**再来一组** opens or resumes an eligible extra batch. The study layer displays its server word count, and the last word leads to the batch summary. See [extra learning](../../docs/modules/Vocabulary/DailyLearning.md#有限继续学习批次).
+**再来一组** opens or resumes a review-only batch targeting the full daily count, with its own progress. The study layer displays its server word count, and the last word leads to the batch summary. See [extra learning](../../docs/modules/Vocabulary/DailyLearning.md#有限继续学习批次).
 
 批次请求ID与听课记录复用 UUID 工具，兼容没有 crypto.randomUUID 的普通 HTTP 环境；该ID仅用于幂等，不是身份凭证。
 
