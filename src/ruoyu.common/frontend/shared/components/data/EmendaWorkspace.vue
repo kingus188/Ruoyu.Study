@@ -54,7 +54,17 @@
         </details>
         <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
         <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
-        <p v-if="!currentVersion" class="muted">正在查看历史识别快照，图片按此版本读取；审核与订正仅在当前版本进行。</p>
+        <section v-if="!currentVersion && historyEntry" aria-label="版本变更记录">
+          <h3>版本 {{ historyEntry.version }} · 变更记录</h3>
+          <dl>
+            <dt>时间</dt><dd>{{ formatTime(historyEntry.createdAt) }}</dd>
+            <dt>操作者</dt><dd>{{ historyEntry.actor }}</dd>
+            <dt>变更原因</dt><dd>{{ historyEntry.reason || '—' }}</dd>
+            <dt>模型</dt><dd>{{ historyEntry.model || '—' }}</dd>
+            <dt>请求编号</dt><dd>{{ historyEntry.requestKey || '—' }}</dd>
+          </dl>
+          <button type="button" @click="selectVersion(selected.version)">返回当前版本</button>
+        </section>
         <details v-if="!reviewer && selected.sources.length" class="originals"><summary>按需查看原图</summary><div v-for="(source, index) in selected.sources" :key="source.id" class="original"><button type="button" :disabled="images[`source:${source.id}`]?.loading" @click="loadSource(source.id)">读取原图 {{ index + 1 }}</button><p v-if="images[`source:${source.id}`]?.error" class="error">{{ images[`source:${source.id}`]?.error }}</p><img v-if="images[`source:${source.id}`]?.url" :src="images[`source:${source.id}`]?.url" :alt="`原图 ${index + 1}`" /></div></details>
         <p v-if="detailLoading" role="status">正在读取识题结果…</p>
         <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
@@ -147,6 +157,7 @@ function reupload(status: string) {
 }
 const subjects: Record<number, string> = { 1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治' }
 const versionOptions = computed(() => Array.from(new Set([selected.value?.version || 0, ...(selected.value?.versions.map(entry => entry.version) || [])])).filter(entry => entry > 0).sort((a, b) => b - a))
+const historyEntry = computed(() => selected.value?.versions.find(entry => entry.version === version.value))
 function onVersion(event: Event) { void selectVersion(Number((event.target as HTMLSelectElement).value)) }
 function statusLabel(status: string) { return ({ Staging: '图片入队中', Queued: '等待识别', Running: '正在识别', Succeeded: '识别已完成', Failed: '识别失败' } as Record<string, string>)[status] || '状态待核对' }
 function outcomeLabel(outcome: string) { return ({ incorrect: '识别为错题', correct: '识别为正确', unknown: '结果待确认' } as Record<string, string>)[outcome] || '结果待确认' }

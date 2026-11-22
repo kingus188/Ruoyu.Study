@@ -1,5 +1,7 @@
 # User Portal 前端 Spec
 
+历史识题版本展示版本变更记录（操作者、原因、模型、请求编号、时间），不读取已退役的题目快照或裁图。历史状态不可修改、审核或确认；返回当前版本后读取当前题目与审核状态。口径见共享 [版本变更记录](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#version-change-records)。本文既有“历史图片”验收描述由此规则取代。
+
 Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).

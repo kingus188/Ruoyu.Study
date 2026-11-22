@@ -10,7 +10,7 @@ export interface EmendaSuggestion {
 export interface EmendaJob {
   id: string; studentId: string; grade: number; status: string; version: number; attempt: number; errorCode: string | null
   createdAt: string; updatedAt: string; sources: EmendaSource[]; questions: EmendaQuestionView[]
-  versions: { version: number; actor: string; reason: string; model: string; createdAt: string }[]
+  versions: { version: number; requestKey: string; actor: string; reason: string; model: string; createdAt: string }[]
 }
 export interface EmendaRegion { sourceId: string; x0: number; y0: number; x1: number; y1: number }
 export interface EmendaSource { id: string; contentType: string; width: number; height: number }

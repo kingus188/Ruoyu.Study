@@ -197,17 +197,29 @@ test('student/session switch discards pending detail JSON and late blobs, includ
   assert.equal(p.ui.selected.value.id, 'job-next'); assert.equal(p.created.length, p.revoked.length); p.dispose()
 })
 
-test('history uses its own version and close aborts/discards late snapshot', async () => {
-  const snapshot = deferred()
-  const p = page((url, options) => url.includes('/versions/1?') ? snapshot.promise : routes(url, options))
-  await flush(); await p.ui.openJob('job1'); const history = p.ui.selectVersion(1); await flush()
-  assert.equal(p.ui.currentVersion.value, false); p.ui.close(); snapshot.resolve(ok({ questions: [q('history', '4')] })); await history
-  assert.equal(p.ui.questions.value.length, 0); assert.equal(p.ui.selected.value, null)
-  const p2 = page((url, options) => url.includes('/versions/1?') ? ok({ questions: [q('history', '4')] }) : routes(url, options))
-  await flush(); await p2.ui.openJob('job1'); await p2.ui.selectVersion(1)
-  assert.ok(p2.calls.some(call => call.url.includes('/history/images/1/0?')))
-  await p2.ui.addPractice(p2.ui.questions.value[0]); assert.equal(p2.calls.filter(call => call.options.method === 'POST').length, 0)
-  p.dispose(); p2.dispose()
+for (const reviewer of [false, true]) test(`history displays records without requesting retired snapshots (staff=${reviewer})`, async () => {
+  const historical = { version: 1, requestKey: 'history-request', actor: '<script>actor</script>', reason: 'Reframed question', model: 'analysis-model', createdAt: '2026-11-01T08:00:00Z' }
+  const p = page((url, options) => routes(url, options, { job: job({ versions: [historical, { version: 2 }] }) }), { reviewer })
+  await flush(); await p.ui.openJob('job1')
+  const original = p.ui.questions.value[0], before = p.calls.length
+  await p.ui.selectVersion(1)
+  assert.equal(p.ui.currentVersion.value, false)
+  assert.equal(p.ui.questions.value.length, 0)
+  assert.equal(p.ui.error.value, '')
+  assert.equal(p.calls.length, before)
+  const html = await p.html()
+  for (const label of ['版本变更记录', 'Reframed question', 'analysis-model', 'history-request', '返回当前版本']) assert.ok(html.includes(label))
+  assert.ok(html.includes('&lt;script&gt;actor&lt;/script&gt;'))
+  assert.ok(!html.includes('正在查看历史识别快照'))
+  await p.ui.review(original, 2); await p.ui.addPractice(original)
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  await p.ui.selectVersion(99)
+  assert.equal(p.ui.version.value, 1)
+  await p.ui.selectVersion(2)
+  assert.equal(p.ui.currentVersion.value, true)
+  assert.equal(p.ui.questions.value[0].question.id, original.question.id)
+  assert.ok(!p.calls.some(call => call.url.includes('/versions/')))
+  p.ui.close(); assert.equal(p.ui.selected.value, null); p.dispose()
 })
 
 for (const reviewer of [true, false]) test(`authorized portal confirms once (staff=${reviewer}) without returning the question`, async () => {

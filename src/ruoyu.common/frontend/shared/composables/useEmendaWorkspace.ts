@@ -161,14 +161,15 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function selectVersion(target: number) {
     if (!selected.value || !Number.isInteger(target) || target < 1) return
     const id = selected.value.id, latest = selected.value.version
+    if (target !== latest && !selected.value.versions.some(entry => entry.version === target)) return
     ++detailEpoch; detailController.abort(); detailController = new AbortController(); clearTimeout(poll); releaseImages()
     const generation = epoch, detail = detailEpoch
     version.value = target; questions.value = []; items.value = {}; practices.value = {}; itemErrors.value = {}; detailLoading.value = true; error.value = ''
     try {
-      const result = target === latest ? { data: { questions: selected.value.questions } } : await json<{ questions: EmendaQuestionView[] }>(`${jobUrl(id)}/versions/${target}?${studentQuery()}`, {}, detailController.signal)
-      if (!isCurrent(generation, detail)) return
-      questions.value = result.data.questions
-      await enrich(generation, detail)
+      if (target === latest) {
+        questions.value = selected.value.questions
+        await enrich(generation, detail)
+      }
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) detailLoading.value = false }
   }

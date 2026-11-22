@@ -1,5 +1,9 @@
 # Standalone Emenda worksheet extraction
 
+## Version change records
+
+Extraction v2 retires old question geometry and crop bytes. Portal history renders the authorized job's version metadata (version, actor, reason, model, request key and timestamp), without requesting retired `/versions/{version}` snapshots or crop URLs. Historical selection clears current question details and disables question writes; returning to the current version reloads current item/review information. Originals retain their existing access checks. The UI must not label metadata as an old question snapshot or fabricate historical content from current questions.
+
 ## Boundary
 
 This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and generated mistake/review/practice history.
