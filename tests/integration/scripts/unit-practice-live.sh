@@ -56,7 +56,10 @@ INSERT INTO business_api_key(id,secret_hash,caller_id,catalog,meaning_submission
 SELECT gen_random_uuid(),encode(sha256(convert_to(key,'UTF8')),'hex'),caller,catalog,submissions,learning,1
 FROM (VALUES ('$learning_key','practice-browser',false,false,true),('$catalog_key','practice-catalog',true,false,false),
              ('$notebook_key','practice-notebook',false,true,false)) x(key,caller,catalog,submissions,learning);
-INSERT INTO vocabulary_book(id,book_name,display_order,status,created_at,updated_at) VALUES ('campus','校园英语',1,true,now(),now());
+INSERT INTO vocabulary_book(id,book_name,display_order,status,created_at,updated_at) VALUES
+('managed-practice-fixture','Renamed AI supplement',0,true,now(),now()),('campus','校园英语',1,true,now(),now());
+INSERT INTO enrichment_destination(id,book_id) VALUES ('expansion','managed-practice-fixture')
+ON CONFLICT (id) DO UPDATE SET book_id = EXCLUDED.book_id;
 INSERT INTO vocabulary_book_unit(id,book_id,number,title,created_at,updated_at)
 VALUES ('greetings','campus',1,'问候',now(),now()),('school','campus',2,'学校',now(),now()),('empty','campus',3,'空单元',now(),now());
 INSERT INTO vocabulary(id,word,created_at,updated_at) SELECT word,word,now(),now() FROM (VALUES ('library'),('classroom'),('hello')) t(word);

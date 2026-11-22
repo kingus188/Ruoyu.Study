@@ -51,7 +51,7 @@ async function exercise(base, width) {
     await route.fulfill({response,json:account})
   })
   await page.route('**/api/learning/clock', route => reply(route,{today:new Date().toISOString().slice(0,10)}))
-  await page.route('**/catalog/books?*', route => reply(route,{books:[
+  await page.route('**/catalog/books/unit-practice?*', route => reply(route,{books:[
     {id:'book-a',bookName:'校园英语 · 基础篇'},{id:'book-b',bookName:'校园英语 · 进阶篇'}
   ]}))
   await page.route(/\/unit-practice(?:\/|$)/, async route => {
@@ -261,7 +261,7 @@ async function exerciseModes(base, width) {
     await route.fulfill({response,json:account})
   })
   await page.route('**/api/learning/clock', route => reply(route,{today:new Date().toISOString().slice(0,10)}))
-  await page.route('**/catalog/books?*', route => reply(route,{books:[{id:'book-a',bookName:'校园英语 · 基础篇'}]}))
+  await page.route('**/catalog/books/unit-practice?*', route => reply(route,{books:[{id:'book-a',bookName:'校园英语 · 基础篇'}]}))
   await page.route(/\/unit-practice(?:\/|$)/, async route => {
     const req = route.request(), method = req.method(), body = req.postDataJSON()
     if (method === 'GET') return reply(route,session)

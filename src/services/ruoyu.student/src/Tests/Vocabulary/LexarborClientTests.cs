@@ -26,8 +26,10 @@ public sealed class LexarborClientTests
         return new LexarborClient(httpClient, Options.Create(new LexarborOptions { BaseUrl = baseUrl }));
     }
 
-    [Fact]
-    public async Task BooksAreParsedFromTheSuccessEnvelope()
+    [Theory]
+    [InlineData(false, "all")]
+    [InlineData(true, "unit-practice")]
+    public async Task BooksAreParsedFromTheRequestedList(bool forUnitPractice, string list)
     {
         var handler = new StubHandler(HttpStatusCode.OK, Envelope(new
         {
@@ -38,13 +40,13 @@ public sealed class LexarborClientTests
         }));
         var client = CreateClient(handler);
 
-        var books = await client.GetBooksAsync();
+        var books = await client.GetBooksAsync(forUnitPractice);
 
         var book = Assert.Single(books);
         Assert.Equal("b1", book.Id);
         Assert.Equal("Book One", book.BookName);
         Assert.Null(book.Category);
-        Assert.Equal($"{BaseUrl}/api/vocabulary-books/all", handler.LastRequestUri!.ToString());
+        Assert.Equal($"{BaseUrl}/api/vocabulary-books/{list}", handler.LastRequestUri!.ToString());
     }
 
     [Fact]
@@ -124,7 +126,7 @@ public sealed class LexarborClientTests
         var client = CreateClient(handler);
         using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetBooksAsync(canceled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetBooksAsync(cancellationToken: canceled.Token));
     }
 
     [Fact]

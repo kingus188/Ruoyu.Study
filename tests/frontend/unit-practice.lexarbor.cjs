@@ -43,7 +43,12 @@ async function run(portal) {
       await button('日常').click()
       await page.locator('.practice-entry').click()
     }
+    const all = await request('/api/vocabulary/catalog/books?studentId=' + student)
+    assert(all.books.some(book => book.id === 'managed-practice-fixture'))
     await open()
+    const picker = page.getByLabel('练习教材')
+    await picker.locator('option[value="campus"]').waitFor({ state: 'attached' })
+    assert.equal(await picker.locator('option[value="managed-practice-fixture"]').count(), 0)
     await page.getByRole('radio', { name: /空单元/ }).check()
     await page.getByRole('button', { name: /开始练习/ }).click()
     await page.getByRole('alert').filter({hasText:'这个单元暂无可练习的词义'}).waitFor()

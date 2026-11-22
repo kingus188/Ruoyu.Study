@@ -132,7 +132,7 @@ export function useUnitPractice(student: Ref<string>) {
       const current = await request<Session | null>(root(), signal)
       session.value = current === null ? null : checkedSession(current)
       ready.value = true
-      const data = await request<{books:VocabularyBook[]}>('catalog/books?studentId=' + encodeURIComponent(student.value), signal)
+      const data = await request<{books:VocabularyBook[]}>('catalog/books/unit-practice?studentId=' + encodeURIComponent(student.value), signal)
       books.value = data.books
       bookId.value = data.books.find(b => b.id === session.value?.bookId)?.id ?? data.books[0]?.id ?? ''
       if (bookId.value) await loadUnits(bookId.value, signal)

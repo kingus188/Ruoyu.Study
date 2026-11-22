@@ -17,6 +17,10 @@ public sealed class VocabularyPlanController(
     public async Task<IActionResult> GetBooksAsync(CancellationToken ct)
         => await ReadAsync("catalog/books", QueryStudentId(), ct);
 
+    [HttpGet("catalog/books/unit-practice")]
+    public async Task<IActionResult> GetUnitPracticeBooksAsync(CancellationToken ct)
+        => await ReadAsync("catalog/books/unit-practice", QueryStudentId(), ct);
+
     [HttpGet("catalog/books/{bookId}/units")]
     public async Task<IActionResult> GetUnitsAsync(string bookId, CancellationToken ct)
         => string.IsNullOrWhiteSpace(bookId) ? Invalid() :
