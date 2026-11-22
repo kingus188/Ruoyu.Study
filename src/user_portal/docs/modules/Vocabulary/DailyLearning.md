@@ -6,7 +6,7 @@ Daily dates are now owned by the server Beijing clock ([ADR-0025](../../../../..
 
 Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md).
 
-Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the page then shows the free-review card for due cards (no check-in) and a link to set up a plan. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the scope. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
+Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the page then shows the free-review card for due cards (no check-in) and points to the 学习计划 tab for setup. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the scope. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
 
 “背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
 
@@ -83,23 +83,23 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ## 页面
 
-页面以“今日任务”卡片显示“今日学习”和“今日复习”两条实际进度。第一条显示今日新词进度：实际新词要求为 `learning.required - learning.fillReviewRequired`，完成为 `newWords.learned` 在该要求内的部分；第二条显示总复习进度：要求为 `learning.fillReviewRequired + review.inScopeRequired`，完成为 `learning.fillReviewCompleted + review.inScopeCompleted`。补位复习计入第二条，不再占用第一条，两组合计等于当日总任务。旧 Student 未返回 `learning` 时回退 `min(newWords.learned, newWords.target)/newWords.target` 和 `review.inScopeRequired/inScopeCompleted`。进度条下方不再显示新词与补位统计、打卡条件说明或全部到期复习说明；卡片下方前两个按钮为“开始学习”“开始复习”，第三个按钮沿用当前加学批次文案。已打卡状态与无实际任务时的追加范围入口保留。模式建议与“继续”仍按服务端学习组（新词 + 补位复习）和独立复习组的未完成量判断，不按卡片拆分后的两条数字判断；也不因 allDue 非零继续推荐复习。打卡与再学权限仍以服务端为准。无实际任务时提示明天继续或追加范围，追加范围的日常任务从次日安排。
+The Today card and study header share one word counter. The numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`. For older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
 
-兼容尚未返回 `learning` 的旧 Student：按上一条的回退公式显示。教师调整提示仍采用 teacherAdjustedAt 的原7天窗口和本地日期，认证、取消、重试与发音规则保持既有合同。
+Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. The second opens an eligible extra batch. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
 
 ### 专注答题层
 
 The study layer is full-screen on phones and tablets below 1024 px. While a fill question sizes the layer to the visual viewport for the on-screen keyboard, an opaque full-screen backdrop stays behind it, so the Today page never shows through or receives taps when the browser moves the viewport before the layer catches up. On desktop it sits alongside the portal navigation, and the page heading, tabs and Today Tasks card return on exit. The header has a close button with the accessible name “退出背单词” and shows progress for the current session. Progress values use the same sans-serif typeface and tabular digits as the Today Tasks card.
 
-The learning session displays separate “新学单词” (new words) and “复习旧词” (fill reviews) counts. The new-word count uses the same requirement as the Today Tasks card. A day without new words displays “0 个”, and the fill-review row appears when reviews are assigned to this session. A learning session composed entirely of fill reviews uses “本组旧词复习已完成” on completion. Older Student responses without `learning` retain the existing new-word meter.
+The learner answers the learning group first, including any fill reviews. The next question automatically comes from the assigned review group when needed. Answer feedback, keyboard navigation and round statistics continue across the boundary. Leaving and returning resumes the remaining assignment using the server snapshot.
 
-The independent review session shows its own assigned progress. Extra learning shows its batch progress, and free review shows the due count. All word counts come from the corresponding server snapshot.
+Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and extra words.
 
 一屏只显示一道题：选择题的作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与完整词形保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口或桌面卡片内题目空间不足时，先按题目区实际高度收紧间距与选项高度，内容仍放不下时只滚动题目区域，题干开头保持可达，选项滚动或聚焦后与底部裁切边界保留留白，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
 
 判分结果只由选项标记表达，不再显示额外的答对/答错提示条：正确选项绿色并带勾，所选错误项红色并带叉，“不认识”只标出正确选项；其余选项减弱显示。填字母题按下方规则逐格标记并显示完整单词。
 
-当前模式无题可出（今日学习或今日复习组完成、新词达到目标、范围内新词已学完、无到期复习或自由复习完成）时，层内显示完成页；范围内新词已学完（`scope-exhausted`）时标题为“计划范围内的新词已学完”，说明计划仍在进行、到期复习每天继续、想继续学新词可追加词书或单元，并提供“去追加词书或单元”（退出答题层并切到计划管理），不再提示计划已完成。完成页均显示标题、本轮作答数与答对数、已打卡标记（今日已完成时），以及“继续 · 下一个可用模式”（日常按新词、复习、再学一组顺序跳过当前模式，加学完成后可显式新开下一批）和“返回今日”。再学一组未解锁时不作为继续选项。
+The completion view shows round answers, correct answers and any recorded check-in. Exhausted scope offers **去追加词书或单元**. **返回今日** closes the session. **再来一组** is available when the server permits extra learning.
 
 ✕、桌面 Esc 和完成页“返回今日”随时退出专注层并刷新今日卡片；已判分的题目已由服务端记录，未判分题不提交、不计入进度。切换学生、退出登录、离开每日学习组件或路由变化时同样关闭专注层，并按下文取消规则处理在途请求。桌面可按 1–4 选择选项、Enter 进入下一题、Esc 退出；快捷键只在专注层打开时作用于当前题目（计划结束后被隐藏的未判分题不响应），焦点在输入控件时数字与 Enter 不响应（Esc 仍退出），焦点在按钮上时 Enter 保持按钮本身行为。底部的按键提示只在桌面宽度显示，触屏设备不显示。
 
@@ -128,8 +128,8 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 
 ## 有限继续学习批次
 
-“再学 N 个”中的N取 today.extraBatchSize；有未完成批次时显示“继续本组（已学/要求）”。进入extra时生成一次UUID作为extraBatchId，所有取题/重试复用它；返回extraBatch后使用服务端规范ID。退出后再进入可恢复服务端原批，跨日批次也可在当天打卡后恢复。进度只采用服务端词数，不能用本轮作答题数替代，多词义可能多题。
+**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The batch contains additional new words, with its own server word count.
 
-最后一个词作答后操作显示“本组完成”，下一次取题收到extra-batch-completed进入“本组学习已完成”页，展示本批N/N词；只有再次点击“再学N个”才发新UUID开始下一批。未满一批时按实际剩余量显示；范围耗尽时提示追加范围。旧服务不返回批次元数据时保留原展示作为兼容回退，正式恢复流量应配套部署新版Student/BFF/UI。
+After the last word, **本组完成** requests the final status. On `extra-batch-completed` the summary shows the actual completed batch size, including a short final batch, and offers scope expansion when exhausted. Another batch requires an explicit **再来一组**. Older servers without batch metadata use the answer count as a fallback.
 
 BFF只接受extra模式的合法extraBatchId，规范化后转发；批次响应严格投影id/target/required/completed/completedAt，计数须非负且 completed<=required<=target，本批完成时还须完成时间与数量一致。词表、定位、答案和未知字段丢弃。账户关联、取消、迟到响应隔离、答案和发音保护沿用既有边界。

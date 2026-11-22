@@ -1,21 +1,23 @@
 <template>
   <section class="plan-count" aria-label="每日学习量">
     <div class="count-heading">
-      <div><h2>每日学习量</h2><p v-if="!editing">学习、复习各最多 <strong>{{ value }}</strong> 词</p></div>
+      <div><h2>每日学习量</h2><p v-if="!editing">每天 <strong>{{ value * 2 }}</strong> 词 · 新词 {{ value }} 个，复习 {{ value }} 个</p></div>
       <button type="button" :disabled="disabled || (!editing && minimum === 200)" :aria-expanded="editing" @click="toggle">
         {{ editing ? '取消调整' : restricted ? '提高词数' : '调整词数' }}
       </button>
     </div>
     <form v-if="editing" @submit.prevent="submit">
       <p v-if="note">{{ note }}</p>
-      <label>每组词数
-        <input v-model.number="draft" aria-label="每组词数" type="number" inputmode="numeric" :min="minimum" max="200" required :disabled="disabled" />
+      <label>每日总词数
+        <input v-model.number="draft" aria-label="每日总词数" type="number" inputmode="numeric" :min="minimum * 2" max="400" step="2" required :disabled="disabled" />
       </label>
+      <p v-if="valid">新词 {{ draft / 2 }} 个，复习 {{ draft / 2 }} 个</p>
+      <p v-else>请输入 {{ minimum * 2 }}–400 之间的偶数。</p>
       <div class="choices"><button v-for="count in [10, 20, 30, 50]" :key="count" type="button" :aria-pressed="count === draft"
-        :disabled="disabled || count < minimum" @click="draft = count">{{ count }}</button></div>
-      <button class="save" :disabled="disabled || !valid || draft === value">{{ persisted ? '保存词数' : '确定词数' }}</button>
+        :disabled="disabled || count < minimum * 2" @click="draft = count">{{ count }}</button></div>
+      <button class="save" :disabled="disabled || !valid || draft === value * 2">{{ persisted ? '保存词数' : '确定词数' }}</button>
     </form>
-    <p v-else-if="minimum === 200">已达到每组 200 词的上限。</p>
+    <p v-else-if="minimum === 200">已达到每天 400 词的上限。</p>
   </section>
 </template>
 <script setup lang="ts">
@@ -26,15 +28,15 @@ const props = withDefaults(defineProps<{
 }>(), { minimum: 1 })
 const emit = defineEmits<{ editing: [open: boolean] }>()
 const editing = ref(false)
-const draft = ref(props.value)
-const valid = computed(() => Number.isInteger(draft.value) && draft.value >= props.minimum && draft.value <= 200)
+const draft = ref(props.value * 2)
+const valid = computed(() => Number.isInteger(draft.value) && draft.value % 2 === 0 && draft.value >= props.minimum * 2 && draft.value <= 400)
 function toggle() {
-  draft.value = props.value
+  draft.value = props.value * 2
   editing.value = !editing.value
   emit('editing', editing.value)
 }
 async function submit() {
-  if (!props.disabled && valid.value && draft.value !== props.value && await props.save(draft.value)) {
+  if (!props.disabled && valid.value && draft.value !== props.value * 2 && await props.save(draft.value / 2)) {
     editing.value = false
     emit('editing', false)
   }

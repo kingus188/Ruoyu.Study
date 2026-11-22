@@ -27,7 +27,7 @@ async function main() {
     })
     await page.goto(base)
     await page.getByRole('button', { name: '日常', exact: true }).click()
-    await page.getByText('还没有背单词计划。设置词书后开始每天学习和打卡，现在可以先复习到期词。', { exact: true }).waitFor()
+    await page.getByText('还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。', { exact: true }).waitFor()
     await page.getByRole('tab', { name: '学习计划', exact: true }).click()
     await page.getByText('选择词书和单元，开始日常背单词。', { exact: true }).waitFor()
     await page.getByLabel('拍照导入单词表').waitFor()
@@ -39,7 +39,12 @@ async function main() {
     await page.getByRole('button', { name: '调整单元', exact: true }).click()
     await page.getByText('问候', { exact: true }).click()
     await page.getByRole('button', { name: '调整词数', exact: true }).click()
-    await page.getByRole('spinbutton', { name: '每组词数', exact: true }).fill('12')
+    await page.getByRole('button', { name: '50', exact: true }).click()
+    assert.equal(await page.getByRole('spinbutton', { name: '每日总词数' }).inputValue(), '50')
+    await page.getByText('新词 25 个，复习 25 个', { exact: true }).waitFor()
+    if (width === 390 && process.env.VOCABULARY_SCREENSHOTS) {
+      await page.locator('.plan-count').screenshot({ path: path.join(process.env.VOCABULARY_SCREENSHOTS, 'daily-setting.png') })
+    }
     await page.getByRole('button', { name: '确定词数', exact: true }).click()
     const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/plans'))
     await page.getByRole('button', { name: '保存词书与单元', exact: true }).click()
@@ -56,7 +61,7 @@ async function main() {
     const plan = evidence.states['11111111-1111-1111-1111-111111111111'].active
     assert.equal(plan.bookId, 'book-a')
     assert.deepEqual(plan.unitIds, ['unit-a'])
-    assert.equal(plan.dailyNewWords, 12)
+    assert.equal(plan.dailyNewWords, 25)
     assert.equal(plan.status, 'Active')
     assert.equal(evidence.requests.some(request => request.path.endsWith('/end')), false)
     await page.getByRole('button', { name: '作业', exact: true }).click()
