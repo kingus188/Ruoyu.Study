@@ -122,11 +122,13 @@ public sealed class VocabularyLearningController(
         {
             if (response.Body["data"] is not JsonObject review
                 || Text(review["studentId"]) is not string owner || !Guid.TryParse(owner, out var ownerId)
-                || ownerId != Guid.Parse(student!) || Text(review["localDate"]) != date
+                || ownerId != Guid.Parse(student!)
+                || !DateOnly.TryParseExact(Text(review["localDate"]), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var providerDay)
                 || review["allDue"] is not JsonValue count || !count.TryGetValue<int>(out var due) || due < 0)
                 return Unavailable();
             response.Body = new JsonObject { ["success"] = true, ["data"] = new JsonObject
-                { ["studentId"] = student, ["localDate"] = date, ["allDue"] = due } };
+                { ["studentId"] = student, ["localDate"] = providerDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["allDue"] = due } };
         }
         if (next && response.Status == 200)
         {

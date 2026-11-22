@@ -97,6 +97,21 @@ public sealed class VocabularyFreeReviewBoundaryTests
         f.Handler.Requests.Should().BeEmpty();
     }
     [Theory]
+    [InlineData("2000-01-01", "2026-11-22")]
+    [InlineData("2026-11-21", "2026-11-22")]
+    [InlineData("2026-11-23", "2026-11-22")]
+    public async Task ReviewSnapshotUsesProviderDayInsteadOfCompatibilityHintAsync(string hint, string providerDay)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        var snapshot = Snapshot(); snapshot["localDate"] = providerDay; f.Handler.Data = snapshot;
+        var response = await c.GetAsync($"/api/vocabulary/students/{Student}/reviews?localDate={hint}&tzOffsetMinutes=480");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
+        data["localDate"]!.GetValue<string>().Should().Be(providerDay);
+        data["studentId"]!.GetValue<string>().Should().Be(Student);
+        data["allDue"]!.GetValue<int>().Should().Be(3);
+    }
+    [Theory]
     [InlineData("owner")]
     [InlineData("date")]
     [InlineData("count")]
@@ -105,7 +120,7 @@ public sealed class VocabularyFreeReviewBoundaryTests
     {
         using var f = new VocabularyFactory(); using var c = Client(f); var data = Snapshot();
         if (mutation == "owner") data["studentId"] = Other;
-        if (mutation == "date") data["localDate"] = "2026-10-12";
+        if (mutation == "date") data["localDate"] = "2026-02-30";
         if (mutation == "count") data["allDue"] = -1;
         f.Handler.Data = mutation == "shape" ? new JsonArray() : data;
         (await c.GetAsync($"/api/vocabulary/students/{Student}/reviews?{Query}")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);

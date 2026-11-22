@@ -13,7 +13,7 @@
 
 非法/空 GUID、重复日期/偏移/查询 studentId、错误日期与偏移返回400；未认证401、无关联403且不调用 Student。BFF只重建白名单路径/查询与空对象，丢弃 actor、teacherId、studentId、mode 及未知字段。复用已注册无凭据 StudentVocabulary HttpClient，不转浏览器 JWT 或 Identity 凭据。
 
-reviews只返回 studentId/localDate/allDue，响应学生/日期须与请求一致，到期数须为非负整数。next只返回 status/question 或 status/reason；自由题须为 Review。Question and answer shapes follow
+reviews只返回 studentId/localDate/allDue，响应学生须与请求一致，到期数须为非负整数。日期以 Student 返回的合法 `yyyy-MM-dd` 北京业务日为准；浏览器日期只是兼容提示，不要求与服务端日期相等（[ADR-0025](../../../../../docs/adr/0025-server-learning-calendar.md)）。next只返回 status/question 或 status/reason；自由题须为 Review。Question and answer shapes follow
 [DailyLearning BFF](./DailyLearning.md#bff), including all three linked review types. Choice questions carry
 four unique valid GUID optionId/text pairs. Spelling questions return a saved scalar/null
 pattern with at least one blank. Unknown directions, invalid patterns and
