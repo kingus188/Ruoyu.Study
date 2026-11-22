@@ -1,7 +1,9 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
-export const isProtectedMistakeImage = (value: string) => /^\/api\/mistake\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/images\/\d{1,3}\?studentId=[A-Za-z0-9%._~-]+$/i.test(value)
+const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const protectedImage = new RegExp(`^/api/(?:mistake/${guid}/images|emenda/extractions/${guid}/questions/${guid}/images)/\\d{1,3}\\?studentId=[A-Za-z0-9%._~-]+$`, 'i')
+export const isProtectedMistakeImage = (value: string) => protectedImage.test(value)
 
 /** No signing redirects: authenticated bytes become revocable, component-local URLs. */
 export function useProtectedMistakeImage(source: Ref<string | undefined>, session: Ref<string | null>, student: Ref<string | null>, fetcher: Fetcher) {
@@ -26,7 +28,8 @@ export function useProtectedMistakeImage(source: Ref<string | undefined>, sessio
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(media || '')) throw new Error('Invalid image')
       const image = await response.blob()
       if (!current()) return
-      if (!image.size || image.size > 15 * 1024 * 1024) throw new Error('Invalid image')
+      const limit = path.startsWith('/api/emenda/') ? 64 * 1024 * 1024 : 15 * 1024 * 1024
+      if (!image.size || image.size > limit) throw new Error('Invalid image')
       blob = URL.createObjectURL(image); display.value = blob
     } catch { if (current()) failed.value = true }
   }, { immediate: true, flush: 'sync' })

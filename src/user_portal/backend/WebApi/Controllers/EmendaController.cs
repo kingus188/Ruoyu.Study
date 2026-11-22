@@ -109,14 +109,16 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     }, ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
-    public Task<IActionResult> CropAsync(Guid id, Guid question, int version, int index, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
+    public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
-        var snapshot = await RequireVersionAsync(job, version, ct);
+        var currentVersion = version ?? job.Version;
+        var snapshot = await RequireVersionAsync(job, currentVersion, ct);
         var group = RequireQuestion(snapshot.Questions, question);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
-        return VerifiedImage(await EmendaClient.ReadCropAsync(id, question, version, index, ct), image.Length, image.Sha256, "image/png");
+        return VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png");
     }, ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/mistake")]

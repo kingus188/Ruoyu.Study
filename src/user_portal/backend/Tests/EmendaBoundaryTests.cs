@@ -50,6 +50,38 @@ public sealed class EmendaBoundaryTests
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    [Fact]
+    public async Task CurrentCropAliasUsesAuthorizedCurrentVersionAndVerifiedBytes()
+    {
+        JobResponse();
+        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
+        _client.Setup(c => c.ReadCropAsync(JobId, QuestionId, 1, 0, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaImage([1, 2, 3], "image/png"));
+        var result = Assert.IsType<FileContentResult>(await Controller().CropAsync(JobId, QuestionId, null, 0, Student, default));
+        Assert.Equal(new byte[] { 1, 2, 3 }, result.FileContents);
+        _client.Verify(c => c.ReadCropAsync(JobId, QuestionId, 1, 0, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CurrentCropAliasRejectsUnlinkedOrForeignStudent(bool mapped)
+    {
+        if (mapped) JobResponse(Job("other"));
+        Assert.Equal(403, Code(await Controller(mapped: mapped).CropAsync(JobId, QuestionId, null, 0, Student, default)));
+        _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void ExtractionThumbnailUsesScopedCurrentImageInsteadOfRetiredSigningPath()
+    {
+        const string path = "mistakes/extractions/retained-current.png";
+        var item = new MistakeItemDto { Id = ItemId.ToString(), StudentId = Student,
+            SourceUploadId = $"extract:{JobId:N}", QuestionId = QuestionId.ToString(),
+            SourceRegions = [new() { SourceImagePath = path }] };
+        Assert.Equal($"/api/emenda/extractions/{JobId}/questions/{QuestionId}/images/0?studentId={Student}",
+            ConversationMistakeImages.Url(item, path, "small"));
+    }
     private static int Code(IActionResult result) => result switch
     {
         ObjectResult value => value.StatusCode ?? 200,

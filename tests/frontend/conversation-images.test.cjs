@@ -7,6 +7,17 @@ const vue = require(path.join(frontend, 'node_modules/vue'))
 const ts = require(path.join(frontend, 'node_modules/typescript'))
 const route = '/api/mistake/22222222-2222-4222-8222-222222222222/images/0?studentId=student'
 const flush = async () => { for (let n = 0; n < 8; n++) await new Promise(resolve => setImmediate(resolve)) }
+
+test('current extraction thumbnails use authenticated bytes and revoke on disposal', async () => {
+  const extraction = '/api/emenda/extractions/22222222-2222-4222-8222-222222222222/questions/33333333-3333-4333-8333-333333333333/images/0?studentId=student'
+  const f = fixture(extraction)
+  assert.equal(f.calls[0].url, extraction)
+  assert.equal(f.calls[0].init.redirect, 'error')
+  assert.equal(f.state.display.value, undefined)
+  f.respond(new Uint8Array([1, 2, 3]), 200, 'image/png'); await flush()
+  assert.equal(f.state.display.value, 'blob:owned-1')
+  f.stop(); assert.deepEqual(f.revoked, ['blob:owned-1'])
+})
 function fixture(initial = route) {
   const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/composables/useProtectedMistakeImage.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -18,12 +29,52 @@ function fixture(initial = route) {
   vm.runInContext(`(function(require,exports){${code}\n})`, context)(() => vue, exported)
   const src = vue.ref(initial), session = vue.ref('token'), student = vue.ref('student'), calls = [], pending = []
   const scope = vue.effectScope()
-  const state = scope.run(() => exported.useProtectedMistakeImage(src, session, student, (url, init) => {
+  const fetcher = (url, init) => {
     calls.push({ url, init }); return new Promise(resolve => pending.push(resolve))
-  }))
+  }
+  const state = scope.run(() => exported.useProtectedMistakeImage(src, session, student, fetcher))
   const respond = (body = new Uint8Array([255, 216, 255]), status = 200, type = 'image/jpeg') => pending.shift()(new Response(body, { status, headers: { 'Content-Type': type } }))
-  return { state, src, session, student, calls, created, revoked, respond, exported, stop: () => scope.stop() }
+  return { state, src, session, student, calls, created, revoked, respond, exported, fetcher, stop: () => scope.stop() }
 }
+
+test('real image component authenticates extraction URLs after portal base rebasing', async () => {
+  const extraction = '/api/emenda/extractions/22222222-2222-4222-8222-222222222222/questions/33333333-3333-4333-8333-333333333333/images/0?studentId=student'
+  const compiler = require(path.join(frontend, 'node_modules/@vue/compiler-sfc'))
+  for (const base of ['/', './']) {
+    const f = fixture('/unprotected.png'), urls = {}, component = {}
+    const compile = source => ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', JSON.stringify(base)),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
+    const context = vm.createContext({})
+    const urlSource = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/utils/url.ts'), 'utf8')
+    vm.runInContext(`(function(require,exports){${compile(urlSource)}\n})`, context)(() => {}, urls)
+    const filename = path.join(root, 'src/ruoyu.common/frontend/shared/components/common/MistakeImage.vue')
+    const script = compiler.compileScript(compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor, { id: 'image-wire' }).content
+    vm.runInContext(`(function(require,exports){${compile(script)}\n})`, context)(name => {
+      if (name === 'vue') return vue
+      if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: f.fetcher, authToken: f.session }) }
+      if (name === '@shared/composables/useStudentContext') return { useStudentContext: () => ({ currentStudentId: f.student }) }
+      if (name === '@shared/composables/useProtectedMistakeImage') return f.exported
+      throw new Error('Unexpected import: ' + name)
+    }, component)
+    const scope = vue.effectScope()
+    const state = scope.run(() => component.default.setup({ src: urls.resolveImageUrl(extraction) }, { expose() {} }))
+    assert.equal(f.calls[0]?.url, extraction, 'base=' + base)
+    f.respond(); await flush()
+    assert.equal(state.display.value, 'blob:owned-1')
+    scope.stop(); f.stop()
+  }
+})
+
+test('extraction accepts a legal 16MiB PNG while conversation keeps its 15MiB limit', async () => {
+  const extraction = '/api/emenda/extractions/22222222-2222-4222-8222-222222222222/questions/33333333-3333-4333-8333-333333333333/images/0?studentId=student'
+  for (const [source, allowed] of [[extraction, true], [route, false]]) {
+    const f = fixture(source)
+    f.respond(new Uint8Array(16 * 1024 * 1024), 200, 'image/png'); await flush()
+    assert.equal(f.state.failed.value, !allowed)
+    assert.equal(f.state.display.value, allowed ? 'blob:owned-1' : undefined)
+    f.stop()
+  }
+})
 
 test('protected image reads authenticated bytes rather than loading an anonymous signing redirect', async () => {
   const f = fixture()

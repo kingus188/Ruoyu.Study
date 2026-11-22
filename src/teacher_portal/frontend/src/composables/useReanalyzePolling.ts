@@ -32,6 +32,7 @@ let singleton: ReturnType<typeof create> | null = null
 
 function create() {
   const { apiFetch } = useAuth()
+  const canReanalyze = ref(false)
   const activeJobIds = ref<Set<string>>(new Set())
   const jobStatusByItem = ref<Record<string, { jobId: string; status: ReanalyzeJobUiStatus; newRootCause?: string | null; errorMessage?: string | null; completedAt?: string }>>(new Object(null) as Record<string, { jobId: string; status: ReanalyzeJobUiStatus; newRootCause?: string | null; errorMessage?: string | null; completedAt?: string }>)
 
@@ -93,6 +94,12 @@ function create() {
     if (loaded) return
     loaded = true
     try {
+      const capabilityResponse = await apiFetch('/api/emenda/options')
+      if (!capabilityResponse.ok) { loaded = false; return }
+      const capability = await capabilityResponse.json()
+      if (capability.success !== true) { loaded = false; return }
+      canReanalyze.value = capability.data?.canLegacyReanalyze === true
+      if (!canReanalyze.value) return
       const response = await apiFetch('/api/mistake/reanalyze/active-jobs')
       if (!response.ok) return
       const result = await response.json()
@@ -199,6 +206,7 @@ function create() {
   }
 
   return {
+    canReanalyze,
     activeJobIds: activeJobIds as Ref<Set<string>>,
     jobStatusByItem,
     trackJob,

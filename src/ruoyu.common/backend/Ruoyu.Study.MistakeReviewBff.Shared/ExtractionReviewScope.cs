@@ -1,0 +1,36 @@
+using System.Security.Claims;
+using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
+
+namespace Ruoyu.Study.MistakeReviewBff.Shared;
+
+internal static class ExtractionReviewScope
+{
+    private static bool IsExtraction(PendingReviewUploadDto upload) =>
+        upload.SourceUploadId?.StartsWith("extract:", StringComparison.Ordinal) == true;
+
+    internal static async Task<List<PendingReviewUploadDto>> FilterAsync(List<PendingReviewUploadDto> uploads,
+        ClaimsPrincipal user, IStudentHttpClient students, CancellationToken ct)
+    {
+        if (!uploads.Any(IsExtraction)) return uploads;
+        var account = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
+        if (string.IsNullOrWhiteSpace(account)) throw new EmendaResourceException(403, "EMENDA_FORBIDDEN");
+        StudentsByAccountResult mapping;
+        try
+        {
+            mapping = await students.GetStudentsByIdentityAccountIdStrictAsync(account, ct);
+            if (mapping?.Students is null) throw new InvalidDataException();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { throw new EmendaResourceException(503, "EMENDA_STUDENT_SCOPE_UNAVAILABLE"); }
+        var allowed = mapping.Students.Select(student => student.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return uploads.Where(upload => !IsExtraction(upload) || allowed.Contains(upload.StudentId)).ToList();
+    }
+
+    internal static void VerifyItems(PendingReviewUploadDto upload, List<MistakeItemDto> items)
+    {
+        if (IsExtraction(upload) && items.Any(item => !string.Equals(item.StudentId, upload.StudentId, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(item.SourceUploadId, upload.SourceUploadId, StringComparison.Ordinal)))
+            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
+    }
+}

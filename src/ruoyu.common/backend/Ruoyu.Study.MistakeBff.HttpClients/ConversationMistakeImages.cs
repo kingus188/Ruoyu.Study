@@ -30,9 +30,13 @@ public static class ConversationMistakeImages
 
     public static string Url(MistakeItemDto item, string path, string size)
     {
+        var index = item.SourceRegions.FindIndex(region => region.SourceImagePath == path);
+        if (item.SourceUploadId?.StartsWith("extract:", StringComparison.Ordinal) == true
+            && Guid.TryParseExact(item.SourceUploadId[8..], "N", out var job) && job != Guid.Empty
+            && Guid.TryParse(item.QuestionId, out var question) && question != Guid.Empty && index >= 0)
+            return $"/api/emenda/extractions/{job:D}/questions/{question:D}/images/{index}?studentId={Uri.EscapeDataString(item.StudentId)}";
         if (item.ConversationSource is null && !IsConversationPath(path))
             return $"/api/image?path={Uri.EscapeDataString(path)}&size={size}";
-        var index = item.SourceRegions.FindIndex(region => region.SourceImagePath == path);
         return $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(item.StudentId)}";
     }
 

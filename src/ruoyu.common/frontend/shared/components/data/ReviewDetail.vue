@@ -101,6 +101,7 @@
               <span v-else-if="reanalyzeJobStatus === 'failed'">AI 重新分析失败：{{ reanalyzeJobError }}</span>
             </div>
             <button
+              v-if="canReanalyze"
               class="reanalyze-btn"
               :disabled="isReanalyzing || isSubmitting || reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running'"
               @click="showReanalyzeModal = true"
@@ -227,7 +228,7 @@ const { apiFetch } = useAuth()
 const { currentStudentId } = useStudentContext()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
-const { trackJob, getStatusForItem, onJobDone, loadActiveOnMount, clearTerminalStatusForItem } = useReanalyzePolling()
+const { canReanalyze, trackJob, getStatusForItem, onJobDone, loadActiveOnMount, clearTerminalStatusForItem } = useReanalyzePolling()
 
 const loading = ref(false)
 const detail = ref<ReviewDetailData | null>(null)

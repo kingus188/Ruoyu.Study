@@ -174,6 +174,7 @@ public interface IStudentHttpClient
     Task<ResetStatusResult> ResetUploadRecordStatusAsync(string studentId, string recordId, int targetStatus, CancellationToken ct = default);
     Task MarkUploadRecordAsReturnedAsync(string studentId, string recordId, string? comments, string? returnReason, CancellationToken ct = default);
     Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdAsync(string accountId, CancellationToken ct = default);
+    Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default);
     Task<SetDefaultResult> SetDefaultStudentAsync(string studentId, string identityAccountId, CancellationToken ct = default);
     Task<OpenSubjectsResult> GetStudentOpenSubjectsAsync(string studentId, bool activeOnly, CancellationToken ct = default);
 }
@@ -580,7 +581,6 @@ public class StudentHttpClient : IStudentHttpClient
                 _logger.LogWarning("GetStudentsByIdentityAccountId failed: {Message}, Status: {Status}", msg, response.StatusCode);
                 return new StudentsByAccountResult();
             }
-
             return envelope.Data ?? new StudentsByAccountResult();
         }
         catch (HttpRequestException ex)
@@ -588,6 +588,21 @@ public class StudentHttpClient : IStudentHttpClient
             _logger.LogError(ex, "GetStudentsByIdentityAccountId HTTP request failed");
             return new StudentsByAccountResult();
         }
+    }
+
+    public async Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default)
+    {
+        using var response = await _httpClient.GetAsync($"/api/accounts/{Uri.EscapeDataString(accountId)}/students", ct);
+        response.EnsureSuccessStatusCode();
+        var root = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, ct);
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True
+            || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("students", out var entries) || entries.ValueKind != JsonValueKind.Array)
+            throw new HttpRequestException("Student identity mappings are unavailable.");
+        var result = data.Deserialize<StudentsByAccountResult>(JsonOptions);
+        if (result?.Students is null || result.Students.Any(student => student is null || string.IsNullOrWhiteSpace(student.Id)))
+            throw new HttpRequestException("Student identity mappings are invalid.");
+        return result;
     }
 
     public async Task<SetDefaultResult> SetDefaultStudentAsync(string studentId, string identityAccountId, CancellationToken ct = default)

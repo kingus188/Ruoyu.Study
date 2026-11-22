@@ -121,6 +121,7 @@ public sealed class EmendaReviewBoundaryTests
         var history = Data<EmendaSnapshot>(await controller.VersionAsync(_job, 1, Student, default));
         Assert.Empty(history.Questions);
         Assert.Equal(403, Code(await controller.CropAsync(_job, _question, 1, 0, Student, default)));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, _question, null, 0, Student, default)));
         _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

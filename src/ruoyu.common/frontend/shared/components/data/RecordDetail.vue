@@ -68,6 +68,7 @@
               <span v-else-if="reanalyzeStatus === 'failed'">AI 重新分析失败</span>
             </div>
             <button
+              v-if="canReanalyze"
               class="detail-reanalyze-btn"
               :disabled="isReanalyzing || reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'"
               @click="showReanalyzeModal = true"
@@ -149,7 +150,7 @@ const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞
 const { apiFetch } = useAuth()
 const { currentStudentId } = useStudentContext()
 const { showToast } = useToast()
-const { trackJob, loadActiveOnMount, onJobDone, getStatusForItem, clearTerminalStatusForItem } = useReanalyzePolling()
+const { canReanalyze, trackJob, loadActiveOnMount, onJobDone, getStatusForItem, clearTerminalStatusForItem } = useReanalyzePolling()
 
 // 当前 item 的 reanalyze 状态（来自轮询）
 const reanalyzeStatus = computed(() => {

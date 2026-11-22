@@ -196,7 +196,7 @@
 
     <p v-if="isMistakeBook && !isLoading" class="list-note">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-      <span>错题本为已确认错题，教师不能在这里删除。若 AI 根因需要调整，可在详情中使用“AI 重新分析根因”，不会改变审核状态。</span>
+      <span>错题本为已确认错题，教师不能在这里删除。</span>
     </p>
     </template>
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using System.Security.Claims;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
 
 namespace Ruoyu.Study.MistakeReviewBff.Shared;
 
@@ -118,6 +119,7 @@ public class MistakeReviewController : ControllerBase
             } while (grpcResponse.Uploads.Count == uploadPageSize);
 
             allUploads = allUploads.Where(upload => reviewerSubjects.Contains(upload.Subject)).ToList();
+            allUploads = await ExtractionReviewScope.FilterAsync(allUploads, User, _studentClient, cancellationToken);
             var allTotal = allUploads.Sum(upload => (int)upload.PendingCount);
             var subjectCounts = reviewerSubjects.Distinct().ToDictionary(subject => subject,
                 subject => allUploads.Where(upload => upload.Subject == subject).Sum(upload => (int)upload.PendingCount));
@@ -161,6 +163,7 @@ public class MistakeReviewController : ControllerBase
 
                 var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
                     upload.SourceUploadId, cancellationToken);
+                ExtractionReviewScope.VerifyItems(upload, itemsResponse.Items);
 
                 foreach (var item in itemsResponse.Items
                     .Where(i => i.ReviewStatus == MistakeReviewStatus.PendingReview
@@ -222,6 +225,10 @@ public class MistakeReviewController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (EmendaResourceException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, errorCode = failure.ErrorCode });
         }
         catch (MistakeFailureException failure)
         {

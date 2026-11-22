@@ -1,5 +1,15 @@
 # Standalone Emenda worksheet extraction
 
+## 当前 v2 行为（2026-11-22）
+
+当前任务支持超过 32 题；历史版本只展示变更元数据，不读取已退役的几何与裁图。本节覆盖下文历史 v1 规格和验收记录中的旧限制。
+
+错题列表从已验证的 `sourceUploadId=extract:{jobId:N}`、`questionId` 和裁图顺序生成 `GET /api/emenda/extractions/{jobId}/questions/{questionId}/images/{index}?studentId=…`。这个不带版本的门户别名每次解析当前版本，继续执行学生关联、教师学科、图片长度与摘要校验；带版本路由保持兼容。前端使用已有会话读取字节并回收临时 Blob URL，不能使用已禁止的 extraction 对象签名入口。
+
+教师能力响应明确 `canLegacyReanalyze=false`。旧根因重分析入口和活动队列轮询不再展示或请求；当前任务的 AI 建议与逐题纠偏继续使用 v2 工作区。
+
+审核队列在计数与分页前，按当前账户的真实关联学生过滤 extraction 来源，并验证返回条目的学生与上传来源一致；传统审核来源保持既有合同。关联查询失败明确返回 503，不能当作没有学生。当前裁图允许至 64 MiB，独立对话图片继续保持 15 MiB；教师相对部署路径也必须通过带会话的图片读取。
+
 ## Version change records
 
 Extraction v2 retires old question geometry and crop bytes. Portal history renders the authorized job's version metadata (version, actor, reason, model, request key and timestamp), without requesting retired `/versions/{version}` snapshots or crop URLs. Historical selection clears current question details and disables question writes; returning to the current version reloads current item/review information. Originals retain their existing access checks. The UI must not label metadata as an old question snapshot or fabricate historical content from current questions.
