@@ -47,11 +47,10 @@ Teacher Portal API 可以部署到独立局域网宿主机。`start-api.sh` 不�
 
 Teacher Web 可以与 API 部署在同一台局域网宿主机，也可以独立部署。`start-web.sh` 使用 Docker 默认网络，不加入 `ruoyu-net`，通过 `-p 8002:80` 发布前端，并将同目录的 `conf/nginx.conf` 挂载到 `/etc/nginx/nginx.conf`。部署前必须把其中 `upstream api_backend` 的示例地址改为 Teacher Portal API 的实际局域网 IP 和端口。修改外挂配置后需要重新创建前端容器才能稳定加载。
 
-生产环境通常由原公网入口侧的 User Web 统一代理教师和助教前端：
+生产环境通常由原公网入口侧的 User Web 统一代理教师前端：
 
 ```text
 公网 Nginx -> User Web :8001 -> Teacher Web :8002 -> Teacher API :5004
-                              -> Assistant Web :8003 -> Assistant API :5021
 ```
 
 User Web 的外挂 `conf/nginx.conf` 中，`/teacher/` 必须使用 Teacher Web 的实际局域网地址，并保留路径前缀（`proxy_pass http://teacher_web;` 末尾不加 `/`）。公网 Nginx 只需把 `/teacher/` 转发到 User Web 的 8001 端口，同样不能在 `proxy_pass` 后附加 `/`。管理端（ADR-0030）还要求：Teacher Web 的 `conf/nginx.conf` 与镜像内 `frontend/nginx.conf` 都含 `/teacher/api/console/`（不剥离前缀转发）、`/teacher/api/console/auth/`（只记录路径）和 `= /teacher/console/` 三个 location，两份文件只允许 `upstream api_backend` 地址不同；User Web 的 `conf/nginx.conf` 含 `/teacher/api/console/auth/` 的只记路径日志，并以 `$console_forwarded_proto` 向 `/teacher/` 传递 `X-Forwarded-Proto`；公网 Nginx 须设置 `X-Forwarded-Proto`。`python3 tests/deployment/test-console-nginx.py` 检查这些要求。修改配置后先执行 Nginx 配置检查，再重启承载外挂配置的现有 User Web 容器；不需要重建镜像。

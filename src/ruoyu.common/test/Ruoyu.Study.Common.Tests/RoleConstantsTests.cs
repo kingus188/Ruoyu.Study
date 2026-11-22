@@ -18,23 +18,16 @@ public class RoleConstantsTests
     }
 
     [Fact]
-    public void Assistant_ShouldBeAssistantString()
-    {
-        Assert.Equal("assistant", RoleConstants.Assistant);
-    }
-
-    [Fact]
     public void Admin_ShouldBeAdminString()
     {
         Assert.Equal("admin", RoleConstants.Admin);
     }
 
     [Fact]
-    public void StaffRoles_ShouldContainTeacherAssistantAdmin()
+    public void StaffRoles_ShouldContainTeacherAndAdmin()
     {
-        Assert.Equal(3, RoleConstants.StaffRoles.Length);
+        Assert.Equal(2, RoleConstants.StaffRoles.Length);
         Assert.Contains(RoleConstants.Teacher, RoleConstants.StaffRoles);
-        Assert.Contains(RoleConstants.Assistant, RoleConstants.StaffRoles);
         Assert.Contains(RoleConstants.Admin, RoleConstants.StaffRoles);
     }
 

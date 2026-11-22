@@ -72,8 +72,6 @@
   - `MistakeService:Url`（Portals 调用错题服务的地址；错题服务已迁出为外部仓库 Emenda，ADR-0031，该键现指向 Emenda 容器。`MistakeService:ApiKey` 为 per-caller 敏感凭据，不入共享 KV）
   - `HomeworkService:Url`
   - `TeacherPortal:Url`（user_portal check-teacher，透传调用方 Bearer）
-  - `DocLibraryService:Url`（assistant_portal 消费的规划占位；原 DocLibrary 已迁出为外部仓库 Doctheca，ADR-0012，模块未实现）
-  - `QuestionBankService:Url`（assistant_portal 消费的规划占位；原 QuestionBank 已迁出为外部仓库 Quaestura，模块未实现，该键当前指向不存在的服务）
   - `StructaDoc:BaseUrl`（原 doclibrary 调用外部 StructaDoc 解析服务；doclibrary 已迁出为 Doctheca，ADR-0012，该键现由外部 Doctheca 消费。`StructaDoc:ApiKey` 为敏感凭据，保留在 Doctheca start.sh 环境变量注入）
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
@@ -104,7 +102,6 @@
 | homework | ✅ | ✅ | — | — | 无 OSS |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |
 | UserPortal | ✅ | — | — | ✅ Student/Mistake/TeacherPortal/Homework | 无 DB |
-| AssistantPortal | ✅ | ✅ | — | ✅ Student/Mistake | BFF |
 | **Identity** | — | — | — | — | **保持独立，不接入** |
 
 共享配置说明：

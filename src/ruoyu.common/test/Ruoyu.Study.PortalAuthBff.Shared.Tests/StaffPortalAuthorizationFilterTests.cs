@@ -22,7 +22,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;
 /// <summary>
 /// Unit tests for <see cref="StaffPortalAuthorizationFilter"/> (IKMFVO): staff portals require a
 /// verified staff member, from the portal's own role store, for every non-anonymous action of the
-/// guarded shared assemblies. Real-host coverage lives in the Teacher and Assistant Portal tests.
+/// guarded shared assemblies. Real-host coverage lives in the Teacher Portal tests.
 /// </summary>
 public class StaffPortalAuthorizationFilterTests
 {

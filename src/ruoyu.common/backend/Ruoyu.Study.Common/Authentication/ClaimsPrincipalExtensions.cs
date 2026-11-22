@@ -69,7 +69,7 @@ public static class ClaimsPrincipalExtensions
     }
 
     /// <summary>
-    /// Returns true if the user is a staff member (teacher/assistant/admin).
+    /// Returns true if the user is a staff member (teacher/admin).
     /// Equivalent to <c>IsInAnyRole(RoleConstants.StaffRoles)</c>.
     /// Students return false.
     /// </summary>

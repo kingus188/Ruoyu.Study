@@ -33,7 +33,7 @@ See the [polling and removal contract](../Integration/Mistake/README.md).
 
 ## 3. Staff review
 
-The staff Portal authorizes the teacher or assistant and sends the review to Emenda using the Portal API key. Emenda stores the decision and keeps the images under its own object prefix, including rejected items. See [ADR-0031](../../../../../docs/adr/0031-retire-mistake-to-emenda.md).
+The staff Portal authorizes the teacher and sends the review to Emenda using the Portal API key. Emenda stores the decision and keeps the images under its own object prefix, including rejected items. See [ADR-0031](../../../../../docs/adr/0031-retire-mistake-to-emenda.md).
 
 ## 4. 后台维护学生主数据
 

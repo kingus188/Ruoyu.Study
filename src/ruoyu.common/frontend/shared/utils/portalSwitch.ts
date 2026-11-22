@@ -3,7 +3,6 @@ import type { PortalRole } from './portalAccess'
 export const portalStorageKeys = {
   student: { path: '/', access: 'authToken', refresh: 'userRefreshToken', data: 'userData' },
   teacher: { path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
-  assistant: { path: '/assistant/', access: 'assistantAuthToken', refresh: 'assistantRefreshToken', data: 'assistantData' },
 } as const
 const pending = new Set<PortalRole>()
 
@@ -39,7 +38,6 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
       || typeof data.accessToken !== 'string' || !data.accessToken.trim()
       || typeof data.refreshToken !== 'string' || !data.refreshToken.trim()
       || (target === 'teacher' && data.isTeacher !== true)
-      || (target === 'assistant' && data.isAssistant !== true)
       || (target === 'student' && (!Array.isArray(data.students) || !data.students.some((s: { id?: string }) => typeof s?.id === 'string' && s.id.trim()))))
       throw new Error('切换结果校验失败，请重新登录')
     const writes = new Map<string, string | null>([

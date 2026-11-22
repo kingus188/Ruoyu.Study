@@ -79,10 +79,10 @@ public class ClaimsPrincipalExtensionsTests
     {
         var user = BuildPrincipal(
             new Claim(ClaimTypes.Role, "teacher"),
-            new Claim("role", "assistant"));
+            new Claim("role", "admin"));
         var roles = user.GetRoles();
         roles.Should().HaveCount(2);
-        roles.Should().Contain(new[] { "teacher", "assistant" });
+        roles.Should().Contain(new[] { "teacher", "admin" });
     }
 
     [Fact]
@@ -136,22 +136,22 @@ public class ClaimsPrincipalExtensionsTests
     [Fact]
     public void IsInAnyRole_ReturnsTrue_WhenAnyRoleMatches()
     {
-        var user = BuildPrincipal(new Claim("role", "assistant"));
-        user.IsInAnyRole(RoleConstants.Teacher, RoleConstants.Assistant).Should().BeTrue();
+        var user = BuildPrincipal(new Claim("role", "admin"));
+        user.IsInAnyRole(RoleConstants.Teacher, RoleConstants.Admin).Should().BeTrue();
     }
 
     [Fact]
     public void IsInAnyRole_ReturnsFalse_WhenNoneMatch()
     {
         var user = BuildPrincipal(new Claim("role", "student"));
-        user.IsInAnyRole(RoleConstants.Teacher, RoleConstants.Assistant).Should().BeFalse();
+        user.IsInAnyRole(RoleConstants.Teacher, RoleConstants.Admin).Should().BeFalse();
     }
 
     // ---------- IsStaff ----------
 
     [Theory]
     [InlineData(RoleConstants.Teacher, true)]
-    [InlineData(RoleConstants.Assistant, true)]
+    [InlineData("assistant", false)]
     [InlineData(RoleConstants.Admin, true)]
     [InlineData(RoleConstants.Student, false)]
     public void IsStaff_ReturnsExpectedForEachRole(string role, bool expected)
@@ -172,7 +172,7 @@ public class ClaimsPrincipalExtensionsTests
     {
         var user = BuildPrincipal(
             new Claim("role", "teacher"),
-            new Claim("role", "assistant"));
+            new Claim("role", "admin"));
         user.IsStaff().Should().BeTrue();
     }
 }

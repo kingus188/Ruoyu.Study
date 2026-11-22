@@ -1,4 +1,4 @@
-// Pending-review cards in the Teacher and Assistant Portals keep the AI root-cause summary
+// Pending-review cards in the Teacher Portal keep the AI root-cause summary
 // (`description`) next to the student name; the reanalysis flow updates that field in place.
 // Compiles and server-renders the real RecordCard SFC of each portal with its own Vue;
 // only the reanalysis poller, lazy image hook, date/subject helpers and child component are fake.
@@ -36,7 +36,7 @@ function loadCard(portal) {
 
 const pending = extra => ({ id: 'item-1', type: 'pending', status: 'pending', subject: '数学', studentName: 'Alice', imageCount: 1, createdAt: '2026-10-17T08:00:00Z', ...extra })
 
-for (const portal of ['teacher', 'assistant']) {
+for (const portal of ['teacher']) {
   const render = loadCard(portal)
 
   test(`${portal} pending card shows the student name and the AI root-cause summary`, async () => {

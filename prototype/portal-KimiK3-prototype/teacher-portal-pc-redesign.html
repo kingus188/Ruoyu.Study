@@ -1463,7 +1463,7 @@ function epListHtml(items, page, size, idPrefix){
 }
 
 /* ============================================================
- * 功能补全层 · 审核详情（教师端 / 助教端共用，对应 shared/ReviewDetail.vue）
+ * 功能补全层 · 审核详情（教师端，对应 shared/ReviewDetail.vue）
  * - 科目、年级可修正；错误根因可编辑
  * - AI 重新分析：可补充描述，任务状态 pending → running → completed / failed，不改变审核状态
  * - 退回：必须填写原因（学生在退回记录中可见）
@@ -1861,7 +1861,6 @@ const PORTAL = { key:'teacher', name:'教师端', file:'teacher-portal-pc-redesi
 const PORTALS = [
   { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-pc-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-pc-redesign.html' },
-  { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-pc-redesign.html' }
 ];
 const state = { tab:'review', rvSubj:0,  tAsgSeg:'doing', mkStu:'all', mkSubj:0 };
 

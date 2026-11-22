@@ -38,9 +38,9 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 
 Student 普通测试与三个 HTTP 性能方法按四个独立进程顺序执行，并校验实际测试记录；`--skip-integration` 不省略这些组。分组、覆盖计数与轻量 runner 回归命令见[提交前检查规格](./pre-commit-check.md#student-http-性能进程边界)。
 
-Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeConsumerHostModesTests`）已随仓内 Mistake 服务退役删除（ADR-0031）；其能力覆盖现由外部仓库 Emenda 的继承测试承担。本仓库保留共享 BFF consumer 套件（`Ruoyu.Study.MistakeBff.HttpClients.Tests`、`MistakeReviewBff.Shared.Tests`、`MistakeUploadBff.Shared.Tests` 与三 Portal 的 `MistakePortalBoundaryTests`），它们以 Mock/fixture 校验消费方行为，不依赖 provider Host。
+Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeConsumerHostModesTests`）已随仓内 Mistake 服务退役删除（ADR-0031）；其能力覆盖现由外部仓库 Emenda 的继承测试承担。本仓库保留共享 BFF consumer 套件（`Ruoyu.Study.MistakeBff.HttpClients.Tests`、`MistakeReviewBff.Shared.Tests`、`MistakeUploadBff.Shared.Tests` 与两 Portal 的 `MistakePortalBoundaryTests`），它们以 Mock/fixture 校验消费方行为，不依赖 provider Host。
 
-连续门户切换的真实提供方/三 BFF/生产前端本机验收入口见[前端测试说明](../../frontend/README.md#continuous-portal-switching)。
+连续门户切换的真实提供方/两 BFF/生产前端本机验收入口见[前端测试说明](../../frontend/README.md#continuous-portal-switching)。
 
 已部署 StructaDoc 公共 layout 端点的可复现冒烟（活云检查，非自动化套件）见 Emenda 仓库的 StructaDoc 集成文档（消费方为外部仓库 Emenda，ADR-0031）。
 

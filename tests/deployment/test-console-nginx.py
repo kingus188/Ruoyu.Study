@@ -25,7 +25,7 @@ class ConsoleNginx(unittest.TestCase):
         return (ROOT / relative).read_text(encoding="utf-8")
 
     def test_staff_web_configs_forward_console_routes_unstripped(self):
-        for portal in ["teacher", "assistant"]:
+        for portal in ["teacher"]:
             for relative in [f"src/{portal}_portal/frontend/nginx.conf", f"src/{portal}_portal/conf/nginx.conf"]:
                 text = self.read(relative)
                 api = block(text, f"location ^~ /{portal}/api/console/ {{")
@@ -41,7 +41,7 @@ class ConsoleNginx(unittest.TestCase):
                 self.assertIn("no-store", page, relative)
 
     def test_deployed_staff_configs_differ_from_the_image_only_in_their_upstream(self):
-        for portal in ["teacher", "assistant"]:
+        for portal in ["teacher"]:
             image = self.read(f"src/{portal}_portal/frontend/nginx.conf").splitlines()
             deployed = self.read(f"src/{portal}_portal/conf/nginx.conf").splitlines()
             differences = [(a, b) for a, b in zip(image, deployed) if a != b]
@@ -56,12 +56,12 @@ class ConsoleNginx(unittest.TestCase):
             self.assertIn('X-Frame-Options "DENY"', block(text, "location /console/ {"), relative)
             self.assertIn("X-Forwarded-Proto $console_forwarded_proto", block(text, "location /api/ {"), relative)
         deployed = self.read("src/user_portal/conf/nginx.conf")
-        for portal in ["teacher", "assistant"]:
+        for portal in ["teacher"]:
             self.assertIn("console_auth", block(deployed, f"location ^~ /{portal}/api/console/auth/ {{"))
             self.assertIn("X-Forwarded-Proto $console_forwarded_proto", block(deployed, f"location /{portal}/ {{"))
 
     def test_all_shipped_configs_default_to_no_console_client_networks(self):
-        for portal in ("user", "teacher", "assistant"):
+        for portal in ("user", "teacher"):
             for source in ("frontend", "conf"):
                 relative = f"src/{portal}_portal/{source}/nginx.conf"
                 text = self.read(relative)
@@ -71,7 +71,7 @@ class ConsoleNginx(unittest.TestCase):
                     self.assertIn("proxy_recursive;", clients)
                     self.assertNotRegex(clients, r"(?m)^\s*\S+/\d+\s+1;")
                     self.assertIn("if ($console_network_denied) { return 403; }", text)
-                    self.assertIn("~*^/(?:teacher/|assistant/)?(?:api/console|console)(?:/|$)", text)
+                    self.assertIn("~*^/(?:teacher/)?(?:api/console|console)(?:/|$)", text)
                     self.assertIn("Cache-Control $console_denied_cache_control always", text)
                     self.assertIn("console_auth if=$console_request", text)
 

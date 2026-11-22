@@ -6,9 +6,7 @@ Object.assign(IC, {
 });
 const K3_TABS = PORTAL.key === 'parent'
   ? [['tutor','答疑','spark'],['mistake','错题','book'],['homework','作业','pen'],['daily','日常','sun'],['me','我的','user']]
-  : PORTAL.key === 'teacher'
-    ? [['review','待审核','okC'],['mistake','错题本','book'],['work','作业','pen'],['vocab','单词','abc'],['me','我的','user']]
-    : [['upload','代传','camera'],['home','记录','home'],['review','审核','okC'],['mistake','错题本','book'],['me','我的','user']];
+  : [['review','待审核','okC'],['mistake','错题本','book'],['work','作业','pen'],['vocab','单词','abc'],['me','我的','user']];
 
 function parseHash(){
   const route = (location.hash.match(/^#\/([a-z]+)/) || [])[1];
@@ -18,14 +16,14 @@ function parseHash(){
     ? { records:'mistake', home:'mistake', upload:'mistake', mistakes:'mistake', vocab:'daily', plans:'daily', stats:'daily' }
     : { records:'home', mistakes:'mistake', plans:'vocab', stats:'vocab' };
   const tab = aliases[route] || route;
-  state.tab = K3_TABS.some(t => t[0] === tab) ? tab : PORTAL.key === 'teacher' ? 'review' : PORTAL.key === 'assistant' ? 'upload' : 'mistake';
+  state.tab = K3_TABS.some(t => t[0] === tab) ? tab : PORTAL.key === 'teacher' ? 'review' : 'mistake';
   if (PORTAL.key === 'parent' && ['plans','stats'].includes(route)) state.vSec = route;
 }
 
 function k3Chrome(){
   const family = PORTAL.key === 'parent';
-  const person = family ? DB.children.find(k => k.id === state.child) : PORTAL.key === 'teacher' ? DB.t : DB.a;
-  const name = person.name, subtitle = family ? `${person.grade} · ${person.school}` : PORTAL.key === 'teacher' ? person.title : person.subjects.map(s => SUBJ[s].n).join(' / ');
+  const person = family ? DB.children.find(k => k.id === state.child) : DB.t;
+  const name = person.name, subtitle = family ? `${person.grade} · ${person.school}` : person.title;
   const tab = K3_TABS.find(t => t[0] === state.tab);
   const who = `<span class="avatar" style="background:var(--brand)">${esc(name[0])}</span><span class="who-meta"><span class="who-name">${esc(name)}${ic('chevD',12)}</span><span class="who-sub">${esc(subtitle)}</span></span>`;
   if (IS_PC){
@@ -64,11 +62,9 @@ function openWhoSheet(){
   $$('#sheetBody [data-student]').forEach(b => b.onclick = () => { if (k3SelectStudent(b.dataset.student)){ closeSheet(); render(true); } });
 }
 
-function k3Student(){ return PORTAL.key === 'teacher' ? state.workStu : state.upStu; }
+function k3Student(){ return state.workStu; }
 function k3SelectStudent(name){
-  if (PORTAL.key === 'assistant' && upRunning){ toast('请等待上传完成','err'); return false; }
-  if (PORTAL.key === 'assistant'){ state.upStu = name; upTiles = []; }
-  else { state.workStu = name; state.vStu = name; }
+  state.workStu = name; state.vStu = name;
   state.mkPage = 1;
   return true;
 }
@@ -77,16 +73,16 @@ function k3StudentChips(){
 }
 
 function rMe(){
-  const family = PORTAL.key === 'parent', person = family ? DB.user : PORTAL.key === 'teacher' ? DB.t : DB.a;
+  const family = PORTAL.key === 'parent', person = family ? DB.user : DB.t;
   const names = family ? DB.children.map(k => k.name) : DB.students;
   return `<section class="sec"><div class="card me-hero"><span class="avatar" style="background:var(--brand)">${ic('user',24)}</span><div><div class="me-name">${family?'学生账号':esc(person.name)}</div><div class="me-sub">${esc(person.phone)}</div></div></div></section>
     <section class="sec"><div class="sec-head"><span class="sec-title">关联学生</span></div><div class="card me-list">${names.map(n => `<div class="me-item"><span class="mi-t">${esc(n)}</span></div>`).join('')}<button class="me-item" id="meSwitch"><span class="mi-t">切换学生${family?' / 设置默认学生':''}</span>${ic('right',14)}</button></div></section>
-    ${family?'':`<section class="sec"><div class="card me-list"><div class="me-item"><span class="mi-t">授权科目</span><span class="mi-v">${PORTAL.key==='teacher'?DB.t.title:DB.a.subjects.map(s=>SUBJ[s].n).join(' / ')}</span></div></div></section>`}
+    ${family?'':`<section class="sec"><div class="card me-list"><div class="me-item"><span class="mi-t">授权科目</span><span class="mi-v">${DB.t.title}</span></div></div></section>`}
     <section class="sec"><div class="card me-list">${family&&DB.user.isTeacher?'<button class="me-item" id="teacherSso"><span class="mi-t">进入教师端</span></button>':''}${pwdItem()}<button class="me-item" id="demoLogin"><span class="mi-t">演示登录方式</span>${ic('right',14)}</button><button class="me-item" id="logout"><span class="mi-t" style="color:var(--bad)">退出登录</span></button></div></section>`;
 }
 
 function rReview(){
-  const subjects = PORTAL.key === 'teacher' ? T_SUBJECTS : DB.a.subjects;
+  const subjects = T_SUBJECTS;
   const queue = DB.queue.filter(i => subjects.includes(i.subj));
   const shown = queue.filter(i => !state.rvSubj || i.subj===state.rvSubj);
   return `<section class="sec"><div class="queue-head"><div><div class="qh-num num">${queue.length}</div><div class="qh-label">条错题待审核</div></div><div class="qh-side">全部学生的审核队列<br>逐条核对原图与 AI 错因</div></div><div class="chips"><button class="chip ${!state.rvSubj?'on':''}" data-rsubj="0">全部学科</button>${subjects.map(s=>`<button class="chip ${state.rvSubj===s?'on':''}" data-rsubj="${s}">${SUBJ[s].n}</button>`).join('')}</div><div id="rvList">${shown.length?shown.map(rvCard).join(''):emptyCard('okC','暂无待审核错题')}</div></section>`;
@@ -101,7 +97,7 @@ function confirmOne(id){ openReviewDetail(id); }
 function rMistake(){
   const family = PORTAL.key === 'parent';
   const all = family ? DB.mistakes[state.child] : DB.mistakes.filter(m => m.stu===k3Student());
-  const subjects = family ? [...new Set(all.map(m=>m.subj))] : PORTAL.key==='teacher'?T_SUBJECTS:DB.a.subjects;
+  const subjects = family ? [...new Set(all.map(m=>m.subj))] : T_SUBJECTS;
   const shown = all.filter(m => (!state.mkSubj || m.subj===state.mkSubj) && (!state.mkGrade || m.grade===state.mkGrade));
   const page = Math.min(state.mkPage||1, Math.max(1,Math.ceil(shown.length/4))); state.mkPage = page;
   return `<section class="sec">${family?`<div class="sec-head"><span class="sec-title">已确认错题</span><span class="sec-sub">${shown.length} 道</span></div>`:k3StudentChips()}<div class="chips"><button class="chip ${!state.mkSubj?'on':''}" data-subj="0">全部学科</button>${subjects.map(s=>`<button class="chip ${state.mkSubj===s?'on':''}" data-subj="${s}">${SUBJ[s].n}</button>`).join('')}<select class="f-select k3-grade" id="mkGrade" aria-label="年级筛选"><option value="">全部年级</option>${['五年级','初二','初三'].map(g=>`<option ${state.mkGrade===g?'selected':''}>${g}</option>`).join('')}</select></div><div class="mk-list">${shown.length?shown.slice((page-1)*4,page*4).map((m,i)=>`<div class="card mk hoverable pressable" data-mk="${m.id}"><div class="mk-thumb" style="${thumbStyle(m.subj,i)}">${ic('image',24)}</div><div class="mk-main"><div class="mk-tags">${subjPill(m.subj)}<span class="know-tag">${esc(m.grade)}</span></div><div class="mk-cause">${esc(m.cause)}</div><div class="mk-foot">${m.time} · ${m.imgs} 张原图</div></div></div>`).join(''):emptyCard('book','暂无符合条件的已确认错题')}</div>${shown.length>4?`<div class="chips k3-pagination"><button class="btn btn-ghost btn-sm" data-page="${page-1}" ${page===1?'disabled':''}>上一页</button><span>${page} / ${Math.ceil(shown.length/4)}</span><button class="btn btn-ghost btn-sm" data-page="${page+1}" ${page*4>=shown.length?'disabled':''}>下一页</button></div>`:''}</section>`;
@@ -126,13 +122,13 @@ function render(){
   if (PORTAL.key === 'parent' && state.tab !== 'tutor') k3Tutor.leave();
   k3Chrome();
   const view=$('#view'), ext=EXT_VIEWS[state.tab];
-  view.innerHTML=ext?ext.r():state.tab==='home'?rHome():state.tab==='review'?rReview():state.tab==='mistake'?(PORTAL.key==='parent'?rCapture()+rProcessing()+rMistake():rMistake()):state.tab==='work'?rWork():state.tab==='homework'?rHomework():state.tab==='upload'?rUpload():rMe();
+  view.innerHTML=ext?ext.r():state.tab==='review'?rReview():state.tab==='mistake'?(PORTAL.key==='parent'?rCapture()+rProcessing()+rMistake():rMistake()):state.tab==='work'?rWork():state.tab==='homework'?rHomework():rMe();
   $('#floatZone').innerHTML='';
   if(state.tab==='review')bindReview(view);
   if(state.tab==='mistake')bindMistake(view);
   if(state.tab==='work')bindWork(view);
   if(state.tab==='homework')bindHomework(view);
-  if(state.tab==='upload'||(state.tab==='mistake'&&PORTAL.key==='parent'))bindUpload(view);
+  if(state.tab==='mistake'&&PORTAL.key==='parent')bindUpload(view);
   view.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>openMistake(b.dataset.mk));
   view.querySelectorAll('[data-current-student]').forEach(b=>b.onclick=()=>{if(k3SelectStudent(b.dataset.currentStudent))render(true);});
   view.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
@@ -175,11 +171,7 @@ function k3Init(){
     DB.user.isTeacher=true;
     DB.processing.forEach(p=>{p.child='c1';});
     DB.processing.push({id:'p5',child:'c1',title:'待审核的上传 · 1 张',imgs:1,state:'review',text:'等待老师确认',time:'今天 09:10'});
-  } else if(PORTAL.key==='assistant'){
-    DB.records.push({id:'u5',title:'上传图片 · 1 张',imgs:1,stu:DB.students[0],state:'review',text:'等待老师确认',time:'今天 09:10'});
-  }
-  if(PORTAL.key!=='teacher'){
-    REC.list=()=>PORTAL.key==='parent'?DB.processing.filter(p=>p.child===state.child):DB.records.filter(p=>p.stu===state.upStu);
+    REC.list=()=>DB.processing.filter(p=>p.child===state.child);
     REC.resubmit=k3Resubmit;
     EXT_OPEN.record=()=>{const r=REC.list().find(p=>p.state==='ret')||REC.list()[0];if(r)openRecord(r.id);};
     EXT_OPEN.append=()=>{const r=REC.list().find(p=>p.state==='ret');if(r)openRecord(r.id);};

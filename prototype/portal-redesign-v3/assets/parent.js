@@ -1882,7 +1882,6 @@
         '<a class="proto-link" href="index.html">设计说明</a>' +
         '<button type="button" class="proto-link" data-act="demo-login">登录页</button>' +
         '<a class="proto-link" href="teacher.html">教师</a>' +
-        '<a class="proto-link" href="assistant.html">助教</a>' +
       '</div><p class="hint" style="margin-top:9px">这些入口只用于走查原型，不属于学生端产品功能。</p></div></div>' +
     '</div>';
   }

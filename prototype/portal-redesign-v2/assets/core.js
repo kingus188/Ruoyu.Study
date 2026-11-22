@@ -842,7 +842,6 @@
     var portals = '<div class="sep"></div>' +
       (config.role !== 'parent' ? '<a href="parent.html#/mistakes">' + icon('user', 13) + '学生' + '<span class="tag">STUDENT</span></a>' : '') +
       (config.role !== 'teacher' ? '<a href="teacher.html' + (config.role === 'parent' ? '#/review' : '#/review') + '">' + icon('review', 13) + '教师' + '<span class="tag">TEACHER</span></a>' : '') +
-      (config.role !== 'assistant' ? '<a href="assistant.html">' + icon('upload', 13) + '助教' + '<span class="tag">ASSISTANT</span></a>' : '') +
       '<a href="index.html">' + icon('bookOpen', 13) + '设计说明' + '<span class="tag">INDEX</span></a>';
     host.innerHTML = '<div class="proto-menu" id="protoMenu"><div class="proto-menu-title">原型快捷入口 · PROTOTYPE ONLY</div>' + links + portals + '</div>' +
       '<button type="button" class="proto-dock-toggle" data-act="proto-menu" aria-label="打开原型导航">' + icon('grid', 12) + ' 原型</button>';

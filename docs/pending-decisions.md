@@ -69,7 +69,7 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 ## PD-015 上传哈希缓存的容量与部署模型
 
 - **状态**：待决定
-- **影响范围**：User/Teacher/Assistant Portal 图片上传
+- **影响范围**：User/Teacher Portal 图片上传
 - **当前证据**：共享上传端点把 staging path 到 SHA-256 的映射写入一小时 TTL 的 `IMemoryCache`；Portal 仅调用 `AddMemoryCache()`，没有容量上限。
 - **A（推荐）**：为缓存设置 SizeLimit、单项大小和清理指标；缓存缺失时继续使用现有后端回退。
 - **B**：把短期映射放入 Redis，以支持多实例 Portal。

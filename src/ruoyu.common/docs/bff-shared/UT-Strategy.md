@@ -4,7 +4,7 @@
 
 **共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份，各 Portal 不重复写共享逻辑 UT。**
 
-各 Portal 只为自己特有的本地代码写 UT（如 AuthController、AdminController、AssistantSubjectResolver 等）。
+各 Portal 只为自己特有的本地代码写 UT（如 AuthController、AdminController 等）。
 
 ## 共享库 Tests 项目
 
@@ -58,14 +58,6 @@ TestHost 引用 `Ruoyu.Study.MistakeReviewBff.Shared` 与 `Ruoyu.Study.MistakeUp
 - MistakeController UT ✅（学生端 list/get/delete，本地特有）
 - StudentController UT ✅
 - EnumOptionsController UT ✅
-
-### assistant_portal
-- AuthController UT（6 端点，本地特有）
-- AdminController UT（13 端点，本地特有）
-- AssistantSubjectResolver UT（本地特有）
-- AssistantDbService UT（14 方法，本地特有）
-- EnumOptionsController UT（本地特有）
-- **不写** MistakeReviewController / UploadRecordController UT（共享库已覆盖）
 
 ## UT 测试方式
 

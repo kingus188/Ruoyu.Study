@@ -23,7 +23,7 @@ const failures = {
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status })
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const settle = async () => { await new Promise(r => setImmediate(r)); await vue.nextTick() }
-const loginData = (method = 'Password') => ({ success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: method, subjects: [2] }, isTeacher: true, isAssistant: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] })
+const loginData = (method = 'Password') => ({ success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: method, subjects: [2] }, isTeacher: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] })
 const plain = value => JSON.parse(JSON.stringify(value))
 
 // Execute actual useAuth, App and dialog script/render output. Replace only network,
@@ -117,7 +117,7 @@ function privateValues(h, d) {
 }
 async function signedIn(h) { await h.auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 
-for (const portal of ['user', 'teacher', 'assistant']) {
+for (const portal of ['user', 'teacher']) {
   test(`${portal}: actual App render gates exact-case claim and fresh /me; accessible entry opens shared dialog`, async () => {
     const h = harness(portal)
     try {
@@ -153,7 +153,7 @@ for (const portal of ['user', 'teacher', 'assistant']) {
     const h = harness(portal)
     try {
       await signedIn(h)
-      const otherKeys = ['authToken', 'teacherAuthToken', 'assistantAuthToken'].filter(k => k !== (portal === 'user' ? 'authToken' : `${portal}AuthToken`))
+      const otherKeys = ['authToken', 'teacherAuthToken'].filter(k => k !== (portal === 'user' ? 'authToken' : `${portal}AuthToken`))
       otherKeys.forEach(k => h.storage.set(k, 'other-site-session'))
       const d = h.dialog(); d.props.visible = true
       await d.ui.submit(); assert.equal(d.ui.errorMessage.value, '请完整填写'); assert.equal(h.requests.length, 0)
@@ -304,37 +304,3 @@ test('default swipe remains offscreen during parent close; reopening resets befo
     assert.equal(props.visible, true)
   } finally { h.stop() }
 })
-
-
-for (const category of ['pending', 'mistake', 'uploads', 'homework']) {
-  test(`assistant ${category}: actual password-success logout clears list without signed-out watcher requests or uncaught errors`, async () => {
-    const h = harness('assistant', { realTimers: true })
-    const errors = []
-    const onUnhandled = error => errors.push(error)
-    process.on('unhandledRejection', onUnhandled)
-    try {
-      await signedIn(h)
-      let apiCalls = 0
-      const actualFetch = h.auth.apiFetch
-      h.auth.apiFetch = (...args) => { apiCalls++; return actualFetch(...args) }
-      const records = h.component(path.join(root, 'src/assistant_portal/frontend/src/components/RecordList.vue'))
-      records.ui.activeCategory.value = category
-      await records.ui.loadRecords()
-      await settle()
-      // Even an existing list must be cleared on the same success/logout path.
-      records.ui.recordList.value = [{ id: 'prior-account-record' }]
-      const before = apiCalls
-      const d = h.dialog(); d.props.visible = true; fill(d)
-      await d.ui.submit(); await settle()
-      assert.equal(h.auth.isLoggedIn.value, false)
-      assert.equal(h.auth.showLoginDialog.value, true)
-      assert.equal(apiCalls, before + 1, 'only the password change, no signed-out list calls')
-      assert.equal(records.ui.recordList.value.length, 0)
-      assert.equal(records.ui.totalCount.value, 0)
-      assert.equal(records.ui.totalPages.value, 0)
-      assert.equal(records.ui.isLoading.value, false)
-      assert.equal(errors.length, 0)
-      cleared(d); privateValues(h, d)
-    } finally { process.removeListener('unhandledRejection', onUnhandled); h.stop() }
-  })
-}

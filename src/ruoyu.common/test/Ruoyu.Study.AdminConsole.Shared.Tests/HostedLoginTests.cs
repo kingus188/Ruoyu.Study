@@ -153,7 +153,6 @@ public sealed class HostedLoginTests
     [Theory]
     [InlineData("")]
     [InlineData("/teacher")]
-    [InlineData("/assistant")]
     public async Task Administrator_SignsInAndOutWithStandardOidc(string prefix)
     {
         await using var host = await ConsoleHost.StartAsync(pathBase: prefix);

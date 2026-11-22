@@ -120,7 +120,7 @@ public sealed class LoginOptionsBoundaryTests
 
         factory.Handler.Body = "{\"passwordEnabled\":true,\"smsLoginEnabled\":true}";
         (await client.GetFromJsonAsync<IdentityLoginOptions>("/api/auth/login-options"))!.SmsLoginEnabled.Should().BeTrue();
-        factory.ActionBody = "{\"success\":false,\"message\":\"private-body-canary\",\"code\":\"SMS_LOGIN_DISABLED\",\"accessToken\":\"private-token-canary\",\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\",\"assistant\"]}}";
+        factory.ActionBody = "{\"success\":false,\"message\":\"private-body-canary\",\"code\":\"SMS_LOGIN_DISABLED\",\"accessToken\":\"private-token-canary\",\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\"]}}";
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/" + action + "?appId=forged")
         { Content = JsonContent.Create(new { phone = "13800138000", code = "otp-canary" }) };
         request.Headers.Add("X-Admin-AppId", "forged"); request.Headers.Add("X-Admin-AppSecret", "forged");
@@ -164,7 +164,7 @@ public sealed class LoginOptionsBoundaryTests
     public async Task SessionRefreshIsAnonymousAndUsesOnlyThisPortalApplicationAsync()
     {
         using var factory = new OptionsFactory(); using var client = factory.CreateClient();
-        factory.ActionBody = "{\"success\":true,\"accessToken\":\"renewed-access\",\"refreshToken\":\"renewed-refresh\",\"expiresIn\":7200,\"expiresAt\":1900000000,\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\",\"assistant\"]}}";
+        factory.ActionBody = "{\"success\":true,\"accessToken\":\"renewed-access\",\"refreshToken\":\"renewed-refresh\",\"expiresIn\":7200,\"expiresAt\":1900000000,\"userInfo\":{\"userId\":\"configured-user\",\"roles\":[\"teacher\"]}}";
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh?appId=forged")
         { Content = JsonContent.Create(new { refreshToken = "stored-refresh" }) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "expired-access-canary");

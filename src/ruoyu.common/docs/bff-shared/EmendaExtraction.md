@@ -2,7 +2,7 @@
 
 ## Boundary
 
-This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers and assistants additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and generated mistake/review/practice history.
+This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and generated mistake/review/practice history.
 
 Historical Student uploads and the original confirmed archive remain readable separately. An extraction returns `202` when accepted, not when recognition or mistake creation succeeds. Correct/unknown questions remain visible without inventing a mistake. Only source-backed incorrect questions have generated item IDs. Printed `questionNumber` is optional and not unique; UUIDs identify questions, and regions/images arrays define part order.
 
@@ -74,7 +74,7 @@ Per-question item/history read sequences also reject older refreshes within the 
 
 ## Verification
 
-After building all three Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. This loopback test covers mobile learner and desktop staff re-framing, preview/discard of a synthetic suggestion, and the supplement prompt; it does not verify unreleased upstream endpoints.
+After building both Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. This loopback test covers mobile learner and desktop staff re-framing, preview/discard of a synthetic suggestion, and the supplement prompt; it does not verify unreleased upstream endpoints.
 
 Tests exercise the adapter rather than source-string wiring:
 
@@ -84,6 +84,8 @@ Tests exercise the adapter rather than source-string wiring:
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 
 Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three participating frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
+
+> Historical implementation record from before the Assistant Portal was retired.
 
 ### Local verification, 2026-11-17
 

@@ -10,7 +10,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 
 /// <summary>
 /// Abstract base for portal controllers that expose the SSO/Callback/CheckRole auth
-/// endpoints (teacher_portal and assistant_portal). Subclasses provide four abstract
+/// endpoints (teacher_portal). Subclasses provide four abstract
 /// properties (<see cref="Role"/>/<see cref="LocalStoragePrefix"/>/<see cref="DefaultOrigin"/>/
 /// <see cref="RoleFieldName"/>) and a thin <c>[HttpGet]</c>-attributed wrapper that
 /// delegates to <see cref="CheckRoleCore"/> for the check endpoint.
@@ -21,12 +21,12 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 /// class-level <c>[Route("api/auth")]</c> supplies the "api/auth" prefix, mirroring
 /// the pre-extraction layout. <see cref="CheckRoleCore"/> is <c>protected</c> and has
 /// no route attribute — each subclass declares its own <c>[HttpGet("check-xxx")]</c>
-/// method that calls it (the teacher/assistant check routes differ).
+/// method that calls it.
 /// </remarks>
 public abstract class PortalSsoControllerBase : ControllerBase
 {
-    protected abstract string Role { get; }              // "teacher" / "assistant"
-    protected abstract string RoleFieldName { get; }       // "isTeacher" / "isAssistant"
+    protected abstract string Role { get; }              // "teacher"
+    protected abstract string RoleFieldName { get; }       // "isTeacher"
 
     protected IIdentityTokenExchange TokenExchange { get; }
     protected IRoleStore RoleStore { get; }

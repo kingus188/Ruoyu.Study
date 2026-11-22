@@ -285,7 +285,7 @@ const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
 }
-async function handlePortalSwitch(target: 'student' | 'teacher' | 'assistant') {
+async function handlePortalSwitch(target: 'student' | 'teacher') {
   try { await navigateToPortal(target) }
   catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
 }

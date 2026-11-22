@@ -426,7 +426,7 @@ public class AuthControllerTests : TestBase
     public async Task CheckTeacher_WithAuthenticatedUserAndTeacherUserId_ShouldReturnTrue()
     {
         // Arrange — check-teacher now requires any authenticated JWT (no admin role needed);
-        // the caller (user_portal / assistant_portal) passes its own bearer token through.
+        // the caller (user_portal) passes its own bearer token through.
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, "caller-user-1"),

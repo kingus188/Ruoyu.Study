@@ -110,8 +110,7 @@ the view prevents a late response from closing another detail.
 
 API, ownership, migration and cleanup contracts are authoritative in
 [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
-The Assistant Portal currently has no homework creation UI or BFF; these controls
-are exposed in Teacher Portal and consumed read-only in the student portal.
+These controls are exposed in Teacher Portal and consumed read-only in the student portal.
 
 ## Historical assignments and progress
 

@@ -46,7 +46,7 @@ async function open(page) {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${fixture.server.address().port}`
   browser = await chromium.launch({ headless: true })
-  for (const role of ['user', 'teacher', 'assistant']) {
+  for (const role of ['user', 'teacher']) {
     for (const viewport of viewports) {
       const label = `${role} ${viewport.width}x${viewport.height}`
       const { context, page, defaults } = await scenario(role, viewport)
@@ -98,7 +98,7 @@ async function open(page) {
   }
   check(errors.length === 0, `no runtime or console errors: ${errors.join('; ')}`)
   check(external.length === 0, 'no external requests')
-  console.log(JSON.stringify({ checks, cases: 9, errors, external }, null, 2))
+  console.log(JSON.stringify({ checks, cases: 6, errors, external }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   if (browser) await browser.close()
   await new Promise(resolve => fixture.server.close(resolve))

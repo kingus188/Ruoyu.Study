@@ -89,7 +89,7 @@ const positioned = ref(false)
 let opener: HTMLElement | null = null
 let modalOpen = false
 
-// 统一三端判断：当前选中 ≠ default OR 当前选中非 isDefault（合并 user_portal 与 teacher/assistant 逻辑）
+// Both portals offer this action when the selected student differs from the default.
 const showSetDefaultAction = computed(() => {
   if (!selectedId.value) return false
   return selectedId.value !== defaultStudentId.value

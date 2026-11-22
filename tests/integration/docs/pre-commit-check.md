@@ -119,7 +119,6 @@ python3 -m unittest tests.integration.test_pre_commit
 | 2 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
 | 3 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
 | 4 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
-| 5 | `src/assistant_portal/backend/AssistantPortal.sln` | 助教门户 |
 | 6 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试基础设施（Mistake provider 套件已随服务退役删除，ADR-0031） |
 | 7 | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj` | Common 测试；不在任何解决方案中，单独编译 |
 | 8 | `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj` | HttpClients 测试；不在任何解决方案中，单独编译 |
@@ -136,13 +135,12 @@ python3 -m unittest tests.integration.test_pre_commit
 |------|---------|------|
 | 1 | `src/user_portal/frontend/` | 用户门户前端 |
 | 2 | `src/teacher_portal/frontend/` | 教师门户前端 |
-| 3 | `src/assistant_portal/frontend/` | 助教门户前端 |
 
 ### 命令
 
 ```bash
 # 后端编译
-for target in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln src/assistant_portal/backend/*.sln \
+for target in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln \
     tests/integration/Ruoyu.Study.IntegrationTests.sln \
     src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj \
     src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj \
@@ -153,7 +151,6 @@ done
 # 前端编译
 cd src/user_portal/frontend && npm run build
 cd src/teacher_portal/frontend && npm run build
-cd src/assistant_portal/frontend && npm run build
 ```
 
 ### 失败标准
@@ -226,7 +223,7 @@ python3 tests/integration/scripts/run_student_tests.py Release
 
 Before image builds, this stage runs `python3 tests/deployment/test-console-nginx.py`
 and `python3 tests/deployment/test-console-nginx-runtime.py`. The latter starts the
-nginx runtime image declared by each of the three Portal Dockerfiles with the image
+nginx runtime image declared by each of the two Portal Dockerfiles with the image
 and deployed configs, temporary HTML fixtures, a synthetic local API upstream and random loopback-only ports.
 Docker fetches the image if it is not cached; no Portal API or SignaCore is needed.
 
@@ -338,7 +335,6 @@ dotnet format --verify-no-changes
 ```bash
 cd src/user_portal/frontend && npm run lint
 cd src/teacher_portal/frontend && npm run lint
-cd src/assistant_portal/frontend && npm run lint
 ```
 
 ### 依赖安全检查

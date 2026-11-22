@@ -27,7 +27,7 @@ function loadModule(f) {
 const jwt = (secondsFromNow, sub = 'account-1') =>
   'e30.' + Buffer.from(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + secondsFromNow })).toString('base64url') + '.sig'
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const keys = { student: ['authToken', 'userRefreshToken'], teacher: ['teacherAuthToken', 'teacherRefreshToken'], assistant: ['assistantAuthToken', 'assistantRefreshToken'] }
+const keys = { student: ['authToken', 'userRefreshToken'], teacher: ['teacherAuthToken', 'teacherRefreshToken'] }
 
 function fixture(portal = 'teacher', values = {}) {
   const map = new Map(Object.entries(values)), calls = []
@@ -95,16 +95,16 @@ test('concurrent callers in one tab share a single rotation', async () => {
 test('a tab waiting on the cross-tab lock reuses the pair another tab already stored', async () => {
   const { renewSession } = loadModule()
   const old = jwt(-10), fresh = jwt(7200)
-  const f = fixture('assistant', { assistantAuthToken: old, assistantRefreshToken: 'stored-refresh' })
+  const f = fixture('teacher', { teacherAuthToken: old, teacherRefreshToken: 'stored-refresh' })
   const names = []
   const locks = { request: async (name, callback) => {
     names.push(name)
     // Another tab held the lock and finished its rotation first.
-    f.map.set('assistantAuthToken', fresh); f.map.set('assistantRefreshToken', 'other-tab-refresh')
+    f.map.set('teacherAuthToken', fresh); f.map.set('teacherRefreshToken', 'other-tab-refresh')
     return callback()
   } }
-  const result = await renewSession('assistant', old, 'r', f.request, f.storage, locks)
-  assert.deepEqual(names, ['ruoyu-session-renewal:assistant'])
+  const result = await renewSession('teacher', old, 'r', f.request, f.storage, locks)
+  assert.deepEqual(names, ['ruoyu-session-renewal:teacher'])
   assert.deepEqual({ ...result }, { status: 'renewed', accessToken: fresh })
   assert.equal(f.calls.length, 0)
 })
@@ -175,8 +175,8 @@ test('sendWithSession expires the session when renewal is refused or the retried
 })
 
 test('a missing access token with no refresh token expires immediately without sending', async () => {
-  const f = fixture('assistant', {})
-  const mod = loadModule(f), s = session(f, 'assistant', null)
+  const f = fixture('teacher', {})
+  const mod = loadModule(f), s = session(f, 'teacher', null)
   await assert.rejects(mod.sendWithSession(s.value, async () => assert.fail('must not send')), { message: mod.SESSION_EXPIRED_MESSAGE })
   assert.deepEqual(s.log, ['expired']); assert.equal(f.calls.length, 0)
 })
@@ -216,7 +216,6 @@ const vue = createRequire(path.join(root, 'src/user_portal/frontend/package.json
 const portals = [
   { dir: 'user', role: 'student', access: 'authToken', refresh: 'userRefreshToken', data: 'userData', refreshUrl: '/api/auth/refresh', me: '/api/auth/me' },
   { dir: 'teacher', role: 'teacher', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
-  { dir: 'assistant', role: 'assistant', access: 'assistantAuthToken', refresh: 'assistantRefreshToken', data: 'assistantData', refreshUrl: './api/auth/refresh', me: './api/auth/me' },
 ]
 function authHarness(p, handler, globals = {}) {
   const storage = new Map(), requests = []
@@ -240,7 +239,7 @@ function authHarness(p, handler, globals = {}) {
   const auth = load(path.join(root, `src/${p.dir}_portal/frontend/src/composables/useAuth.ts`)).useAuth()
   return { auth, storage, requests }
 }
-const me = () => json(200, { success: true, userInfo: { userId: 'account-1', authMethod: 'Password', subjects: [2] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false })
+const me = () => json(200, { success: true, userInfo: { userId: 'account-1', authMethod: 'Password', subjects: [2] }, isTeacher: true, students: [], hasStudent: false })
 
 for (const p of portals) {
   test(`${p.dir}: restore renews an expired access token through this Portal's refresh URL, then reads /me with it`, async () => {
@@ -360,7 +359,7 @@ for (const p of portals) {
     const second = jwt(7200, 'account-2')
     const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
       : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
-        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false })
+        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: true, students: [], hasStudent: false })
       : new Promise(resolve => { answer = () => resolve(me()) }))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
     const restoring = h.auth.restoreSession()

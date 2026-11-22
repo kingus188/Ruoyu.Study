@@ -1,4 +1,6 @@
 ---
+
+The Assistant Portal portion of this decision was superseded by [ADR-0034](0034-retire-assistant-portal.md).
 status: accepted
 date: 2026-11-06
 ---

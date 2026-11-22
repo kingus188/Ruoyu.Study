@@ -3,7 +3,6 @@
 - [Six-layout entry gallery](index.html)
 - Student: [mobile](user-portal-redesign.html) · [desktop](user-portal-pc-redesign.html)
 - Teacher: [mobile](teacher-portal-redesign.html) · [desktop](teacher-portal-pc-redesign.html)
-- Assistant: [mobile](assistant-portal-redesign.html) · [desktop](assistant-portal-pc-redesign.html)
 - [Feature audit and implementation evidence](scope.md)
 
 ## Preview
@@ -32,7 +31,6 @@ Data and mutations exist only in page memory. Refresh resets the demo; portals d
 | Teacher | `#/work` | Select a student; create a task, edit/delete a normal task and inspect process events. Open a submission to grade or update the grade. |
 | Teacher | `#/work?open=grade` | Select image 2, enter the annotation editor, add/move/resize/delete marks, save the current image, switch images and close. Unsaved changes require a discard decision. |
 | Teacher | `#/vocab?open=plan` | Inspect learning/check-in statistics; adjust, end or revoke a plan assignment. |
-| Assistant | `#/upload`, `#/home` | Switch student before upload; a switch clears the draft. Inspect that student's records, including failures and returned items. |
 
 ## Verification
 

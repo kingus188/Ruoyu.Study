@@ -207,7 +207,6 @@ string ResolveRole(TokenRequest request, HttpRequest httpRequest)
     return request.ClientType?.ToLowerInvariant() switch
     {
         "teacher" => "teacher",
-        "assistant" => "assistant",
         "admin" => "admin",
         _ => "student"
     };

@@ -10,9 +10,8 @@ using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 namespace Ruoyu.Study.MistakeUploadBff.Shared;
 
 /// <summary>
-/// Image staging/upload/preview endpoints shared by user_portal and assistant_portal.
-/// The uploader identity is irrelevant — studentId is supplied per request, so an
-/// assistant can stage and commit images on behalf of any student.
+/// Image staging/upload/preview endpoints shared by the student and teacher portals.
+/// The caller supplies the student ID when staging and committing images.
 /// </summary>
 [Route("api/image")]
 [ApiController]

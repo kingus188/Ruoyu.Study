@@ -134,7 +134,7 @@ fi
 # 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
 for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
-          ruoyu_teacher ruoyu_assistant; do
+          ruoyu_teacher; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
         echo "  [OK] $db"
@@ -149,8 +149,8 @@ echo ""
 echo "### Phase 1: 停止并清理业务容器（保留基础设施）"
 echo ""
 BUSINESS_CONTAINERS=(
-    ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
-    ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
+    ruoyu-user-web ruoyu-teacher-web
+    ruoyu-user-api ruoyu-teacher-api
     ruoyu-homework ruoyu-student "$SIGNACORE_CONTAINER_NAME"
     structadoc "$LEXARBOR_CONTAINER_NAME" "$EMENDA_CONTAINER_NAME"
 )
@@ -510,7 +510,6 @@ echo "--- 3.4 启动 BFF 门户后端 API ---"
 BFF_APIS=(
     "src/teacher_portal/start-api.sh"
     "src/user_portal/start-api.sh"
-    "src/assistant_portal/start-api.sh"
 )
 for script in "${BFF_APIS[@]}"; do
     name=$(basename "$(dirname "$script")")
@@ -518,7 +517,6 @@ for script in "${BFF_APIS[@]}"; do
     case "$name" in
         user_portal) portal_key="USER" ;;
         teacher_portal) portal_key="TEACHER" ;;
-        assistant_portal) portal_key="ASSISTANT" ;;
         *) echo "  [FAIL] Unknown portal: $name"; exit 1 ;;
     esac
     app_id_var="IDENTITY_APP_ID_${portal_key}"
@@ -564,7 +562,6 @@ echo "--- 3.5 启动 BFF 门户前端 ---"
 BFF_WEBS=(
     "src/teacher_portal/start-web.sh"
     "src/user_portal/start-web.sh"
-    "src/assistant_portal/start-web.sh"
 )
 for script in "${BFF_WEBS[@]}"; do
     name=$(basename "$(dirname "$script")")

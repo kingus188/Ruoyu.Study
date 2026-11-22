@@ -1,4 +1,4 @@
-export type PortalRole = 'student' | 'teacher' | 'assistant'
+export type PortalRole = 'student' | 'teacher'
 
 interface PortalAccessRequest {
   role: PortalRole
@@ -46,17 +46,9 @@ export async function resolvePortalAccess(
     const id = object(student)?.id
     return typeof id === 'string' && id.trim().length > 0
   })
-  const accountId = encodeURIComponent(options.accountId)
-  const [teacher, assistant] = await Promise.all([
-    options.role === 'teacher' ? null : read(options.role === 'student'
-      ? '/api/auth/check-teacher'
-      : `/teacher/api/auth/check-teacher?userId=${accountId}`),
-    options.role === 'assistant' ? null : read(`/assistant/api/auth/check-assistant?userId=${accountId}`),
-  ])
-  // Each confirmed membership grants its own destination, including multi-role accounts.
+  const teacher = options.role === 'student' ? await read('/api/auth/check-teacher') : null
   const allowed: PortalRole[] = []
   if (options.role === 'student' || hasStudent) allowed.push('student')
   if (options.role === 'teacher' || teacher?.isTeacher === true) allowed.push('teacher')
-  if (options.role === 'assistant' || assistant?.isAssistant === true) allowed.push('assistant')
   return allowed
 }

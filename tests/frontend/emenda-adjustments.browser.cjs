@@ -8,7 +8,7 @@ async function run() {
   const base = 'http://127.0.0.1:' + server.address().port
   const browser = await chromium.launch({ headless: true })
   try {
-    for (const role of ['user', 'teacher', 'assistant']) {
+    for (const role of ['user', 'teacher']) {
       const page = await browser.newPage({ viewport: { width: role === 'user' ? 375 : 1024, height: 840 } })
       const errors = [], writes = []
       page.setDefaultTimeout(10000)

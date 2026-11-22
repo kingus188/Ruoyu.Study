@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3efe6">
-<meta name="description" content="若愚智库三端体验重构：纸间 / INK & PAPER。移动优先的交互原型与设计说明。">
-<title>若愚智库 · 纸间 / 三端体验重构</title>
+<meta name="description" content="若愚智库两端体验重构：纸间 / INK & PAPER。移动优先的交互原型与设计说明。">
+<title>若愚智库 · 纸间 / 两端体验重构</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232f6350'/%3E%3Ctext x='32' y='43' font-family='Songti SC,serif' font-size='34' fill='%23fbf8f0' text-anchor='middle'%3E若%3C/text%3E%3Ccircle cx='48' cy='49' r='4' fill='%23b14a33'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/hub.css">
@@ -18,13 +18,12 @@
       <span><b>若愚智库</b><small>RUOYU STUDY · DESIGN</small></span>
     </a>
     <nav class="hub-nav-links" aria-label="页面导航">
-      <a href="#portals">三端</a>
+      <a href="#portals">两端</a>
       <a href="#ledger">取舍</a>
       <a href="#system">视觉</a>
       <a href="#walk">走查</a>
       <a class="hub-nav-role hub-nav-role--parent" href="parent.html"><i></i>学生</a>
       <a class="hub-nav-role hub-nav-role--teacher" href="teacher.html"><i></i>教师</a>
-      <a class="hub-nav-role hub-nav-role--assistant" href="assistant.html"><i></i>助教</a>
       <span class="hub-nav-tag">2026.10 / PROTOTYPE</span>
     </nav>
   </div>
@@ -36,7 +35,7 @@
       <div class="hub-hero-copy">
         <div class="hub-hero-overline">Experience redesign · Ink &amp; Paper</div>
         <h1>把学习的日常，<br>做成一张<em>好用的纸</em>。</h1>
-        <p>以纸、墨与批注为线索，重做学生、教师、助教三端的动线与界面。保留真实流程，删掉不存在的入口。</p>
+        <p>以纸、墨与批注为线索，重做学生、教师两端的动线与界面。保留真实流程，删掉不存在的入口。</p>
         <div class="hub-hero-actions">
           <a class="hub-btn hub-btn--primary" href="#portals">开始走查
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m14 6 6 6-6 6"/></svg>
@@ -53,11 +52,9 @@
       <div class="hub-hero-art" aria-hidden="true">
         <div class="hub-fan">
           <div class="hub-device hub-device--teacher"><img src="assets/previews/teacher.png" alt=""></div>
-          <div class="hub-device hub-device--assistant"><img src="assets/previews/assistant.png" alt=""></div>
           <div class="hub-device hub-device--parent"><img src="assets/previews/parent.png" alt=""></div>
           <span class="hub-device-tag hub-tag-teacher"><i></i>教师 · 审核</span>
           <span class="hub-device-tag hub-tag-parent"><i></i>学生 · 错题</span>
-          <span class="hub-device-tag hub-tag-assistant"><i></i>助教 · 代传</span>
         </div>
         <span class="hub-hero-seal">纸</span>
         <span class="hub-hero-watermark">纸</span>
@@ -71,7 +68,7 @@
         <div>
           <div class="hub-section-kicker">01 / Portals</div>
           <h2 class="hub-section-title">一条流水线，三种角色视角</h2>
-          <p class="hub-section-desc">同一张图片从上传到审核，经过学生、助教与教师。三端共享视觉语言，每一端只保留真正要做的事。</p>
+          <p class="hub-section-desc">同一张图片从上传到审核，经过学生与教师。两端共享视觉语言，每一端只保留真正要做的事。</p>
         </div>
         <span class="hub-index">PORTALS · 03</span>
       </div>
@@ -94,16 +91,6 @@
             <p class="portal-desc">逐条审核、批阅作业、在线批注；日常一眼看全班背单词与听课文。队列不批量，批改有痕迹。</p>
             <div class="portal-tags"><span>待审核</span><span>作业批阅</span><span>在线批改</span><span>日常看板</span></div>
             <span class="portal-foot">进入教师端 <span class="hub-arrow">→</span></span>
-          </div>
-        </a>
-        <a class="portal-card portal-card--assistant" href="assistant.html">
-          <div class="portal-visual"><div class="portal-device"><img src="assets/previews/assistant.png" alt="助教端代传上传页预览"></div></div>
-          <div class="portal-body">
-            <div class="portal-role">Assistant · 助教</div>
-            <h3 class="portal-title">代传，也是一种照顾</h3>
-            <p class="portal-desc">先选学生再上传，维护退回记录，跨学生审核数学与物理错题。没有借来的作业本，也没有空壳工作台。</p>
-            <div class="portal-tags"><span>代传上传</span><span>上传记录</span><span>跨学生审核</span><span>错题查看</span></div>
-            <span class="portal-foot">进入助教端 <span class="hub-arrow">→</span></span>
           </div>
         </a>
       </div>
@@ -162,7 +149,6 @@
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>学情周报、错题趋势、连续打卡红点</b><small>这些聚合没有对应统计接口，也没有业务口径。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>学生的错题“加入复习计划”与“AI 重新分析”</b><small>学生错题是已确认只读记录；重新分析属于教师工具。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>审核置信度、批量审核</b><small>接口不返回 confidence，批量审核在产品里已被明确移除。</small></div></div>
-            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>助教“工作台”和空壳“作业本”</b><small>助教作业本没有数据源；工作台没有任何统计接口。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>学生端“自助关联学生”、教师“管理员入口”</b><small>学生绑定和教师管理分别由各自的门户管理端提供。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><div><b>AI 处理百分比、班级均分、提交进度</b><small>没有真实进度与班级统计；用真实状态替代数字幻觉。</small></div></div>
           </div>
@@ -181,7 +167,6 @@
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>作业清单按当前学生</b><small>不再出现虚构的“18/24 已提交”批次进度；进度只在真实的打卡批次中出现。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>审核队列不按学生筛选</b><small>真实接口返回跨学生队列；在卡片上直接标出学生与时间，避免匿名审核。</small></div></div>
             <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>学生端错题的年级筛选</b><small>后端 list 已支持；K3 只做了学科筛选，遗漏了年级。</small></div></div>
-            <div class="ledger-item"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg></span><div><b>助教上传记录维护</b><small>退回/失败记录的真实操作被完整呈现；没有虚构的工作台或空壳作业本。</small></div></div>
           </div>
           <div class="ledger-note">K3 里原本真实但被简化的流程没有被丢弃，而是补齐了细节；文档中的规划项不作为界面能力。</div>
         </div>
@@ -208,7 +193,6 @@
             <div class="swatch" style="background:#202b26"><span>INK</span></div>
             <div class="swatch" style="background:#2f6350"><span>STUDENT</span></div>
             <div class="swatch" style="background:#3f5b79"><span>TEACHER</span></div>
-            <div class="swatch" style="background:#896531"><span>ASSISTANT</span></div>
           </div>
           <div class="type-sample">
             <div class="big">把今天的错题，留在纸上。</div>
@@ -276,18 +260,6 @@
           </div>
           <div class="walk-note">在「作业」页点击右上 + 新建任务；点击作业卡片进入批阅与批注。</div>
         </div>
-        <div class="walk">
-          <div class="walk-role" style="color:#896531"><i></i>ASSISTANT</div>
-          <h3>助教端</h3>
-          <div class="walk-links">
-            <a href="assistant.html#/upload"><span class="no">01</span>代传上传<span class="arrow">→</span></a>
-            <a href="assistant.html#/records"><span class="no">02</span>上传记录与退回维护<span class="arrow">→</span></a>
-            <a href="assistant.html#/review"><span class="no">03</span>跨学生审核<span class="arrow">→</span></a>
-            <a href="assistant.html#/mistakes"><span class="no">04</span>错题查看与重新分析<span class="arrow">→</span></a>
-            <a href="assistant.html#/login"><span class="no">05</span>登录页<span class="arrow">→</span></a>
-          </div>
-          <div class="walk-note">点击「代传」先确认学生，再上传；记录页可处理退回与失败记录。</div>
-        </div>
       </div>
       <div class="hub-toast-note">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>
@@ -299,7 +271,7 @@
 
 <footer class="hub-wrap hub-footer">
   <div>
-    <div class="hub-footer-brand"><span class="seal">若</span><div><b style="font-family:var(--font-display);letter-spacing:.08em">若愚智库 · 纸间</b><p>三端体验重构 / 2026 autumn</p></div></div>
+    <div class="hub-footer-brand"><span class="seal">若</span><div><b style="font-family:var(--font-display);letter-spacing:.08em">若愚智库 · 纸间</b><p>两端体验重构 / 2026 autumn</p></div></div>
     <p style="margin-top:12px;max-width:38ch">这不是产品实现，而是一份可交互的设计提案。接口边界、状态与业务规则以仓库当前代码与文档为准。</p>
   </div>
   <div style="text-align:right">

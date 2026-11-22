@@ -48,18 +48,17 @@ class AiTutorInput(unittest.TestCase):
         section = source[start:end]
         with tempfile.TemporaryDirectory(prefix="ruoyu-ai-deploy-") as temp:
             directory = pathlib.Path(temp)
-            for portal in ["teacher_portal", "user_portal", "assistant_portal"]:
+            for portal in ["teacher_portal", "user_portal"]:
                 script = directory / "src" / portal / "start-api.sh"
                 script.parent.mkdir(parents=True)
                 script.write_text('printf "%s\\n" "${AI_TUTOR_URL-unset}" >> "$CALL_LOG"\n')
             env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"),
                    "AI_TUTOR_URL": "http://synthetic-provider:3010/tutor/",
                    "IDENTITY_APP_ID_USER": "user", "IDENTITY_APP_SECRET_USER": "synthetic-secret",
-                   "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret",
-                   "IDENTITY_APP_ID_ASSISTANT": "assistant", "IDENTITY_APP_SECRET_ASSISTANT": "synthetic-secret"}
+                   "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret"}
             result = subprocess.run(["bash"], input='set -euo pipefail\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section, cwd=directory, env=env, capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-            self.assertEqual([env["AI_TUTOR_URL"]] * 3, (directory / "calls").read_text().splitlines())
+            self.assertEqual([env["AI_TUTOR_URL"]] * 2, (directory / "calls").read_text().splitlines())
 
     def test_seed_and_appsettings_are_disabled(self):
         for relative in ["script/env-script/06-consul/config/kv/service-endpoints.json", "src/user_portal/backend/WebApi/appsettings.json"]:

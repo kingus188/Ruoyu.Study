@@ -103,7 +103,6 @@ CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
 CREATE DATABASE ruoyu_teacher;
-CREATE DATABASE ruoyu_assistant;
 SQL
 ```
 
@@ -176,7 +175,6 @@ bash src/services/ruoyu.homework/start.sh &
 ```bash
 bash src/teacher_portal/start-api.sh &
 bash src/user_portal/start-api.sh &
-bash src/assistant_portal/start-api.sh &
 ```
 
 Lexarbor（原 Vocabulary，外部依赖，IKKT4R）同样不在本仓库构建：`rebuild-and-test.sh` 的 3.2b 节默认拉取 `ghcr.io/philfanzhou/lexarbor:latest` 并启动（`LEXARBOR_IMAGE` 可固定版本；容器名 `lexarbor`，5008 → 5008，数据目录 `data/lexarbor` owner-only 挂载）。镜像不可用或 `/health/ready` 失败只告警不阻断其他服务。其 `LEXARBOR` SignaCore 应用由 `register-apps.sh` 注册/校验（Confidential Code 客户端、PerApplication 受众、精确私网 HTTP 回调）；首次部署后经 SignaCore 托管登录其管理端导入词书，生产部署必须改用 HTTPS 回调——详见 [`README.md`](./README.md) 的「Lexarbor 部署」。
@@ -208,7 +206,6 @@ docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
 # 参考 src/teacher_portal/start-api.sh，追加：
 #   -e IdentityService__AppId="$TEACHER_APP_ID" \
 #   -e IdentityService__AppSecret="$TEACHER_APP_SECRET" \
-# Assistant Portal 同理（仓库示例 callbackUrl=http://192.168.100.20:5021/api/auth/callback）。
 # DocLibrary 也使用独立 App，但 callbackUrl 为空且 SMS Disabled；自动脚本会在启动它之前注入凭据。
 ```
 
@@ -219,7 +216,6 @@ docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
 ```bash
 bash src/teacher_portal/start-web.sh &
 bash src/user_portal/start-web.sh &
-bash src/assistant_portal/start-web.sh &
 ```
 
 ---
@@ -241,7 +237,7 @@ done
 
 ```bash
 TEST_HOST="${TEST_HOST:-192.168.55.10}"
-for svc in "user-api:5003" "teacher-api:5004" "assistant-api:5021"; do
+for svc in "user-api:5003" "teacher-api:5004"; do
   name="${svc%%:*}"
   port="${svc##*:}"
   code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$TEST_HOST:$port/" 2>/dev/null || echo "000")
@@ -317,7 +313,7 @@ Select the textbook audio case separately with its [owned deployment fixture](./
 
 | 服务 | 宿主机端口 | 容器内端口 |
 |------|-----------|-----------|
-| User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
+| User/Teacher Web | 8001/8002/8003 | 80 |
 
 **局域网独立宿主机端口**：Identity 5002、Student 5005、Emenda 5007（外部依赖，原 Mistake，ADR-0031）、Homework 5009、Lexarbor 5008（外部依赖）、DocLibrary 5012、StructaDoc 8080；通过对应 URL 变量指定实际地址。
 
@@ -327,7 +323,6 @@ Select the textbook audio case separately with its [owned deployment fixture](./
 |------|-----------|
 | User API | 5003 |
 | Teacher API | 5004 |
-| Assistant API | 5021 |
 
 ### 6.2 Identity Token 端点 JSON 字段命名
 
@@ -372,7 +367,7 @@ curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 | T1 认证冒烟 | ✅ PASS | admin/学生/教师三种登录均返回 JWT |
 | T2 前端门户 | ✅ PASS | 8001/8002/8003/10901 全部 HTTP 200 |
 | T3 Admin→Identity | ✅ PASS（修复后） | 5 个 Admin API 端点全部 200 |
-| T4 图片上传链路 | ⚠️ PARTIAL | 三端服务存活，端到端业务路径待补测 |
+| T4 图片上传链路 | ⚠️ PARTIAL | 两端服务存活，端到端业务路径待补测 |
 | T5 错题审核链路 | ⚠️ PARTIAL | Mistake 服务 200，完整流程待补测 |
 | T6 DocLibrary | ✅ PASS | 服务 + OpenSearch 均 healthy |
 | T7 Homework/QB/Vocab | ✅ PASS | 三服务均 HTTP 200 |

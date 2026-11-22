@@ -35,7 +35,7 @@ Interaction walkthroughs include:
 - Vocabulary focus layer (full-screen on phones, in-page beside the rail on desktop) at 375×667, 390×844 and 1280×800: the question, options and fixed bottom action fit one screen without scrolling; option marks replace the result banner; ✕/Esc exits and the today card shows the recorded progress.
 - The student lands on 错题: upload first, then 处理中, then confirmed mistakes; `#/records` opens 错题. Simulated image upload adds a fifth item to 处理中.
 - First check-in changes 13 completed days to 14; replacing today's photos keeps 14.
-- Error-state retry, password/SMS form switching, demo login and assistant student switching.
+- Error-state retry, password/SMS form switching, demo login.
 - Gallery role switching changes both the preview and its full-portal destination.
 
 Syntax checks passed for all six JavaScript files. Relative HTML assets and documentation links resolve. The repository documentation checker passed with 651 Markdown files and no baselined broken links. Gallery screenshots replace nested applications; the final normal-navigation and responsive checks produced no console errors.

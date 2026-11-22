@@ -2,7 +2,7 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/`
 
-引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`、`PortalAuthBff.Shared`，以及三个 Portal 的业务 Controller。
+引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`、`PortalAuthBff.Shared`，以及两个 Portal 的业务 Controller。
 
 ## 存在原因
 
@@ -35,7 +35,7 @@
 
 ### Docker 构建输入
 
-三个 Portal API 的 Docker 构建上下文必须使用仓库根目录。合同工件（`Contracts/MistakeHttpContract.cs` 与 v1/v2/v3 JSON）已作为 vendor 副本随本库目录一起进入版本库，`COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/` 整目录复制即可完成发布，不再依赖 Mistake 服务树（ADR-0031）。
+两个 Portal API 的 Docker 构建上下文必须使用仓库根目录。合同工件（`Contracts/MistakeHttpContract.cs` 与 v1/v2/v3 JSON）已作为 vendor 副本随本库目录一起进入版本库，`COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/` 整目录复制即可完成发布，不再依赖 Mistake 服务树（ADR-0031）。
 
 ## 失败与取消边界
 
@@ -57,7 +57,7 @@
 
 `StudentUploadRecordLookupTests` 用实际 HttpMessageHandler 覆盖严格 Student 查询的合法状态、404、错误/载荷矩阵、路径转义、GUID 身份与取消；`BatchStatusLookupTests` 用真实共享控制器 HTTP 和实际客户端覆盖超过 100/500 条、重复顺序与整批失败。
 
-`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher、Assistant 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 / Assistant 12 共 28 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
+`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 共 16 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
 
 旧版本共享客户端按当时规格保留列表 HTTP failure-to-empty 和原调用方异常路径；这是历史行为。完整 Portal binary 回退会恢复旧错误报告，不能宣称回退后仍满足这里的新负向断言。回退不得放松 producer 严格入口、managed 数据与永久来源 pins。协议发布/业务验证入口见上述权威合同。
 

@@ -11,8 +11,8 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 /// <see cref="EnumOptionsSettings"/>: <c>IncludeClassifications</c> controls whether the
 /// <c>classifications</c> group is returned (user_portal only), and
 /// <c>UseFullGradeDisplayNames</c> controls whether grades use <c>FullDisplayNames</c>
-/// ("小学一年级", user_portal) or <c>DisplayNames</c> ("一年级", teacher/assistant).
-/// Response keys are camelCase to match the teacher/assistant convention.
+/// ("小学一年级", user_portal) or <c>DisplayNames</c> ("一年级", teacher).
+/// Response keys are camelCase to match the teacher convention.
 /// </summary>
 [Route("api/enum-options")]
 [ApiController]

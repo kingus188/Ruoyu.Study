@@ -2,7 +2,7 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/`
 
-引用方：teacher_portal、assistant_portal
+引用方：teacher_portal
 
 提供错题审核、查看、重新分析等 11 个端点，通过 `ISubjectResolver` 接口解耦科目权限；宿主 Portal 负责教职身份校验（见[授权模型](#授权模型)）。
 
@@ -38,13 +38,12 @@ public interface ISubjectResolver
 | 实现 | 位置 | 数据源 | 行为 |
 |------|------|--------|------|
 | `TeacherSubjectResolver` | teacher_portal | `teacher_subjects` 表 | 返回教师授权科目 |
-| `AssistantSubjectResolver` | assistant_portal | `assistant_subjects` 表 | 返回助教授权科目 |
 
 ## 授权模型
 
-本节是 Teacher Portal 与 Assistant Portal 上这 11 个端点的授权规则（IKMFVO）。
+本节是 Teacher Portal 上这 11 个端点的授权规则（IKMFVO）。
 
-1. **教职身份**：宿主 Portal 注册的 `StaffPortalAuthorizationFilter` 要求本 Portal 登记的教职人员（Teacher Portal 为教师，Assistant Portal 为助教），在模型绑定前执行；否则返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Mistake 或 Student。规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。
+1. **教职身份**：宿主 Portal 注册的 `StaffPortalAuthorizationFilter` 要求本 Portal 登记的教职人员（Teacher Portal 为教师），在模型绑定前执行；否则返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Mistake 或 Student。规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。
 2. **科目**：通过教职身份校验后，按 `ISubjectResolver` 返回的授权科目执行：
 
 | 端点 | 科目规则 |
@@ -70,7 +69,7 @@ public interface ISubjectResolver
 
 `POST /api/mistake/{id}/reanalyze` 仍强制要求 `studentId` 查询参数非空，缺少时返回 400 "缺少学生ID"。这个值只为兼容保留：分析任务始终按错题本身的 `studentId` 发起（见上节），因此前端传入的学生与错题所属学生不一致时（例如在待审核列表中审核其他学生的错题）也不会把任务挂到错误的学生上。
 
-各 Portal 前端调用此端点时传入当前选择的学生：teacher_portal 与 assistant_portal 都通过共享 `useStudentContext().currentStudentId` 获取。
+各 Portal 前端调用此端点时传入当前选择的学生：teacher_portal 通过共享 `useStudentContext().currentStudentId` 获取。
 
 ## DTO 定义
 
@@ -98,7 +97,7 @@ pending-items 任一来源取数失败，立即终止当前完整页的成功响
 
 实际 HTTP 客户端按固定机器合同（Emenda 发布的 mistake-http-v3；本仓库消费方快照与校验器见 [MistakeBff.HttpClients](./MistakeBff.HttpClients.md)，ADR-0031）检查受管 review：202 内层 false 保留 operationId/returnState/errorKind 并显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。不得以外层 success 或 HTTP 成功码代替终态；未知/缺失/矛盾字段进入安全 502。身份、reviewer 绑定、来源交接与永久 pins 沿原 producer guards。
 
-共享 controller 测试及 Teacher/Assistant 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 TCP DELETE 断响应。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
+共享 controller 测试及 Teacher 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 TCP DELETE 断响应。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
 
 ## Pending queue counts
 
