@@ -60,7 +60,6 @@ public sealed class NetworkRestrictionTests
     [Theory]
     [InlineData("")]
     [InlineData("/teacher")]
-    [InlineData("/assistant")]
     public async Task MissingAllowlist_RejectsAllConsoleRoutes_WithoutAffectingEndUsers(string pathBase)
     {
         await using var host = await ConsoleHost.StartAsync(pathBase: pathBase, allowedNetworks: []);
@@ -82,7 +81,6 @@ public sealed class NetworkRestrictionTests
     [Theory]
     [InlineData("")]
     [InlineData("/teacher")]
-    [InlineData("/assistant")]
     public async Task AuthMapping_ProtectsEveryOidcEndpoint_WithoutBoundaryMiddleware(string pathBase)
     {
         await using var host = await ConsoleHost.StartAsync(pathBase: pathBase, remoteAddress: "203.0.113.8", useMiddleware: false);

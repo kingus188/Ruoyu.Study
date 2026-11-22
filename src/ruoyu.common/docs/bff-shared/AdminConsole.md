@@ -1,6 +1,6 @@
 # AdminConsole.Shared — Portal administration console
 
-`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)), Teacher Portal ([its console](../../../teacher_portal/docs/modules/AdminConsole.md)) and Assistant Portal ([its console](../../../assistant_portal/docs/modules/AdminConsole.md)).
+`Ruoyu.Study.AdminConsole.Shared` (`src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared/`) gives a Portal an administration console signed in with the SignaCore administrator role ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). The frontend half lives in `frontend/shared/` (see [Frontend](#frontend)). Consumers: User Portal ([its console](../../../user_portal/docs/modules/AdminConsole.md)), Teacher Portal ([its console](../../../teacher_portal/docs/modules/AdminConsole.md)).
 
 ## Sign-in
 
@@ -13,7 +13,7 @@ The ASP.NET Core OpenID Connect handler uses SignaCore discovery, authorization 
 
 ## Network boundary
 
-Following [IKTPSM](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKTPSM), the fully closed default applies to all three Portals. `AdminConsole:AllowedNetworks` is an explicit array of IPv4/IPv6 CIDRs. An absent or empty list, any malformed entry, or a missing peer address denies access. Private networks and loopback are not allowed implicitly. A malformed list disables only the console, logs a configuration warning without its values, and does not stop the end-user Portal.
+Following [IKTPSM](https://gitee.com/philfanzhou/Ruoyu.Study/issues/IKTPSM), the fully closed default applies to both Portals. `AdminConsole:AllowedNetworks` is an explicit array of IPv4/IPv6 CIDRs. An absent or empty list, any malformed entry, or a missing peer address denies access. Private networks and loopback are not allowed implicitly. A malformed list disables only the console, logs a configuration warning without its values, and does not stop the end-user Portal.
 
 `UseAdminConsole` checks the entire `{PathBase}/api/console` prefix before authentication and CSRF. `MapAdminConsoleAuth` also wraps each mapped auth endpoint independently. The OIDC handler enforces the same network gate on callbacks before endpoint routing. Rejection returns `503 { success: false, errorCode: "sign_in_unavailable", message: "管理端暂不可用" }` with `Cache-Control: no-store`, no redirect and no new cookies. An existing administrator session does not bypass the gate. Admitted clients still need the administrator role, session and CSRF checks. End-user routes retain their existing behavior.
 
@@ -33,7 +33,7 @@ The backend cannot protect static HTML served by nginx. Both `frontend/nginx.con
 fd12:3456::/48 1;
 ```
 
-The existing `proxy` entries are only trusted hop ranges. nginx's [`geo` proxy recursion](https://nginx.org/en/docs/http/ngx_http_geo_module.html) evaluates the originating client through the private chain. User Web also protects the Teacher and Assistant console paths it forwards. Server-level denials log paths without callback query arguments. Preserve actual upstream addresses when updating mounted configs; validate with `nginx -t` and recreate Web containers to rebind replaced files. Existing deployments remain closed until both Web and API client allowlists are configured; an API setting alone does not open the page.
+The existing `proxy` entries are only trusted hop ranges. nginx's [`geo` proxy recursion](https://nginx.org/en/docs/http/ngx_http_geo_module.html) evaluates the originating client through the private chain. User Web also protects the Teacher console paths it forwards. Server-level denials log paths without callback query arguments. Preserve actual upstream addresses when updating mounted configs; validate with `nginx -t` and recreate Web containers to rebind replaced files. Existing deployments remain closed until both Web and API client allowlists are configured; an API setting alone does not open the page.
 
 ## Endpoints
 
@@ -54,7 +54,7 @@ Mapped by `app.MapAdminConsoleAuth()` under `/api/console/auth` in an anonymous 
 
 The sign-in callback and logout return carry protocol parameters in the query string. The logout continuation carries an ID token hint in the Location header. Keep those values out of logs.
 
-- The library filters hosting diagnostics and OIDC handler logging for Microsoft.Extensions.Logging. The three Portal Serilog configurations suppress those categories below `Fatal`. Keep sensitive IdentityModel logging disabled.
+- The library filters hosting diagnostics and OIDC handler logging for Microsoft.Extensions.Logging. Both Portal Serilog configurations suppress those categories below `Fatal`. Keep sensitive IdentityModel logging disabled.
 - A reverse proxy in front must not log the query string of `/api/console/auth/*`. User Web's nginx logs these routes by path only.
 
 ## Console API boundary
@@ -87,7 +87,7 @@ Each Portal passes an `AdminConsolePortal` (session cookie name, antiforgery coo
 | `RequiredRole` | Defaults to `admin` |
 | `AllowedNetworks` | Required client CIDR array; empty or any invalid entry disables console access. Loaded once per API process; restart after changing it. |
 
-For a directly configured container, use indexed .NET settings such as `AdminConsole__AllowedNetworks__0=192.168.50.0/24` and `AdminConsole__AllowedNetworks__1=fd12:3456::/48`. The Portal start scripts accept comma-separated `USER_CONSOLE_ALLOWED_NETWORKS`, `TEACHER_CONSOLE_ALLOWED_NETWORKS` or `ASSISTANT_CONSOLE_ALLOWED_NETWORKS` and emit those indexed keys. `rebuild-and-test.sh` passes the matching Portal input; it supplies no default network. Empty comma-separated elements are preserved so malformed input cannot silently widen or partially enable access. These settings do not render the Web nginx allowlists.
+For a directly configured container, use indexed .NET settings such as `AdminConsole__AllowedNetworks__0=192.168.50.0/24` and `AdminConsole__AllowedNetworks__1=fd12:3456::/48`. The Portal start scripts accept comma-separated `USER_CONSOLE_ALLOWED_NETWORKS`, `TEACHER_CONSOLE_ALLOWED_NETWORKS` and emit those indexed keys. `rebuild-and-test.sh` passes the matching Portal input; it supplies no default network. Empty comma-separated elements are preserved so malformed input cannot silently widen or partially enable access. These settings do not render the Web nginx allowlists.
 
 Sessions use the ASP.NET Core cookie handler with a bounded in-memory ticket store. The browser session cookie holds a protected reference, and the tokens are held in the server-side ticket. Sessions expire by the access token expiry, without sliding renewal. Deploying this change or restarting a Portal requires administrators to sign in again. A multi-instance Portal needs a shared ticket store, shared Data Protection keys and a shared logout continuation store or request affinity.
 
@@ -104,9 +104,9 @@ Upgrade SignaCore before the Portal backends. Use `v0.1.24-rc.2` or a later comp
 
 ## Verification
 
-- `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the ASP.NET Core OIDC flow against an in-process authority. Covers all three Portal prefixes, administrator admission, Bearer isolation, CSRF, single-use logout and callback correlation, CIDR boundaries, and default-closed routes.
+- `dotnet test src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests`: the ASP.NET Core OIDC flow against an in-process authority. Covers both Portal prefixes, administrator admission, Bearer isolation, CSRF, single-use logout and callback correlation, CIDR boundaries, and default-closed routes.
 - `python3 tests/deployment/test-console-nginx-runtime.py`: actual nginx HTTP checks for all six shipped configs, default denials, explicit allowlists, spoofed chains, IPv4/IPv6, callback log redaction and ordinary page/API compatibility, using temporary fixtures and a synthetic local upstream.
-- `python3 tests/deployment/test-user-console-input.py`, `test-teacher-console-input.py` and `test-assistant-console-input.py`: indexed settings, malformed-list preservation and Portal-specific deployment inputs using a fake Docker command.
+- `python3 tests/deployment/test-user-console-input.py`, `test-teacher-console-input.py`: indexed settings, malformed-list preservation and Portal-specific deployment inputs using a fake Docker command.
 - `node --test tests/frontend/admin-console-session.test.cjs`: the frontend client.
 - `node --test tests/frontend/admin-console-api.test.cjs`: the JSON call helper.
 

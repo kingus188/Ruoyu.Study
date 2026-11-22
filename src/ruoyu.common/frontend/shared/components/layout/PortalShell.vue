@@ -142,7 +142,7 @@ export interface PortalTab {
 }
 
 const props = withDefaults(defineProps<{
-  role: 'student' | 'teacher' | 'assistant'
+  role: 'student' | 'teacher'
   roleName: string
   roleEn: string
   userName: string
@@ -176,7 +176,7 @@ defineEmits<{
   select: [tab: string]
   students: []
   logout: []
-  'switch-portal': [role: 'student' | 'teacher' | 'assistant']
+  'switch-portal': [role: 'student' | 'teacher']
 }>()
 
 const menuOpen = ref(false)
@@ -195,7 +195,7 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const badgeText = (count: number) => count > 99 ? '99+' : String(count)
-const avatarText = computed(() => ({ student: '学', teacher: '教', assistant: '助' }[props.role] || '若'))
+const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role] || '若'))
 const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
 
 const icons: Record<string, string> = {

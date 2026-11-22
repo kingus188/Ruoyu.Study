@@ -12,7 +12,7 @@ const { parse, compileScript, compileTemplate } = portalRequire('@vue/compiler-s
 const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const password = { method: 'password', username: 'demo.account', password: '  demo secret  ' }
 const sms = { method: 'sms', phone: '13800000000', code: '123456' }
-const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher', 'assistant'] }, isTeacher: true, isAssistant: true, students: [], hasStudent: false, ...overrides })
+const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher'] }, isTeacher: true, students: [], hasStudent: false, ...overrides })
 const response = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
 const settle = async () => { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
@@ -48,7 +48,7 @@ function harness(portal, fetchImpl, lifecycle = [], options = {}) {
   return { auth, storage, writes, logs, timers, load, context }
 }
 
-for (const portal of ['user', 'teacher', 'assistant']) {
+for (const portal of ['user', 'teacher']) {
   test(`${portal}: both methods keep the same student, subject and persistence flow`, async () => {
     const requests = []
     let data
@@ -126,7 +126,7 @@ for (const portal of ['user', 'teacher', 'assistant']) {
   })
 }
 
-for (const role of ['student', 'teacher', 'assistant']) {
+for (const role of ['student', 'teacher']) {
   test(`LoginDialog ${role}: defaults, validation, secret cleanup and request ownership`, async () => {
     const lifecycle = []
     const h = harness(role === 'student' ? 'user' : role, url => response(url.includes('login-options') ? { passwordEnabled: true, smsLoginEnabled: true } : reply()), lifecycle)
@@ -280,7 +280,7 @@ test('student login copy points at 错题 for every entry; staff copy is unchang
       d.ui.closeLogin(); await settle()
     }
   } finally { d.stop() }
-  for (const [portal, subtitle, tip] of [['teacher', '登录后访问教师专属功能', '仅限教师账号登录'], ['assistant', '登录后访问助教专属功能', '仅限助教账号登录']]) {
+  for (const [portal, subtitle, tip] of [['teacher', '登录后访问教师专属功能', '仅限教师账号登录']]) {
     const staff = dialog(portal, url => url.includes('login-options') ? json({ passwordEnabled: true, smsLoginEnabled: false }) : json(reply()))
     try {
       await staff.open()
@@ -291,7 +291,7 @@ test('student login copy points at 错题 for every entry; staff copy is unchang
   }
 })
 
-for (const portal of ['user', 'teacher', 'assistant']) {
+for (const portal of ['user', 'teacher']) {
   test(`${portal}: real template hides SMS for loading, malformed and failed discovery; every open retries`, async () => {
     const bad = [json({ passwordEnabled: true, smsLoginEnabled: false }), json(null), json([]), json({ ...enabled, other: true }), json({ passwordEnabled: true }), json({ passwordEnabled: true, smsLoginEnabled: 1 }), json({ PasswordEnabled: true, smsLoginEnabled: true }), json(enabled, 201), json(enabled, 502), new Response('{bad'), new Error('private-capability-error')]
     const cap = deferred(); let outcome = cap.promise
@@ -481,7 +481,7 @@ test('shared disabled recognizer accepts only exact SMS403 fields; password and 
   }
 })
 
-for (const portal of ['user', 'teacher', 'assistant']) {
+for (const portal of ['user', 'teacher']) {
   test(`${portal}: a disabled send JSON arriving after an explicit password switch cannot cancel that password login`, async () => {
     const oldBody = deferred(), passwordResult = deferred()
     const d = dialog(portal, url => url.includes('login-options') ? json(enabled)
@@ -504,7 +504,7 @@ for (const portal of ['user', 'teacher', 'assistant']) {
   })
 }
 
-test('controlled HTTP fixture keeps three application options independent and preserves password-change scenarios', async () => {
+test('controlled HTTP fixture keeps two application options independent and preserves password-change scenarios', async () => {
   const { createFixture } = require('./login-fixture.cjs')
   const fixture = createFixture()
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
@@ -512,7 +512,7 @@ test('controlled HTTP fixture keeps three application options independent and pr
   const control = values => fetch(base + '/__control', { method: 'POST', body: JSON.stringify(values) })
   try {
     await control({ portal: 'user', smsLoginEnabled: false })
-    for (const [prefix, expected] of [['/', false], ['/teacher/', true], ['/assistant/', true]]) {
+    for (const [prefix, expected] of [['/', false], ['/teacher/', true]]) {
       const response = await fetch(base + prefix + 'api/auth/login-options')
       assert.equal(response.headers.get('cache-control'), 'no-store')
       assert.deepEqual(await response.json(), { passwordEnabled: true, smsLoginEnabled: expected })

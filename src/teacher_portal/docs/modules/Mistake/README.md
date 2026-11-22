@@ -15,7 +15,7 @@
 
 ## 教师侧关键差异
 
-1. **TeacherSubjectResolver**：实现 `ISubjectResolver` 接口，查询 `teacher_subjects` 表返回当前教师授权的科目列表。与 `AssistantSubjectResolver` 实现模式一致，仅数据源不同（`teacher_subjects` vs `assistant_subjects`）。
+1. **TeacherSubjectResolver**：实现 `ISubjectResolver` 接口，查询 `teacher_subjects` 表返回当前教师授权的科目列表。
    - 路径：`backend/TeacherWebApi/Subjects/TeacherSubjectResolver.cs`
 
 2. **selectedStudent 学生选择器**：教师端 `useAuth` 中 `selectedStudent` 是对象选择器（教师可切换查看不同学生），所有需要 `studentId` 的端点调用使用 `selectedStudent.value?.id`：
@@ -23,9 +23,9 @@
    - 错题列表查询：`RecordList.vue` 的 `loadMistakeRecords` 携带 `studentId`
    - 待审核列表：`loadPendingItems` 按教师授权科目过滤，不强制传 studentId
 
-3. **ReviewerId 从 JWT 提取**：`User.FindFirst(ClaimTypes.NameIdentifier)`，与助教端一致。
+3. **ReviewerId 从 JWT 提取**：`User.FindFirst(ClaimTypes.NameIdentifier)`。
 
-4. **独立数据库**：使用独立的 `TeacherDbContext` / `TeacherDbService`，与助教端 `AssistantDbService` 完全解耦。
+4. **独立数据库**：使用独立的 `TeacherDbContext` / `TeacherDbService`。
 
 5. **教师身份校验**：共享错题审核与上传端点（匿名 `GET /api/image` 除外）只对 `teacher_accounts` 中按用户 ID 登记的在职教师开放，由 `Program.cs` 注册的共享 `StaffPortalAuthorizationFilter` 经 `TeacherRoleStore` 在每次请求时校验，详见 [教职 Portal 的共享错题端点授权](../../../../ruoyu.common/docs/authentication.md#教职-portal-的共享错题端点授权)。
 
@@ -80,7 +80,6 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 |--------|-----------|----------------|
 | teacher_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController, Console*Controller, HomeworkController, AdminHomeworkController |
 | user_portal | MistakeUploadBff.Shared | MistakeController（学生端 list/get/delete）, AuthController |
-| assistant_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController（6 端点）, ConsoleAssistantsController, EnumOptionsController |
 
 ## UT 策略
 

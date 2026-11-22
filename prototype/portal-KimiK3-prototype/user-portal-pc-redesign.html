@@ -7,7 +7,7 @@
 <title>若愚智库 · 学生端 PC（重设计样稿）</title>
 <style>
 /* ============================================================
-   设计令牌 Design Tokens（三端共用）
+   设计令牌 Design Tokens（两端共用）
    ============================================================ */
 :root{
   --bg:#F3F4F7;
@@ -334,7 +334,7 @@ body{
 .proc-bar.err i{background:var(--bad)}
 .proc-bar.ret i{background:var(--warn)}
 
-/* 审核队列（教师/助教共用） */
+/* 审核队列（教师） */
 .queue-head{
   display:flex;align-items:center;gap:12px;padding:16px 18px;margin-bottom:14px;
   background:linear-gradient(150deg,#1E1B4B,#312E81);color:#fff;border-radius:var(--r-card);
@@ -1253,7 +1253,7 @@ function greetWord(){
 </script>
 <script>
 /* ============================================================
- * 功能补全层 · 通用（三端共用）
+ * 功能补全层 · 通用（两端共用）
  * 对照 src/*_portal/frontend 与 ruoyu.common/frontend/shared 真实组件补齐：
  * LoginDialog（双登录方式）、ChangePasswordDialog、ConfirmDialog、
  * CalendarGrid / StudentCheckInCalendar、词书目录、记忆阶段与易错词义。
@@ -1681,7 +1681,7 @@ function epListHtml(items, page, size, idPrefix){
 }
 
 /* ============================================================
- * 功能补全层 · 上传记录（学生端 / 助教端共用，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
+ * 功能补全层 · 上传记录（学生端，对应 shared/UploadRecordDetail、AppendImages、UploadZone 指纹校验）
  * 需要页面提供 window.REC = { list, remove, resubmit, subj, who }
  * ============================================================ */
 /* 追加图片（AppendImages）：选择 → 指纹校验 → 重复需移除 */
@@ -2155,7 +2155,6 @@ const PORTAL = { key:'parent', name:'学生端', file:'user-portal-pc-redesign.h
 const PORTALS = [
   { key:'parent',    name:'学生端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-pc-redesign.html' },
   { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-pc-redesign.html' },
-  { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-pc-redesign.html' }
 ];
 const state = { tab:'mistake', child:'c1', hwSeg:'todo', mkSubj:0 };
 

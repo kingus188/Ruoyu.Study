@@ -55,7 +55,7 @@ The shared JWT scheme validates the issuer by ordinal comparison against `Issuer
 | `RuoyuJwtBearerConsumerOptions` | 仅允许消费者声明 claim 映射和 Cookie Token 来源 |
 | `AddRuoyuJwtBearer` | 注册 JwtBearer、共享 fallback policy 和受控消费者差异 |
 
-User、Teacher、Assistant 和 Admin 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取（原 QuestionBank 已迁出为独立仓库 Quaestura，维护自己的认证组件副本）。原 DocLibrary（已迁出为外部仓库 Doctheca，ADR-0012，携带自己的认证组件副本）曾是唯一使用「原始映射」模式的仓内消费方；该能力仍保留在 `Ruoyu.Study.Common` 供未来消费方使用。其配置示例：
+User、Teacher 和 Admin 保持默认 inbound claim 映射，因此 `sub`/`role` 仍可通过 `ClaimTypes.NameIdentifier`/`ClaimTypes.Role` 读取（原 QuestionBank 已迁出为独立仓库 Quaestura，维护自己的认证组件副本）。原 DocLibrary（已迁出为外部仓库 Doctheca，ADR-0012，携带自己的认证组件副本）曾是唯一使用「原始映射」模式的仓内消费方；该能力仍保留在 `Ruoyu.Study.Common` 供未来消费方使用。其配置示例：
 
 ```csharp
 builder.Services.AddRuoyuJwtBearer(
@@ -74,7 +74,7 @@ Admin 与 Doctheca（原 DocLibrary，已迁出，ADR-0012）的 Cookie Token �
 
 ## Claim 与授权
 
-SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。角色字符串由 `RoleConstants` 统一定义：`student`、`teacher`、`assistant`、`admin`。`ClaimsPrincipalExtensions` 为控制器提供用户 ID、角色与 staff 判断的兼容读取。
+SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。角色字符串由 `RoleConstants` 统一定义：`student`、`teacher`、`admin`。`ClaimsPrincipalExtensions` 为控制器提供用户 ID、角色与 staff 判断的兼容读取。
 
 `GetUserId` 与 `IsInAnyRole` 接受可空的 `ClaimsPrincipal`，保持既有容错契约：主体为 null 时分别返回 null 和 false；这不改变认证或授权策略。
 
@@ -84,7 +84,7 @@ SignaCore 通过 RS256 Token 提供 `sub`、`unique_name`、`role` 等 claim。�
 
 历史上的三个共享认证配置键已随消费方退役删除：`IdentityService:AdminAudience`（管理员受众 scheme，最初为 Ruoyu.Admin 而设、后仅 Mistake 注册）、`IdentityService:MistakeApiStrictAuth`（`/api` 匿名兼容窗口收紧开关，IKJEIC）与 `IdentityService:MistakeApiResourceAuth`（学生归属 + 教职代办的逐资源授权矩阵，IKJEPZ/ADR-0013）。Ruoyu.Admin 按第 3 步停用、Mistake 服务按 [ADR-0031](../../../docs/adr/0031-retire-mistake-to-emenda.md) 迁出为外部 Emenda 后，本仓库不再有任何服务消费这些键；共享库中的 `AddAdminAudienceJwtBearer` scheme、对应 options 属性与 `AdminAudienceWindowTests` 已删除，其实现与真实管线矩阵测试由 Emenda 仓库继承（Emenda legacy Local/Platform 模式仍支持等价开关）。
 
-ADR-0013 的端点 × 主体 × 结果矩阵保留为 Portal BFF 边界授权的对照基线：上游逐资源授权不复存在后，三 Portal 的边界检查（教职过滤器、学生归属校验）即是错题面的授权边界。
+ADR-0013 的端点 × 主体 × 结果矩阵保留为 Portal BFF 边界授权的对照基线：上游逐资源授权不复存在后，两 Portal 的边界检查（教职过滤器、学生归属校验）即是错题面的授权边界。
 
 调用方凭据（ADR-0031）：共享 `Ruoyu.Study.MistakeBff.HttpClients` 的 `AddMistakeHttpClient(baseAddress, apiKey)` 在 `MistakeService:ApiKey` 非空时由 `MistakeApiKeyHandler` 为每个 Mistake 请求附加 `X-Emenda-Api-Key`，这是外部仓库 Emenda（standalone 产品模式）接受的唯一调用方凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。凭据值不写日志、不接受调用方输入。
 
@@ -96,10 +96,10 @@ ADR-0013 的端点 × 主体 × 结果矩阵保留为 Portal BFF 边界授权的
 
 ## 教职 Portal 的共享错题端点授权
 
-Teacher Portal 与 Assistant Portal 承载两个共享库的控制器：`Ruoyu.Study.MistakeReviewBff.Shared`（错题审核、查看、重新分析）和 `Ruoyu.Study.MistakeUploadBff.Shared`（图片上传、上传记录、学生待处理列表）。三个 Portal 接受同一个共享 audience，而共享 fallback policy 只要求已认证用户，所以单靠认证无法区分学生和教职人员（IKMFVO）。两个教职 Portal 在 `AddControllers` 中调用 `options.AddStaffPortalAuthorization(...)`，为这两个共享程序集注册 `StaffPortalAuthorizationFilter`（`Ruoyu.Study.PortalAuthBff.Shared/Authorization/`）。
+Teacher Portal 承载两个共享库的控制器：`Ruoyu.Study.MistakeReviewBff.Shared`（错题审核、查看、重新分析）和 `Ruoyu.Study.MistakeUploadBff.Shared`（图片上传、上传记录、学生待处理列表）。两个 Portal 接受同一个共享 audience，而共享 fallback policy 只要求已认证用户，所以单靠认证无法区分学生和教职人员（IKMFVO）。两个教职 Portal 在 `AddControllers` 中调用 `options.AddStaffPortalAuthorization(...)`，为这两个共享程序集注册 `StaffPortalAuthorizationFilter`（`Ruoyu.Study.PortalAuthBff.Shared/Authorization/`）。
 
 - **适用范围**：控制器定义在上述两个程序集中的全部 action，标记 `[AllowAnonymous]` 的除外（目前只有图片代理 `GET /api/image`）。Portal 自有控制器、`PortalAuthBff.Shared` 的认证/SSO/改密/枚举/默认学生端点以及 `api/admin/*` 不受影响。User Portal 不注册该过滤器，学生侧归属规则见 [User Portal 学生归属校验](../../user_portal/docs/api.md#学生归属校验)。
-- **判定方式**：账户 ID 取 `ClaimTypes.NameIdentifier`，缺失时取 `sub`；每次请求都调用 Portal 注册的 `IRoleStore.IsRoleByUserIdAsync` 确认（Teacher Portal 查 `teacher_accounts`，Assistant Portal 查 `assistant_accounts`）。JWT 中的 `role` claim 不单独作为依据，因此学生、另一个 Portal 的教职人员、以及已被移除但令牌尚未过期的教职人员都会被拒绝。
+- **判定方式**：账户 ID 取 `ClaimTypes.NameIdentifier`，缺失时取 `sub`；每次请求都调用 Portal 注册的 `IRoleStore.IsRoleByUserIdAsync` 确认（Teacher Portal 查 `teacher_accounts`）。JWT 中的 `role` claim 不单独作为依据，因此学生、另一个 Portal 的教职人员、以及已被移除但令牌尚未过期的教职人员都会被拒绝。
 
 | 情形 | 结果 |
 |---|---|
@@ -115,7 +115,7 @@ Teacher Portal 与 Assistant Portal 承载两个共享库的控制器：`Ruoyu.S
 - **已知边界**：教职记录只有手机号、尚未关联用户 ID（本人从未用短信登录完成关联）时，按用户 ID 校验不通过；这与 Teacher Portal `HomeworkController` 的现有行为一致。关联后（一次短信登录或管理员映射）即可使用。
 - **部署与回退**：两个 Portal API 可按任意顺序部署；没有数据、迁移或配置变化，回退时重新部署旧版本即可（旧版本恢复旧的较弱校验）。
 
-过滤器单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`；实际 Program 的端点矩阵测试位于 `src/teacher_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs` 与 `src/assistant_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs`。
+过滤器单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`；实际 Program 的端点矩阵测试位于 `src/teacher_portal/backend/Tests/SharedMistakeStaffAuthorizationTests.cs`。
 
 ## 测试
 

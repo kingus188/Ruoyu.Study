@@ -225,7 +225,7 @@ public sealed class IdentityLoginOptionsClientTests
     [Fact]
     public async Task IndependentApplicationsAndConcurrentCancellationKeepFreshPolicyAsync()
     {
-        var policy = new Dictionary<string, bool> { ["USER"] = false, ["TEACHER"] = true, ["ASSISTANT"] = true };
+        var policy = new Dictionary<string, bool> { ["USER"] = false, ["TEACHER"] = true };
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var handler = new Handler(async (request, ct) =>
         {
@@ -245,7 +245,7 @@ public sealed class IdentityLoginOptionsClientTests
         (await clients[0].GetAsync()).Should().Be(new IdentityLoginOptions(true, false));
         policy["USER"] = true;
         (await clients[0].GetAsync()).Should().Be(new IdentityLoginOptions(true, true));
-        handler.Calls.Should().Be(5);
+        handler.Calls.Should().Be(clients.Length + 2);
     }
 
     [Theory]

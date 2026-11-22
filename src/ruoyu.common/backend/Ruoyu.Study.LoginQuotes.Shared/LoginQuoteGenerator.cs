@@ -33,9 +33,6 @@ public sealed record LoginQuoteAudience(string Readers, string Work, string Avoi
 
     public static readonly LoginQuoteAudience Teachers = new("中小学教师",
         "逐条审核学生的错题、批阅作业、查看打卡进度、为学生安排背单词计划", "加班、业绩考核或对学生的负面评价");
-
-    public static readonly LoginQuoteAudience Assistants = new("学习助教",
-        "代学生上传错题、整理退回的记录、协助审核数学与物理错题", "加班、考核压力或对学生的负面评价");
 }
 
 public sealed class LoginQuoteGenerationException(string kind) : Exception(kind)

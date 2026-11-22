@@ -5,7 +5,7 @@ The student Portal excludes the legacy upload commit, append-images and resubmit
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/`
 
-引用方：user_portal、teacher_portal、assistant_portal
+引用方：user_portal、teacher_portal
 
 提供图片上传、上传记录管理、学生待处理列表等 12 个端点。
 
@@ -78,7 +78,7 @@ The student Portal excludes the legacy upload commit, append-images and resubmit
 除 `POST /api/image/upload-part`（暂存，不绑定学生）与匿名 `GET /api/image` 外，其余端点都按请求携带 `studentId`：`/api/pending/*` 与 `/api/upload-record/*` 用查询参数，`/api/image/upload`、`/api/image/check-images`、`/api/upload-record/{id}/append-images` 用请求体字段。共享库本身不校验调用方与 `studentId` 的关系，归属校验由宿主 Portal 负责：
 
 - **user_portal**：前端传学生选择器中的本人学生（`selectedStudent.value?.id`）。Portal 注册 `StudentOwnershipFilter`（`src/user_portal/backend/WebApi/Services/StudentOwnershipFilter.cs`），对本程序集的 action 默认拒绝：只有上述两个豁免 action 不需要学生；其余 action 必须携带当前账户可访问的 `studentId`（经 `StudentAuthorizationService.ValidateAsync` 校验），并在 action 执行前把查询参数和请求体中的值替换为服务端规范 ID 后再转发。缺少 `studentId`、学生不属于当前账户、查询与请求体的学生不一致、重复的 `studentId` 查询参数、学生信息服务失败或令牌缺少账户 ID 时，返回 HTTP 403 `{ "success": false, "errorCode": "STUDENT_FORBIDDEN", "message": "无权访问该学生的数据" }`，且不调用 Student；调用方取消请求时取消直接透传，不替换为 403/502。在 user_portal 中缺少 `studentId` 不再返回各 action 原有的 400。共享库将来新增的 action 在 user_portal 中同样默认拒绝，直到明确决定其归属规则。
-- **teacher_portal / assistant_portal**：除匿名 `GET /api/image` 外，本库全部 action（包括 `upload-part`）只对本 Portal 登记的教职人员开放：Portal 注册共享 `StaffPortalAuthorizationFilter`，按 `IRoleStore` 在每次请求时确认教师或助教身份；其他已认证令牌（学生、另一 Portal 的教职人员、已被移除的教职人员）返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Student，规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。通过校验的教职人员原样透传请求中的 `studentId`，可代任意学生操作（现行产品规则；前端取共享 `useStudentContext().currentStudentId`）。
+- **teacher_portal**：除匿名 `GET /api/image` 外，本库全部 action（包括 `upload-part`）只对本 Portal 登记的教职人员开放：Portal 注册共享 `StaffPortalAuthorizationFilter`，按 `IRoleStore` 在每次请求时确认教师身份；其他已认证令牌（学生、另一 Portal 的教职人员、已被移除的教职人员）返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Student，规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。通过校验的教职人员原样透传请求中的 `studentId`，可代任意学生操作（现行产品规则；前端取共享 `useStudentContext().currentStudentId`）。
 
 Student 对每个上传记录操作都按 (recordId, studentId) 定位记录，因此 user_portal 只转发已校验的学生 ID 后，把自己的学生 ID 与他人记录 ID 配对也无法访问他人记录。
 
@@ -102,6 +102,6 @@ Student 对每个上传记录操作都按 (recordId, studentId) 定位记录，�
 
 ## Mistake 图片代理的失败与取消
 
-三个 Portal 都注册共享 `ImageUploadController.GetImage`。`mistakes/` 分支使用[共享 Mistake 失败/取消边界](./MistakeBff.HttpClients.md)：合法 presigned URL 保持 302，合法空 URL 保持 404；应用 400/409 返回对应状态码和固定提示，认证拒绝、未知状态、合同错误、传输失败或非调用方 timeout 返回安全 502。未知失败立即停止，不向 Student 或其他来源 fallback，也不记录远端 body、message、异常、URI 或活 signed URL。
+两个 Portal 都注册共享 `ImageUploadController.GetImage`。`mistakes/` 分支使用[共享 Mistake 失败/取消边界](./MistakeBff.HttpClients.md)：合法 presigned URL 保持 302，合法空 URL 保持 404；应用 400/409 返回对应状态码和固定提示，认证拒绝、未知状态、合同错误、传输失败或非调用方 timeout 返回安全 502。未知失败立即停止，不向 Student 或其他来源 fallback，也不记录远端 body、message、异常、URI 或活 signed URL。
 
-调用方 CancellationToken / RequestAborted 预取消、发送中/读取中取消透传并停止后续 I/O；取消不承诺服务端回滚。Student 图片分支保留其原有成功、失败与存储合同。User/Teacher/Assistant 实际 Program 的 DI/HTTP 测试均覆盖 Mistake 图片分支；完整版本回退恢复旧错误报告，不能保留新负向保证。
+调用方 CancellationToken / RequestAborted 预取消、发送中/读取中取消透传并停止后续 I/O；取消不承诺服务端回滚。Student 图片分支保留其原有成功、失败与存储合同。User/Teacher 实际 Program 的 DI/HTTP 测试均覆盖 Mistake 图片分支；完整版本回退恢复旧错误报告，不能保留新负向保证。

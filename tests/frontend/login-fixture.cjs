@@ -8,24 +8,24 @@ function createFixture() {
 let scenario = 'success'
 let changeScenario = 'success'
 let changeDelay = 0
-const methods = { user: 'Password', teacher: 'Password', assistant: 'Password' }
+const methods = { user: 'Password', teacher: 'Password' }
 const clientErrors = []
 const requests = []
-const capability = Object.fromEntries(['user', 'teacher', 'assistant'].map(key => [key, { smsLoginEnabled: true, scenario: 'success', delay: 0 }]))
-const sending = Object.fromEntries(['user', 'teacher', 'assistant'].map(key => [key, { scenario: 'success', delay: 0 }]))
+const capability = Object.fromEntries(['user', 'teacher'].map(key => [key, { smsLoginEnabled: true, scenario: 'success', delay: 0 }]))
+const sending = Object.fromEntries(['user', 'teacher'].map(key => [key, { scenario: 'success', delay: 0 }]))
 const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ sub: 'fixture-id', exp: 4102444800 })).toString('base64url')}.fixture`
 function loginData(portal, method) {
-  return { success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', username: 'fixture-account', phone: '', authMethod: method, roles: [portal === 'user' ? 'student' : portal], subjects: [2], subjectsName: '英语', hasSubjects: true }, isTeacher: portal === 'teacher', isAssistant: portal === 'assistant', students: [{ id: 'fixture-student', name: '验收学生', grade: 7, gradeName: '七年级', isDefault: true }], hasStudent: true }
+  return { success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', username: 'fixture-account', phone: '', authMethod: method, roles: [portal === 'user' ? 'student' : portal], subjects: [2], subjectsName: '英语', hasSubjects: true }, isTeacher: portal === 'teacher', students: [{ id: 'fixture-student', name: '验收学生', grade: 7, gradeName: '七年级', isDefault: true }], hasStudent: true }
 }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
-  const portal = url.pathname.startsWith('/teacher/') ? 'teacher' : url.pathname.startsWith('/assistant/') ? 'assistant' : 'user'
-  const pathname = url.pathname.replace(/^\/(teacher|assistant)/, '')
+  const portal = url.pathname.startsWith('/teacher/') ? 'teacher' : 'user'
+  const pathname = url.pathname.replace(/^\/teacher/, '')
   const json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   if (url.pathname === '/__control' && req.method === 'POST') {
     let raw = ''; for await (const chunk of req) raw += chunk
     const control = JSON.parse(raw)
-    const sites = ['user', 'teacher', 'assistant'].includes(control.portal) ? [control.portal] : Object.keys(capability)
+    const sites = ['user', 'teacher'].includes(control.portal) ? [control.portal] : Object.keys(capability)
     for (const site of sites) {
       if (typeof control.smsLoginEnabled === 'boolean') capability[site].smsLoginEnabled = control.smsLoginEnabled
       if (typeof control.capabilityScenario === 'string') capability[site].scenario = control.capabilityScenario
@@ -37,7 +37,7 @@ const server = http.createServer(async (req, res) => {
     if (typeof control.changeScenario === 'string') changeScenario = control.changeScenario
     if (Number.isFinite(control.changeDelay)) changeDelay = Math.max(0, control.changeDelay)
     if (typeof control.authMethod === 'string') {
-      if (['user', 'teacher', 'assistant'].includes(control.portal)) methods[control.portal] = control.authMethod
+      if (['user', 'teacher'].includes(control.portal)) methods[control.portal] = control.authMethod
       else Object.keys(methods).forEach(key => { methods[key] = control.authMethod })
     }
     json({ scenario, changeScenario, changeDelay, methods, capability, sending }); return

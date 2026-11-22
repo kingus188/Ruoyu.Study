@@ -46,12 +46,9 @@ export IDENTITY_EXPECTED_ISSUER=https://identity.test.ruoyu.study
 export IDENTITY_EXPECTED_AUDIENCE=QuantumZhou.microservices
 export USER_SMS_LOGIN_MODE=ManualApproval
 export TEACHER_SMS_LOGIN_MODE=ManualApproval
-export ASSISTANT_SMS_LOGIN_MODE=ManualApproval
 export USER_SMS_PROFILE_KEY='...'
 export TEACHER_SMS_PROFILE_KEY='...'
-export ASSISTANT_SMS_PROFILE_KEY='...'
 export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
-export ASSISTANT_CALLBACK_URL=https://assistant.test.ruoyu.study/api/auth/callback
 # Lexarbor（外部依赖，IKKT4R）：SignaCore Confidential Code 客户端的精确回调，
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
 export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
@@ -67,16 +64,11 @@ export EMENDA_ADMIN_REDIRECT_URI="$EMENDA_REDIRECT_URIS"
 # Teacher Portal 管理端（ADR-0030，可选）：同上，回调在 /teacher 前缀下。
 # export TEACHER_CONSOLE_REDIRECT_URIS='http://192.168.55.10/teacher/api/console/auth/callback'
 # export TEACHER_CONSOLE_POST_LOGOUT_URIS='http://192.168.55.10/teacher/api/console/auth/logout/return'
-# Assistant Portal 管理端（ADR-0030，可选）：同上，回调在 /assistant 前缀下。
-# export ASSISTANT_CONSOLE_REDIRECT_URIS='http://192.168.55.10/assistant/api/console/auth/callback'
-# export ASSISTANT_CONSOLE_POST_LOGOUT_URIS='http://192.168.55.10/assistant/api/console/auth/logout/return'
 # 已有应用还必须分别从部署 secret 注入：
 export IDENTITY_APP_ID_USER='...'
 export IDENTITY_APP_SECRET_USER='...'
 export IDENTITY_APP_ID_TEACHER='...'
 export IDENTITY_APP_SECRET_TEACHER='...'
-export IDENTITY_APP_ID_ASSISTANT='...'
-export IDENTITY_APP_SECRET_ASSISTANT='...'
 export IDENTITY_APP_ID_DOCLIBRARY='...'
 export IDENTITY_APP_SECRET_DOCLIBRARY='...'
 export IDENTITY_APP_ID_LEXARBOR='...'
@@ -114,22 +106,22 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 
 测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。应用注册脚本使用 SignaCore 0.1.16 的管理 Bearer 会话：带固定 `X-ServiceMantle-Request: 1` 请求 `/api/admin/session/bearer/login`，后续管理请求带 Bearer，读取 `/management/v1/settings` 的 `values` 中规范化键 `jwt.issuer` / `jwt.audience` 校验信任配置。会话凭据仅保存在进程内存，通过匿名管道交给 curl；成功、失败或信号退出时尝试撤销会话并删除权限受控的临时目录，撤销失败会告警并丢弃本地凭据。各 Portal、DocLibrary 与 Lexarbor 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
 
-User、Teacher、Assistant 三个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：`register-apps.sh` 不再校验、创建或交接 `ADMIN` 应用，也不改动 SignaCore 中已有的 `ADMIN` 注册，是否在 SignaCore 中停用或删除它由运维决定。Student、Mistake、Homework 的 StorageReferences 快照端点与 `StorageReferences:*` 配置已按 ADR-0030 第 4 步删除，Consul KV 中残留的该节会被忽略，可以清理。`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**它的应用注册仍由本仓库的 `register-apps.sh` 负责**：它是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给外部仓库的 `start.sh`。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher、Assistant 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher、Assistant 的短信模式与 profile 按[下方命令契约](#portal-sms-policy-command)逐应用显式指定，AudienceMode 保持 `Shared`。
+User、Teacher 两个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：`register-apps.sh` 不再校验、创建或交接 `ADMIN` 应用，也不改动 SignaCore 中已有的 `ADMIN` 注册，是否在 SignaCore 中停用或删除它由运维决定。Student、Mistake、Homework 的 StorageReferences 快照端点与 `StorageReferences:*` 配置已按 ADR-0030 第 4 步删除，Consul KV 中残留的该节会被忽略，可以清理。`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**它的应用注册仍由本仓库的 `register-apps.sh` 负责**：它是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给外部仓库的 `start.sh`。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher 的短信模式与 profile 按[下方命令契约](#portal-sms-policy-command)逐应用显式指定，AudienceMode 保持 `Shared`。
 
 ## Portal SMS policy command
 
-`register-apps.sh` requires an explicit `USER_SMS_LOGIN_MODE`, `TEACHER_SMS_LOGIN_MODE` and `ASSISTANT_SMS_LOGIN_MODE`. Each accepts exactly `Disabled`, `ManualApproval` or `AutoProvision`. Each enabled mode still requires its corresponding non-whitespace `*_SMS_PROFILE_KEY`; `Disabled` permits an unset/empty profile. Supplied profile keys are trimmed with SignaCore's whitespace rules, preserving case; an empty normalized profile is sent as JSON null. Unknown keys fail when SignaCore rejects the write. This helper retains its stricter enabled-profile requirement even though SignaCore can support separate bypass-phone deployments without a profile.
+`register-apps.sh` requires an explicit `USER_SMS_LOGIN_MODE` and `TEACHER_SMS_LOGIN_MODE`. Each accepts exactly `Disabled`, `ManualApproval` or `AutoProvision`. Each enabled mode still requires its corresponding non-whitespace `*_SMS_PROFILE_KEY`; `Disabled` permits an unset/empty profile. Supplied profile keys are trimmed with SignaCore's whitespace rules, preserving case; an empty normalized profile is sent as JSON null. Unknown keys fail when SignaCore rejects the write. This helper retains its stricter enabled-profile requirement even though SignaCore can support separate bypass-phone deployments without a profile.
 
 For each of these three applications, the command writes the requested policy, including `Disabled`, and immediately reads the fresh application list to verify the actual `smsLoginMode` and `smsProfileKey`. A failed write/read, malformed response, missing/duplicate application or mismatched mode/profile stops the command. Its existing DocLibrary, Lexarbor and console callback, audience and OIDC operations remain in place; this path adds no SMS-policy writes for those applications. Existing AppIds/AppSecrets must be reused from the deployment secret store, with app creation opt-in left unset. Use the protected credential handoff path described above, copy any new credentials into the secret store and securely remove that file after use.
 
-Before disabling SMS, an operator must verify that affected accounts already have working passwords. For Teacher and Assistant, also verify the existing staff membership is linked to the same SignaCore `userId` used by password login. The command neither provisions passwords nor maps usernames to identities. Deploy a compatible SignaCore provider first, then the Portal backends that expose login options and the disabled-SMS reason, then the corresponding frontends. Verify password login on those deployed versions before deliberately switching policy; merging this helper alone does not deploy those runtime changes or authorize a live switch.
+Before disabling SMS, an operator must verify that affected accounts already have working passwords. For Teacher, also verify the existing staff membership is linked to the same SignaCore `userId` used by password login. The command neither provisions passwords nor maps usernames to identities. Deploy a compatible SignaCore provider first, then the Portal backends that expose login options and the disabled-SMS reason, then the corresponding frontends. Verify password login on those deployed versions before deliberately switching policy; merging this helper alone does not deploy those runtime changes or authorize a live switch.
 
 After setting the other required registration inputs shown above, an operator can deliberately disable one Portal while explicitly retaining the desired modes/profiles for the other two:
 
 ```bash
 export USER_SMS_LOGIN_MODE=Disabled
 unset USER_SMS_PROFILE_KEY
-# TEACHER/ASSISTANT modes and enabled profiles must also be explicitly set.
+# TEACHER modes and enabled profiles must also be explicitly set.
 # Keep existing application credentials in the deployment secret store.
 export PORTAL_CREDS_FILE=/outside-repository/protected/portal-creds.sh
 bash docs/deploy-test/scripts/register-apps.sh
@@ -182,5 +174,7 @@ worker leaves Student uploads in `Processing`, which the UI labels as AI recogni
 | [`tests/e2e/README.md`](../../tests/e2e/README.md) | 生产同构 E2E case |
 
 ## Upgrading from the retired services
+
+When applying [ADR-0034](../adr/0034-retire-assistant-portal.md) to an existing installation, roll out the updated student and teacher portals and the mounted User Web proxy configuration. Verify a student-to-teacher round trip and HTTP 410 at the former public assistant URL. Stop the old `ruoyu-assistant-web` and `ruoyu-assistant-api` containers on their respective hosts and retire any separate public ingress, SignaCore assistant clients, callbacks and exchange trust. Keep the old database and its backup under the installation’s retention policy. Removing their declarations from the scripts does not change an existing host or identity provider.
 
 Before running the current deployment script on a host that still has the retired `ruoyu-admin` or `ruoyu-mistake` container, stop it. Stopping the old Mistake instance frees port 5007 and prevents concurrent writes to the database taken over by Emenda. Use the Emenda origin for the Portals' `MistakeService:Url` and provide the caller API key through `MistakeService:ApiKey`. See [ADR-0030](../adr/0030-portal-hosted-administration.md) and [ADR-0031](../adr/0031-retire-mistake-to-emenda.md).

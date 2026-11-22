@@ -53,18 +53,18 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 
 ## BFF 共享库重构
 
-为支持 assistant_portal 复用 user_portal 的错题上传端点，将原 `ImageController` + `UploadRecordController` 抽到共享库：
+The following shared libraries provide image upload and upload-record management.
 
 | 共享库 | 内容 | 引用方 |
 |--------|------|--------|
-| `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ gRPC Client + DTO + Mappings | user_portal, assistant_portal |
+| `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ gRPC Client + DTO + Mappings | user_portal |
 
 user_portal 自身保留：
 - `AuthController` — 学生端登录
 - `MistakeController` — 学生端错题 list/get/delete
 - `StudentController` / `EnumOptionsController`
 
-详细共享库设计见 `src/assistant_portal/docs/modules/Mistake/Design.md`。
+See [the shared upload contract](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md).
 
 ## 分层说明
 

@@ -13,19 +13,17 @@ const tokenKey = role => role === 'user' ? 'authToken' : `${role}AuthToken`
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 async function scenario(role, settings = {}) {
-  const state = { teacher: false, assistant: false, students: true, delay: 0, ...settings }
+  const state = { teacher: false, students: true, delay: 0, ...settings }
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(data:|blob:)/.test(request.url())) external.push(request.url()) })
-  for (const target of ['teacher', 'assistant']) {
-    await page.route(`**/api/auth/check-${target}*`, async route => {
-      const captured = { ...state }
-      await delay(captured.delay)
-      await route.fulfill({ json: { [target === 'teacher' ? 'isTeacher' : 'isAssistant']: captured[target] } })
-    })
-  }
+  await page.route(`**/api/auth/check-teacher*`, async route => {
+    const captured = { ...state }
+    await delay(captured.delay)
+    await route.fulfill({ json: { isTeacher: captured.teacher } })
+  })
   await page.route('**/api/auth/me', async route => {
     const captured = { ...state }
     const response = await route.fetch()
@@ -57,7 +55,7 @@ async function open(page, trigger = '.topbar-account') {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${fixture.server.address().port}`
   browser = await chromium.launch({ headless: true })
-  for (const role of ['user', 'teacher', 'assistant']) {
+  for (const role of ['user', 'teacher']) {
     const s = await scenario(role, { teacher: role === 'user' })
     const { page } = s
     try {
@@ -101,20 +99,20 @@ async function open(page, trigger = '.topbar-account') {
       await page.locator('.account-menu-overlay').click({ position: { x: 2, y: 2 } })
       await page.locator('.account-menu').waitFor({ state: 'detached' })
       // Reopening reads current server facts instead of cached associations/roles.
-      if (role === 'user') { s.state.teacher = false; s.state.assistant = true }
+      if (role === 'user') { s.state.teacher = false }
       else s.state.students = false
       await open(page)
-      check(await page.locator('.menu-site').count() === (role === 'user' ? 2 : 1), 'revoked destinations disappear on reopen')
+      check(await page.locator('.menu-site').count() === (1), 'revoked destinations disappear on reopen')
       check(await page.locator('.menu-site').filter({ hasText: role === 'user' ? '教师' : '学生' }).count() === 0, 'unauthorized target is absent from DOM')
       await page.keyboard.press('Escape')
       if (role === 'user') {
-        for (const settings of [{ teacher: false, assistant: false }, { teacher: 'true', assistant: 1 }, { teacher: true, assistant: false, wrongAccount: true }]) {
+        for (const settings of [{ teacher: false }, { teacher: 'true' }, { teacher: true, wrongAccount: true }]) {
           Object.assign(s.state, settings)
           await open(page)
           check(await page.locator('.menu-site').count() === 1, 'unknown, denied or malformed facts hide staff targets')
           await page.keyboard.press('Escape')
         }
-        Object.assign(s.state, { teacher: true, assistant: false, wrongAccount: false, delay: 250 })
+        Object.assign(s.state, { teacher: true, wrongAccount: false, delay: 250 })
         await page.locator('.topbar-account').click()
         check(await page.locator('.menu-site').count() === 1, 'pending permissions expose no target')
         await page.keyboard.press('Escape')
@@ -122,34 +120,25 @@ async function open(page, trigger = '.topbar-account') {
         check(await page.locator('.account-menu').count() === 0, 'late replies cannot reopen menu')
         s.state.delay = 0
       }
-      Object.assign(s.state, { teacher: true, assistant: true, students: true, wrongAccount: false })
+      Object.assign(s.state, { teacher: true, students: true, wrongAccount: false })
       for (const [width, height] of [[390, 844], [1440, 900]]) {
         await page.setViewportSize({ width, height })
         await open(page)
-        check(await page.locator('.menu-site').count() === 3, `${role}/${width}: multi-role account sees all three sites`)
-        for (const label of ['学生', '教师', '助教']) {
+        check(await page.locator('.menu-site').count() === 2, `${role}/${width}: multi-role account sees both sites`)
+        for (const label of ['学生', '教师']) {
           check(await page.locator('.menu-site').filter({ hasText: label }).count() === 1, `${role}: ${label} appears once`)
         }
         const bounds = await page.locator('.account-menu').boundingBox()
-        check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, `${role}/${width}: three-site menu fits`)
-        await page.keyboard.press('Escape')
-      }
-      // Removing a peer membership must remove only that peer on the next open.
-      if (role !== 'user') {
-        const peer = role === 'teacher' ? 'assistant' : 'teacher'
-        s.state[peer] = false
-        await open(page)
-        check(await page.locator('.menu-site').count() === 2, `${role}: revoked peer leaves current and learner sites`)
-        check(await page.locator(`a.menu-site[href="/${peer}/"]`).count() === 0, `${role}: revoked peer is absent`)
+        check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1, `${role}/${width}: two-site menu fits`)
         await page.keyboard.press('Escape')
       }
       const ownToken = await page.evaluate(key => localStorage.getItem(key), tokenKey(role))
-      await page.evaluate(key => localStorage.setItem(key, 'unrelated-site-canary'), role === 'assistant' ? 'teacherAuthToken' : 'assistantAuthToken')
+      await page.evaluate(key => localStorage.setItem(key, 'unrelated-site-canary'), role === 'user' ? 'teacherAuthToken' : 'authToken')
       await open(page)
       await page.getByRole('button', { name: '退出登录', exact: true }).last().click()
       await page.locator('.login-landing').waitFor()
       check(ownToken && await page.evaluate(key => localStorage.getItem(key), tokenKey(role)) === null, 'logout clears current site')
-      check(await page.evaluate(key => localStorage.getItem(key), role === 'assistant' ? 'teacherAuthToken' : 'assistantAuthToken') === 'unrelated-site-canary', 'logout retains other site session')
+      check(await page.evaluate(key => localStorage.getItem(key), role === 'user' ? 'teacherAuthToken' : 'authToken') === 'unrelated-site-canary', 'logout retains other site session')
       check(await page.locator('.account-menu').count() === 0, 'logout removes menu')
     } finally { await s.context.close() }
   }
@@ -172,7 +161,8 @@ async function open(page, trigger = '.topbar-account') {
       check(await s.page.evaluate(() => localStorage.getItem('authToken')) === sourceToken, 'profile shortcut preserves the source session')
     } finally { await s.context.close() }
   }
-  for (const staff of ['teacher', 'assistant']) {
+  {
+    const staff = 'teacher'
     const s = await scenario('user', { [staff]: true })
     try {
       // An existing target session is replaced only by a permitted authenticated switch.
@@ -182,50 +172,22 @@ async function open(page, trigger = '.topbar-account') {
       await s.page.waitForURL(base + '/')
       await s.page.locator('.topbar-account').waitFor()
       await open(s.page)
-      if (staff === 'assistant') {
-        await s.page.locator('button.menu-site').filter({ hasText: '助教' }).click()
-        await s.page.waitForURL(base + '/assistant/')
-        await s.page.locator('.topbar-account').waitFor()
-      } else {
-        let fields
-        await s.page.route('**/teacher/api/auth/sso', async route => {
-          fields = Object.keys(route.request().postDataJSON())
-          check(!!route.request().headers().authorization, 'switch includes current bearer')
-          const response = await route.fetch()
-          await route.fulfill({ response })
-        })
-        await s.page.locator('button.menu-site').filter({ hasText: '教师' }).click()
-        await s.page.waitForURL(base + '/teacher/')
-        check(JSON.stringify(fields) === JSON.stringify(['refreshToken']), 'authorized teacher entry uses authenticated JSON SSO')
-      }
+      let fields
+      await s.page.route('**/teacher/api/auth/sso', async route => {
+        fields = Object.keys(route.request().postDataJSON())
+        check(!!route.request().headers().authorization, 'switch includes current bearer')
+        const response = await route.fetch()
+        await route.fulfill({ response })
+      })
+      await s.page.locator('button.menu-site').filter({ hasText: '教师' }).click()
+      await s.page.waitForURL(base + '/teacher/')
+      check(JSON.stringify(fields) === JSON.stringify(['refreshToken']), 'authorized teacher entry uses authenticated JSON SSO')
       check(true, `${staff}: authorized round trip`)
-    } finally { await s.context.close() }
-  }
-  for (const source of ['teacher', 'assistant']) {
-    const target = source === 'teacher' ? 'assistant' : 'teacher'
-    const s = await scenario(source, { teacher: true, assistant: true })
-    try {
-      await s.login(target)
-      await s.page.goto(base + prefix(source))
-      await s.page.locator('.topbar-account').waitFor()
-      const sourceToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source))
-      const targetToken = await s.page.evaluate(key => localStorage.getItem(key), tokenKey(target))
-      await open(s.page)
-      await s.page.locator('button.menu-site').filter({ hasText: target === 'teacher' ? '教师' : '助教' }).click()
-      await s.page.waitForURL(base + prefix(target))
-      await s.page.locator('.topbar-account').waitFor()
-      await open(s.page)
-      check(await s.page.locator('.menu-site').count() === 3, `${source}: peer session restores with three destinations`)
-      await s.page.locator('button.menu-site').filter({ hasText: source === 'teacher' ? '教师' : '助教' }).click()
-      await s.page.waitForURL(base + prefix(source))
-      await s.page.locator('.topbar-account').waitFor()
-      check(await s.page.evaluate(key => localStorage.getItem(key), tokenKey(source)) === sourceToken, `${source}: source session is preserved`)
-      check(await s.page.evaluate(key => localStorage.getItem(key), tokenKey(target)) === targetToken, `${source}: peer session is preserved`)
     } finally { await s.context.close() }
   }
   check(errors.length === 0, `no runtime or console errors: ${errors.join('; ')}`)
   check(external.length === 0, 'no external requests')
-  console.log(JSON.stringify({ checks, responsiveCases: 24, authorizedRoundTrips: 4, profileTeacherEntries: 1, errors, external }, null, 2))
+  console.log(JSON.stringify({ checks, responsiveCases: 12, authorizedRoundTrips: 1, profileTeacherEntries: 1, errors, external }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   if (browser) await browser.close()
   await new Promise(resolve => fixture.server.close(resolve))

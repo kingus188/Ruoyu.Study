@@ -8,9 +8,8 @@ using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 namespace Ruoyu.Study.MistakeUploadBff.Shared;
 
 /// <summary>
-/// Upload-record management endpoints shared by user_portal and assistant_portal.
-/// As with ImageUploadController, studentId is supplied per request, allowing an
-/// assistant to manage upload records on behalf of any student.
+/// Upload-record management endpoints shared by the student and teacher portals.
+/// The caller supplies the student ID with each upload-record request.
 /// </summary>
 [Route("api")]
 [ApiController]

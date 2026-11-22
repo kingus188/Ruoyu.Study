@@ -11,7 +11,7 @@ public interface IIdentitySmsService
 {
     /// <param name="phone">The 11-digit phone number to send the code to.</param>
     /// <param name="clientType">
-    /// Caller portal identifier ("user"/"teacher"/"assistant") forwarded to Identity.
+    /// Caller portal identifier ("user"/"teacher") forwarded to Identity.
     /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>

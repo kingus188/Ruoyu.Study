@@ -1,6 +1,6 @@
 # Portal 登录前端验证
 
-只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。三个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
+只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。两个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
 ## Homework creation and editing
 
@@ -35,7 +35,7 @@ fixture also supplies synthetic homework responses. Chromium checks 320, 390 and
 delete confirmation/focus/cancel, compact pending details without empty submission/review sections, pending action locks, Daily save/revoke and
 listening student navigation. No live data is changed. Set
 `TEACHER_ACTION_SCREENSHOT_DIR` to retain screenshots. Shared confirmation guards
-are covered by `homework-assignment-attachments.test.cjs`; build all three portals
+are covered by `homework-assignment-attachments.test.cjs`; build both portals
 when changing the shared component. Physical-device and deployed-service acceptance
 remain separate checks.
 
@@ -143,7 +143,7 @@ boundary.
 node --test tests/frontend/portal-login.test.cjs
 ```
 
-学生端 `npm ci` 提供编译器与 Vue 依赖。专项执行实际共享脚本、编译模板和三份 useAuth，覆盖两种方式/密码原样、0/1/多学生及科目/存储一致、既有恢复/退出/401、每次发现/密码回退、严格停用识别、确认发送计时和重复提交。受控定时器及 deferred fetch/JSON 验证关闭/重开/成功/卸载、输入/方式/账户变化、独立请求和旧 finally；实际三端成功初始化只能发生一次，旧登录不能覆盖新账户。此项不替代浏览器布局或真实 SignaCore 联测。
+学生端 `npm ci` 提供编译器与 Vue 依赖。专项执行实际共享脚本、编译模板和两份 useAuth，覆盖两种方式/密码原样、0/1/多学生及科目/存储一致、既有恢复/退出/401、每次发现/密码回退、严格停用识别、确认发送计时和重复提交。受控定时器及 deferred fetch/JSON 验证关闭/重开/成功/卸载、输入/方式/账户变化、独立请求和旧 finally；实际两端成功初始化只能发生一次，旧登录不能覆盖新账户。此项不替代浏览器布局或真实 SignaCore 联测。
 
 ## Portal 会话自动续期
 
@@ -153,21 +153,21 @@ node --test tests/frontend/portal-login.test.cjs
 node --test tests/frontend/portal-session-refresh.test.cjs
 ```
 
-专项执行实际共享 `sessionRefresh.ts`，只替换存储、网络和 Web Locks，覆盖三端请求形状与轮换写入、拒绝/暂时失败/畸形响应、无 refresh token、同标签页单请求、跨标签页锁后复用、已消费 token 的轮换竞态、退出与换账号后的迟到结果、401 只重试一次、取消不登出以及 60 秒提前续期；并执行三端实际 `useAuth`，验证恢复会话时经本站续期 URL 续期后读取 `/me`、被拒绝时只清除本站凭据而暂时失败时保留、`apiFetch` 遇 401 续期后重发原请求；换票期间 `isRestoringSession` 为 true，结束后与登录态在同一次渲染内切换，access token 仍有效时不进入该状态；并渲染实际 `LoginLanding`，确认恢复中禁用登录按钮并显示提示。另验证没有资料缓存时 `/me` 成功即进入登录态并写回缓存、`/me` 失败保持未登录，`/me` 进行中退出登录不被迟到结果恢复、换账号登录后保留新账号资料，以及 `/me` 10 秒未响应即中止并保留缓存会话。`portal-change-password.test.cjs` 让续期被拒绝，以保持过期即退出的既有断言。契约见 [ADR-0020](../../docs/adr/0020-portal-browser-session-renewal.md)。
+专项执行实际共享 `sessionRefresh.ts`，只替换存储、网络和 Web Locks，覆盖两端请求形状与轮换写入、拒绝/暂时失败/畸形响应、无 refresh token、同标签页单请求、跨标签页锁后复用、已消费 token 的轮换竞态、退出与换账号后的迟到结果、401 只重试一次、取消不登出以及 60 秒提前续期；并执行两端实际 `useAuth`，验证恢复会话时经本站续期 URL 续期后读取 `/me`、被拒绝时只清除本站凭据而暂时失败时保留、`apiFetch` 遇 401 续期后重发原请求；换票期间 `isRestoringSession` 为 true，结束后与登录态在同一次渲染内切换，access token 仍有效时不进入该状态；并渲染实际 `LoginLanding`，确认恢复中禁用登录按钮并显示提示。另验证没有资料缓存时 `/me` 成功即进入登录态并写回缓存、`/me` 失败保持未登录，`/me` 进行中退出登录不被迟到结果恢复、换账号登录后保留新账号资料，以及 `/me` 10 秒未响应即中止并保留缓存会话。`portal-change-password.test.cjs` 让续期被拒绝，以保持过期即退出的既有断言。契约见 [ADR-0020](../../docs/adr/0020-portal-browser-session-renewal.md)。
 
 ## 本地受控浏览器
 
-三个前端分别直接 `npm ci && npm run build` 后，以已有外部 Playwright runtime 的 `node_modules` 设置 `NODE_PATH`，运行：
+两个前端分别直接 `npm ci && npm run build` 后，以已有外部 Playwright runtime 的 `node_modules` 设置 `NODE_PATH`，运行：
 
 ```bash
 node tests/frontend/portal-login.browser.cjs
 ```
 
-Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium contexts，检查真实生产构建的 `/`、`/teacher/`、`/assistant/`，在360×800、390×844和1440×900验证密码回退/启用短信/停用403、发送失败/确认计时、键盘Enter/标签/焦点、关闭按钮/Esc/遮罩/移动抽屉拖拽、成功后清空和无横向溢出。可设 `PORTAL_LOGIN_RESULT` 保存仅路径/字段名/凭据存在布尔值的JSON，`PORTAL_LOGIN_SCREENSHOT_DIR` 保存无已输入凭据的截图。真实抽屉触摸处理使用受控事件；这不是物理手机/键盘验收。
+Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium contexts，检查真实生产构建的 `/`、`/teacher/`，在360×800、390×844和1440×900验证密码回退/启用短信/停用403、发送失败/确认计时、键盘Enter/标签/焦点、关闭按钮/Esc/遮罩/移动抽屉拖拽、成功后清空和无横向溢出。可设 `PORTAL_LOGIN_RESULT` 保存仅路径/字段名/凭据存在布尔值的JSON，`PORTAL_LOGIN_SCREENSHOT_DIR` 保存无已输入凭据的截图。真实抽屉触摸处理使用受控事件；这不是物理手机/键盘验收。
 
-交互检查可运行 `node tests/frontend/login-fixture.cjs`，打开其系统分配端口，使用虚构账户和虚构密码。fixture 只服务本地真实dist及内存BFF替身，不转发下游、不配置账户。`POST /__control` 可按 `portal:user|teacher|assistant`（省略则全部）设置 `smsLoginEnabled`、`capabilityScenario:success|failure|malformed|invalid|network`、`capabilityDelay`、`sendScenario:success|failure|502|invalid|network|disabled`、`sendDelay`。每次响应捕获当前受控状态；改变USER不会改变staff选项。登录原 `scenario:success|failure|502|invalid|delay|401` 保留，增加仅短信的 `disabled`；原修改密码控制与路由保留。`GET /__evidence` 只记录请求路径、字段名、凭据存在/空格保留布尔值与错误计数，不记录输入值。
+交互检查可运行 `node tests/frontend/login-fixture.cjs`，打开其系统分配端口，使用虚构账户和虚构密码。fixture 只服务本地真实dist及内存BFF替身，不转发下游、不配置账户。`POST /__control` 可按 `portal:user|teacher`（省略则全部）设置 `smsLoginEnabled`、`capabilityScenario:success|failure|malformed|invalid|network`、`capabilityDelay`、`sendScenario:success|failure|502|invalid|network|disabled`、`sendDelay`。每次响应捕获当前受控状态；改变USER不会改变staff选项。登录原 `scenario:success|failure|502|invalid|delay|401` 保留，增加仅短信的 `disabled`；原修改密码控制与路由保留。`GET /__evidence` 只记录请求路径、字段名、凭据存在/空格保留布尔值与错误计数，不记录输入值。
 
-可使用 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 指向自有 `user/teacher/assistant` dist快照，避免其他构建改写输出。只关闭自有fixture/context。此浏览器替身证明前端行为；synthetic provider→真实三个Portal的配置应用、状态/错误和无初始化边界由后端共享及三host `LoginOptionsBoundaryTests`/`SmsDisabledCancellationTests` 证明，两者不可混称。它们都不证明真实短信、实际账号准入、内网部署或物理设备已验收；操作者仍需先部署兼容provider/后端并检查密码及教职userId映射就绪。完整非保证见[共享合同](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)。
+可使用 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 指向自有 `user/teacher` dist快照，避免其他构建改写输出。只关闭自有fixture/context。此浏览器替身证明前端行为；synthetic provider→真实两个Portal的配置应用、状态/错误和无初始化边界由后端共享及两host `LoginOptionsBoundaryTests`/`SmsDisabledCancellationTests` 证明，两者不可混称。它们都不证明真实短信、实际账号准入、内网部署或物理设备已验收；操作者仍需先部署兼容provider/后端并检查密码及教职userId映射就绪。完整非保证见[共享合同](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)。
 
 ## 学生词汇计划
 
@@ -247,28 +247,28 @@ opens `?go=` links in the student build, before and after signing in, and checks
 opened homework and the cleaned address. Headless Chromium has no share sheet, and opening WeChat or
 Messages needs real phones.
 
-## 教师端与助教端待审核卡片
+## 教师端待审核卡片
 
-教师端与助教端分别 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-pending-record-card.test.cjs`。专项用各自门户的 Vue 编译并服务端渲染真实 RecordCard，断言待审核卡片同时显示学生姓名与 AI 根因摘要（`description`），没有摘要时显示核对提示，错题卡片仍显示原描述。
+教师端分别 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-pending-record-card.test.cjs`。专项用各自门户的 Vue 编译并服务端渲染真实 RecordCard，断言待审核卡片同时显示学生姓名与 AI 根因摘要（`description`），没有摘要时显示核对提示，错题卡片仍显示原描述。
 
 ## Portal 自助修改密码
 
-学生端 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-change-password.test.cjs`、`node --test tests/frontend/portal-login.test.cjs` 和 `python3 tests/documentation/check_docs.py`；三端分别直接运行 `npm ci && npm run build`，并运行 `./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e`（其 mandatory Mistake provider 仍需隔离 PostgreSQL/S3 与测试 TLS，不能因 skip-docker 假定无需环境）。专项执行真实三份 useAuth/App 编译模板与共享对话框/抽屉，覆盖可见性、恢复、结果表、两字段原文请求、本站退出、清空/隐私、重复及迟到 fetch/JSON、账户与 token 切换、可选抽屉锁定和关闭前动画竞态；助教 pending/mistake/uploads/homework 的实际列表与改密成功注销联合回归，要求不发未登录加载、不产生未处理错误。
+学生端 `npm ci` 后，仓库根运行 `node --test tests/frontend/portal-change-password.test.cjs`、`node --test tests/frontend/portal-login.test.cjs` 和 `python3 tests/documentation/check_docs.py`；两端分别直接运行 `npm ci && npm run build`，并运行 `./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e`（其 mandatory Mistake provider 仍需隔离 PostgreSQL/S3 与测试 TLS，不能因 skip-docker 假定无需环境）。专项执行真实两份 useAuth/App 编译模板与共享对话框/抽屉，覆盖可见性、恢复、结果表、两字段原文请求、本站退出、清空/隐私、重复及迟到 fetch/JSON、账户与 token 切换、可选抽屉锁定和关闭前动画竞态。
 
-构建后运行 `node tests/frontend/login-fixture.cjs`，访问动态 loopback 的 `/`、`/teacher/`、`/assistant/`，用虚构账户和密码。如完整仓库检查同时重建 dist，可先把三份已验证 dist 复制到自有目录的 `user/teacher/assistant` 子目录，再以 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 启动 fixture，确保浏览器只读取稳定输出。fixture 登录与 `/me` 使用真实大小写 `Password`/`Sms`。`POST /__control` 可设置 `{ "authMethod": "RefreshToken", "portal": "teacher" }`（portal省略则三端），刷新核对资格；Password显示按钮，Sms/RefreshToken等不显示。`changeScenario` 支持 success/wrong/weak/required/forbidden/401/502/invalid/network；`changeDelay` 为毫秒。修改响应仅为受控替身，不访问或修改真实密码。
+构建后运行 `node tests/frontend/login-fixture.cjs`，访问动态 loopback 的 `/`、`/teacher/`，用虚构账户和密码。如完整仓库检查同时重建 dist，可先把两份已验证 dist 复制到自有目录的 `user/teacher` 子目录，再以 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 启动 fixture，确保浏览器只读取稳定输出。fixture 登录与 `/me` 使用真实大小写 `Password`/`Sms`。`POST /__control` 可设置 `{ "authMethod": "RefreshToken", "portal": "teacher" }`（portal省略则两端），刷新核对资格；Password显示按钮，Sms/RefreshToken等不显示。`changeScenario` 支持 success/wrong/weak/required/forbidden/401/502/invalid/network；`changeDelay` 为毫秒。修改响应仅为受控替身，不访问或修改真实密码。
 
-在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。三端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
+在390×844与桌面逐端检查“我的”页入口/表单不溢出、密码类型与提示；wrong/weak清空可重新输入，延迟时重复、关闭、Esc、遮罩与移动拖拽不能关闭，成功后本站退出并打开登录框。验证成功后可用虚构新密码重新登录；此项只能证明前端跳转，不能证明真实凭据已修改或旧密码失效。`/__evidence` 返回路径、字段名、Bearer是否存在、空格保留布尔值与错误计数，不保留凭据；HTML只记录error/unhandledrejection发生次数，不抑制错误或存错误文本。两端后端实际JWT/非Password拒绝证明在后端专项；跨设备撤销与新/旧密码真实验收留给部署环境。停止自有fixture并关闭自有标签页。
 
 
-## 三端账号菜单与权限切站
+## 两端账号菜单与权限切站
 
-三端分别 `npm ci && npm run build` 后，在仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再执行 `node tests/frontend/portal-account-menu.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。浏览器脚本自建动态 loopback 服务与独立 Chromium 上下文，运行真实 dist 和既有 `login-fixture.cjs` 的受控响应。
+两端分别 `npm ci && npm run build` 后，在仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再执行 `node tests/frontend/portal-account-menu.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。浏览器脚本自建动态 loopback 服务与独立 Chromium 上下文，运行真实 dist 和既有 `login-fixture.cjs` 的受控响应。
 
-检查三端 320×568、360×800、390×844、768×1024、1024×900、1440×900：顶栏账号默认/悬停/展开均无外框底色和阴影且保留触摸高度、头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在三端 390×844 与 1440×900 验证三端权限同时存在时全部入口可见，检查教师/助教双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
+检查两端 320×568、360×800、390×844、768×1024、1024×900、1440×900：顶栏账号默认/悬停/展开均无外框底色和阴影且保留触摸高度、头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在两端 390×844 与 1440×900 验证两端权限同时存在时全部入口可见，检查教师双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
 
-## 三端学生选择器
+## 两端学生选择器
 
-三端分别 `npm ci && npm run build` 后，在仓库根执行 `node tests/frontend/student-selector.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。脚本复用 `login-fixture.cjs` 并在浏览器内注入两名虚构学生，检查三端 1440×900、390×844、320×568：桌面下拉面板贴近顶栏学生按钮、手机底部面板、无横向溢出、滚动锁定、当前学生标记、焦点循环、Escape 与外部点击关闭后焦点返回、先选中后确认切换，以及“设为默认”提交所选学生。
+两端分别 `npm ci && npm run build` 后，在仓库根执行 `node tests/frontend/student-selector.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。脚本复用 `login-fixture.cjs` 并在浏览器内注入两名虚构学生，检查两端 1440×900、390×844、320×568：桌面下拉面板贴近顶栏学生按钮、手机底部面板、无横向溢出、滚动锁定、当前学生标记、焦点循环、Escape 与外部点击关闭后焦点返回、先选中后确认切换，以及“设为默认”提交所选学生。
 
 ## 学生答疑（AI Tutor）
 
@@ -286,7 +286,7 @@ The focused regression runs actual TypeScript with the existing Vue/Node tools:
 node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs
 ```
 
-The complete browser acceptance uses the changed SignaCore checkout and this checkout. Build all three frontend applications (`npm run build` in each frontend folder), then start these two owned loopback test hosts in separate terminals. Use absolute paths for the two temporary JSON files, `SIGNACORE_CHECKOUT` and `RUOYU_CHECKOUT`:
+The complete browser acceptance uses the changed SignaCore checkout and this checkout. Build both frontend applications (`npm run build` in each frontend folder), then start these two owned loopback test hosts in separate terminals. Use absolute paths for the two temporary JSON files, `SIGNACORE_CHECKOUT` and `RUOYU_CHECKOUT`:
 
 ```sh
 dotnet run --project "$SIGNACORE_CHECKOUT/tests/SignaCore.ExchangeAcceptanceHost" --configuration Release -- /absolute/path/provider.json "$SIGNACORE_CHECKOUT"
@@ -299,9 +299,9 @@ Wait until each output JSON exists, then from the Ruoyu repository root run:
 node tests/frontend/portal-switch.browser.cjs /absolute/path/provider.json /absolute/path/consumer.json
 ```
 
-Use the existing external Playwright runtime through `NODE_PATH`; no frontend dependency is added. The consumer host serves production builds and proxies authentication through the actual three BFFs. Their JWT middleware validates real SignaCore signatures, issuer, audience and expiry using its public JWKS. SignaCore's callbacks reach the actual Teacher/Assistant controllers and role stores. The test uses the existing EF InMemory test provider for membership and a controlled account-to-student fetcher; SignaCore uses its real SQLite schema and issuance/admission logic. The fake SMS sender delivers no external SMS, while real code issuance and OTP verification run.
+Use the existing external Playwright runtime through `NODE_PATH`; no frontend dependency is added. The consumer host serves production builds and proxies authentication through the actual two BFFs. Their JWT middleware validates real SignaCore signatures, issuer, audience and expiry using its public JWKS. SignaCore's callbacks reach the actual Teacher controllers and role stores. The test uses the existing EF InMemory test provider for membership and a controlled account-to-student fetcher; SignaCore uses its real SQLite schema and issuance/admission logic. The fake SMS sender delivers no external SMS, while real code issuance and OTP verification run.
 
-Six fresh-browser cases start with password/SMS in each Portal, without prior destination login. Each performs all six directed transitions, checks the same account and source-session preservation, and asserts one form login. Further cases cover replacement of another destination account, membership revoked after menu lookup, invalid bearer signature, removed trust and disabled account. Unit tests separately cover malformed/network failures, storage rollback and late results after either account changes. This proves the local integrated path, not a production deployment or external SMS delivery.
+Four fresh-browser cases start with password/SMS in each Portal, without prior destination login. Each performs two round trips, checks the same account and source-session preservation, and asserts one form login. Further cases cover replacement of another destination account, membership revoked after menu lookup, invalid bearer signature, removed trust and disabled account. Unit tests separately cover malformed/network failures, storage rollback and late results after either account changes. This proves the local integrated path, not a production deployment or external SMS delivery.
 
 Ctrl+C both owned hosts after acceptance. Their temporary fixture database/bootstrap files are disposed; remove the output JSON files. No running service, real account, deployment configuration or production database is used.
 

@@ -14,9 +14,6 @@ public static class RoleConstants
     /// <summary>Teacher role. Can CRUD own tags.</summary>
     public const string Teacher = "teacher";
 
-    /// <summary>Assistant (teaching assistant) role. Can CRUD own tags.</summary>
-    public const string Assistant = "assistant";
-
     /// <summary>Administrator role. Reserved — admin portal uses Cookie auth, not JWT.</summary>
     public const string Admin = "admin";
 
@@ -24,5 +21,5 @@ public static class RoleConstants
     /// Staff roles that can perform teacher-level operations (tag CRUD, etc.).
     /// Excludes Student.
     /// </summary>
-    public static readonly string[] StaffRoles = { Teacher, Assistant, Admin };
+    public static readonly string[] StaffRoles = { Teacher, Admin };
 }

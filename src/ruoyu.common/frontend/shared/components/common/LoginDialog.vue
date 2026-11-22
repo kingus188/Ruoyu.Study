@@ -85,7 +85,7 @@ import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
 interface Props {
-  role?: 'student' | 'teacher' | 'assistant'
+  role?: 'student' | 'teacher'
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -96,7 +96,7 @@ const auth = useAuth()
 const { showLoginDialog, hideLogin, login } = auth
 
 // pendingAction is only available in user_portal's useAuth (Ref<PendingAction | null>).
-// For teacher/assistant roles, it is absent; safe-access via computed avoids TS errors.
+// For teacher roles, it is absent; safe-access via computed avoids TS errors.
 const pendingAction = computed(() => {
   if (props.role !== 'student') return null
   const a = auth as unknown as { pendingAction?: { value: string | null } }
@@ -238,13 +238,6 @@ const roleConfig = {
     contextTip: '仅限教师账号登录，同一手机号可同时用于学生端和教师端',
     footerAccount: '教师账号需由管理员开通权限',
   },
-  assistant: {
-    title: '助教登录',
-    submitText: '助教登录',
-    subtitle: '登录后访问助教专属功能',
-    contextTip: '仅限助教账号登录，同一手机号可同时用于学生端和助教端',
-    footerAccount: '助教账号需由管理员开通权限',
-  },
 }
 
 const config = computed(() => roleConfig[props.role])
@@ -275,7 +268,7 @@ const contextTipText = computed(() => {
     }
     return config.value.contextTip
   }
-  return method.value === 'password' ? `仅限${props.role === 'teacher' ? '教师' : '助教'}账号登录` : config.value.contextTip
+  return method.value === 'password' ? '仅限教师账号登录' : config.value.contextTip
 })
 
 const sendCode = async () => {

@@ -11,7 +11,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 namespace Ruoyu.Study.PortalAuthBff.Shared.Authorization;
 
 /// <summary>
-/// Staff boundary for shared controllers hosted by a staff portal (Teacher Portal, Assistant Portal).
+/// Staff boundary for shared controllers hosted by a staff portal (Teacher Portal).
 /// The shared fallback policy only requires an authenticated user, and all portals accept the same
 /// JWT audience, so a token issued to a student would otherwise reach these controllers.
 /// For every action whose controller lives in one of the guarded assemblies, the filter asks the

@@ -88,7 +88,7 @@ public class IdentityTokenExchangeTests
 
     public static IEnumerable<object[]> GrantRequests()
     {
-        foreach (var clientType in new[] { "user", "teacher", "assistant" })
+        foreach (var clientType in new[] { "user", "teacher" })
         {
             yield return [IdentityTokenRequest.ForPassword("account-name", "password-marker", clientType),
                 "{\"grantType\":\"password\",\"username\":\"account-name\",\"password\":\"password-marker\"}"];

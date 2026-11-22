@@ -49,11 +49,11 @@ TeacherWebApi
 
 ## BFF 共享库重构
 
-为支持 assistant_portal 复用 teacher_portal 的错题审核/查看端点，将原 `MistakeController` 抽到共享库：
+The following shared libraries provide the teacher review and lookup endpoints.
 
 | 共享库 | 内容 | 引用方 |
 |--------|------|--------|
-| `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 个端点：审核/查看/重分析/退回）+ gRPC Client + DTO | teacher_portal, assistant_portal |
+| `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 个端点：审核/查看/重分析/退回）+ gRPC Client + DTO | teacher_portal |
 
 ### ISubjectResolver 接口
 

@@ -89,13 +89,12 @@ const emit = defineEmits<{
 const sites = [
   { role: 'student' as const, label: '学生', mark: '学', description: '学习记录、作业与背单词', href: '/' },
   { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
-  { role: 'assistant' as const, label: '助教', mark: '助', description: '代传图片、协助审核', href: '/assistant/' },
 ]
-const currentSiteLabel = computed(() => ({ student: '学生', teacher: '教师', assistant: '助教' }[props.role]))
+const currentSiteLabel = computed(() => ({ student: '学生', teacher: '教师' }[props.role]))
 const allowedRoles = ref<PortalRole[]>([props.role])
 const availableSites = computed(() => sites.filter(site => allowedRoles.value.includes(site.role)))
 const checkingAccess = ref(false)
-const avatarText = computed(() => ({ student: '学', teacher: '教', assistant: '助' }[props.role]))
+const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role]))
 const panel = ref<HTMLElement | null>(null)
 const position = ref<CSSProperties>({})
 const { openModal, closeModal } = useModalManager()
@@ -228,7 +227,6 @@ button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover, .menu-clo
 .site-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-md); font-family: var(--font-display); font-size: 17px; }
 .site-icon--student { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .site-icon--teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
-.site-icon--assistant { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); }
 .site-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .site-copy b { font-size: 14px; font-weight: 500; }
 .site-copy small { font-size: 11px; color: var(--color-text-secondary); }

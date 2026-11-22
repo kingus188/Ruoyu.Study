@@ -2,7 +2,7 @@
 
 The student sign-in page shows one motivational line under its overline. Lines come from a rotation pool that Student owns (ADR-0030 consequences; maintainer decision of 2026-11-06): an administrator asks the AI for candidates in the User Portal console, picks the ones to keep, and can add, switch off or delete lines by hand.
 
-The line rules and the AI generator are the shared [LoginQuotes.Shared](../../../../ruoyu.common/docs/bff-shared/LoginQuotes.md) library; Teacher Portal and Assistant Portal keep their own pools with it.
+The line rules and the AI generator are the shared [LoginQuotes.Shared](../../../../ruoyu.common/docs/bff-shared/LoginQuotes.md) library; Teacher Portal keep their own pools with it.
 
 ## Behavior
 

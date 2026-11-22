@@ -21,7 +21,7 @@
 | 运行、调试和验证入口 | `<project>/docs/development/` |
 | 当前实现事实 | 代码、测试、配置和脚本 |
 
-Ruoyu.Study 是多上下文仓库。不得创建仓库根单一 `CONTEXT.md`；Teaching Staff 跨两个 Portal，其术语文件位于 `docs/contexts/teaching-staff/CONTEXT.md`。
+Ruoyu.Study 是多上下文仓库。不得创建仓库根单一 `CONTEXT.md`；Teaching Staff 由教师门户承载，其术语文件位于 `docs/contexts/teaching-staff/CONTEXT.md`。
 
 ## 3. Read Order
 

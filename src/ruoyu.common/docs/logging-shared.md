@@ -138,7 +138,6 @@ builder.Host.UseRuoyuSerilog("Ruoyu.Study.<ServiceName>");
 | questionBank（已迁出为 Quaestura，ADR-0011） | 未接入 Consul | 接入 Consul + Loki + appsettings 配置节 |
 | TeacherWebApi | 未接入 Consul | 同上 |
 | UserPortal WebApi | 未接入 Consul | 同上 |
-| AssistantWebApi | 未接入 Consul | 同上 |
 | Admin.WebApi | 未接入 Consul | 同上 |
 | Identity | 本地扩展 | **不改**（保持独立性） |
 

@@ -205,7 +205,7 @@ public class PortalSsoControllerBaseTests : TestBase
     public async Task CheckRole_UsesRoleFieldNameInResponse()
     {
         // Arrange — the TestPortalSsoController uses RoleFieldName="isTestRole"
-        // (instead of "isTeacher" / "isAssistant"). Verify the response key matches.
+        // (instead of "isTeacher"). Verify the response key matches.
         SetupAuthenticatedClient();
 
         // Act

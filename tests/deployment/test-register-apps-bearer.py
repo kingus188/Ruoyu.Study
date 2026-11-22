@@ -21,8 +21,8 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/register-apps.sh"
 TOKEN = "scm1." + "A" * 43
 PASSWORD = "synthetic-password-canary"
 SECRET = "synthetic-app-secret-canary"
-NAMES = ["User Portal", "Teacher Portal", "Assistant Portal", "DocLibrary", "Lexarbor", "Emenda"]
-KEYS = ["USER", "TEACHER", "ASSISTANT", "DOCLIBRARY", "LEXARBOR", "EMENDA"]
+NAMES = ["User Portal", "Teacher Portal", "DocLibrary", "Lexarbor", "Emenda"]
+KEYS = ["USER", "TEACHER", "DOCLIBRARY", "LEXARBOR", "EMENDA"]
 # Ruoyu.Admin's application is retired (ADR-0030) but may still be registered in SignaCore.
 RETIRED_ADMIN = "synthetic-client-ADMIN"
 REDIRECT = "http://test-host:5008/admin/auth/callback"
@@ -252,14 +252,13 @@ class RegisterAppsBearer(unittest.TestCase):
         env = {"PATH": os.environ["PATH"], "TMPDIR": str(self.directory),
                "IDENTITY_AUTHORITY": self.authority, "SIGNACORE_ADMIN_PASSWORD": PASSWORD,
                "TEACHER_CALLBACK_URL": "http://teacher/api/auth/callback",
-               "ASSISTANT_CALLBACK_URL": "http://assistant/api/auth/callback",
                "LEXARBOR_REDIRECT_URIS": REDIRECT, "LEXARBOR_POST_LOGOUT_URIS": LOGOUT,
                "EMENDA_REDIRECT_URIS": REDIRECT, "EMENDA_POST_LOGOUT_URIS": LOGOUT,
                "PORTAL_CREDS_FILE": str(self.directory / "handoff.sh")}
         for key in KEYS:
             env["IDENTITY_APP_ID_" + key] = "synthetic-client-" + key
             env["IDENTITY_APP_SECRET_" + key] = SECRET
-        for key in KEYS[:3]:
+        for key in KEYS[:2]:
             env[key + "_SMS_LOGIN_MODE"] = "ManualApproval"
             env[key + "_SMS_PROFILE_KEY"] = "synthetic-profile"
         if creation:
@@ -295,6 +294,8 @@ class RegisterAppsBearer(unittest.TestCase):
             self.assertIn("export IDENTITY_APP_ID_" + key + "=synthetic-client-" + key + "\n", handoff)
             self.assertIn("export IDENTITY_APP_SECRET_" + key + "=" + SECRET + "\n", handoff)
         self.assertNotIn("_ADMIN=", handoff)
+        self.assertNotIn("IDENTITY_APP_ID_ASSISTANT", handoff)
+        self.assertNotIn("IDENTITY_APP_SECRET_ASSISTANT", handoff)
         self.assertFalse(any(method == "POST" and path == "/api/admin/apps"
                              or "rotate" in path for method, path in self.requests))
 
@@ -302,7 +303,7 @@ class RegisterAppsBearer(unittest.TestCase):
         writes = [(method, path, fields) for method, path, fields in self.request_fields
                   if path.endswith("/sms-policy")]
         self.assertEqual(runs * [("PUT", "/api/admin/apps/synthetic-client-" + key + "/sms-policy",
-                                 ["mode", "profileKey"]) for key in KEYS[:3]], writes)
+                                 ["mode", "profileKey"]) for key in KEYS[:2]], writes)
 
     def test_existing_apps_converge_then_repeat_without_registration_changes(self):
         admin = copy.deepcopy(self.policies[RETIRED_ADMIN])
@@ -356,38 +357,28 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertIn("export IDENTITY_APP_SECRET_TEACHER_CONSOLE=''\n", handoff)
         self.assertNotIn("synthetic-teacher-console", handoff)
 
-    def test_skipped_assistant_console_never_hands_off_unverified_credentials(self):
-        result = self.run_script(overrides={"IDENTITY_APP_ID_ASSISTANT_CONSOLE": "synthetic-assistant-console",
-                                            "IDENTITY_APP_SECRET_ASSISTANT_CONSOLE": SECRET})
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("skipped Assistant Portal Console", result.stdout)
-        handoff = (self.directory / "handoff.sh").read_text()
-        self.assertIn("export IDENTITY_APP_ID_ASSISTANT_CONSOLE=''\n", handoff)
-        self.assertIn("export IDENTITY_APP_SECRET_ASSISTANT_CONSOLE=''\n", handoff)
-        self.assertNotIn("synthetic-assistant-console", handoff)
-
     def test_each_portal_independently_accepts_all_three_modes(self):
-        for key in KEYS[:3]:
+        for key in KEYS[:2]:
             for mode in ("Disabled", "ManualApproval", "AutoProvision"):
                 with self.subTest(key=key, mode=mode):
                     overrides = {key + "_SMS_LOGIN_MODE": mode,
                                  key + "_SMS_PROFILE_KEY": None if mode == "Disabled" else " \tMiXeD-profile\u3000"}
                     self.assertEqual(0, self.run_script(overrides=overrides).returncode)
-                    for portal in KEYS[:3]:
+                    for portal in KEYS[:2]:
                         expected = {"mode": mode if portal == key else "ManualApproval",
                                     "profileKey": (None if mode == "Disabled" else "MiXeD-profile")
                                     if portal == key else "synthetic-profile"}
                         self.assertEqual(expected, self.policies["synthetic-client-" + portal]["sms-policy"])
                     self.assert_credentials_unchanged()
-        self.assert_only_portal_sms_writes(runs=9)
+        self.assert_only_portal_sms_writes(runs=6)
 
     def test_enabled_disabled_enabled_and_repeat_converge_stored_state(self):
         for mode in ("AutoProvision", "Disabled", "ManualApproval", "ManualApproval"):
-            overrides = {key + "_SMS_LOGIN_MODE": mode for key in KEYS[:3]}
+            overrides = {key + "_SMS_LOGIN_MODE": mode for key in KEYS[:2]}
             overrides.update({key + "_SMS_PROFILE_KEY": " \t\u3000" if mode == "Disabled"
-                              else " synthetic-profile " for key in KEYS[:3]})
+                              else " synthetic-profile " for key in KEYS[:2]})
             self.assertEqual(0, self.run_script(overrides=overrides).returncode)
-            for key in KEYS[:3]:
+            for key in KEYS[:2]:
                 self.assertEqual({"mode": mode, "profileKey": None if mode == "Disabled"
                                   else "synthetic-profile"}, self.policies["synthetic-client-" + key]["sms-policy"])
             self.assert_credentials_unchanged()
@@ -401,7 +392,7 @@ class RegisterAppsBearer(unittest.TestCase):
                              self.policies["synthetic-client-USER"]["sms-policy"])
 
     def test_invalid_inputs_fail_before_any_http_or_session(self):
-        for key in KEYS[:3]:
+        for key in KEYS[:2]:
             for mode in (None, "", "disabled", " ManualApproval", "Other"):
                 with self.subTest(key=key, mode=mode):
                     self.assertNotEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": mode}).returncode)
@@ -448,8 +439,8 @@ class RegisterAppsBearer(unittest.TestCase):
 
     def test_other_apps_keep_existing_mutation_sequence(self):
         self.assertEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": "Disabled"
-                                                       for key in KEYS[:3]}).returncode)
-        for key in KEYS[3:]:
+                                                       for key in KEYS[:2]}).returncode)
+        for key in KEYS[2:]:
             operations = [(method, path.split("/", 5)[5]) for method, path in self.requests
                           if method != "GET" and path.startswith("/api/admin/apps/synthetic-client-" + key + "/")]
             expected = [("PUT", "callback"), ("PUT", "audience-mode")]

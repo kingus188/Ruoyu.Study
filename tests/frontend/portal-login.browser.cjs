@@ -46,7 +46,7 @@ async function fillSms(page) {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${fixture.server.address().port}`
   browser = await chromium.launch({ headless: true })
-  for (const site of ['user', 'teacher', 'assistant']) for (const [width, height] of [[360, 800], [390, 844], [1440, 900]]) {
+  for (const site of ['user', 'teacher']) for (const [width, height] of [[360, 800], [390, 844], [1440, 900]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 768 })
     const page = await context.newPage()
     page.on('pageerror', () => errors.push('pageerror'))

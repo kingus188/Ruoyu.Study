@@ -13,7 +13,7 @@ function job(studentId, failed = false) {
   return { id: failed ? 'failed-job' : 'sample-job', studentId, grade: 8, status: failed ? 'Failed' : state.admission ? 'Queued' : 'Succeeded', version: 2, attempt: 1, errorCode: failed ? 'fixture_model_unavailable' : null, createdAt: '2026-11-17T08:00:00Z', updatedAt: '2026-11-17T08:05:00Z', sources: [{ id: 'source-2', width: 900, height: 1200 }, { id: 'source-1', width: 900, height: 1200 }], questions: failed || state.admission ? [] : [question('q1', '<b>12</b>'), question('q2', '12', 'correct'), question('q3', null, 'unknown')], versions: [{ version: 2, reason: 'Current extraction' }, { version: 1, reason: 'Original extraction' }] }
 }
 function loginData(role) {
-  return { success: true, accessToken: token, refreshToken: 'synthetic-browser-fixture', userInfo: { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password', subjects: [3], subjectsName: '英语', roles: [role === 'user' ? 'student' : role] }, students, hasStudent: true, isTeacher: role === 'teacher', isAssistant: role === 'assistant' }
+  return { success: true, accessToken: token, refreshToken: 'synthetic-browser-fixture', userInfo: { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password', subjects: [3], subjectsName: '英语', roles: [role === 'user' ? 'student' : role] }, students, hasStudent: true, isTeacher: role === 'teacher' }
 }
 function image(part) {
   const text = part ? 'Part 2: continue reading the question.' : 'Part 1: A photo can contain the beginning of one question.'
@@ -22,8 +22,8 @@ function image(part) {
 function createFixture() {
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, 'http://fixture'), role = url.pathname.startsWith('/teacher/') ? 'teacher' : url.pathname.startsWith('/assistant/') ? 'assistant' : 'user'
-      const route = url.pathname.replace(/^\/(teacher|assistant)/, ''), json = (data, status = 200) => { if (res.destroyed) return; res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)) }
+      const url = new URL(req.url, 'http://fixture'), role = url.pathname.startsWith('/teacher/') ? 'teacher' : 'user'
+      const route = url.pathname.replace(/^\/teacher/, ''), json = (data, status = 200) => { if (res.destroyed) return; res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)) }
       if (url.pathname === '/__evidence') { json({ requests, state }); return }
       if (url.pathname === '/__control' && req.method === 'POST') {
         let raw = ''; for await (const chunk of req) raw += chunk
@@ -41,7 +41,7 @@ function createFixture() {
         const ok = data => json({ success: true, data }), studentId = url.searchParams.get('studentId') || studentA
         if (route === '/api/auth/login-options') { json({ passwordEnabled: true, smsLoginEnabled: false }); return }
         if (route.endsWith('-login') || route === '/api/auth/me' || route === '/api/auth/refresh') { json(loginData(role)); return }
-        if (route === '/api/auth/check-teacher' || route === '/api/auth/check-assistant') { json({ success: true, isTeacher: role === 'teacher', isAssistant: role === 'assistant' }); return }
+        if (route === '/api/auth/check-teacher') { json({ success: true, isTeacher: role === 'teacher' }); return }
         if (route === '/api/enum-options') { json({ subjects: [{ value: 3, displayName: '英语' }], grades: [] }); return }
         if (route === '/api/student/open-subjects') { json({ success: true, subjects: [3], data: [{ subject: 3, subjectName: '英语' }] }); return }
         if (route === '/api/emenda/options') { ok({ enabled: state.enabled, canUpload: state.enabled && role === 'user', canReview: state.enabled && role !== 'user' }); return }
@@ -83,7 +83,7 @@ function createFixture() {
 }
 if (require.main === module) {
   const { server } = createFixture()
-  server.listen(Number(process.env.PORT || 0), '127.0.0.1', () => console.log(`Emenda browser fixture: http://127.0.0.1:${server.address().port}/ (also /teacher/ and /assistant/)`))
+  server.listen(Number(process.env.PORT || 0), '127.0.0.1', () => console.log(`Emenda browser fixture: http://127.0.0.1:${server.address().port}/ (also /teacher/)`))
   process.on('SIGINT', () => server.close(() => process.exit(0)))
   process.on('SIGTERM', () => server.close(() => process.exit(0)))
 }

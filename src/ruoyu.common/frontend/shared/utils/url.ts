@@ -1,6 +1,6 @@
 /**
  * Shared URL utilities for portals whose `import.meta.env.BASE_URL` is relative
- * (teacher_portal / assistant_portal use `BASE_URL = './'`).
+ * (teacher_portal use `BASE_URL = './'`).
  *
  * user_portal uses `BASE_URL = '/'` and therefore talks to `/api/...` directly;
  * it does not need these helpers.

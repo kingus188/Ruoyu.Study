@@ -1,6 +1,6 @@
 # Ai.Shared — AI 调用共享库
 
-> **消费方变更（ADR-0012 / ADR-0031）**：doclibrary 已迁出为外部仓库 Doctheca（携带 vendored 副本 `Doctheca.Ai`），mistake 已迁出为外部仓库 Emenda。本库在仓库内的消费方现仅剩 LoginQuotes.Shared（登录页激励语候选生成：student、teacher_portal、assistant_portal）。下文所有 `doclibrary`/`mistake` 引用描述的是原历史设计；`OpenAiSseReader`/流式能力在仓库内已无消费方，是否收缩为独立清理决策。
+> **消费方变更（ADR-0012 / ADR-0031）**：doclibrary 已迁出为外部仓库 Doctheca（携带 vendored 副本 `Doctheca.Ai`），mistake 已迁出为外部仓库 Emenda。本库在仓库内的消费方现仅剩 LoginQuotes.Shared（登录页激励语候选生成：student、teacher_portal）。下文所有 `doclibrary`/`mistake` 引用描述的是原历史设计；`OpenAiSseReader`/流式能力在仓库内已无消费方，是否收缩为独立清理决策。
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/`
 

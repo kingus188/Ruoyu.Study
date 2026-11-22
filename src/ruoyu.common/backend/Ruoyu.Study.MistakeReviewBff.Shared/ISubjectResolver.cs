@@ -4,7 +4,7 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared;
 
 /// <summary>
 /// Resolves the list of subject IDs the current user is allowed to review/view.
-/// Implemented by each Portal (teacher_portal, assistant_portal) according to its own data model.
+/// Resolves the subjects assigned to the current teacher.
 /// </summary>
 public interface ISubjectResolver
 {

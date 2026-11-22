@@ -20,7 +20,7 @@ Item/history refreshes also use a per-question sequence, invalidated when saving
 
 Verification entry points (run after integration): `node --test tests/frontend/emenda-workspace.test.cjs` from the repository root, and each Portal's existing `npm run build`. Tests execute the real composable and compiled SFC behavior, including stale requests, source-key retries, source/crop identity, multi-part order/numbering, disabled discovery, review and correction history. Prerequisite: install the existing student frontend dependencies (`npm ci`), with Node supporting `File`, `FormData` and `Response`.
 
-For controlled browser verification, build the three Portal frontends, then run `PORT=5188 node tests/frontend/emenda-fixture.cjs`. Open `http://127.0.0.1:5188/`, `/teacher/` and `/assistant/`, log in with any nonempty fixture-only credentials, and select the student's Mistakes or staff Review page. Check desktop and 375px width, plain-text `<b>12</b>` numbering, ordered two-part crops, history, source retries and correction self-report. The loopback-only fixture uses synthetic responses; it does not establish real model accuracy or production authorization. `POST /__control` accepts `enabled`, `delay`, `failImage`, `admission` and `reviewStatus`; `/__evidence` exposes fixture request metadata without credentials. Example: `curl -X POST http://127.0.0.1:5188/__control -H 'Content-Type: application/json' -d '{"reviewStatus":2,"admission":false}'` enables a confirmed correction; set `enabled:false` then reload to verify hidden UI.
+For controlled browser verification, build the two Portal frontends, then run `PORT=5188 node tests/frontend/emenda-fixture.cjs`. Open `http://127.0.0.1:5188/`, `/teacher/`, log in with any nonempty fixture-only credentials, and select the student's Mistakes or staff Review page. Check desktop and 375px width, plain-text `<b>12</b>` numbering, ordered two-part crops, history, source retries and correction self-report. The loopback-only fixture uses synthetic responses; it does not establish real model accuracy or production authorization. `POST /__control` accepts `enabled`, `delay`, `failImage`, `admission` and `reviewStatus`; `/__evidence` exposes fixture request metadata without credentials. Example: `curl -X POST http://127.0.0.1:5188/__control -H 'Content-Type: application/json' -d '{"reviewStatus":2,"admission":false}'` enables a confirmed correction; set `enabled:false` then reload to verify hidden UI.
 
 
 Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is the selected student’s 日常 → 听课文 page. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
@@ -126,7 +126,7 @@ src/user_portal/frontend/src/
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
 | data 组件 | `UploadRecordDetail.vue` | `@shared/components/data/UploadRecordDetail.vue`（upload 类型记录详情） |
 | composable | `useStudentContext.ts` | `@shared/composables/useStudentContext`（由 useAuth provide） |
-| composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（三端字节级一致已合并） |
+| composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（两端字节级一致已合并） |
 | utils | `url.ts` | `@shared/utils/url`（`apiUrl` / `resolveImageUrl`；user_portal 因 `BASE_URL='/'` 不使用） |
 | utils | `record.ts` | `@shared/utils/record`（`getSubjectClass` / `formatTime` / `formatDateTime`；user_portal 本地 `utils/record.ts` re-export 并保留 5 个独有函数） |
 
@@ -193,7 +193,7 @@ PortalShell（共享布局）
 
 每次打开重新发现，加载/失败/停用时密码仍可用且不显示短信控件或说明；无能力缓存。当前短信操作遇到严格识别的停用403时返回密码并显示固定说明。发送成功才计时，输入/方式变化和关闭/成功/卸载清空并取消；迟到 fetch/JSON/finally 不能影响新弹窗或账户。完整请求归属、失败与非保证边界只在共享 [LoginDialog 合同](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)维护。先部署兼容 SignaCore 和三个后端，再部署前端；没有真实短信或部署验收的推定。
 
-本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；三端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
+本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；两端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
 **登录前后的页面**：
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
@@ -294,7 +294,7 @@ Returned upload details offer deletion or a new complete-set extraction.
 
 ### 5. 教师门户跳转
 
-顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师/助教身份检查未知、失败或冲突时不显示对应目标。所有目标统一以当前账号进行认证 JSON 交换，成功后安装目标会话并导航。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
+顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师身份检查未知、失败或冲突时不显示对应目标。所有目标统一以当前账号进行认证 JSON 交换，成功后安装目标会话并导航。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
 
 | 功能 | 说明 |
 |------|------|
@@ -412,7 +412,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
+- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在两端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
@@ -515,7 +515,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 自助修改密码
 
-“我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。三端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
+“我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。两端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
 
 当前、新、确认密码只在交互内存中；原样提交当前/新密码，确认不出站，不复制密码策略作阻断。空项/不一致本地提示；请求期间禁止重复提交和关闭（包括移动拖拽）。已知业务失败清空三项后可重新填写；401 沿用本站处理；未知结果提示可能已生效。退出、token/账户/资格变化及卸载取消请求并清空，迟到结果不能影响新会话。完整交互和安全结果识别见共享组件说明，后端权限与结果合同见 [PortalAuthBff](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#self-service-password-change)。
 

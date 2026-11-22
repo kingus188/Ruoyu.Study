@@ -11,7 +11,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 /// Default <see cref="IIdentitySmsService"/> implementation. Uses
 /// <see cref="IHttpClientFactory"/> (named client "IdentitySmsActions") to avoid socket
 /// exhaustion and <c>HttpRequestMessage</c> with an absolute URL built from
-/// <see cref="IdentitySmsSettings.Authority"/> (the teacher/assistant pattern,
+/// <see cref="IdentitySmsSettings.Authority"/> (the teacher pattern,
 /// adopted for user_portal in P1).
 /// </summary>
 public sealed class IdentitySmsService : IIdentitySmsService

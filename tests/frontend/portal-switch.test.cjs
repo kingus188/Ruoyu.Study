@@ -8,8 +8,8 @@ const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared
 const ctx = vm.createContext({ exports: {}, Set, Map, Error, AbortController, setTimeout, clearTimeout })
 vm.runInContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, ctx)
 const { switchPortal, portalStorageKeys: keys } = ctx.exports
-const roles = ['student', 'teacher', 'assistant']
-const result = (role, account = 'same-account') => ({ success: true, accessToken: role + '-new-access', refreshToken: role + '-new-refresh', userInfo: { userId: account, subjects: [2] }, isTeacher: role === 'teacher', isAssistant: role === 'assistant', students: [{ id: 'student-id' }], hasStudent: true })
+const roles = ['student', 'teacher']
+const result = (role, account = 'same-account') => ({ success: true, accessToken: role + '-new-access', refreshToken: role + '-new-refresh', userInfo: { userId: account, subjects: [2] }, isTeacher: role === 'teacher', students: [{ id: 'student-id' }], hasStudent: true })
 function fixture(source = 'student', target = 'teacher', responder = () => new Response(JSON.stringify(result(target)))) {
   const values = new Map(), calls = [], navigation = []
   for (const role of roles) { values.set(keys[role].access, role + '-access'); values.set(keys[role].refresh, role + '-refresh') }
@@ -19,7 +19,7 @@ function fixture(source = 'student', target = 'teacher', responder = () => new R
   return { values, storage, calls, navigation, run }
 }
 
-test('all six directions use the source pair, authenticated JSON and the fixed destination', async () => {
+test('both directions use the source pair, authenticated JSON and the fixed destination', async () => {
   for (const source of roles) for (const target of roles.filter(r => r !== source)) {
     const f = fixture(source, target), before = new Map(f.values)
     assert.equal(await f.run(), true)
@@ -39,12 +39,12 @@ test('all six directions use the source pair, authenticated JSON and the fixed d
 test('a repeated chain continues from each newly installed Portal credential', async () => {
   let target
   const f = fixture('student', 'teacher', () => new Response(JSON.stringify(result(target))))
-  for (const [from, to] of [['student','teacher'],['teacher','assistant'],['assistant','student'],['student','assistant'],['assistant','teacher'],['teacher','student']]) {
+  for (const [from, to] of [['student','teacher'],['teacher','student'],['student','teacher'],['teacher','student']]) {
     target = to; const expected = f.storage.getItem(keys[from].refresh)
     await f.run(from, to)
     assert.equal(JSON.parse(f.calls.at(-1).init.body).refreshToken, expected)
   }
-  assert.equal(f.navigation.length, 6)
+  assert.equal(f.navigation.length, 4)
 })
 
 test('denial, network error, malformed response, wrong account and missing target permission preserve both sessions', async () => {

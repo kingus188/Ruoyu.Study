@@ -10,14 +10,14 @@ public class EnumOptionsSettings
 {
     /// <summary>
     /// When true, the response includes a <c>classifications</c> group (user_portal only).
-    /// Default false matches teacher_portal / assistant_portal behavior.
+    /// Default false matches teacher_portal behavior.
     /// </summary>
     public bool IncludeClassifications { get; set; } = false;
 
     /// <summary>
     /// When true, grade display names use <c>GradeConstants.FullDisplayNames</c> (e.g. "小学一年级");
     /// when false, they use <c>GradeConstants.DisplayNames</c> (e.g. "一年级").
-    /// Default false matches teacher_portal / assistant_portal behavior; user_portal sets this to true
+    /// Default false matches teacher_portal behavior; user_portal sets this to true
     /// to preserve its original response data.
     /// </summary>
     public bool UseFullGradeDisplayNames { get; set; } = false;
@@ -87,7 +87,7 @@ public class IdentitySmsCodeResponse
 /// Use the grant-specific factories for new callers. The four-argument constructor
 /// remains compatible with existing SMS and SSO callers; ambiguous inputs are rejected
 /// by the exchange before HTTP is sent.
-/// <c>ClientType</c> identifies the calling portal ("user"/"teacher"/"assistant").
+/// <c>ClientType</c> identifies the calling portal ("user"/"teacher").
 /// </summary>
 public sealed record IdentityTokenRequest(
     string Phone,

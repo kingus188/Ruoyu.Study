@@ -1,9 +1,9 @@
 # Ruoyu · Rizhi / 若愚 · 日知
 
-A standalone, mobile-first interactive prototype for the student, teacher and assistant portals.
+A standalone, mobile-first interactive prototype for the student, teacher portals.
 
 - [Open the prototype](index.html)
-- [Student](parent.html) · [Teacher](teacher.html) · [Assistant](assistant.html)
+- [Student](parent.html) · [Teacher](teacher.html)
 - [Design, scope and implementation evidence](design-and-scope.md)
 - [Running and verification](verification.md)
 

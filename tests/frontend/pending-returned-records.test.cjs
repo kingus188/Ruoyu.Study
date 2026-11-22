@@ -1,6 +1,6 @@
 // Returned upload records are not sent to batch-status, so the stale-record cleanup must keep them, and
 // completed (AI done, awaiting the teacher) records stay too: only records that no longer exist are removed.
-// Executes the actual student and assistant RecordList.vue with real useAuth and Vue refs; only network,
+// Executes the actual student RecordList.vue with real useAuth and Vue refs; only network,
 // storage, lifecycle registration and child components are replaced.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -16,7 +16,7 @@ const { parse, compileScript } = req('@vue/compiler-sfc')
 const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status })
 const plain = value => JSON.parse(JSON.stringify(value))
-const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] }, isTeacher: true, isAssistant: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
+const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] }, isTeacher: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
 const listed = [
   { id: 'record-processing', status: 'processing', imageCount: 1 },
   { id: 'record-returned', status: 'returned', returnReason: '第 2 张照片模糊', imageCount: 2 },
@@ -29,7 +29,6 @@ const listed = [
 const current = { 'record-analysed': 'completed' }
 const portals = {
   user: { category: 'pending', load: 'loadPendingRecords' },
-  assistant: { category: 'uploads', load: 'loadUploadRecords' },
 }
 
 function harness(portal) {

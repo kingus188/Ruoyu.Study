@@ -5,7 +5,7 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 ## Contexts
 
 - [Identity and Access](https://github.com/philfanzhou/SignaCore/blob/main/CONTEXT.md) — maintained in a separate repository; defines authentication accounts, credentials, tokens and app registrations.
-- [Teaching Staff](./docs/contexts/teaching-staff/CONTEXT.md) — defines teachers, assistants, staff identity and subject assignments; the code is spread across `src/teacher_portal/` and `src/assistant_portal/`.
+- [Teaching Staff](./docs/contexts/teaching-staff/CONTEXT.md) — defines teachers, staff identity and subject assignments in `src/teacher_portal/`.
 - [Learner](./src/services/ruoyu.student/CONTEXT.md) — defines student profiles, account mappings, open subjects and learning image capture.
 - [Vocabulary Learning](./docs/contexts/vocabulary-learning/CONTEXT.md) — defines vocabulary learning plans, memory cards, review scheduling and vocabulary statistics; Student forwards requests to Lexarbor following the [Lexarbor handoff](./docs/adr/0033-lexarbor-learner-handoff.md).
 - [Mistake Learning](https://github.com/philfanzhou/Emenda/blob/main/CONTEXT.md) — maintained in the separate repository Emenda (formerly `src/services/ruoyu.mistake`, ADR-0031); defines learner mistakes, review, practice and root causes.
@@ -15,7 +15,7 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 
 ## Relationships
 
-- **Teaching Staff → Identity and Access**: Teaching Staff provides the facts of Teacher or Assistant business identity; Identity and Access combines authentication results with business identity claims.
+- **Teaching Staff → Identity and Access**: Teaching Staff provides the facts of Teacher business identity; Identity and Access combines authentication results with business identity claims.
 - **Learner → Identity and Access**: Learner links authentication accounts to Students through Account Mapping.
 - **Learner → Mistake Learning**: Learner provides Students, Source Uploads and classified learning images; Mistake Learning independently owns the review and practice lifecycle. Mistake Learning has moved out to the separate repository Emenda (ADR-0031), so this relationship now crosses repository boundaries: Emenda polls Student's upload endpoints under the unchanged ADR-0014 service identity, and review rejection no longer writes a Student Returned record.
 - **Learner → Homework**: Learner provides Students and learning image capture results; Homework independently owns the assignment, submission and grading lifecycle.
@@ -42,8 +42,8 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 ## Adapters and Infrastructure
 
 - User Portal is the student-facing BFF and owns no business data. Its optional [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) handles questions and [student-side tutoring](./src/user_portal/docs/modules/AiTutor/Conversation.md), verifying Account Mapping before supplying student ownership and necessary background. External AI Tutor owns its conversations, execution records and source-backed tutoring memories; it does not own student profiles or business learning records ([ADR-0029](./docs/adr/0029-student-scoped-ai-tutor-state.md)) and adds no domain context to this repository.
-- Apart from Teaching Staff, the capabilities of Teacher Portal and Assistant Portal are BFF adapters.
-- Each Portal's administration console is an administrative adapter for that Portal's business, restricted to explicitly configured client networks and signed in with the SignaCore administrator role; it owns no domain data of its own ([ADR-0030](./docs/adr/0030-portal-hosted-administration.md)). User Portal, Teacher Portal and Assistant Portal each host one.
+- Apart from Teaching Staff, the capabilities of Teacher Portal are BFF adapters.
+- Each Portal's administration console is an administrative adapter for that Portal's business, restricted to explicitly configured client networks and signed in with the SignaCore administrator role; it owns no domain data of its own ([ADR-0030](./docs/adr/0030-portal-hosted-administration.md)). User Portal and Teacher Portal each host one.
 - Storage Audit, formerly owned by the separate repository Ruoyu.Admin, is retired together with Ruoyu.Admin ([ADR-0030](./docs/adr/0030-portal-hosted-administration.md)); no context in this repository observes unreferenced objects in object storage. Its StorageReferences v1 contract with Learner, Mistake Learning and Homework was removed in ADR-0030 step 4, together with their snapshot tables.
 - The optional standalone [Emenda extraction adapter](./src/ruoyu.common/docs/bff-shared/EmendaExtraction.md) authorizes current Learner Account Mapping and staff subjects before forwarding worksheet intake, versioned question/crop reads, review or text correction. Emenda owns extraction and generated mistake state; the independently configured workflow does not reconfigure the existing `MistakeService` client or migrate its records.
 - `ruoyu.common`, object storage, search, caching, service discovery and AI Providers are not domain contexts.
@@ -68,4 +68,5 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 - [ADR-0028: Lexarbor selects learning question types and hides letters](./docs/adr/0028-lexarbor-selects-learning-question-types.md)
 - [ADR-0030: Portals host their own administration; retire Ruoyu.Admin and Storage Audit](./docs/adr/0030-portal-hosted-administration.md)
 - [ADR-0031: Retire the in-repo Mistake service and move to the external Emenda product](./docs/adr/0031-retire-mistake-to-emenda.md)
+- [ADR-0034: Retire the Assistant Portal](./docs/adr/0034-retire-assistant-portal.md)
 - [ADR-0032: Expand learned words through the Vocabulary Notebook](./docs/adr/0032-vocabulary-notebook-word-family.md)

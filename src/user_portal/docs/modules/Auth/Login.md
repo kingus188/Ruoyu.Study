@@ -20,7 +20,7 @@
 1. 对应输入构造共享 `IdentityTokenRequest.ForPassword` 或 `ForSms`，ClientType 为 `user`，由同一个 `IIdentityTokenExchange.ExchangeAsync` 调用 SignaCore。
 2. SignaCore 业务拒绝时返回 200、`success=false` 和原因，丢弃其可能附带的令牌、用户信息，不查询学生。
 3. HTTP、空响应、无效 JSON，或成功结果缺 `userInfo`、非空白 `userId`/`accessToken` 时返回 502，不查询学生、不返回成功令牌。失败日志仅记录固定英文消息，不记录凭据或原始响应。
-4. 完整成功后，只以 SignaCore `userInfo.userId` 调用共享 `IStudentInfoFetcher.FetchAsync`。用户名和手机号不是学生关联的查询依据；不额外要求教师或助教角色。
+4. 完整成功后，只以 SignaCore `userInfo.userId` 调用共享 `IStudentInfoFetcher.FetchAsync`。用户名和手机号不是学生关联的查询依据；不额外要求教师角色。
 5. 共享查询按现有账户映射返回学生 `id`、`name`、`grade`、`gradeName`、`isDefault`，0/1/多学生均保留顺序和默认学生标记，`hasStudent` 等于列表是否非空。Student 服务异常仍登录成功，返回 `students=[]`、`hasStudent=false`；请求取消向外传播，不降级为成功、不重试认证。
 
 `/me` 沿用 JWT 身份声明和同一学生查询。教师检测与教师门户配置/SSO 入口保持原行为，登录成功后的前端初始化由既有流程负责。

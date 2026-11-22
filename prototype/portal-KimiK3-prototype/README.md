@@ -3,7 +3,6 @@
 - [Six-layout entry gallery](index.html)
 - Student: [mobile](user-portal-redesign.html) · [desktop](user-portal-pc-redesign.html)
 - Teacher: [mobile](teacher-portal-redesign.html) · [desktop](teacher-portal-pc-redesign.html)
-- Assistant: [mobile](assistant-portal-redesign.html) · [desktop](assistant-portal-pc-redesign.html)
 - [Feature audit and implementation evidence](scope.md)
 
 ## Preview
@@ -32,7 +31,6 @@ Data and mutations exist only in page memory. Refresh resets the demo; portals d
 | Teacher | `#/work` | Select a student; create a task, edit/delete a normal task and inspect process events. Open a submission to grade or update the grade. |
 | Teacher | `#/work?open=grade` | Select image 2, enter the annotation editor, add/move/resize/delete marks, save the current image, switch images and close. Unsaved changes require a discard decision. |
 | Teacher | `#/vocab?open=plan` | Inspect learning/check-in statistics; adjust, end or revoke a plan assignment. |
-| Assistant | `#/upload`, `#/home` | Switch student before upload; a switch clears the draft. Inspect that student's records, including failures and returned items. |
 
 ## Verification
 
@@ -45,7 +43,7 @@ node --test tests/frontend/prototype-phrase-fill.test.cjs
 python3 tests/documentation/check_docs.py
 ```
 
-If Playwright is installed outside normal Node module resolution, set `NODE_PATH` to that existing `node_modules` directory. The check starts and stops its own loopback HTTP server and Chromium browser. It covers all six pages, supported routes, layout overflow, unsupported-control absence, student isolation, upload recovery, homework limits, check-in replacement, vocabulary directions, review, task management and annotation persistence. It also checks direct-file loading. The separate AI tutoring regression covers all three existing prototypes, including recognition/thinking states, incremental replies, worked guidance, file previews and cancellation.
+If Playwright is installed outside normal Node module resolution, set `NODE_PATH` to that existing `node_modules` directory. The check starts and stops its own loopback HTTP server and Chromium browser. It covers the student and teacher pages on mobile and desktop, supported routes, layout overflow, unsupported-control absence, student isolation, upload recovery, homework limits, check-in replacement, vocabulary directions, review, task management and annotation persistence. It also checks direct-file loading. The separate AI tutoring regression covers all three existing prototypes, including recognition/thinking states, incremental replies, worked guidance, file previews and cancellation.
 
 The phrase-fill regression checks normal phone/desktop layouts and direct-file loading, original word/blank ordering, punctuation, long words, full answer feedback, typing across words, empty Backspace, paste, IME composition, exit and normal choice questions. Controlled visual-viewport heights of 380, 320 and 260px leave the 844px layout viewport unchanged and exercise offsets, first/middle/last focused blanks, reachable prompts/actions and recovery after dismissal. `PROTOTYPE_SCREENSHOT_DIR` optionally saves normal and compact screenshots.
 

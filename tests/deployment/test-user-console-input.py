@@ -81,7 +81,7 @@ class UserConsoleInput(unittest.TestCase):
         section = source[start:end]
         with tempfile.TemporaryDirectory(prefix="ruoyu-user-console-deploy-") as temp:
             directory = pathlib.Path(temp)
-            for portal in ["teacher_portal", "user_portal", "assistant_portal"]:
+            for portal in ["teacher_portal", "user_portal"]:
                 script = directory / "src" / portal / "start-api.sh"
                 script.parent.mkdir(parents=True)
                 key = portal.split("_")[0].upper() + "_CONSOLE"
@@ -93,18 +93,17 @@ class UserConsoleInput(unittest.TestCase):
             env = {"PATH": os.environ["PATH"], "REPO_ROOT": str(directory), "CALL_LOG": str(directory / "calls"), "NETWORK_LOG": str(directory / "networks"),
                    "IDENTITY_APP_ID_USER": "user", "IDENTITY_APP_SECRET_USER": "synthetic-secret",
                    "IDENTITY_APP_ID_TEACHER": "teacher", "IDENTITY_APP_SECRET_TEACHER": "synthetic-secret",
-                   "IDENTITY_APP_ID_ASSISTANT": "assistant", "IDENTITY_APP_SECRET_ASSISTANT": "synthetic-secret",
                    "IDENTITY_APP_ID_USER_CONSOLE": "console-client", "IDENTITY_APP_SECRET_USER_CONSOLE": SECRET,
                    **variables}
-            result = subprocess.run(["bash"], input='set -euo pipefail\nexport -n USER_CONSOLE_ALLOWED_NETWORKS TEACHER_CONSOLE_ALLOWED_NETWORKS ASSISTANT_CONSOLE_ALLOWED_NETWORKS\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section,
+            result = subprocess.run(["bash"], input='set -euo pipefail\nexport -n USER_CONSOLE_ALLOWED_NETWORKS TEACHER_CONSOLE_ALLOWED_NETWORKS\nsleep() { wait "$SCRIPT_PID"; }\nkill() { :; }\n' + section,
                                     cwd=directory, env=env, capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertNotIn(SECRET, result.stdout + result.stderr)
             lines = (directory / "calls").read_text().splitlines()
             # Each Portal start script receives only its own console's values.
-            self.assertEqual(3, len(lines))
+            self.assertEqual(2, len(lines))
             calls = {line.split("|")[0]: line.split("|")[1:] for line in lines}
-            for portal in ["teacher_portal", "assistant_portal"]:
+            for portal in ["teacher_portal"]:
                 self.assertEqual("unset", calls[portal][0], "USER_CONSOLE_* must not reach " + portal)
             self.network_calls = {line.split("|")[0]: line.split("|")[1:] for line in (directory / "networks").read_text().splitlines()}
             self.portal_calls = calls
@@ -115,7 +114,6 @@ class UserConsoleInput(unittest.TestCase):
                          "TEACHER_CONSOLE_ALLOWED_NETWORKS": "192.168.2.0/24"})
         self.assertEqual(["192.168.1.0/24,fd12::/48", "192.168.1.0/24,fd12::/48"], self.network_calls["user_portal"])
         self.assertEqual(["192.168.2.0/24", "unset"], self.network_calls["teacher_portal"])
-        self.assertEqual(["", "unset"], self.network_calls["assistant_portal"])
 
     def test_deployment_caller_passes_the_first_registered_uri(self):
         self.assertEqual("console-client|http://a/cb|http://a/return", self.run_caller({
@@ -138,14 +136,6 @@ class UserConsoleInput(unittest.TestCase):
                          "IDENTITY_APP_ID_TEACHER_CONSOLE": "teacher-console", "IDENTITY_APP_SECRET_TEACHER_CONSOLE": SECRET})
         self.assertEqual(["unset", "teacher-console", "https://h/teacher/api/console/auth/callback", ""],
                          self.portal_calls["teacher_portal"])
-        self.assertEqual(["unset", "", "", ""], self.portal_calls["assistant_portal"])
-
-    def test_assistant_console_values_reach_only_assistant_portal(self):
-        self.run_caller({"ASSISTANT_CONSOLE_REDIRECT_URIS": "https://h/assistant/api/console/auth/callback https://g/x",
-                         "IDENTITY_APP_ID_ASSISTANT_CONSOLE": "assistant-console", "IDENTITY_APP_SECRET_ASSISTANT_CONSOLE": SECRET})
-        self.assertEqual(["unset", "assistant-console", "https://h/assistant/api/console/auth/callback", ""],
-                         self.portal_calls["assistant_portal"])
-        self.assertEqual(["unset", "", "", ""], self.portal_calls["teacher_portal"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ namespace WebApi.Services;
 public static class UserPortalConsole
 {
     /// <summary>
-    /// Cookie names are User Portal's own: Teacher and Assistant Portal consoles can share this
+    /// Cookie names are User Portal's own: Teacher Portal consoles can share this
     /// browser origin. The page is served by User Web at <c>/console/</c>.
     /// </summary>
     public static readonly AdminConsolePortal Portal = new("UserPortal.ConsoleSession", "UserPortal.ConsoleCsrf", "/console/");

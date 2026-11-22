@@ -106,13 +106,6 @@ async function staff(role,pc) {
   await page.locator('#rjReason').fill('Please retake the complete question.');await page.locator('#rjGo').click();
   await page.waitForFunction(()=>!DB.queue.some(q=>q.id==='q2'));await page.close();
 
-  if(role==='assistant'){
-    page=await pageFor(role,pc,'upload');await page.locator('#camBig').click();await page.locator('[data-current-student="赵子轩"]').click();
-    check(await page.evaluate(()=>upTiles.length===0&&REC.list().every(r=>r.stu==='赵子轩')),'assistant draft and records follow student');
-    await page.locator('[data-act="record"][data-id="u4"]').click();await page.locator('#rdRe').click();
-    check(await page.evaluate(()=>DB.records.find(r=>r.id==='u4').state==='run'),'assistant returned upload recovery');
-    await page.close();return;
-  }
   page=await pageFor(role,pc,'work');
   check(await page.evaluate(()=>DB.asgDoing.filter(a=>a.type==='normal').every(a=>a.subs.length===1)),'normal tasks have one student per row');
   await page.locator('[data-task="a1"]').click();await page.locator('#taskEdit').click();await page.locator('#taskTitle').fill('Updated assignment');await page.locator('#taskReq').fill('Show every step.');await page.locator('#editSave').click();
@@ -139,9 +132,9 @@ async function staff(role,pc) {
   for(const file of fs.readdirSync(path.join(root,'assets')).filter(f=>f.endsWith('.js')))new vm.Script(fs.readFileSync(path.join(root,'assets',file),'utf8'),{filename:file});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));base=`http://127.0.0.1:${server.address().port}`;
   browser=await chromium.launch({headless:true});let routes=0;
-  for(const pc of ['','-pc'])for(const role of ['user','teacher','assistant']){
+  for(const pc of ['','-pc'])for(const role of ['user','teacher']){
     const page=await pageFor(role,pc,'me');
-    const tabs=role==='user'?['mistake','homework','vocab','plans','stats','tutor','me']:role==='teacher'?['review','mistake','work','vocab','me']:['upload','home','review','mistake','me'];
+    const tabs=role==='user'?['mistake','homework','vocab','plans','stats','tutor','me']:['review','mistake','work','vocab','me'];
     for(const width of pc?[1024,1440]:[360,390])for(const tab of tabs){
       await page.setViewportSize({width,height:pc?1000:844});await page.goto(`${base}/${role}-portal${pc}-redesign.html#/${tab}`);
       check((await page.locator('#view').innerText()).length>20,`${role}${pc}/${tab} renders`);
@@ -151,7 +144,7 @@ async function staff(role,pc) {
     await page.goto(pathToFileURL(path.join(root,`${role}-portal${pc}-redesign.html`)).href+'#/me');
     check((await page.locator('#view').innerText()).length>20,'direct-file loading');await page.close();
   }
-  for(const pc of ['','-pc']){await family(pc);await staff('teacher',pc);await staff('assistant',pc);}
+  for(const pc of ['','-pc']){await family(pc);await staff('teacher',pc);}
   check(errors.length===0,errors.join('\n'));
   console.log(`K3 verified: ${routes} route/viewport cases, ${checks} assertions, no browser errors.`);
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{if(browser)await browser.close();server.close();});

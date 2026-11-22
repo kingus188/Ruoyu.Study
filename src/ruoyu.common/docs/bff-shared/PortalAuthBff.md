@@ -2,9 +2,9 @@
 
 路径：`src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/`
 
-引用方：user_portal / teacher_portal / assistant_portal（三端均引用）
+引用方：user_portal / teacher_portal（两端均引用）
 
-职责：抽取三端 Portal 后端中重复的认证、学生、枚举、SSO 等公共逻辑，消除约 1700+ 行重复代码。
+职责：抽取两端 Portal 后端中重复的认证、学生、枚举、SSO 等公共逻辑，消除约 1700+ 行重复代码。
 
 ## 共享内容清单
 
@@ -13,18 +13,18 @@
 | 共享项 | 路径 | 引用方 | 差异处理 | 消除重复 |
 |--------|------|--------|---------|---------|
 | `SetDefaultStudentController` | `Controllers/SetDefaultStudentController.cs` | user + teacher | 字节级一致，仅命名空间不同；直接抽取，路由保持 `api/student/set-default` | ~57 行 |
-| `EnumOptionsController` | `Controllers/EnumOptionsController.cs` | 三端 | 通过 `EnumOptionsSettings` 配置控制差异：`IncludeClassifications: bool` 控制 user_portal 多返回一组；`UseFullGradeDisplayNames: bool` 控制 user_portal 使用 `FullDisplayNames`（"小学一年级"）而 teacher/assistant 使用 `DisplayNames`（"一年级"）；命名风格统一为 camelCase（teacher/assistant 现状） | ~125 行 |
-| `IStudentInfoFetcher` | `Services/IStudentInfoFetcher.cs` + `Services/StudentInfoFetcher.cs` | 三端 SmsLogin + Me 共 6 处 | 字节级一致子块；通过 `StudentLearningGrpcServiceClient` 注入；返回 `List<StudentInfo>` | ~150 行 |
+| `EnumOptionsController` | `Controllers/EnumOptionsController.cs` | 两端 | 通过 `EnumOptionsSettings` 配置控制差异：`IncludeClassifications: bool` 控制 user_portal 多返回一组；`UseFullGradeDisplayNames: bool` 控制 user_portal 使用 `FullDisplayNames`（"小学一年级"）而 teacher 使用 `DisplayNames`（"一年级"）；命名风格统一为 camelCase（teacher 现状） | ~125 行 |
+| `IStudentInfoFetcher` | `Services/IStudentInfoFetcher.cs` + `Services/StudentInfoFetcher.cs` | 两端 SmsLogin + Me 共 6 处 | 字节级一致子块；通过 `StudentLearningGrpcServiceClient` 注入；返回 `List<StudentInfo>` | ~150 行 |
 
 ### P1 — 高收益、需小幅设计（第二批）
 
 | 共享项 | 路径 | 引用方 | 差异处理 | 消除重复 |
 |--------|------|--------|---------|---------|
-| `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher + assistant | 抽象基类，子类提供 `Role`/`RoleFieldName` 两个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
-| `IRoleStore` | `Services/IRoleStore.cs` | teacher + assistant | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)`；供 SSO 基类和 `StaffPortalAuthorizationFilter` 使用 | — |
-| `StaffPortalAuthorizationFilter` | `Authorization/StaffPortalAuthorizationFilter.cs` + `StaffPortalAuthorizationFilterFactory.cs` + `StaffPortalAuthorizationMvcOptionsExtensions.cs` | teacher + assistant | 共享错题控制器的教职身份校验，见下方[教职 Portal 共享控制器授权](#教职-portal-共享控制器授权) | — |
-| `IIdentitySmsService` | `Services/IIdentitySmsService.cs` + `Services/IdentitySmsService.cs` | 三端 | 统一采用 `HttpRequestMessage` + 绝对 URL 模式（teacher/assistant 现状）；user_portal 需改造；通过 `clientType: "user"/"teacher"/"assistant"` 参数区分 | ~135 行 |
-| `IIdentityTokenExchange` | `Services/IIdentityTokenExchange.cs` + `Services/IdentityTokenExchange.cs` | 三端认证 + Sso 共用 | password / sms / refresh_token 令牌交换，接受 `IdentityTokenRequest` 返回 `IdentityTokenResponse` | ~80 行 |
+| `PortalSsoControllerBase` | `Controllers/PortalSsoControllerBase.cs` | teacher | 抽象基类，子类提供 `Role`/`RoleFieldName` 两个抽象属性；含 SSO/Callback/CheckXxx 三个端点 | ~240 行 |
+| `IRoleStore` | `Services/IRoleStore.cs` | teacher | 接口含 `IsRoleByUserId(userId)` / `IsRoleByPhone(phone)` / `UpdateUserId(phone, userId)`；供 SSO 基类和 `StaffPortalAuthorizationFilter` 使用 | — |
+| `StaffPortalAuthorizationFilter` | `Authorization/StaffPortalAuthorizationFilter.cs` + `StaffPortalAuthorizationFilterFactory.cs` + `StaffPortalAuthorizationMvcOptionsExtensions.cs` | teacher | 共享错题控制器的教职身份校验，见下方[教职 Portal 共享控制器授权](#教职-portal-共享控制器授权) | — |
+| `IIdentitySmsService` | `Services/IIdentitySmsService.cs` + `Services/IdentitySmsService.cs` | 两端 | 统一采用 `HttpRequestMessage` + 绝对 URL 模式（teacher 现状）；user_portal 需改造；通过 `clientType: "user"/"teacher"` 参数区分 | ~135 行 |
+| `IIdentityTokenExchange` | `Services/IIdentityTokenExchange.cs` + `Services/IdentityTokenExchange.cs` | 两端认证 + Sso 共用 | password / sms / refresh_token 令牌交换，接受 `IdentityTokenRequest` 返回 `IdentityTokenResponse` | ~80 行 |
 
 ### SignaCore 令牌请求契约
 
@@ -66,7 +66,7 @@ The shared clients read the complete JSON response and inspect actual fields bef
 
 Each operation owns one10-second deadline covering send and response-content read. Timeout without incoming cancellation uses the ordinary safe failure category above. `AddIdentitySmsActions()` registers a dedicated `IdentitySmsActions` transport in each host; redirects, cookies, decompression, activity-header propagation and default HTTP loggers are disabled. Other uses of the original `IdentityService` client retain their configuration. Requests retain the configured application headers and existing grant/body fields; no caller Bearer, Cookie or selectors are copied and no capability call or retry is added. SMS failure logs contain fixed English categories only, without phone, OTP, credentials, body, tokens or exception objects. Token operational exceptions and logs are similarly sanitized.
 
-Existing successful User student mapping and Teacher/Assistant membership, role, trusted-phone compatibility/backfill, subjects and students remain unchanged. Authentication cancellation prevents initialization; after successful SMS authentication a later student-query cancellation can follow existing membership work and does not roll it back. SignaCore still owns policy enforcement and its existing failed-auth audit; no BFF database/schema/cache/session policy is added. An uncertain send/timeout/cancellation cannot undo an SMS already accepted by the provider; callers deliberately retry.
+Existing successful User student mapping and Teacher membership, role, trusted-phone compatibility/backfill, subjects and students remain unchanged. Authentication cancellation prevents initialization; after successful SMS authentication a later student-query cancellation can follow existing membership work and does not roll it back. SignaCore still owns policy enforcement and its existing failed-auth audit; no BFF database/schema/cache/session policy is added. An uncertain send/timeout/cancellation cannot undo an SMS already accepted by the provider; callers deliberately retry.
 
 Deploy SignaCore containing disabled-reason PR611 (merge `d707ebb471e37bb5226c7c872464bc793b40fd97`) before relying on this403. Older providers omitting the optional code retain generic failure. Rollback removes this mapping and changes no policy, schema or session. Controlled tests use synthetic Identity responses and isolated InMemory membership stores, without real SMS/account/policy/deployment changes.
 
@@ -74,7 +74,7 @@ Deploy SignaCore containing disabled-reason PR611 (merge `d707ebb471e37bb5226c7c
 
 ### Anonymous login options
 
-All three Portals expose anonymous `GET /api/auth/login-options`. Success is exactly HTTP200 `{ "passwordEnabled": true, "smsLoginEnabled": false }`, with both values taken from SignaCore rather than inferred or defaulted. These booleans describe permitted methods, not account/password existence, admission or SMS delivery. A fresh lookup reads the provider's committed application policy; the BFF has no startup or persistent capability cache.
+Both Portals expose anonymous `GET /api/auth/login-options`. Success is exactly HTTP200 `{ "passwordEnabled": true, "smsLoginEnabled": false }`, with both values taken from SignaCore rather than inferred or defaulted. These booleans describe permitted methods, not account/password existence, admission or SMS delivery. A fresh lookup reads the provider's committed application policy; the BFF has no startup or persistent capability cache.
 
 `AddIdentityLoginOptions()` registers a dedicated `IdentityLoginOptions` client using the host's existing `IdentitySmsSettings` (Authority/AppId/AppSecret). It makes one GET to `{Authority.TrimEnd('/')}/api/gateway/auth-capabilities` with only the configured gateway application headers. Browser query/body/header selectors, Authorization, Cookie and tracing baggage are not forwarded. Its production handler disables redirects, cookies, decompression and activity-header propagation, removes default HTTP loggers, and preserves normal HTTP/HTTPS transport validation. No retry or administrator-app-list read occurs.
 
@@ -94,11 +94,11 @@ This route makes no membership/student calls or state writes and does not gate e
 
 ### Self-service password change
 
-`PasswordChangeController` provides `POST /api/auth/change-password` in all three Portals. It uses each host's default validated Bearer principal, with no additional staff-role requirement. Only an exact, ordinal `auth_method=Password` claim can proceed; `Sms`, `RefreshToken` (including SSO), `WeChat`, `LDAP`, missing claims and other case/value variants cannot. An account's historical password credentials do not establish eligibility for its current session.
+`PasswordChangeController` provides `POST /api/auth/change-password` in both Portals. It uses each host's default validated Bearer principal, with no additional staff-role requirement. Only an exact, ordinal `auth_method=Password` claim can proceed; `Sms`, `RefreshToken` (including SSO), `WeChat`, `LDAP`, missing claims and other case/value variants cannot. An account's historical password credentials do not establish eligibility for its current session.
 
 Input is JSON `{ currentPassword, newPassword }`. Nullable properties let the action reject missing, null or whitespace passwords after checking the claim. Nonblank credentials remain unchanged. Extra fields such as userId, username, authMethod, role and URL never select the identity or upstream. Syntax/type binding errors and unsupported media types use framework 400/415 responses before the action and make no downstream call.
 
-`IIdentityPasswordChangeClient.ChangeAsync` uses the dedicated named `IdentityPasswordChange` client and the existing `IdentitySmsSettings.Authority`: `POST {Authority}/api/profile/password`, camelCase JSON containing only the two passwords, and the same validated access token as Bearer. It attaches no AppId/AppSecret, uses the existing 10-second Identity deadline (including response-content reads), disables redirects and cookies, and has no retry. All three hosts call `AddIdentityPasswordChange()` beside token-exchange registration. Their `UsePasswordChangeNoStore()` middleware runs after routing and before authentication/authorization; it identifies the routed controller, including normal case and trailing-slash matches, and adds `Cache-Control: no-store` even for early 401/403 and model-binding 400/415.
+`IIdentityPasswordChangeClient.ChangeAsync` uses the dedicated named `IdentityPasswordChange` client and the existing `IdentitySmsSettings.Authority`: `POST {Authority}/api/profile/password`, camelCase JSON containing only the two passwords, and the same validated access token as Bearer. It attaches no AppId/AppSecret, uses the existing 10-second Identity deadline (including response-content reads), disables redirects and cookies, and has no retry. All two hosts call `AddIdentityPasswordChange()` beside token-exchange registration. Their `UsePasswordChangeNoStore()` middleware runs after routing and before authentication/authorization; it identifies the routed controller, including normal case and trailing-slash matches, and adds `Cache-Control: no-store` even for early 401/403 and model-binding 400/415.
 
 This is the single result model; business envelopes contain exactly camelCase `{ success, code, message }`, with `success=true` only for row 4. Cancellation takes precedence whenever the incoming request token is cancelled.
 
@@ -118,21 +118,21 @@ A 200 body that is null, an array/non-object, or has a missing, false or non-boo
 
 Every row writes zero Ruoyu state, files, credentials or cache entries. SignaCore owns credential validation, policy, login-failure counters, transaction ordering and auditing. On success its existing transaction writes the new hash and revokes all identity sessions, refresh-token families and legacy refresh tokens, including the caller's. Already-issued access tokens remain usable until their expiry; this endpoint adds no blacklist or BFF rate limiter. Independent concurrent requests each send once with their own credentials, with no additional BFF ordering guarantee. A 502 or cancellation can happen after SignaCore commits, so the outcome is unknown; a caller can try signing in with the new password. Successful callers must immediately clear their local Portal session. Remote revocation and browser logout are not atomic.
 
-No new configuration, migration, external implementation, login/SSO/JWT change or password-policy duplication is required. Deploy the three backend hosts before frontends that use this endpoint. Rollback removes this additive endpoint and its registrations. The separate frontend task owns the drawer/form and successful local logout; deployed SignaCore behavior and real-account acceptance require separate operational verification.
+No new configuration, migration, external implementation, login/SSO/JWT change or password-policy duplication is required. Deploy both backend hosts before frontends that use this endpoint. Rollback removes this additive endpoint and its registrations. The separate frontend task owns the drawer/form and successful local logout; deployed SignaCore behavior and real-account acceptance require separate operational verification.
 
-`IdentityPasswordChangeClientTests` and `PasswordChangeControllerTests` cover each result, cancellation/send/read/timeout failures, secrets, one-send behavior, unknown fields and no-store through a shared HTTP test host. Production handler tests use isolated loopback port 0 for 307/308 and cookie replay. Each Portal's `PasswordChangeBoundaryTests` preserves the real default JWT validator with a test signing key/static discovery, covering issuer, signature, expiry, audience (including Admin), claim variants, nullable/binding inputs and DI/controller activation. Teacher/Assistant use random EF InMemory databases; no real SignaCore, PostgreSQL or account is needed. Run the shared test command above and each Portal's documented backend build/test commands.
+`IdentityPasswordChangeClientTests` and `PasswordChangeControllerTests` cover each result, cancellation/send/read/timeout failures, secrets, one-send behavior, unknown fields and no-store through a shared HTTP test host. Production handler tests use isolated loopback port 0 for 307/308 and cookie replay. Each Portal's `PasswordChangeBoundaryTests` preserves the real default JWT validator with a test signing key/static discovery, covering issuer, signature, expiry, audience (including Admin), claim variants, nullable/binding inputs and DI/controller activation. Teacher use random EF InMemory databases; no real SignaCore, PostgreSQL or account is needed. Run the shared test command above and each Portal's documented backend build/test commands.
 
 ### P2 — 工作量大、需 DB 层抽象（暂不推进）
 
 | 共享项 | 当前位置 | 差异处理 | 消除重复 |
 |--------|--------|---------|---------|
-| `AdminController`（13 端点平行） | teacher + assistant | 需先抽 `IRoleAccountStore` 接口；用泛型基类 `RoleAccountController` 处理；各 Portal 实现 Repository | ~800 行 |
+| `AdminController`（13 端点平行） | teacher | 需先抽 `IRoleAccountStore` 接口；用泛型基类 `RoleAccountController` 处理；各 Portal 实现 Repository | ~800 行 |
 
 ## 不抽取清单
 
 | 项 | 理由 |
 |------|------|
-| `AuthController.SmsLogin` 整方法 | user（学生直接登录）与 teacher/assistant（含 DB 角色校验 + JWT 角色判断 + 关联 userId）业务分化大；仅抽内部子块 |
+| `AuthController.SmsLogin` 整方法 | user（学生直接登录）与 teacher（含 DB 角色校验 + JWT 角色判断 + 关联 userId）业务分化大；仅抽内部子块 |
 | `user_portal MistakeController` | 与共享 `MistakeReviewController` 权限模型/响应 DTO 完全不同 |
 | `user_portal StudentController.GetOpenSubjects` | 仅学生有"开通科目"概念，业务独有 |
 | `user_portal AuthController.CheckTeacher`/`GetTeacherPortalConfig` | 学生侧反向查询教师身份 + SSO 跳转入口，业务独有 |
@@ -183,30 +183,30 @@ public class EnumOptionsSettings
 }
 ```
 
-- `IncludeClassifications`：user_portal = true（多返回 Classifications 组），teacher/assistant = false
-- `UseFullGradeDisplayNames`：user_portal = true（使用 `GradeConstants.FullDisplayNames`，如"小学一年级"），teacher/assistant = false（使用 `GradeConstants.DisplayNames`，如"一年级"）。保留各端原有数据，不改业务逻辑
-- 三端 `Program.cs` 通过 `services.Configure<EnumOptionsSettings>(opts => { ... })` 注册
+- `IncludeClassifications`：user_portal = true（多返回 Classifications 组），teacher = false
+- `UseFullGradeDisplayNames`：user_portal = true（使用 `GradeConstants.FullDisplayNames`，如"小学一年级"），teacher = false（使用 `GradeConstants.DisplayNames`，如"一年级"）。保留各端原有数据，不改业务逻辑
+- 两端 `Program.cs` 通过 `services.Configure<EnumOptionsSettings>(opts => { ... })` 注册
 
 ### 共享 DTO（`Models/PortalAuthModels.cs`）
 
 - `EnumOption(int Value, string Name, string DisplayName)`：枚举选项 record
 - `SetDefaultStudentRequest`：含 `StudentId` 字段
-- `StudentInfo`：含 `Id` / `Name` / `Grade` / `GradeName` / `IsDefault` 字段，三端 LoginResponse.Students 统一改用此类型
+- `StudentInfo`：含 `Id` / `Name` / `Grade` / `GradeName` / `IsDefault` 字段，两端 LoginResponse.Students 统一改用此类型
 
 ### IStudentInfoFetcher
 
 - 接口 `IStudentInfoFetcher.FetchAsync(string userId, CancellationToken cancellationToken)` 返回 `List<StudentInfo>`
 - 实现内部封装 gRPC 调用 + `GradeConstants.DisplayNames` 映射 + `RpcException` 兜底（日志 + 返回空列表）
-- 三端 `Program.cs` 注册 `services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>()`
+- 两端 `Program.cs` 注册 `services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>()`
 - AuthController 的 SmsLogin / Me 中"学生列表拉取"子块替换为 `await _fetcher.FetchAsync(userId, ct)`，调用方根据 `list.Count > 0` 设置 `HasStudent`
 
 ### Admin 认证策略（JWT，已替代 `PortalAdminAuthControllerBase`）
 
-历史上 `PortalAdminAuthControllerBase` 提供 `ValidateAdminRequest()`（读取 `Admin:ApiKey` + 比较 `X-Admin-Key` 请求头），作为 teacher/assistant `AdminController` 和 `PortalSsoControllerBase.CheckRoleCore` 的认证方式。
+历史上 `PortalAdminAuthControllerBase` 提供 `ValidateAdminRequest()`（读取 `Admin:ApiKey` + 比较 `X-Admin-Key` 请求头），作为 teacher `AdminController` 和 `PortalSsoControllerBase.CheckRoleCore` 的认证方式。
 
 该机制已随 JWT 集成而废弃：
-- teacher/assistant 的 `/api/admin/*` 管理端点曾改为 `[Authorize(Roles="admin")]`、只供 Ruoyu.Admin 调用；它们已随 Ruoyu.Admin 停用删除（ADR-0030），教师与助教管理改由各 Portal 管理端完成
-- `check-teacher` / `check-assistant` 改为 `[Authorize]`（任意已认证用户），由调用方（user_portal / assistant_portal）透传 JWT
+- teacher 的 `/api/admin/*` 管理端点曾改为 `[Authorize(Roles="admin")]`、只供 Ruoyu.Admin 调用；它们已随 Ruoyu.Admin 停用删除（ADR-0030），教师管理改由各 Portal 管理端完成
+- `check-teacher` 改为 `[Authorize]`（任意已认证用户），由调用方（user_portal）透传 JWT
 - `PortalAdminAuthControllerBase` 已删除；`PortalSsoControllerBase` 不再继承它，直接继承 `ControllerBase`
 
 ## 教职 Portal 共享控制器授权
@@ -217,7 +217,7 @@ public class EnumOptionsSettings
 - 账户 ID 取 `ClaimTypes.NameIdentifier`，缺失时取 `sub`；缺失时返回 403 `STAFF_FORBIDDEN`，不查询角色存储。
 - `IRoleStore.IsRoleByUserIdAsync` 返回 `false` 时返回 403 `STAFF_FORBIDDEN`；抛出异常（调用方取消除外）时返回 503 `STAFF_CHECK_UNAVAILABLE`，日志只记录异常类型；调用方取消直接透传。
 
-当前 Teacher Portal 与 Assistant Portal 为 `Ruoyu.Study.MistakeReviewBff.Shared` 和 `Ruoyu.Study.MistakeUploadBff.Shared` 注册该过滤器；User Portal 不注册。响应体、端点范围和已知边界以 [认证与授权共享组件](../authentication.md#教职-portal-的共享错题端点授权) 为准。单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`。
+当前 Teacher Portal 为 `Ruoyu.Study.MistakeReviewBff.Shared` 和 `Ruoyu.Study.MistakeUploadBff.Shared` 注册该过滤器；User Portal 不注册。响应体、端点范围和已知边界以 [认证与授权共享组件](../authentication.md#教职-portal-的共享错题端点授权) 为准。单元测试位于 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/StaffPortalAuthorizationFilterTests.cs`。
 
 ## UT 策略
 
@@ -227,8 +227,8 @@ public class EnumOptionsSettings
 
 项目内自建 TestInfrastructure：
 - `CustomWebApplicationFactory<TStartup>`：注册 `MockIdentityHttpHandler`、`MockStudentClient`、`MockRoleStore`、SSO/Admin/EnumOptions 配置
-- `TestBase`：提供 `Client`、`Factory`、辅助 mock 方法（参考 assistant_portal `TestBase.cs`）
-- `TestAuthHandler`：认证 mock（参考 user_portal/assistant_portal）
+- `TestBase`：提供 `Client`、`Factory`、辅助 mock 方法
+- `TestAuthHandler`：认证 mock（参考 user_portal）
 - `TestPortalSsoController`：测试用 `PortalSsoControllerBase` 子类，提供 `Role="testrole"` 等抽象属性
 
 ### 共享库 UT 覆盖矩阵
@@ -243,6 +243,8 @@ public class EnumOptionsSettings
 | `PortalSsoControllerBase.CheckRoleCore` | `PortalSsoControllerBaseTests.cs` | 4（userId 命中 / phone 命中 / 都未命中 / RoleFieldName 变化） | P1 |
 | `IdentitySmsService.SendAsync` | `IdentitySmsServiceTests.cs` | 4（成功 / Success=false / HttpRequestException / 验证请求路径与体） | P1 |
 | `IdentityTokenExchange.ExchangeAsync` | `IdentityTokenExchangeTests.cs` | 三种 grant 的精确请求与响应 / 无效或混用输入 / HTTP 和 JSON 错误 / 取消 / 凭据不进入日志 | P1 |
+
+> Historical refactoring notes for the original three portals.
 
 ### 三端重复 UT 清理计划
 
@@ -331,24 +333,24 @@ public class EnumOptionsSettings
 
 ## 同域连续切换契约
 
-三端保留各自密码/短信登录表单，共用 `portalSwitch.ts`，在同一 origin 的 `/`、`/teacher/`、`/assistant/` 之间切换。
+两端保留各自密码/短信登录表单，共用 `portalSwitch.ts`，在同一 origin 的 `/`、`/teacher/` 之间切换。
 
-- 目标端分别接收 `POST /api/auth/sso`、`POST /teacher/api/auth/sso`、`POST /assistant/api/auth/sso`（代理移除门户前缀）。请求为 JSON `{ refreshToken }`，携带当前门户的 `Authorization: Bearer`；旧匿名表单/HTML 返回契约由此替换。
+- 目标端分别接收 `POST /api/auth/sso`、`POST /teacher/api/auth/sso`（代理移除门户前缀）。请求为 JSON `{ refreshToken }`，携带当前门户的 `Authorization: Bearer`；旧匿名表单/HTML 返回契约由此替换。
 - 既有 JWT 中间件验证当前 access token。`PortalSwitchGrant` 通过既有 `IIdentityTokenExchange` 和目标端自己的 AppId/AppSecret 请求 SignaCore，交换结果必须属于同一个认证账号且包含完整凭据。客户端不能指定另一个账号或应用密钥。
-- SignaCore 每跳按凭据当前所属应用到目标应用的显式有向信任检查，同时检查账号、应用和目标准入。派生凭据可以继续交换；不同应用签发独立凭据，不轮换来源凭据。三端完整双向覆盖需要六条明确配置的信任；代码不假定部署已存在这些记录。
-- 教师/助教同时要求最新目标角色和本地身份，复用普通登录的科目/学生初始化。学生目标必须有当前账号的有效学生关联；普通学生登录无关联时的原行为保持不变。前端菜单仅控制展示，目标后端始终再次检查权限。
+- SignaCore 每跳按凭据当前所属应用到目标应用的显式有向信任检查，同时检查账号、应用和目标准入。派生凭据可以继续交换；不同应用签发独立凭据，不轮换来源凭据。两端完整双向覆盖需要两条明确配置的信任；代码不假定部署已存在这些记录。
+- 教师同时要求最新目标角色和本地身份，复用普通登录的科目/学生初始化。学生目标必须有当前账号的有效学生关联；普通学生登录无关联时的原行为保持不变。前端菜单仅控制展示，目标后端始终再次检查权限。
 - 成功返回 JSON 登录结果并禁止缓存。失败不返回凭据，不写浏览器状态。跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
-- 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`，助教使用 `assistantAuthToken`/`assistantRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
+- 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
 - 前端比对结果账号、目标权限和完整凭据后才替换目标登录状态；清除该目标旧学生/科目选择。请求期间源端退出/换账号或目标凭据变化会丢弃结果。失败保留源端和目标原会话；目标原为其他账号时只在成功后替换。存储写入失败尝试恢复旧值并停止导航。
 - 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加全站退出。同一 Portal 内的自动续期见[会话续期契约](#会话续期契约)。
 
-发布顺序：先部署允许多跳的 SignaCore，确认六条有向信任和目标准入，再同步发布三个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
+发布顺序：先部署允许多跳的 SignaCore，确认两条有向信任和目标准入，再同步发布两个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
 
-验证：共享认证测试、三个门户后端测试、三端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。
+验证：共享认证测试、两个门户后端测试、两端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。
 
 ## 会话续期契约
 
-决定见 [ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)。`SessionRefreshController` 在三个 Portal 暴露匿名 `POST /api/auth/refresh`（教职端经代理为 `/teacher/api/auth/refresh`、`/assistant/api/auth/refresh`）。
+决定见 [ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)。`SessionRefreshController` 在两个 Portal 暴露匿名 `POST /api/auth/refresh`（教职端经代理为 `/teacher/api/auth/refresh`）。
 
 - 请求只读取 JSON `{ refreshToken }`；不读取 Cookie、查询参数、Bearer 或客户端提供的应用标识。经既有 `IIdentityTokenExchange` 以 `IdentityTokenRequest.ForRefreshToken` 和本 Portal 配置的 AppId/AppSecret 调用 SignaCore，同应用轮换由 SignaCore 负责。
 - 不做账号、学生、角色或科目投影，不写 Portal 状态；后续业务请求和 `/api/auth/me` 照常判定权限。
@@ -366,7 +368,9 @@ public class EnumOptionsSettings
 
 前端由共享 `utils/sessionRefresh.ts` 调用，时机、并发、轮换竞态和失败处理见 [ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md#决策) 与[前端共享组件](./FrontendShared.md#utils)。
 
-验证：`SessionRefreshControllerTests` 覆盖请求形状、输入与跨站拒绝、拒绝/不完整/HTTP 失败；三个 Portal 的 `LoginOptionsBoundaryTests.SessionRefreshIsAnonymousAndUsesOnlyThisPortalApplicationAsync` 通过真实路由与 DI 验证匿名访问和本 Portal 应用凭据。前端见 `tests/frontend/portal-session-refresh.test.cjs`。
+验证：`SessionRefreshControllerTests` 覆盖请求形状、输入与跨站拒绝、拒绝/不完整/HTTP 失败；两个 Portal 的 `LoginOptionsBoundaryTests.SessionRefreshIsAnonymousAndUsesOnlyThisPortalApplicationAsync` 通过真实路由与 DI 验证匿名访问和本 Portal 应用凭据。前端见 `tests/frontend/portal-session-refresh.test.cjs`。
+
+> Historical implementation record from before the Assistant Portal was retired.
 
 ## 执行顺序
 

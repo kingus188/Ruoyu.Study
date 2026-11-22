@@ -2,18 +2,17 @@
 
 路径：`src/ruoyu.common/frontend/shared/`
 
-引用方：user_portal、teacher_portal、assistant_portal
+引用方：user_portal、teacher_portal
 
 
 ## Ink & Paper 设计系统（2026-10）
 
-三个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
+两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
 
 | 角色 | 主色 | `global.css` 覆盖 |
 |------|------|-------------------|
 | 学生 | 松烟绿 `#2f6350` | `--color-brand` 等 |
 | 教师 | 靛青 `#3f5b79` | `--color-brand` 等 |
-| 助教 | 赭石 `#896531` | `--color-brand` 等 |
 
 ### 布局组件（`components/layout/`）
 
@@ -33,43 +32,42 @@
 
 - 学生：答疑 / 错题 / 作业 / 日常 / 我的（错题页内含上传与处理中列表，登录后默认进入错题；日常页内含背单词）。
 - 教师：审核 / 错题 / 作业 / 单词 / 我的。
-- 助教：上传 / 记录 / 审核 / 错题 / 我的。
 - `>= 1024px`：左侧 rail 固定，主内容独立滚动；更窄为顶栏 + 底部一级导航，主内容 `.portal-view` 独立滚动并保留安全区。
 - 品牌名在任何宽度都完整显示为“若愚智库”：桌面 rail 与窄屏顶栏一致，窄屏空间不足时由学生姓名省略让位，不缩写品牌。
 - 顶栏头像与 rail 账号按钮打开同一个账号菜单；“个人中心”进入“我的”，“退出登录”调用当前门户原有退出方法。“我的”页的改密、退出及学生端原教师入口继续保留。
 
 ### 账号菜单与站点权限
 
-所有已确认目标统一发出 `switch-portal(role)`，由三端 `useAuth.navigateToPortal` 调用共享 `portalSwitch.ts`。每次提交目标端认证 JSON SSO，成功安装当前账号凭据后才导航；不依赖目标已有登录。接口、账号/权限检查、存储隔离和兼容策略的唯一合同见 [同域连续切换](./PortalAuthBff.md#同域连续切换契约)。
+所有已确认目标统一发出 `switch-portal(role)`，由两端 `useAuth.navigateToPortal` 调用共享 `portalSwitch.ts`。每次提交目标端认证 JSON SSO，成功安装当前账号凭据后才导航；不依赖目标已有登录。接口、账号/权限检查、存储隔离和兼容策略的唯一合同见 [同域连续切换](./PortalAuthBff.md#同域连续切换契约)。
 
-三端均使用 `PortalAccountMenu`。顶栏账号入口只保留头像、当前站点文字与下拉箭头，沿用学生切换入口的轻量样式；默认、悬停和展开时均无外框、底色或阴影，保留至少 44px 的触摸高度和键盘焦点提示。桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
+两端均使用 `PortalAccountMenu`。顶栏账号入口只保留头像、当前站点文字与下拉箭头，沿用学生切换入口的轻量样式；默认、悬停和展开时均无外框、底色或阴影，保留至少 44px 的触摸高度和键盘焦点提示。桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
 
 User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”，内部站点键为 `student`（`PortalRole` / `PortalShell` 的 `role`）；`parent` 不再使用，留给今后可能单独提供的家长站点。
 
 当前站点始终作为非跳转项显示。其他站点必须通过 `utils/portalAccess.ts` 的本次检查才进入 DOM，不显示无权限、未知或禁用目标，也不从缓存、JWT 解码或其他站点的 localStorage 推断权限：
 
 - 每次打开先用本站 token 读取本站 `api/auth/me`（沿用 `apiUrl` 的根路径/相对路径），要求 `success` 为布尔 true 且返回 userId 与当前账号完全一致。
-- 教师或助教只有在上述响应含有效关联学生 ID 时展示学生端 `/`。
-- 学生端再并发查询既有 `/api/auth/check-teacher` 与 `/assistant/api/auth/check-assistant?userId=...`。教师端查询后者确认助教入口；助教端查询 `/teacher/api/auth/check-teacher?userId=...` 确认教师入口。带查询参数的检查只传本次确认的当前 userId，全部使用本站 token。
-- 每个目标独立要求对应身份标志为严格的布尔 true；教师与助教同时成立时展示两者，已有三端身份的账号可从任一端看到全部三个站点。当前站点始终保留，单个教职检查失败只隐藏相应目标。菜单消费已有身份，不负责新增身份或调整管理端的身份分配校验。
+- 教师只有在上述响应含有效关联学生 ID 时展示学生端 `/`。
+- The student portal checks `/api/auth/check-teacher` with the current account token before showing the teacher destination.
+- The account menu always shows the current portal. A student sees the teacher destination only after a positive teacher membership check.
 - 失败、非 200、非法 JSON、非布尔标志、账号不匹配和四秒检查超时均不增加目标。关闭、卸载、账号/token 改变时取消检查；迟到结果不能发布到新菜单。权限结果仅存在当前菜单内存中。
 
-切换采用现有同源部署入口 `/`、`/teacher/`、`/assistant/`。所有已授权目标统一调用共享认证 JSON 切换函数，使用当前门户自己的凭据；菜单可见性不替代目标后端身份、学科和学生授权。页面、学生选择和未提交内容不随站点迁移，凭据有效期与本站退出沿用现有规则。
+切换采用现有同源部署入口 `/`、`/teacher/`。所有已授权目标统一调用共享认证 JSON 切换函数，使用当前门户自己的凭据；菜单可见性不替代目标后端身份、学科和学生授权。页面、学生选择和未提交内容不随站点迁移，凭据有效期与本站退出沿用现有规则。
 
-验证：三端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、三端多身份入口与教师/助教往返、权限撤销、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
+验证：两端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、两端多身份入口与教师往返、权限撤销、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
 
 ### 学生选择器
 
-三端共用 `data/StudentSelector.vue`，视觉与账号菜单一致：标题“切换学生”、“关联学生 STUDENTS”分组、站点项同款的学生行（首字头像、姓名、“默认”/“当前”标记、年级信息），底部为“设为默认”和“确认选择”。交互保持先选中、再确认：点击行只移动选中态，确认后才切换学生；“设为默认”沿用 `showSetDefaultAction` 判断，持久化后同时切换。桌面（`>= 1024px`）从顶栏学生按钮打开时作为下拉面板贴在按钮下方，其他入口（如上传前选学生、“我的”页）居中显示；更窄屏使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮，并复用本站模态计数器锁定滚动。
+两端共用 `data/StudentSelector.vue`，视觉与账号菜单一致：标题“切换学生”、“关联学生 STUDENTS”分组、站点项同款的学生行（首字头像、姓名、“默认”/“当前”标记、年级信息），底部为“设为默认”和“确认选择”。交互保持先选中、再确认：点击行只移动选中态，确认后才切换学生；“设为默认”沿用 `showSetDefaultAction` 判断，持久化后同时切换。桌面（`>= 1024px`）从顶栏学生按钮打开时作为下拉面板贴在按钮下方，其他入口（如上传前选学生、“我的”页）居中显示；更窄屏使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮，并复用本站模态计数器锁定滚动。
 
-验证：三端构建后运行 `node tests/frontend/student-selector.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`），覆盖三端 1440×900、390×844、320×568 的定位、选中与确认、设为默认、键盘与关闭行为。
+验证：两端构建后运行 `node tests/frontend/student-selector.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`），覆盖两端 1440×900、390×844、320×568 的定位、选中与确认、设为默认、键盘与关闭行为。
 
 ### 共享样式边界
 
 - 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
 - 新增共享类：`.ip-page`、`.ip-page--narrow`、`.ip-panel`、`.ip-overline`、`.ip-serif`。
 - 状态色映射到纸感低饱和色；页面上不引入通知、统计或未实现能力。
-- 旧的 `FloatingParticles` / `BrandHeader` 组件仍保留在共享库中，但三端 App 不再使用。
+- 旧的 `FloatingParticles` / `BrandHeader` 组件仍保留在共享库中，但两端 App 不再使用。
 
 ## 共享组件清单
 
@@ -87,8 +85,8 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 
 | 组件 | 路径 | props | 用途 |
 |------|------|-------|------|
-| `BrandHeader.vue` | `common/BrandHeader.vue` | `title?: string`（默认 `"若愚智库"`）、`subtitle?: string` | 顶部品牌头部；user 传 `title="若愚智库"`（或省略），teacher 传 `title="若愚智库 · 教师"`，assistant 传 `title="若愚智库 · 助教"` |
-| `LoginDialog.vue` | `common/LoginDialog.vue` | `role?: 'student' \| 'teacher' \| 'assistant'`（默认 `'student'`） | 登录对话框；内部根据 role 计算文案映射表（标题/副标题/提示/按钮/页脚） |
+| `BrandHeader.vue` | `common/BrandHeader.vue` | `title?: string`（默认 `"若愚智库"`）、`subtitle?: string` | 顶部品牌头部；user 传 `title="若愚智库"`（或省略），teacher 传 `title="若愚智库 · 教师"` |
+| `LoginDialog.vue` | `common/LoginDialog.vue` | `role?: 'student' \| 'teacher'`（默认 `'student'`） | 登录对话框；内部根据 role 计算文案映射表（标题/副标题/提示/按钮/页脚） |
 
 #### Confirmation focus and pending actions
 
@@ -104,41 +102,39 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 #### LoginDialog 设计说明
 
 - **BaseDrawer 依赖**：BaseDrawer 已抽取为 B 级共享组件（`@shared/components/data/BaseDrawer.vue`）。共享 LoginDialog 通过 `@shared/components/data/BaseDrawer.vue` 引用，不再依赖各 Portal 本地副本。
-- **useAuth 差异**：三端 `useAuth()` 签名不同——仅 user_portal 返回 `pendingAction`（`Ref<PendingAction | null>`，`PendingAction = 'view-list' | 'upload' | null`）。共享组件仅在 `role === 'student'` 时读取 `pendingAction` 驱动动态副标题/提示文案；teacher/assistant 使用 roleConfig 静态文案。通过 `as unknown as` 安全访问可选属性，避免 teacher/assistant 构建时的 TS 类型错误。
-- **Discovery and paths**: every open creates a new in-memory dialog generation and makes a fresh `GET api/auth/login-options` with `cache:'no-store'`. The existing `BASE_URL` resolution produces `/api/...` for User and `./api/...` for staff under `/teacher/` or `/assistant/`. Only HTTP200 and exactly the two boolean fields `passwordEnabled`/`smsLoginEnabled` are accepted. Loading, disabled, missing or malformed discovery and transport failures retain usable password login and omit the SMS switch, fields, send button and SMS explanation. Reopening retries; no capability cache or storage key is added. `passwordEnabled` does not establish a new password authorization policy.
+- **useAuth 差异**：两端 `useAuth()` 签名不同——仅 user_portal 返回 `pendingAction`（`Ref<PendingAction | null>`，`PendingAction = 'view-list' | 'upload' | null`）。共享组件仅在 `role === 'student'` 时读取 `pendingAction` 驱动动态副标题/提示文案；teacher 使用 roleConfig 静态文案。通过 `as unknown as` 安全访问可选属性，避免 teacher 构建时的 TS 类型错误。
+- **Discovery and paths**: every open creates a new in-memory dialog generation and makes a fresh `GET api/auth/login-options` with `cache:'no-store'`. The existing `BASE_URL` resolution produces `/api/...` for User and `./api/...` for staff under `/teacher/`. Only HTTP200 and exactly the two boolean fields `passwordEnabled`/`smsLoginEnabled` are accepted. Loading, disabled, missing or malformed discovery and transport failures retain usable password login and omit the SMS switch, fields, send button and SMS explanation. Reopening retries; no capability cache or storage key is added. `passwordEnabled` does not establish a new password authorization policy.
 - **Methods and credentials**: password is the default on each open. Enabled SMS makes deliberate switching available; a discovery reply never switches the form, changes the password or cancels pending password login. Shared `types/auth.ts` defines password/SMS credentials and options. `utils/login.ts` preserves exact password input, routes only to this Portal, validates complete successful login and checks caller cancellation after fetch/JSON. Each Portal retains its single token/user/student/subject initialization and existing storage keys; the dialog performs no duplicate initialization.
 - **Send and countdown**: send pending disables duplicate sends and SMS submission, while an explicit method switch can reach password. HTTP200 with object `success:true` alone starts one 60-second countdown; countdown permits current SMS login. Business/HTTP/JSON/network failures show fixed local text `验证码发送失败，请稍后重试`, leave no countdown and permit deliberate retry. No automatic resend occurs. Phone or method changes invalidate/abort the old send and clear its code/error/countdown. Cancellation does not establish that the provider sent no SMS.
 - **Disabled feedback**: `SmsLoginDisabledError` is recognized only for SMS send/login HTTP403 with object `success:false`, exact string `code:SMS_LOGIN_DISABLED` and string `message`; message content is ignored. The current SMS form clears its code/error/countdown, hides SMS and selects password with fixed text `短信登录已停用，请使用账号密码登录`. Password403, unknown or malformed codes and other results keep safe generic feedback. This does not revoke another session or change provider policy. Backend recognition and rollout prerequisites remain in [PortalAuthBff](PortalAuthBff.md#disabled-sms-policy-failures).
 - **Lifecycle**: capability, send and login have independent request owners within one generation. Close, successful login, unmount, superseding open or a new account/session invalidate owners before abort and clear password, OTP, errors and timer. Late fetch, JSON, catch and finally callbacks cannot restore SMS/timers, unlock a newer request or persist an obsolete login. Existing username/phone memory remains; no credentials or upstream exception payloads enter logs/storage. Actual login pending still blocks method switching and reentry.
 - **Copy and accessibility**: role/pendingAction titles and hints remain. Password uses `current-password`, SMS uses labelled telephone/`one-time-code` inputs, the close button is labelled, and forms retain keyboard Enter. SMS footer describes the method neutrally; capability booleans promise neither automatic account creation, admission nor delivery. Password footer retains the staff administrator-permission reminder.
 - **Verification**: `node --test tests/frontend/portal-login.test.cjs` compiles/renders the real SFC, executes all three actual useAuth implementations and controls deferred fetch/JSON/timers/storage. The production-build Chromium runner is `node tests/frontend/portal-login.browser.cjs` with existing external Playwright on `NODE_PATH`; it owns its loopback fixture/profile and checks root/staff prefixes, keyboard, close/Esc/overlay/mobile swipe and desktop/mobile overflow. See the [testing entry](../../../../tests/frontend/README.md#本地受控浏览器); each Portal still runs direct `npm run build`. Synthetic browser responses do not replace the real-host backend contract tests, actual SignaCore deployment, SMS or physical-device acceptance.
-- **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher/assistant 无影响）。
+- **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher 无影响）。
 
 #### ChangePasswordDialog
 
-三端“我的”页（`ProfilePanel` 的“修改密码”入口）共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
+两端“我的”页（`ProfilePanel` 的“修改密码”入口）共用 `common/ChangePasswordDialog.vue`，`visible: boolean` 控制打开，`close` 通知宿主关闭；组件使用当前 Portal 的 `useAuth`（`apiFetch`、`logout`、`showLogin`）与共享 Toast。入口仅认精确 `Password`，后台授权仍由 [PortalAuthBff 合同](PortalAuthBff.md#self-service-password-change) 主责。表单包含当前/新/确认密码及非阻断策略提示；只把前两项原样发送到本站 `POST /api/auth/change-password`，staff 由 apiFetch 加相对部署前缀。
 
 空项/确认不一致不发请求且保留输入供修改。尝试请求后的每种结果清空三项：只有 HTTP200、`code=PASSWORD_CHANGED`、布尔 `success=true` 和字符串 message 才成功，随后关闭、本站既有 logout、固定成功 Toast、打开登录；已知400/403仅接受合同中的 code/status/布尔false/固定message组合，显示固定文本，可重新填写。未知组合、502、网络或解析失败统一提示“暂时无法修改密码，请稍后再试。如果旧密码已无法登录，请使用新密码登录”。401/本地缺失或过期沿用既有 apiFetch 退出行为；取消不能证明服务端未提交。
 
 提交中锁定关闭按钮、遮罩、Esc、拖拽与重复提交。关闭/打开、退出、token/userId/资格变化和卸载同步清空并取消；请求身份和当前会话在 fetch 与 JSON 读取后均校验，迟到的成功/错误/finally不能操作新弹窗或账户。apiFetch 在既有401副作用之前检查调用方 signal，避免取消的旧请求清除新会话。密码不进入存储、URL、日志或提示；成功仅清除本站原有登录数据，不扩展存储模型。
 
-`BaseDrawer` 新增可选 `dismissalLocked?: boolean`（默认false），锁定会同步取消并复位在途拖拽、动画帧和关闭计时器；visible代次及卸载清理阻止旧回调关闭新抽屉。既有消费者默认关闭行为保留。专项 `node --test tests/frontend/portal-change-password.test.cjs` 执行真实脚本和模板；三端构建与受控浏览器步骤见[测试说明](../../../../tests/frontend/README.md)。
+`BaseDrawer` 新增可选 `dismissalLocked?: boolean`（默认false），锁定会同步取消并复位在途拖拽、动画帧和关闭计时器；visible代次及卸载清理阻止旧回调关闭新抽屉。既有消费者默认关闭行为保留。专项 `node --test tests/frontend/portal-change-password.test.cjs` 执行真实脚本和模板；两端构建与受控浏览器步骤见[测试说明](../../../../tests/frontend/README.md)。
 
 ### data/（B 级及以上，已全部抽取完成）
 
-> 三端实现调研结论：teacher_portal 与 assistant_portal 在所有 B 级组件上字节级相同；差异完全来自 user_portal 端的扩展功能。所有 data/ 组件均已抽取至共享路径，三端本地副本已删除。
 
 | 组件 | 路径 | props / emits | 用途 | 抽取批次 |
 |------|------|---------------|------|---------|
 | `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index`；slots: `#overlay="{ index, scale }"`（可选，高清图加载后覆盖其显示框并随缩放/拖动变换，不拦截手势） | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载. Gestures: thumbnail, full image and overlay share one transformed stage; drag and pinch write its transform through `useFrameTransform` at most once per frame with the settle transition off, so the picture tracks the finger without re-rendering. Pinch zooms around the moving finger midpoint (two fingers also pan); lifting one finger lets the remaining finger keep dragging; the slot's `scale` and the toolbar update when the gesture ends, and an unzoomed picture recentres on release. The blurred placeholder is removed after the full image loads, and the preview uses no `backdrop-filter`, so nothing is re-blurred while the picture moves | B 级第一批 |
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
-| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
+| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
-| `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher + assistant 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
-| `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user + assistant 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
-| `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher + assistant 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
-| `UploadZone.vue` | `data/UploadZone.vue` | props: `studentSelectionMode: 'selector' \| 'manual-input'`（默认 `'selector'`）；emits: `upload-success`、`need-select-student`（仅 selector 模式）、`view-record-list` | 图片上传区；selector 模式（user/assistant）通过 StudentSelector 选人，manual-input 模式作为死代码保留 | C/D 级第二批 |
-| `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user + assistant 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
+| `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
 | `HomeworkAnnotationThumbnail.vue` | `data/HomeworkAnnotationThumbnail.vue` | props: `imageUrl: string`、`documentJson?: string \| null`、`alt?: string`、`fit?: 'cover' \| 'contain'`；原生 `click` | 作业原图缩略图，透明 Canvas 叠加当前 Annotation Document（ADR-0007）；teacher 详情与 user 作业详情共用 | 学生可见批注 |
 | `HomeworkAttachments.vue` | `data/HomeworkAttachments.vue` | props: optional/nullable `attachments` | Teacher material in separate “附件” image and “相关链接” groups; keyboard preview, counts, safe HTTP(S) link rows with `noopener noreferrer`. Empty/invalid groups render nothing; old responses remain valid. Used by student details and teacher review/progress. | Assignment material |
 | `HomeworkAnnotationOverlay.vue` | `data/HomeworkAnnotationOverlay.vue` | props: `documentJson?: string \| null`、`scale?: number`（默认 1） | 填满恰好覆盖一张图片的容器并绘制批注；`scale` 变化 150ms 后按其重绘以保持清晰（`ImagePreview` 在手势结束时才更新 `scale`，手势过程中由 CSS 缩放现有位图，画布上限 1600 万像素），用于 `ImagePreview` 的 `#overlay`；当前仅 user 作业详情使用 | 学生可见批注 |
@@ -149,9 +145,9 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 
 | 文件 | 路径 | 用途 |
 |------|------|------|
-| `useStudentContext.ts` | `composables/useStudentContext.ts` | provide/inject 模式暴露 `currentStudentId` / `currentStudentIsDefault` / `students` / `selectedStudent` 等；三端 useAuth 内部 provide，共享组件通过 `useStudentContext()` inject 使用 |
-| `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` ref + `showToast(message, type?, duration?)` 函数）；三端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
-| `useLazyImage.ts` | `composables/useLazyImage.ts` | 基于 IntersectionObserver 的图片懒加载 hook；导出 `useLazyImage(containerRef, options?)` 返回 `{ state: { shouldLoad, loading, loaded, errored }, onLoad, onError }`；三端原 `composables/useLazyImage.ts` 字节级一致（101 行），已合并为共享版本，由三端 `RecordCard.vue` 共用 |
+| `useStudentContext.ts` | `composables/useStudentContext.ts` | provide/inject 模式暴露 `currentStudentId` / `currentStudentIsDefault` / `students` / `selectedStudent` 等；两端 useAuth 内部 provide，共享组件通过 `useStudentContext()` inject 使用 |
+| `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` ref + `showToast(message, type?, duration?)` 函数）；两端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
+| `useLazyImage.ts` | `composables/useLazyImage.ts` | 基于 IntersectionObserver 的图片懒加载 hook；导出 `useLazyImage(containerRef, options?)` 返回 `{ state: { shouldLoad, loading, loaded, errored }, onLoad, onError }`；两端原 `composables/useLazyImage.ts` 字节级一致（101 行），已合并为共享版本，由两端 `RecordCard.vue` 共用 |
 | `useFrameTransform.ts` | `composables/useFrameTransform.ts` | Writes a pan/zoom `ViewTransform` (`{ x, y, scale }`) straight to an element's `style.transform` as `translate3d(...) scale(...)`. `schedule(view)` batches gesture moves into one write per animation frame; `apply(view)` writes at once and drops a pending frame (discrete zoom, reset, gesture end); the last transform is re-applied when the target element is replaced. Used by `ImagePreview.vue` and the Teacher `HomeworkAnnotationEditor.vue` so dragging never re-renders the viewer |
 
 ### utils/
@@ -159,14 +155,16 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
 | `homeworkAnnotation.ts` | `utils/homeworkAnnotation.ts` | `parseAnnotationDocument`、`drawAnnotationMark`、`newAnnotationId` 及 Annotation 类型 | 作业批注文档解析与 Canvas 绘制规则（教师编辑器、教师缩略图、学生缩略图与预览共用同一实现）；`newAnnotationId` 仅教师编辑器使用 |
-| `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal + assistant_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
-| `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 三端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
+| `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
+| `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 两端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
 | `consoleApi.ts` | `utils/consoleApi.ts` | `createConsoleApi(fetch, expire)` → `get`/`post`/`put`/`del`、`ConsoleApiError`、`consoleErrorMessage` | 管理端页面的 JSON 调用（ADR-0030）：读取 `{ success, data }` 信封，失败带服务端 `message` 与 `errorCode`，401 通知会话过期；详见 [AdminConsole.Shared](./AdminConsole.md#frontend) |
 | `studentLink.ts` | `utils/studentLink.ts` | `buildStudentLink(origin, link)`、`parseStudentLink(search)`、`stripStudentLink(search)` | 教师提醒（催一下）指向学生端 `/?go=vocabulary\|listening\|homework&student=&id=` 的链接：教师端生成，学生端解析后落地并从地址栏移除；未知目标与不合法 id 被忽略。见 [Student reminders](../../../teacher_portal/docs/modules/StudentNudge.md) |
 | `shareText.ts` | `utils/shareText.ts` | `detectShareContext(probe)`、`smsHref(platform, body)` | 按 User-Agent 判断微信 / 企业微信内置浏览器、手机（iOS、iPadOS、Android）或电脑，以及系统分享面板是否可用；`sms:` 正文在 iOS 用 `&body=`、Android 用 `?body=` |
 | `shareActions.ts` | `utils/shareActions.ts` | `currentShareContext()`、`copyText(text)`、`openWeChat(onBlocked)`、`openSms(context, body)`、`shareText(text)` | 点击内复制（先选区复制，再 Clipboard API）、打开微信并在 2 秒未离开页面时回调、打开短信 / 信息、调用系统分享面板 |
 | `loginQuote.ts` | `utils/loginQuote.ts` | `fetchLoginQuote(url)`、`landingTitleLines(text)` | 登录页激励语：匿名读取一句（2 秒超时，失败保留默认文案），单行句子在第一个全角逗号后换行；见 [LoginQuotes](./LoginQuotes.md) |
-| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；三端共有函数抽取为共享版本。teacher_portal + assistant_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |
+| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；两端共有函数抽取为共享版本。teacher_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |
+
+> Historical implementation record from before the Assistant Portal was retired.
 
 #### B 级第一批抽取范围
 

@@ -8,7 +8,7 @@ using Ruoyu.Study.MistakeReviewBff.Shared.Models;
 namespace Ruoyu.Study.MistakeReviewBff.Shared;
 
 /// <summary>
-/// Shared Mistake review/view endpoints used by both teacher_portal and assistant_portal.
+/// Shared Mistake review/view endpoints used by the teacher portal.
 /// Subject permission is delegated to <see cref="ISubjectResolver"/> so each Portal can
 /// decide which subjects the current user is allowed to review/view.
 /// </summary>
@@ -739,7 +739,7 @@ public class MistakeReviewController : ControllerBase
     }
 
     /// <summary>
-    /// AI 重新分析根因（异步任务版）。仅教师/助教可调用（admin_portal 不实现此端点）。
+    /// AI 重新分析根因（异步任务版）。仅教师可调用（admin_portal 不实现此端点）。
     /// 适用于 PendingReview 与 Confirmed 状态的错题；不重置 ReviewStatus。
     /// 立即返回 202 + jobId；VL 由 Mistake 服务侧 Hosted Service 异步执行。
     /// </summary>

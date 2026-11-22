@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The optional AI provider for sign-in lines (LoginQuoteAi) in the Student, Teacher and Assistant start scripts."""
+"""The optional AI provider for sign-in lines (LoginQuoteAi) in the Student, Teacher start scripts."""
 import json
 import os
 import pathlib
@@ -12,7 +12,7 @@ SECRET = "synthetic-quote-ai-key-canary"
 
 
 class LoginQuoteAi(unittest.TestCase):
-    SCRIPTS = ["src/services/ruoyu.student/start.sh", "src/teacher_portal/start-api.sh", "src/assistant_portal/start-api.sh"]
+    SCRIPTS = ["src/services/ruoyu.student/start.sh", "src/teacher_portal/start-api.sh"]
 
     def run_start(self, values, script="src/services/ruoyu.student/start.sh"):
         with tempfile.TemporaryDirectory(prefix="ruoyu-login-quote-") as temp:

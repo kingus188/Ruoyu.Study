@@ -118,11 +118,10 @@ location ^~ /oss/ {
 
 ### Portal Web 统一边缘代理
 
-User Web 同时承担公网 `/teacher/` 和 `/assistant/` 的统一边缘代理。Teacher Web、Assistant Web 可以部署在另一台局域网宿主机，公网 Nginx 仍只访问 User Web 的 8001 端口。下方为节选，完整且权威的配置是 `src/user_portal/conf/nginx.conf`：它还定义 `map $http_x_forwarded_proto $console_forwarded_proto`、`log_format console_auth`，以及管理端（ADR-0030）的 `/api/console/auth/`、`/teacher/api/console/auth/`、`/assistant/api/console/auth/`（只记录路径）和 `/console/` location，由 `tests/deployment/test-console-nginx.py` 检查：
+User Web 同时承担公网 `/teacher/` 的统一边缘代理。Teacher Web 可以部署在另一台局域网宿主机，公网 Nginx 仍只访问 User Web 的 8001 端口。下方为节选，完整且权威的配置是 `src/user_portal/conf/nginx.conf`：它还定义 `map $http_x_forwarded_proto $console_forwarded_proto`、`log_format console_auth`，以及管理端（ADR-0030）的 `/api/console/auth/`、`/teacher/api/console/auth/`（只记录路径）和 `/console/` location，由 `tests/deployment/test-console-nginx.py` 检查：
 
 ```text
 公网 Nginx -> User Web :8001 -> Teacher Web :8002 -> Teacher API :5004
-                          └──> Assistant Web :8003 -> Assistant API :5021
 ```
 
 User Web 外挂配置使用两个 Web 服务的 LAN host 映射地址：
@@ -133,10 +132,6 @@ upstream teacher_web {
     keepalive 16;
 }
 
-upstream assistant_web {
-    server <assistant-web-ip>:8003;
-    keepalive 16;
-}
 
 location /teacher/ {
     proxy_pass http://teacher_web;
@@ -151,16 +146,6 @@ location /teacher/ {
     proxy_send_timeout 120s;
 }
 
-location /assistant/ {
-    proxy_pass http://assistant_web;
-    proxy_http_version 1.1;
-    proxy_set_header Connection "";
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $console_forwarded_proto;
-    proxy_request_buffering off;
-}
 ```
 
 User Web 同时负责无尾斜线路径的规范化跳转。由于 User Web 位于 HTTPS 公网网关之后，精确重定向必须关闭绝对 URL，避免内部 HTTP 地址被返回给浏览器：
@@ -171,13 +156,9 @@ location = /teacher {
     return 301 /teacher/$is_args$args;
 }
 
-location = /assistant {
-    absolute_redirect off;
-    return 301 /assistant/$is_args$args;
-}
 ```
 
-公网 Nginx 不再单独处理 Teacher/Assistant 路径，只需将所有请求转发到 User Web：
+公网 Nginx 不再单独处理 Teacher 路径，只需将所有请求转发到 User Web：
 
 ```nginx
 location / {
@@ -190,7 +171,7 @@ location / {
 }
 ```
 
-公网网关的 `proxy_pass` 不能附加结尾 `/`，以保留 `/teacher/`、`/assistant/`、`/oss/` 和 `/api/` 等路径。Teacher Web 和 Assistant Web 地址均来自 User Web 外挂 Nginx 配置，不读取 Consul。地址变化后应依次验证 User Web 的 `/teacher/`、`/teacher/health`、`/assistant/` 和 `/assistant/health`，再切换公网入口并完成登录和业务验证。
+公网网关的 `proxy_pass` 不能附加结尾 `/`，以保留 `/teacher/`、`/oss/` 和 `/api/` 等路径。Teacher Web 地址均来自 User Web 外挂 Nginx 配置，不读取 Consul。地址变化后应依次验证 User Web 的 `/teacher/`、`/teacher/health`，再切换公网入口并完成登录和业务验证。
 
 ## SSO 跳转
 
@@ -210,7 +191,6 @@ The console is closed until both the API and every Web proxy hop explicitly allo
 - API：`GET /health`，默认端口 5003，成功返回 HTTP 200。
 - Web：`GET /`，默认 host 端口 8001，成功返回 HTTP 200。
 - Teacher 代理：`GET /teacher/health`，成功时返回 Teacher Web 的健康 JSON。
-- Assistant 代理：`GET /assistant/health`，成功时返回 Assistant API 的健康 JSON。
 
 ## 联调验证
 

@@ -166,11 +166,18 @@ class ConsoleNginxRuntime(unittest.TestCase):
                 self.assertNotEqual(body, MAIN)
                 self.assert_console_headers(headers)
 
+    def test_retired_portal_paths_are_gone(self):
+        for source in ("conf", "frontend"):
+            with self.subTest(source=source), serve("user", source) as (port, _, name):
+                for path in ("/assistant", "/assistant/", "/assistant/api/console/auth/callback"):
+                    self.assertEqual(410, request(port, path + "?code=retired-code-canary")[0], (source, path))
+                self.assertNotIn("retired-code-canary", docker("logs", name))
+
     def test_all_configs_deny_every_console_entry_without_configuration(self):
-        for portal in ("user", "teacher", "assistant"):
+        for portal in ("user", "teacher"):
             for source in ("frontend", "conf"):
                 with self.subTest(portal=portal, source=source), serve(portal, source) as (port, _, name):
-                    for prefix in ("", "/teacher", "/assistant"):
+                    for prefix in ("", "/teacher"):
                         for path in ("/console", "/console/", "/console/index.html", "/CONSOLE/", "/%63onsole/",
                                      "/api/console", "/api/console/probe", "/API/CONSOLE/auth/start",
                                      "/api/console/auth/callback?code=private-code-canary&state=private-state-canary"):
@@ -195,13 +202,6 @@ class ConsoleNginxRuntime(unittest.TestCase):
 
     def test_teacher_deployed_config(self):
         self.check_routes("teacher", "conf")
-
-    def test_assistant_image_config(self):
-        self.check_routes("assistant", "frontend")
-
-    def test_assistant_deployed_config(self):
-        self.check_routes("assistant", "conf")
-
 
 if __name__ == "__main__":
     unittest.main()

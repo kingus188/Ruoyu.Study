@@ -287,7 +287,7 @@ curl -s -o /dev/null -w "%{http_code}" http://<target-host>:<host-port>/
 
 **根因**：前端 Nginx 在启动时解析了 Docker 上游容器名；API 容器重建后 IP 改变，Nginx 仍缓存旧地址。
 
-**修复**：确认新 API 健康后重启对应前端容器，让 Nginx 重新解析上游。User、Teacher、Assistant Portal 均适用。若前端直接代理局域网 API，应在部署目录的 Nginx 配置中使用实际 host 地址。
+**修复**：确认新 API 健康后重启对应前端容器，让 Nginx 重新解析上游。User、Teacher Portal 均适用。若前端直接代理局域网 API，应在部署目录的 Nginx 配置中使用实际 host 地址。
 
 ---
 

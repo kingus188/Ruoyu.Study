@@ -99,14 +99,6 @@
   --role: #3f5b79;
   --role-soft: #e7ecf2;
 }
-.portal--assistant {
-  --accent: #896531;
-  --accent-deep: #694b21;
-  --accent-soft: #f2ebdd;
-  --accent-line: #ddcba9;
-  --role: #896531;
-  --role-soft: #f2ebdd;
-}
 
 /* ---------- 2. Reset & base ---------- */
 *,
@@ -6656,12 +6648,6 @@ button:focus-visible {
 
 .dialog .chip-scroll, .drawer .chip-scroll { margin: 0; padding: 0; }
 
-/* assistant review desktop grid */
-.assistant-review-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (min-width: 900px) {
-  .assistant-review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .assistant-review-grid .queue-card { height: 100%; }
-}
 @media (max-width: 1023px) {
   .quiz-idle .mode-grid { display: none; }
 }

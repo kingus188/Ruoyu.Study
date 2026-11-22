@@ -108,7 +108,7 @@ cd Ruoyu.Study/script/build-script
 # 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序；DocLibrary 已迁出为外部 Doctheca，ADR-0012，不再由本仓库构建）：
 #     03-student → 05-homework
 #     → 20/21-teacher-portal
-#     → 30/31-user-portal → 40/41-assistant-portal
+#     → 30/31-user-portal
 sudo bash 00-all.build.sh
 ```
 

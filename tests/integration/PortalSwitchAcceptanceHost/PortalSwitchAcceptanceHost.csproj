@@ -5,6 +5,5 @@
     <ProjectReference Include="../../../src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj" Aliases="testTools" />
     <ProjectReference Include="../../../src/user_portal/backend/WebApi/WebApi.csproj" Aliases="student" />
     <ProjectReference Include="../../../src/teacher_portal/backend/TeacherWebApi/TeacherWebApi.csproj" Aliases="teacher" />
-    <ProjectReference Include="../../../src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj" Aliases="assistant" />
   </ItemGroup>
 </Project>

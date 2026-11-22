@@ -4,7 +4,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 /// Role-membership store abstraction used by <see cref="PortalSsoControllerBase"/> and by
 /// <c>StaffPortalAuthorizationFilter</c> (staff check for shared controllers in staff portals).
 /// Each portal registers a concrete implementation wrapping its
-/// <c>XxxDbService</c> (<c>TeacherRoleStore</c> / <c>AssistantRoleStore</c>).
+/// <c>XxxDbService</c> (<c>TeacherRoleStore</c>).
 /// </summary>
 public interface IRoleStore
 {

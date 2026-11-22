@@ -106,14 +106,13 @@ JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` �
 |------|----|------|
 | `Student` | `"student"` | 学生（仅可使用 tag，不可 CRUD） |
 | `Teacher` | `"teacher"` | 教师（可 CRUD 自己创建的 tag） |
-| `Assistant` | `"assistant"` | 助教（可 CRUD 自己创建的 tag） |
 | `Admin` | `"admin"` | 管理员（保留，未在 JWT 中使用，admin 走 Cookie 认证） |
-| `StaffRoles` | `[Teacher, Assistant, Admin]` | 教职工角色集合（用于 tag CRUD 等教职员操作） |
+| `StaffRoles` | `[Teacher, Admin]` | 教职工角色集合（用于 tag CRUD 等教职员操作） |
 
 ### 使用场景
 
 - **Tag CRUD 权限**（原 QuestionBank，已迁出为 Quaestura 并使用其自带常量副本）：写操作要求 `IsInAnyRole(StaffRoles)`，修改/删除附加 `CreatedBy == 当前 userId` 归属校验
-- **BFF 角色判定**：teacher_portal/assistant_portal 的 AuthController 角色字符串应统一引用 `RoleConstants.Teacher`/`RoleConstants.Assistant`，不再硬编码（后续清理任务）
+- **BFF 角色判定**：teacher_portal 的 AuthController 角色字符串应统一引用 `RoleConstants.Teacher`，不再硬编码（后续清理任务）
 
 ### 设计约束
 
@@ -137,7 +136,7 @@ JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` �
 | `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `OssPathPrefixConstantsTests.cs` | Uploads/Mistakes/Homework 常量值、`All` 列表计数与顺序、所有常量以 `/` 结尾、`All` 包含全部已知前缀 |
-| `RoleConstantsTests.cs` | Student/Teacher/Assistant/Admin 常量值、`StaffRoles` 包含 Teacher/Assistant/Admin 但不含 Student |
+| `RoleConstantsTests.cs` | Student/Teacher/Admin 常量值、`StaffRoles` 包含 Teacher/Admin 但不含 Student |
 
 ### 测试设计要点
 

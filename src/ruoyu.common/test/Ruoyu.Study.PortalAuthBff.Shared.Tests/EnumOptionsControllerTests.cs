@@ -44,7 +44,7 @@ public class EnumOptionsControllerTests : TestBase
     [Fact]
     public async Task WithTeacherSettings_ReturnsNoClassifications()
     {
-        // Arrange — teacher/assistant-style config: IncludeClassifications=false (default)
+        // Arrange — teacher-style config: IncludeClassifications=false (default)
         Factory.EnumOptions.IncludeClassifications = false;
 
         // Act

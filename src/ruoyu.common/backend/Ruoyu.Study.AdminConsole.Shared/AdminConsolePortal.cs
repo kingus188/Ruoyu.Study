@@ -2,7 +2,7 @@ namespace Ruoyu.Study.AdminConsole;
 
 /// <summary>
 /// What distinguishes one Portal's console from another's. Portals can share a browser
-/// origin (Teacher and Assistant Portal sit under User Web's origin), so each console needs
+/// origin (Teacher Portal sits under User Web's origin), so each console needs
 /// its own cookie names.
 /// </summary>
 /// <param name="SessionCookieName">The opaque console session cookie.</param>
