@@ -20,7 +20,10 @@ async function menu(page) {
   await page.locator('.topbar-account').click()
   await page.locator('.menu-access-status').waitFor({ state: 'hidden' })
 }
-function destination(page, role) { return page.locator('button.menu-site').filter({ has: page.locator('b').filter({ hasText: new RegExp(`^${labels[role]}$`) }) }) }
+async function switchOnce(page, role) {
+  await page.locator('button.menu-site').filter({ has: page.locator('b').filter({ hasText: new RegExp(`^${labels[role]}$`) }) }).click()
+  await page.getByRole('button', { name: '仅本次切换' }).click()
+}
 async function login(page, role, method, phone) {
   await page.goto(base + prefix(role))
   await page.locator('.login-landing-btn').click()
@@ -59,7 +62,7 @@ async function pair(page, role) { return page.evaluate(({ a, r }) => [localStora
       for (const target of [sites[1-i], source, sites[1-i], source]) {
         const before = await pair(page, current)
         await menu(page)
-        await destination(page, target).click()
+        await switchOnce(page, target)
         await page.waitForURL(base + prefix(target))
         await page.locator('.topbar-account').waitFor()
         await account(page, target)
@@ -79,16 +82,16 @@ async function pair(page, role) { return page.evaluate(({ a, r }) => [localStora
       localStorage.setItem('teacherRefreshToken', 'synthetic-old-other-refresh')
       localStorage.setItem('teacherData', JSON.stringify({ userInfo: { userId: 'other-account' } }))
     })
-    await menu(page); await destination(page, 'teacher').click()
+    await menu(page); await switchOnce(page, 'teacher')
     await page.waitForURL(base + '/teacher/'); await page.locator('.topbar-account').waitFor(); await account(page, 'teacher')
-    await menu(page); await destination(page, 'student').click()
+    await menu(page); await switchOnce(page, 'student')
     await page.waitForURL(base + '/'); await page.locator('.topbar-account').waitFor()
     const sourcePair = await pair(page, 'student'), targetPair = await pair(page, 'teacher')
     // Revoke after the menu's successful permission lookup, before target admission.
     await menu(page)
     await control(base, { teacher: false })
     const denied = page.waitForResponse(r => r.url() === base + '/teacher/api/auth/sso')
-    await destination(page, 'teacher').click()
+    await switchOnce(page, 'teacher')
     check((await denied).status() === 403, 'fresh target membership overrides a previously visible menu')
     await page.waitForTimeout(100)
     assert.deepEqual(await pair(page,'student'),sourcePair); assert.deepEqual(await pair(page,'teacher'),targetPair)
@@ -99,7 +102,7 @@ async function pair(page, role) { return page.evaluate(({ a, r }) => [localStora
     await menu(page)
     await control(provider.address, { removeTrustFrom:'alpha', removeTrustTo:'beta' })
     const noTrust = page.waitForResponse(r => r.url() === base + '/teacher/api/auth/sso')
-    await destination(page,'teacher').click()
+    await switchOnce(page, 'teacher')
     check((await noTrust).status() === 401, 'missing trust rejects the next exchange')
     await page.waitForTimeout(100)
     assert.deepEqual(await pair(page,'teacher'),targetPair)

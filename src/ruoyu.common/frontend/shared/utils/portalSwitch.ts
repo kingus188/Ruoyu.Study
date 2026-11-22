@@ -4,15 +4,28 @@ export const portalStorageKeys = {
   student: { path: '/', access: 'authToken', refresh: 'userRefreshToken', data: 'userData' },
   teacher: { path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
 } as const
-const pending = new Set<PortalRole>()
+const pending = new Map<PortalRole, string>()
+const preferenceKey = (accountId: string) => `defaultPortal:${accountId}`
+
+export function preferredPortal(accountId: string, storage: Storage = localStorage): PortalRole | null {
+  const role = storage.getItem(preferenceKey(accountId))
+  return role === 'student' || role === 'teacher' ? role : null
+}
+
+interface SwitchOptions {
+  remember?: boolean
+  request?: typeof fetch
+  storage?: Storage
+  navigate?: (path: string) => void
+}
 
 /** Use only this Portal's credentials; replace a destination only after a confirmed same-account grant. */
 export async function switchPortal(source: PortalRole, target: PortalRole, accountId: string, accessToken: string,
-  request: typeof fetch = fetch, storage: Storage = localStorage,
-  navigate: (path: string) => void = path => window.location.assign(path)): Promise<boolean> {
+  { remember = false, request = fetch, storage = localStorage,
+    navigate = path => window.location.assign(path) }: SwitchOptions = {}): Promise<boolean> {
   if (source === target) return true
   const from = portalStorageKeys[source], to = portalStorageKeys[target]
-  if (!from || !to || pending.has(source)) return true
+  if (!from || !to || pending.get(source) === accessToken) return true
   const refreshToken = storage.getItem(from.refresh)
   if (!accountId || !accessToken || !refreshToken) return false
   if (storage.getItem(from.access) !== accessToken) throw new Error('账号已变化，请重新打开账号菜单')
@@ -21,7 +34,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     && storage.getItem(to.access) === targetAccess && storage.getItem(to.refresh) === targetRefresh
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)
-  pending.add(source)
+  pending.set(source, accessToken)
   try {
     const response = await request(`${to.path}api/auth/sso`, {
       method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
@@ -30,7 +43,10 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     }).catch(() => { throw new Error('切换暂时不可用，请稍后重试') })
     if (!current()) throw new Error('账号已变化，本次切换已取消')
     if (response.status === 401) return false
-    if (response.status === 403) throw new Error('当前账号没有目标门户权限，或目标登录方式不可用')
+    if (response.status === 403) {
+      if (preferredPortal(accountId, storage) === target) storage.removeItem(preferenceKey(accountId))
+      throw new Error('当前账号没有目标门户权限，或目标登录方式不可用')
+    }
     if (!response.ok) throw new Error('切换暂时不可用，请稍后重试')
     const data = await response.json().catch(() => { throw new Error('切换结果校验失败，请重试') })
     if (!current()) throw new Error('账号已变化，本次切换已取消')
@@ -50,6 +66,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     }
     writes.set(target === 'student' ? 'lastSelectedStudentId' : `${target}LastSelectedStudentId`, null)
     writes.set(to.access, data.accessToken)
+    if (remember) writes.set(preferenceKey(accountId), target)
     const previous = new Map([...writes.keys()].map(key => [key, storage.getItem(key)]))
     try {
       for (const [key, value] of writes) value === null ? storage.removeItem(key) : storage.setItem(key, value)
@@ -63,6 +80,6 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     return true
   } finally {
     clearTimeout(timer)
-    pending.delete(source)
+    if (pending.get(source) === accessToken) pending.delete(source)
   }
 }

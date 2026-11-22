@@ -1,5 +1,5 @@
 <template>
-  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen || immersive">
+  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -94,7 +94,7 @@
       </header>
 
       <main class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
-        <slot />
+        <slot :request-portal-switch="requestPortalSwitch" />
       </main>
 
       <nav v-if="isAuthenticated" class="portal-tabbar" aria-label="底部导航">
@@ -124,13 +124,32 @@
       @close="menuOpen = false"
       @profile="$emit('select', 'me')"
       @logout="$emit('logout')"
-      @switch-portal="$emit('switch-portal', $event)"
+      @switch-portal="requestPortalSwitch"
     />
+    <ConfirmDialog
+      :visible="!!switchTarget"
+      :title="`切换到${targetLabel}站？`"
+      description="可以只切换这一次，也可以记住这个账号在此浏览器的默认站点。"
+      :confirm-text="rememberTarget ? '设为默认并切换' : '仅本次切换'"
+      confirm-btn-class="primary"
+      managed-focus
+      @cancel="switchTarget = null"
+      @confirm="confirmSwitch"
+    >
+      <template #extra>
+        <label class="default-portal-choice">
+          <input v-model="rememberTarget" type="checkbox">
+          下次登录时默认进入{{ targetLabel }}站
+        </label>
+      </template>
+    </ConfirmDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import type { PortalRole } from '../../utils/portalAccess'
+import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PortalAccountMenu from './PortalAccountMenu.vue'
 
 export interface PortalTab {
@@ -172,12 +191,27 @@ const props = withDefaults(defineProps<{
   immersive: false,
 })
 
-defineEmits<{
+const emit = defineEmits<{
   select: [tab: string]
   students: []
   logout: []
-  'switch-portal': [role: 'student' | 'teacher']
+  'switch-portal': [role: PortalRole, remember: boolean]
 }>()
+
+const switchTarget = ref<PortalRole | null>(null)
+const rememberTarget = ref(false)
+const targetLabel = computed(() => switchTarget.value === 'teacher' ? '教师' : '学生')
+
+function requestPortalSwitch(target: PortalRole) {
+  if (!props.isAuthenticated || target === props.role) return
+  rememberTarget.value = false
+  switchTarget.value = target
+}
+
+function confirmSwitch() {
+  if (switchTarget.value) emit('switch-portal', switchTarget.value, rememberTarget.value)
+  switchTarget.value = null
+}
 
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
@@ -191,6 +225,7 @@ const openAccountMenu = (event: MouseEvent) => {
 
 watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.account, props.role, props.activeTab], () => {
   menuOpen.value = false
+  switchTarget.value = null
 })
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
@@ -212,6 +247,18 @@ const icons: Record<string, string> = {
 </script>
 
 <style scoped>
+.default-portal-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+.default-portal-choice input { accent-color: var(--color-brand); }
+
 .portal-shell {
   display: flex;
   width: 100%;

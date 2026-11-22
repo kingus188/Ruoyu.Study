@@ -99,7 +99,7 @@ function collect(node, out = []) {
   out.push(node)
   if (typeof node !== 'object') return out
   if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
-  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot({}), out)
   return out
 }
 function rendered(render) {

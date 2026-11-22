@@ -175,6 +175,8 @@ export function useAuth() {
     }
     if (data.refreshToken) {
       localStorage.setItem('teacherRefreshToken', data.refreshToken)
+    } else {
+      localStorage.removeItem('teacherRefreshToken')
     }
     saveTeacherData()
 
@@ -250,8 +252,8 @@ export function useAuth() {
     return fetch(apiUrl(url), { ...options, headers })
   })
 
-  const navigateToPortal = async (target: PortalRole) => {
-    if (!await switchPortal('teacher', target, userInfo.value?.userId || '', authToken.value || '')) showLogin()
+  const navigateToPortal = async (target: PortalRole, remember: boolean) => {
+    if (!await switchPortal('teacher', target, userInfo.value?.userId || '', authToken.value || '', { remember })) showLogin()
   }
 
   const restoreSession = async () => {

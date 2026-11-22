@@ -339,10 +339,12 @@ public class EnumOptionsSettings
 - 既有 JWT 中间件验证当前 access token。`PortalSwitchGrant` 通过既有 `IIdentityTokenExchange` 和目标端自己的 AppId/AppSecret 请求 SignaCore，交换结果必须属于同一个认证账号且包含完整凭据。客户端不能指定另一个账号或应用密钥。
 - SignaCore 每跳按凭据当前所属应用到目标应用的显式有向信任检查，同时检查账号、应用和目标准入。派生凭据可以继续交换；不同应用签发独立凭据，不轮换来源凭据。两端完整双向覆盖需要两条明确配置的信任；代码不假定部署已存在这些记录。
 - 教师同时要求最新目标角色和本地身份，复用普通登录的科目/学生初始化。学生目标必须有当前账号的有效学生关联；普通学生登录无关联时的原行为保持不变。前端菜单仅控制展示，目标后端始终再次检查权限。
-- 成功返回 JSON 登录结果并禁止缓存。失败不返回凭据，不写浏览器状态。跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
+- The target returns the successful login result as non-cacheable JSON. A failed switch leaves the existing portal credentials intact. 跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
 - 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
 - 前端比对结果账号、目标权限和完整凭据后才替换目标登录状态；清除该目标旧学生/科目选择。请求期间源端退出/换账号或目标凭据变化会丢弃结果。失败保留源端和目标原会话；目标原为其他账号时只在成功后替换。存储写入失败尝试恢复旧值并停止导航。
 - 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加全站退出。同一 Portal 内的自动续期见[会话续期契约](#会话续期契约)。
+
+The browser saves a default site under the authenticated account ID when the user opts in and the target SSO succeeds. A one-time switch preserves the previous choice. On a later password or SMS sign-in, a different default triggers one ordinary SSO request. The destination checks current teacher membership or student mapping before navigation. A 403 removes the matching default. An ambiguous or temporary failure keeps the preference and leaves the user signed in on the source site. Session restoration, SSO arrivals and explicit student reminder links keep their requested destination.
 
 发布顺序：先部署允许多跳的 SignaCore，确认两条有向信任和目标准入，再同步发布两个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
 

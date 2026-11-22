@@ -7,7 +7,7 @@ const ts = createRequire(path.join(root, 'src/user_portal/frontend/package.json'
 const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/utils/portalSwitch.ts'), 'utf8')
 const ctx = vm.createContext({ exports: {}, Set, Map, Error, AbortController, setTimeout, clearTimeout })
 vm.runInContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, ctx)
-const { switchPortal, portalStorageKeys: keys } = ctx.exports
+const { switchPortal, preferredPortal, portalStorageKeys: keys } = ctx.exports
 const roles = ['student', 'teacher']
 const result = (role, account = 'same-account') => ({ success: true, accessToken: role + '-new-access', refreshToken: role + '-new-refresh', userInfo: { userId: account, subjects: [2] }, isTeacher: role === 'teacher', students: [{ id: 'student-id' }], hasStudent: true })
 function fixture(source = 'student', target = 'teacher', responder = () => new Response(JSON.stringify(result(target)))) {
@@ -15,7 +15,8 @@ function fixture(source = 'student', target = 'teacher', responder = () => new R
   for (const role of roles) { values.set(keys[role].access, role + '-access'); values.set(keys[role].refresh, role + '-refresh') }
   const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
   const request = async (url, init) => { calls.push({ url, init }); return responder() }
-  const run = (from = source, to = target) => switchPortal(from, to, 'same-account', storage.getItem(keys[from].access), request, storage, p => navigation.push(p))
+  const run = (from = source, to = target, remember = false) => switchPortal(from, to, 'same-account',
+    storage.getItem(keys[from].access), { request, storage, navigate: p => navigation.push(p), remember })
   return { values, storage, calls, navigation, run }
 }
 
@@ -92,4 +93,30 @@ test('malformed JSON never exposes an upstream credential fragment in the UI err
   const f = fixture('student', 'teacher', () => new Response('{"refreshToken":"SECRET_CANARY'))
   await assert.rejects(f.run(), error => !error.message.includes('SECRET_CANARY'))
   assert.equal(f.navigation.length, 0)
+})
+
+test('only a granted opt-in sets the account default, and a one-time visit preserves it', async () => {
+  let target = 'teacher'
+  const f = fixture('student', target, () => new Response(JSON.stringify(result(target))))
+  await f.run('student', target, true)
+  assert.equal(preferredPortal('same-account', f.storage), 'teacher')
+  assert.equal(preferredPortal('other-account', f.storage), null)
+  target = 'student'
+  await f.run('teacher', target)
+  assert.equal(preferredPortal('same-account', f.storage), 'teacher')
+  await f.run('teacher', target, true)
+  assert.equal(preferredPortal('same-account', f.storage), 'student')
+})
+
+test('a refused target clears only its matching default, transient failure preserves the choice', async () => {
+  for (const status of [401, 403, 503]) {
+    const f = fixture('student', 'teacher', () => new Response(null, { status }))
+    f.values.set('defaultPortal:same-account', 'teacher')
+    f.values.set('defaultPortal:other-account', 'teacher')
+    if (status === 401) assert.equal(await f.run(), false)
+    else await assert.rejects(f.run())
+    assert.equal(preferredPortal('same-account', f.storage), status === 403 ? null : 'teacher')
+    assert.equal(preferredPortal('other-account', f.storage), 'teacher')
+    assert.deepEqual(f.navigation, [])
+  }
 })

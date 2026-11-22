@@ -1,5 +1,6 @@
 <template>
   <PortalShell
+    v-slot="{ requestPortalSwitch }"
     role="student"
     role-name="学生"
     role-en="STUDENT"
@@ -137,7 +138,7 @@
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
-          @teacher-portal="handlePortalSwitch('teacher')"
+          @teacher-portal="requestPortalSwitch('teacher')"
           @logout="handleLogout"
         />
       </div>
@@ -156,7 +157,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" />
+    <LoginDialog role="student" :stay-on-site="!!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector @confirm="handleStudentSelected" />
     <ToastDisplay />
@@ -355,8 +356,8 @@ const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
 }
-async function handlePortalSwitch(target: 'student' | 'teacher') {
-  try { await navigateToPortal(target) }
+async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
+  try { await navigateToPortal(target, remember) }
   catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
 }
 </script>

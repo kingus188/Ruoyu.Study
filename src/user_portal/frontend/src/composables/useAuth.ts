@@ -166,6 +166,7 @@ export function useAuth() {
     signal?.throwIfAborted()
 
     sessionGeneration++
+    isTeacher.value = false
     isLoggedIn.value = true
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
@@ -178,6 +179,8 @@ export function useAuth() {
     }
     if (data.refreshToken) {
       localStorage.setItem('userRefreshToken', data.refreshToken)
+    } else {
+      localStorage.removeItem('userRefreshToken')
     }
     saveUserData()
 
@@ -262,24 +265,20 @@ export function useAuth() {
       return
     }
 
+    const generation = sessionGeneration
+    let allowed = false
     try {
       const response = await fetch('/api/auth/check-teacher', {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}` },
+        cache: 'no-store',
       })
-
-      if (response.ok) {
-        const data = await response.json()
-        isTeacher.value = !!data.isTeacher
-      } else {
-        isTeacher.value = false
-      }
-    } catch {
-      isTeacher.value = false
-    }
+      if (response.ok) allowed = (await response.json()).isTeacher === true
+    } catch { /* An unavailable permission check keeps the shortcut hidden. */ }
+    if (generation === sessionGeneration && authToken.value === token) isTeacher.value = allowed
   }
 
-  const navigateToPortal = async (target: PortalRole) => {
-    if (!await switchPortal('student', target, userInfo.value?.userId || '', authToken.value || '')) showLogin()
+  const navigateToPortal = async (target: PortalRole, remember: boolean) => {
+    if (!await switchPortal('student', target, userInfo.value?.userId || '', authToken.value || '', { remember })) showLogin()
   }
 
   const restoreSession = async () => {
