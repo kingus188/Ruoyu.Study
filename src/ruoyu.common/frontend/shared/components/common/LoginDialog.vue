@@ -80,7 +80,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import type { LoginCredentials, LoginMethod } from '@shared/types/auth'
 import { requestLoginOptions, requestSmsCode, SmsLoginDisabledError } from '@shared/utils/login'
-import { preferredPortal, switchPortal } from '@shared/utils/portalSwitch'
+import { switchToDefaultPortal } from '@shared/utils/portalSwitch'
 import { useToast } from '@shared/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
@@ -317,11 +317,9 @@ async function followDefaultSite(accountId: string, token: string) {
   const sameSession = () => !disposed && auth.isLoggedIn.value && auth.authToken.value === token
     && auth.userInfo.value?.userId === accountId
   if (!sameSession()) return
-  const target = preferredPortal(accountId)
-  if (!target || target === props.role) return
 
   try {
-    if (await switchPortal(props.role, target, accountId, token)) return
+    if (await switchToDefaultPortal(props.role, accountId, token)) return
     if (sameSession()) showToast('暂时无法进入默认站点，已留在本站', 'warning')
   } catch (error) {
     if (sameSession()) showToast(error instanceof Error ? error.message : '暂时无法进入默认站点，已留在本站', 'warning')
@@ -351,7 +349,8 @@ const handleLogin = async () => {
     // Successful login closes the drawer synchronously and clears any pending action.
     const stayOnSite = props.stayOnSite || !!pendingAction.value
     const data = await login(credentials, request.signal)
-    if (!stayOnSite && data.userInfo && data.accessToken) {
+    const canUseDefault = props.role !== 'student' || data.students?.length > 0
+    if (canUseDefault && !stayOnSite && data.userInfo && data.accessToken) {
       await followDefaultSite(data.userInfo.userId, data.accessToken)
     }
     if (!isCurrent(request, loginRequest, opened)) return

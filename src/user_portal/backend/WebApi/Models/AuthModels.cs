@@ -23,6 +23,7 @@ public class LoginResponse
     public long ExpiresAt { get; set; }
     public UserInfo? UserInfo { get; set; }
     public List<StudentInfo>? Students { get; set; }
+    public bool StudentLookupConfirmed { get; set; }
     public bool HasStudent { get; set; } = true;
 }
 

@@ -132,9 +132,7 @@ public class AuthController : ControllerBase
             };
 
             var userId = response.UserInfo.UserId;
-            var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
-            loginResult.HasStudent = students.Count > 0;
-            loginResult.Students = students;
+            await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
 
             return Ok(loginResult);
         }
@@ -144,6 +142,21 @@ public class AuthController : ControllerBase
             _logger.LogError("Identity token exchange failed.");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+    }
+
+    private async Task LoadStudentAccessAsync(LoginResponse result, string userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            result.Students = await _studentInfoFetcher.FetchStrictAsync(userId, cancellationToken);
+            result.StudentLookupConfirmed = true;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("Student access lookup failed. ErrorType={ErrorType}", ex.GetType().Name);
+            result.Students = [];
+        }
+        result.HasStudent = result.Students.Count > 0;
     }
 
     [HttpPost("sso")]
@@ -158,19 +171,20 @@ public class AuthController : ControllerBase
             var response = await PortalSwitchGrant.ExchangeAsync(
                 _tokenExchange, User, request.RefreshToken, "user", cancellationToken);
             if (response == null) return Unauthorized();
-            var students = await _studentInfoFetcher.FetchAsync(response.UserInfo!.UserId, cancellationToken);
-            if (!students.Any(student => !string.IsNullOrWhiteSpace(student.Id))) return Forbid();
-            return Ok(new LoginResponse
+            var result = new LoginResponse
             {
                 Success = true, AccessToken = response.AccessToken, RefreshToken = response.RefreshToken,
                 ExpiresIn = response.ExpiresIn, ExpiresAt = response.ExpiresAt,
                 UserInfo = new WebApi.Models.UserInfo
                 {
-                    UserId = response.UserInfo.UserId, Username = response.UserInfo.Username,
+                    UserId = response.UserInfo!.UserId, Username = response.UserInfo.Username,
                     AuthMethod = response.UserInfo.AuthMethod
                 },
-                HasStudent = true, Students = students
-            });
+            };
+            await LoadStudentAccessAsync(result, response.UserInfo.UserId, cancellationToken);
+            if (!result.StudentLookupConfirmed) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (!result.Students!.Any(student => !string.IsNullOrWhiteSpace(student.Id))) return Forbid();
+            return Ok(result);
         }
         catch (HttpRequestException)
         {
@@ -205,16 +219,15 @@ public class AuthController : ControllerBase
             }
         };
 
-        var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
-        loginResult.HasStudent = students.Count > 0;
-        loginResult.Students = students;
+        await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
 
         return Ok(loginResult);
     }
 
     [HttpGet("check-teacher")]
     [Authorize]
-    public async Task<IActionResult> CheckTeacher()
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> CheckTeacher(CancellationToken cancellationToken = default)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? User.FindFirst("sub")?.Value
@@ -225,7 +238,7 @@ public class AuthController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            return Ok(new { isTeacher = false });
+            return Unauthorized();
         }
 
         var teacherPortalUrl = _configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
@@ -237,7 +250,7 @@ public class AuthController : ControllerBase
 
             // Passthrough the caller's JWT so Teacher Portal can authorize the request
             // via its [Authorize] policy on the check-teacher endpoint.
-            var request = new HttpRequestMessage(HttpMethod.Get,
+            using var request = new HttpRequestMessage(HttpMethod.Get,
                 $"{teacherPortalUrl}/api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone)}");
             var authorization = Request.Headers.Authorization.ToString();
             if (!string.IsNullOrEmpty(authorization))
@@ -245,20 +258,20 @@ public class AuthController : ControllerBase
                 request.Headers.TryAddWithoutValidation("Authorization", authorization);
             }
 
-            var response = await httpClient.SendAsync(request);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
 
             if (response.IsSuccessStatusCode)
             {
-                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken);
                 return Ok(new { isTeacher = result.GetProperty("isTeacher").GetBoolean() });
             }
 
-            return Ok(new { isTeacher = false });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Check-teacher request failed");
-            return Ok(new { isTeacher = false });
+            _logger.LogWarning("Teacher access lookup failed. ErrorType={ErrorType}", ex.GetType().Name);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
     }
 

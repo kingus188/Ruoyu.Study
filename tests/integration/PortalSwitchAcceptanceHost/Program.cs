@@ -109,6 +109,9 @@ async Task SetMembership(bool teacherGranted) {
     if (teacherGranted) { td.TeacherAccounts.Add(new teacher::TeacherWebApi.Database.Entity.TeacherAccount { UserId = accountId, Phone = "13900000000" }); await td.SaveChangesAsync(); }
 }
 sealed class AcceptanceStudents(string accountId) : IStudentInfoFetcher {
+    public Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken) =>
+        FetchAsync(userId, cancellationToken);
+
     public bool Granted { get; set; } = true;
     public Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken = default) => Task.FromResult(
         Granted && userId == accountId ? new List<StudentInfo> { new() { Id = "acceptance-student", Name = "Local acceptance student", IsDefault = true } } : new List<StudentInfo>());

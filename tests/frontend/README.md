@@ -288,6 +288,8 @@ The focused regression runs actual TypeScript with the existing Vue/Node tools:
 node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs
 ```
 
+After building both portals, run `node tests/frontend/teacher-only-login.browser.cjs` with the existing Playwright runtime. It checks direct teacher admission, the two independent lookup outages, retry, confirmed absence and SSO denial against controlled BFF replies. Set `PORTAL_SCREENSHOT_DIR` to an existing directory to capture the landing and recovery screens.
+
 The complete browser acceptance uses the changed SignaCore checkout and this checkout. Build both frontend applications (`npm run build` in each frontend folder), then start these two owned loopback test hosts in separate terminals. Use absolute paths for the two temporary JSON files, `SIGNACORE_CHECKOUT` and `RUOYU_CHECKOUT`:
 
 ```sh

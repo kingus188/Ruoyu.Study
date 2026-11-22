@@ -12,7 +12,7 @@
     @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
-    :is-authenticated="isLoggedIn"
+    :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
@@ -29,6 +29,15 @@
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
+
+    <div v-else-if="studentLanding !== 'ready'" class="ip-page">
+      <section v-if="landingMessage" class="ip-panel access-message" role="status">
+        <h2>{{ landingMessage }}</h2>
+        <p>{{ studentLanding === 'noAccess' ? '当前账号尚未关联学生，也未开通教师权限。' : '你仍处于登录状态，可以重新检查。' }}</p>
+        <button v-if="studentLanding !== 'noAccess'" type="button" @click="retryStudentLanding(!!pendingLink)">重试</button>
+        <button type="button" @click="logout(); showLogin()">切换账号</button>
+      </section>
+    </div>
 
     <template v-else>
       <div v-if="activeTab === 'mistakes'" class="ip-page">
@@ -145,7 +154,7 @@
     </template>
 
     <Transition name="toast">
-      <div v-if="showNoStudentTip" class="no-student-tip">
+      <div v-if="showNoStudentTip && studentLanding === 'ready'" class="no-student-tip">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <circle cx="12" cy="12" r="9"/>
           <path d="M12 8v4M12 16v.1"/>
@@ -215,8 +224,14 @@ const baseTabs = [
 
 const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, restoreSession, navigateToPortal, pendingAction, isTeacher, logout, selectStudent,
+  showLogin, isRestoringSession, restoreSession, navigateToPortal, studentLanding, retryStudentLanding, pendingAction, isTeacher, logout, selectStudent,
 } = useAuth()
+const landingMessage = computed(() => ({
+  ready: '', checking: '',
+  noAccess: '当前账号暂无可用站点',
+  lookupFailed: '暂时无法确认站点权限',
+  switchFailed: '暂时无法进入教师站',
+})[studentLanding.value])
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
 function startResubmission(status: string) {
@@ -257,7 +272,7 @@ const linkedHomeworkId = useLinkedHomework()
 let restoringForLink = true
 const applyStudentLink = (): boolean => {
   const link = pendingLink.value
-  if (!link || !isLoggedIn.value || restoringForLink) return false
+  if (!link || !isLoggedIn.value || studentLanding.value !== 'ready' || restoringForLink) return false
   pendingLink.value = null
   // An account linked to several students switches to the one the reminder is about.
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
@@ -338,7 +353,7 @@ watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => {
   if (!isLoggedIn.value || activeTab.value !== 'homework') void refreshHomeworkBadge()
 }, { immediate: true })
 
-watch(isLoggedIn, (newVal) => {
+watch([isLoggedIn, studentLanding], ([newVal]) => {
   // Any sign-out (explicit or an expired session) starts the next login on 错题.
   if (!newVal) {
     activeTab.value = 'mistakes'
@@ -363,6 +378,12 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
 </script>
 
 <style scoped>
+.access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }
+.access-message h2 { font-size: 20px; }
+.access-message p { margin: 12px 0 20px; color: var(--color-text-secondary); }
+.access-message button { padding: 10px 16px; margin-right: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
+.access-message button:first-of-type { background: var(--color-brand); color: var(--color-surface-elevated); }
+
 
 .refresh-uploads { margin-left: auto; background: transparent; border: 0; color: var(--color-brand); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 10px; }
 .workspace-section {

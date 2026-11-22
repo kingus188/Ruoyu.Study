@@ -22,7 +22,7 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 function harness(portal, fetchImpl, lifecycle = [], options = {}) {
   const storage = new Map(), writes = [], logs = [], timers = new Map()
   let timerId = 0
-  const sandbox = { exports: {}, console: Object.fromEntries(['log', 'warn', 'error'].map(k => [k, (...args) => logs.push(args)])), Response, AbortController, Error, FormData, atob, setInterval: options.fakeTimers ? fn => { timers.set(++timerId, fn); return timerId } : setInterval, clearInterval: options.fakeTimers ? id => timers.delete(id) : clearInterval, setTimeout, clearTimeout, requestAnimationFrame: fn => { fn(); return 1 }, cancelAnimationFrame: () => {}, window: { innerHeight: 800 }, document: { addEventListener: () => {}, removeEventListener: () => {} }, fetch: fetchImpl,
+  const sandbox = { exports: {}, console: Object.fromEntries(['log', 'warn', 'error'].map(k => [k, (...args) => logs.push(args)])), Response, AbortController, AbortSignal, Error, FormData, atob, setInterval: options.fakeTimers ? fn => { timers.set(++timerId, fn); return timerId } : setInterval, clearInterval: options.fakeTimers ? id => timers.delete(id) : clearInterval, setTimeout, clearTimeout, requestAnimationFrame: fn => { fn(); return 1 }, cancelAnimationFrame: () => {}, window: { innerHeight: 800 }, document: { addEventListener: () => {}, removeEventListener: () => {} }, fetch: fetchImpl,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => { writes.push(key); storage.set(key, String(value)) }, removeItem: key => storage.delete(key) } }
   const context = vm.createContext(sandbox)
   const cache = new Map()
@@ -268,7 +268,7 @@ for (const [portal, target, targetPath] of [['user', 'teacher', '/teacher/'], ['
     let admitted = true
     const d = dialog(portal, async url => {
       if (url.includes('login-options')) return json(enabled)
-      if (!url.endsWith('/sso')) return json(reply())
+      if (!url.endsWith('/sso')) return json(reply({ students: [{ id: 'linked', name: 'Student' }], hasStudent: true }))
       return admitted ? json(reply({ students: [{ id: 'linked', name: 'Student' }] })) : new Response(null, { status: 403 })
     })
     const navigation = []
@@ -295,8 +295,40 @@ for (const [portal, target, targetPath] of [['user', 'teacher', '/teacher/'], ['
   })
 }
 
+test('a first SMS login with confirmed teacher-only access enters the teacher portal without saving a default', async () => {
+  const h = harness('user', async url => url.endsWith('/check-teacher') ? response({ isTeacher: true })
+    : response(reply({ studentLookupConfirmed: true })))
+  const navigation = []
+  h.context.window.location = { assign: path => navigation.push(path) }
+  await h.auth.login(sms)
+  assert.deepEqual(navigation, ['/teacher/'])
+  assert.equal(h.storage.has('defaultPortal:identity-1'), false)
+})
+
+test('a stale teacher membership reply after logout cannot start a teacher exchange', async () => {
+  const membership = deferred()
+  const started = deferred()
+  const calls = []
+  const h = harness('user', async url => {
+    calls.push(url)
+    if (url.endsWith('/check-teacher')) {
+      started.resolve()
+      return membership.promise
+    }
+    return response(reply({ studentLookupConfirmed: true }))
+  })
+  const login = h.auth.login(sms)
+  await started.promise
+  h.auth.logout()
+  membership.resolve(response({ isTeacher: true }))
+  await login
+  assert.equal(h.auth.isLoggedIn.value, false)
+  assert.equal(calls.some(url => url.endsWith('/sso')), false)
+})
+
 test('a student reminder takes precedence over a remembered teacher site on sign-in', async () => {
-  const d = dialog('user', url => url.includes('login-options') ? json(enabled) : json(reply()), { stayOnSite: true })
+  const d = dialog('user', url => url.includes('login-options') ? json(enabled) :
+    json(reply({ students: [{ id: 'linked', name: 'Student' }], hasStudent: true })), { stayOnSite: true })
   try {
     d.storage.set('defaultPortal:identity-1', 'teacher')
     await d.open(); fillPassword(d); await d.ui.handleLogin()

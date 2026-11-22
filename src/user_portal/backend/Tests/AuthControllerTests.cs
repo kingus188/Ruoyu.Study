@@ -37,6 +37,7 @@ public class AuthControllerTests : TestBase
     [InlineData("other-account", "student-id", 401)]
     [InlineData("test-user-id", "", 403)]
     [InlineData("test-user-id", null, 403)]
+    [InlineData("test-user-id", null, 503)]
     public async Task Sso_RequiresTheSameAccountAndAValidStudentMapping(string accountId, string? studentId, int status)
     {
         SetupAuthenticatedClient();
@@ -48,11 +49,12 @@ public class AuthControllerTests : TestBase
         });
         try
         {
+            if (status == 503) Factory.StudentFetcherException = new HttpRequestException("Mapping service unavailable");
             var response = await Client.PostAsJsonAsync("/api/auth/sso", new { refreshToken = "source-refresh" });
             ((int)response.StatusCode).Should().Be(status);
             if (status != 200) (await response.Content.ReadAsStringAsync()).Should().NotContain("target-access").And.NotContain("target-refresh");
         }
-        finally { Factory.AllowedStudents = null; Client.DefaultRequestHeaders.Clear(); }
+        finally { Factory.StudentFetcherException = null; Factory.AllowedStudents = null; Client.DefaultRequestHeaders.Clear(); }
     }
 
     [Fact]
@@ -137,7 +139,7 @@ public class AuthControllerTests : TestBase
     });
 
     Factory.MockStudentClient
-        .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+        .Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync(
             It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
         .ReturnsAsync(studentResponse);
@@ -171,7 +173,7 @@ public class AuthControllerTests : TestBase
     });
 
     Factory.MockStudentClient
-        .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+        .Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync(
             It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
         .ReturnsAsync(studentResponse);
@@ -266,7 +268,7 @@ public class AuthControllerTests : TestBase
         SetupIdentityHttpSuccess(tokenResponse);
 
         Factory.MockStudentClient
-            .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+            .Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync(
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Service unavailable"));
@@ -303,7 +305,7 @@ public class AuthControllerTests : TestBase
         SetupAuthenticatedClient();
 
         Factory.MockStudentClient
-            .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+            .Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync(
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Service unavailable"));
@@ -320,23 +322,25 @@ public class AuthControllerTests : TestBase
         result.Students.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task CheckTeacher_WithValidToken_ReturnsResult()
+    [Theory]
+    [InlineData(200, "{\"isTeacher\":true}", 200, true)]
+    [InlineData(200, "{\"isTeacher\":false}", 200, false)]
+    [InlineData(200, "{}", 503, false)]
+    [InlineData(502, "{}", 503, false)]
+    public async Task CheckTeacher_DistinguishesMembershipFromUnavailableAsync(int upstream, string body, int status, bool teacher)
     {
-        // Arrange
         SetupAuthenticatedClient();
-
-        // Act
+        Factory.MockTeacherHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage((System.Net.HttpStatusCode)upstream) { Content = new StringContent(body) });
         var response = await Client.GetAsync("/api/auth/check-teacher");
-
-        // Assert
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("isTeacher").GetBoolean().Should().BeFalse();
+        ((int)response.StatusCode).Should().Be(status);
+        if (status == 200)
+            (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("isTeacher").GetBoolean().Should().Be(teacher);
     }
 
     [Fact]
-    public async Task CheckTeacher_WithoutUserId_ReturnsNotTeacher()
+    public async Task CheckTeacher_WithoutUserId_ReturnsUnauthorized()
     {
         // Arrange - authenticated but no userId claim
         var claims = new[]
@@ -358,10 +362,7 @@ public class AuthControllerTests : TestBase
         // Act
         var response = await Client.GetAsync("/api/auth/check-teacher");
 
-        // Assert
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("isTeacher").GetBoolean().Should().BeFalse();
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
     }
 
     [Fact]

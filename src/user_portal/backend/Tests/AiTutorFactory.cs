@@ -114,6 +114,9 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
 
     private sealed class StudentFetcher(List<StudentInfo> students) : IStudentInfoFetcher
     {
+        public Task<List<StudentInfo>> FetchStrictAsync(string userId, CancellationToken cancellationToken) =>
+            FetchAsync(userId, cancellationToken);
+
         public Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

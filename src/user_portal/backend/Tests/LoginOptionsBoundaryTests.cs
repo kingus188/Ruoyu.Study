@@ -99,7 +99,7 @@ public sealed class LoginOptionsBoundaryTests
     {
         using var factory = new OptionsFactory();
         using var client = factory.CreateClient();
-        factory.Students.Setup(x => x.FetchAsync("configured-user", It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        factory.Students.Setup(x => x.FetchStrictAsync("configured-user", It.IsAny<CancellationToken>())).ReturnsAsync([]);
         factory.Handler.Status = 503;
         using var unavailable = await client.GetAsync("/api/auth/login-options");
         unavailable.StatusCode.Should().Be(HttpStatusCode.BadGateway);
@@ -107,7 +107,7 @@ public sealed class LoginOptionsBoundaryTests
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("success").GetBoolean().Should().BeTrue();
         factory.Handler.Calls.Should().Be(1);
-        factory.Students.Verify(x => x.FetchAsync("configured-user", It.IsAny<CancellationToken>()), Times.Once);
+        factory.Students.Verify(x => x.FetchStrictAsync("configured-user", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]

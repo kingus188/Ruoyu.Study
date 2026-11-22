@@ -63,7 +63,7 @@ public class LoginMethodsTests : TestBase
                 Id = $"student-{i}", Name = $"Student {i}", Grade = i + 1, IsDefault = i == studentCount - 1
             });
         }
-        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdAsync("identity-account-id", It.IsAny<CancellationToken>()))
+        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync("identity-account-id", It.IsAny<CancellationToken>()))
             .ReturnsAsync(studentResponse);
 
         var results = new List<LoginResponse>();
@@ -77,6 +77,7 @@ public class LoginMethodsTests : TestBase
             json.GetProperty("userInfo").GetProperty("userId").GetString().Should().Be("identity-account-id");
             var result = json.Deserialize<LoginResponse>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
             result.Success.Should().BeTrue();
+            result.StudentLookupConfirmed.Should().BeTrue();
             result.HasStudent.Should().Be(studentCount > 0);
             result.Students.Should().HaveCount(studentCount);
             result.UserInfo!.AuthMethod.Should().Be(method);
@@ -90,7 +91,7 @@ public class LoginMethodsTests : TestBase
             s.Id, s.Name, s.Grade, s.IsDefault
         }), options => options.ExcludingMissingMembers().WithStrictOrdering());
         Factory.FetcherRequestedAccountIds.Should().Equal("identity-account-id", "identity-account-id");
-        Factory.MockStudentClient.Verify(x => x.GetStudentsByIdentityAccountIdAsync("identity-account-id", It.IsAny<CancellationToken>()), Times.Exactly(2));
+        Factory.MockStudentClient.Verify(x => x.GetStudentsByIdentityAccountIdStrictAsync("identity-account-id", It.IsAny<CancellationToken>()), Times.Exactly(2));
         Factory.MockStudentClient.VerifyNoOtherCalls();
     }
 
@@ -111,7 +112,7 @@ public class LoginMethodsTests : TestBase
                 sent = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement.Clone();
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Success(method)) };
             });
-        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StudentsByAccountResult());
 
         var response = await Client.PostAsJsonAsync($"/api/auth/{method}-login", Credentials(method));
@@ -233,13 +234,14 @@ public class LoginMethodsTests : TestBase
     public async Task Login_StudentServiceFailure_StillReturnsAuthenticatedUser(string method)
     {
         SetupIdentity(Success(method));
-        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdAsync("identity-account-id", It.IsAny<CancellationToken>()))
+        Factory.MockStudentClient.Setup(x => x.GetStudentsByIdentityAccountIdStrictAsync("identity-account-id", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Simulated student failure"));
         var response = await Client.PostAsJsonAsync($"/api/auth/{method}-login", Credentials(method));
         var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         result!.Success.Should().BeTrue();
         result.UserInfo!.UserId.Should().Be("identity-account-id");
+        result.StudentLookupConfirmed.Should().BeFalse();
         result.HasStudent.Should().BeFalse();
         result.Students.Should().BeEmpty();
         Factory.FetcherRequestedAccountIds.Should().ContainSingle().Which.Should().Be("identity-account-id");
@@ -265,7 +267,7 @@ public class LoginMethodsTests : TestBase
                 }
                 return Task.FromResult(Success(method));
             });
-        fetcher.Setup(x => x.FetchAsync("identity-account-id", cts.Token))
+        fetcher.Setup(x => x.FetchStrictAsync("identity-account-id", cts.Token))
             .Returns<string, CancellationToken>((_, _) =>
             {
                 cts.Cancel();
@@ -278,7 +280,7 @@ public class LoginMethodsTests : TestBase
             : controller.SmsLogin(new SmsLoginRequest { Phone = "13800138000", Code = "123456" }, cts.Token);
         await act.Should().ThrowAsync<OperationCanceledException>();
         exchange.Verify(x => x.ExchangeAsync(It.Is<IdentityTokenRequest>(r => r.ClientType == "user"), cts.Token), Times.Once());
-        fetcher.Verify(x => x.FetchAsync("identity-account-id", cts.Token), cancelStudent ? Times.Once() : Times.Never());
+        fetcher.Verify(x => x.FetchStrictAsync("identity-account-id", cts.Token), cancelStudent ? Times.Once() : Times.Never());
     }
 
     private void VerifyNoDownstreamCalls()
