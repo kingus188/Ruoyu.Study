@@ -9,7 +9,7 @@ const students = [{ id: a, name: '验收学生甲', isDefault: true }, { id: b, 
 const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', educationLevel: '小学', grade: 'Grade IV' }, { id: 'book-b', bookName: '验收词书乙', category: '进阶', educationLevel: '初中', grade: '七年级' }, { id: 'book-c', bookName: '验收词书丙', category: '基础', educationLevel: '小学', grade: 'Grade V' }, { id: 'book-d', bookName: '验收词书丁', category: '进阶', educationLevel: '初中', grade: '八年级' }, { id: 'book-e', bookName: '验收词书戊', category: '考试', educationLevel: '初中', grade: '九年级' }]
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }, { id: 'unit-c', number: 3, title: '家庭', wordCount: 25, meaningCount: 28 }, { id: 'unit-d', number: 4, title: '食物', wordCount: 28, meaningCount: 30 }, { id: 'unit-e', number: 5, title: '天气', wordCount: 22, meaningCount: 24 }, { id: 'unit-f', number: 6, title: '运动', wordCount: 26, meaningCount: 29 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
-const notebooks = {}
+let notebooks = {}
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
 const server = http.createServer(async (req, res) => {
@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { if (body.reset) { states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
+  if (url.pathname === '/__control') { if (body.reset) { notebooks = {}; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body) })
@@ -42,6 +42,7 @@ const server = http.createServer(async (req, res) => {
         // Prefix matching like Lexarbor: "app" also lists apple.
         ok({ items: word && 'apple'.startsWith(word) ? [['m-apple-1', '苹果', '验收词书甲'], ['m-apple-2', '苹果树', '验收词书乙']].map(([meaningId, meaning, bookName]) => ({ wordId: 'w-apple', word: 'apple', wordKey: 'apple', phoneticUk: 'ˈæpl', phoneticUs: 'ˈæpl', bookId: 'book-a', bookName, meaningId, partOfSpeech: 'n.', meaning, meaningKey: meaning })) : [] }); return
       }
+      if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
       if (url.pathname.startsWith('/api/vocabulary/notebook')) {
         const items = notebooks[selected] ??= [{ id: '55555555-5555-5555-5555-555555555555', wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'teacher', addedAt: '2026-10-30T08:00:00Z', learned: true }]
         if (url.pathname.endsWith('/remove')) { notebooks[selected] = items.filter(item => !url.pathname.includes(item.id)); ok(null); return }

@@ -1,10 +1,7 @@
 <template>
-  <section class="vocabulary-notebook" aria-label="生词本">
+  <section class="vocabulary-notebook" aria-label="补充生词">
     <header class="notebook-head">
-      <div>
-        <h2>生词本<small v-if="ready"> · {{ items.length }} 个</small></h2>
-        <p>{{ teacher ? '为学生加入的词会优先作为每天的新词，学生不能移除老师加入的词。' : '加入的词会优先作为每天的新词；已经学过的词只记在清单里。' }}</p>
-      </div>
+      <h2>补充生词</h2>
       <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>
     </header>
     <p v-if="!studentId" class="status">请先选择学生</p>
@@ -12,13 +9,18 @@
       <form class="search" role="search" @submit.prevent="search">
         <input v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
-        <label class="photo-button" :class="{ disabled: photoLocked }">{{ uploading ? '上传中…' : photoBusy ? '识别中…' : '拍照导入' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoLocked" aria-label="拍照导入单词表" @change="pickPhoto" /></label>
       </form>
-      <div class="actions">
-        <button type="button" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">从已学的词拓展</button>
+      <div class="import-actions">
+        <label class="photo-button" :class="{ disabled: photoLocked }">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          {{ uploading ? '上传中…' : photoBusy ? '识别中…' : '拍照加词' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoLocked" aria-label="拍照导入单词表" @change="pickPhoto" />
+        </label>
+        <button type="button" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-3c8 0 12-1 12-6"/></svg>
+          词形与派生词
+        </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @changed="load" />
-      <p v-if="!searched && !searching && !searchError && !photo && !uploading && !photoError" class="hint">词库里没有的词，可以自己填写释义。照片里只有英文单词或短语也能导入。</p>
       <div v-if="photoBusy" class="photo-feedback">
         <span class="global-spinner" aria-hidden="true"></span>
         <div class="photo-feedback-text" role="status">
@@ -42,20 +44,20 @@
         <p v-if="photoSummary" class="status" role="status">{{ photoSummary }}</p>
         <p v-if="photo?.message" class="status error" role="alert">{{ photo.message }}</p>
         <p v-if="!candidates.length && !photoSummary && !photo?.message" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
-        <p v-if="candidates.length" class="hint">词库里已有的词会优先用词库里的释义；词库里没有的新词要经管理员审核，审核通过后才开始学。</p>
+        <p v-if="candidates.some(row => row.choice === SUBMIT)" class="hint">自己填写的新释义，审核通过后开始学。</p>
         <ul v-if="candidates.length" class="candidates">
           <li v-for="row in candidates" :key="row.key" :class="{ failed: row.error }">
-            <input v-model="row.checked" type="checkbox" :disabled="photoAction" :aria-label="`选择 ${row.word}`" />
             <div class="candidate">
-              <div class="candidate-head">
-                <b>{{ row.word }}</b> <i v-if="row.partOfSpeech">{{ row.partOfSpeech }}</i> {{ row.meaning }}
-                <span class="badge" :class="row.state">{{ row.state === 'matched' ? '词库已有' : row.state === 'choose' ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
+              <component :is="chosenInNotebook(row) ? 'div' : 'label'" class="candidate-head">
+                <input v-if="!chosenInNotebook(row)" v-model="row.checked" type="checkbox" :disabled="photoAction" :aria-label="`选择 ${row.word}`" />
+                <b>{{ row.word }}</b> <i>{{ chosenMeaning(row)?.partOfSpeech ?? row.partOfSpeech }}</i> {{ chosenMeaning(row)?.meaning ?? row.meaning }}
+                <span v-if="!chosenInNotebook(row)" class="badge" :class="row.state">{{ chosenMeaning(row) ? '可加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
                 <span v-if="chosenInNotebook(row)" class="badge learned">已在生词本</span>
-              </div>
+              </component>
               <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
-              <select v-if="row.meanings.length" v-model="row.choice" :disabled="photoAction" :aria-label="`${row.word} 的释义`">
+              <select v-if="row.meanings.length" v-model="row.choice" :disabled="photoAction" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
                 <option v-if="row.state === 'choose'" value="" disabled>请选择一个释义</option>
-                <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}）</option>
+                <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}{{ inNotebook(meaning.wordKey, meaning.meaningKey) ? ' · 已在生词本' : '' }}）</option>
                 <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>
               </select>
               <div v-if="row.choice === SUBMIT" class="edit-row">
@@ -69,7 +71,7 @@
         </ul>
         <p v-if="incompleteCount" class="hint">{{ incompleteCount }} 个已选词还需选择释义或补全内容，可先加入其他已填好的词。</p>
         <div class="actions">
-          <button v-if="candidates.length" type="button" class="primary" :disabled="photoAction || statusError || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
+          <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="photoAction || statusError || !ready || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
           <button type="button" :disabled="photoAction" @click="closePhoto">{{ candidates.length ? '关闭预览' : '完成' }}</button>
         </div>
       </section>
@@ -82,8 +84,8 @@
           <ul>
             <li v-for="meaning in group.meanings" :key="meaning.meaningId">
               <span class="meaning"><b v-if="meaning.partOfSpeech">{{ meaning.partOfSpeech }}</b> {{ meaning.meaning }}<small>{{ meaning.bookName }}</small></span>
-              <button v-if="inNotebook(meaning.wordKey, meaning.meaningKey)" type="button" disabled>已在生词本</button>
-              <button v-else type="button" :disabled="saving" @click="addExisting(meaning)">加入</button>
+              <span v-if="inNotebook(meaning.wordKey, meaning.meaningKey)" class="badge learned">已在生词本</span>
+              <button v-else type="button" :disabled="saving || !ready" @click="addExisting(meaning)">加入</button>
             </li>
           </ul>
         </article>
@@ -96,39 +98,43 @@
         <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
         <p class="hint">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
-          <button type="submit" class="primary" :disabled="saving || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
+          <span v-if="sameSubmittedMeaning(draft.word, draft.meaning)" class="badge learned">已在生词本</span>
+          <button v-else type="submit" class="primary" :disabled="saving || !ready || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
           <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
         </div>
       </form>
       <p v-if="notice" class="status" role="status">{{ notice }}</p>
       <p v-if="error" class="status error" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
-      <ul v-if="ready && items.length" class="items" aria-label="生词本里的词">
-        <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
-          <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
-          <span class="badges">
-            <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
-            <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
-            <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
-            <span v-if="item.learned" class="badge learned">已学</span>
-            <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
-          </span>
-          <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
-          <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
-          <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
-            <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
-            <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
-            <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
-            <p class="hint">修改后重新提交给管理员审核，审核通过后开始学。</p>
-            <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
-            <div class="actions">
-              <button type="submit" class="primary" :disabled="saving || !edit.word.trim() || !edit.meaning.trim()">重新提交</button>
-              <button type="button" :disabled="saving" @click="editing = ''">取消</button>
-            </div>
-          </form>
-        </li>
-      </ul>
-      <p v-else-if="ready" class="status">生词本还是空的，搜索单词加入吧。</p>
+      <details v-if="ready" :key="studentId" class="notebook-list">
+        <summary>查看生词本（{{ items.length }}）</summary>
+        <ul v-if="items.length" class="items" aria-label="生词本里的词">
+          <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
+            <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
+            <span class="badges">
+              <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
+              <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
+              <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
+              <span v-if="item.learned" class="badge learned">已学</span>
+              <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
+            </span>
+            <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
+            <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
+            <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
+              <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
+              <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
+              <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
+              <p class="hint">修改后重新提交给管理员审核，审核通过后开始学。</p>
+              <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
+              <div class="actions">
+                <button type="submit" class="primary" :disabled="saving || !edit.word.trim() || !edit.meaning.trim()">重新提交</button>
+                <button type="button" :disabled="saving" @click="editing = ''">取消</button>
+              </div>
+            </form>
+          </li>
+        </ul>
+        <p v-else class="status">生词本还是空的，搜索单词加入吧。</p>
+      </details>
     </template>
   </section>
 </template>
@@ -208,16 +214,22 @@ const exactFound = computed(() => groups.value.some(group => group.wordKey === c
 const inNotebook = (wordKey: string, meaningKey: string) => items.value.some(item =>
   item.status !== 'rejected' && item.wordKey === wordKey && item.meaningKey === meaningKey)
 
-const checkedCount = computed(() => candidates.value.filter(row => row.checked).length)
 const chosenMeaning = (row: CandidateRow) => row.meanings.find(option => option.meaningId === row.choice)
-const readyRows = computed(() => candidates.value.filter(row => row.checked && (
-  row.choice === SUBMIT ? row.word.trim() && row.meaning.trim() : chosenMeaning(row)
-)))
-const incompleteCount = computed(() => checkedCount.value - readyRows.value.length)
+function sameSubmittedMeaning(word: string, meaning: string) {
+  return items.value.some(item => item.status !== 'rejected' && catalogKey(item.word) === catalogKey(word)
+    && item.meaning.trim() === meaning.trim())
+}
 const chosenInNotebook = (row: CandidateRow) => {
+  if (row.choice === SUBMIT) return sameSubmittedMeaning(row.word, row.meaning)
+  if (!row.choice && row.meanings.length) return row.meanings.every(option => inNotebook(option.wordKey, option.meaningKey))
   const meaning = chosenMeaning(row)
   return !!meaning && inNotebook(meaning.wordKey, meaning.meaningKey)
 }
+const selectedRows = computed(() => candidates.value.filter(row => row.checked && !chosenInNotebook(row)))
+const checkedCount = computed(() => selectedRows.value.length)
+const readyRows = computed(() => selectedRows.value.filter(row =>
+  row.choice === SUBMIT ? row.word.trim() && row.meaning.trim() : chosenMeaning(row)))
+const incompleteCount = computed(() => checkedCount.value - readyRows.value.length)
 
 async function call<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await props.fetcher(path, { cache: 'no-store', ...options })
@@ -280,11 +292,14 @@ async function save(body: object, success: string | ((entry: Item | null) => str
   }
 }
 
-const addExisting = (match: Match) => save({ word: match.word, meaningId: match.meaningId }, `已加入「${match.word}」`)
+function addExisting(match: Match) {
+  if (!ready.value || saving.value || inNotebook(match.wordKey, match.meaningKey)) return
+  return save({ word: match.word, meaningId: match.meaningId }, `已加入「${match.word}」`)
+}
 
 async function submit() {
   const word = draft.word.trim(), meaning = draft.meaning.trim()
-  if (!word || !meaning) return
+  if (saving.value || !ready.value || !word || !meaning || sameSubmittedMeaning(word, meaning)) return
   await save({ word, meaning, ...(draft.partOfSpeech.trim() ? { partOfSpeech: draft.partOfSpeech.trim() } : {}) }, entry => entry?.status === 'ready' ? `已提交「${word}」，已通过审核，可以开始学` : `已提交「${word}」，审核通过后开始学`)
   if (!error.value) showSubmit.value = false
 }
@@ -408,7 +423,7 @@ async function importPhoto(file: File) {
 
 async function addCandidates() {
   const current = photo.value
-  if (current?.state !== 'ready' || photoAction.value || statusError.value || !readyRows.value.length) return
+  if (!ready.value || current?.state !== 'ready' || photoAction.value || statusError.value || !readyRows.value.length) return
   const rows: PhotoSelection[] = readyRows.value.map(row => {
     const meaning = chosenMeaning(row)
     return meaning ? { key: row.key, word: meaning.word, meaningId: meaning.meaningId }
@@ -461,11 +476,18 @@ onUnmounted(() => { active = false; generation++; request?.abort(); searchReques
 </script>
 
 <style scoped>
-.vocabulary-notebook { display: flex; flex-direction: column; gap: 14px; }
+.vocabulary-notebook { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); }
+.notebook-list { border-top: 1px solid var(--color-border-subtle); }
+.notebook-list summary { padding: 12px 0 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.notebook-list[open] summary { margin-bottom: 8px; }
+.import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.import-actions > * { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.import-actions svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.import-actions button[aria-expanded="true"] { border-color: var(--color-brand); }
+.search input { min-height: 44px; font-size: 16px; }
+
 .notebook-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .notebook-head h2 { margin: 0; font-size: 18px; }
-.notebook-head h2 small { font-size: 13px; font-weight: 400; color: var(--color-text-tertiary); }
-.notebook-head p { margin: 4px 0 0; font-size: 13px; color: var(--color-text-tertiary); }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; min-width: 0; }
 input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
@@ -510,7 +532,8 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 .candidates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .candidates li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface); }
 .candidates li.failed { border-color: var(--color-accent-red); }
-.candidates li > input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
+.candidate-head input { width: 18px; height: 18px; margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--color-brand); }
+label.candidate-head { display: block; padding: 4px 0; cursor: pointer; }
 .candidate { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .candidate-head i { font-style: normal; color: var(--color-text-tertiary); }
 .candidate-head .badge { margin-left: 6px; }

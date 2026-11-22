@@ -9,7 +9,7 @@
         <h2>{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
         <p>{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数' }}</p>
       </div>
-      <CloseButton variant="default" :aria-label="taskType === 'vocabulary' ? '关闭日常设置' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
+      <CloseButton variant="default" :aria-label="taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
     </template>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
@@ -26,8 +26,7 @@
         @click="studentView = tab.id"
       >{{ tab.label }}</button>
     </nav>
-    <VocabularyNotebook v-if="studentTabs && studentView === 'notebook'" :key="`${userInfo?.userId}:${vocabSingle}`" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
-    <VocabularyLearningStatus v-else-if="studentTabs && studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
+    <VocabularyLearningStatus v-if="studentTabs && studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
     <template v-else>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
@@ -92,13 +91,13 @@
     </div>
 
     <!-- Vocabulary: settings apply only to the student the drawer was opened for. -->
-    <div v-if="taskType === 'vocabulary'" class="form-section" :class="{ divided: !studentTabs }">
-      <div v-if="!studentTabs" class="section-label">
+    <div v-if="taskType === 'vocabulary' && !studentTabs" class="form-section" :class="{ divided: !studentTabs }">
+      <div class="section-label">
         <span>学生</span>
         <span v-if="selectedStudentIds.length > 1" class="section-count">共 {{ selectedStudentIds.length }} 人</span>
       </div>
       <div v-if="vocabTargets.length === 0" class="empty-hint">请先选择学生</div>
-      <ul v-else-if="!studentTabs && selectedStudentIds.length > 0" class="vocab-target-list" aria-label="设置的学生">
+      <ul v-else-if="selectedStudentIds.length > 0" class="vocab-target-list" aria-label="设置的学生">
         <li v-for="id in selectedStudentIds" :key="id" class="vocab-target">
           <span class="student-name-text">{{ studentName(id) }}</span>
           <span v-if="vocabPlanStates[id] === 'hasPlan' && !vocabPrefill" class="plan-state-badge has-plan">已有计划</span>
@@ -106,16 +105,6 @@
           <span v-else-if="vocabPlanStates[id] === 'error'" class="plan-state-badge plan-state-error">计划状态未获取</span>
         </li>
       </ul>
-      <!-- 背单词：已有进行中计划的学生不能再指派，只能在概览中调整（显示在参数之前） -->
-      <p v-if="vocabPrefill" v-show="vocabPrefill.controller === 'Student'" class="vocab-plan-notice" role="note">
-        {{ studentName(vocabSingle!) }} 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。
-      </p>
-      <p v-else-if="savesSettings && selectedWithPlan.length > 0" class="vocab-plan-notice" role="note">
-        {{ selectedWithPlan.join('、') }} 已有学习设置，保存后改为这里的设置；学生自己管理的设置会转为由你管理，学习和打卡记录保留。
-      </p>
-      <p v-else-if="!props.updateExisting && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
-        {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
-      </p>
     </div>
 
     <template v-if="taskType !== 'vocabulary'">
@@ -180,28 +169,61 @@
         背单词任务需要英语学科权限，当前账号未授权英语学科
       </div>
       <template v-else>
-        <div class="form-section vocab-parameters">
+        <VocabularyPlanCount v-if="studentTabs && scopeReadable" :value="vocabPrefill?.dailyNewWords ?? initialCount"
+          :persisted="!!vocabPrefill" :save="saveCount" @editing="editingCount = $event"
+          :disabled="isSubmitting || handingBack || (!!vocabPrefill && editingScope)"
+          :note="!vocabPrefill ? '选好词书并创建计划后生效。' : vocabPrefill.controller === 'Student' ? '保存后，计划转为由你管理，学习和打卡记录保留。' : undefined" />
+        <component :is="studentTabs ? VocabularyPlanScope : 'section'" :editing="editingScope"
+          :action="studentTabs && scopeReadable ? (editingScope ? '取消调整' : vocabPrefill ? '调整范围' : '选择词书') : undefined"
+          :disabled="isSubmitting || handingBack || editingCount" @toggle="editingScope = !editingScope">
           <p v-if="!vocabEditorReady" class="empty-hint" role="status">正在读取当前设置…</p>
-          <VocabScopeEditor
-            v-else
-            :key="vocabEditorKey"
-            :disabled="isSubmitting || handingBack"
-            :books="vocabBooks"
-            :books-loading="vocabBooksLoading"
-            :books-error="vocabBooksError"
-            :initial-segments="vocabPrefill?.segments ?? null"
-            :initial-daily="vocabPrefill?.dailyNewWords ?? null"
-            @change="vocabScope = $event"
-            @retry-books="loadVocabBooks"
-          />
-        </div>
-        <section v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="task-secondary-action">
-          <div><h3>交还学生管理</h3><p>撤销指派后，学习和打卡记录会保留。</p></div>
-          <button type="button" class="task-button task-button--danger task-button--compact" :disabled="handingBack || isSubmitting" @click="showHandBack = true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 10-4 4 4 4M5 14h10a5 5 0 0 0 0-10"/></svg>
-            撤销指派
-          </button>
-        </section>
+          <p v-else-if="studentTabs && !scopeReadable" role="alert">词书范围读取失败。<button type="button" @click="loadVocabPlanStates">重试</button></p>
+          <div v-else-if="studentTabs && !editingScope" class="scope-summary">
+            <template v-if="vocabPrefill">
+              <p>{{ vocabPrefill.controller === 'Teacher' ? '老师安排' : '学生管理' }}</p>
+              <ul><li v-for="segment in vocabPrefill.segments" :key="segment.bookId">
+                <strong>{{ vocabBooks.find(book => book.id === segment.bookId)?.bookName || '已选词书' }}</strong>
+                <span>{{ segment.unitIds?.length ? segment.unitIds.length + ' 个单元' : '整本书' }}</span>
+              </li></ul>
+              <p v-if="!vocabPrefill.segments.length">尚未选择词书</p>
+            </template>
+            <p v-else>选择词书和单元，为学生开启日常背单词。</p>
+          </div>
+          <template v-else>
+            <p v-if="vocabPrefill" v-show="vocabPrefill.controller === 'Student'" class="vocab-plan-notice" role="note">
+              {{ studentName(vocabSingle!) }} 的设置原本由学生自己管理，保存后转为由你管理；学习和打卡记录保留。
+            </p>
+            <p v-else-if="savesSettings && selectedWithPlan.length > 0" class="vocab-plan-notice" role="note">
+              {{ selectedWithPlan.join('、') }} 已有学习设置，保存后改为这里的设置；学生自己管理的设置会转为由你管理，学习和打卡记录保留。
+            </p>
+            <p v-else-if="!props.updateExisting && vocabStudentsWithPlan.length > 0" class="vocab-plan-notice" role="note">
+              {{ vocabStudentsWithPlan.join('、') }} 已有进行中的背单词计划，不能再指派。可在背单词概览中直接调整。
+            </p>
+            <div class="form-section vocab-parameters">
+              <VocabScopeEditor
+                :key="vocabEditorKey"
+                :scope-only="studentTabs"
+                :disabled="isSubmitting || handingBack"
+                :books="vocabBooks"
+                :books-loading="vocabBooksLoading"
+                :books-error="vocabBooksError"
+                :initial-segments="vocabPrefill?.segments ?? null"
+                :initial-daily="vocabPrefill?.dailyNewWords ?? null"
+                @change="vocabScope = $event"
+                @retry-books="loadVocabBooks"
+              />
+              <button v-if="studentTabs" class="task-button task-button--primary scope-save" type="button" :disabled="!canSubmit || isSubmitting || editingCount || (vocabPrefill?.controller === 'Teacher' && !vocabScope?.scopeChanged)" @click="handleSubmit">{{ isSubmitting ? '保存中…' : vocabPrefill?.controller === 'Student' && vocabScope && !vocabScope.scopeChanged ? '接管当前计划' : '保存词书与单元' }}</button>
+            </div>
+            <section v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="task-secondary-action">
+              <div><h3>交还学生管理</h3><p>撤销指派后，学习和打卡记录会保留。</p></div>
+              <button type="button" class="task-button task-button--danger task-button--compact" :disabled="handingBack || isSubmitting" @click="showHandBack = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 10-4 4 4 4M5 14h10a5 5 0 0 0 0-10"/></svg>
+                撤销指派
+              </button>
+            </section>
+          </template>
+        </component>
+        <VocabularyNotebook v-if="studentTabs" :key="`${userInfo?.userId}:${vocabSingle}`" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
       </template>
     </template>
     </template>
@@ -223,7 +245,7 @@
       @cancel="cancelHandBack"
     />
 
-    <template v-if="!studentTabs || studentView === 'settings'" #footer>
+    <template v-if="!studentTabs" #footer>
       <button type="button" class="task-button task-button--secondary" :disabled="isSubmitting || attachmentDraft.busy || handingBack" @click="handleClose">取消</button>
       <button type="button" class="task-button task-button--primary" :disabled="!canSubmit || isSubmitting || handingBack" :aria-busy="isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="task-button-spinner" aria-hidden="true"></span>
@@ -255,6 +277,8 @@ import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import VocabScopeEditor from './VocabScopeEditor.vue'
+import VocabularyPlanCount from '@shared/components/data/VocabularyPlanCount.vue'
+import VocabularyPlanScope from '@shared/components/data/VocabularyPlanScope.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 import VocabularyLearningStatus from './VocabularyLearningStatus.vue'
 import type { LearningStatusView } from '@/types/vocabularyWords'
@@ -268,7 +292,7 @@ const props = defineProps<{
   initialStudentIds?: string[]
   /** 背单词：已有设置的学生也可选，保存时改为同一设置（教师调整后转为教师控制）。 */
   updateExisting?: boolean
-  /** Daily roster opening one student: the drawer has 生词本, 学习设置 and 学习情况 tabs and starts on this one. */
+  /** Daily roster opening one student: the drawer has 学习计划 and 学习情况 tabs and starts on this one. */
   initialView?: StudentView
   /** Which list the 学习情况 tab opens on: mastered, due or error-prone. */
   initialStatusView?: LearningStatusView
@@ -296,16 +320,18 @@ const {
   revokeVocabAssignment,
 } = useVocabulary()
 
-type StudentView = 'notebook' | 'settings' | 'status'
+type StudentView = 'settings' | 'status'
 const STUDENT_TABS: { id: StudentView; label: string }[] = [
-  { id: 'notebook', label: '生词本' },
-  { id: 'settings', label: '学习设置' },
+  { id: 'settings', label: '学习计划' },
   { id: 'status', label: '学习情况' },
 ]
 const studentView = ref<StudentView>('settings')
 const studentTabsNav = ref<HTMLElement | null>(null)
 // Each tab starts at the top of the drawer rather than where the previous tab was scrolled to.
 watch(studentView, () => { studentTabsNav.value?.closest('.drawer-body')?.scrollTo({ top: 0 }) })
+const initialCount = ref(20)
+const editingCount = ref(false)
+const editingScope = ref(false)
 const showHandBack = ref(false)
 const handingBack = ref(false)
 
@@ -359,8 +385,10 @@ const vocabSingle = computed(() => vocabTargets.value.length === 1 ? vocabTarget
 const vocabPrefill = computed(() => savesSettings.value && vocabSingle.value ? vocabPlanRefs.value[vocabSingle.value] ?? null : null)
 const vocabEditorReady = computed(() => !savesSettings.value || !vocabSingle.value
   || ['none', 'hasPlan', 'error'].includes(vocabPlanStates.value[vocabSingle.value] ?? ''))
+const scopeReadable = computed(() => vocabEditorReady.value && !!vocabSingle.value && vocabPlanStates.value[vocabSingle.value] !== 'error')
 const vocabEditorKey = computed(() => `${vocabEditorEpoch.value}:${vocabTargets.value.join('|')}:${vocabPrefill.value?.id ?? ''}`)
 const studentTabs = computed(() => !!props.initialView && taskType.value === 'vocabulary' && !!vocabSingle.value)
+watch(studentView, () => { editingCount.value = false })
 const studentSubtitle = computed(() => ['背单词', props.studentSub].filter(Boolean).join(' · '))
 const vocabTitle = computed(() => vocabPrefill.value ? '调整背单词设置' : '开启背单词')
 const VOCAB_PLAN_READ_CONCURRENCY = 4
@@ -515,6 +543,10 @@ const loadVocabPlanStates = () => {
         const active = result.data?.active
         if (active && current()) {
           vocabPlanRefs.value = { ...vocabPlanRefs.value, [studentId]: { id: active.id, version: active.version, controller: active.controller, segments: planSegments(active), dailyNewWords: active.dailyNewWords } }
+        } else if (state === 'none' && current()) {
+          const refs = { ...vocabPlanRefs.value }
+          delete refs[studentId]
+          vocabPlanRefs.value = refs
         }
       } catch {
         state = 'error'
@@ -543,6 +575,9 @@ const loadVocabPlanStates = () => {
 // which reads the targets and task type it sets.
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    editingScope.value = false
+    editingCount.value = false
+    initialCount.value = 20
     studentView.value = props.initialView ?? 'settings'
     showHandBack.value = false
     // Vocabulary is only opened for given students; a homework open never resumes it.
@@ -670,6 +705,35 @@ watch(() => props.visible, (open) => {
 }, { flush: 'sync' })
 
 
+async function saveCount(count: number) {
+  const id = vocabSingle.value
+  if (!id || !scopeReadable.value || isSubmitting.value || handingBack.value || !Number.isInteger(count) || count < 1 || count > 200) return false
+  const plan = vocabPrefill.value
+  if (!plan) { initialCount.value = count; return true }
+  isSubmitting.value = true
+  const epoch = vocabEditorEpoch.value
+  const current = () => !disposed && props.visible && epoch === vocabEditorEpoch.value && id === vocabSingle.value
+  try {
+    const result = await updateVocabPlan(plan.id, { version: plan.version, dailyNewWords: count })
+    if (!current()) return false
+    if (!result.success) {
+      showToast(getVocabErrorMessage(result.errorCode, result.message || '词数保存失败，请重试'), 'warning')
+      if (result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT') { editingCount.value = false; loadVocabPlanStates() }
+      return false
+    }
+    if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { ...plan, controller: result.data.controller, version: result.data.version, dailyNewWords: result.data.dailyNewWords } }
+    else loadVocabPlanStates()
+    showToast('每组词数已保存', 'success')
+    emit('created')
+    return true
+  } catch {
+    if (current()) showToast('词数保存失败，请重试', 'warning')
+    return false
+  } finally {
+    if (current()) isSubmitting.value = false
+  }
+}
+
 // 日常名单：没有设置的学生新开启，已有设置的学生改为同一设置；逐人返回结果，失败的保留选择以便重试。
 const submitVocabularySettings = async () => {
   isSubmitting.value = true
@@ -685,7 +749,7 @@ const submitVocabularySettings = async () => {
       const result = await assignVocabularyPlans({
         studentIds: fresh,
         segments: vocabScope.value!.segments,
-        dailyNewWords: vocabScope.value!.dailyNewWords,
+        dailyNewWords: studentTabs.value ? initialCount.value : vocabScope.value!.dailyNewWords,
         operationId,
       })
       if (result.operationId) vocabOperationId.value = result.operationId
@@ -713,22 +777,35 @@ const submitVocabularySettings = async () => {
       // Adjusting one student without touching the books sends only the group size, so the scope is not
       // re-read and the "new words exhausted" mark stays.
       const keepScope = vocabPrefill.value?.id === plan.id && !scopeChanged
-      const result = await updateVocabPlan(plan.id, keepScope ? { version: plan.version, dailyNewWords } : { version: plan.version, segments, dailyNewWords })
+      const changes = keepScope ? { dailyNewWords: studentTabs.value ? plan.dailyNewWords : dailyNewWords }
+        : studentTabs.value ? { segments } : { segments, dailyNewWords }
+      const result = await updateVocabPlan(plan.id, { version: plan.version, ...changes })
       if (result.success) {
         saved.push(id)
         if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { ...plan, version: result.data.version, controller: result.data.controller, segments: planSegments(result.data), dailyNewWords: result.data.dailyNewWords } }
         results.push({ studentName: studentName(id), success: true, statusLabel: plan.controller === 'Student' ? '已修改，转为由你管理' : '已修改' })
       } else {
         results.push({ studentName: studentName(id), success: false, errorMessage: getVocabErrorMessage(result.errorCode, result.message || '保存失败，请重试') })
+        if (studentTabs.value && result.errorCode === 'VOCAB_PLAN_VERSION_CONFLICT') {
+          editingScope.value = false
+          loadVocabPlanStates()
+        }
       }
     }
     if (results.length > 0 && results.every(item => item.success)) {
-      finishWithSuccess(`已保存 ${saved.length} 名学生的背单词设置`)
+      if (studentTabs.value) {
+        editingScope.value = false
+        showToast(existing.length && !scopeChanged ? '已接管当前计划' : '词书与单元已保存', 'success')
+        if (fresh.length) loadVocabPlanStates()
+        emit('created')
+      } else {
+        finishWithSuccess(`已保存 ${saved.length} 名学生的背单词设置`)
+      }
       return
     }
     vocabAttemptFailed.value = true
     selectedStudentIds.value = selected.filter(id => !saved.includes(id))
-    resultPanel.value = { success: saved.length > 0, createdCount: saved.length, results }
+    resultPanel.value = { success: saved.length > 0, createdCount: saved.length, results, errorMessage: results.find(item => !item.success)?.errorMessage }
     if (saved.length > 0) emit('created')
     showToast(`${results.length - saved.length} 名学生没有保存成功，可重试`, 'warning')
   } catch {
@@ -890,7 +967,15 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
-.vocab-parameters { margin-bottom: 8px; }
+.vocab-parameters { margin: 12px 0 8px; }
+.plan-count { margin-bottom: 14px; }
+.scope-save { margin-top: 14px; }
+.scope-summary p { margin: 8px 0; font-size: 14px; color: var(--color-text-secondary); }
+.scope-summary ul { list-style: none; padding: 0; margin: 0; }
+.scope-summary li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.scope-summary li + li { margin-top: 8px; }
+.scope-summary span { font-size: 13px; color: var(--color-text-secondary); }
+.vocabulary-notebook { margin-top: 14px; }
 
 :global(.drawer-overlay > .drawer-container.create-task-drawer) {
   width: min(560px, 100%);

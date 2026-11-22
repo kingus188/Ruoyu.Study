@@ -11,7 +11,7 @@
             <span class="row-meta">
               <small>{{ rowScope(row) }}<template v-if="row.locked"> · 老师安排</template></small>
               <span class="row-actions">
-            <button v-if="!wholeBookLocked(row)" type="button" class="link" :aria-expanded="adjusting === index" :disabled="disabled" @click="toggleAdjust(index)">{{ adjusting === index ? '收起' : '调整单元' }}</button>
+            <button v-if="!wholeBookLocked(row)" type="button" class="link" :aria-expanded="adjusting === index" :disabled="disabled" @click="toggleAdjust(index)">{{ adjusting === index ? '收起' : row.locked ? '追加单元' : '调整单元' }}</button>
             <button v-if="!row.locked" type="button" class="link" :disabled="disabled" @click="openPicker(index)">换书</button>
             <button v-if="!row.locked && filledRows.length > 1" type="button" class="link" :disabled="disabled" :aria-label="`移除${bookName(row.bookId)}`" @click="remove(index)">移除</button>
               </span>
@@ -33,7 +33,7 @@
               <input type="checkbox" :value="unit.id" :checked="row.unitIds.includes(unit.id)" :disabled="disabled || lockedUnit(row, unit.id)" @change="emit('toggle-unit', unit.id)" />
               <span class="unit-order" aria-hidden="true">{{ row.unitIds.includes(unit.id) ? row.unitIds.indexOf(unit.id) + 1 : '' }}</span>
               <span class="unit-title">{{ unitName(unit) }}</span>
-              <span class="unit-count">{{ unit.wordCount }} 词</span>
+              <span class="unit-count">{{ lockedUnit(row, unit.id) ? '老师安排' : unit.wordCount + ' 词' }}</span>
             </label>
           </div>
           <div class="units-foot">

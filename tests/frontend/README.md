@@ -215,23 +215,23 @@ Teacher frontend 先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 学习设置的共享词书列表
 
-学生端 npm ci 后，仓库根运行 `node --test tests/frontend/vocabulary-scope-books.test.cjs`。专项编译真实的 `@shared` VocabularyScopeBooks，断言：没有书时直接显示书单且不能取消；平时只列计划书（书名、整本书 / N 个单元、多本书时的顺序提示），不显示目录、标签和单元；“调整单元”只展开该书单元（顺序号、未命名单元回退为“第 N 单元”、约词数），非当前书先请求选中；“添加词书”出现搜索与筛选、已在计划中的书不可选、选中后先追加再选书；“换书”先选中该行再选书；移除报告行号且只剩一本时不能移除；老师安排的书不能换或移除、老师单元不能取消、整本书不能调整；单元失败在行内提示重试；禁用时不响应。调整设置的 PUT（未改范围只发每组词数，改了范围发完整书单）由 `teacher-vocabulary-assign-adjust` 断言。
+学生端 npm ci 后，仓库根运行 `node --test tests/frontend/vocabulary-scope-books.test.cjs`。专项编译真实的 `@shared` VocabularyScopeBooks，断言：没有书时直接显示书单且不能取消；平时只列计划书（书名、整本书 / N 个单元、多本书时的顺序提示），不显示目录、标签和单元；“调整单元”只展开该书单元（顺序号、未命名单元回退为“第 N 单元”、约词数），非当前书先请求选中；“添加词书”出现搜索与筛选、已在计划中的书不可选、选中后先追加再选书；“换书”先选中该行再选书；移除报告行号且只剩一本时不能移除；老师安排的书不能换或移除、老师单元不能取消、整本书不能调整；单元失败在行内提示重试；禁用时不响应。The student and teacher plan tests check separate, versioned count and scope writes.
 
 ## 教师指派与学生抽屉
 
-教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal 与 useVocabulary，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；日常学生抽屉只有生词本与学习设置两个标签，按传入标签打开，只有学习设置显示保存；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。浏览器验收见下面的全班看板 fixture。
+教师端 npm ci/build 后（登录回归还需学生端 npm ci），仓库根运行 `node --test tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-vocabulary-catalog.test.cjs tests/frontend/portal-login.test.cjs`。专项编译真实 CreateTaskModal 与 useVocabulary，断言：背单词只读取打开时给定学生的计划状态且最多 4 个并发，弹窗里不能改选学生、不显示学科；不修改已有设置时有计划的学生自动移出并提示一次；读取失败仍保留；单名学生调整时表单从其当前设置开始并以读取的 version 保存；开启以有序 segments 调用 assign；切换类型、关闭、学生列表变化和卸载后迟到的状态不写回；`hasActivePlan` 结果显示“已有计划，未指派”；the drawer opens the requested 学习计划 or 学习情况 tab and saves scope changes inside 学习计划；学生控制的设置提示转为教师管理且不显示撤销指派，教师控制的设置确认后 POST revoke 并关闭抽屉。浏览器验收见下面的全班看板 fixture。
 
 ## 教师日常全班看板
 
 教师端 `npm run build` 后，仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs`，验证提醒顺序、连续未完成（跳过无安排的日子）、筛选不把读取失败当作完成或未完成、需关注优先的排列、近 7 天趋势，以及听课文严格超过 10 分钟与未开始记录的日子。
 
-浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。导航“日常”的图标与学生端一致（太阳）。背单词点近 7 天打卡点在该学生卡片内、紧接打卡点下方（连续打卡等数字之上）展开打卡月历，1440 宽度的表格中在整行下方，再点收起；点卡片其他位置不打开任何东西，卡片上的“管理”按钮（有无设置都同一文字），打开学生抽屉的学习设置标签，可切到生词本，抽屉没有学习概览，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
+浏览器验收运行 `PORT=8344 node tests/frontend/teacher-daily-roster-fixture.cjs`，它在 loopback `/teacher/` 服务实际 dist 与虚构的 6 名学生（固定日期 2026-10-17）。在 localStorage 写入 fixture token 或用虚构账号登录后进入“日常”：确认顶栏没有学生切换；在 1440、1024 与 390 宽度检查汇总、筛选、表格 / 卡片名单与听课文名单，名单下方没有共性易错词和口径说明，无横向滚动；名单没有排序和批量设置。导航“日常”的图标与学生端一致（太阳）。背单词点近 7 天打卡点在该学生卡片内、紧接打卡点下方（连续打卡等数字之上）展开打卡月历，1440 宽度的表格中在整行下方，再点收起；点卡片其他位置不打开任何东西，卡片上的“管理”按钮（有无设置都同一文字），opens 学习计划 with the notebook and scope together，抽屉没有学习概览，不能翻到其他学生；生词本搜索 `library` 可加入、其他前缀会展开填写新释义；学习设置保存后 `GET /__evidence` 中应有一次带 version 的 `PUT`（没有设置的学生为一次 `assign`）。听课文点学生仍打开听课日历抽屉，可上一位 / 下一位。fixture 不连接真实后端，不代替 BFF 边界测试或部署验收。
 
 ## Teacher mastered and due word lists
 
 After the teacher `npm run build`, run `node --test tests/frontend/teacher-vocabulary-words.test.cjs` from the repository root. It uses the real composable and template to cover the first request and its abort signal, load-more de-duplication and stopping at the total, debounced search with an explained empty result, load more and retry keeping the search the shown rows came from, the due list's overdue label and stage, rejecting late answers after switching student or list, owner or page mismatches and retry after failure, 403/404 clearing the list, and no request for non-English teachers.
 
-In the browser, use the Daily roster fixture above: the 已掌握, 待复习 and 易错词 numbers on a vocabulary card open the drawer's 学习情况 tab on that list (管理 still opens 学习设置). At 390 width, check that the sub-tabs stay pinned to the drawer top while scrolling, the search box does not zoom on focus, tapping a row expands each meaning's dates and counts, 加载更多 appends 30 rows and updates 已显示 N / total, searching `lig` keeps only matching words, and there is no horizontal scroll; at 1440 the roster table keeps its layout.
+In the browser, use the Daily roster fixture above: the 已掌握, 待复习 and 易错词 numbers on a vocabulary card open the drawer's 学习情况 tab on that list (管理 opens 学习计划). At 390 width, check that the sub-tabs stay pinned to the drawer top while scrolling, the search box does not zoom on focus, tapping a row expands each meaning's dates and counts, 加载更多 appends 30 rows and updates 已显示 N / total, searching `lig` keeps only matching words, and there is no horizontal scroll; at 1440 the roster table keeps its layout.
 
 ## Teacher reminders (催一下)
 

@@ -98,7 +98,7 @@
             <span>提醒</span>
             <span class="wk-row"><span v-for="date in headDates" :key="date" class="wk"><em>{{ date === today ? '今' : weekdayLabel(date) }}</em></span></span>
             <span class="rr-nums">
-              <template v-if="module === 'vocabulary'"><span class="rr-num">连续</span><span class="rr-num">已掌握</span><span class="rr-num">待复习</span><span class="rr-num">易错词</span><span class="rr-prog">范围进度</span></template>
+              <template v-if="module === 'vocabulary'"><span class="rr-num">连续</span><span class="rr-num">已掌握</span><span class="rr-num">待复习</span><span class="rr-num">易错词</span><span class="rr-prog">词书进度</span></template>
               <template v-else><span class="rr-num">昨天</span><span class="rr-num">今天</span><span class="rr-num">近 7 天</span><span class="rr-num">本月</span></template>
             </span>
             <span></span>
@@ -163,7 +163,7 @@
                     @click.stop="entry.vocabulary.available && openStudent(entry.id, 'status', stat.view)"
                   ><b>{{ num(stat.value) }}<small>{{ stat.unit }}</small></b><span>{{ stat.label }}</span></component>
                   <span class="rr-prog">
-                    <span class="rr-prog-label">范围进度</span>
+                    <span class="rr-prog-label">词书进度</span>
                     <template v-if="entry.vocabulary.plan && planSegments(entry.vocabulary.plan).length && entry.vocabulary.progress">
                       <span class="rr-bar"><i :style="{ width: `${Math.min(100, entry.vocabulary.progress.learningProgress * 100)}%` }"></i></span>
                       <span class="rr-prog-text">{{ entry.vocabulary.progress.learnedWords }}/{{ entry.vocabulary.progress.totalWords }}</span>
@@ -310,7 +310,7 @@ const reload = () => roster.value.load()
 
 const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)
-type StudentView = 'notebook' | 'settings' | 'status'
+type StudentView = 'settings' | 'status'
 const studentPanel = ref<{ id: string; view: StudentView; sub?: string; statusView?: LearningStatusView; counts?: StatusCounts } | null>(null)
 // The card's week dots expand the month calendar inside the card.
 const expandedId = ref<string | null>(null)
@@ -485,14 +485,14 @@ const setFilter = (id: string) => { filter.value = id }
 // Only a listening card opens its drawer; a vocabulary card is reached through 管理.
 const activate = (entry: Entry) => { if (entry.listening) openDrawer(entry.id) }
 
-// 背单词：管理打开学生抽屉的学习设置，生词本是同一抽屉的另一个标签；打开时先选中该学生。
+// 背单词：管理打开学生抽屉的学习计划；打开时先选中该学生。
 const openStudent = (id: string, view: StudentView = 'settings', statusView?: LearningStatusView) => {
   const student = studentOf(id)
   if (student) selectStudent(student)
   const entry = entries.value.find(item => item.id === id)
   const vocabulary = entry?.vocabulary
   studentPanel.value = {
-    id, view, sub: entry?.sub, statusView,
+    id, view, sub: student?.gradeName || student?.grade, statusView,
     counts: vocabulary ? { mastered: vocabulary.vocabularySize, due: vocabulary.dueReviews, errorProne: vocabulary.errorProne?.total } : undefined,
   }
 }

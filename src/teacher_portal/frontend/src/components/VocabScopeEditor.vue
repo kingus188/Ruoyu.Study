@@ -21,7 +21,7 @@
       @retry-books="emit('retry-books')"
     />
 
-    <fieldset :disabled="disabled">
+    <fieldset v-if="!scopeOnly" :disabled="disabled">
       <legend>每组词数</legend>
       <div class="daily">
         <button type="button" class="stepper" aria-label="减少每组词数" :disabled="daily <= 1" @click="setDaily(daily - 1)">−</button>
@@ -59,6 +59,7 @@ const props = defineProps<{
   booksError?: string
   initialSegments?: VocabPlanSegment[] | null
   initialDaily?: number | null
+  scopeOnly?: boolean
   disabled?: boolean
 }>()
 

@@ -32,8 +32,8 @@ function harness(fetchImpl) {
       if (name.endsWith('useAuth')) return { useAuth: () => auth }
       if (name.endsWith('useVocabularyPlans')) return load(path.join(root, 'src/user_portal/frontend/src/composables/useVocabularyPlans.ts'))
       if (name.endsWith('/types/vocabulary')) return load(path.join(root, 'src/user_portal/frontend/src/types/vocabulary.ts'))
-      if (name === '@shared/components/data/VocabularyScopeBooks.vue') {
-        const file = path.join(root, 'src/ruoyu.common/frontend/shared/components/data/VocabularyScopeBooks.vue')
+      if (['@shared/components/data/VocabularyPlanCount.vue', '@shared/components/data/VocabularyScopeBooks.vue', '@shared/components/data/VocabularyPlanScope.vue'].includes(name)) {
+        const file = path.join(root, 'src/ruoyu.common/frontend/shared', name.slice('@shared/'.length))
         const { descriptor } = parse(fs.readFileSync(file, 'utf8'), { filename: file })
         return { __esModule: true, default: load(file, compileScript(descriptor, { id: 'scope-books', inlineTemplate: true }).content).default }
       }
@@ -193,7 +193,7 @@ for (const [label, value, shown] of [['missing', undefined, false], ['null', nul
   const p = page(backend({ active, latestFinished: plan({ id: 'old', status: 'Ended', teacherAdjustedAt: '2026-10-15T06:00:00Z' }) }))
   await flush()
   const html = await p.html()
-  assert.match(html, /进行中/); assert.match(html, /老师控制/); assert.match(html, /2026-10-01/); assert.doesNotMatch(html, /最近已结束计划/)
+  assert.match(html, /进行中/); assert.match(html, /老师管理计划/); assert.match(html, /2026-10-01/); assert.doesNotMatch(html, /最近已结束计划/)
   if (shown) assert.ok(html.includes(`老师在 ${localDay(value)}调整了这个计划`))
   else assert.doesNotMatch(html, /老师在|调整了这个计划/)
   assert.equal((html.match(/调整了这个计划/g) ?? []).length, shown ? 1 : 0)
@@ -282,8 +282,13 @@ test('the page lists teacher books in order, explains expansion and never says a
   const active = plan({ controller: 'Teacher', totalWords: 80, startDate: '2026-10-01', segments: [{ bookId: 'book-a', unitIds: ['unit-b', 'unit-a'] }, { bookId: 'book-b', unitIds: null }] })
   const p = page(backend({ active, latestFinished: null }))
   await flush()
+  const summary = await p.html()
+  assert.ok(summary.indexOf('Fixture A') < summary.indexOf('Fixture B'))
+  for (const text of ['追加范围', '提高词数', '老师管理计划', '整本书', '词书学完后会继续复习']) assert.ok(summary.includes(text), text)
+  assert.doesNotMatch(summary, /搜索词书名称|＋ 添加词书/)
+  await p.ui.toggleEditor()
   const html = await p.html()
-  for (const text of ['学习的词书', '按顺序学完一本再学下一本', '老师安排', 'Fixture B · 整书', '2 本书', '可以追加词书或单元、提高每组词数', '背单词每天持续进行', '＋ 添加词书'])
+  for (const text of ['学习的词书', '按顺序学完一本再学下一本', '老师安排', '可以追加', '＋ 添加词书'])
     assert.ok(html.includes(text), text)
   assert.doesNotMatch(html, />换书<|>移除</, 'teacher books cannot be replaced or removed')
   assert.doesNotMatch(html, /搜索词书名称|class="units"/, 'the catalog and units stay closed until asked for')
@@ -363,4 +368,24 @@ test('a unit failure stays on the book list, not the page error, and a retry rel
   assert.equal(h.state.unitsError.value, '')
   assert.equal(h.state.canSave.value, true)
   h.dispose()
+})
+
+test('count and scope are independent versioned updates, including when units cannot load', async () => {
+  const active = plan({ controller: 'Teacher' })
+  const h = harness(backend({ active }, (url, options) =>
+    options.method === 'PUT' ? reply(active) : url.includes('/units?') ? reply(null, 503) : undefined))
+  await flush()
+  assert.equal(h.state.unitsReady.value, false)
+  await h.state.save('count', 19)
+  assert.equal(putBodies(h).length, 0)
+  await h.state.save('count', 25)
+  assert.deepEqual(putBodies(h), [{ version: 1, dailyNewWords: 25 }])
+  h.dispose()
+
+  const own = harness(backend({ active: plan() }))
+  await flush()
+  await own.state.selectBook('book-b')
+  await own.state.save('scope')
+  assert.deepEqual(putBodies(own), [{ version: 1, bookId: 'book-b', unitIds: [] }])
+  own.dispose()
 })

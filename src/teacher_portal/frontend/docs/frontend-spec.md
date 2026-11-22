@@ -112,7 +112,7 @@ PortalShell（共享布局）
    ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
    ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
-   ├─ 日常：DailyBoard 全班看板（背单词 / 听课文名单；背单词卡片内展开打卡月历，“管理”打开学生抽屉 CreateTaskModal 的学习设置，抽屉分生词本、学习设置，听课文详情抽屉; the learning numbers open the drawer's 学习情况 tab）
+   ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
@@ -161,7 +161,7 @@ PortalShell（共享布局）
 | 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
 | 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 日常 | 全部管辖学生的背单词 / 听课文名单与提醒（按需关注优先排列，可筛选，不提供排序和批量设置）；背单词点卡片上的近 7 天打卡点在该卡片内、紧接打卡点下方展开打卡月历（宽屏表格中在整行下方，再点收起），卡片其他位置不响应点击，卡片上只有一个“管理”按钮（有无设置都同一文字），打开学生抽屉的学习设置，生词本在同一抽屉切换，抽屉不翻到其他学生；听课文点学生打开听课日历；该页顶栏不显示学生切换 |
+| 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 **导航角标**：“审核”显示待审核总数（跨学生、跨授权学科）；“作业”显示当前学生待批阅的普通作业数（`statusCounts[2]`，打卡批次无状态不计入）。角标随已有的列表往返合并刷新：审核队列响应的 `allSubjectsTotal` 与作业任务列表响应的 `statusCounts` 直接发布对应角标，登录、切换学生或完成批阅后随列表重载免费更新，不再单独发起 `pending-items?page=1&pageSize=1` 或 `status=2&page=1&size=1` 计数请求；仅当对应页面未挂载（如在其他一级页切换学生）时，`useNavBadges` 才为未挂载页面的角标补一次计数查询。切到对应一级页时挂载的列表会加载并顺带刷新角标；新一轮刷新取消旧请求；读取失败或为 0 时不显示角标，列表响应缺失计数时角标保持原值。
@@ -321,7 +321,7 @@ Escape, outside click and focus restoration. Opening editing or confirmation loc
 the parent drawer's dismissal. Editing starts focus on its heading without opening
 a mobile keyboard or scrolling the form. Review/annotation actions stay in the detail footer.
 
-Daily settings use the same cancel/save footer and header. **撤销指派** is an
+The daily plan drawer saves scope changes locally with 保存词书与单元 and stays open. **撤销指派** is an
 outlined danger button in a separate section below the settings, with its effect
 explained beside it. Save/revoke locks the form, tabs and dismissal until settled.
 Delete/revoke confirmations use the shared dialog's opt-in managed focus and cancel
@@ -363,7 +363,7 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 
 ### 4.3 日常背单词设置
 
-背单词位于“日常”，从概览创建或调整持续学习设置；作业新建只提供普通作业与周期打卡。创建弹窗在日常入口以背单词模式打开，只针对打开时给定的一名学生，不提供学生选择和学科选择。日常名单打开的学生抽屉以学生名为标题，分「生词本」「学习设置」两个分段标签（plus 学习情况, see 4.4），只有学习设置显示保存按钮，切换标签回到抽屉顶部。开启与调整共用设置表单 `VocabScopeEditor`，词书部分是与学生端学习设置共用的 `@shared` `VocabularyScopeBooks`：平时只列在学的书（顺序号、书名、整本书或 N 个单元，以及“调整单元 / 换书 / 移除”），点“调整单元”才在该书下展开单元（按点选顺序编号、清空为整本书、约词数），点“＋ 添加词书”或“换书”才出现书名搜索、分类 / 学段 / 年级筛选和只显示书名的书单，开启时没有书则直接显示书单；其下是每组词数（步进、10/20/30/50 常用值与预计天数），手机宽度不横向滚动；调整时从该学生当前设置开始；须为每一本选择词书，换书后单元加载完成才能保存。学习设置以读取的 version 保存；教师控制的设置在表单下方提供“撤销指派”文字链接，确认后交还学生管理并关闭抽屉；不提供结束长期任务或作业关联。见[教师学习设置](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md)。
+The Daily roster opens a drawer titled with the selected student’s name. 学习计划 contains the scope summary and notebook. 学习情况 opens learning history. The scope editor uses `VocabScopeEditor` and the shared `VocabularyScopeBooks` for ordered book and unit selection. It loads the current scope when editing. Adjusting a book reveals its ordered units. Adding or replacing a book opens the searchable, filterable catalog. Each book must be selected and changed units loaded before saving with the current plan version. A separate 每日学习量 control saves the per-group count and version. 撤销指派 requires confirmation and returns control to the student. See [teacher vocabulary plans](../../docs/modules/Vocabulary/TeacherVocabularyPlans.md).
 
 ### 4.4 学生背单词概览
 
@@ -377,7 +377,7 @@ The three learning numbers on a roster card open the drawer's 学习情况 tab (
 
 易错词组件（mounted in the drawer's 学习情况 tab; it reads the `studentId` prop and falls back to the current student）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 
-学生的生词本在日常学生抽屉的「生词本」标签（与「学习设置」并列，从“管理”打开抽屉后切换；共享组件 `@shared/components/data/VocabularyNotebook.vue`，`teacher` 模式，只对英语教师显示）：搜索加词、提交新释义与移除任何条目；rejected words show a 未通过 badge and the reason as plain text and can be edited and resubmitted in an inline form; words revised during review show a 审核时已修改 badge with the entered text and the note, or a generic line, as plain text；契约见[教师管理学生生词本](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md)。
+The 学习计划 tab includes 补充生词 (`VocabularyNotebook`, teacher mode) for English teachers. They can search for words, submit meanings and remove entries. Rejected items show the review reason and support inline resubmission. A revised item shows the original text and review note. See [teacher notebook](../../docs/modules/Vocabulary/TeacherVocabularyNotebook.md).
 
 ### 4.6 计划进度与打卡统计
 
