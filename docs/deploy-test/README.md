@@ -19,6 +19,7 @@ Use the [designated test server](../release-and-deployment.md#test-environment-d
 
 | 文档 | 用途 |
 |------|------|
+| [三端数学作业验收账号](./three-portal-test-account.md) | 测试账号开通状态、三个门户入口和两页作业验收步骤 |
 | [2026-11-19 Emenda RC deployment](./2026-11-19-emenda-rc5-deployment.md) | Verified artifact, single-instance redeployment, recovery material and subsequent image cleanup |
 | `DEPLOY-AND-TEST.md` | 部署和测试环境操作入口 |
 | `TEST-PLAN.md` | 验收范围和通过条件 |

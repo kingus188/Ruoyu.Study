@@ -4,6 +4,7 @@
 |------|------------------|
 | `04-admin-bind-student.py` | The User Portal console binds an account and the student login returns that relationship. |
 | `05-textbook-audio.py` | An owned recording imported into Doctheca plays through the User Portal relay. |
+| `06-worksheet-review.py` | A two-page worksheet is extracted, reviewed by the teacher, corrected by the learner and read back after a new login. |
 
 The managed-source Worker cases were retired with the in-repository Mistake service. Their intake, handoff and return APIs are disabled in the deployed Emenda Standalone mode. Provider verification lives with Emenda and Portal consumer verification lives in the shared BFF suites. See [ADR-0031](../../docs/adr/0031-retire-mistake-to-emenda.md) and the [integration test guide](../integration/docs/README.md).
 
@@ -54,3 +55,19 @@ fault ownership, real expiry, evidence scopes and recovery are documented in
 Select this case explicitly. The standard-library safety checks
 are `python3 -m unittest tests.e2e.test_textbook_audio`; they do not establish real
 deployment or physical-device acceptance.
+
+## 两页作业 case06
+
+在测试机或能访问两个测试门户的环境中运行。使用 Python 3、`requests` 和 Pillow。将
+`E2E_USER_URL` 和 `E2E_TEACHER_URL` 指向对应的门户（HTTPS，或在测试机使用回环 HTTP），
+`E2E_WORKSHEET_ACCOUNTS_FILE` 指向当前用户持有、仅其可读的专用测试账号 JSON 绝对路径。
+脚本读取现有验收账号格式中的 `student.studentId`、`accounts.student.{username,secret}` 和
+`accounts.teacher.{username,secret}`。教师须能审核该测试学生的数学题。
+
+```bash
+bash tests/e2e/run.sh 06-worksheet-review.py
+```
+
+本用例通过真实门户 API 写入[合成作业](fixtures/worksheet-review/README.md)。学生阶段通过后才进入教师阶段；
+任一阶段失败都会停止并返回非零。中断后用同一账号、同一份样本串行重跑，会复用原任务并回读已写的订正记录。
+结果留在该测试学生名下。这个入口验证门户 API，页面切回的行为由前端测试覆盖。

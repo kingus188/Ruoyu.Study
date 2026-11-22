@@ -12,7 +12,7 @@ if [[ "$#" -eq 0 ]]; then
     if [[ "${E2E_INCLUDE_ADMIN_CASE:-false}" == true ]]; then
         case_files+=("$CASES_DIR/04-admin-bind-student.py")
     else
-        echo "Select an E2E case: 04-admin-bind-student.py or 05-textbook-audio.py" >&2
+        echo "Select an E2E case: 04-admin-bind-student.py, 05-textbook-audio.py or 06-worksheet-review.py" >&2
         exit 1
     fi
 else

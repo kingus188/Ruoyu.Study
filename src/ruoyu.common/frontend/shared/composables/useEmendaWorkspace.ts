@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
@@ -382,8 +382,24 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
+  function refreshVisibleJob() {
+    if (document.visibilityState !== 'visible' || props.reviewer || detailLoading.value) return
+    const job = selected.value
+    if (job) {
+      if (!active(job) || !currentVersion.value || writing.value) return
+      clearTimeout(poll)
+      error.value = ''; notice.value = ''
+      void openJob(job.id, true)
+    } else if (!listing.value && jobs.value.some(active)) {
+      void loadJobs(page.value, true)
+    }
+  }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
-  onUnmounted(() => { disposed = true; reset() })
+  onMounted(() => document.addEventListener('visibilitychange', refreshVisibleJob))
+  onUnmounted(() => {
+    document.removeEventListener('visibilitychange', refreshVisibleJob)
+    disposed = true; reset()
+  })
   return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice }
 }
 

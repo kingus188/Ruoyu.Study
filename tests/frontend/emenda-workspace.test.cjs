@@ -12,10 +12,11 @@ const q = (id = 'q1', number = '12', extra = {}) => ({ question: { id, questionN
 const job = (extra = {}) => ({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, attempt: 1, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], versions: [{ version: 1 }, { version: 2 }], ...extra })
 function page(handler, extra = {}) {
   const calls = [], lifecycle = [], timers = new Map(), created = [], revoked = []
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   let timer = 0
   const props = vue.reactive({ studentId: 'student-a', sessionKey: 'account-a:token-a', reviewer: false, fetcher: async (url, options = {}) => { calls.push({ url, options }); return handler(url, options, calls) }, ...extra })
-  const context = vm.createContext({ AbortController, Response, Blob, File, FormData, Uint8Array, crypto: require('node:crypto').webcrypto, Date, console, URL: { createObjectURL(blob) { const url = 'blob:fixture-' + created.length; created.push({ url, blob }); return url }, revokeObjectURL(url) { revoked.push(url) } }, window: { setTimeout(fn) { timers.set(++timer, fn); return timer } }, clearTimeout(id) { timers.delete(id) } })
-  const vueRuntime = { ...vue, onUnmounted: fn => lifecycle.push(fn) }
+  const context = vm.createContext({ document, AbortController, Response, Blob, File, FormData, Uint8Array, crypto: require('node:crypto').webcrypto, Date, console, URL: { createObjectURL(blob) { const url = 'blob:fixture-' + created.length; created.push({ url, blob }); return url }, revokeObjectURL(url) { revoked.push(url) } }, window: { setTimeout(fn) { timers.set(++timer, fn); return timer } }, clearTimeout(id) { timers.delete(id) } })
+  const vueRuntime = { ...vue, onMounted: fn => fn(), onUnmounted: fn => lifecycle.push(fn) }
   function evaluate(source, requireModule) { const exports = {}; vm.runInContext(`(function(require,exports){${ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText}\n})`, context)(requireModule, exports); return exports }
   const composablePath = path.join(root, 'src/ruoyu.common/frontend/shared/composables/useEmendaWorkspace.ts')
   const composable = evaluate(fs.readFileSync(composablePath, 'utf8'), () => vueRuntime)
@@ -34,7 +35,7 @@ function page(handler, extra = {}) {
   }
   const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
   const render = evaluate(template.code, () => vueRuntime).render
-  return { props, ui, calls, timers, created, revoked, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+  return { props, ui, calls, timers, created, revoked, document, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
 function routes(url, options, state = {}) {
   if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true })
@@ -163,6 +164,42 @@ test('one accepted set appears immediately, survives stale reads and advances in
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
   assert.equal(p.calls.filter(call => call.url.includes('/exam?')).length, 0)
   assert.equal(p.timers.size, 0); p.dispose()
+})
+
+for (const view of ['list', 'detail']) test(`returning to the learner ${view} reads a long-running job once after polling expires`, async () => {
+  const running = job({ status: 'Running', questions: [] }), finished = job({ questions: [] })
+  const response = deferred()
+  let resume = false
+  const p = page((url, options) => resume ? response.promise : routes(url, options, { job: running }))
+  await flush()
+  if (view === 'detail') await p.ui.openJob(running.id)
+  for (let round = 0; round < 30; round++) {
+    for (const [id, callback] of [...p.timers]) { p.timers.delete(id); callback() }
+    await flush()
+  }
+  assert.equal(p.timers.size, 0)
+  const before = p.calls.length
+  const changeVisibility = value => { p.document.visibilityState = value; p.document.dispatchEvent(new Event('visibilitychange')) }
+  resume = true
+  changeVisibility('hidden')
+  assert.equal(p.calls.length, before)
+  changeVisibility('visible')
+  changeVisibility('hidden')
+  changeVisibility('visible')
+  const reads = p.calls.slice(before)
+  assert.equal(reads.length, 1)
+  assert.equal(reads[0].url, view === 'detail' ? '/api/emenda/extractions/job1?studentId=student-a' : '/api/emenda/extractions?studentId=student-a&page=1')
+  assert.equal(reads[0].options.method ?? 'GET', 'GET')
+  response.resolve(ok(view === 'detail' ? finished : [finished]))
+  await flush()
+  assert.equal(p.ui.jobs.value[0].status, 'Succeeded')
+  if (view === 'detail') assert.equal(p.ui.selected.value.status, 'Succeeded')
+  assert.equal(p.ui.notice.value, '')
+  changeVisibility('hidden')
+  changeVisibility('visible')
+  assert.equal(p.calls.length, before + 1)
+  p.dispose()
+  assert.equal(require('node:events').getEventListeners(p.document, 'visibilitychange').length, 0)
 })
 
 test('late discovery JSON and finally cannot overwrite a new student/session', async () => {
