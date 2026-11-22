@@ -3,7 +3,7 @@
     {{ discoveryError }} <button type="button" @click="discover">重新检查识题功能</button>
   </div>
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
-    拆题服务暂不可用。<button type="button" @click="discover">重新检查</button>
+    错题分析服务暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
   <slot v-if="!reviewer" name="records" :jobs="jobs" :open-job="showLearnerDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
