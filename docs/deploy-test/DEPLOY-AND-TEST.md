@@ -65,7 +65,7 @@ curl -sS --max-time 5 http://192.168.55.10:5008/health/ready || true
 
 ## 4. 运行 E2E
 
-测试账号由执行者临时提供，不写入仓库。旁路码默认是 `666666`，只有测试环境可以启用。
+Use the local accounts and protected credential files from [Portal test accounts](./three-portal-test-account.md). Follow the [shared test sign-in policy](./README.md#portal-sms-policy-command).
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
