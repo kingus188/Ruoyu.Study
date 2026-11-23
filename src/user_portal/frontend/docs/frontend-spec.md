@@ -529,7 +529,7 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 答疑
 
-The history panel includes “清除历史” with a selected-student confirmation and a visible clearing state. It soft-deletes all conversations for that student, resets the displayed conversation after confirmed success, and preserves unsent text/photos. Active answers must be stopped first. Unknown results remain visible as unconfirmed and require a history refresh. Source-derived memories become invalid; user-corrected memories remain. See [AI Tutor conversation](../../docs/modules/AiTutor/Conversation.md#completion-and-cancellation) for the full behavior and deployment boundary.
+The tutor displays a collapsible conversation history list. See [history and display](../../docs/modules/AiTutor/Conversation.md#input-history-and-display) for its controls and timestamp format.
 
 主导航首位“答疑”使用 `AiTutor` / `useAiTutor`。手机与平板（< 1024px）进入全屏层，门户外壳 inert；桌面保留左侧导航，对话在页面内展示。沿用共享 `useMediaQuery(DESKTOP_QUERY)` 断点。顶部提供当前学生、对话历史与新对话；手机另有退出操作。退出或 Esc 保留原有确认与返回行为。
 

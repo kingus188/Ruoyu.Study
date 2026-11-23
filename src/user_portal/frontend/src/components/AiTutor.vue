@@ -27,13 +27,10 @@
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
         </div>
-        <button v-if="studentId" type="button" class="tutor-icon" aria-label="对话历史" title="对话历史" :aria-expanded="showHistory" :disabled="busy" @click="openHistory">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
-        </button>
         <button v-if="studentId" type="button" class="tutor-icon" aria-label="辅导记忆" title="辅导记忆" :aria-expanded="showMemories" :disabled="busy" @click="showMemories = !showMemories; showHistory = false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4z"/></svg>
         </button>
-        <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" :disabled="clearingHistory" data-tutor-new @click="newQuestion">
+        <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <span v-else class="tutor-icon" aria-hidden="true"></span>
@@ -46,16 +43,18 @@
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
         <AiTutorMemories v-if="showMemories && studentId" :key="sessionKey || ''" :session-key="sessionKey" :student-id="studentId" @close="showMemories = false" @source="openMemorySource" />
-        <section v-if="showHistory" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
-          <div class="tutor-history-heading"><strong>对话历史</strong><div class="tutor-history-actions"><button v-if="conversations.length" type="button" class="tutor-retry" :disabled="busy || execution?.status === 'running'" @click="confirmingClear = true">清除历史</button><button type="button" class="tutor-retry" :disabled="clearingHistory" @click="showHistory = false; confirmingClear = false">关闭</button></div></div>
-          <div v-if="confirmingClear" class="tutor-history-confirm" role="group" aria-label="确认清除对话历史">
-            <p>清除{{ studentName ? `「${studentName}」的` : '当前学生的' }}全部对话历史？记录会隐藏并保留在服务端，相关自动辅导记忆会失效。</p>
-            <button type="button" class="tutor-retry" :disabled="busy" @click="confirmClearHistory">{{ clearingHistory ? '正在清除…' : '确认清除' }}</button><button type="button" class="tutor-retry" :disabled="busy" @click="confirmingClear = false">取消</button>
-          </div>
-          <p v-if="busy" role="status">{{ clearingHistory ? '正在清除…' : '正在读取…' }}</p>
+        <div v-if="studentId" class="tutor-column">
+          <button type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" :disabled="busy && !showHistory" @click="toggleHistory">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
+            <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
+            <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <section v-if="showHistory" id="tutor-history-list" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
+          <p v-if="busy" role="status">正在读取…</p>
           <p v-else-if="!conversations.length">还没有保存的对话。</p>
           <button v-for="item in conversations" :key="item.id" type="button" class="tutor-history-item" :disabled="busy" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
-            <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleDateString() }}</time>
+            <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
           </button>
         </section>
         <div ref="thread" class="tutor-thread" role="log" aria-label="答疑对话" aria-live="off" tabindex="0" @scroll="trackScroll">
@@ -133,7 +132,7 @@
               <button v-if="!busy" type="submit" class="tutor-send" :disabled="!canSend" aria-label="发送" data-tutor-send>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
               </button>
-              <button v-else type="button" class="tutor-send tutor-stop" :disabled="clearingHistory" :aria-label="clearingHistory ? '正在清除历史' : phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
+              <button v-else type="button" class="tutor-send tutor-stop" :aria-label="phase === 'image' ? '取消读取图片' : '停止生成'" data-tutor-stop @click="stop"><span aria-hidden="true"></span></button>
             </div>
           </div>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="busy || execution?.status === 'running'" hidden data-tutor-file @change="imageChanged">
@@ -192,7 +191,7 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, questionOperationId, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution, syncQuestionMetadata } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution, syncQuestionMetadata } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
@@ -200,12 +199,16 @@ const { notice: questionNotice, loadingImage: questionImageLoading, openImages: 
 async function viewQuestionImages(ids: string[]) { const images = await openQuestionImages(ids); if (images.length) viewSourceImages(images, 0) }
 const showHistory = ref(false)
 const showMemories = ref(false)
-const confirmingClear = ref(false)
-async function confirmClearHistory() { if (await clearHistory()) { confirmingClear.value = false; closeMistakeSource() } }
-async function openHistory() { confirmingClear.value = false; showMemories.value = false; showHistory.value = !showHistory.value; if (showHistory.value) await refreshHistory() }
-async function openConversation(id: string) { confirmingClear.value = false; await loadConversation(id); if (!error.value) showHistory.value = false }
+async function toggleHistory() {
+  showHistory.value = !showHistory.value
+  if (showHistory.value) {
+    showMemories.value = false
+    await refreshHistory()
+  }
+}
+async function openConversation(id: string) { await loadConversation(id); if (!error.value) showHistory.value = false }
 async function openMemorySource(id: string) { await loadConversation(id); if (!error.value) showMemories.value = false }
-watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false; confirmingClear.value = false })
+watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false })
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
@@ -333,14 +336,17 @@ onUnmounted(() => {
 .tutor-student { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .tutor-student:hover { color: var(--color-text-primary); }
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.tutor-history { flex: none; max-height: 45%; overflow: auto; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
-.tutor-history-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.tutor-history-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.tutor-history-confirm { padding-block: 8px; }
-.tutor-history-confirm p { line-height: 1.6; overflow-wrap: anywhere; }
+.tutor-history { flex: none; max-height: 45%; overflow: auto; overscroll-behavior-y: contain; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.tutor-history-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.tutor-history-toggle:hover:not(:disabled), .tutor-history-item:hover:not(:disabled) { background: var(--color-surface-subtle); }
+.tutor-history-toggle span { margin-left: auto; }
+.tutor-history-toggle[aria-expanded="true"] .tutor-history-chevron { transform: rotate(180deg); }
 .tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
 .tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tutor-history-item time { flex: none; color: var(--color-text-tertiary); }
+.tutor-history-item time { flex: none; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+@media (max-width: 540px) {
+  .tutor-history-item { flex-direction: column; gap: 3px; }
+}
 .tutor-history-item[aria-current="true"] { font-weight: 600; }
 .tutor-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none; }
 .tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 12px 24px; }
