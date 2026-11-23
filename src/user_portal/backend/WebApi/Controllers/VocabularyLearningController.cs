@@ -174,8 +174,7 @@ public sealed class VocabularyLearningController(
             else safe = Text(data["status"]) == "done" && Text(data["reason"]) is string reason
                 && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards")
                 ? new JsonObject { ["status"] = "done", ["reason"] = reason } : null;
-            if (mode == "extra-review" && (data["extraBatch"] is null
-                || Text(data["status"]) == "done" && Text(data["reason"]) is not ("extra-batch-completed" or "no-reviewable-words"))) return null;
+            if (mode == "extra-review" && data["extraBatch"] is null) return null;
             if (safe != null && mode is ("extra" or "extra-review") && data["extraBatch"] != null)
             {
                 if (data["extraBatch"] is not JsonObject batch || !Guid.TryParse(Text(batch["id"]), out var id) || id == Guid.Empty
@@ -185,6 +184,18 @@ public sealed class VocabularyLearningController(
                     || !batch.ContainsKey("completedAt") || batch["completedAt"] != null && (completed != required
                         || !DateTimeOffset.TryParse(Text(batch["completedAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return null;
                 if (Text(data["reason"]) == "extra-batch-completed" && (completed != required || batch["completedAt"] is null)) return null;
+                if (mode == "extra-review")
+                {
+                    var valid = Text(safe["status"]) == "question"
+                        ? completed < required && batch["completedAt"] is null
+                        : Text(safe["reason"]) switch
+                        {
+                            "no-reviewable-words" => required == 0 && batch["completedAt"] is not null,
+                            "extra-batch-completed" => required > 0,
+                            _ => false,
+                        };
+                    if (!valid) return null;
+                }
                 safe["extraBatch"] = new JsonObject { ["id"] = id.ToString(), ["target"] = target, ["required"] = required,
                     ["completed"] = completed, ["completedAt"] = batch["completedAt"]?.DeepClone() };
             }

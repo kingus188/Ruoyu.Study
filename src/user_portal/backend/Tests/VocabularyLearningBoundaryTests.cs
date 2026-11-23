@@ -721,6 +721,24 @@ public sealed class VocabularyLearningBoundaryTests
     }
 
     [Theory]
+    [InlineData("no-reviewable-words", 0, false, false)]
+    [InlineData("no-reviewable-words", 3, true, false)]
+    [InlineData("no-reviewable-words", 0, true, true)]
+    [InlineData("extra-batch-completed", 0, true, false)]
+    public async Task ExtraReviewCompletionMustMatchItsReasonAsync(string reason, int required, bool closed, bool accepted)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["status"] = "done", ["reason"] = reason, ["extraBatch"] = new JsonObject
+        {
+            ["id"] = Other, ["target"] = 50, ["required"] = required, ["completed"] = required,
+            ["completedAt"] = closed ? "2026-10-26T12:00:00Z" : null
+        } };
+        using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
+            Json("""{"mode":"extra-review"}"""));
+        response.StatusCode.Should().Be(accepted ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Theory]
     [InlineData(-1, 20, 0)]
     [InlineData(20, 21, 0)]
     [InlineData(20, 20, 21)]
