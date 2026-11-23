@@ -19,7 +19,7 @@ Use the [designated test server](../release-and-deployment.md#test-environment-d
 
 | 文档 | 用途 |
 |------|------|
-| [三端数学作业验收账号](./three-portal-test-account.md) | 测试账号开通状态、三个门户入口和两页作业验收步骤 |
+| [Portal test accounts](./three-portal-test-account.md) | Teacher-only sign-in, default-site switching, and the worksheet test account |
 | [2026-11-19 Emenda RC deployment](./2026-11-19-emenda-rc5-deployment.md) | Verified artifact, single-instance redeployment, recovery material and subsequent image cleanup |
 | `DEPLOY-AND-TEST.md` | 部署和测试环境操作入口 |
 | `TEST-PLAN.md` | 验收范围和通过条件 |
@@ -45,10 +45,6 @@ export SIGNACORE_ADMIN_PASSWORD='...'
 export CONSUL_TOKEN='...'
 export IDENTITY_EXPECTED_ISSUER=https://identity.test.ruoyu.study
 export IDENTITY_EXPECTED_AUDIENCE=QuantumZhou.microservices
-export USER_SMS_LOGIN_MODE=ManualApproval
-export TEACHER_SMS_LOGIN_MODE=ManualApproval
-export USER_SMS_PROFILE_KEY='...'
-export TEACHER_SMS_PROFILE_KEY='...'
 export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
 # Lexarbor（外部依赖，IKKT4R）：SignaCore Confidential Code 客户端的精确回调，
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
@@ -111,21 +107,20 @@ User、Teacher 两个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.
 
 ## Portal SMS policy command
 
+Keep SMS sign-in disabled on the shared test server. `rebuild-and-test.sh --environment test` passes `--environment test` to `register-apps.sh`, which sets both Student and Teacher to `Disabled` and clears their SMS profiles regardless of inherited settings. Use the same argument when registering the shared test applications separately.
+
 `register-apps.sh` requires an explicit `USER_SMS_LOGIN_MODE` and `TEACHER_SMS_LOGIN_MODE`. Each accepts exactly `Disabled`, `ManualApproval` or `AutoProvision`. Each enabled mode still requires its corresponding non-whitespace `*_SMS_PROFILE_KEY`; `Disabled` permits an unset/empty profile. Supplied profile keys are trimmed with SignaCore's whitespace rules, preserving case; an empty normalized profile is sent as JSON null. Unknown keys fail when SignaCore rejects the write. This helper retains its stricter enabled-profile requirement even though SignaCore can support separate bypass-phone deployments without a profile.
 
 For each of these three applications, the command writes the requested policy, including `Disabled`, and immediately reads the fresh application list to verify the actual `smsLoginMode` and `smsProfileKey`. A failed write/read, malformed response, missing/duplicate application or mismatched mode/profile stops the command. Its existing DocLibrary, Lexarbor and console callback, audience and OIDC operations remain in place; this path adds no SMS-policy writes for those applications. Existing AppIds/AppSecrets must be reused from the deployment secret store, with app creation opt-in left unset. Use the protected credential handoff path described above, copy any new credentials into the secret store and securely remove that file after use.
 
 Before disabling SMS, an operator must verify that affected accounts already have working passwords. For Teacher, also verify the existing staff membership is linked to the same SignaCore `userId` used by password login. The command neither provisions passwords nor maps usernames to identities. Deploy a compatible SignaCore provider first, then the Portal backends that expose login options and the disabled-SMS reason, then the corresponding frontends. Verify password login on those deployed versions before deliberately switching policy; merging this helper alone does not deploy those runtime changes or authorize a live switch.
 
-After setting the other required registration inputs shown above, an operator can deliberately disable one Portal while explicitly retaining the desired modes/profiles for the other two:
+For a separate registration on the shared test server, load the required inputs shown above and run the test command:
 
 ```bash
-export USER_SMS_LOGIN_MODE=Disabled
-unset USER_SMS_PROFILE_KEY
-# TEACHER modes and enabled profiles must also be explicitly set.
 # Keep existing application credentials in the deployment secret store.
 export PORTAL_CREDS_FILE=/outside-repository/protected/portal-creds.sh
-bash docs/deploy-test/scripts/register-apps.sh
+bash docs/deploy-test/scripts/register-apps.sh --environment test
 ```
 
 The three updates are sequential, without a cross-application transaction. A later failure can leave earlier policies changed; a readback failure does not undo a successful write. Correct the input or provider problem and deliberately rerun the same requested policy to converge, keeping the same credentials. For rollback, explicitly restore each affected `*_SMS_LOGIN_MODE` and `*_SMS_PROFILE_KEY` to its previously recorded policy and rerun this command. Restoring an older script or image does not restore live policies. No database/schema rollback is needed, and changing policy does not claim to revoke existing sessions/tokens, prove SMS delivery or establish application admission.

@@ -263,7 +263,7 @@ fi
 if [ -f "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" ]; then
     IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}" \
     PORTAL_CREDS_FILE="$CREDS_FILE" \
-    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh"
+    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" --environment test
 else
     echo "  [FAIL] register-apps.sh not found"
     exit 1

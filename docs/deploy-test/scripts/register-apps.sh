@@ -5,6 +5,16 @@
 
 set -euo pipefail
 
+if [[ "$#" -eq 2 && "$1" == "--environment" && "$2" == "test" ]]; then
+    USER_SMS_LOGIN_MODE=Disabled
+    TEACHER_SMS_LOGIN_MODE=Disabled
+    USER_SMS_PROFILE_KEY=''
+    TEACHER_SMS_PROFILE_KEY=''
+elif [[ "$#" -ne 0 ]]; then
+    echo 'Usage: bash register-apps.sh [--environment test]' >&2
+    exit 2
+fi
+
 IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}"
 IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY%/}"
 IDENTITY_EXPECTED_ISSUER="${IDENTITY_EXPECTED_ISSUER:-$IDENTITY_AUTHORITY}"

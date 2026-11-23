@@ -279,9 +279,9 @@ class RegisterAppsBearer(unittest.TestCase):
             self.assertNotIn(canary, result.stdout + result.stderr)
         self.assertTrue(all(mode == 0o600 for _, mode in self.private_snapshots), self.private_snapshots)
 
-    def run_script(self, creation=False, overrides=None):
+    def run_script(self, creation=False, overrides=None, arguments=()):
         env = self.script_environment(creation, overrides)
-        result = subprocess.run(["bash", str(SCRIPT)], env=env, text=True,
+        result = subprocess.run(["bash", str(SCRIPT), *arguments], env=env, text=True,
                                 capture_output=True, timeout=30)
         self.assert_private_cleanup(result)
         return result
@@ -356,6 +356,15 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertIn("export IDENTITY_APP_ID_TEACHER_CONSOLE=''\n", handoff)
         self.assertIn("export IDENTITY_APP_SECRET_TEACHER_CONSOLE=''\n", handoff)
         self.assertNotIn("synthetic-teacher-console", handoff)
+
+    def test_test_environment_disables_sms_even_with_enabled_modes(self):
+        result = self.run_script(arguments=("--environment", "test"))
+        self.assertEqual(0, result.returncode, result.stderr)
+        for key in KEYS[:2]:
+            self.assertEqual({"mode": "Disabled", "profileKey": None},
+                             self.policies["synthetic-client-" + key]["sms-policy"])
+        self.assert_only_portal_sms_writes()
+        self.assert_credentials_unchanged()
 
     def test_each_portal_independently_accepts_all_three_modes(self):
         for key in KEYS[:2]:
