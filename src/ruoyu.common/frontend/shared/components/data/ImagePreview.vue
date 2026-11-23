@@ -1,11 +1,11 @@
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="inline">
     <Transition name="preview">
       <div v-if="visible" class="image-preview-overlay" @click="handleOverlayClick">
         <div class="preview-backdrop" />
 
         <div class="preview-toolbar">
-          <button class="toolbar-btn close-btn" @click.stop="close">
+          <button class="toolbar-btn close-btn" aria-label="关闭大图" @click.stop="close">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
               <line x1="6" y1="6" x2="18" y2="18"/>
@@ -13,7 +13,7 @@
           </button>
 
           <div class="toolbar-actions">
-            <button class="toolbar-btn" :disabled="scale <= minScale" @click.stop="zoomOut">
+            <button class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -21,7 +21,7 @@
               </svg>
             </button>
             <span class="zoom-level">{{ Math.round(scale * 100) }}%</span>
-            <button class="toolbar-btn" :disabled="scale >= maxScale" @click.stop="zoomIn">
+            <button class="toolbar-btn" aria-label="放大" :disabled="scale >= maxScale" @click.stop="zoomIn">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -29,7 +29,7 @@
                 <line x1="8" y1="11" x2="14" y2="11"/>
               </svg>
             </button>
-            <button class="toolbar-btn" @click.stop="resetTransform">
+            <button class="toolbar-btn" aria-label="重置缩放" @click.stop="resetTransform">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="1 4 1 10 7 10"/>
                 <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
@@ -88,13 +88,13 @@
         </div>
 
         <div v-if="imageCount > 1" class="preview-nav">
-          <button class="nav-btn" @click.stop="prevImage">
+          <button class="nav-btn" aria-label="上一张" @click.stop="prevImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 18 9 12 15 6"/>
             </svg>
           </button>
           <span class="nav-counter">{{ currentIndex + 1 }} / {{ imageCount }}</span>
-          <button class="nav-btn" @click.stop="nextImage">
+          <button class="nav-btn" aria-label="下一张" @click.stop="nextImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
@@ -117,6 +117,7 @@ import { useModalManager } from '@/composables/useModalManager'
 import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 
 const props = withDefaults(defineProps<{
+  inline?: boolean
   visible?: boolean
   imageUrls?: string[]
   thumbnailUrls?: string[]

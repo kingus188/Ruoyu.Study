@@ -22,6 +22,13 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
+Opening a learner's upload record displays its first original beside the recognized
+questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
+upload order. Tapping the displayed page opens the shared zoom and pan viewer.
+The gallery loads the selected original first and then the rest of its visible
+three-page strip, reusing the authenticated image cache. A failed read can be retried
+on that page. Reviewer access to originals remains in the authorized adjustment tools.
+
 The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. Each question keeps its ordered images alongside the recognized answer and judgment evidence on desktop, and stacks them on phones. Reviewers can return to the task list by closing the record.
 
 The question opens an adjustment editor with side navigation on desktop and full-screen tools on phones. Desktop shows the source and live crop together. On phones, Manual framing opens a dedicated edge-to-edge canvas. The header provides the question, source/part selection, precision controls and Save. The toolbar provides framing, panning, zoom and preview and moves to the side in landscape. Preview and Back preserve the local draft. Only Save submits it, then focus returns to the same question in the refreshed record. Reviewers can enlarge the source, pan to the relevant work, then edit the frame or enter precise bounds. The AI instruction form can display an authorized original on demand. A suggestion requires explicit adoption. A pending supplement request opens the photo picker with the reviewer’s instructions and the question evidence. Mistake confirmation remains a separate action on the question.

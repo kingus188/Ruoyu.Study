@@ -52,74 +52,79 @@
             <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
           </div>
         </details>
-        <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
-        <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
-        <section v-if="!currentVersion && historyEntry" aria-label="版本变更记录">
-          <h3>版本 {{ historyEntry.version }} · 变更记录</h3>
-          <dl>
-            <dt>时间</dt><dd>{{ formatTime(historyEntry.createdAt) }}</dd>
-            <dt>操作者</dt><dd>{{ historyEntry.actor }}</dd>
-            <dt>变更原因</dt><dd>{{ historyEntry.reason || '—' }}</dd>
-            <dt>模型</dt><dd>{{ historyEntry.model || '—' }}</dd>
-            <dt>请求编号</dt><dd>{{ historyEntry.requestKey || '—' }}</dd>
-          </dl>
-          <button type="button" @click="selectVersion(selected.version)">返回当前版本</button>
-        </section>
-        <details v-if="!reviewer && selected.sources.length" class="originals"><summary>按需查看原图</summary><div v-for="(source, index) in selected.sources" :key="source.id" class="original"><button type="button" :disabled="images[`source:${source.id}`]?.loading" @click="loadSource(source.id)">读取原图 {{ index + 1 }}</button><p v-if="images[`source:${source.id}`]?.error" class="error">{{ images[`source:${source.id}`]?.error }}</p><img v-if="images[`source:${source.id}`]?.url" :src="images[`source:${source.id}`]?.url" :alt="`原图 ${index + 1}`" /></div></details>
-        <p v-if="detailLoading" role="status">正在读取识题结果…</p>
-        <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
-          <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
-          <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
-        </template>
-        <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
-          <div class="question-head">
-            <div class="question-title">
-              <div class="question-labels">
-                <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
-                <span class="outcome" :data-outcome="view.question.outcome">{{ outcomeLabel(view.question.outcome) }}</span>
-              </div>
-              <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
-            </div>
-            <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
-              :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]"
-              :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
-              :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
-              :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
-          </div>
-          <div v-if="currentVersion && items[view.question.id] && !view.itemDeleted && view.question.outcome === 'incorrect'" class="decision">
-            <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
-            <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
-              :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
-          </div>
-          <div class="question-evidence">
-            <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
-              :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey"
-              :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && view.question.outcome === 'incorrect' && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
-              :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
-            <dl class="question-text">
-              <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
-              <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
-              <dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd>
-              <dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd>
-              <dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd>
-            </dl>
-          </div>
-          <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
-          <p v-else-if="view.question.outcome !== 'incorrect' || !view.itemId" class="muted">{{ view.question.outcome === 'correct' ? '识别为正确，仅保留识题结果，未创建错题。' : '未确认错题，仅保留识题结果，不代表订正成功。' }}</p>
-          <template v-else>
-            <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
-            <template v-if="items[view.question.id]">
-              <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
-              <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
-              <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
-                <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
-                <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
-              </form>
-              <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
+        <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
+          <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
+            :sources="selected.sources" :images="images" :load-source="loadSource" />
+          <div class="record-results">
+            <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
+            <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
+            <section v-if="!currentVersion && historyEntry" aria-label="版本变更记录">
+              <h3>版本 {{ historyEntry.version }} · 变更记录</h3>
+              <dl>
+                <dt>时间</dt><dd>{{ formatTime(historyEntry.createdAt) }}</dd>
+                <dt>操作者</dt><dd>{{ historyEntry.actor }}</dd>
+                <dt>变更原因</dt><dd>{{ historyEntry.reason || '—' }}</dd>
+                <dt>模型</dt><dd>{{ historyEntry.model || '—' }}</dd>
+                <dt>请求编号</dt><dd>{{ historyEntry.requestKey || '—' }}</dd>
+              </dl>
+              <button type="button" @click="selectVersion(selected.version)">返回当前版本</button>
+            </section>
+            <p v-if="detailLoading" role="status">正在读取识题结果…</p>
+            <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
+              <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
+              <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
             </template>
-            <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
-          </template>
-        </section>
+            <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
+              <div class="question-head">
+                <div class="question-title">
+                  <div class="question-labels">
+                    <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
+                    <span class="outcome" :data-outcome="view.question.outcome">{{ outcomeLabel(view.question.outcome) }}</span>
+                  </div>
+                  <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
+                </div>
+                <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
+                  :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]"
+                  :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
+                  :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
+                  :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
+              </div>
+              <div v-if="currentVersion && items[view.question.id] && !view.itemDeleted && view.question.outcome === 'incorrect'" class="decision">
+                <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
+                <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
+                  :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
+              </div>
+              <div class="question-evidence">
+                <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
+                  :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey"
+                  :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && view.question.outcome === 'incorrect' && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
+                  :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
+                <dl class="question-text">
+                  <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
+                  <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
+                  <dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd>
+                  <dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd>
+                  <dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd>
+                </dl>
+              </div>
+              <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
+              <p v-else-if="view.question.outcome !== 'incorrect' || !view.itemId" class="muted">{{ view.question.outcome === 'correct' ? '识别为正确，仅保留识题结果，未创建错题。' : '未确认错题，仅保留识题结果，不代表订正成功。' }}</p>
+              <template v-else>
+                <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
+                <template v-if="items[view.question.id]">
+                  <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
+                  <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+                  <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
+                    <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
+                    <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
+                  </form>
+                  <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
+                </template>
+                <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
+              </template>
+            </section>
+          </div>
+        </div>
       </article>
     </div>
   </dialog>
@@ -127,6 +132,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
 import { useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
@@ -226,9 +232,15 @@ button:not(:disabled):hover { border-color: var(--color-brand); }
 .record-options[open] summary::after { transform: rotate(180deg); }
 .record-filters { display: flex; align-items: center; padding-bottom: 12px; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .version-picker { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
-.originals { font-size: 14px; margin-block: 8px; }
+.with-originals { display: grid; gap: 16px; margin-top: 14px; }
+.record-results { min-width: 0; }
+.with-originals .record-results > :first-child { margin-top: 0; }
+@media (min-width: 960px) {
+  .extraction-dialog:has(.with-originals) { width: min(1180px, calc(100% - 48px)); }
+  .with-originals { grid-template-columns: minmax(280px, .76fr) minmax(0, 1.24fr); align-items: start; }
+  .with-originals > .original-gallery { position: sticky; top: 0; }
+}
 summary { cursor: pointer; padding-block: 10px; }
-.original { margin-top: 8px; }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
