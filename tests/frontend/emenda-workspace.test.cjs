@@ -88,6 +88,28 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
 
+test('summary follows visible subjects and only live incorrect questions fetch evidence', async () => {
+  const entries = ['incorrect', 'correct', 'unknown', 'incorrect'].map((outcome, i) => {
+    const view = q('entry' + i, '12')
+    Object.assign(view.question, { outcome, subject: i === 1 ? 2 : 3, statement: 'statement-' + i })
+    view.itemDeleted = i === 3
+    return view
+  })
+  const p = page((url, options) => routes(url, options, { job: job({questions:entries}) }))
+  await flush()
+  await p.ui.openJob('job1')
+  assert.deepEqual(Array.from(p.ui.mistakes.value, view => view.question.id), ['entry0'])
+  assert.deepEqual([p.ui.correctCount.value, p.ui.unknownCount.value, p.ui.removedCount.value], [1, 1, 1])
+  assert(p.calls.every(call => !/questions\/entry[123]\//.test(call.url)))
+  p.ui.subjectFilter.value = 2
+  assert.equal(p.ui.mistakes.value.length, 0)
+  assert.equal(p.ui.visibleQuestions.value.length, 1)
+  const html = await p.html()
+  assert.doesNotMatch(html, /data-question-id=|statement-1/)
+  assert.match(html, /该学科暂无识别出的错题/)
+  p.dispose()
+})
+
 test('source and crop retries stay keyed to the requested source/version/index', async () => {
   const failed = new Set(['/sources/s2?', '/q1/images/2/0?'])
   const p = page((url, options) => { for (const key of failed) if (url.includes(key)) { failed.delete(key); return fail() } return routes(url, options) })
@@ -319,7 +341,7 @@ test('zero-item upload can propose without committing, but not from history', as
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
     : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[] }) : routes(url, options, { job:empty }))
   await flush(); await p.ui.openJob('job1')
-  assert.match(await p.html(), /未提取到错题/)
+  assert.match(await p.html(), /本次没有可展示的错题/)
   const suggestion = await p.ui.adjust(null, { kind:'suggest', scope:'location', instruction:'原图右下角漏题' })
   assert.equal(suggestion.id, 'draft'); assert.equal(p.ui.selected.value.version, 2)
   await p.ui.selectVersion(1); await p.ui.adjust(null, { kind:'apply', suggestionId:'draft', regions:[] })

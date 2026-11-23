@@ -13,10 +13,14 @@ async function main() {
     const sheet = await browser.newPage({ viewport: { width: 740, height: 1080 } })
     await sheet.goto(pathToFileURL(path.join(__dirname, 'fixtures/emenda-worksheet.html')).href)
     await sheet.evaluate(() => document.fonts.ready)
+    const nextExercise = sheet.locator('#question-12 + article')
+    await nextExercise.locator('.work').evaluate(el => { el.textContent = '解：2x = 22，x = 11　×' })
     const first = await sheet.screenshot()
     const crop = await sheet.locator('#question-12').screenshot()
+    const nextCrop = await nextExercise.screenshot()
     await sheet.evaluate(() => document.querySelector('main').replaceChildren(document.querySelector('#continuation-page').content.cloneNode(true)))
     const second = await sheet.screenshot()
+    const continuation = await sheet.locator('#second-part').screenshot()
     for (const width of [1366, 390]) {
       const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 860 }, hasTouch: width === 390, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
       page.setDefaultTimeout(9000)
@@ -27,7 +31,15 @@ async function main() {
         const result = await (await route.fetch()).json()
         const view = result.data.questions[0]
         Object.assign(view.question, { questionNumber: '12', subject: 2, statement: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6', explanation: '将括号外的系数分配给每一项，再移项。', evidence: '第一行把 3(x − 2) 展开为 3x − 2。' })
-        result.data.questions = [view]
+        const [_, correct, unknown] = result.data.questions
+        Object.assign(correct.question, { subject: 2, questionNumber: '11', statement: 'Only in the correct question' })
+        Object.assign(unknown.question, { subject: 2, questionNumber: '14', statement: 'Only in the unknown question' })
+        const other = structuredClone(view)
+        Object.assign(other.question, { id: 'q13', questionNumber: '13', statement: '解方程：2x + 5 = 17。', studentAnswer: 'x = 11', evidence: '移项时将减 5 写成加 5。' })
+        other.itemId = 'item-q13'
+        other.images = other.images.slice(0, 1)
+        other.question.regions = other.question.regions.slice(0, 1)
+        result.data.questions = [correct, view, other, unknown]
         if (sourceCount === 0) result.data.sources = []
         if (sourceCount === 4) result.data.sources.push({ id: 'source-3' }, { id: 'source-4' })
         await route.fulfill({ json: result })
@@ -38,7 +50,11 @@ async function main() {
         if (id === 'source-4' && reads.filter(entry => entry === id).length === 1) return route.fulfill({ status: 503 })
         return route.fulfill({ contentType: 'image/png', body: id === 'source-2' ? first : second })
       })
-      await page.route('**/q1/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: crop }))
+      await page.route('**/q1/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: new URL(route.request().url()).pathname.endsWith('/1') ? continuation : crop }))
+      await page.route('**/q13/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: nextCrop }))
+      await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
+        reviewStatus: 1, rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
+      } } }))
       await page.goto('http://127.0.0.1:' + server.address().port)
       await page.locator('.login-landing-btn').click()
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
@@ -54,11 +70,39 @@ async function main() {
       await gallery.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())))
       assert.deepEqual(reads, ['source-2', 'source-1'])
       const directory = process.env.EMENDA_GALLERY_SCREENSHOTS
-      if (directory) {
+      async function capture(name) {
+        if (!directory) return
         fs.mkdirSync(directory, { recursive: true })
         await page.evaluate(() => document.fonts.ready)
-        await page.screenshot({ path: path.join(directory, width + '.png'), animations: 'disabled' })
+        await page.screenshot({ path: path.join(directory, name + '.png'), animations: 'disabled' })
       }
+      await capture(String(width))
+      const summary = dialog.getByRole('region', { name: '识别结果概览' })
+      assert.match(await summary.innerText(), /共识别 4 道题/)
+      assert.deepEqual(await summary.locator('li').allTextContents(), ['错题 2', '正确 1', '待判定 1'])
+      assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13'])
+      assert.doesNotMatch(await dialog.textContent(), /Only in the (correct|unknown) question/)
+      const frames = await dialog.locator('button.crop-frame').evaluateAll(buttons => buttons.map(b => [b.offsetWidth, b.offsetHeight]))
+      assert.equal(frames.length, 3)
+      assert(frames.every(frame => frame[0] === frames[0][0] && frame[1] === frames[0][1]))
+      const card = dialog.locator('[data-question-id=q1]')
+      if (width === 390) {
+        await summary.getByRole('button', { name: '查看错题 ↓' }).click()
+        await capture('390-mistakes')
+      }
+      const tile = card.getByRole('button', { name: '查看第 2 张裁图大图' })
+      await tile.click()
+      const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
+      const fullImage = enlarged.locator('.preview-image-highres.highres-loaded')
+      await fullImage.waitFor()
+      assert.equal(await fullImage.getAttribute('src'), await tile.locator('img').getAttribute('src'))
+      await capture(width + '-crop')
+      await enlarged.getByRole('button', { name: '放大', exact: true }).click()
+      assert.equal(await enlarged.locator('.zoom-level').innerText(), '125%')
+      await enlarged.getByRole('button', { name: '上一张', exact: true }).click()
+      assert.equal(await fullImage.getAttribute('src'), await card.locator('.crop-frame img').first().getAttribute('src'))
+      await page.keyboard.press('Escape')
+      assert(await dialog.isVisible())
       await gallery.getByRole('button', { name: '下一张原图' }).click()
       const secondPhoto = gallery.getByRole('button', { name: '放大第 2 张原图' })
       await secondPhoto.press('Enter')

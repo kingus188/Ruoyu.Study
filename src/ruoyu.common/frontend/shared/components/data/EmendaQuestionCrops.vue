@@ -1,18 +1,24 @@
 <template>
   <div v-if="view.images.length || editable" class="crop-parts">
-    <figure v-for="(part, index) in parts" :key="index">
-      <figcaption>部分 {{ index + 1 }} / {{ parts.length }}</figcaption>
-      <button v-if="part?.url && editable" type="button" class="crop-link" :disabled="busy"
-        :aria-label="`修改第 ${index + 1} 张裁图`" @click="open(index)">
-        <img :src="part.url" :alt="partLabel(index)" />
-        <span aria-hidden="true">修改裁图 ›</span>
-      </button>
-      <img v-else-if="part?.url" :src="part.url" :alt="partLabel(index)" />
-      <p v-else-if="part?.loading">图片读取中…</p>
-      <div v-else><p class="error">{{ part?.error || '图片尚未读取' }}</p>
-        <button type="button" @click="emit('retry', index)">重试此部分</button>
-      </div>
-    </figure>
+    <div v-if="parts.length" class="crop-grid">
+      <figure v-for="(part, index) in parts" :key="index">
+        <button v-if="part?.url" type="button" class="crop-frame" :aria-label="`查看第 ${index + 1} 张裁图大图`" @click="previewPart(index)">
+          <img :src="part.url" :alt="partLabel(index)" />
+          <span class="magnifier" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="m12 12 5 5M5.5 8h5M8 5.5v5"/></svg>
+          </span>
+        </button>
+        <div v-else class="crop-frame placeholder" :aria-busy="part?.loading">
+          <span v-if="part?.loading" role="status">正在加载…</span>
+          <template v-else><span :title="part?.error">裁图未加载</span><button type="button" @click="emit('retry', index)">重试此部分</button></template>
+        </div>
+        <figcaption>裁图 {{ index + 1 }} <button v-if="editable && part?.url" type="button" class="crop-link" :disabled="busy"
+          :aria-label="`修改第 ${index + 1} 张裁图`" @click="open(index)">修改裁图</button></figcaption>
+      </figure>
+    </div>
+    <dialog v-if="preview" ref="lightbox" class="part-dialog" aria-label="错题裁图大图" @close="viewing = false; preview = null">
+      <ImagePreview inline :visible="viewing" :initial-index="preview.index" :image-urls="preview.urls" @update:visible="lightbox?.close()" />
+    </dialog>
     <button v-if="editable" type="button" class="add-crop" :disabled="busy || atLimit" @click="open(view.question.regions.length)">
       {{ atLimit ? '已达 32 张裁图上限' : '＋ 添加裁图' }}
     </button>
@@ -27,6 +33,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import EmendaCropEditor from './EmendaCropEditor.vue'
+import ImagePreview from './ImagePreview.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
 import type { EmendaImageState, EmendaQuestionView, EmendaRegion, EmendaSource } from '../../types/emenda'
 
@@ -43,6 +50,20 @@ const original = computed(() => props.view.question.regions[index.value])
 const adding = computed(() => index.value === props.view.question.regions.length)
 const atLimit = computed(() => props.view.question.regions.length >= 32)
 const parts = computed(() => props.view.images.map((_, i) => props.images[props.cropKey(props.view.question.id, i)]))
+const lightbox = ref<HTMLDialogElement>()
+const viewing = ref(false)
+const preview = ref<{ urls: string[]; index: number } | null>(null)
+async function previewPart(target: number) {
+  const url = parts.value[target]?.url
+  if (!url) return
+  const urls = parts.value.map(part => part?.url || '')
+  preview.value = urls.every(Boolean) ? { urls, index: target } : { urls: [url], index: 0 }
+  await nextTick()
+  if (lightbox.value?.isConnected) {
+    lightbox.value.showModal()
+    viewing.value = true
+  }
+}
 const questionLabel = computed(() => props.view.question.questionNumber ? '第 ' + props.view.question.questionNumber + ' 题' : '当前题目')
 const title = computed(() => questionLabel.value + ' · 裁图 ' + (index.value + 1))
 const canSave = computed(() => {
@@ -74,14 +95,23 @@ function save() {
 </script>
 <style scoped>
 .crop-parts { display: grid; gap: 8px; min-width: 0; }
-figure { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-high); }
-figcaption { margin-bottom: 6px; color: var(--ink-muted); font-size: 13px; }
-img { display: block; margin: auto; max-width: 100%; height: auto; }
+.crop-grid { --tile-width: 146px; display: grid; grid-template-columns: repeat(auto-fill, minmax(0, var(--tile-width))); gap: 10px; }
+figure { margin: 0; min-width: 0; }
+figcaption { display: flex; align-items: center; justify-content: space-between; min-height: 32px; color: var(--ink-muted); font-size: 12px; }
+.crop-frame { position: relative; display: grid; place-items: center; width: 100%; height: 104px; overflow: hidden; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: zoom-in; }
+.crop-frame img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.magnifier { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; background: var(--ink-soft); }
+.magnifier svg { width: 14px; }
+.placeholder { align-content: center; gap: 4px; cursor: default; color: var(--ink-muted); font-size: 12px; }
+.placeholder button { min-height: 30px; }
 button { min-height: 44px; padding: 8px 12px; background: var(--paper-high); font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
-.crop-link { display: grid; gap: 5px; width: 100%; padding: 0; border: 0; background: transparent; }
-.crop-link span { justify-self: end; color: var(--color-brand); font-size: 12px; }
-.add-crop { border-style: dashed; background: transparent; color: var(--color-brand); font-weight: 600; }
+.crop-link { min-height: 32px; padding: 0 2px; border: 0; background: transparent; color: var(--color-brand); font-size: 12px; }
+.add-crop { justify-self: start; border-style: dashed; background: transparent; color: var(--color-brand); font-weight: 600; }
+@media (max-width: 650px) {
+  .crop-grid { --tile-width: 126px; gap: 8px; }
+  .crop-frame { height: 90px; }
+}
 .error { color: var(--seal); }
 .part-dialog { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; overflow: hidden; background: #0e1724; }
 </style>
