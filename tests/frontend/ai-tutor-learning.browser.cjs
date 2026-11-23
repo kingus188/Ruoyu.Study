@@ -15,6 +15,10 @@ let conversationImages = false, failFollowup = false, imageReads = 0
 const imageEvidence = []
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
 const question = '两张照片是同一道题，请一起看。'
+const history = [
+  { id: '66666666-6666-4666-8666-666666666666', title: '解方程时，两边为什么可以同时减去同一个数？', answer: '等式两边原本相等。同时减去同一个数，两边的差还是零，所以等式仍然成立。', updatedAt: '2026-11-23T01:24:37Z' },
+  { id: '77777777-7777-4777-8777-777777777777', title: '怎样判断两个三角形全等？', answer: '可以先看三组对应边是否分别相等。', updatedAt: '2026-11-23T01:24:08Z' },
+]
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
   const json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
@@ -44,6 +48,12 @@ const server = http.createServer(async (req, res) => {
       res.end(`event: text\ndata: ${JSON.stringify({ text: answer })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
       return
     }
+    if (url.pathname === '/api/ai-tutor/tutoring/conversations') {
+      assert.equal(req.method, 'GET')
+      return json(history.map(({ id, title, updatedAt }) => ({ id, title, updatedAt, createdAt: '2026-11-22T00:00:00Z' })))
+    }
+    const entry = history.find(row => url.pathname === `/api/ai-tutor/tutoring/conversations/${row.id}`)
+    if (entry) return json({ id: entry.id, messages: [{ role: 'user', content: entry.title }, { role: 'assistant', content: entry.answer }] })
     if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}`) return json({ id, questionOperationId: operationId, messages: savedMessages.map((message, position) => ({ ...message, position, ...(position === 0 ? { meta: { version: 1, status: 'prepared', problems: [{ id, statement: '2 + 2 = ?', assetIds: [assetId], outcome: 'incorrect' }] } } : {}) })) })
     if (url.pathname === `/api/ai-tutor/tutoring/question-operations/${operationId}`) return json({ status: 'completed', collected: 1, updated: 0 })
     if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}/assets/${assetId}`) {
@@ -84,7 +94,7 @@ if (serveOnly) {
   const base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
-    const page = await browser.newPage({ viewport })
+    const page = await browser.newPage({ viewport, timezoneId: 'Asia/Shanghai' })
     page.on('pageerror', error => errors.push(error.message))
     await page.addInitScript(({ student, userInfo }) => {
       localStorage.setItem('authToken', `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`)
@@ -93,6 +103,33 @@ if (serveOnly) {
     await page.goto(base)
     await page.waitForLoadState('networkidle')
     await page.getByRole('button', { name: '答疑', exact: true }).click()
+    const toggle = page.getByRole('button', { name: /对话历史/ })
+    const list = page.getByRole('region', { name: '该学生的对话历史' })
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    await toggle.click()
+    await list.getByRole('button', { name: new RegExp(history[0].title) }).click()
+    await page.getByText(history[0].answer, { exact: true }).waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    const input = page.locator('#ai-tutor-input')
+    await input.fill('那两边同时加上一个数也可以吗？')
+    await toggle.click()
+    await list.locator('time').first().waitFor()
+    assert.deepEqual(await list.locator('time').allTextContents(), ['2026/11/23 09:24:37', '2026/11/23 09:24:08'])
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(await page.getByRole('button', { name: /清除|清空|删除/ }).count(), 0)
+    for (const state of ['expanded', 'collapsed']) {
+      if (state === 'collapsed') {
+        await toggle.click()
+        assert.equal(await list.isVisible(), false)
+        assert.equal(await input.inputValue(), '那两边同时加上一个数也可以吗？')
+        assert.equal(await page.getByText(history[0].answer, { exact: true }).isVisible(), true)
+      }
+      if (process.env.PROTOTYPE_SCREENSHOT_DIR) {
+        await fs.mkdir(process.env.PROTOTYPE_SCREENSHOT_DIR, { recursive: true })
+        await page.screenshot({ path: path.join(process.env.PROTOTYPE_SCREENSHOT_DIR, `history-${viewport.width}-${state}.png`), animations: 'disabled' })
+      }
+    }
+    await page.locator('[data-tutor-new]').click()
     await page.locator('#ai-tutor-input').fill('复习最近一周数学错题')
     await page.locator('[data-tutor-send]').click()
     const source = page.getByRole('button', { name: '查看错题来源', exact: true })
@@ -145,8 +182,8 @@ if (serveOnly) {
     ])
     check(chatRequests.at(-1).turnSize === 2, 'two attachments are submitted as the same turn')
     check(await page.locator('[data-tutor-zoom]').count() === 2, 'both sent attachments appear in the conversation')
-    const messages = await page.locator('.tutor-message--user').allTextContents()
-    assert.deepEqual(messages, ['', question], 'the conversation adds no question numbers to sent attachments')
+    const captions = await page.locator('.tutor-message--user > p').allTextContents()
+    assert.deepEqual(captions, [question], 'the photos share the one caption the student entered')
     await page.close()
   }
   assert.deepEqual(errors, [])
