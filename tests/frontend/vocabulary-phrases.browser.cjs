@@ -77,7 +77,7 @@ async function open(width, height, free, example, direction = 'FillLetters') {
   })
   await page.goto(base)
   await page.getByRole('button', { name: '日常', exact: true }).click()
-  await page.getByRole('button', { name: '开始复习', exact: true }).click()
+  await page.getByRole('button', { name: '开始学习', exact: true }).click()
   if (direction === 'FillLetters') {
     await page.locator('.letter-group').first().waitFor()
     await page.waitForFunction(count => {

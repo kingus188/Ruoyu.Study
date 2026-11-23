@@ -29,7 +29,7 @@ Each group has a limit N. New words come only from the explicit scope. Independe
 | 方法与路径 | 用途 |
 |---|---|
 | `GET /api/vocabulary/students/{studentId}/today?localDate=&tzOffsetMinutes=` | 当日快照：真实新词目标/已学/`newWords.exhausted`、`learning` 两组中的学习进度与补位进度（当日范围内已无可学新词）、范围内复习要求/已完成、全部到期复习数、是否已打卡、是否可再学一组，以及快照所属计划的 `teacherAdjustedAt`（见下） |
-| `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra, extraBatchId?: GUID}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
+| `POST /api/vocabulary/students/{studentId}/questions/next` | `{mode: new\|review\|extra\|extra-review, extraBatchId?: GUID}` + `localDate`/`tzOffsetMinutes`（query）：下一题或 `done`（含 reason） |
 | `POST /api/vocabulary/questions/{questionId}/answer` | `{studentId, letters \| optionId \| unknown: true, elapsedMs, localDate, tzOffsetMinutes}`：判分并返回正确选项 ID 或完整单词与结果 |
 
 成功响应沿用 `{success:true, data:…}` 信封；失败响应为 `{success:false, code, message}`。
@@ -192,7 +192,7 @@ Student先部署，Portal后部署。Lexarbor must have audio enabled, S3 config
   Plan Scope clears the persisted flags under the plan version check. Extra learning or the next day
   can use additions made after check-in.
 - **再学一组**：`daily_tasks` 的 `ExtraBatches` 保存有限批次（按持久JSON采用类属性名序列化），每批含 id、请求别名、开始时目标/计划版本、实际要求、词库定位快照、已学词集合、题目ID和完成时刻。大小及行为规则唯一引用 ADR-0019「继续学习批次」。不新增数据库列或迁移；旧JSON缺少批次字段时读为空列表，旧已打卡日只附加标记为 legacyDay 的批次容器，原日口径保留。历史无限加学计数不回填成虚构批次。
-- **extra request/response**：extra 模式可提交非空GUID `extraBatchId`，其他模式携带或非法值为400 `VOCAB_EXTRA_BATCH_INVALID`。新ID表示显式开始下一批，有未完成批时恢复原批并保存请求别名；旧ID重放始终返回原批。省略ID只允许首批/恢复，完成后停止。extra 的 question/done data 可带 `extraBatch:{id,target,required,completed,completedAt}`，不返回词表、定位或正确答案。`today.extraBatchSize` 为当前计划设置，`today.extraBatch` 优先返回跨日未完成批，否则返回当日最近批次。批次按不同词计数，待答复用与签发同计划日版本事务保存，跨日作答对批次和当日增量同次保存。
+- **extra request/response**：extra 和 extra-review 模式可提交非空GUID `extraBatchId`，其他模式携带或非法值为400 `VOCAB_EXTRA_BATCH_INVALID`。新ID表示显式开始下一批，有未完成批时恢复原批并保存请求别名；旧ID重放始终返回原批。省略ID只允许首批/恢复，完成后停止。extra 的 question/done data 可带 `extraBatch:{id,target,required,completed,completedAt}`，不返回词表、定位或正确答案。`today.extraBatchSize` 为当前计划设置，`today.extraBatch` 优先返回跨日未完成批，否则返回当日最近批次。批次按不同词计数，待答复用与签发同计划日版本事务保存，跨日作答对批次和当日增量同次保存。
 
 - **计划不自动结束**：选词器扫描发现范围内全部单词都已有卡时，计划保持 Active，不写 PlanChange，只按当前范围词数
   刷新 `total_words`（计划 `version+1`）；之后每天只有范围内到期复习，学生追加范围后继续学新词。
@@ -279,3 +279,5 @@ meaning keeps its slot. When every meaning in a selected slot is unavailable, St
 next eligible word in the same source order, within the group and family limits and outside both
 review groups. Catalog failures leave the saved requirements and assignments intact. Issued
 questions, answered progress and completed check-ins keep their snapshots.
+
+The Student gateway forwards the new `extra-review` mode. The provider advertises `extraReviewBatchSize` and `extraReviewBatch` on Today. Review batch issuance returns `extraBatch` metadata and Review questions. The previous `extra` protocol retains its new-word batches.

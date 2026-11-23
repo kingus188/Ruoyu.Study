@@ -683,9 +683,11 @@ public sealed class VocabularyLearningBoundaryTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExtraBatchCanonicalizationAndProgressProjectionExcludeSavedWordsAsync(bool done)
+    [InlineData(false, "extra")]
+    [InlineData(true, "extra")]
+    [InlineData(false, "extra-review")]
+    [InlineData(true, "extra-review")]
+    public async Task ExtraBatchCanonicalizationAndProgressProjectionExcludeSavedWordsAsync(bool done, string mode)
     {
         using var f = new VocabularyFactory(); using var c = Client(f);
         const string batch = "55555555-5555-4555-8555-555555555555";
@@ -701,20 +703,39 @@ public sealed class VocabularyLearningBoundaryTests
             f.Handler.Data.AsObject().Remove("reason");
             f.Handler.Data["question"] = new JsonObject
             {
-                ["id"] = Question, ["kind"] = "Extra", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-26T12:00:00Z",
-                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Option, ["text"] = $"Option {i}" }).ToArray()),
+                ["id"] = Question, ["kind"] = mode == "extra-review" ? "Review" : "Extra", ["direction"] = "EnglishToChinese", ["prompt"] = "hello", ["expiresAt"] = "2026-10-26T12:00:00Z",
+                ["options"] = new JsonArray(Enumerable.Range(0, 4).Select(i => (JsonNode)new JsonObject { ["optionId"] = Guid.NewGuid().ToString(), ["text"] = $"Option {i}" }).ToArray()),
             };
         }
         using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
-            Json(new JsonObject { ["Mode"] = " EXTRA ", ["extraBatchId"] = "{" + batch + "}" }.ToJsonString()));
+            Json(new JsonObject { ["Mode"] = $" {mode.ToUpperInvariant()} ", ["extraBatchId"] = "{" + batch + "}" }.ToJsonString()));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         f.Handler.Requests.Single().Body!["extraBatchId"]!.GetValue<string>().Should().Be(batch);
+        f.Handler.Requests.Single().Body!["mode"]!.GetValue<string>().Should().Be(mode);
         var text = await response.Content.ReadAsStringAsync();
         text.Should().NotContain("answer-canary").And.NotContain("words");
         var progress = JsonNode.Parse(text)!["data"]!["extraBatch"]!.AsObject();
         progress.Count.Should().Be(5);
         progress["required"]!.GetValue<int>().Should().Be(20);
         progress["completed"]!.GetValue<int>().Should().Be(done ? 20 : 7);
+    }
+
+    [Theory]
+    [InlineData("no-reviewable-words", 0, false, false)]
+    [InlineData("no-reviewable-words", 3, true, false)]
+    [InlineData("no-reviewable-words", 0, true, true)]
+    [InlineData("extra-batch-completed", 0, true, false)]
+    public async Task ExtraReviewCompletionMustMatchItsReasonAsync(string reason, int required, bool closed, bool accepted)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject { ["status"] = "done", ["reason"] = reason, ["extraBatch"] = new JsonObject
+        {
+            ["id"] = Other, ["target"] = 50, ["required"] = required, ["completed"] = required,
+            ["completedAt"] = closed ? "2026-10-26T12:00:00Z" : null
+        } };
+        using var response = await c.PostAsync($"/api/vocabulary/students/{Student}/questions/next?{DateQuery}",
+            Json("""{"mode":"extra-review"}"""));
+        response.StatusCode.Should().Be(accepted ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable);
     }
 
     [Theory]

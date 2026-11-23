@@ -128,20 +128,15 @@ export function useVocabularyLearning() {
     ? value.learning.completed < value.learning.required
     : value.newWords.learned < value.newWords.target && !value.newWords.exhausted
   const reviewRemaining = (value: VocabularyToday) => value.review.inScopeCompleted < value.review.inScopeRequired
-    || !value.learning && value.review.allDue > 0
-  const extraButtonLabel = computed(() => {
-    const batch = today.value?.extraBatch
-    if (batch && !batch.completedAt) return `继续本组（${batch.completed}/${batch.required}）`
-    if (today.value?.extraBatchSize && today.value.newWords.exhausted) return '新词已学完'
-    return today.value?.extraBatchSize ? `再学 ${today.value.extraBatchSize} 个` : '再学一组'
-  })
+  const canStartExtra = computed(() => !!today.value?.canLearnExtra &&
+    (today.value.extraReviewBatchSize ?? 0) > 0)
   // Suggest the next step only on the start screen; backlog does not extend bounded daily groups.
   const recommended = computed<VocabularyMode | null>(() => {
     const value = today.value
     if (!value || question.value) return null
-    if (learningRemaining(value)) return 'new'
-    if (reviewRemaining(value)) return 'review'
-    return value.canLearnExtra && (!value.extraBatchSize || !value.newWords.exhausted || value.extraBatch?.completedAt === null) ? 'extra' : null
+    if (!value.dayCompleted && learningRemaining(value)) return 'new'
+    if (!value.dayCompleted && reviewRemaining(value)) return 'review'
+    return canStartExtra.value ? 'extra' : null
   })
   const newWordProgress = computed(() => {
     const value = today.value
@@ -151,40 +146,23 @@ export function useVocabularyLearning() {
       : value.newWords.target
     return { done: Math.min(value.newWords.learned, total), total }
   })
-  // The learning entry shows new words and fill reviews using separate counts.
+  const dailyProgress = computed(() => {
+    const value = today.value
+    const learning = value?.learning
+    const newWords = newWordProgress.value
+    return { label: '今日学习进度',
+      done: (learning?.completed ?? newWords.done) + (value?.review.inScopeCompleted ?? 0),
+      total: (learning?.required ?? newWords.total) + (value?.review.inScopeRequired ?? 0) }
+  })
   const progress = computed<StudyProgress[]>(() => {
-    const value = today.value
-    if (noPlan.value || !value) return [{ label: '自由复习', text: `剩余 ${reviews.value?.allDue ?? '—'}` }]
-    if (mode.value === 'new') {
-      if (!value.learning) return [{ label: '今日新词', done: value.newWords.learned, total: value.newWords.target }]
-      const newWords = newWordProgress.value
-      const fillRequired = value.learning.fillReviewRequired ?? 0
-      const rows: StudyProgress[] = [newWords.total > 0
-        ? { label: '新学单词', ...newWords }
-        : { label: '新学单词', text: '0 个' }]
-      if (fillRequired > 0) rows.push({
-        label: '复习旧词', done: value.learning.fillReviewCompleted, total: fillRequired,
-      })
-      return rows
-    }
-    if (mode.value === 'review' && value.learning) return [{ label: '今日复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }]
-    if (mode.value === 'review') return [value.review.inScopeCompleted < value.review.inScopeRequired
-      ? { label: '范围内复习', done: value.review.inScopeCompleted, total: value.review.inScopeRequired }
-      : { label: '到期复习', text: `剩余 ${value.review.allDue}` }]
+    if (noPlan.value || !today.value) return [{ label: '自由复习', text: `剩余 ${reviews.value?.allDue ?? '—'}` }]
+    if (mode.value !== 'extra') return [dailyProgress.value]
     const batch = extraBatch.value
-    return [batch ? { label: '再学一组', done: batch.completed, total: batch.required }
-      : { label: '再学一组', text: `已答 ${answered.value}` }]
+    return [batch ? { label: '本组复习进度', done: batch.completed, total: batch.required }
+      : { label: '本组复习进度', text: `已答 ${answered.value}` }]
   })
-  // The completion view continues with the first other available mode in new, review, extra order.
-  const nextMode = computed<VocabularyMode | null>(() => {
-    const value = today.value
-    if (noPlan.value || !value) return null
-    if (mode.value === 'extra' && finished.value === 'extra-batch-completed')
-      return value.canLearnExtra && !value.newWords.exhausted ? 'extra' : null
-    return (['new', 'review', 'extra'] as const).find(item => item !== mode.value
-      && (item === 'new' ? learningRemaining(value) : item === 'review' ? reviewRemaining(value) : value.canLearnExtra
-        && (!value.extraBatchSize || !value.newWords.exhausted || value.extraBatch?.completedAt === null))) ?? null
-  })
+  const nextMode = computed(() => canStartExtra.value &&
+    (mode.value !== 'extra' || finished.value === 'extra-batch-completed') ? 'extra' : null)
   // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
   const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))
   // An unanswered plan question stays hidden once the plan ends; free questions and scored results remain visible.
@@ -208,7 +186,7 @@ export function useVocabularyLearning() {
       if (failure.code === 'VOCAB_PLAN_NOT_FOUND') return '还没有背单词计划，请先设置词书'
       if (failure.status === 410) return '题目已过期，请获取下一题'
       if (failure.status === 404) return '题目不存在或不属于当前学生，请重新获取'
-      if (failure.status === 409) return '请先完成今日学习和今日复习，再学一组'
+      if (failure.status === 409) return '完成今日学习后，可以再来一组'
       if (failure.status === 403) return '无权访问该学生的学习记录'
       if (failure.status === 400) return '作答参数无效，请重新获取题目'
     }
@@ -233,7 +211,7 @@ export function useVocabularyLearning() {
       const data = await request<VocabularyToday>(`students/${encodeURIComponent(id)}/today?${query()}`, controller)
       if (valid()) {
         today.value = data; noPlan.value = false; reviews.value = null
-        if (data.extraBatch && (!extraBatchId || data.extraBatch.id === extraBatchId)) extraBatch.value = data.extraBatch
+        if (data.extraReviewBatch && (!extraBatchId || data.extraReviewBatch.id === extraBatchId)) extraBatch.value = data.extraReviewBatch
       }
     } catch (failure) {
       if (!(failure instanceof LearningError) || failure.code !== 'VOCAB_PLAN_NOT_FOUND') throw failure
@@ -255,15 +233,38 @@ export function useVocabularyLearning() {
   }
   async function next(selectedMode: VocabularyMode = mode.value) {
     if (loading.value || noPlan.value && !reviews.value || (question.value && !result.value && !expired.value && (!noPlan.value || freeQuestion.value))) return
-    if (noPlan.value) selectedMode = 'review'
+    if (noPlan.value || (selectedMode === 'new' && today.value && !learningRemaining(today.value) && reviewRemaining(today.value) && !today.value.dayCompleted)) selectedMode = 'review'
     clearAudio()
     mode.value = selectedMode
-    if (selectedMode === 'extra' && !extraBatchId) extraBatchId = newId()
+    if (selectedMode === 'extra' && !extraBatchId) {
+      const batch = today.value?.extraReviewBatch
+      extraBatchId = batch && !batch.completedAt ? batch.id : newId()
+    }
     await run(async (controller, id, valid) => {
       const free = noPlan.value
+      let refreshedAfterIssue = false
       let data: VocabularyNext
       try {
-        data = await request<VocabularyNext>(`students/${encodeURIComponent(id)}/${free ? 'reviews/next' : 'questions/next'}?${query()}`, controller, free ? {} : { mode: selectedMode, ...(selectedMode === 'extra' ? { extraBatchId } : {}) })
+        const fetchQuestion = () => request<VocabularyNext>(`students/${encodeURIComponent(id)}/${free ? 'reviews/next' : 'questions/next'}?${query()}`, controller, free ? {} : { mode: selectedMode === 'extra' ? 'extra-review' : selectedMode, ...(selectedMode === 'extra' ? { extraBatchId } : {}) })
+        data = await fetchQuestion()
+        if (valid() && !free && selectedMode === 'new' && data.status === 'done') {
+          // Issuing a question can exhaust or shrink the learning queue. Re-read its fixed day
+          // before deciding whether the same session should continue into assigned reviews.
+          const previous = today.value
+          await snapshot(controller, id, valid)
+          if (!valid()) return
+          if (!today.value || today.value.planId !== previous?.planId || today.value.localDate !== previous.localDate) {
+            clearSession()
+            return
+          }
+          refreshedAfterIssue = true
+          if (!today.value.dayCompleted && reviewRemaining(today.value)) {
+            selectedMode = 'review'
+            mode.value = 'review'
+            data = await fetchQuestion()
+            refreshedAfterIssue = false
+          }
+        }
       } catch (failure) {
         if (failure instanceof LearningError && failure.code === 'VOCAB_PLAN_ACTIVE_EXISTS') {
           await snapshot(controller, id, valid)
@@ -287,7 +288,7 @@ export function useVocabularyLearning() {
         selectedOption.value = null; answerLocked.value = false; expired.value = false; notice.value = ''
         finished.value = data.reason
       }
-      await snapshot(controller, id, valid)
+      if (!refreshedAfterIssue) await snapshot(controller, id, valid)
     }, () => question.value && !result.value && !expired.value ? refresh() : next(selectedMode))
   }
   async function answer(optionId: string | null = null, fillLetters = false) {
@@ -336,8 +337,12 @@ export function useVocabularyLearning() {
     today.value = null; reviews.value = null; noPlan.value = false
   }
   // A mode entry (or the completion view's continue) opens the layer and starts a new round.
-  async function start(selectedMode: VocabularyMode) {
-    if (!studentId.value || loading.value || noPlan.value && !reviews.value?.allDue || !noPlan.value && (!today.value || selectedMode === 'extra' && !today.value.canLearnExtra)) return
+  async function start(selectedMode: VocabularyMode | 'daily') {
+    if (selectedMode === 'daily') {
+      if (!noPlan.value && recommended.value !== 'new' && recommended.value !== 'review') return
+      selectedMode = recommended.value === 'new' ? 'new' : 'review'
+    }
+    if (!studentId.value || loading.value || noPlan.value && !reviews.value?.allDue || !noPlan.value && (!today.value || selectedMode === 'extra' && !canStartExtra.value)) return
     clearSession()
     studying.value = true
     await next(selectedMode)
@@ -356,5 +361,5 @@ export function useVocabularyLearning() {
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
-  return { extraBatch, extraButtonLabel, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { extraBatch, canStartExtra, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

@@ -43,9 +43,10 @@ function issuedQuestion(id, kind, direction) {
     scores.get(id).fill = { word: example.word, pattern }
     return { id, kind, direction, prompt: fillExample === 'single' ? '交谈；会话' : '验收短语', pattern, expiresAt: '2030-01-01T12:00:00Z' }
   }
-  return { id, kind, direction, prompt: direction === 'ChineseToEnglish' ? '你好' : kind === 'Review' ? 'hello（复习）' : kind === 'Extra' ? 'extra' : 'hello', options: direction === 'ChineseToEnglish' ? [{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}] : [{optionId:'a',text:'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}], expiresAt: '2030-01-01T12:00:00Z' }
+  return { id, kind, direction, prompt: direction === 'ChineseToEnglish' ? '你好' : kind === 'Review' ? 'greet' : kind === 'Extra' ? 'extra' : 'hello', options: direction === 'ChineseToEnglish' ? [{optionId:'a',text:'hello'},{optionId:'b',text:'bye'},{optionId:'c',text:'school'},{optionId:'d',text:'teacher'}] : [{optionId:'a',text:kind==='Review'?'问候':'你好'},{optionId:'b',text:'再见'},{optionId:'c',text:'学校'},{optionId:'d',text:'老师'}], expiresAt: '2030-01-01T12:00:00Z' }
 }
-let reviewsAllDue = 3, unlocatable = false, activeRace = false;
+let extraReviewBatch = null
+let dailyTarget = 1, reviewsAllDue = 3, unlocatable = false, activeRace = false;
 // teacherAdjustedAt: undefined omits the field (older Student), otherwise sent on today and the active plan.
 let teacherAdjustedAt;
 let noPlan = false, expired = false, learned = 0, reviewed = 0, issued = 0, answerCount = 0, failToday = false, reviewRepeat = false; const scores = new Map()
@@ -58,7 +59,12 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { if (Object.hasOwn(fillExamples, body.fillExample)) fillExample = body.fillExample; answerDelay = body.answerDelay ?? answerDelay; audioScenario = body.audioScenario ?? audioScenario; audioDelay = body.audioDelay ?? audioDelay; audioStub = body.audioStub ?? audioStub; directionOverride = body.direction ?? directionOverride; if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { fillExample = 'single'; answerDelay = 0; audioScenario = 'ready'; audioDelay = 0; audioStub = false; directionOverride = null; teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
+  if (url.pathname === '/__control') {
+    if (body.reset) extraReviewBatch = null
+    dailyTarget = body.reset ? 1 : body.dailyTarget ?? dailyTarget
+    learned = body.learned ?? learned
+    reviewed = body.reviewed ?? reviewed
+    if (Object.hasOwn(fillExamples, body.fillExample)) fillExample = body.fillExample; answerDelay = body.answerDelay ?? answerDelay; audioScenario = body.audioScenario ?? audioScenario; audioDelay = body.audioDelay ?? audioDelay; audioStub = body.audioStub ?? audioStub; directionOverride = body.direction ?? directionOverride; if ('teacherAdjustedAt' in body) teacherAdjustedAt = body.teacherAdjustedAt; if (typeof body.teacherAdjustedDaysAgo === 'number') teacherAdjustedAt = new Date(Date.now() - body.teacherAdjustedDaysAgo * 86400000).toISOString(); reviewsAllDue = body.reviewsAllDue ?? reviewsAllDue; unlocatable = body.unlocatable ?? unlocatable; activeRace = body.activeRace ?? activeRace; if(body.history) states[a] = {active:null, latestFinished:{...teacher,studentId:a,status:body.history}}; reviewRepeat = body.reviewRepeat ?? reviewRepeat; noPlan = body.noPlan ?? noPlan; expired = body.expired ?? expired; failToday = body.failToday ?? failToday; if (body.reset) { fillExample = 'single'; answerDelay = 0; audioScenario = 'ready'; audioDelay = 0; audioStub = false; directionOverride = null; teacherAdjustedAt = undefined; learned = 0; reviewed = 0; issued = 0; answerCount = 0; scores.clear(); reviewsAllDue = 3; unlocatable = false; activeRace = false; noPlan = false; expired = false; failToday = false; reviewRepeat = false; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail, teacherAdjustedAt: teacherAdjustedAt ?? null }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests, learned, reviewed, answerCount, reviewsAllDue }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, ...(url.pathname.endsWith('/audio') ? { locale: url.searchParams.get('locale') } : {}), method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
@@ -66,13 +72,22 @@ const server = http.createServer(async (req, res) => {
       json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, isTeacher: false }); return
     }
     if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
+    if (url.pathname === '/api/learning/clock') { ok({ today: '2026-10-11' }); return }
     if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }
     if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 3, label: '英语' }], grades: [] }); return }
     if (url.pathname.startsWith('/api/vocabulary/')) {
       if (fail) { json({ success: false, errorCode: 'VOCAB_UNAVAILABLE' }, 503); return }
       if (url.pathname.endsWith('/catalog/books')) { ok(books.length ? { books } : { books: [] }); return }
       if (url.pathname.endsWith('/units')) { ok({ units }); return }
-      const daily = () => ({planId:'33333333-3333-3333-3333-333333333333',localDate:'2026-10-11',newWords:{target:1,learned},review:{inScopeRequired:1,inScopeCompleted:reviewed,allDue:5-reviewed},dayCompleted:learned>=1&&reviewed>=1,completedAt:learned&&reviewed?'2026-10-11T12:00:00Z':null,canLearnExtra:learned>=1&&reviewed>=1,teacherAdjustedAt})
+      const daily = () => {
+        const dayCompleted = learned >= dailyTarget && reviewed >= dailyTarget
+        return { planId: '33333333-3333-3333-3333-333333333333', localDate: '2026-10-11',
+          newWords: { target: dailyTarget, learned },
+          learning: { required: dailyTarget, completed: Math.min(learned, dailyTarget), fillReviewRequired: 0, fillReviewCompleted: 0 },
+          review: { inScopeRequired: dailyTarget, inScopeCompleted: reviewed, allDue: Math.max(0, dailyTarget + 4 - reviewed) },
+          extraReviewBatchSize: dailyTarget * 2, extraReviewBatch,
+          dayCompleted, completedAt: dayCompleted ? '2026-10-11T12:00:00Z' : null, canLearnExtra: dayCompleted, teacherAdjustedAt }
+      }
       if (url.pathname.endsWith('/audio')) {
         res.setHeader('Cache-Control', 'no-store')
         if (audioDelay) await new Promise(resolve => setTimeout(resolve, audioDelay))
@@ -97,8 +112,19 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname.endsWith('/questions/next')) {
         if(noPlan){json({success:false,errorCode:'VOCAB_PLAN_NOT_FOUND'},404);return}
-        if(body.mode==='new'&&learned>=1){ok({status:'done',reason:'new-words-completed'});return}
-        if(body.mode==='review'&&reviewed>=1&&!reviewRepeat){ok({status:'done',reason:'no-due-reviews'});return}
+        if(body.mode === 'extra-review') {
+          if (learned < dailyTarget || reviewed < dailyTarget) { json({ success: false }, 409); return }
+          if (!extraReviewBatch || extraReviewBatch.completedAt && extraReviewBatch.id !== body.extraBatchId) {
+            extraReviewBatch = { id: body.extraBatchId, target: dailyTarget * 2, required: dailyTarget * 2, completed: 0, completedAt: null }
+          }
+          if (extraReviewBatch.completedAt) { ok({status: 'done', reason: 'extra-batch-completed', extraBatch: extraReviewBatch}); return }
+          const id = 'batch-' + extraReviewBatch.id + '-' + extraReviewBatch.completed
+          scores.set(id, { kind: 'Review', batch: true, direction: 'EnglishToChinese' })
+          ok({ status: 'question', question: issuedQuestion(id, 'Review', 'EnglishToChinese'), extraBatch: extraReviewBatch })
+          return
+        }
+        if(body.mode==='new'&&learned>=dailyTarget){ok({status:'done',reason:'new-words-completed'});return}
+        if(body.mode==='review'&&reviewed>=dailyTarget&&!reviewRepeat){ok({status:'done',reason:'no-due-reviews'});return}
         const id=`question-${++issued}`,direction=directionOverride ?? 'EnglishToChinese',kind=body.mode==='review'?'Review':body.mode==='extra'?'Extra':'New'
         scores.set(id,{kind,direction});ok({status:'question',question:issuedQuestion(id,kind,direction)});return
       }
@@ -108,12 +134,18 @@ const server = http.createServer(async (req, res) => {
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
         if(answerDelay) await new Promise(resolve => setTimeout(resolve, answerDelay))
         const correct = row.fill ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
-        if(!row.result){answerCount++;if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=1;reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        if(!row.result){answerCount++;if(row.batch){extraReviewBatch.completed++;if(extraReviewBatch.completed===extraReviewBatch.required)extraReviewBatch.completedAt='2026-10-11T14:00:00Z'}else if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=Math.min(dailyTarget,reviewed+1);reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
         ok(row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')
       const state = states[selected]
       if (!state) { json({ success: false }, 403); return }
+      if (url.pathname.endsWith('/check-ins')) {
+        const checkedIn = learned >= dailyTarget && reviewed >= dailyTarget
+        ok({ studentId: selected, today: '2026-10-11', firstPlanDate: '2026-10-11', totalCheckInDays: Number(checkedIn), currentStreak: Number(checkedIn),
+          days: [{ date: '2026-10-11', state: checkedIn ? 'checkedIn' : 'pending' }] })
+        return
+      }
       if (url.pathname.endsWith('/plan')) { ok({ ...state, active: state.active && { ...state.active, teacherAdjustedAt } }); return }
       if (conflict && req.method === 'PUT') { conflict = false; state.active.version++; state.active.controller = 'Teacher'; json({ success: false, errorCode: 'VOCAB_PLAN_VERSION_CONFLICT' }, 409); return }
       if (url.pathname.endsWith('/plans')) {

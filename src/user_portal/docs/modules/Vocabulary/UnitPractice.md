@@ -1,6 +1,6 @@
 # Unit practice
 
-Students open 单元突击 from 日常 → 背单词 → 今日, including when no daily plan exists. They choose one book, one unit and a question mode. Selecting a different unit replaces the selection. One session covers that unit and has one first-pass summary. The student can resume the current session, retry its remaining misses and explicitly add a missed textbook meaning to their notebook. Starting another session requires confirmation to replace the previous one. Daily tasks, check-ins, memory cards and review scheduling are independent.
+Students open 单元突击 from the 单元突击 tab under 日常 → 背单词, including when no daily plan exists. They choose one book, one unit and a question mode. Selecting a different unit replaces the selection. One session covers that unit and has one first-pass summary. The student can resume the current session, retry its remaining misses and explicitly add a missed textbook meaning to their notebook. Starting another session requires confirmation to replace the previous one. Daily tasks, check-ins, memory cards and review scheduling are independent.
 
 ## Question modes
 

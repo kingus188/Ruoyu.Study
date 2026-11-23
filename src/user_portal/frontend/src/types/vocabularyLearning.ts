@@ -15,8 +15,8 @@ export interface VocabularyToday {
   dayCompleted: boolean
   completedAt: string | null
   canLearnExtra: boolean
-  extraBatchSize?: number
-  extraBatch?: VocabularyExtraBatch | null
+  extraReviewBatchSize?: number
+  extraReviewBatch?: VocabularyExtraBatch | null
   /** Latest teacher parameter change of this plan (UTC ISO); absent from older Student versions. */
   teacherAdjustedAt?: string | null
 }

@@ -105,13 +105,13 @@ public sealed class VocabularyLearningController(
                 new HomeworkJsonParser.FieldDefinition("extraBatchId", HomeworkJsonParser.FieldType.String)
             }, ct);
             var mode = Text(body?["mode"])?.Trim().ToLowerInvariant();
-            if (body == null || !freeReview && mode is not ("new" or "review" or "extra")) return Invalid();
+            if (body == null || !freeReview && mode is not ("new" or "review" or "extra" or "extra-review")) return Invalid();
             if (!freeReview)
             {
                 body["mode"] = mode;
                 if (body.ContainsKey("extraBatchId"))
                 {
-                    if (mode != "extra" || !Guid.TryParse(Text(body["extraBatchId"]), out var batch) || batch == Guid.Empty) return Invalid();
+                    if (mode is not ("extra" or "extra-review") || !Guid.TryParse(Text(body["extraBatchId"]), out var batch) || batch == Guid.Empty) return Invalid();
                     body["extraBatchId"] = batch.ToString();
                 }
             }
@@ -132,7 +132,7 @@ public sealed class VocabularyLearningController(
         }
         if (next && response.Status == 200)
         {
-            var safe = ProjectNext(response.Body["data"], freeReview, Text(body?["mode"]) == "extra");
+            var safe = ProjectNext(response.Body["data"], freeReview, Text(body?["mode"]));
             if (safe == null) return Unavailable();
             response.Body = new JsonObject { ["success"] = true, ["data"] = safe };
         }
@@ -160,7 +160,7 @@ public sealed class VocabularyLearningController(
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
     }
 
-    private static JsonObject? ProjectNext(JsonNode? node, bool freeReview, bool extraMode)
+    private static JsonObject? ProjectNext(JsonNode? node, bool freeReview, string? mode)
     {
         try
         {
@@ -168,13 +168,14 @@ public sealed class VocabularyLearningController(
             JsonObject? safe;
             if (Text(data["status"]) == "question")
             {
-                var question = ProjectQuestion(data["question"], freeReview);
+                var question = ProjectQuestion(data["question"], freeReview || mode == "extra-review");
                 safe = question == null ? null : new JsonObject { ["status"] = "question", ["question"] = question };
             }
             else safe = Text(data["status"]) == "done" && Text(data["reason"]) is string reason
                 && (!freeReview || reason is "no-due-reviews" or "no-reviewable-due-cards")
                 ? new JsonObject { ["status"] = "done", ["reason"] = reason } : null;
-            if (safe != null && extraMode && data["extraBatch"] != null)
+            if (mode == "extra-review" && data["extraBatch"] is null) return null;
+            if (safe != null && mode is ("extra" or "extra-review") && data["extraBatch"] != null)
             {
                 if (data["extraBatch"] is not JsonObject batch || !Guid.TryParse(Text(batch["id"]), out var id) || id == Guid.Empty
                     || batch["target"] is not JsonValue targetValue || !targetValue.TryGetValue<int>(out var target) || target < 1
@@ -183,6 +184,18 @@ public sealed class VocabularyLearningController(
                     || !batch.ContainsKey("completedAt") || batch["completedAt"] != null && (completed != required
                         || !DateTimeOffset.TryParse(Text(batch["completedAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return null;
                 if (Text(data["reason"]) == "extra-batch-completed" && (completed != required || batch["completedAt"] is null)) return null;
+                if (mode == "extra-review")
+                {
+                    var valid = Text(safe["status"]) == "question"
+                        ? completed < required && batch["completedAt"] is null
+                        : Text(safe["reason"]) switch
+                        {
+                            "no-reviewable-words" => required == 0 && batch["completedAt"] is not null,
+                            "extra-batch-completed" => required > 0,
+                            _ => false,
+                        };
+                    if (!valid) return null;
+                }
                 safe["extraBatch"] = new JsonObject { ["id"] = id.ToString(), ["target"] = target, ["required"] = required,
                     ["completed"] = completed, ["completedAt"] = batch["completedAt"]?.DeepClone() };
             }

@@ -723,7 +723,7 @@ async function saveCount(count: number) {
     }
     if (result.data) vocabPlanRefs.value = { ...vocabPlanRefs.value, [id]: { ...plan, controller: result.data.controller, version: result.data.version, dailyNewWords: result.data.dailyNewWords } }
     else loadVocabPlanStates()
-    showToast('每组词数已保存', 'success')
+    showToast('每日学习量已保存', 'success')
     emit('created')
     return true
   } catch {
