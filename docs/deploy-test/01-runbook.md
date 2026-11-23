@@ -331,12 +331,13 @@ Select the textbook audio case separately with its [owned deployment fixture](./
 ```json
 // 正确（camelCase）
 {"grantType":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
+{"grantType":"sms","phone":"13800001111","code":"666666"}
 
 // 错误（snake_case 会被拒绝，报 unsupported_grant_type）
 {"grant_type":"password","username":"admin","password":"<signacore-admin-password-from-secret-store>"}
 ```
 
-For shared test sign-in, use the [local test accounts](./three-portal-test-account.md) and keep SMS disabled under the [test sign-in policy](./README.md#portal-sms-policy-command).
+支持的 grantType：`password`, `sms`, `wechat_code`, `refresh_token`
 
 ### 6.3 curlimages/curl 容器技巧
 

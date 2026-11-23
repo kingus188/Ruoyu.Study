@@ -19,7 +19,7 @@ Use the [designated test server](../release-and-deployment.md#test-environment-d
 
 | 文档 | 用途 |
 |------|------|
-| [Portal test accounts](./three-portal-test-account.md) | Teacher-only direct sign-in, default-site switching, and the worksheet test account |
+| [三端数学作业验收账号](./three-portal-test-account.md) | 测试账号开通状态、三个门户入口和两页作业验收步骤 |
 | [2026-11-19 Emenda RC deployment](./2026-11-19-emenda-rc5-deployment.md) | Verified artifact, single-instance redeployment, recovery material and subsequent image cleanup |
 | `DEPLOY-AND-TEST.md` | 部署和测试环境操作入口 |
 | `TEST-PLAN.md` | 验收范围和通过条件 |
@@ -45,6 +45,10 @@ export SIGNACORE_ADMIN_PASSWORD='...'
 export CONSUL_TOKEN='...'
 export IDENTITY_EXPECTED_ISSUER=https://identity.test.ruoyu.study
 export IDENTITY_EXPECTED_AUDIENCE=QuantumZhou.microservices
+export USER_SMS_LOGIN_MODE=ManualApproval
+export TEACHER_SMS_LOGIN_MODE=ManualApproval
+export USER_SMS_PROFILE_KEY='...'
+export TEACHER_SMS_PROFILE_KEY='...'
 export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
 # Lexarbor（外部依赖，IKKT4R）：SignaCore Confidential Code 客户端的精确回调，
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
@@ -103,15 +107,28 @@ SignaCore 的 `/app/config` 必须来自可写、持久化、仅运行身份可�
 
 测试环境管理员账号与密码由 SignaCore 应用首次设置创建，随后从部署 secret 以 `SIGNACORE_ADMIN_USERNAME/PASSWORD` 提供给应用注册脚本；它不是 bootstrap code，也不写入 bootstrap 文件。应用注册脚本使用 SignaCore 0.1.16 的管理 Bearer 会话：带固定 `X-ServiceMantle-Request: 1` 请求 `/api/admin/session/bearer/login`，后续管理请求带 Bearer，读取 `/management/v1/settings` 的 `values` 中规范化键 `jwt.issuer` / `jwt.audience` 校验信任配置。会话凭据仅保存在进程内存，通过匿名管道交给 curl；成功、失败或信号退出时尝试撤销会话并删除权限受控的临时目录，撤销失败会告警并丢弃本地凭据。各 Portal、DocLibrary 与 Lexarbor 的 AppId/AppSecret 同样来自部署 secret；`register-apps.sh` 只幂等校验已有应用。只有全新环境或明确轮换时才设置 `ALLOW_APP_CREATION=true`，同时必须把 `PORTAL_CREDS_FILE` 指向权限受控的交接路径；脚本以 0600 写入新凭据，运维确认写入部署 secret 后立即安全删除交接文件。
 
-User、Teacher 两个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：`register-apps.sh` 不再校验、创建或交接 `ADMIN` 应用，也不改动 SignaCore 中已有的 `ADMIN` 注册，是否在 SignaCore 中停用或删除它由运维决定。Student、Mistake、Homework 的 StorageReferences 快照端点与 `StorageReferences:*` 配置已按 ADR-0030 第 4 步删除，Consul KV 中残留的该节会被忽略，可以清理。`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**它的应用注册仍由本仓库的 `register-apps.sh` 负责**：它是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给外部仓库的 `start.sh`。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略和观测设置由 SignaCore 数据库设置页面管理。
-
-Student and Teacher use `Shared` audience mode and follow the [shared test sign-in policy](#portal-sms-policy-command).
+User、Teacher 两个 Portal 与 DocLibrary 各使用一个独立应用。Ruoyu.Admin 已按 [ADR-0030](../adr/0030-portal-hosted-administration.md) 停用：`register-apps.sh` 不再校验、创建或交接 `ADMIN` 应用，也不改动 SignaCore 中已有的 `ADMIN` 注册，是否在 SignaCore 中停用或删除它由运维决定。Student、Mistake、Homework 的 StorageReferences 快照端点与 `StorageReferences:*` 配置已按 ADR-0030 第 4 步删除，Consul KV 中残留的该节会被忽略，可以清理。`DOCLIBRARY` 应用的消费方已于 [ADR-0012](../adr/0012-extract-doctheca.md) 迁出为外部仓库 [Doctheca](https://github.com/philfanzhou/Doctheca)，但**它的应用注册仍由本仓库的 `register-apps.sh` 负责**：它是 Identity 的应用，代码归属变化不改变注册归属，`IDENTITY_APP_ID_DOCLIBRARY` / `IDENTITY_APP_SECRET_DOCLIBRARY` 仍从这里签发并交给外部仓库的 `start.sh`。轮换这些凭据也在本仓库执行（应用改名与凭据迁移到 Doctheca 命名属独立运维任务）。Teacher 回调必须从 SignaCore 容器网络可达；DocLibrary/Doctheca 不配置 callback 且禁用短信。优先使用稳定 HTTPS 域名。隔离环境如使用 HTTP，必须同时在 SignaCore 数据库设置和 Ruoyu `IdentityService:RequireHttpsMetadata=false` 中显式启用；代码不按公网、私网、IP、DNS 或环境名推断部署区。回调私网/HTTP策略、SMS profile、旁路码和观测设置都由 SignaCore 数据库设置页面管理，不再由启动环境变量注入。User、Teacher 的短信模式与 profile 按[下方命令契约](#portal-sms-policy-command)逐应用显式指定，AudienceMode 保持 `Shared`。
 
 ## Portal SMS policy command
 
-Keep SMS sign-in disabled on the shared test server, including verification-code bypasses. The student and teacher portals use the local test accounts documented in [Portal test accounts](./three-portal-test-account.md).
+`register-apps.sh` requires an explicit `USER_SMS_LOGIN_MODE` and `TEACHER_SMS_LOGIN_MODE`. Each accepts exactly `Disabled`, `ManualApproval` or `AutoProvision`. Each enabled mode still requires its corresponding non-whitespace `*_SMS_PROFILE_KEY`; `Disabled` permits an unset/empty profile. Supplied profile keys are trimmed with SignaCore's whitespace rules, preserving case; an empty normalized profile is sent as JSON null. Unknown keys fail when SignaCore rejects the write. This helper retains its stricter enabled-profile requirement even though SignaCore can support separate bypass-phone deployments without a profile.
 
-The test-only `register-apps.sh` sets the Student and Teacher SignaCore applications to `Disabled` with a null SMS profile. It ignores the former `*_SMS_LOGIN_MODE` and `*_SMS_PROFILE_KEY` variables and reads each policy back before proceeding. A failed write or readback stops registration. After resolving the error, rerun the same command with the existing application credentials.
+For each of these three applications, the command writes the requested policy, including `Disabled`, and immediately reads the fresh application list to verify the actual `smsLoginMode` and `smsProfileKey`. A failed write/read, malformed response, missing/duplicate application or mismatched mode/profile stops the command. Its existing DocLibrary, Lexarbor and console callback, audience and OIDC operations remain in place; this path adds no SMS-policy writes for those applications. Existing AppIds/AppSecrets must be reused from the deployment secret store, with app creation opt-in left unset. Use the protected credential handoff path described above, copy any new credentials into the secret store and securely remove that file after use.
+
+Before disabling SMS, an operator must verify that affected accounts already have working passwords. For Teacher, also verify the existing staff membership is linked to the same SignaCore `userId` used by password login. The command neither provisions passwords nor maps usernames to identities. Deploy a compatible SignaCore provider first, then the Portal backends that expose login options and the disabled-SMS reason, then the corresponding frontends. Verify password login on those deployed versions before deliberately switching policy; merging this helper alone does not deploy those runtime changes or authorize a live switch.
+
+After setting the other required registration inputs shown above, an operator can deliberately disable one Portal while explicitly retaining the desired modes/profiles for the other two:
+
+```bash
+export USER_SMS_LOGIN_MODE=Disabled
+unset USER_SMS_PROFILE_KEY
+# TEACHER modes and enabled profiles must also be explicitly set.
+# Keep existing application credentials in the deployment secret store.
+export PORTAL_CREDS_FILE=/outside-repository/protected/portal-creds.sh
+bash docs/deploy-test/scripts/register-apps.sh
+```
+
+The three updates are sequential, without a cross-application transaction. A later failure can leave earlier policies changed; a readback failure does not undo a successful write. Correct the input or provider problem and deliberately rerun the same requested policy to converge, keeping the same credentials. For rollback, explicitly restore each affected `*_SMS_LOGIN_MODE` and `*_SMS_PROFILE_KEY` to its previously recorded policy and rerun this command. Restoring an older script or image does not restore live policies. No database/schema rollback is needed, and changing policy does not claim to revoke existing sessions/tokens, prove SMS delivery or establish application admission.
 
 The synthetic management-API contract test is `python3 tests/deployment/test-register-apps-bearer.py`; it uses an isolated loopback server and temporary synthetic credentials and performs no live registration or SMS operation.
 

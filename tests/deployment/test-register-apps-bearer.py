@@ -180,7 +180,7 @@ class RegisterAppsBearer(unittest.TestCase):
                         elif failure == "mode-type":
                             apps[0]["smsLoginMode"] = True
                         elif failure == "mode-value":
-                            apps[0]["smsLoginMode"] = "ManualApproval"
+                            apps[0]["smsLoginMode"] = "Disabled"
                         elif failure == "profile-missing":
                             apps[0].pop("smsProfileKey")
                         elif failure == "profile-type":
@@ -220,7 +220,7 @@ class RegisterAppsBearer(unittest.TestCase):
                         policy.update(payload)
                         self.reply(204)
                     elif operation == "sms-policy":
-                        if fixture.sms_write_failure:
+                        if fixture.sms_write_failure or payload["profileKey"] == "unknown-profile":
                             self.reply(400, {"private": SECRET})
                             return
                         policy[operation] = payload
@@ -258,6 +258,9 @@ class RegisterAppsBearer(unittest.TestCase):
         for key in KEYS:
             env["IDENTITY_APP_ID_" + key] = "synthetic-client-" + key
             env["IDENTITY_APP_SECRET_" + key] = SECRET
+        for key in KEYS[:2]:
+            env[key + "_SMS_LOGIN_MODE"] = "ManualApproval"
+            env[key + "_SMS_PROFILE_KEY"] = "synthetic-profile"
         if creation:
             env["ALLOW_APP_CREATION"] = "true"
             env.pop("IDENTITY_APP_ID_LEXARBOR")
@@ -354,21 +357,52 @@ class RegisterAppsBearer(unittest.TestCase):
         self.assertIn("export IDENTITY_APP_SECRET_TEACHER_CONSOLE=''\n", handoff)
         self.assertNotIn("synthetic-teacher-console", handoff)
 
-    def test_disables_existing_sms_policy_even_with_old_deployment_environment(self):
-        overrides = {}
-        for key, mode in (("USER", "ManualApproval"), ("TEACHER", "AutoProvision")):
-            overrides[key + "_SMS_LOGIN_MODE"] = mode
-            overrides[key + "_SMS_PROFILE_KEY"] = "synthetic-profile"
-            self.policies["synthetic-client-" + key]["sms-policy"] = {
-                "mode": mode, "profileKey": "synthetic-profile",
-            }
-        for environment in (overrides, None):
-            self.assertEqual(0, self.run_script(overrides=environment).returncode)
+    def test_each_portal_independently_accepts_all_three_modes(self):
+        for key in KEYS[:2]:
+            for mode in ("Disabled", "ManualApproval", "AutoProvision"):
+                with self.subTest(key=key, mode=mode):
+                    overrides = {key + "_SMS_LOGIN_MODE": mode,
+                                 key + "_SMS_PROFILE_KEY": None if mode == "Disabled" else " \tMiXeD-profile\u3000"}
+                    self.assertEqual(0, self.run_script(overrides=overrides).returncode)
+                    for portal in KEYS[:2]:
+                        expected = {"mode": mode if portal == key else "ManualApproval",
+                                    "profileKey": (None if mode == "Disabled" else "MiXeD-profile")
+                                    if portal == key else "synthetic-profile"}
+                        self.assertEqual(expected, self.policies["synthetic-client-" + portal]["sms-policy"])
+                    self.assert_credentials_unchanged()
+        self.assert_only_portal_sms_writes(runs=6)
+
+    def test_enabled_disabled_enabled_and_repeat_converge_stored_state(self):
+        for mode in ("AutoProvision", "Disabled", "ManualApproval", "ManualApproval"):
+            overrides = {key + "_SMS_LOGIN_MODE": mode for key in KEYS[:2]}
+            overrides.update({key + "_SMS_PROFILE_KEY": " \t\u3000" if mode == "Disabled"
+                              else " synthetic-profile " for key in KEYS[:2]})
+            self.assertEqual(0, self.run_script(overrides=overrides).returncode)
             for key in KEYS[:2]:
-                self.assertEqual({"mode": "Disabled", "profileKey": None},
-                                 self.policies["synthetic-client-" + key]["sms-policy"])
+                self.assertEqual({"mode": mode, "profileKey": None if mode == "Disabled"
+                                  else "synthetic-profile"}, self.policies["synthetic-client-" + key]["sms-policy"])
             self.assert_credentials_unchanged()
-        self.assert_only_portal_sms_writes(runs=2)
+        self.assert_only_portal_sms_writes(runs=4)
+
+    def test_disabled_accepts_empty_or_supplied_normalized_profile(self):
+        for profile in ("", " \tMiXeD-profile\u3000"):
+            self.assertEqual(0, self.run_script(overrides={"USER_SMS_LOGIN_MODE": "Disabled",
+                                                           "USER_SMS_PROFILE_KEY": profile}).returncode)
+            self.assertEqual({"mode": "Disabled", "profileKey": profile.strip() or None},
+                             self.policies["synthetic-client-USER"]["sms-policy"])
+
+    def test_invalid_inputs_fail_before_any_http_or_session(self):
+        for key in KEYS[:2]:
+            for mode in (None, "", "disabled", " ManualApproval", "Other"):
+                with self.subTest(key=key, mode=mode):
+                    self.assertNotEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": mode}).returncode)
+            for mode in ("ManualApproval", "AutoProvision"):
+                for profile in (None, "", " \t\r\n\u3000"):
+                    with self.subTest(key=key, mode=mode, profile=profile):
+                        self.assertNotEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": mode,
+                                                                       key + "_SMS_PROFILE_KEY": profile}).returncode)
+        self.assertEqual([], self.requests)
+        self.assertEqual((0, 0), (self.sessions, self.revocations))
 
     def test_bad_fresh_readback_fails_safely_and_stops_later_applications(self):
         for failure in ("http", "malformed", "duplicate-field", "object", "non-object-item", "absent",
@@ -378,25 +412,34 @@ class RegisterAppsBearer(unittest.TestCase):
                 self.sms_written = False
                 self.readback_failure = failure
                 self.requests.clear()
+                overrides = {"USER_SMS_LOGIN_MODE": "Disabled", "USER_SMS_PROFILE_KEY": None} \
+                    if failure == "null-as-empty" else None
                 before = self.revocations
-                result = self.run_script()
+                result = self.run_script(overrides=overrides)
                 self.assertNotEqual(0, result.returncode)
                 self.assertEqual(before + 1, self.revocations)
                 self.assertEqual(2, self.requests.count(("GET", "/api/admin/apps")))
                 self.assertFalse(any("synthetic-client-TEACHER/" in path for _, path in self.requests))
                 # Failure is a partial/unknown outcome, not a rollback of the stored PUT.
-                self.assertEqual({"mode": "Disabled", "profileKey": None},
-                                 self.policies["synthetic-client-USER"]["sms-policy"])
+                self.assertEqual("Disabled" if overrides else "ManualApproval",
+                                 self.policies["synthetic-client-USER"]["sms-policy"]["mode"])
 
-    def test_sms_write_rejection_revokes_session_and_stops(self):
-        self.sms_write_failure = True
-        self.assertNotEqual(0, self.run_script().returncode)
-        self.assertEqual(1, self.revocations)
-        self.assertEqual(1, self.requests.count(("GET", "/api/admin/apps")))
-        self.assertFalse(any("synthetic-client-TEACHER/" in path for _, path in self.requests))
+    def test_sms_write_rejection_and_unknown_profile_revoke_and_stop(self):
+        for unknown_profile in (False, True):
+            self.sms_write_failure = not unknown_profile
+            self.sms_written = False
+            self.requests.clear()
+            before = self.revocations
+            result = self.run_script(overrides={"USER_SMS_PROFILE_KEY": "unknown-profile"}
+                                     if unknown_profile else None)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual(before + 1, self.revocations)
+            self.assertEqual(1, self.requests.count(("GET", "/api/admin/apps")))
+            self.assertFalse(any("synthetic-client-TEACHER/" in path for _, path in self.requests))
 
     def test_other_apps_keep_existing_mutation_sequence(self):
-        self.assertEqual(0, self.run_script().returncode)
+        self.assertEqual(0, self.run_script(overrides={key + "_SMS_LOGIN_MODE": "Disabled"
+                                                       for key in KEYS[:2]}).returncode)
         for key in KEYS[2:]:
             operations = [(method, path.split("/", 5)[5]) for method, path in self.requests
                           if method != "GET" and path.startswith("/api/admin/apps/synthetic-client-" + key + "/")]

@@ -1,22 +1,8 @@
 # 三端数学作业验收账号
 
-> The shared test environment has two active portals, Student and Teacher. Merge request !333 retired the standalone Assistant Portal. The 2026-11-19 account record below preserves the historical three-portal result. Credentials are kept in owner-only files on the test server.
+> 本文记录 2026-11-19 的历史开通结果。当前 master 的 !333 已退役独立助教门户；现行验收仅使用学生和教师门户。下文助教地址和角色结果不代表当前仍有独立助教端，也不应据此恢复该服务。本文只记录凭据文件位置，密码本身不得进入仓库。
 
 测试环境为 `192.168.31.5`。三端共用密码登录名 **`ruoyu-math-test`**，账号昵称为 **Ruoyu 三端验收**，保留原绑定手机号。合成学生为 **Emenda UI 验收学生 52b010**。教职测试范围是这名学生的数学作业。
-
-## Teacher-only direct sign-in
-
-On 2026-11-23, browser acceptance passed on the shared test server `192.168.31.5`, running Ruoyu.Study `6a8ade68`. The dedicated account `ruoyu-teacher-only-qa` has the `teacher` role, zero linked students, and zero assigned subjects. It uses local account sign-in and has no bound phone number. The credential is stored on the test server at `~/docker/ruoyu/test-accounts/teacher-only-login.json` with owner-only access (`0600`).
-
-1. Open the [student sign-in page](https://rytest2.vip.cpolar.cn/) in a private browser window and sign in once as `ruoyu-teacher-only-qa` using the stored credential.
-2. Verify that the browser lands on `/teacher/` and shows the teacher account menu without another sign-in prompt. The menu should have no student-site switch.
-3. Verify that no default-site preference was written for this account in local storage. Direct entry follows its teacher access.
-
-## Student and Teacher test account
-
-On 2026-11-23, local account sign-in for `ruoyu-math-test` passed on both active portals at `6a8ade68`. Both logins resolved to the same account and the same synthetic student. Teacher sign-in returned the Mathematics subject and access to worksheet review. Use the stored credential referenced below. SMS sign-in is disabled on both portals.
-
-To retest the default site in a private browser, sign in on [Student](https://rytest2.vip.cpolar.cn/), use the account menu to switch to Teacher, and select the option to make it the default. Sign out of both portals, then sign in again from Student in the same browser window. The browser should open `/teacher/` automatically. Use the account menu's one-time switch back to Student and verify that Teacher remains the saved default. This sequence passed in the browser on `6a8ade68`.
 
 ## 2026-11-19 开通记录
 

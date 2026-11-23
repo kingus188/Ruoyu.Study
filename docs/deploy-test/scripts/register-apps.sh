@@ -1,5 +1,5 @@
 #!/bin/bash
-# Idempotently verifies or provisions the Ruoyu test applications that call SignaCore.
+# Idempotently verifies or provisions the Ruoyu applications that call SignaCore.
 # Existing secrets are never recoverable from SignaCore, so they must come from the
 # deployment secret store. New app creation requires ALLOW_APP_CREATION=true.
 
@@ -14,6 +14,26 @@ ADMIN_USER="${SIGNACORE_ADMIN_USERNAME:-admin}"
 
 USER_CALLBACK_URL="${USER_CALLBACK_URL-}"
 TEACHER_CALLBACK_URL="${TEACHER_CALLBACK_URL:?TEACHER_CALLBACK_URL is required}"
+
+: "${USER_SMS_LOGIN_MODE:?Choose Disabled, ManualApproval or AutoProvision for USER_SMS_LOGIN_MODE}"
+: "${TEACHER_SMS_LOGIN_MODE:?Choose Disabled, ManualApproval or AutoProvision for TEACHER_SMS_LOGIN_MODE}"
+
+for key in USER TEACHER; do
+    mode_var="${key}_SMS_LOGIN_MODE"
+    profile_var="${key}_SMS_PROFILE_KEY"
+    mode="${!mode_var}"
+    if [ "$mode" != "Disabled" ] && [ "$mode" != "ManualApproval" ] && [ "$mode" != "AutoProvision" ]; then
+        echo "FAIL: $mode_var must be Disabled, ManualApproval or AutoProvision" >&2
+        exit 1
+    fi
+    # Match SignaCore's .NET String.Trim whitespace set without changing key case.
+    profile=$(python3 -c 'import sys; print(sys.argv[1].strip("\t\n\v\f\r \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"))' "${!profile_var:-}")
+    if [ "$mode" != "Disabled" ] && [ -z "$profile" ]; then
+        echo "FAIL: $profile_var is required for an enabled SMS mode" >&2
+        exit 1
+    fi
+    printf -v "$profile_var" '%s' "$profile"
+done
 
 # Lexarbor (external repository, IKKT4R) always runs PerApplication with a Confidential
 # authorization-code client; its exact callbacks are required inputs. On the test machine
@@ -311,9 +331,11 @@ ensure_app() {
     local key="$1"
     local app_name="$2"
     local callback_url="$3"
-    local audience_mode="${4:-Shared}"
-    local audience_redirect_uris="${5:-}"
-    local audience_post_logout_uris="${6:-}"
+    local sms_mode="$4"
+    local sms_profile="$5"
+    local audience_mode="${6:-Shared}"
+    local audience_redirect_uris="${7:-}"
+    local audience_post_logout_uris="${8:-}"
     local id_var="IDENTITY_APP_ID_${key}"
     local secret_var="IDENTITY_APP_SECRET_${key}"
     local configured_id="${!id_var:-}"
@@ -368,12 +390,14 @@ PY
     admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/callback" \
         -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$callback_payload" >/dev/null
 
-    # Rebuilding shared test must never restore an enabled Portal SMS policy.
+    # Only the student and teacher callers own Portal SMS-policy convergence. Other applications
+    # keep their existing callback/audience/OIDC behavior, including Disabled callers.
     if [ "$key" = "USER" ] || [ "$key" = "TEACHER" ]; then
+        sms_payload=$(python3 -c 'import json,sys; print(json.dumps({"mode":sys.argv[1],"profileKey":sys.argv[2] or None}))' "$sms_mode" "$sms_profile")
         admin_curl -fsS -X PUT "$IDENTITY_AUTHORITY/api/admin/apps/$app_id/sms-policy" \
-            -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data '{"mode":"Disabled","profileKey":null}' >/dev/null
+            -H 'Content-Type: application/json' -H "$GUARD_HEADER" --data "$sms_payload" >/dev/null
         admin_curl -fsS "$IDENTITY_AUTHORITY/api/admin/apps" > "$APPS_FILE"
-        python3 - "$APPS_FILE" "$app_id" <<'PY'
+        python3 - "$APPS_FILE" "$app_id" "$sms_mode" "$sms_profile" <<'PY'
 import json, sys
 
 def unique_object(pairs):
@@ -395,9 +419,10 @@ matches = [item for item in items if item.get("appId") == sys.argv[2]]
 if len(matches) != 1:
     raise SystemExit("FAIL: SMS policy readback must contain exactly one matching application")
 item = matches[0]
-if item.get("smsLoginMode") != "Disabled":
+if not isinstance(item.get("smsLoginMode"), str) or item["smsLoginMode"] != sys.argv[3]:
     raise SystemExit("FAIL: SMS policy readback mode did not converge")
-if "smsProfileKey" not in item or item["smsProfileKey"] is not None:
+expected_profile = sys.argv[4] or None
+if "smsProfileKey" not in item or item["smsProfileKey"] != expected_profile:
     raise SystemExit("FAIL: SMS policy readback profile did not converge")
 PY
     fi
@@ -421,28 +446,28 @@ PY
     printf -v "$id_var" '%s' "$app_id"
     printf -v "$secret_var" '%s' "$configured_secret"
     export "$id_var" "$secret_var"
-    echo "  verified $app_name ($(mask_id "$app_id")), Audience=$audience_mode"
+    echo "  verified $app_name ($(mask_id "$app_id")), SMS=$sms_mode, Audience=$audience_mode"
 }
 
-ensure_app USER "User Portal" "$USER_CALLBACK_URL"
-ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL"
+ensure_app USER "User Portal" "$USER_CALLBACK_URL" "$USER_SMS_LOGIN_MODE" "$USER_SMS_PROFILE_KEY"
+ensure_app TEACHER "Teacher Portal" "$TEACHER_CALLBACK_URL" "$TEACHER_SMS_LOGIN_MODE" "$TEACHER_SMS_PROFILE_KEY"
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca，但测试环境仍部署它并经 SignaCore
 # 管理员 OIDC 登录；本脚本继续为其注册/校验 SignaCore 应用。
 # 凭据变量键仍为 IDENTITY_APP_ID_DOCLIBRARY / _SECRET_DOCLIBRARY，应用改名与凭据轮换
 # 属独立的运维迁移任务，不随本次代码迁出执行。
-ensure_app DOCLIBRARY "DocLibrary" ""
+ensure_app DOCLIBRARY "DocLibrary" "" "Disabled" ""
 # Lexarbor（IKKT4R）：外部仓库，测试环境作为外部依赖重新部署；管理端经 SignaCore
 # 托管登录（Confidential Code 客户端、PerApplication 受众、精确回调，Lexarbor
 # Deployment.md "Connecting to SignaCore"）。不配置应用级 callback、禁用短信；
 # 凭据写入同一 0600 交接文件，交由 rebuild-and-test.sh 注入容器环境。
-ensure_app LEXARBOR "Lexarbor" "" \
+ensure_app LEXARBOR "Lexarbor" "" "Disabled" "" \
     "PerApplication" "$LEXARBOR_REDIRECT_URIS" "$LEXARBOR_POST_LOGOUT_URIS"
 # Emenda（ADR-0031）：外部仓库，接管原 Mistake 服务；管理台经 SignaCore 托管登录，
 # 与 Lexarbor 同构（Confidential Code 客户端、PerApplication 受众、精确回调）。
-ensure_app EMENDA "Emenda" "" \
+ensure_app EMENDA "Emenda" "" "Disabled" "" \
     "PerApplication" "$EMENDA_REDIRECT_URIS" "$EMENDA_POST_LOGOUT_URIS"
 if [ -n "$(printf '%s' "$USER_CONSOLE_REDIRECT_URIS" | tr -d '[:space:]')" ]; then
-    ensure_app USER_CONSOLE "User Portal Console" "" \
+    ensure_app USER_CONSOLE "User Portal Console" "" "Disabled" "" \
         "PerApplication" "$USER_CONSOLE_REDIRECT_URIS" "$USER_CONSOLE_POST_LOGOUT_URIS"
 else
     # Never hand off console credentials that were not verified here: the deployment caller
@@ -452,7 +477,7 @@ else
     echo "  skipped User Portal Console (USER_CONSOLE_REDIRECT_URIS is not set)"
 fi
 if [ -n "$(printf '%s' "$TEACHER_CONSOLE_REDIRECT_URIS" | tr -d '[:space:]')" ]; then
-    ensure_app TEACHER_CONSOLE "Teacher Portal Console" "" \
+    ensure_app TEACHER_CONSOLE "Teacher Portal Console" "" "Disabled" "" \
         "PerApplication" "$TEACHER_CONSOLE_REDIRECT_URIS" "$TEACHER_CONSOLE_POST_LOGOUT_URIS"
 else
     IDENTITY_APP_ID_TEACHER_CONSOLE=""
