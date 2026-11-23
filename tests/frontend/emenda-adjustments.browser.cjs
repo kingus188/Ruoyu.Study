@@ -158,7 +158,7 @@ async function run() {
       const details = page.locator('dialog.extraction-dialog[open]')
       await details.locator('.record-options summary').click()
       await details.getByLabel('识题历史').selectOption('1')
-      await details.getByText(/正在查看历史识别快照/).waitFor()
+      await details.getByRole('heading', { name: '版本 1 · 变更记录' }).waitFor()
       assert.equal(await details.locator('.question .launch, .crop-link, .add-crop').count(), 0)
       await details.getByLabel('识题历史').selectOption('2')
       await details.locator('.record-options summary').click()

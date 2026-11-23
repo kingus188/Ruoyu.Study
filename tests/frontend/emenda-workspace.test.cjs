@@ -27,6 +27,8 @@ function page(handler, extra = {}) {
   assert.deepEqual(template.errors, [])
   const scope = vue.effectScope()
   function child(name) {
+    // The native lightbox and zoom gestures run in emenda-gallery.browser.cjs.
+    if (name === './ImagePreview.vue') return { __esModule: true, default: { render: () => null } }
     const childFile = path.resolve(path.dirname(filename), name)
     if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
     const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
@@ -80,8 +82,8 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   const html = await p.html(); assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.doesNotMatch(html, /<img src=x/)
   assert.match(html, /题号 <span[^>]*>未知/); assert.equal((html.match(/class="question-number">&lt;img/g) || []).length, 2)
   assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1'].url))
-  assert.equal(p.calls.filter(call => call.url.includes('/sources/')).length, 0)
-  await p.ui.loadSource('s2'); assert.ok(p.calls.some(call => call.url === '/api/emenda/extractions/job1/sources/s2?studentId=student-a'))
+  assert.equal(p.calls.find(call => call.url.includes('/sources/'))?.url, '/api/emenda/extractions/job1/sources/s2?studentId=student-a')
+  await flush()
   assert.ok(p.calls.every(call => !call.url.includes('never-navigate')))
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
