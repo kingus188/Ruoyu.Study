@@ -24,6 +24,10 @@ function requestKey() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+export function isRecognizedMistake(view: EmendaQuestionView) {
+  return view.question.outcome === 'incorrect' && !view.itemDeleted
+}
+
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
@@ -212,7 +216,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
-    await Promise.all(questions.value.flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, generation, detail))]))
+    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, generation, detail))]))
   }
   function chooseFiles(next: File[]) {
     if (uploading.value) return

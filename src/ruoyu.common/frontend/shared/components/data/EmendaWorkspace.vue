@@ -52,6 +52,19 @@
             <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
           </div>
         </details>
+        <section v-if="currentVersion && selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
+          <div>
+            <small>{{ subjectFilter ? subjects[subjectFilter] : reviewer ? '可见学科' : '本次识别' }}</small>
+            <h3>共识别 <b>{{ visibleQuestions.length }}</b> 道题</h3>
+          </div>
+          <ul aria-label="识别结果分布">
+            <li class="mistake-count">错题 <b>{{ mistakes.length }}</b></li>
+            <li>正确 <b>{{ correctCount }}</b></li>
+            <li>待判定 <b>{{ unknownCount }}</b></li>
+            <li v-if="removedCount">已移除 <b>{{ removedCount }}</b></li>
+          </ul>
+          <button v-if="mistakes.length" class="jump-to-mistakes" type="button" @click="focusSavedQuestion(mistakes[0]!.question.id)">查看错题 ↓</button>
+        </section>
         <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
           <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
@@ -71,16 +84,13 @@
             </section>
             <p v-if="detailLoading" role="status">正在读取识题结果…</p>
             <template v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
-              <p v-if="!reviewer && !questions.some(view => view.itemId && !view.itemDeleted && view.question.outcome === 'incorrect')" class="muted">本次未提取到错题。如果有漏题，可指出原图位置重新提取。</p>
+              <p v-if="!mistakes.length" class="muted">{{ subjectFilter ? '该学科暂无识别出的错题。' : '本次没有可展示的错题。' }}</p>
               <EmendaAdjustments :key="selected.id + ':' + version"  :version="version" :error="error" :questions="questions" :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing" :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
             </template>
-            <section v-for="view in visibleQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
+            <section v-for="view in mistakes" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
-                  <div class="question-labels">
-                    <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
-                    <span class="outcome" :data-outcome="view.question.outcome">{{ outcomeLabel(view.question.outcome) }}</span>
-                  </div>
+                  <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
                 <EmendaAdjustments v-if="currentVersion && version > 0 && selected.status === 'Succeeded' && options && !detailLoading && !view.itemDeleted"
@@ -88,32 +98,32 @@
                   :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
                   :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
                   :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
-              </div>
-              <div v-if="currentVersion && items[view.question.id] && !view.itemDeleted && view.question.outcome === 'incorrect'" class="decision">
-                <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
-                <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
-                  :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
+                <div v-if="currentVersion && items[view.question.id]" class="decision">
+                  <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
+                  <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
+                    :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
+                </div>
               </div>
               <div class="question-evidence">
+                <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
                 <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
                   :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey"
-                  :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !view.itemDeleted && view.question.outcome === 'incorrect' && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
+                  :editable="currentVersion && version > 0 && selected.status === 'Succeeded' && !detailLoading && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
                   :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
+              </div>
+              <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
+              <p v-if="currentVersion && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+              <details class="analysis-details">
+                <summary>{{ items[view.question.id]?.reviewStatus === 1 ? '作答、解析与错因' : '作答与解析' }}{{ !reviewer && items[view.question.id]?.reviewStatus === 2 ? ' · 写订正' : '' }}</summary>
                 <dl class="question-text">
-                  <dt>题目</dt><dd>{{ view.question.statement || '暂无题干' }}</dd>
                   <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
                   <dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd>
                   <dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd>
                   <dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd>
                 </dl>
-              </div>
-              <p v-if="view.itemDeleted" class="muted">此题关联的错题已移除。</p>
-              <p v-else-if="view.question.outcome !== 'incorrect' || !view.itemId" class="muted">{{ view.question.outcome === 'correct' ? '识别为正确，仅保留识题结果，未创建错题。' : '未确认错题，仅保留识题结果，不代表订正成功。' }}</p>
-              <template v-else>
                 <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
                 <template v-if="items[view.question.id]">
-                  <p class="item-state">审核状态：{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</p><p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
-                  <p v-if="currentVersion && items[view.question.id]!.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+                  <p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
                   <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
                     <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
                     <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
@@ -121,7 +131,7 @@
                   <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
                 </template>
                 <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
-              </template>
+              </details>
             </section>
           </div>
         </div>
@@ -135,7 +145,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
-import { useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
@@ -143,12 +153,17 @@ const { options, visible, discoveryError, error, listError, notice, jobs, page, 
 const subjectFilter = ref(0)
 const subjectIds = computed(() => [...new Set(questions.value.map(view => view.question.subject))])
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
+const mistakes = computed(() => visibleQuestions.value.filter(isRecognizedMistake))
+const correctCount = computed(() => visibleQuestions.value.filter(view => view.question.outcome === 'correct').length)
+const removedCount = computed(() => visibleQuestions.value.filter(view => view.itemDeleted && view.question.outcome === 'incorrect').length)
+const unknownCount = computed(() => visibleQuestions.value.length - mistakes.value.length - correctCount.value - removedCount.value)
 watch([() => selected.value?.id, version], () => { subjectFilter.value = 0 })
 const container = ref<HTMLDialogElement>()
 async function focusSavedQuestion(id: string) {
   await nextTick()
   if (!container.value?.open) return
   const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
+    ?? container.value.querySelector<HTMLElement>('.recognition-summary')
   question?.focus({ preventScroll: true })
   question?.scrollIntoView({ block: 'start' })
 }
@@ -166,13 +181,12 @@ const versionOptions = computed(() => Array.from(new Set([selected.value?.versio
 const historyEntry = computed(() => selected.value?.versions.find(entry => entry.version === version.value))
 function onVersion(event: Event) { void selectVersion(Number((event.target as HTMLSelectElement).value)) }
 function statusLabel(status: string) { return ({ Staging: '图片入队中', Queued: '等待识别', Running: '正在识别', Succeeded: '识别已完成', Failed: '识别失败' } as Record<string, string>)[status] || '状态待核对' }
-function outcomeLabel(outcome: string) { return ({ incorrect: '识别为错题', correct: '识别为正确', unknown: '结果待确认' } as Record<string, string>)[outcome] || '结果待确认' }
 function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
 function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
 </script>
 
 <style scoped>
-.decision { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; color:var(--color-brand); }
+.decision { margin-inline-start: auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; color:var(--color-brand); }
 .decision .primary { min-height:44px; }
 .emenda-workspace, .extraction-dialog {
   min-width: 0;
@@ -245,20 +259,25 @@ summary { cursor: pointer; padding-block: 10px; }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
 .question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.question-head { margin-bottom: 16px; flex-wrap: wrap; }
+.question-head { margin-bottom: 12px; flex-wrap: wrap; }
 .question-head > .adjustments { margin: 0; }
-.question-labels { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .question-title { min-width: 0; }
 .question-head h3 { margin-top: 3px; font-size: 24px; }
 .question-number, dd, .root-cause, .practices article p { white-space: pre-wrap; }
-.outcome { flex: none; padding: 4px 10px; border-radius: 20px; font-size: 13px; color: var(--ink-soft); background: var(--paper); }
-.outcome[data-outcome=incorrect] { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
-.outcome[data-outcome=correct] { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
-.question-evidence { display: grid; align-items: start; gap: 18px; }
-.question-evidence:has(> .crop-parts) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.recognition-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 14px 0; padding: 14px 18px; border: 1px solid var(--line); border-inline-start: 3px solid var(--color-brand); border-radius: var(--radius-sm); background: var(--paper-high); }
+.recognition-summary h3 { margin-top: 3px; font-size: 20px; }
+.recognition-summary h3 b { color: var(--color-brand); }
+.recognition-summary ul { display: flex; flex-wrap: wrap; gap: 7px 16px; list-style: none; color: var(--color-text-secondary); font-size: 14px; }
+.recognition-summary li { white-space: nowrap; }
+.recognition-summary .mistake-count { color: var(--seal); }
+.jump-to-mistakes { display: none; }
+.question-evidence { display: grid; gap: 10px; }
+.question-statement { font-size: 16px; font-weight: 600; line-height: 1.55; white-space: pre-wrap; }
+.analysis-details { margin-top: 8px; border-block-start: 1px solid var(--line); }
+.analysis-details summary { color: var(--color-brand); font-size: 14px; }
+.analysis-details dl { padding-bottom: 8px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 .question-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: 14px; line-height: 1.65; }
-.item-state { margin-top: 16px; color: var(--color-brand); font-weight: 600; border-top: 1px solid var(--line); padding-top: 14px; }
 .root-cause, .practices article { margin: 6px 0 12px; font-size: 14px; }
 .action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper-high); border-radius: var(--radius-sm); }
 .action-form label { display: grid; gap: 6px; font-size: 14px; }
@@ -270,7 +289,9 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .detail-head { padding: max(12px, env(safe-area-inset-top)) 16px 12px; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
-  .question-evidence:has(> .crop-parts) { grid-template-columns: minmax(0, 1fr); }
+  .recognition-summary { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .recognition-summary ul { grid-row: 2; grid-column: 1 / -1; }
+  .jump-to-mistakes { display: block; grid-area: 1 / 2; color: var(--color-brand); }
   .workspace-head { flex-wrap: wrap; }
   .job-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; }
   .job-meta { grid-column: 2; }

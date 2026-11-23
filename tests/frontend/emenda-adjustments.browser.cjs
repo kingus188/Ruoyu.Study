@@ -265,7 +265,7 @@ async function run() {
       assert(await confirm.isEnabled())
       if (!mobile) {
         await confirm.click()
-        await question.getByText('审核状态：已确认').waitFor()
+        await question.locator('.decision').getByText('已确认', {exact:true}).waitFor()
       }
       if (mobile) {
         await question.locator('.launch').click()
@@ -281,13 +281,13 @@ async function run() {
         assert.equal(saveAttempts, 2)
         assert.equal(await details.locator('dialog.editor[open]').count(), 0)
         assert(await question.evaluate(el => el === document.activeElement))
-        await question.getByText('审核状态：待确认').waitFor()
+        await question.locator('.decision').getByText('待确认', {exact:true}).waitFor()
         const gallery = question.locator('.crop-parts'), direct = gallery.locator('.part-dialog[open]')
         const add = gallery.getByRole('button', {name:'＋ 添加裁图'})
         await gallery.getByRole('button', {name:'修改第 2 张裁图'}).waitFor()
         await question.evaluate(el => el.scrollIntoView({block:'start'}))
         await capture(page, name + '-crop-entries', 'dialog.extraction-dialog[open]')
-        await gallery.getByRole('button', {name:'修改第 2 张裁图'}).locator('img').click()
+        await gallery.getByRole('button', {name:'修改第 2 张裁图'}).click()
         await direct.getByText('第 12 题 · 裁图 2').waitFor()
         assert(await direct.getByRole('button', {name:/原图 2 \/ 2/}).isVisible())
         await dragHandle(page, direct.locator('.stage'), true, secondRegion.x1, secondBottom)
