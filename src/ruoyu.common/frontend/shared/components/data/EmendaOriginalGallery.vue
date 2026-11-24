@@ -4,9 +4,9 @@
       <h3>上传原图</h3>
       <span class="counter" aria-live="polite">{{ index + 1 }} / {{ sources.length }}</span>
     </header>
-    <button v-if="currentImage?.url" class="photo" type="button" :aria-label="`放大第 ${index + 1} 张原图`" @click="openViewer">
+    <button v-if="currentImage?.url" class="photo" type="button" :aria-label="`放大第 ${index + 1} 张原图`" title="查看大图" @click="openViewer">
       <img :src="currentImage.url" :alt="`第 ${index + 1} 张上传原图`">
-      <span class="enlarge" aria-hidden="true">查看大图 ↗</span>
+      <PhotoZoomIcon badge />
     </button>
     <div v-else class="photo placeholder" :aria-busy="!currentImage?.error">
       <template v-if="currentImage?.error">
@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
 import type { EmendaImageState, EmendaSource } from '../../types/emenda'
@@ -80,12 +81,11 @@ watch(() => currentImage.value?.error, error => { if (error && viewer.value?.ope
 header, nav, .thumbs { display: flex; align-items: center; }
 header, nav { justify-content: space-between; gap: 8px; }
 header { margin-bottom: 12px; }
-h3 { font: 600 19px/1.4 var(--font-display); }
+h3 { font: 600 .9375rem/1.5 var(--font-sans); }
 .counter { color: var(--ink-muted); font: 12px/1.4 var(--font-mono); }
 button { font: inherit; color: inherit; cursor: pointer; }
 .photo { position: relative; display: grid; place-items: center; width: 100%; height: clamp(260px, 46dvh, 440px); overflow: hidden; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
 .photo img { height: 100%; width: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 3px rgb(32 43 38 / 15%)); }
-.enlarge { position: absolute; right: 8px; bottom: 8px; padding: 4px 9px; border-radius: 6px; background: var(--ink-soft); color: white; font-size: 12px; }
 .placeholder { align-content: center; gap: 10px; padding: 18px; cursor: default; color: var(--color-text-secondary); font-size: 14px; text-align: center; }
 .placeholder button, .arrow { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-high); padding: 0 10px; }
 nav { margin-top: 10px; }
@@ -94,7 +94,7 @@ nav { margin-top: 10px; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .thumb span { position: absolute; bottom: 0; right: 0; min-width: 14px; background: var(--ink-soft); color: white; font: 10px/1.45 var(--font-mono); border-top-left-radius: 4px; }
 .thumb[aria-pressed=true] { border: 2px solid var(--color-brand); }
-.arrow { min-width: 40px; color: var(--color-brand); font-size: 23px; }
+.arrow { min-width: 44px; min-height: 44px; color: var(--color-brand); font-size: 17px; }
 .arrow:disabled { opacity: .4; cursor: default; }
 .viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; background: var(--ink); }
 @media (max-width: 959px) {

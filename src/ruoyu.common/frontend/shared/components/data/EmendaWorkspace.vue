@@ -30,14 +30,27 @@
   </section>
   <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="close">
     <header class="detail-head">
-      <div><h2>上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
-      <button type="button" class="dismiss" aria-label="关闭详情" autofocus @click="dismiss">×</button>
+      <div><h2 class="record-dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
+      <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
     </header>
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
+        <section v-if="currentVersion && selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
+          <div>
+            <small>{{ subjectFilter ? subjects[subjectFilter] : reviewer ? '可见学科' : '本次识别' }}</small>
+            <h3>共识别 <b>{{ visibleQuestions.length }}</b> 道题</h3>
+          </div>
+          <ul aria-label="识别结果分布">
+            <li class="mistake-count">错题 <b>{{ mistakes.length }}</b></li>
+            <li>正确 <b>{{ correctCount }}</b></li>
+            <li>待判定 <b>{{ unknownCount }}</b></li>
+            <li v-if="removedCount">已移除 <b>{{ removedCount }}</b></li>
+          </ul>
+          <button v-if="mistakes.length" class="jump-to-mistakes" type="button" @click="focusSavedQuestion(mistakes[0]!.question.id)">查看错题 ↓</button>
+        </section>
         <details class="record-options">
           <summary>
             <strong :data-status="selected.status">{{ statusLabel(selected.status) }}</strong>
@@ -52,19 +65,6 @@
             <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
           </div>
         </details>
-        <section v-if="currentVersion && selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <div>
-            <small>{{ subjectFilter ? subjects[subjectFilter] : reviewer ? '可见学科' : '本次识别' }}</small>
-            <h3>共识别 <b>{{ visibleQuestions.length }}</b> 道题</h3>
-          </div>
-          <ul aria-label="识别结果分布">
-            <li class="mistake-count">错题 <b>{{ mistakes.length }}</b></li>
-            <li>正确 <b>{{ correctCount }}</b></li>
-            <li>待判定 <b>{{ unknownCount }}</b></li>
-            <li v-if="removedCount">已移除 <b>{{ removedCount }}</b></li>
-          </ul>
-          <button v-if="mistakes.length" class="jump-to-mistakes" type="button" @click="focusSavedQuestion(mistakes[0]!.question.id)">查看错题 ↓</button>
-        </section>
         <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
           <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
@@ -98,11 +98,6 @@
                   :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
                   :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
                   :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
-                <div v-if="currentVersion && items[view.question.id]" class="decision">
-                  <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
-                  <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
-                    :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
-                </div>
               </div>
               <div class="question-evidence">
                 <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
@@ -113,25 +108,27 @@
               </div>
               <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
               <p v-if="currentVersion && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+              <div v-if="view.question.evidence" class="evidence-note"><strong>判错依据</strong><p>{{ view.question.evidence }}</p></div>
               <details class="analysis-details">
                 <summary>{{ items[view.question.id]?.reviewStatus === 1 ? '作答、解析与错因' : '作答与解析' }}{{ !reviewer && items[view.question.id]?.reviewStatus === 2 ? ' · 写订正' : '' }}</summary>
-                <dl class="question-text">
-                  <dt>原作答</dt><dd>{{ view.question.studentAnswer || '未识别到实际作答' }}</dd>
-                  <dt>参考答案</dt><dd>{{ view.question.referenceAnswer || '暂无参考答案' }}</dd>
-                  <dt>解析</dt><dd>{{ view.question.explanation || '暂无解析' }}</dd>
-                  <dt>判定依据</dt><dd>{{ view.question.evidence || '暂无依据' }}</dd>
-                </dl>
+                <MistakeAnswerAnalysis :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
+                  :explanation="view.question.explanation" />
                 <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
                 <template v-if="items[view.question.id]">
-                  <p class="root-cause">错因：{{ items[view.question.id]!.rootCause || '暂无错因' }}</p>
+                  <p v-if="items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
                   <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
                     <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
                     <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
                   </form>
                   <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
                 </template>
-                <section class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
+                <section v-if="items[view.question.id]?.reviewStatus === 2 || practices[view.question.id]?.length" class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
               </details>
+              <div v-if="currentVersion && items[view.question.id]" class="decision">
+                <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
+                <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
+                  :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">确认错题</button>
+              </div>
             </section>
           </div>
         </div>
@@ -142,6 +139,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
+import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
@@ -207,11 +206,9 @@ function formatTime(value: string) { const date = new Date(value); return Number
   align-items: center;
   gap: 12px;
 }
-.detail-head { padding: 18px clamp(16px, 4vw, 32px); border-bottom: 1px solid var(--line); flex: none; }
+.detail-head { padding: 8px clamp(16px, 4vw, 32px); border-bottom: 1px solid var(--line); flex: none; }
 .detail-body { overflow: auto; overscroll-behavior: contain; padding: 20px clamp(14px, 4vw, 32px); background: var(--paper); }
-h2, h3 { font-family: var(--font-display); line-height: 1.35; }
-h2 { font-size: clamp(22px, 3vw, 28px); }
-h3 { font-size: 20px; }
+.workspace-head h2, h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
 .muted, small, figcaption, .job-meta, .subject, dt { font-size: 13px; color: var(--ink-muted); }
 .muted { margin-block: 6px; }
@@ -228,17 +225,16 @@ button { font-size: 14px; }
 button:disabled { opacity: .54; cursor: not-allowed; }
 button:not(:disabled):hover { border-color: var(--color-brand); }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.dismiss { width: 44px; flex: none; border-radius: 50%; font: 24px/1 var(--font-sans); }
 .jobs { display: grid; gap: 8px; margin-top: 18px; }
 .job-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: start; background: white; }
 .job-info small, .record-options small { display: block; margin-top: 3px; font: 13px/1.5 var(--font-sans); }
 .sheet-icon { position: relative; width: 34px; height: 42px; border: 1px solid var(--line); border-radius: 3px 8px 3px 3px; background: var(--paper-high); }
 .sheet-icon::after { content: ''; position: absolute; inset: 12px 7px auto; height: 6px; border-block: 2px solid var(--color-brand-lighter); }
-.chevron { font-size: 22px; color: var(--color-brand); }
+.chevron { font-size: 16px; color: var(--color-brand); }
 .pagination { justify-content: center; margin-top: 16px; font-size: 13px; }
 .record-options { border-block-end: 1px solid var(--line); }
 .record-options summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink-soft); font-size: 13px; }
-.record-options summary strong { margin-inline-end: auto; font-size: 15px; }
+.record-options summary strong { margin-inline-end: auto; font: 400 .875rem/1.5 var(--font-sans); }
 .record-options summary strong::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--gold); }
 .record-options [data-status=Succeeded]::before { background: var(--color-accent-green); }
 .record-options [data-status=Failed]::before { background: var(--seal); }
@@ -261,23 +257,31 @@ summary { cursor: pointer; padding-block: 10px; }
 .question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .question-head { margin-bottom: 12px; flex-wrap: wrap; }
 .question-head > .adjustments { margin: 0; }
-.question-title { min-width: 0; }
-.question-head h3 { margin-top: 3px; font-size: 24px; }
-.question-number, dd, .root-cause, .practices article p { white-space: pre-wrap; }
-.recognition-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 14px 0; padding: 14px 18px; border: 1px solid var(--line); border-inline-start: 3px solid var(--color-brand); border-radius: var(--radius-sm); background: var(--paper-high); }
-.recognition-summary h3 { margin-top: 3px; font-size: 20px; }
-.recognition-summary h3 b { color: var(--color-brand); }
-.recognition-summary ul { display: flex; flex-wrap: wrap; gap: 7px 16px; list-style: none; color: var(--color-text-secondary); font-size: 14px; }
-.recognition-summary li { white-space: nowrap; }
-.recognition-summary .mistake-count { color: var(--seal); }
-.jump-to-mistakes { display: none; }
+.question-title { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.question-title .subject { color: var(--color-text-secondary); }
+.question-head h3 { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); font: 600 1rem/1.45 var(--font-sans); }
+.question-number, .question-statement, dd, .root-cause, .practices article p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 14px 18px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
+.recognition-summary small { color: #d5e3d8; }
+.recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
+.recognition-summary h3 b { font-size: 1.25rem; font-weight: 600; }
+.recognition-summary ul { display: flex; grid-column: 1 / -1; flex-wrap: wrap; list-style: none; gap: 8px 20px; border-top: 1px solid #ffffff36; padding-top: 11px; font-size: 14px; }
+.recognition-summary li { white-space: nowrap; color: #e1ebe3; }
+.recognition-summary li b { margin-inline-start: 3px; color: white; }
+.recognition-summary .mistake-count { color: #ffd6b9; }
+.jump-to-mistakes { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
+.evidence-note { margin-block: 14px 6px; padding: 10px 13px; background: #fbf1ea; border-radius: 8px; color: #83412d; font-size: 13px; }
+.evidence-note p { margin-top: 3px; font-size: 15px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision strong { font: 400 .875rem/1.5 var(--font-sans); }
+.decision { border-top: 1px solid var(--line); margin-top: 12px; padding: 12px 0 0; }
+.decision .primary { min-width: 112px; }
 .question-evidence { display: grid; gap: 10px; }
-.question-statement { font-size: 16px; font-weight: 600; line-height: 1.55; white-space: pre-wrap; }
+.question-statement { font: 400 1.0625rem/1.65 var(--font-display); white-space: pre-wrap; }
 .analysis-details { margin-top: 8px; border-block-start: 1px solid var(--line); }
-.analysis-details summary { color: var(--color-brand); font-size: 14px; }
-.analysis-details dl { padding-bottom: 8px; }
+.analysis-details summary { min-height: 44px; color: var(--color-brand); font-size: 14px; }
+.analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
-.question-text { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: 14px; line-height: 1.65; }
+
 .root-cause, .practices article { margin: 6px 0 12px; font-size: 14px; }
 .action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper-high); border-radius: var(--radius-sm); }
 .action-form label { display: grid; gap: 6px; font-size: 14px; }
@@ -285,9 +289,15 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
 .practices { margin-top: 16px; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
+@media (min-width: 960px) {
+  .question { padding: 20px 22px; }
+  .recognition-summary { grid-template-columns: auto 1fr auto; gap: 24px; }
+  .recognition-summary ul { grid-column: 2; border: 0; border-inline-start: 1px solid #ffffff36; padding: 4px 0 4px 24px; }
+  .jump-to-mistakes { grid-column: 3; }
+}
 @media (max-width: 650px) {
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
-  .detail-head { padding: max(12px, env(safe-area-inset-top)) 16px 12px; }
+  .detail-head { padding: max(6px, env(safe-area-inset-top)) 12px 6px 16px; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
   .recognition-summary { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .recognition-summary ul { grid-row: 2; grid-column: 1 / -1; }

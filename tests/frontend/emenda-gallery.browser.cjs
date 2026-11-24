@@ -55,6 +55,24 @@ async function main() {
       await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
         reviewStatus: 1, rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
       } } }))
+      const archived = { id: 'worksheet-12', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
+        questionText: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6',
+        evidence: '第一行把 3(x − 2) 展开为 3x − 2，括号里的 −2 漏乘了 3。',
+        explanation: '展开括号得到 3x − 6 = 12。两边加 6 得 3x = 18，再除以 3 得 x = 6。' }
+      const legacy = { id: 'legacy-13', subjectName: '数学', gradeName: '七年级', createdAt: '2026-09-08T07:00:00Z',
+        description: '移项时注意符号变化，可以把结果代回原式检查。' }
+      const oldUpload = { id: 'older-upload', recordType: 'upload', status: 'returned', subjectName: '数学', gradeName: '七年级',
+        createdAt: '2026-09-08T07:00:00Z', returnReason: '请拍全第 12 题的解题过程。', imageCount: 1, imageUrls: ['/sample-upload.png'] }
+      await page.route('**/api/pending/list?*', route => route.fulfill({ json: { success: true, total: 1, totalPages: 1, data: [oldUpload] } }))
+      await page.route('**/api/upload-record/older-upload?*', route => route.fulfill({ json: { success: true, data: oldUpload } }))
+      await page.route('**/sample-upload.png', route => route.fulfill({ contentType: 'image/png', body: first }))
+      const archivedItems = [archived, legacy]
+      await page.route('**/api/mistake/list?*', route => route.fulfill({ json: { success: true, total: 2, totalPages: 1, data: archivedItems } }))
+      for (const item of archivedItems) {
+        await page.route(`**/api/mistake/${item.id}?*`, route => route.fulfill({ json: { success: true, data: {
+          ...item, imageUrls: ['/sample-' + item.id + '.png'] } } }))
+        await page.route('**/sample-' + item.id + '.png', route => route.fulfill({ contentType: 'image/png', body: item === legacy ? nextCrop : crop }))
+      }
       await page.goto('http://127.0.0.1:' + server.address().port)
       await page.locator('.login-landing-btn').click()
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
@@ -66,6 +84,8 @@ async function main() {
       const gallery = dialog.getByRole('region', { name: '上传原图' })
       const photo = gallery.getByRole('button', { name: '放大第 1 张原图' })
       await photo.waitFor()
+      assert.equal((await photo.innerText()).trim(), '')
+      assert(await photo.locator('svg[aria-hidden=true]').isVisible())
       await gallery.locator('.thumb img').nth(1).waitFor()
       await gallery.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())))
       assert.deepEqual(reads, ['source-2', 'source-1'])
@@ -86,10 +106,12 @@ async function main() {
       assert.equal(frames.length, 3)
       assert(frames.every(frame => frame[0] === frames[0][0] && frame[1] === frames[0][1]))
       const card = dialog.locator('[data-question-id=q1]')
-      if (width === 390) {
-        await summary.getByRole('button', { name: '查看错题 ↓' }).click()
-        await capture('390-mistakes')
-      }
+      await summary.getByRole('button', { name: '查看错题 ↓' }).click()
+      await capture(width + '-mistakes')
+      await card.locator('.analysis-details summary').click()
+      await card.getByText('解题过程', { exact: true }).waitFor()
+      await capture(width + '-upload-analysis')
+      await card.locator('.analysis-details summary').click()
       const tile = card.getByRole('button', { name: '查看第 2 张裁图大图' })
       await tile.click()
       const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
@@ -138,6 +160,60 @@ async function main() {
         await dialog.locator('.question').first().waitFor()
         assert.equal(await gallery.count(), 0)
       }
+      if (await dialog.isVisible()) await dialog.getByRole('button', { name: '关闭详情' }).click()
+      const drawer = page.locator('.archive-drawer')
+      for (const item of archivedItems) {
+        await page.locator('.record-card.type-mistake').filter({ hasText: item.questionText || item.description }).getByRole('button', { name: '查看错题' }).click()
+        await drawer.locator('.archive-photos img').evaluate(img => img.decode())
+        assert.equal(await drawer.getByText('解题过程', { exact: true }).count(), item === archived ? 1 : 0)
+        if (item === archived) {
+          for (const field of ['studentAnswer', 'referenceAnswer', 'explanation', 'evidence']) assert(await drawer.getByText(item[field], { exact: true }).isVisible())
+        } else assert(await drawer.getByText(legacy.description, { exact: true }).isVisible())
+        assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth))
+        await capture(width + (item === archived ? '-archive' : '-legacy'))
+        const enlarge = drawer.getByRole('button', { name: '放大第 1 张题图' })
+        assert.equal((await enlarge.innerText()).trim(), '')
+        await enlarge.click()
+        await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+        if (width === 390) await page.getByRole('button', { name: '关闭大图' }).click()
+        else await page.keyboard.press('Escape')
+        await page.locator('.image-preview-overlay:visible').waitFor({ state: 'hidden' })
+        assert(await drawer.isVisible())
+        await drawer.getByRole('button', { name: '关闭错题详情' }).click()
+        await drawer.waitFor({ state: 'hidden' })
+      }
+      if (width === 390) {
+        await page.setViewportSize({ width: 320, height: 720 })
+        const card = page.locator('.record-card.type-mistake').first()
+        const detailUrl = '**/api/mistake/worksheet-12?*'
+        await page.route(detailUrl, route => route.fulfill({ status: 503 }))
+        await card.getByRole('button', { name: '查看错题' }).click()
+        await drawer.getByRole('alert').waitFor()
+        await page.route(detailUrl, route => route.fulfill({ json: { success: true, data: {
+          ...archived, questionText: 'x'.repeat(220), explanation: null, studentAnswer: 'a'.repeat(512),
+          imageUrls: ['/sample-worksheet-12.png', '/sample-legacy-13.png']
+        } } }))
+        await drawer.getByRole('button', { name: '重新读取' }).click()
+        await drawer.getByText('a'.repeat(512), { exact: true }).waitFor()
+        assert.deepEqual(await drawer.locator('figcaption').allTextContents(), ['1 / 2', '2 / 2'])
+        await drawer.getByRole('button', { name: '放大第 2 张题图' }).press('Enter')
+        await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+        assert.match(await page.locator('.preview-image-highres.highres-loaded:visible').getAttribute('src'), /sample-legacy-13/)
+        await page.getByRole('button', { name: '关闭大图' }).click()
+        assert.equal(await drawer.getByText('解题过程', { exact: true }).count(), 0)
+        assert(await drawer.locator('.drawer-body').evaluate(el => el.scrollWidth <= el.clientWidth))
+        await drawer.getByRole('button', { name: '关闭错题详情' }).click()
+        await page.setViewportSize({ width, height: 844 })
+      }
+      await page.locator('.upload-card.status-returned').getByRole('button', { name: '处理', exact: true }).click()
+      const old = page.locator('.legacy-upload')
+      await old.getByText(oldUpload.returnReason).waitFor()
+      await old.locator('.detail-image-wrapper img').evaluate(img => img.decode())
+      await capture(width + '-old-upload')
+      await old.getByRole('button', { name: '放大第 1 张图片' }).press('Enter')
+      await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+      await page.getByRole('button', { name: '关闭大图' }).click()
+      await old.getByRole('button', { name: '关闭上传详情' }).click()
       assert.deepEqual(errors, [])
       await page.close()
     }

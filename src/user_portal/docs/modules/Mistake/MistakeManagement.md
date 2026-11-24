@@ -26,6 +26,12 @@
 - 学生开通两个及以上学科时，错题本显示学科筛选条并默认选中第一个学科；只开通一个学科时不显示筛选条，查询时自动带上该学科；未开通学科时不带 `subject`。
 - 列表与详情展示 `description`（错题根因），为空时不显示占位文字。
 
+### Archived worksheet detail
+
+The archive opens the authorized single-item detail. The adapter supports the proposed optional upstream `analysisSnapshot` from [Emenda #36](https://github.com/philfanzhou/Emenda/issues/36). It maps the statement to `questionText` and exposes `studentAnswer`, `referenceAnswer`, `explanation`, and `evidence`. The existing `description` carries the reviewer cause independently. Availability of worksheet text depends on the upstream contract and stored item. No extraction lookup or model call is needed to display it.
+
+On phones the archive presents the question, zoomable images, the original answer beside the reference, evidence, worked solution and any saved cause. A magnifier marks each tappable image. Multi-image records show the position below each image. Missing sections collapse. Older records can consist of an image, notes or archive metadata alone. A failed detail read offers a retry.
+
 ## 实现与依赖
 
 - 控制器：`src/user_portal/backend/WebApi/Controllers/MistakeController.cs`；响应模型在 `src/user_portal/backend/WebApi/Models/AuthModels.cs`。

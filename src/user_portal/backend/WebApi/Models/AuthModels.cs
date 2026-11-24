@@ -79,6 +79,7 @@ public class MistakeDetailResponse
 
 public class MistakeDetailItem
 {
+    public string? Explanation { get; set; }
     public string? QuestionText { get; set; }
     public string? StudentAnswer { get; set; }
     public string? Evidence { get; set; }

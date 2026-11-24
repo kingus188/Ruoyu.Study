@@ -52,6 +52,7 @@ export interface RecordItem {
   questionText?: string
   studentAnswer?: string
   evidence?: string
+  explanation?: string
   referenceAnswer?: string
   automaticCollection?: boolean
   failReason?: string

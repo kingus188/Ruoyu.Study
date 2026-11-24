@@ -4,9 +4,7 @@
       <figure v-for="(part, index) in parts" :key="index">
         <button v-if="part?.url" type="button" class="crop-frame" :aria-label="`查看第 ${index + 1} 张裁图大图`" @click="previewPart(index)">
           <img :src="part.url" :alt="partLabel(index)" />
-          <span class="magnifier" aria-hidden="true">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="m12 12 5 5M5.5 8h5M8 5.5v5"/></svg>
-          </span>
+          <PhotoZoomIcon badge />
         </button>
         <div v-else class="crop-frame placeholder" :aria-busy="part?.loading">
           <span v-if="part?.loading" role="status">正在加载…</span>
@@ -31,6 +29,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import EmendaCropEditor from './EmendaCropEditor.vue'
 import ImagePreview from './ImagePreview.vue'
@@ -100,8 +99,6 @@ figure { margin: 0; min-width: 0; }
 figcaption { display: flex; align-items: center; justify-content: space-between; min-height: 32px; color: var(--ink-muted); font-size: 12px; }
 .crop-frame { position: relative; display: grid; place-items: center; width: 100%; height: 104px; overflow: hidden; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: zoom-in; }
 .crop-frame img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.magnifier { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; background: var(--ink-soft); }
-.magnifier svg { width: 14px; }
 .placeholder { align-content: center; gap: 4px; cursor: default; color: var(--ink-muted); font-size: 12px; }
 .placeholder button { min-height: 30px; }
 button { min-height: 44px; padding: 8px 12px; background: var(--paper-high); font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }

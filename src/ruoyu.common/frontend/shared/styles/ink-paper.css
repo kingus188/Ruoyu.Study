@@ -117,6 +117,30 @@ h2 {
   letter-spacing: 0.03em;
 }
 
+.record-photo-zoom {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.record-photo-zoom:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
+.record-photo-zoom .photo-zoom-icon.badge { inset: 5px 5px auto auto; }
+
+.record-dialog-title {
+  font: 400 .875rem/1.5 var(--font-sans);
+  letter-spacing: normal;
+  color: var(--ink-soft);
+}
+@media (min-width: 960px) {
+  .record-dialog-title { font-size: .9375rem; }
+}
+
 button,
 input,
 textarea,

@@ -15,8 +15,8 @@
         @change="regions = $event" @load="emit('load', $event)" @back="leaveCanvas" @save="submit" />
       <template v-else-if="expanded">
         <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }} · 版本 {{ version }}</span>
-          <h2>{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
-          <button class="close" type="button" aria-label="关闭调整" @click="dialog?.close()">×</button>
+          <h2 class="record-dialog-title">{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
+          <CloseButton variant="quiet" aria-label="关闭调整" @click="dialog?.close()" />
         </header>
         <div class="workbench">
           <nav v-if="view" class="tabs" aria-label="调整类型">
@@ -99,6 +99,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '../../composables/useMediaQuery'
 import EmendaRegionReview from './EmendaRegionReview.vue'
+import CloseButton from '../common/CloseButton.vue'
 import EmendaCropEditor from './EmendaCropEditor.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
 import type { AnalyzeRegion, EmendaOptions, EmendaSource, EmendaQuestionView, EmendaSuggestion, EmendaImageState, EmendaRegion, EmendaItem } from '../../types/emenda'
@@ -220,9 +221,9 @@ function chooseFiles(event: Event) {
   color: var(--color-brand); background: white; font: 600 14px/1.45 var(--font-sans); text-align: start; cursor: pointer;
 }
 .launch:hover { background: var(--tint); border-color: var(--color-brand-lighter); }
-.mark { flex: none; width: 16px; text-align: center; font-size: 20px; }
+.mark { flex: none; width: 16px; text-align: center; font-size: 16px; }
 .mark.crop, .tool-icon.image { height: 13px; border: 2px dashed currentColor; border-radius: 2px; }
-.arrow { margin-left: auto; font-size: 20px; }
+.arrow { margin-left: auto; font-size: 16px; }
 .editor {
   --accent: var(--color-brand);
   position: fixed; inset: 0; margin: auto; padding: 0;
@@ -235,16 +236,15 @@ function chooseFiles(event: Event) {
 .editor::backdrop { background: rgb(24 34 28 / 54%); }
 .head, footer, footer > div, .section-head, .heading h2, .switcher { display: flex; align-items: center; }
 .head, footer { flex: none; justify-content: space-between; gap: 14px; }
-.head { padding: 18px 26px; border-bottom: 1px solid var(--line); }
+.head { padding: 8px 20px; border-bottom: 1px solid var(--line); }
 .eyebrow, .overline { color: var(--ink-muted); font-size: 12px; font-weight: 600; }
 .heading { min-width: 0; }
-.heading h2 { max-height: 3em; overflow-y: auto; gap: 10px; flex-wrap: wrap; font: 600 26px/1.35 var(--font-display); }
+.heading h2 { max-height: 3em; overflow-y: auto; gap: 10px; flex-wrap: wrap;  }
 .heading small { color: var(--accent); padding: 3px 8px; background: var(--tint); border-radius: 5px; font: 600 12px/1.5 var(--font-sans); }
 .editor button, .editor textarea, .editor select { color: inherit; font: inherit; }
 .editor button { cursor: pointer; }
 .editor button:disabled { opacity: .5; cursor: not-allowed; }
 .editor button:focus-visible, .editor summary:focus-visible, .launch:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.close { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: transparent; font-size: 24px !important; }
 .workbench { display: flex; min-height: 0; }
 .tabs { flex: 0 0 144px; display: flex; flex-direction: column; gap: 6px; padding: 18px 10px; border-right: 1px solid var(--line); background: var(--paper); }
 .tabs button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink-soft); font-size: 14px; }
@@ -258,7 +258,7 @@ function chooseFiles(event: Event) {
 .content { display: grid; gap: 18px; min-width: 0; padding: clamp(16px, 2.5vw, 28px); border: 0; margin: 0; }
 .gesture-help { display: none; }
 .section-head { justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.section-head h3 { font: 600 21px/1.4 var(--font-display); }
+.section-head h3 { font: 600 .9375rem/1.5 var(--font-sans); }
 .section-head p, .hint, footer p, .picker > span, .reference p, .source-lookup p { color: var(--ink-muted); font-size: 13px; }
 .switcher { gap: 2px; padding: 3px; border-radius: 8px; background: var(--paper); }
 .switcher button { min-height: 38px; border: 0; border-radius: 6px; background: transparent; padding: 6px 12px; font-size: 14px; }
@@ -299,7 +299,6 @@ footer > div { gap: 8px; flex: none; }
 @media (max-width: 780px) {
   .editor { width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .head { padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
-  .heading h2 { font-size: 22px; }
   .workbench { flex: 1; flex-direction: column; }
   .tabs { flex: none; flex-direction: row; padding: 4px 8px; gap: 0; border: 0; border-bottom: 1px solid var(--line); }
   .tabs button { flex: 1; justify-content: center; gap: 7px; padding: 6px 2px; }
@@ -310,7 +309,6 @@ footer > div { gap: 8px; flex: none; }
   .gesture-help { display: block; font-size: 13px; color: var(--ink-soft); }
   .gesture-help summary { padding: 12px 0; cursor: pointer; }
   .gesture-help[open] { flex-basis: 100%; }
-  .section-head h3 { font-size: 19px; }
   .switcher button { min-height: 44px; }
   .evidence-layout { grid-template: "form" auto "evidence" auto / minmax(0, 1fr); gap: 14px; }
   .reference img { max-height: 150px; }
