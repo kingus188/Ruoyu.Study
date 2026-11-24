@@ -29,7 +29,7 @@ internal static class EmendaWireValidation
         {
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
-                || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
+                || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive" or "AnalysisSnapshot")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {

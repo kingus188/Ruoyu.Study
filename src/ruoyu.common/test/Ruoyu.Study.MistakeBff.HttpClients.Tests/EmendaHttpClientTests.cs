@@ -78,11 +78,17 @@ public sealed class EmendaHttpClientTests
         Assert.Equal(questions.Select(v => v.ItemId), result.Questions.Select(v => v.ItemId));
     }
 
-    [Fact]
-    public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire(bool hasAnalysisSnapshot)
     {
+        var snapshot = hasAnalysisSnapshot
+            ? new WorksheetAnalysisSnapshot("Solve x + 1 = 4.", "2", "3", "Subtract 1 from both sides.", "x = 2", 1)
+            : null;
         var item = new MistakeItemDto
         {
+            AnalysisSnapshot = snapshot,
             Id = ItemId.ToString(), StudentId = Student, Subject = 1, Grade = 7,
             QuestionId = QuestionId.ToString(), SourceUploadId = $"extract:{JobId:N}",
             ReviewStatus = MistakeReviewStatus.PendingReview,
@@ -99,7 +105,9 @@ public sealed class EmendaHttpClientTests
         });
         using var http = new HttpClient(handler);
         var client = new EmendaHttpClient(http, Options());
-        (await client.GetMistakeAsync(ItemId))!.QuestionId.Should().Be(QuestionId.ToString());
+        var result = await client.GetMistakeAsync(ItemId);
+        result!.QuestionId.Should().Be(QuestionId.ToString());
+        result.AnalysisSnapshot.Should().Be(snapshot);
         (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null, null)).Success.Should().BeTrue();
         using var payload = JsonDocument.Parse(await reviewPayload!);
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);
