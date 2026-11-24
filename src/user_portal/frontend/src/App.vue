@@ -107,11 +107,10 @@
         <section v-else class="vocabulary-area" aria-label="背单词">
           <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
-            <button type="button" role="tab" class="practice-entry" :aria-selected="vocabularySection === 'practice'" :class="{ active: vocabularySection === 'practice' }" @click="setVocabularySection('practice')">单元突击</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
-          <VocabularyLearning :key="`${userInfo?.userId}:${vocabularySection}`" v-if="vocabularySection === 'learning' || vocabularySection === 'practice'" :unit-practice="vocabularySection === 'practice'" @close-practice="setVocabularySection('learning')" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
+          <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
           <template v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`">
             <VocabularyPlans :initial-edit="openScopeEditor" />
             <VocabularyNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" />
@@ -205,7 +204,7 @@ import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
-type VocabularySection = 'learning' | 'practice' | 'plans' | 'statistics'
+type VocabularySection = 'learning' | 'plans' | 'statistics'
 type DailyModule = 'vocabulary' | 'listening'
 
 // The sign-in line comes from the rotation pool (ADR-0030); the default stays when the pool is empty or unreachable.
@@ -443,6 +442,11 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+@media (min-width: 1024px) {
+  .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
+  :global(.portal-view:has(.vocabulary-area)) { padding-block: clamp(14px, 2.5vh, 28px); }
 }
 
 /* Desktop study session: the card fills the content area; the heading and section tabs step aside. */

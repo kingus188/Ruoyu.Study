@@ -1,8 +1,10 @@
 # Unit practice
 
-Students open 单元突击 from the 单元突击 tab under 日常 → 背单词, including when no daily plan exists. They choose one book, one unit and a question mode. Selecting a different unit replaces the selection. One session covers that unit and has one first-pass summary. The student can resume the current session, retry its remaining misses and explicitly add a missed textbook meaning to their notebook. Starting another session requires confirmation to replace the previous one. Daily tasks, check-ins, memory cards and review scheduling are independent.
+Students open 单元突击 from its card under 日常 → 背单词 → 今日, including when no daily plan exists. They choose one book, one unit and a question mode. Selecting a different unit replaces the selection. One session covers that unit and has one first-pass summary. The student can resume the current session, retry its remaining misses and explicitly add a missed textbook meaning to their notebook. Starting another session requires confirmation to replace the previous one. Daily tasks, check-ins, memory cards and review scheduling are independent.
 
 ## Question modes
+
+At desktop widths of 1024 px and above, the book and unit grid sit beside the mode selector and start action. The summary pairs the score with the list of missed meanings. On smaller screens the picker keeps its single-column list and bottom action area.
 
 The unit picker offers three modes, ordered from easiest to hardest. 选择 is selected each time the picker opens.
 
@@ -37,4 +39,4 @@ Lexarbor resolves the chosen unit against its catalog at start time and generate
 
 ## Mobile walkthrough
 
-The [mobile screenshots](screenshots/unit-practice/README.md) follow a two-question unit through its first pass and correction, then show the choice and mixed modes. Run `node tests/frontend/unit-practice.browser.cjs` after the User Portal production build with Playwright on the Node module path. Set `UNIT_PRACTICE_SCREENSHOTS` to an output directory to capture the mobile walkthrough using fixture data.
+The [mobile screenshots](screenshots/unit-practice/README.md) follow a two-question unit through its first pass and correction, then show the choice and mixed modes. Run `node tests/frontend/unit-practice.browser.cjs` after the User Portal production build with Playwright on the Node module path. Set `UNIT_PRACTICE_SCREENSHOTS` to an output directory to capture the walkthrough at 390 × 844 and 1280 × 720 with fixture data. Desktop filenames start with `desktop-`.

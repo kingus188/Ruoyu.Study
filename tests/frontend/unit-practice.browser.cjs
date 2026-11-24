@@ -16,18 +16,29 @@ const greetings = [
 ]
 let browser, fixture
 
+async function capture(page, width, name) {
+  if (!captures || (width !== 390 && width !== 1280)) return
+  const filename = (width >= 1024 ? 'desktop-' : '') + name + '.png'
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(resolve))))
+  await page.screenshot({path:path.join(captures, filename), animations:'disabled'})
+}
+
+async function assertDesktopFit(page, selectors) {
+  for (const selector of selectors) {
+    const overflow = await page.locator(selector).evaluate(el => ({
+      x: el.scrollWidth - el.clientWidth, y: el.scrollHeight - el.clientHeight,
+    }))
+    assert(overflow.x <= 1 && overflow.y <= 1, selector + ' overflow ' + JSON.stringify(overflow))
+  }
+}
+
 async function exercise(base, width) {
   const mobile = width < 600
   const page = await browser.newPage({
-    viewport:{width,height:width === 390 ? 844 : mobile ? 667 : 840},
+    viewport:{width,height:width === 390 ? 844 : mobile || width === 1024 ? 667 : 720},
     deviceScaleFactor:width === 390 ? 2 : 1, isMobile:mobile, hasTouch:mobile,
     locale:'zh-CN', reducedMotion:'reduce'
   })
-  async function capture(name) {
-    if (!captures || width !== 390) return
-    await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(resolve))))
-    await page.screenshot({path:path.join(captures, name + '.png'), animations:'disabled'})
-  }
   const errors = [], submissions = [], grades = new Map()
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(id => {
@@ -103,14 +114,16 @@ async function exercise(base, width) {
   const start = page.getByRole('button',{name:/开始练习/})
   await page.goto(base)
   await button('日常').click()
-  const entry = page.locator('.practice-entry')
+  assert.deepEqual(await page.getByRole('tablist',{name:'词汇功能'}).getByRole('tab').allTextContents(), ['今日','学习计划','统计'])
+  const entry = page.locator('.today').getByRole('button',{name:/单元突击/})
   await page.getByText('暂无到期复习',{exact:true}).waitFor()
+  if (!mobile) await assertDesktopFit(page, ['.portal-view'])
   await entry.scrollIntoViewIfNeeded()
-  await capture('01-entry')
+  await capture(page, width, '01-entry')
   await entry.click()
   await radios.first().waitFor()
   assert(await start.isDisabled())
-  await capture('02-choose-unit')
+  await capture(page, width, '02-choose-unit')
   await radios.first().check()
   await page.getByLabel('练习教材').selectOption('book-b')
   await page.waitForFunction(() => document.querySelectorAll('input[name=practice-unit]').length > 0)
@@ -122,12 +135,13 @@ async function exercise(base, width) {
   assert.equal(await page.locator('input[name=practice-unit]:checked').count(),1)
   assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
   await spelling.check()
-  await capture('03-selected-unit')
+  if (!mobile) await assertDesktopFit(page, ['.portal-view', '.practice-panel .scroll', '.practice-panel footer'])
+  await capture(page, width, '03-selected-unit')
   await start.click()
   await input.waitFor()
   assert.equal(await page.locator('.study.is-inline').count(),mobile ? 0 : 1)
   assert.match(await page.locator('.study-progress-text').innerText(),/Unit 2/)
-  await capture('04-first-question')
+  await capture(page, width, '04-first-question')
   if (mobile) { await input.fill('libary'); await button('提交').click() }
   else await button('不认识').click()
   if (width !== 390) {
@@ -135,14 +149,14 @@ async function exercise(base, width) {
     assert.deepEqual(submissions[0],submissions[1])
   }
   await button('下一题').waitFor()
-  await capture('05-incorrect-feedback')
+  await capture(page, width, '05-incorrect-feedback')
   await button('下一题').click()
   await page.getByRole('heading',{name:'教室'}).waitFor()
   if (!mobile) await page.getByText('c________',{exact:true}).waitFor()
   await button('退出单元突击').click()
   const resume = page.getByRole('button',{name:/继续上次练习/})
   await resume.waitFor()
-  await capture('branch-resume')
+  await capture(page, width, 'branch-resume')
   await resume.click()
   if (mobile) {
     assert.equal(await page.locator('.portal-shell').evaluate(e => e.inert),true)
@@ -158,34 +172,34 @@ async function exercise(base, width) {
     await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')) })
   }
   await input.fill('classroom')
-  await capture('06-enter-spelling')
+  await capture(page, width, '06-enter-spelling')
   await input.press('Enter')
   await button('查看小结').waitFor()
-  await capture('07-correct-feedback')
+  await capture(page, width, '07-correct-feedback')
   await button('查看小结').click()
   await page.getByRole('heading',{name:'本次复习小结'}).waitFor()
   assert.equal(await page.locator('.cover strong').innerText(),'1')
-  await capture('08-first-summary')
+  await capture(page, width, '08-first-summary')
   await button('+ 生词本').click()
   await button('已加入').waitFor()
   assert.deepEqual(added,{word:'library',meaningId:'meaning-1'})
-  await capture('09-notebook')
+  await capture(page, width, '09-notebook')
   await button('重练 1 道错题').click()
   await input.fill('library')
-  await capture('10-retry-question')
+  await capture(page, width, '10-retry-question')
   await button('提交').click()
   await button('查看小结').waitFor()
-  await capture('11-retry-feedback')
+  await capture(page, width, '11-retry-feedback')
   await button('查看小结').click()
   await page.getByRole('heading',{name:'订正小结'}).waitFor()
   assert.equal(await page.locator('.cover strong').innerText(),'1')
   assert.equal(await page.getByRole('button',{name:/重练.*错题/}).count(),0)
-  await capture('12-final-summary')
+  await capture(page, width, '12-final-summary')
   await button('返回选单元').click()
   await radios.first().check()
   await spelling.check()
   await start.click()
-  await capture('branch-replace')
+  await capture(page, width, 'branch-replace')
   await button('取消').click()
   assert.equal(replacements,0)
   await start.click()
@@ -198,7 +212,7 @@ async function exercise(base, width) {
   await button('查看小结').click()
   await page.getByText('本次复习首轮全部答对。').waitFor()
   assert.equal(await page.getByRole('button',{name:/重练.*错题/}).count(),0)
-  await capture('branch-perfect')
+  await capture(page, width, 'branch-perfect')
   await button('返回选单元').click()
   await radios.first().check()
   await spelling.check()
@@ -207,9 +221,11 @@ async function exercise(base, width) {
   await button('不认识').click()
   await button('查看小结').waitFor()
   assert.deepEqual(submissions.at(-1),{questionId:question(0,1).questionId,unknown:true})
-  await capture('branch-unknown')
+  await capture(page, width, 'branch-unknown')
   await page.keyboard.press('Escape')
   await button('← 背单词').click()
+  assert.equal(await page.getByRole('tab',{name:'今日'}).getAttribute('aria-selected'),'true')
+  assert(await entry.evaluate(el => el === document.activeElement))
   assert.equal(await page.locator('.portal-shell').evaluate(e => e.inert),false)
   assert.deepEqual(errors,[])
   await page.close()
@@ -218,13 +234,8 @@ async function exercise(base, width) {
 // Choice and mixed sessions render generated questions through the daily question layout.
 async function exerciseModes(base, width) {
   const mobile = width < 600
-  const page = await browser.newPage({viewport:{width,height:mobile ? 844 : 840}, deviceScaleFactor:mobile ? 2 : 1,
+  const page = await browser.newPage({viewport:{width,height:mobile ? 844 : 720}, deviceScaleFactor:mobile ? 2 : 1,
     isMobile:mobile, hasTouch:mobile, locale:'zh-CN', reducedMotion:'reduce'})
-  async function capture(name) {
-    if (!captures || width !== 390) return
-    await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(resolve))))
-    await page.screenshot({path:path.join(captures, name + '.png'), animations:'disabled'})
-  }
   const errors = [], submissions = [], starts = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(id => {
@@ -299,17 +310,18 @@ async function exerciseModes(base, width) {
   await page.locator('.practice-entry').click()
   await page.locator('input[name=practice-unit]').nth(1).check()
   assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
-  await capture('mode-pick')
+  await capture(page, width, 'mode-pick')
   await start.click()
   await page.getByRole('heading',{name:'图书馆'}).waitFor()
   assert.equal(starts.at(-1).mode,'choice')
   assert.equal(await options.count(),4)
   assert.equal(await page.locator('.practice-input').count(),0)
-  await capture('mode-choice')
+  if (!mobile) await assertDesktopFit(page, ['.portal-view', '.study-main'])
+  await capture(page, width, 'mode-choice')
   await options.filter({hasText:'classroom'}).click()
   await page.locator('.options button.correct').filter({hasText:'library'}).waitFor()
   assert.equal(await page.locator('.options button.wrong').count(),1)
-  await capture('mode-choice-feedback')
+  await capture(page, width, 'mode-choice-feedback')
   await page.keyboard.press('Enter')
   await page.getByRole('heading',{name:'教室'}).waitFor()
   await page.keyboard.press('2')
@@ -337,11 +349,11 @@ async function exerciseModes(base, width) {
   await page.waitForFunction(() => document.activeElement?.classList.contains('letter-input'))
   await page.keyboard.type('i')
   await page.keyboard.type('a')
-  await capture('mode-fill')
+  await capture(page, width, 'mode-fill')
   await page.keyboard.press('Enter')
   await page.locator('.letter-input.correct').first().waitFor()
   assert.deepEqual(submissions.at(-1).letters,['i','a'])
-  await capture('mode-fill-feedback')
+  await capture(page, width, 'mode-fill-feedback')
   await button('下一题').click()
   await page.getByRole('heading',{name:'classroom'}).waitFor()
   assert.equal(await page.locator('.study .audio-row:not(.reserved)').count(),0)
@@ -365,8 +377,8 @@ async function main() {
   })
   if (captures) await fs.mkdir(captures,{recursive:true})
   browser = await chromium.launch()
-  for (const width of [375,390,1280]) await exercise(base,width)
+  for (const width of [375,390,1024,1280]) await exercise(base,width)
   for (const width of [390,1280]) await exerciseModes(base,width)
-  console.log('Unit practice passed at 375px, 390px and 1280px, with choice and mixed modes at 390px and 1280px.')
+  console.log('Unit practice passed at 375px, 390px, 1024px and 1280px, with choice and mixed modes at 390px and 1280px.')
 }
 main().catch(e => { console.error(e); process.exitCode = 1 }).finally(async () => { await browser?.close(); fixture?.kill() })
