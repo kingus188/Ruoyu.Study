@@ -15,18 +15,10 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 24px 28px 20px;
+  padding: 8px 24px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .homework-form-drawer .hw-form-header { flex: 1; min-width: 0; }
-.homework-form-drawer .hw-form-header h2 {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: .02em;
-}
 .homework-form-drawer .hw-form-header p {
   margin: 6px 0 0;
   color: var(--color-text-secondary);
@@ -34,14 +26,6 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.homework-form-drawer > .drawer-header .close-btn {
-  position: static;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  transition: background .15s, color .15s;
-}
-.homework-form-drawer > .drawer-header .close-btn:hover { transform: none; }
 .homework-form-drawer > .drawer-body { padding: 22px 28px 28px; }
 .homework-form-drawer > .drawer-footer {
   gap: 12px;
@@ -147,10 +131,9 @@
 }
 @media (max-width: 767px) {
   .homework-form-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
-  .homework-form-drawer > .drawer-header { padding: 16px 20px; }
+  .homework-form-drawer > .drawer-header { padding: 6px 16px; }
   .homework-form-drawer > .drawer-body { padding: 18px 20px 24px; }
   .homework-form-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
-  .homework-form-drawer .hw-form-header h2 { font-size: 21px; }
   .homework-form-drawer .hw-field .hw-input { font-size: 16px; }
 }
 @media (max-width: 359px) {

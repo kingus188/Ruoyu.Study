@@ -3,7 +3,7 @@
     :regions="[region]" :originals="original ? [original] : []" :sources="sources" :images="images" :busy="busy"
     :can-save="hasArea" @back="backFromCanvas" @load="emit('load', $event)" @change="changeRegion" @save="drawing = false" />
   <section v-else class="region-review" :aria-label="heading">
-    <header><div><small>本次上传</small><h2>{{ heading }}</h2></div><button type="button" :disabled="busy" @click="emit('back')">返回</button></header>
+    <header><div><small>本次上传</small><h2 class="dialog-title">{{ heading }}</h2></div><button type="button" :disabled="busy" @click="emit('back')">返回</button></header>
     <div class="body">
       <label v-if="view && regions.length > 1">选择裁图
         <select v-model.number="part" :disabled="busy" @change="changePart"><option v-for="(_, i) in regions" :key="i" :value="i">裁图 {{ i + 1 }}</option></select>

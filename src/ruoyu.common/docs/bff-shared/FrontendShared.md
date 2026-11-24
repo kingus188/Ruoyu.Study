@@ -14,6 +14,12 @@
 | 学生 | 松烟绿 `#2f6350` | `--color-brand` 等 |
 | 教师 | 靛青 `#3f5b79` | `--color-brand` 等 |
 
+### Dialog headers
+
+Student, teacher and administration dialogs use the shared `.dialog-title` style for window headings. It uses the portal sans-serif family at regular weight, 14 px at the default root font size and 15 px from 960 px wide. Use the heading element appropriate to the dialog. A long title can wrap beside the close control.
+
+Use `CloseButton` for a dismiss icon. Its 16 px glyph sits inside a 44 × 44 px button. Use `variant="quiet"` in a header row, give the button a contextual accessible name and bind the dialog's saving lock where applicable. The shared style supplies hover, keyboard focus and disabled states. Dark image tools set `--dialog-close-color` for contrast. The photo viewer also sets `--dialog-close-backdrop` so the white glyph stays visible over light images. Confirmation dialogs keep their existing Cancel action.
+
 ### 布局组件（`components/layout/`）
 
 | 组件 | props / emits | 用途 |

@@ -7,10 +7,10 @@
     @close="emit('close')"
   >
     <template #header>
-      <h2 class="task-dialog-title">作业详情</h2>
+      <h2 class="dialog-title">作业详情</h2>
       <div class="task-dialog-tools">
         <HomeworkAssignmentActions v-if="homework && !loading" :homework="homework" :student-name="studentName" :subject-name="subjectName" :disabled="submitting" @active-change="assignmentActive = $event" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
-        <CloseButton variant="default" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
+        <CloseButton variant="quiet" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
       </div>
     </template>
     <div v-if="loading" class="state">加载中...</div>

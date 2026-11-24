@@ -13,12 +13,10 @@
         <div class="menu-handle" aria-hidden="true"></div>
         <header class="menu-header">
           <div class="menu-identity">
-            <h2 id="student-menu-title" class="selector-title">切换学生</h2>
+            <h2 class="dialog-title" id="student-menu-title">切换学生</h2>
             <p>切换后，学习数据将跟随所选学生。</p>
           </div>
-          <button type="button" class="menu-close" aria-label="关闭学生选择" @click="handleCancel">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
+          <CloseButton variant="quiet" aria-label="关闭学生选择" @click="handleCancel" />
         </header>
 
         <div class="menu-students">
@@ -68,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '../common/CloseButton.vue'
 import { ref, watch, computed, nextTick, onUnmounted } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useStudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -221,11 +220,9 @@ const formatMeta = (student: SharedStudent): string => {
 .student-menu-overlay { position: fixed; inset: 0; z-index: 70; background: var(--color-overlay); }
 .student-menu { position: absolute; bottom: 0; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 16px); display: flex; flex-direction: column; overscroll-behavior: contain; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
 .menu-handle { flex: none; width: 32px; height: 4px; margin: 10px auto 0; border-radius: var(--radius-full); background: var(--color-border-hover); }
-.menu-header { display: flex; align-items: center; gap: 12px; padding: 20px 8px; }
+.menu-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
 .menu-identity { min-width: 0; flex: 1; }
-.menu-identity h2 { font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: normal; }
 .menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; }
-.menu-close { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .menu-students { display: flex; flex-direction: column; min-height: 0; padding: 16px 0; border-block: 1px solid var(--color-border); }
 .menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }
 .menu-label span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; }
@@ -249,7 +246,7 @@ const formatMeta = (student: SharedStudent): string => {
 .confirm-btn:hover:not(:disabled) { background: var(--color-brand-light); }
 .confirm-btn:disabled { opacity: .4; cursor: not-allowed; }
 .secondary-btn { border: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); white-space: nowrap; }
-.secondary-btn:hover, .menu-close:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.secondary-btn:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
 .student-menu:focus { outline: none; }
 .student-menu :focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 @media (min-width: 1024px) {
@@ -257,7 +254,7 @@ const formatMeta = (student: SharedStudent): string => {
   .student-menu { right: auto; bottom: auto; width: 360px; max-height: calc(100dvh - 32px); padding: 0 12px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .is-centered .student-menu { top: 50%; left: 50%; transform: translate(-50%, -50%); }
   .menu-handle { display: none; }
-  .menu-header { padding: 20px 10px; }
+  .menu-header { padding: 8px 10px; }
   .student-card { min-height: 66px; padding: 10px; }
 }
 @media (max-width: 359px) { .student-card { gap: 9px; padding-inline: 9px; } }

@@ -15,7 +15,7 @@
         @change="regions = $event" @load="emit('load', $event)" @back="leaveCanvas" @save="submit" />
       <template v-else-if="expanded">
         <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }} · 版本 {{ version }}</span>
-          <h2 class="record-dialog-title">{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
+          <h2 class="dialog-title">{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
           <CloseButton variant="quiet" aria-label="关闭调整" @click="dialog?.close()" />
         </header>
         <div class="workbench">

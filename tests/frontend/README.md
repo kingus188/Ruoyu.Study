@@ -350,11 +350,15 @@ From the repository root run `node --test tests/frontend/admin-console-session.t
 
 Homework assignment attachment/edit/delete checks: `node --test tests/frontend/homework-assignment-attachments.test.cjs`. Covers draft retention, multiple uploads, permissions, submission/delete conflicts and stale responses.
 
+## Dialog headers
+
+After building both portals, run `node tests/frontend/dialog-headers.browser.cjs` with Playwright on `NODE_PATH`. The student login, teacher assignment and student administration fixtures check heading typography, close icon and hit-area dimensions, room for the title and dismissal at 390 px and 1440 px. Set `DIALOG_HEADER_SCREENSHOT_DIR` to capture each rendered header.
+
 ## Word-family notebook
 
 After building both portals, run `node tests/frontend/vocabulary-word-family.browser.cjs`
 with the existing Playwright runtime on `NODE_PATH`. The student page and teacher
-drawer use synthetic notebook and family responses at 375 px to verify explicit
+drawer use synthetic notebook and family responses at 375 px and 1440 px to verify filter and source changes, selection retention, an unobstructed confirmation button, focus restoration and explicit
 confirmation of a selected meaning, the source label on an existing item, and
 adding selected inflections, including simultaneous past-tense and past-participle selections for `eased` and both source labels on one item.
 

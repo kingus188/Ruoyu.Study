@@ -23,13 +23,16 @@ async function main() {
     fixture.once('exit', code => reject(new Error(`Fixture exited ${code}`)))
   })
   browser = await chromium.launch({ headless: true })
-  await exercise(base)
   await new Promise(resolve => teacherFixture.listen(0, '127.0.0.1', resolve))
-  await exercise(`http://127.0.0.1:${teacherFixture.address().port}/teacher/`, true)
+  for (const width of [375, 1440]) {
+    await exercise(base, false, width)
+    await exercise(`http://127.0.0.1:${teacherFixture.address().port}/teacher/`, true, width)
+  }
 }
 
-async function exercise(base, teacher = false) {
-  const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true })
+async function exercise(base, teacher, width) {
+  const mobile = width < 760
+  const page = await browser.newPage({ viewport: { width, height: mobile ? 667 : 900 }, isMobile: mobile, hasTouch: mobile })
   const errors = []
   const requests = []
   let linked = false, added = false
@@ -53,6 +56,8 @@ async function exercise(base, teacher = false) {
       const page = Number(url.searchParams.get('page'))
       const sources = added ? otherSources : [...otherSources, { wordKey: 'happy', word: 'happy', addableCount: linked ? 1 : 2 }]
       data = { page, size: 20, total: sources.length, items: sources.slice((page - 1) * 20, page * 20) }
+    } else if (last === 'candidates' && url.searchParams.get('wordKey') !== 'happy') {
+      data = { derivedWords: [], wordForms: [] }
     } else if (last === 'candidates') {
       assert.equal(url.searchParams.get('wordKey'), 'happy')
       data = {
@@ -108,21 +113,51 @@ async function exercise(base, teacher = false) {
   await area.locator('summary').filter({ hasText: '查看生词本' }).click()
   await wordList.getByText('happiness').waitFor()
   assert.equal(requests.some(request => request.endsWith('/sources')), false)
-  await page.getByRole('button', { name: '词形与派生词' }).click()
+  const trigger = page.getByRole('button', { name: '词形与派生词', exact: true })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: '词形与派生词' })
+  await dialog.waitFor()
   await page.getByRole('button', { name: '下一页', exact: true }).click()
   await page.getByRole('button', { name: /happy.*个可加/ }).click()
   await page.getByText('happier', { exact: true }).waitFor()
   assert.equal(await page.getByRole('checkbox', { name: 'happiness · 名词形式 · 幸福' }).count(), 0)
   await page.getByRole('checkbox', { name: /happier/ }).check()
   assert.equal(await page.getByRole('checkbox', { name: 'happiness · 名词形式 · 快乐' }).isChecked(), false)
+  if (mobile) {
+    await dialog.getByRole('button', { name: '返回已学词' }).click()
+  } else {
+    await dialog.getByRole('button', { name: '上一页' }).click()
+    await dialog.getByRole('heading', { name: 'source-1', exact: true }).waitFor()
+    await dialog.getByRole('button', { name: '下一页' }).click()
+  }
+  await dialog.getByRole('button', { name: /happy.*个可加/ }).click()
+  assert(await dialog.getByRole('checkbox', { name: /happier/ }).isChecked())
+  await dialog.getByRole('button', { name: /^派生词/ }).click()
+  assert.equal(await dialog.getByRole('checkbox', { name: /happier/ }).count(), 0)
+  assert.match(await dialog.locator('.actions').innerText(), /已选\s*1\s*项/)
   await page.getByRole('button', { name: '补充关系' }).click()
   await page.getByText('已补充 1 条词形关系').waitFor()
-  await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
-  assert.equal(await wordList.getByRole('listitem').count(), 1)
+  await dialog.getByRole('button', { name: /^词形变化/ }).click()
   assert(await page.getByRole('checkbox', { name: /happier/ }).isChecked())
   await page.getByRole('checkbox', { name: 'eased · 过去式 · 减轻、缓解', exact: true }).check()
   await page.getByRole('checkbox', { name: 'eased · 过去分词 · 减轻、缓解', exact: true }).check()
-  await page.getByRole('button', { name: '确认 3 项' }).click()
+  assert.match(await dialog.locator('.actions').innerText(), /已选\s*3\s*项/)
+  const add = dialog.getByRole('button', { name: '加入生词本' })
+  const bounds = await add.boundingBox()
+  assert(bounds && bounds.y >= 0 && bounds.y + bounds.height <= page.viewportSize().height)
+  assert(await add.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  }))
+  await add.click()
+  await dialog.getByText('已加入 2 个词义，已补充 1 条词形关系').waitFor()
+  if (mobile) await dialog.getByRole('button', { name: '返回已学词', exact: true }).click()
+  await dialog.getByRole('button', { name: /^source-1\s*1 个可加$/ }).waitFor()
+  assert.equal(await dialog.getByRole('button', { name: /happy.*个可加/ }).count(), 0)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert(await trigger.evaluate(el => el === document.activeElement))
+  await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
   await wordList.getByText('happier', { exact: true }).waitFor()
   assert.equal(await wordList.getByText(/来自.*happy.*比较级/).count(), teacher ? 1 : 0)
   assert.equal(await wordList.getByRole('listitem').count(), 3)
@@ -130,12 +165,9 @@ async function exercise(base, teacher = false) {
   assert.equal(await eased.count(), 1)
   await eased.getByText(/来自.*ease.*过去式/).waitFor()
   await eased.getByText(/来自.*ease.*过去分词/).waitFor()
-  await page.getByRole('button', { name: '返回已学词', exact: true }).click()
-  await page.getByRole('button', { name: /^source-1\s*1 个可加$/ }).waitFor()
-  assert.equal(await page.getByRole('button', { name: /happy.*个可加/ }).count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   assert.deepEqual(errors, [])
-  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook: mobile confirmation, source annotation, inflection addition and page recovery passed.`)
+  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook at ${width}px passed.`)
   await page.close()
 }
 

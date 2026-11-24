@@ -15,12 +15,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
           {{ uploading ? '上传中…' : photoBusy ? '识别中…' : '拍照加词' }}<input type="file" accept="image/jpeg,image/png" :disabled="photoLocked" aria-label="拍照导入单词表" @change="pickPhoto" />
         </label>
-        <button type="button" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">
+        <button type="button" aria-haspopup="dialog" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-3c8 0 12-1 12-6"/></svg>
           词形与派生词
         </button>
       </div>
-      <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @changed="load" />
+      <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
       <div v-if="photoBusy" class="photo-feedback">
         <span class="global-spinner" aria-hidden="true"></span>
         <div class="photo-feedback-text" role="status">

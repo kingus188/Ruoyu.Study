@@ -1,11 +1,13 @@
 <template>
   <BaseDrawer :visible="visible" max-width="560px" drawer-class="submit-modal-drawer" @close="handleClose">
     <template #header>
-      <CloseButton variant="floating" @click="handleClose" />
+      <div class="dialog-heading-row">
+        <h2 class="dialog-title">提交作业</h2>
+        <CloseButton variant="quiet" @click="handleClose" />
+      </div>
     </template>
 
     <div class="modal-title-section">
-      <h2 class="modal-title">提交作业</h2>
       <p class="modal-subtitle">{{ homework?.title || '上传图片和备注' }}</p>
     </div>
 
@@ -284,12 +286,6 @@ const handleSubmit = async () => {
   margin-bottom: 20px;
 }
 
-.modal-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0 0 4px 0;
-}
 
 .modal-subtitle {
   font-size: 13px;

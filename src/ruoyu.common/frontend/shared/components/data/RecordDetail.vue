@@ -79,7 +79,7 @@
           <!-- 重新分析模态框 -->
           <div v-if="showReanalyzeModal" class="modal-overlay" @click.self="closeReanalyzeModal">
             <div class="modal-content">
-              <h3 class="modal-title">AI 重新分析根因</h3>
+              <h3 class="dialog-title modal-title">AI 重新分析根因</h3>
               <p class="modal-desc">
                 AI 将结合图片、当前根因和您补充的描述（可选）重新分析。
               </p>
@@ -717,12 +717,7 @@ const handleReanalyze = async () => {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
-.modal-title {
-  margin: 0 0 8px 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
+.modal-title { margin: 0 0 8px; }
 
 .modal-desc {
   margin: 0 0 12px 0;

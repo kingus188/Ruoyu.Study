@@ -16,10 +16,10 @@
           <header class="nudge-head">
             <span class="nudge-avatar" aria-hidden="true">{{ sheet.request.studentName.slice(0, 1) }}</span>
             <div class="nudge-title">
-              <h2>提醒{{ sheet.request.studentName }}</h2>
+              <h2 class="dialog-title">提醒{{ sheet.request.studentName }}</h2>
               <p v-if="kindLabel">{{ kindLabel }}提醒</p>
             </div>
-            <CloseButton variant="default" aria-label="关闭" @click="closeSheet" />
+            <CloseButton variant="quiet" aria-label="关闭" @click="closeSheet" />
           </header>
 
           <!-- One element holds the whole text, so a long-press selection still copies the full link. -->
@@ -94,9 +94,8 @@ watch(() => !!sheet.value, (open) => {
 .nudge-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .nudge-avatar { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--role-accent-soft, var(--color-surface-subtle)); font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--color-brand); }
 .nudge-title { flex: 1; min-width: 0; }
-.nudge-title h2 { margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--color-text-primary); white-space: nowrap; text-overflow: ellipsis; }
+.nudge-title h2 { margin: 0; }
 .nudge-title p { margin: 2px 0 0; font-size: 12.5px; color: var(--color-text-tertiary); }
-.nudge-head :deep(.close-btn) { position: static; flex: none; width: 40px; height: 40px; }
 
 /* A chat bubble: the sentence reads first, the link sits underneath on one shortened line. */
 .nudge-text { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--color-brand) 14%, transparent); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px; background: var(--role-accent-soft, var(--color-surface-subtle)); color: var(--color-text-primary); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }

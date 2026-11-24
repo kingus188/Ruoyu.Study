@@ -40,6 +40,7 @@ function harness() {
     const resolve = name => {
       if (name === 'vue') return { ...vue, onBeforeUnmount: () => {} }
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
+      if (name === '../common/CloseButton.vue') return { __esModule: true, default: { name: 'CloseButton' } }
       if (name === '@shared/components/common/MistakeImage.vue') return { __esModule: true, default: { name: 'MistakeImage' } }
       if (name.startsWith('@shared/')) return load(module(path.join(shared, name.slice(8))))
       throw new Error(`Unexpected import ${name}`)

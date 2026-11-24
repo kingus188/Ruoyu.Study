@@ -215,10 +215,10 @@
         <div v-if="drawerEntry" class="sd-head">
           <span class="dz-avatar dz-avatar--lg">{{ drawerEntry.name.slice(0, 1) }}</span>
           <div class="sd-title">
-            <b>{{ drawerEntry.name }}</b>
+            <b class="dialog-title">{{ drawerEntry.name }}</b>
             <small>听课文<template v-if="drawerEntry.sub"> · {{ drawerEntry.sub }}</template></small>
           </div>
-          <CloseButton variant="default" aria-label="关闭听课详情" @click="closeDrawer" />
+          <CloseButton variant="quiet" aria-label="关闭听课详情" @click="closeDrawer" />
         </div>
       </template>
       <div v-if="drawerEntry" class="sd-body">
@@ -672,7 +672,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 /* student drawer */
 .sd-head { display: flex; align-items: center; gap: 12px; width: 100%; }
 .sd-title { min-width: 0; flex: 1; }
-.sd-title b { display: block; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
+.sd-title b { display: block; }
 .sd-title small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
 .sd-body { display: flex; flex-direction: column; gap: 16px; }
 /* The per-student overview keeps its own layout but stacks inside the drawer. */

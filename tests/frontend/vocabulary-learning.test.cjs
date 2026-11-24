@@ -134,13 +134,20 @@ test('a wrong review may be issued again by Student and corrected without leakin
 })
 
 // Render the production SFC (script and template) with the real composable state, including refresh races.
+// Render the shared exit control in both the SSR view and the focusable test host.
+const closeFile = path.join(root, 'src/ruoyu.common/frontend/shared/components/common/CloseButton.vue')
+const closeScript = compiler.compileScript(compiler.parse(fs.readFileSync(closeFile, 'utf8')).descriptor, { id: 'learning-close', inlineTemplate: true })
+const closeCode = ts.transpileModule(closeScript.content, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const closeModule = { exports: {} }
+vm.runInNewContext(`(function(require,exports){${closeCode}})`, {})(() => vue, closeModule.exports)
+
 async function rendered(state) {
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
  const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0)
  const script=compiler.compileScript(parsed.descriptor,{id:'learning-ssr',inlineTemplate:true})
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{}})
- const imports=name=>name==='vue'?vue:name.endsWith('/vocabularyFamily')
+ const imports=name=>name==='vue'?vue:name.endsWith('/CloseButton.vue')?closeModule.exports:name.endsWith('/vocabularyFamily')
   ?vocabularyModule('src/ruoyu.common/frontend/shared/components/data/vocabularyFamily.ts')
   :{useVocabularyLearning:()=>state,useUnitPractice:()=>({page:'closed'}),useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''}
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(imports,context.exports)
@@ -458,7 +465,7 @@ function learningUI(h) {
  const parsed=compiler.parse(source),script=compiler.compileScript(parsed.descriptor,{id:'learning-input',inlineTemplate:true})
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{},window:browser,document,console:{warn:(...v)=>h.logs.push(v),error:(...v)=>h.logs.push(v),log:(...v)=>h.logs.push(v)}})
- vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{useVocabularyLearning:()=>h.state,useUnitPractice:()=>({page:'closed'}),useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''},context.exports)
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:name.endsWith('/CloseButton.vue')?closeModule.exports:{useVocabularyLearning:()=>h.state,useUnitPractice:()=>({page:'closed'}),useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''},context.exports)
  const make=(tag,text='')=>vue.markRaw({tag,text,props:{},children:[],parent:null,value:'',selected:0,focus(){if(this.props.disabled)return;document.activeElement=this;this.props.onFocus?.({target:this})},blur(){if(document.activeElement===this)document.activeElement=null},select(){this.selected++},scrollIntoView(options){scrolls.push({tag:this.tag,options})},contains(node){return this===node||this.children.some(child=>child.contains(node))}})
  const body=make('body')
  const renderer=vue.createRenderer({

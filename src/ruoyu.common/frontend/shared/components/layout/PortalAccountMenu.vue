@@ -15,12 +15,10 @@
         <header class="menu-header">
           <span class="menu-avatar" aria-hidden="true">{{ avatarText }}</span>
           <div class="menu-identity">
-            <h2 id="portal-account-title">{{ userName }}</h2>
+            <h2 class="dialog-title" id="portal-account-title">{{ userName }}</h2>
             <p>{{ account || currentSiteLabel }}</p>
           </div>
-          <button type="button" class="menu-close" aria-label="关闭账号菜单" @click="emit('close')">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
+          <CloseButton variant="quiet" aria-label="关闭账号菜单" @click="emit('close')" />
         </header>
 
         <nav class="menu-sites" aria-label="切换站点">
@@ -63,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '../common/CloseButton.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
@@ -209,12 +208,10 @@ onUnmounted(() => {
 .account-menu-overlay { position: fixed; inset: 0; z-index: 60; background: var(--color-overlay); }
 .account-menu { position: absolute; bottom: 0; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
 .menu-handle { width: 32px; height: 4px; margin: 10px auto 0; border-radius: var(--radius-full); background: var(--color-border-hover); }
-.menu-header { display: flex; align-items: center; gap: 12px; padding: 20px 8px; }
+.menu-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
 .menu-avatar { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font-family: var(--font-display); font-size: 21px; }
 .menu-identity { min-width: 0; flex: 1; }
-.menu-identity h2 { font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: normal; }
 .menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.menu-close { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .menu-sites { padding: 16px 0; border-block: 1px solid var(--color-border); }
 .menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }
 .menu-label span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; }
@@ -223,7 +220,7 @@ onUnmounted(() => {
 button.menu-site, a.menu-site { cursor: pointer; }
 .menu-site + .menu-site { margin-top: 4px; }
 .menu-site.is-current { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); }
-button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover, .menu-close:hover { background: var(--color-surface-subtle); }
+button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover { background: var(--color-surface-subtle); }
 .site-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-md); font-family: var(--font-display); font-size: 17px; }
 .site-icon--student { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .site-icon--teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
@@ -242,7 +239,7 @@ button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover, .menu-clo
   .account-menu-overlay { background: transparent; }
   .account-menu { right: auto; bottom: auto; width: 332px; padding: 0 12px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .menu-handle { display: none; }
-  .menu-header { padding: 20px 10px; }
+  .menu-header { padding: 8px 10px; }
   .menu-site { min-height: 66px; padding: 10px; }
   .menu-actions button { min-height: 44px; }
 }

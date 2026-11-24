@@ -5,7 +5,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
       </button>
       <button type="button" class="source-menu" :aria-expanded="settings" :disabled="busy" @click="settings = !settings; panel = 'source'">
-        <strong>{{ title }}</strong><span>
+        <strong class="dialog-title">{{ title }}</strong><span>
           {{ sourceLabel || (adding ? '添加裁图' : '手动裁切') }} · 原图 {{ sources.findIndex(entry => entry.id === region?.sourceId) + 1 }} / {{ sources.length }} ▾
         </span>
       </button>
@@ -263,7 +263,7 @@ p { font-size: 13px; color: var(--ink-muted); }
 .fullscreen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .canvas-back { display: grid; place-items: center; flex: none; width: 44px; }
 .source-menu { display: grid; align-content: center; min-width: 0; padding: 0; text-align: left; }
-.source-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 16px/1.35 var(--font-sans); }
+.source-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
 .source-menu span { color: #b3c1d0; font-size: 12px; }
 .canvas-head .save-crop { margin-left: auto; flex: none; padding-inline: 13px; border-radius: 8px; color: #104937; background: #c3f3df; font-weight: 700; }
 .canvas-head .save-crop:disabled { background: #30404d; color: #afc1cd; cursor: default; }

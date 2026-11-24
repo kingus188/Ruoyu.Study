@@ -13,8 +13,8 @@
         @keydown.tab="trapTab"
       >
         <header class="cx-dialog-head">
-          <h2>{{ title }}</h2>
-          <button type="button" class="cx-dialog-close" aria-label="关闭" @click="close">×</button>
+          <h2 class="dialog-title">{{ title }}</h2>
+          <CloseButton variant="quiet" aria-label="关闭" :disabled="locked" @click="close" />
         </header>
         <div class="cx-dialog-body">
           <slot />
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '../common/CloseButton.vue'
 import { nextTick, ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -110,31 +111,12 @@ function close() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.cx-dialog-head h2 {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 500;
-}
 
-.cx-dialog-close {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
 
-.cx-dialog-close:hover {
-  background: var(--color-surface-subtle);
-}
 
 .cx-dialog-body {
   padding: 18px 20px;

@@ -1,7 +1,7 @@
 <template>
   <header class="panel-head">
     <button class="back" @click="p.page === 'summary' ? p.open() : p.close()">← {{ p.page === 'summary' ? '选单元' : '背单词' }}</button>
-    <span>单元突击</span>
+    <span class="dialog-title">单元突击</span>
   </header>
   <main class="scroll">
     <template v-if="p.page === 'pick'">
