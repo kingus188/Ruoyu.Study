@@ -89,7 +89,7 @@ const handleOverlayClick = (e: MouseEvent) => {
 }
 
 const handleEscapeKey = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.visible) {
+  if (e.key === 'Escape' && props.visible && !document.querySelector('dialog:modal')) {
     close()
   }
 }
@@ -225,6 +225,15 @@ const handleTouchEnd = () => {
   position: relative;
   flex-shrink: 0;
   padding: 16px 16px 0;
+}
+
+.drawer-header:has(> .dialog-heading-row) {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.drawer-header:has(> .dialog-heading-row) + .drawer-handle {
+  order: -1;
+  margin-top: 8px;
 }
 
 .drawer-handle {

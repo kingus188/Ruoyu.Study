@@ -5,12 +5,7 @@
         <div class="preview-backdrop" />
 
         <div class="preview-toolbar">
-          <button class="toolbar-btn close-btn" aria-label="关闭大图" @click.stop="close">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
+          <CloseButton variant="quiet" aria-label="关闭大图" @click.stop="close" />
 
           <div class="toolbar-actions">
             <button class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
@@ -111,6 +106,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '../common/CloseButton.vue'
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
@@ -438,10 +434,7 @@ const handleImageLoad = () => {
   cursor: not-allowed;
 }
 
-.close-btn {
-  width: 44px;
-  height: 44px;
-}
+.close-btn { --dialog-close-color: white; }
 
 .zoom-level {
   font-size: 13px;

@@ -17,7 +17,7 @@
               </template>
             </svg>
           </div>
-          <h3 class="confirm-title">{{ title }}</h3>
+          <h3 class="dialog-title confirm-title">{{ title }}</h3>
           <p class="confirm-desc">{{ description }}</p>
           <slot name="extra" />
           <div class="confirm-actions">
@@ -153,12 +153,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   color: var(--color-accent-blue);
 }
 
-.confirm-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 8px;
-}
+.confirm-title { margin-bottom: 8px; }
 
 .confirm-desc {
   font-size: 13px;

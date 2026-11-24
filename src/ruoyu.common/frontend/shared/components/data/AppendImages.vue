@@ -2,8 +2,8 @@
   <BaseDrawer :visible="visible" max-width="420px" drawer-class="append-drawer" @close="handleClose">
     <template #header>
       <div class="append-header">
-        <h3 class="append-title">追加图片</h3>
-        <CloseButton variant="floating" @click="handleClose" />
+        <h3 class="dialog-title">追加图片</h3>
+        <CloseButton variant="quiet" @click="handleClose" />
       </div>
     </template>
 
@@ -413,12 +413,6 @@ const handleClose = () => {
   width: 100%;
 }
 
-.append-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-brand);
-  margin: 0;
-}
 
 .append-empty {
   padding: 20px 0;

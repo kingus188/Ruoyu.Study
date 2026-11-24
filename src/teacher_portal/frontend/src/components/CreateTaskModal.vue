@@ -2,14 +2,14 @@
   <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '620px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
     <template #header>
       <div v-if="taskType !== 'vocabulary'" class="hw-form-header">
-        <h2>新建任务</h2>
+        <h2 class="dialog-title">新建任务</h2>
         <p>{{ homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
       </div>
       <div v-else class="hw-form-header">
-        <h2>{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
+        <h2 class="dialog-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
         <p>{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数' }}</p>
       </div>
-      <CloseButton variant="default" :aria-label="taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
+      <CloseButton variant="quiet" :aria-label="taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
     </template>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->

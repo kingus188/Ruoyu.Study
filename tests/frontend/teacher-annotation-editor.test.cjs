@@ -140,7 +140,7 @@ test('the editor header reports automatic saving instead of a save button', asyn
     assert.ok(status, 'a passive save status replaces the button')
     assert.match(textOf(status), /^自动保存$/)
     assert.equal(view.classed('close').length, 1)
-    assert.equal(view.classed('icon-button').length, 8, 'pan, select, pen, check, text, undo, delete and close are the remaining buttons')
+    assert.equal(view.classed('icon-button').length, 7, 'pan, select, pen, check, text, undo and delete remain alongside the shared close button')
   } finally { h.stop() }
 })
 

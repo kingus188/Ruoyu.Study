@@ -112,7 +112,7 @@
           <!-- Re-analyze modal -->
           <div v-if="showReanalyzeModal" class="modal-overlay" @click.self="closeReanalyzeModal">
             <div class="modal-content">
-              <h3 class="modal-title">AI 重新分析根因</h3>
+              <h3 class="dialog-title modal-title">AI 重新分析根因</h3>
               <p class="modal-desc">
                 AI 将结合图片、当前根因和您补充的描述（可选）重新分析。<br/>
                 重新分析不会改变审核状态，仅更新根因。
@@ -136,7 +136,7 @@
           <!-- Return reason modal -->
           <div v-if="showReturnModal" class="modal-overlay" @click.self="closeReturnModal">
             <div class="modal-content">
-              <h3 class="modal-title">退回错题</h3>
+              <h3 class="dialog-title modal-title">退回错题</h3>
               <p class="modal-desc">
                 请填写退回原因，学生会在退回记录中看到该原因（必填）。
               </p>
@@ -934,12 +934,7 @@ const handleReanalyze = async () => {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
-.modal-title {
-  margin: 0 0 8px 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
+.modal-title { margin: 0 0 8px; }
 
 .modal-desc {
   margin: 0 0 12px 0;

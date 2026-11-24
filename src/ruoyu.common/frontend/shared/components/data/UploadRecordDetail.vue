@@ -1,7 +1,7 @@
 <template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer legacy-upload" @close="handleClose">
     <template #header>
-      <div class="upload-heading"><h2 class="record-dialog-title">上传记录详情</h2><small v-if="record">{{ formatTime(displayRecord.createdAt) }}<template v-if="imageUrls.length"> · {{ imageUrls.length }} 张原图</template></small></div>
+      <div class="upload-heading"><h2 class="dialog-title">上传记录详情</h2><small v-if="record">{{ formatTime(displayRecord.createdAt) }}<template v-if="imageUrls.length"> · {{ imageUrls.length }} 张原图</template></small></div>
       <CloseButton class="upload-close" aria-label="关闭上传详情" variant="quiet" @click="handleClose" />
     </template>
 

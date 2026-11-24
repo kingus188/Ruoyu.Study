@@ -2,7 +2,7 @@
   <BaseDrawer :visible="visible" drawer-class="archive-drawer" max-width="880px" @close="previewing ? $emit('close-preview') : $emit('close')">
     <template #header>
       <header class="archive-head">
-        <h2 class="record-dialog-title">错题详情</h2>
+        <h2 class="dialog-title">错题详情</h2>
         <CloseButton variant="quiet" aria-label="关闭错题详情" @click="$emit('close')" />
       </header>
     </template>

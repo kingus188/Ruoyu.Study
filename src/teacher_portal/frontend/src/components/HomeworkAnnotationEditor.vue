@@ -17,9 +17,7 @@
             {{ saveStatusLabel }}
           </span>
         </div>
-        <button class="icon-button close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
+        <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose" />
       </header>
 
       <div class="toolbar" role="toolbar" aria-label="批改工具">
@@ -117,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import {
@@ -665,7 +664,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .icon-button, .viewport-button { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: white; cursor: pointer; transition: background 0.2s var(--ease-out-quart), opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
 .icon-button:hover:not(:disabled), .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button.active { border-color: #93c5fd; background: #2563eb; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,.38); }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
 .icon-button svg, .viewport-button svg, .navigation-button svg, .width-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.text-tool { font: 600 19px/1 Inter, sans-serif; }.close { width: 36px; height: 36px; }
+.text-tool { font: 600 19px/1 Inter, sans-serif; }.close { --dialog-close-color: white; }
 .color-control { position: relative; width: 38px; height: 38px; flex: none; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); overflow: hidden; cursor: pointer; }
 .color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 .color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }

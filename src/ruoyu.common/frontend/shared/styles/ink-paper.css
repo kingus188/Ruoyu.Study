@@ -132,13 +132,21 @@ h2 {
 .record-photo-zoom:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
 .record-photo-zoom .photo-zoom-icon.badge { inset: 5px 5px auto auto; }
 
-.record-dialog-title {
+.dialog-title {
   font: 400 .875rem/1.5 var(--font-sans);
   letter-spacing: normal;
+  overflow-wrap: anywhere;
   color: var(--ink-soft);
 }
+.dialog-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 @media (min-width: 960px) {
-  .record-dialog-title { font-size: .9375rem; }
+  .dialog-title { font-size: .9375rem; }
 }
 
 button,

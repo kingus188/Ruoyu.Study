@@ -30,7 +30,7 @@
   </section>
   <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="close">
     <header class="detail-head">
-      <div><h2 class="record-dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
+      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
       <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
     </header>
     <div class="detail-body">

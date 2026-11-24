@@ -21,10 +21,10 @@
   <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
     <template #header>
       <div class="hw-form-header">
-        <h2 ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
+        <h2 class="dialog-title" ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
         <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" class="edit-context" />
       </div>
-      <CloseButton variant="default" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
+      <CloseButton variant="quiet" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
     </template>
     <div class="hw-field">
       <label for="edit-homework-title" class="hw-label">作业标题</label>

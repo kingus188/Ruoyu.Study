@@ -59,7 +59,7 @@
           <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" />
           <template v-else>
           <header class="study-head">
-            <button class="study-exit" :aria-label="practicing ? '退出单元突击' : '退出背单词'" @click="exitFocus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+            <CloseButton variant="quiet" class="study-exit" :aria-label="practicing ? '退出单元突击' : '退出背单词'" @click="exitFocus" />
             <div class="study-progress">
               <div v-for="item in focusProgress" :key="item.label" class="study-progress-item">
                 <div class="study-progress-text">
@@ -190,6 +190,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, reactive, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { VocabularyAnswer, VocabularyQuestion } from '../types/vocabularyLearning'
@@ -565,8 +566,6 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .study-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--color-surface); touch-action: none; }
 .study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
 .study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
-button.study-exit { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); }
-button.study-exit:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
 .study-progress { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .study-progress-item { display: grid; gap: 4px; }
 .study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }

@@ -1,9 +1,11 @@
 <template>
   <BaseDrawer :visible="visible" :dismissal-locked="isSubmitting" max-width="420px" @close="closeDialog">
     <template #header>
-      <CloseButton :disabled="isSubmitting" aria-label="关闭修改密码" @click="closeDialog" />
+      <div class="dialog-heading-row">
+        <h2 class="dialog-title">修改密码</h2>
+        <CloseButton variant="quiet" :disabled="isSubmitting" aria-label="关闭修改密码" @click="closeDialog" />
+      </div>
     </template>
-    <h2 class="password-title">修改密码</h2>
     <p class="password-hint">新密码至少 8 位，且须包含大写字母、小写字母和数字</p>
     <form @submit.prevent="submit">
       <div class="input-group">
@@ -143,7 +145,6 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.password-title { font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 22px; color: var(--color-text-primary); text-align: center; margin: 0 0 16px; }
 .password-hint { font-size: 13px; line-height: 1.6; color: var(--color-text-tertiary); background: var(--color-surface-subtle); border-radius: var(--radius-sm); padding: 12px 16px; margin: 0 0 24px; }
 .input-group { margin-bottom: 20px; }
 .input-group label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 8px; font-weight: 500; }

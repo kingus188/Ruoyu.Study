@@ -1,10 +1,10 @@
 <template>
   <BaseDrawer :visible="visible" max-width="560px" drawer-class="teacher-task-drawer task-progress-drawer" :dismissal-locked="assignmentActive" @close="handleClose">
     <template #header>
-      <h2 class="task-dialog-title">打卡详情</h2>
+      <h2 class="dialog-title">打卡详情</h2>
       <div class="task-dialog-tools">
         <HomeworkAssignmentActions v-if="homework" :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" @active-change="assignmentActive = $event" @saved="refreshAssignment" @deleted="assignmentDeleted" />
-        <CloseButton variant="default" aria-label="关闭打卡详情" :disabled="assignmentActive" @click="handleClose" />
+        <CloseButton variant="quiet" aria-label="关闭打卡详情" :disabled="assignmentActive" @click="handleClose" />
       </div>
     </template>
 

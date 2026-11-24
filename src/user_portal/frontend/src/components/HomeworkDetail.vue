@@ -2,7 +2,7 @@
   <BaseDrawer :visible="visible" max-width="680px" drawer-class="homework-detail-drawer" @close="handleClose">
     <template #header>
       <div class="detail-heading">
-        <h2 class="detail-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
+        <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
         <div v-if="homework && !loading" class="detail-meta">
           <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
           <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
@@ -10,7 +10,7 @@
           <span v-else class="grading-badge" :aria-label="`批阅方式：${gradingDescription}`">{{ gradingDescription }}</span>
         </div>
       </div>
-      <CloseButton aria-label="关闭作业详情" @click="handleClose" />
+      <CloseButton variant="quiet" aria-label="关闭作业详情" @click="handleClose" />
     </template>
 
     <!-- Loading -->
@@ -423,15 +423,6 @@ watch(() => props.homeworkId, (val) => {
   gap: 8px;
 }
 
-.detail-title {
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
 
 .detail-meta {
   display: flex;
@@ -626,21 +617,15 @@ watch(() => props.homeworkId, (val) => {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding: 24px 28px 20px;
+  padding: 8px 24px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
-.homework-detail-drawer > .drawer-header .close-btn {
-  position: static;
-  flex: 0 0 40px;
-  height: 40px;
-}
-.homework-detail-drawer > .drawer-header .close-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .homework-detail-drawer > .drawer-body { padding: 22px 28px 28px; }
 .homework-detail-drawer > .drawer-footer { padding: 14px 28px max(14px, env(safe-area-inset-bottom)); }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
-  .homework-detail-drawer > .drawer-header { padding: 16px 20px; gap: 12px; }
+  .homework-detail-drawer > .drawer-header { padding: 6px 16px; gap: 12px; }
   .homework-detail-drawer > .drawer-body { padding: 20px 20px 24px; }
   .homework-detail-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
 }

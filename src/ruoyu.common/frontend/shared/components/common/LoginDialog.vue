@@ -1,11 +1,13 @@
 <template>
   <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="closeLogin">
     <template #header>
-      <CloseButton aria-label="关闭登录" @click="closeLogin" />
+      <div class="dialog-heading-row">
+        <h2 class="dialog-title">{{ config.title }}</h2>
+        <CloseButton variant="quiet" aria-label="关闭登录" @click="closeLogin" />
+      </div>
     </template>
 
     <div class="login-header">
-      <h2 class="login-title">{{ config.title }}</h2>
       <p class="login-subtitle">{{ loginSubtitle }}</p>
     </div>
 
@@ -408,13 +410,6 @@ const handleLogin = async () => {
   margin-bottom: 28px;
 }
 
-.login-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  font-size: 22px;
-  color: var(--color-text-primary);
-  margin-bottom: 8px;
-  font-weight: 600;
-}
 
 .login-subtitle {
   font-size: 13px;

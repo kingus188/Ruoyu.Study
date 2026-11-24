@@ -36,7 +36,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
     console: Object.fromEntries(['log', 'warn', 'error'].map(k => [k, (...args) => logs.push(args)])),
     setTimeout: realTimers ? setTimeout : fn => { timers.set(++clockId, fn); return clockId }, clearTimeout: realTimers ? clearTimeout : id => timers.delete(id),
     requestAnimationFrame: fn => { raf.set(++clockId, fn); return clockId }, cancelAnimationFrame: id => raf.delete(id),
-    window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
+    window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { querySelector: () => null, addEventListener: () => {}, removeEventListener: () => {} },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async (url, init = {}) => {
       if (url.includes('change-password')) { requests.push({ url, init }); return handler(url, init) }

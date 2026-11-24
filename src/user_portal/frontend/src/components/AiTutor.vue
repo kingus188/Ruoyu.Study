@@ -15,12 +15,10 @@
       :data-busy="busy"
     >
       <header class="tutor-bar" :inert="confirmingExit">
-        <button v-if="!desktop" type="button" class="tutor-icon" aria-label="退出答疑" data-tutor-exit @click="requestExit">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
+        <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
         <span v-else class="tutor-icon" aria-hidden="true"></span>
         <div class="tutor-title">
-          <h1 id="ai-tutor-title">答疑</h1>
+          <h1 class="dialog-title" id="ai-tutor-title">答疑</h1>
           <!-- Desktop keeps the portal top bar and its student switch. -->
           <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
             {{ studentName }}
@@ -140,7 +138,7 @@
 
       <div v-if="confirmingExit" class="tutor-confirm" @click.self="confirmingExit = false">
         <div class="tutor-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="tutor-confirm-title">
-          <h2 id="tutor-confirm-title">结束这次辅导？</h2>
+          <h2 class="dialog-title" id="tutor-confirm-title">结束这次辅导？</h2>
           <p>对话不会保存。</p>
           <div>
             <button ref="stayButton" type="button" class="tutor-confirm-stay" data-tutor-stay @click="confirmingExit = false">继续辅导</button>
@@ -156,6 +154,7 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { useAiTutor } from '../composables/useAiTutor'
 import { useTutorQuestions } from '../composables/useTutorQuestions'
@@ -332,7 +331,6 @@ onUnmounted(() => {
 .tutor-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .tutor-icon:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
 .tutor-title { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; }
-.tutor-title h1 { font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: normal; line-height: 1.4; }
 .tutor-student { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .tutor-student:hover { color: var(--color-text-primary); }
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
@@ -400,7 +398,6 @@ onUnmounted(() => {
 .tutor-button { min-height: 44px; padding: 9px 18px; border: 0; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font: inherit; cursor: pointer; }
 .tutor-confirm { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--color-overlay); }
 .tutor-confirm-card { width: 100%; max-width: 360px; padding: 22px 20px 16px; border-radius: var(--radius-xl); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); text-align: center; animation: tutor-in .2s var(--ease-out-quart); }
-.tutor-confirm-card h2 { font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: normal; }
 .tutor-confirm-card p { margin-top: 6px; color: var(--color-text-secondary); font-size: 13px; }
 .tutor-confirm-card div { display: flex; gap: 8px; margin-top: 18px; }
 .tutor-confirm-card button { flex: 1; min-height: 44px; border-radius: var(--radius-md); font: inherit; font-size: 14px; cursor: pointer; }

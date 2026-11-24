@@ -4,16 +4,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 20px 24px;
+  padding: 8px 24px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
-.teacher-task-drawer .task-dialog-title { margin: 0; color: var(--color-text-secondary); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .teacher-task-drawer .task-dialog-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.teacher-task-drawer > .drawer-header .close-btn { position: static; flex: none; width: 40px; height: 40px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-surface); }
-.teacher-task-drawer > .drawer-header .close-btn:hover { transform: none; background: var(--color-surface-subtle); }
-.teacher-task-drawer > .drawer-header .close-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .teacher-task-drawer > .drawer-header .hw-form-header { flex: 1; min-width: 0; }
-.teacher-task-drawer > .drawer-header .hw-form-header h2 { margin: 0; color: var(--color-text-primary); font-size: 22px; font-weight: 600; line-height: 1.4; }
 .teacher-task-drawer > .drawer-header .hw-form-header p { margin: 5px 0 0; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .teacher-task-drawer.drawer-container > .drawer-footer { justify-content: flex-end; gap: 10px; padding: 16px 24px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface-elevated); box-shadow: 0 -4px 16px color-mix(in srgb, var(--color-text-primary) 3%, transparent); }
 .teacher-task-drawer .task-button {
@@ -55,7 +50,6 @@
 .task-dialog-pager > span { color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .global-confirm-overlay .global-confirm-dialog.teacher-action-confirm { max-width: 380px; box-sizing: border-box; padding: 28px; text-align: left; }
 .global-confirm-dialog.teacher-action-confirm .confirm-icon.warning { margin: 0 0 18px; border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.global-confirm-dialog.teacher-action-confirm .confirm-title { font-size: 20px; line-height: 1.4; }
 .global-confirm-dialog.teacher-action-confirm .confirm-desc { margin-top: 10px; line-height: 1.7; overflow-wrap: anywhere; }
 .global-confirm-dialog.teacher-action-confirm .confirm-actions { padding-top: 20px; border-top: 1px solid var(--color-border-subtle); gap: 10px; }
 .global-confirm-dialog.teacher-action-confirm .btn-cancel, .global-confirm-dialog.teacher-action-confirm .btn-confirm { min-height: 44px; border-radius: var(--radius-sm); font-weight: 600; }
@@ -66,14 +60,12 @@
 .global-confirm-dialog.teacher-action-confirm button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 @keyframes task-button-spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
-  .teacher-task-drawer.drawer-container > .drawer-header { padding: 16px 20px; gap: 8px; }
+  .teacher-task-drawer.drawer-container > .drawer-header { padding: 6px 16px; gap: 8px; }
   .teacher-task-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
   .teacher-task-drawer.drawer-container > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
   .teacher-task-drawer > .drawer-footer .task-button--primary { flex: 1; min-width: 0; }
   .teacher-task-drawer > .drawer-footer .task-button--secondary { min-width: 82px; padding-inline: 14px; }
-  .teacher-task-drawer > .drawer-header .close-btn { width: 44px; height: 44px; }
   .teacher-task-drawer .task-dialog-tools { gap: 6px; }
-  .teacher-task-drawer .task-dialog-title { font-size: 14px; }
   .teacher-task-drawer .task-secondary-action { align-items: flex-start; flex-direction: column; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
