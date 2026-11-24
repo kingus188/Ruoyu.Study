@@ -7,13 +7,13 @@ const failure=(status,message)=>new Response(JSON.stringify({success:false,error
 const item=(id,extra={})=>({id,wordKey:'apple',meaningKey:'苹果',word:'apple',partOfSpeech:'n.',meaning:'苹果',status:'ready',addedBy:'student',addedAt:'2026-11-01T00:00:00Z',learned:false,...extra})
 const match=(id,word,meaning)=>({wordId:'w-'+word,word,wordKey:word,phoneticUk:null,phoneticUs:'ˈæpl',bookId:'b',bookName:'七年级上册',meaningId:id,partOfSpeech:'n.',meaning,meaningKey:meaning})
 // ADR-0027 shared notebook panel: the same SFC serves the student page and the teacher's student view.
-function page(teacher,handler,{ photoStatus } = {}){
- const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body instanceof FormData?options.body:options.body?JSON.parse(options.body):null});if (!options.method && /\/photo(?:\?|$)/.test(url)) return photoStatus ? photoStatus(url,options) : reply(null);return handler(url,options)}})
- const filename=path.join(root,'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
+function page(teacher,handler,{ photoStatus, component, extraProps } = {}){
+ const calls=[],lifecycle=[],props=vue.reactive({studentId:'student-a',teacher,...extraProps,fetcher:async(url,options={})=>{calls.push({url,method:options.method||'GET',body:options.body instanceof FormData?options.body:options.body?JSON.parse(options.body):null});if (!options.method && /\/photo(?:\?|$)/.test(url)) return photoStatus ? photoStatus(url,options) : reply(null);return handler(url,options)}})
+ const filename=path.join(root,component || 'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
- const context=vm.createContext({exports:{},AbortController,Date,FormData,File,setTimeout,clearTimeout})
- function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
+ const context=vm.createContext({exports:{},URLSearchParams,AbortController,Date,FormData,File,setTimeout,clearTimeout})
+ function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onMounted:fn=>queueMicrotask(fn),onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
  const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
  return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
@@ -421,4 +421,68 @@ test('changing students aborts the old status read and only shows the new studen
  assert.equal(p.ui.photo.value, null)
  assert.equal(p.ui.candidates.value.length, 0)
  p.dispose()
+})
+
+test('student settings requests summary only and drops pages superseded by combined filters or clear', async () => {
+  let finishFirst
+  const first = new Promise(resolve => { finishFirst = resolve })
+  const p = page(false, url => {
+    const request = new URL(url, 'http://localhost')
+    if (request.pathname.endsWith('/summary')) return Promise.resolve(reply({ words: 1000, meanings: 1048, teacher: 182, recent: 24, rejected: 3 }))
+    assert.equal(request.pathname, '/api/vocabulary/notebook/query')
+    assert.equal(request.searchParams.get('studentId'), 'student-a')
+    if (!request.searchParams.has('recent')) return first
+    assert.equal(request.searchParams.get('teacher'), 'true')
+    return Promise.resolve(reply({ total: 3, page: 1, pageSize: 20, items: [item('intersection')] }))
+  }, { component: 'src/user_portal/frontend/src/components/StudentNotebook.vue' })
+  try {
+    await flush()
+    assert.deepEqual(p.calls.map(call => call.url), ['/api/vocabulary/notebook/summary?studentId=student-a'])
+    assert.equal(p.ui.result.value, null)
+    p.ui.toggle('teacher')
+    await vue.nextTick()
+    const stale = p.ui.readPage(2)
+    p.ui.toggle('recent')
+    await vue.nextTick()
+    await p.ui.readPage(1)
+    finishFirst(reply({ total: 182, page: 2, pageSize: 20, items: [item('stale')] }))
+    await stale
+    assert.equal(p.ui.result.value.items[0].id, 'intersection')
+    assert.equal(p.ui.page.value, 1)
+    const count = p.calls.length
+    p.ui.clear()
+    await vue.nextTick()
+    await p.ui.readPage(1)
+    assert.equal(p.ui.result.value, null)
+    assert.equal(p.calls.length, count)
+  } finally {
+    p.dispose()
+  }
+})
+
+test('catalog membership batches exact candidate pairs and disables writes after lookup failure', async () => {
+  const candidates = Array.from({ length: 101 }, (_, i) => match(String(i), 'apple', 'meaning ' + i))
+  let failing = false
+  const p = page(false, (url, options) => {
+    if (url.includes('/search?')) return reply({ items: candidates })
+    assert.match(url, /\/membership\?studentId=student-a$/)
+    const keys = JSON.parse(options.body).keys
+    assert(keys.length <= 100)
+    if (failing) return failure(503, '稍后重试')
+    return reply({ included: keys.filter(pair => pair.meaningKey === 'meaning 100') })
+  }, { extraProps: { mode: 'catalog', initialKeyword: 'apple' } })
+  try {
+    await flush()
+    if (!p.ui.ready.value) await p.ui.readMembership()
+    assert.equal(p.ui.inNotebook('apple', 'meaning 100'), true)
+    assert.equal(p.ui.inNotebook('apple', 'meaning 0'), false)
+    assert.deepEqual(p.calls.filter(call => call.url.includes('/membership')).map(call => call.body.keys.length), [100, 1])
+    failing = true
+    await p.ui.readMembership()
+    assert.equal(p.ui.ready.value, false)
+    assert.equal(p.ui.error.value, '稍后重试')
+    const count = p.calls.length
+    await p.ui.addExisting(candidates[0])
+    assert.equal(p.calls.length, count)
+  } finally { p.dispose() }
 })

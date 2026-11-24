@@ -10,6 +10,17 @@ const books = [{ id: 'book-a', bookName: '验收词书甲', category: '基础', 
 const units = [{ id: 'unit-a', number: 1, title: '问候', wordCount: 20, meaningCount: 24 }, { id: 'unit-b', number: 2, title: '学校', wordCount: 30, meaningCount: 35 }, { id: 'unit-c', number: 3, title: '家庭', wordCount: 25, meaningCount: 28 }, { id: 'unit-d', number: 4, title: '食物', wordCount: 28, meaningCount: 30 }, { id: 'unit-e', number: 5, title: '天气', wordCount: 22, meaningCount: 24 }, { id: 'unit-f', number: 6, title: '运动', wordCount: 26, meaningCount: 29 }]
 const teacher = { id: '44444444-4444-4444-4444-444444444444', studentId: b, bookId: 'book-b', unitIds: null, dailyNewWords: 20, controller: 'Teacher', status: 'Active', startDate: '2026-10-11', totalWords: 50, version: 1 }
 let notebooks = {}
+function largeNotebook() {
+  const samples = [['observe', '观察；注视'], ['observation', '观察；观测'], ['observer', '观察者']]
+  return Array.from({ length: 1048 }, (_, i) => {
+    const [word, meaning] = samples[i] ?? [`fixture-${i % 1000}`, `释义 ${i}`]
+    const spelling = i >= 1000 && i < 1003 ? samples[i % 1000][0] : word
+    const recent = i < 24
+    return { id: String(i), word: spelling, wordKey: spelling, meaning, meaningKey: meaning, addedBy: i < 182 ? 'teacher' : 'student',
+      addedAt: recent ? new Date(Date.now() - i * 60000).toISOString() : '2025-10-01T00:00:00Z',
+      partOfSpeech: i === 0 ? 'v.' : 'n.', status: i >= 1045 ? 'rejected' : 'ready', learned: i === 0 }
+  })
+}
 let states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }, conflict = false, fail = false
 const requests = []
 const server = http.createServer(async (req, res) => {
@@ -18,7 +29,7 @@ const server = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const json = (data, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
   const ok = data => json({ success: true, data })
-  if (url.pathname === '/__control') { if (body.reset) { notebooks = {}; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
+  if (url.pathname === '/__control') { if (body.reset) { notebooks = body.largeNotebook ? { [a]: largeNotebook() } : {}; states = { [a]: { active: null, latestFinished: null }, [b]: { active: { ...teacher }, latestFinished: null } }; requests.length = 0; conflict = false; fail = false } conflict = body.conflict ?? conflict; fail = body.fail ?? fail; ok({ conflict, fail }); return }
   if (url.pathname === '/__evidence') { ok({ states, requests }); return }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body) })
@@ -45,6 +56,26 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
       if (url.pathname.startsWith('/api/vocabulary/notebook')) {
         const items = notebooks[selected] ??= [{ id: '55555555-5555-5555-5555-555555555555', wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'teacher', addedAt: '2026-10-30T08:00:00Z', learned: true }]
+        const isRecent = item => Date.parse(item.addedAt) >= Math.floor((Date.now() + 8 * 3600000) / 86400000) * 86400000 - 8 * 3600000 - 6 * 86400000
+        if (url.pathname.endsWith('/summary')) {
+          ok({ words: new Set(items.map(item => item.wordKey)).size, meanings: items.length,
+            teacher: items.filter(item => item.addedBy === 'teacher').length, recent: items.filter(isRecent).length,
+            rejected: items.filter(item => item.status === 'rejected').length })
+          return
+        }
+        if (url.pathname.endsWith('/query')) {
+          const params = url.searchParams, keyword = (params.get('keyword') ?? '').toLowerCase()
+          const matched = items.filter(item => (item.word.toLowerCase().includes(keyword) || item.meaning.includes(keyword))
+            && (!params.has('teacher') || item.addedBy === 'teacher') && (!params.has('recent') || isRecent(item))
+            && (!params.has('rejected') || item.status === 'rejected')).sort((a, b) => b.addedAt.localeCompare(a.addedAt) || a.id.localeCompare(b.id))
+          const page = Math.min(Number(params.get('page')), Math.max(1, Math.ceil(matched.length / 20)))
+          ok({ page, total: matched.length, pageSize: 20, items: matched.slice((page - 1) * 20, page * 20) })
+          return
+        }
+        if (url.pathname.endsWith('/membership')) {
+          ok({ included: body.keys.filter(key => items.some(item => item.status !== 'rejected' && item.wordKey === key.wordKey && item.meaningKey === key.meaningKey)) })
+          return
+        }
         if (url.pathname.endsWith('/remove')) { notebooks[selected] = items.filter(item => !url.pathname.includes(item.id)); ok(null); return }
         if (req.method === 'POST') {
           const pending = !body.meaningId

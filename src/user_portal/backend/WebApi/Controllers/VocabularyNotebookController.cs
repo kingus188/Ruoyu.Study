@@ -59,6 +59,50 @@ public sealed class VocabularyNotebookController(
             $"students/{studentId}/notebook", null, ct));
     }
 
+    [HttpGet("summary")]
+    public async Task<IActionResult> SummaryAsync(CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Get,
+            $"students/{studentId}/notebook/summary", null, ct));
+    }
+
+    [HttpGet("query")]
+    public async Task<IActionResult> QueryAsync(CancellationToken ct, string? keyword = null,
+        bool teacher = false, bool recent = false, bool rejected = false, int page = 1)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        var text = keyword?.Trim() ?? string.Empty;
+        if (text.Length > 100 || page < 1 || (text.Length == 0 && !teacher && !recent && !rejected)) return Invalid();
+        var query = QueryString.Create("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (text.Length > 0) query = query.Add("keyword", text);
+        if (teacher) query = query.Add("teacher", "true");
+        if (recent) query = query.Add("recent", "true");
+        if (rejected) query = query.Add("rejected", "true");
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Get,
+            $"students/{studentId}/notebook/query{query}", null, ct));
+    }
+
+    public sealed record NotebookKey(string? WordKey, string? MeaningKey);
+    public sealed record MembershipRequest(NotebookKey?[]? Keys);
+
+    [HttpPost("membership")]
+    public async Task<IActionResult> MembershipAsync([FromBody] MembershipRequest request, CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        if (error != null) return error;
+        if (request.Keys is not { Length: <= 100 } keys ||
+            keys.Any(key => string.IsNullOrWhiteSpace(key?.WordKey) || string.IsNullOrWhiteSpace(key.MeaningKey)))
+            return Invalid();
+        var pairs = new JsonArray();
+        foreach (var key in keys)
+            pairs.Add(new JsonObject { ["wordKey"] = key!.WordKey, ["meaningKey"] = key.MeaningKey });
+        return StudentVocabularyProxyService.ToResult(await proxy.SendAsync(HttpMethod.Post,
+            $"students/{studentId}/notebook/membership", new JsonObject { ["keys"] = pairs }, ct));
+    }
+
     [HttpGet("search")]
     public async Task<IActionResult> SearchAsync([FromQuery] string? keyword, CancellationToken ct)
     {

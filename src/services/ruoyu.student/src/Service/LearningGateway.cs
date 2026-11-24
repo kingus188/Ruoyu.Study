@@ -22,6 +22,9 @@ public static class LearningGateway
         practice.MapPost("/{sessionId:guid}/answers", ForwardAsync);
         practice.MapPut("/{sessionId:guid}/rounds/{round:int}", ForwardAsync);
         students.MapGet("/notebook", ForwardAsync);
+        students.MapGet("/notebook/summary", ForwardAsync);
+        students.MapGet("/notebook/query", ForwardAsync);
+        students.MapPost("/notebook/membership", ForwardAsync);
         students.MapPost("/notebook/items", ForwardAsync);
         students.MapPost("/notebook/items/{itemId:guid}/remove", ForwardAsync);
         students.MapPost("/notebook/items/{itemId:guid}/resubmit", ForwardAsync);
