@@ -107,6 +107,32 @@ public sealed class VocabularyNotebookBoundaryTests
     }
 
     [Fact]
+    public async Task NotebookReadsUseOnlyTheAuthorizedStudentAndRequestedKeys()
+    {
+        using var factory = new VocabularyFactory();
+        using var client = Client(factory);
+        const string route = "/api/vocabulary/notebook";
+        var target = $"/api/vocabulary/students/{StudentId}/notebook";
+        var keys = Json("""{"keys":[{"wordKey":"go","meaningKey":"move","extra":123}],"actor":"teacher"}""");
+        (await client.GetAsync($"{route}/summary?studentId={OtherId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.GetAsync($"{route}/query?studentId={OtherId}&recent=true")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsync($"{route}/membership?studentId={OtherId}", keys)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.GetAsync($"{route}/query?studentId={StudentId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.GetAsync($"{route}/query?studentId={StudentId}&recent=true&page=0")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsync($"{route}/membership?studentId={StudentId}", Json("""{"keys":[null]}"""))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.Handler.Requests.Should().BeEmpty();
+
+        (await client.GetAsync($"{route}/summary?studentId={StudentId}")).EnsureSuccessStatusCode();
+        (await client.GetAsync($"{route}/query?studentId={StudentId}&teacher=true&recent=true&keyword=%20a%26b%20&page=2&actor=teacher")).EnsureSuccessStatusCode();
+        (await client.PostAsync($"{route}/membership?studentId={StudentId}", keys)).EnsureSuccessStatusCode();
+        var requests = factory.Handler.Requests;
+        requests.Select(request => request.Path).Should().Equal(target + "/summary",
+            target + "/query?page=2&keyword=a%26b&teacher=true&recent=true", target + "/membership");
+        requests.Last().Body!.ToJsonString().Should().Be("""{"keys":[{"wordKey":"go","meaningKey":"move"}]}""");
+        requests.Should().OnlyContain(request => !request.HasCredentials);
+    }
+
+    [Fact]
     public async Task RequestsAreForwardedAsTheStudentWithWhitelistedFieldsAsync()
     {
         using var factory = new VocabularyFactory();

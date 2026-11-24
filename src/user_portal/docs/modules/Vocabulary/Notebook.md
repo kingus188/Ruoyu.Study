@@ -9,6 +9,9 @@
 | 方法与路径 | 用途 |
 |---|---|
 | `GET /api/vocabulary/notebook?studentId=` | 生词本清单 |
+| `GET /api/vocabulary/notebook/summary?studentId=` | Counts of distinct spellings, meanings, teacher additions, recent additions and rejected entries |
+| `GET /api/vocabulary/notebook/query?studentId=` | English spelling or Chinese definition substring (`keyword`), intersecting `teacher`, `recent` and `rejected` flags, and one-based `page`. Requires a keyword or an active flag. Returns 20 meanings per page. |
+| `POST /api/vocabulary/notebook/membership?studentId=` | Accepts up to 100 exact `{wordKey, meaningKey}` pairs in `keys`. Returns the already included, non-rejected pairs in `included`. |
 | `GET /api/vocabulary/notebook/search?studentId=&keyword=` | 按拼写搜索 Lexarbor 全库释义；`keyword` 去空白后 1–100 字符 |
 | `POST /api/vocabulary/notebook/items?studentId=` | `{word, meaningId}` 引用已有释义，或 `{word, meaning, partOfSpeech?}` 提交新释义审核 |
 | `POST /api/vocabulary/notebook/items/{itemId}/remove?studentId=` | 移除自己加入的条目 |
@@ -35,7 +38,7 @@ The import lives in the accepting portal API process. Use a single API instance 
 
 ## 页面
 
-The **补充生词** section under **日常 → 背单词 → 学习计划** uses the shared `VocabularyNotebook` component. Search, photo import and word-family expansion are available with or without a plan. 查看生词本 expands the list for review, removal and resubmission. Notebook operations have their own confirmation and feedback.
+Students open **生词本** under **日常 → 背单词 → 学习计划**, with or without an active plan. The first view requests only the summary. A keyword or filter opens matching meanings with removal and resubmission actions. **＋ 加词** opens public catalog search, photo import and word-family expansion. Catalog and photo previews check membership for just their candidate pairs. Returning from an unsuccessful notebook lookup carries the keyword into catalog search when the student selects 去词库查并加入.
 
 - 搜索框按拼写搜索，结果按单词分组列出各词书的释义；已在生词本的显示「已在生词本」，否则可「加入」。
 - 搜索前提示词库里没有的词可以自己填写。Lexarbor 按前缀匹配，结果里没有与输入相同的单词（大小写和首尾空格不计）时，显示「词库里没有『输入』」（有前缀相近的词时注明「下面是拼写相近的词」），并自动展开「填写新释义」（单词、可选词性、中文释义），说明需要管理员审核、审核通过后才开始学. The note also says that a rejected word stays in the notebook with the reason, is no longer scheduled for learning, and can be changed and resubmitted.

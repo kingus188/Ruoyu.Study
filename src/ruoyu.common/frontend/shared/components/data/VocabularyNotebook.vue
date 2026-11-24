@@ -1,11 +1,11 @@
 <template>
-  <section class="vocabulary-notebook" aria-label="补充生词">
-    <header class="notebook-head">
+  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'">
+    <header v-if="!mode" class="notebook-head">
       <h2>补充生词</h2>
       <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>
     </header>
     <p v-if="!studentId" class="status">请先选择学生</p>
-    <template v-else>
+    <template v-if="studentId && mode !== 'results'">
       <form class="search" role="search" @submit.prevent="search">
         <input v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
@@ -103,23 +103,28 @@
           <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
         </div>
       </form>
+    </template>
+    <template v-if="studentId">
       <p v-if="notice" class="status" role="status">{{ notice }}</p>
       <p v-if="error" class="status error" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
       <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
-      <details v-if="ready" :key="studentId" class="notebook-list">
-        <summary>查看生词本（{{ items.length }}）</summary>
-        <ul v-if="items.length" class="items" aria-label="生词本里的词">
-          <li v-for="item in items" :key="item.id" :class="{ editing: editing === item.id }">
+      <component :is="mode ? 'div' : 'details'" v-if="mode === 'results' || (!mode && ready)" :key="studentId" class="notebook-list">
+        <summary v-if="!mode">查看生词本（{{ items.length }}）</summary>
+        <ul v-if="visibleItems.length" class="items" :class="{ paged: mode === 'results' }" aria-label="生词本里的词">
+          <li v-for="item in visibleItems" :key="item.id" :class="{ editing: editing === item.id }">
             <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
-            <span class="badges">
-              <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
-              <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
-              <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
-              <span v-if="item.learned" class="badge learned">已学</span>
-              <span v-if="item.addedBy === 'teacher'" class="badge teacher">老师加入</span>
-            </span>
-            <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
-            <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
+            <small v-if="mode && item.addedAt" class="added-date">{{ addedDate(item.addedAt) }} 加入</small>
+            <div class="entry-actions">
+              <span class="badges">
+                <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
+                <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
+                <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
+                <span v-if="item.learned" class="badge learned">已学</span>
+                <span v-if="item.addedBy === 'teacher' && !teacherFiltered" class="badge teacher">老师加入</span>
+              </span>
+              <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
+              <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
+            </div>
             <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
               <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
               <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
@@ -134,21 +139,25 @@
           </li>
         </ul>
         <p v-else class="status">生词本还是空的，搜索单词加入吧。</p>
-      </details>
+      </component>
     </template>
   </section>
 </template>
+
+<script lang="ts">
+// A rejected item stays listed with Lexarbor's reason (reviewComment, null when none was given) and is not learned.
+// A revised item (review approved it with changed text) carries original, what was entered, and the note in reviewComment.
+interface Original { word: string; partOfSpeech: string | null; meaning: string }
+interface FamilySource { word: string; relationType: string; direction: string }
+export interface NotebookItem { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; familySources?: FamilySource[]; familySource?: FamilySource | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+</script>
 
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import VocabularyWordFamily from './VocabularyWordFamily.vue'
 import { familyRelationLabel } from './vocabularyFamily'
 
-// A rejected item stays listed with Lexarbor's reason (reviewComment, null when none was given) and is not learned.
-// A revised item (review approved it with changed text) carries original, what was entered, and the note in reviewComment.
-interface Original { word: string; partOfSpeech: string | null; meaning: string }
-interface FamilySource { word: string; relationType: string; direction: string }
-interface Item { id: string; wordKey: string; meaningKey: string; word: string; partOfSpeech: string | null; meaning: string; status: 'ready' | 'pending' | 'rejected'; reviewComment?: string | null; original?: Original | null; familySources?: FamilySource[]; familySource?: FamilySource | null; addedBy: 'student' | 'teacher'; addedAt: string; learned: boolean }
+type Item = NotebookItem
 const familySources = (item: Item) => item.familySources ?? (item.familySource ? [item.familySource] : [])
 interface Match { wordId: string; word: string; wordKey: string; phoneticUk: string | null; phoneticUs: string | null; bookId: string; bookName: string; meaningId: string; partOfSpeech: string | null; meaning: string; meaningKey: string }
 
@@ -161,9 +170,18 @@ interface PhotoStatus { id: string; version: number; state: 'recognizing' | 'rea
 interface CandidateRow { key: number; checked: boolean; word: string; recognized: string | null; partOfSpeech: string; meaning: string; hasPrintedMeaning: boolean; state: PhotoCandidate['state']; meanings: PhotoMeaning[]; choice: string; error: string }
 
 // teacher: the Teacher Portal's routes for the selected student; otherwise the student's own User Portal routes.
-const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean }>()
+const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean
+  mode?: 'catalog' | 'results'
+  pageItems?: NotebookItem[]
+  initialKeyword?: string
+  teacherFiltered?: boolean
+  refreshPage?: (message?: string) => void
+}>()
 
 const items = ref<Item[]>([]), matches = ref<Match[]>([])
+const visibleItems = computed(() => props.mode === 'results' ? props.pageItems ?? [] : items.value)
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai' })
+const addedDate = (value: string) => dateFormat.format(new Date(value))
 const familyOpen = ref(false)
 const ready = ref(false), loading = ref(false), saving = ref(false), searching = ref(false), searched = ref(false), showSubmit = ref(false)
 const error = ref(''), searchError = ref(''), notice = ref(''), keyword = ref(''), searchedKeyword = ref('')
@@ -211,11 +229,29 @@ const catalogKey = (text: string) => text.trim().replace(/[A-Z]/g, letter => let
 const exactFound = computed(() => groups.value.some(group => group.wordKey === catalogKey(searchedKeyword.value)))
 // Notebook items and catalog meanings share Lexarbor's comparison keys (the memory-card key).
 // A rejected item does not count: adding the catalog meaning replaces it.
-const inNotebook = (wordKey: string, meaningKey: string) => items.value.some(item =>
+interface Key { wordKey: string; meaningKey: string }
+const keyId = (wordKey: string, meaningKey: string) => JSON.stringify([wordKey, meaningKey])
+const included = ref(new Set<string>())
+const candidateKeys = computed(() => {
+  const keys = new Map<string, Key>()
+  function add(wordKey: string, meaningKey: string) {
+    if (wordKey && meaningKey) keys.set(keyId(wordKey, meaningKey), { wordKey, meaningKey })
+  }
+  for (const match of matches.value) add(match.wordKey, match.meaningKey)
+  for (const row of candidates.value) {
+    for (const meaning of row.meanings) add(meaning.wordKey, meaning.meaningKey)
+    if (row.choice === SUBMIT) add(catalogKey(row.word), catalogKey(row.meaning))
+  }
+  if (showSubmit.value) add(catalogKey(draft.word), catalogKey(draft.meaning))
+  return [...keys.values()]
+})
+const inNotebook = (wordKey: string, meaningKey: string) => props.mode === 'catalog'
+  ? included.value.has(keyId(wordKey, meaningKey)) : items.value.some(item =>
   item.status !== 'rejected' && item.wordKey === wordKey && item.meaningKey === meaningKey)
 
 const chosenMeaning = (row: CandidateRow) => row.meanings.find(option => option.meaningId === row.choice)
 function sameSubmittedMeaning(word: string, meaning: string) {
+  if (props.mode === 'catalog') return inNotebook(catalogKey(word), catalogKey(meaning))
   return items.value.some(item => item.status !== 'rejected' && catalogKey(item.word) === catalogKey(word)
     && item.meaning.trim() === meaning.trim())
 }
@@ -238,7 +274,44 @@ async function call<T>(path: string, options: RequestInit = {}): Promise<T> {
   return body.data as T
 }
 
+let membershipTimer: ReturnType<typeof setTimeout> | undefined
+async function readMembership() {
+  clearTimeout(membershipTimer)
+  request?.abort()
+  const controller = request = new AbortController()
+  ready.value = false
+  error.value = ''
+  try {
+    const keys = candidateKeys.value
+    const found = new Set<string>()
+    for (let i = 0; i < keys.length; i += 100) {
+      const data = await call<{ included: Key[] }>(url('membership'), {
+        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keys: keys.slice(i, i + 100) }),
+      })
+      if (controller.signal.aborted) return
+      for (const key of data.included) found.add(keyId(key.wordKey, key.meaningKey))
+    }
+    included.value = found
+    ready.value = true
+  } catch (failure) {
+    if (!controller.signal.aborted) error.value = failure instanceof Error ? failure.message : '读取收录状态失败'
+  }
+}
+
+if (props.mode === 'catalog') watch(() => JSON.stringify(candidateKeys.value), () => {
+  clearTimeout(membershipTimer)
+  request?.abort()
+  ready.value = false
+  membershipTimer = setTimeout(() => void readMembership(), 150)
+}, { flush: 'sync' })
+
 async function load() {
+  if (props.mode) {
+    props.refreshPage?.(notice.value)
+    if (props.mode === 'catalog' && active) await readMembership()
+    return
+  }
   request?.abort()
   const epoch = ++generation, controller = request = new AbortController()
   if (!props.studentId) return
@@ -446,6 +519,7 @@ async function remove(item: Item) {
   saving.value = true; notice.value = ''; error.value = ''
   try {
     await call(url(`items/${encodeURIComponent(item.id)}/remove`), { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })
+    if (props.mode === 'results') props.refreshPage?.(`已移除「${item.word}」`)
     items.value = items.value.filter(entry => entry.id !== item.id)
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : '移除失败，请重试'
@@ -467,12 +541,20 @@ watch(() => props.studentId, () => {
   stopPhotoRequests()
   photo.value = null; candidates.value = []; retryPhoto.value = null; photoError.value = ''; statusError.value = false
   photoAction.value = !!props.studentId
+  if (props.mode === 'results') return
   void (async () => {
-    await load()
+    if (props.mode === 'catalog') {
+      included.value = new Set()
+      await readMembership()
+      if (props.initialKeyword && active && scope === photoScope) {
+        keyword.value = props.initialKeyword
+        void search()
+      }
+    } else await load()
     if (scope === photoScope && props.studentId && active) await refreshPhoto()
   })()
 }, { immediate: true, flush: 'sync' })
-onUnmounted(() => { active = false; generation++; request?.abort(); searchRequest?.abort(); stopPhotoRequests() })
+onUnmounted(() => { active = false; clearTimeout(membershipTimer); generation++; request?.abort(); searchRequest?.abort(); stopPhotoRequests() })
 </script>
 
 <style scoped>
@@ -546,4 +628,18 @@ select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; bac
 .edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .edit-row input { flex: 1 1 120px; min-width: 0; }
 @media (max-width: 480px) { .items li { flex-wrap: wrap; } .search { flex-wrap: wrap; } }
+.entry-actions { display: contents; }
+.query-results { padding: 0 16px; }
+.query-results .notebook-list { border-top: 0; }
+.paged { gap: 0; }
+.items.paged li:last-child { border-bottom: 0; }
+.items.paged li { position: relative; flex-wrap: wrap; gap: 5px 10px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; }
+.paged .item-text { flex: 1 1 55%; }
+.paged .entry-actions { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.paged .entry-actions:not(:has(button, .badge)) { display: none; }
+.paged .item-text > b { display: block; font: 600 19px/1.5 var(--font-sans); }
+.paged .added-date { color: var(--color-text-tertiary); font-size: 12px; }
+.paged .badges { flex-basis: auto; flex-wrap: wrap; }
+.paged .badges:empty { display: none; }
+.paged .link { align-self: center; }
 </style>

@@ -87,13 +87,17 @@ async function exercise(base, teacher, width) {
         data = { items: [{ relationId: 'eased-0', meaningId: 'eased-meaning', status: 'added' }, { relationId: 'eased-1', meaningId: 'eased-meaning', status: 'linked' }, { relationId: 'form', meaningId: 'meaning-c', status: 'added' }] }
       }
     } else if (last === 'photo') data = null
-    else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
-    if (last === 'notebook' && added) data.items.push({ ...existing, id: 'form', wordKey: 'happier', word: 'happier',
+    else if (last === 'summary') {
+      const count = added ? 3 : 1
+      data = { words: count, meanings: count, teacher: 0, recent: count, rejected: 0 }
+    } else data = { items: [{ ...existing, familySource: linked ? { word: 'happy', relationType: 'derived_noun', direction: 'outgoing' } : null }] }
+    if ((last === 'notebook' || last === 'query') && added) data.items.push({ ...existing, id: 'form', wordKey: 'happier', word: 'happier',
       meaning: '更快乐的', meaningKey: '更快乐的',
       familySource: teacher ? { word: 'happy', relationType: 'comparative', direction: 'outgoing' } : null })
-    if (last === 'notebook' && added) data.items.push({ ...existing, id: 'eased', word: 'eased', wordKey: 'eased', familySources: [
+    if ((last === 'notebook' || last === 'query') && added) data.items.push({ ...existing, id: 'eased', word: 'eased', wordKey: 'eased', familySources: [
       { word: 'ease', relationType: 'past_tense', direction: 'outgoing' }, { word: 'ease', relationType: 'past_participle', direction: 'outgoing' },
     ] })
+    if (last === 'query') data = { ...data, page: 1, pageSize: 20, total: data.items.length }
     await route.fulfill({ json: { success: true, data } })
   })
 
@@ -110,10 +114,15 @@ async function exercise(base, teacher, width) {
   await area.getByRole('tab', { name: '学习计划', exact: true }).click()
   const wordList = area.getByRole('list', { name: '生词本里的词' })
   assert.equal(await wordList.isVisible(), false)
-  await area.locator('summary').filter({ hasText: '查看生词本' }).click()
+  if (teacher) await area.locator('summary').filter({ hasText: '查看生词本' }).click()
+  else {
+    await area.getByRole('button', { name: /生词本.*查词与加词/ }).click()
+    await area.getByRole('button', { name: /近 7 天加入/ }).click()
+  }
   await wordList.getByText('happiness').waitFor()
   assert.equal(requests.some(request => request.endsWith('/sources')), false)
   const trigger = page.getByRole('button', { name: '词形与派生词', exact: true })
+  if (!teacher) await area.getByRole('button', { name: '＋ 加词' }).click()
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: '词形与派生词' })
   await dialog.waitFor()
@@ -157,6 +166,7 @@ async function exercise(base, teacher, width) {
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
   assert(await trigger.evaluate(el => el === document.activeElement))
+  if (!teacher) await area.getByRole('button', { name: '生词本', exact: true }).click()
   await wordList.getByText(/来自.*happy.*名词形式/).waitFor()
   await wordList.getByText('happier', { exact: true }).waitFor()
   assert.equal(await wordList.getByText(/来自.*happy.*比较级/).count(), teacher ? 1 : 0)

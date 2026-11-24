@@ -13,7 +13,7 @@ async function main() {
   })
   browser = await chromium.launch({ headless: true })
   for (const width of [390, 1280]) {
-    await fetch(base + '/__control', { method: 'POST', body: JSON.stringify({ reset: true }) })
+    await fetch(base + '/__control', { method: 'POST', body: JSON.stringify({ reset: true, largeNotebook: true }) })
     const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } })
     const errors = [], external = []
     page.on('pageerror', error => errors.push(error.message))
@@ -30,7 +30,6 @@ async function main() {
     await page.getByText('还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。', { exact: true }).waitFor()
     await page.getByRole('tab', { name: '学习计划', exact: true }).click()
     await page.getByText('选择词书和单元，开始日常背单词。', { exact: true }).waitFor()
-    await page.getByLabel('拍照导入单词表').waitFor()
     await page.getByRole('button', { name: '选择词书', exact: true }).click()
     assert.equal(await page.getByText('暂不学习新词', { exact: false }).count(), 0)
     assert.equal(await page.getByRole('button', { name: '结束计划', exact: true }).count(), 0)
@@ -51,12 +50,42 @@ async function main() {
     assert.equal((await saved).status(), 200)
     await page.getByText('计划已创建', { exact: true }).waitFor()
     await page.getByRole('button', { name: '调整范围', exact: true }).waitFor()
-    await page.getByLabel('搜索单词').fill('apple')
-    await page.getByRole('button', { name: '搜索', exact: true }).click()
+    await page.getByRole('button', { name: /生词本.*查词与加词/ }).click()
+    const notebook = page.locator('.notebook-page')
+    await notebook.getByText('1,000', { exact: true }).waitFor()
+    await notebook.getByText('1,048', { exact: true }).waitFor()
+    const reads = async () => (await (await fetch(base + '/__evidence')).json()).data.requests
+      .filter(request => request.path.includes('/notebook')).map(request => request.path)
+    assert.deepEqual(await reads(), ['/api/vocabulary/notebook/summary'])
+    const capture = async name => {
+      if (process.env.NOTEBOOK_SCREENSHOTS) {
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: path.join(process.env.NOTEBOOK_SCREENSHOTS, `notebook-${name}-${width}.png`) })
+      }
+    }
+    await capture('summary')
+    await notebook.getByRole('button', { name: /老师加入/ }).click()
+    await notebook.getByText('找到 182 条释义').waitFor()
+    await notebook.getByRole('button', { name: '下一页' }).click()
+    await notebook.getByText('2 / 10').waitFor()
+    await notebook.getByRole('button', { name: /近 7 天加入/ }).click()
+    await notebook.getByText('找到 24 条释义').waitFor()
+    await notebook.locator('input[type=search]').fill('观察')
+    await notebook.getByText('找到 3 条释义').waitFor()
+    await capture('query')
+    await notebook.getByRole('button', { name: '清空' }).click()
+    await notebook.locator('input[type=search]').fill('apple')
+    await notebook.getByText('没有符合条件的释义').waitFor()
+    await notebook.getByRole('button', { name: /去词库查并加入/ }).click()
+    await page.getByLabel('拍照导入单词表').waitFor()
     await page.getByRole('button', { name: '加入', exact: true }).first().click()
-    await page.locator('summary').filter({ hasText: '查看生词本' }).click()
+    await notebook.getByText('已在生词本', { exact: true }).waitFor()
+    await capture('catalog')
+    await notebook.getByRole('button', { name: '生词本', exact: true }).click()
     await page.getByRole('list', { name: '生词本里的词' }).getByText('apple', { exact: true }).waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
+    assert(!(await reads()).includes('/api/vocabulary/notebook'))
+    await notebook.getByRole('button', { name: '学习计划', exact: true }).click()
     const evidence = (await (await fetch(base + '/__evidence')).json()).data
     const plan = evidence.states['11111111-1111-1111-1111-111111111111'].active
     assert.equal(plan.bookId, 'book-a')

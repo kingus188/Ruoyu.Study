@@ -95,25 +95,30 @@
       </div>
 
       <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession }">
-        <div class="page-overline">
+        <div v-if="!inNotebook" class="page-overline">
           <span class="cn">每日学习</span>
           <span lang="en">DAILY</span>
         </div>
-        <DailyModules :active="dailyModule" @select="setDailyModule" />
+        <DailyModules v-if="!inNotebook" :active="dailyModule" @select="setDailyModule" />
         <section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">
           <ListeningCalendar :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" />
           <TextbookAudio />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
-          <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
+          <nav v-if="!inNotebook" class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
           </nav>
           <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
-          <template v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`">
-            <VocabularyPlans :initial-edit="openScopeEditor" />
-            <VocabularyNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" />
+          <template v-else-if="vocabularySection === 'plans' || inNotebook" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`">
+            <div v-show="!inNotebook" class="plan-settings">
+              <VocabularyPlans :initial-edit="openScopeEditor" />
+              <button v-if="selectedStudent" type="button" class="notebook-entry" @click="setVocabularySection('notebook')">
+                <strong>生词本</strong><span>查词与加词 ›</span>
+              </button>
+            </div>
+            <StudentNotebook v-if="inNotebook" :student-id="selectedStudent?.id || ''" :fetcher="apiFetch" @back="setVocabularySection('plans')" />
           </template>
           <VocabularyStats v-else embedded />
         </section>
@@ -177,7 +182,7 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import type { SharedStudent } from '@shared/composables/useStudentContext'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
-import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
+import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
@@ -204,7 +209,7 @@ import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
-type VocabularySection = 'learning' | 'plans' | 'statistics'
+type VocabularySection = 'learning' | 'plans' | 'notebook' | 'statistics'
 type DailyModule = 'vocabulary' | 'listening'
 
 // The sign-in line comes from the rotation pool (ADR-0030); the default stays when the pool is empty or unreachable.
@@ -253,6 +258,7 @@ const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
+const inNotebook = computed(() => dailyModule.value === 'vocabulary' && vocabularySection.value === 'notebook')
 const vocabularySession = ref(false)
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
@@ -378,6 +384,10 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
 </script>
 
 <style scoped>
+.plan-settings { display: grid; gap: 14px; }
+.notebook-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 15px 18px; background: var(--role-accent-soft); color: var(--color-brand); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-md); font: inherit; cursor: pointer; }
+.notebook-entry span { font-size: 13px; }
+
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }
 .access-message h2 { font-size: 20px; }
 .access-message p { margin: 12px 0 20px; color: var(--color-text-secondary); }

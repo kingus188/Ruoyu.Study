@@ -4,6 +4,18 @@
 > [Vocabulary Learning CONTEXT](../../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)（Vocabulary Notebook、Notebook Item、
 > Meaning Submission、Supplementary Book）。本文只记录 Student 的接口、数据与集成契约。
 
+## Student notebook reads after the learning migration
+
+Under [ADR-0033](../../../../../../docs/adr/0033-lexarbor-learner-handoff.md), Lexarbor owns notebook data, review synchronization and query execution. Student forwards each authorized learner path under `/api/vocabulary/students/{studentId}/notebook` to the same path under `/learning/v1`, using the existing learning caller and store binding.
+
+| Route suffix | Provider response |
+|---|---|
+| `GET /summary` | `words, meanings, teacher, recent, rejected`. Recent covers today and the six preceding Beijing calendar dates. |
+| `GET /query` | `total, page, pageSize, items`. The provider intersects filters, orders by addition time descending and ID ascending, and clamps the requested page. Each item retains review details, learned state and family sources. |
+| `POST /membership` | `included` contains exact, non-rejected pairs present in the request. |
+
+Deploy a Lexarbor release implementing [Lexarbor #466](https://github.com/philfanzhou/Lexarbor/issues/466) before enabling this portal version. The full-list endpoint remains available for existing callers.
+
 ## HTTP 接口
 
 受信任内部调用（ADR-0002/ADR-0019）：studentId 与 actor 由 Portal 在请求边界校验后注入。
