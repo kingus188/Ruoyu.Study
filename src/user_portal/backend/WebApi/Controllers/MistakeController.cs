@@ -177,8 +177,11 @@ public class MistakeController : ControllerBase
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
                     Description = item.RootCause,
-                    QuestionText = item.ConversationSource?.Statement, StudentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
-                    Evidence = item.ConversationSource?.Evidence, ReferenceAnswer = item.ConversationSource?.ReferenceAnswer,
+                    QuestionText = item.AnalysisSnapshot?.Statement ?? item.ConversationSource?.Statement,
+                    StudentAnswer = item.AnalysisSnapshot?.StudentAnswer ?? item.ConversationSource?.StudentAttempt?.Quote,
+                    ReferenceAnswer = item.AnalysisSnapshot?.ReferenceAnswer ?? item.ConversationSource?.ReferenceAnswer,
+                    Explanation = item.AnalysisSnapshot?.Explanation,
+                    Evidence = item.AnalysisSnapshot?.Evidence ?? item.ConversationSource?.Evidence,
                     AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 }
             });

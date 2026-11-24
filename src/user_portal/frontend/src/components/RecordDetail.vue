@@ -71,14 +71,9 @@
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
               </svg>
             </div>
-            <div class="image-zoom-btn" @click.stop="openImagePreview">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                <line x1="11" y1="8" x2="11" y2="14"/>
-                <line x1="8" y1="11" x2="14" y2="11"/>
-              </svg>
-            </div>
+            <button type="button" class="record-photo-zoom" :aria-label="`放大第 ${currentImageIndex + 1} 张图片`" title="查看大图" @click.stop="openImagePreview">
+              <PhotoZoomIcon badge />
+            </button>
             <div v-if="imageUrls.length > 1" class="image-nav-overlay" @click.stop>
               <button class="nav-btn prev" @click="prevImage">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -179,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import PhotoZoomIcon from '@shared/components/common/PhotoZoomIcon.vue'
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { ref, computed, watch } from 'vue'
 import type { RecordItem } from '@/types'
@@ -549,40 +545,6 @@ const canDelete = computed(() => {
   text-align: center;
 }
 
-.image-zoom-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
-  color: var(--color-surface-elevated);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s var(--ease-out-quart);
-  z-index: 5;
-}
-
-.detail-image-wrapper:hover .image-zoom-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .image-zoom-btn {
-    opacity: 1;
-  }
-}
-
-.image-zoom-btn:hover {
-  background: color-mix(in srgb, var(--color-brand-light) 90%, transparent);
-  transform: scale(1.1);
-}
 
 @media (max-width: 767px) {
   .image-delete-btn {
@@ -591,11 +553,6 @@ const canDelete = computed(() => {
     right: auto;
   }
 
-  .image-zoom-btn {
-    top: 12px;
-    right: 12px;
-    left: auto;
-  }
 }
 
 .thumbnail-strip {

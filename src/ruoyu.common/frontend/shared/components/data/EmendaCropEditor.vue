@@ -19,7 +19,9 @@
       <header v-show="!fullscreen || settings"><strong>原始照片</strong><div class="selectors">
         <select v-if="regions.length > 1" v-model.number="part" :disabled="busy" aria-label="题图片段"><option v-for="(_, index) in regions" :key="index" :value="index">片段 {{ index + 1 }}</option></select>
         <select :value="region.sourceId" :disabled="busy" aria-label="框选原图" @change="changeSource"><option v-for="(entry, index) in sources" :key="entry.id" :value="entry.id">原图 {{ index + 1 }}</option></select>
-        <button v-if="!fullscreen && image?.url" type="button" :aria-pressed="zoomed" @click="toggleZoom">{{ zoomed ? '适合窗口' : '放大原图' }}</button>
+        <button v-if="!fullscreen && image?.url" type="button" class="source-zoom" :aria-label="zoomLabel" :title="zoomLabel" @click="toggleZoom">
+          <PhotoZoomIcon :fit="zoomed" />
+        </button>
       </div></header>
       <div v-if="zoomed && !fullscreen" class="view-tools" role="group" aria-label="放大后的手势">
           <button type="button" :aria-pressed="panning" @click="panning = true">平移查看</button>
@@ -58,6 +60,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { EmendaRegion, EmendaSource, EmendaImageState } from '../../types/emenda'
 const props = defineProps<{ regions: EmendaRegion[]; originals: EmendaRegion[]; sources: EmendaSource[]; images: Record<string, EmendaImageState>; fullscreen?: boolean; adding?: boolean; title?: string; saveLabel?: string; sourceLabel?: string; backLabel?: string; busy?: boolean; canSave?: boolean; message?: string }>()
@@ -79,6 +82,7 @@ function selectTool(key: typeof canvasTools[number]['key']) {
 const part = ref(0)
 const mat = ref<HTMLElement>()
 const zoomed = ref(false)
+const zoomLabel = computed(() => zoomed.value ? '适合窗口' : '放大原图')
 const panning = ref(false)
 async function toggleZoom() {
   zoomed.value = !zoomed.value
@@ -193,6 +197,7 @@ header span, .tools { font-size: 12px; color: var(--ink-muted); }
 .selectors { font-size: 13px; display: flex; flex-wrap: wrap; gap: 5px; }
 select, input, button { max-width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; }
 .mat, .preview-mat { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 210px; padding: 22px 14px; }
+.selectors .source-zoom { display: grid; place-items: center; width: 44px; min-height: 44px; }
 .mat { background-color: #38463f; background-image: radial-gradient(#58665e 1px, transparent 1px); background-size: 10px 10px; }
 .stage { position: relative; width: fit-content; max-width: 100%; touch-action: none; user-select: none; cursor: crosshair; box-shadow: 0 4px 12px #16261d55; }
 .stage img { display: block; max-width: 100%; max-height: 48dvh; width: auto; height: auto; }

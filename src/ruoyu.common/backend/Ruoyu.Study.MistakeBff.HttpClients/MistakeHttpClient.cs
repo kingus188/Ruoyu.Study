@@ -62,6 +62,9 @@ public class MistakeSourceRegionDto
 public class MistakeItemDto
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorksheetAnalysisSnapshot? AnalysisSnapshot { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConversationQuestionSnapshot? ConversationSource { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ConversationActive { get; set; }

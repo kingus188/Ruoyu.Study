@@ -143,7 +143,10 @@
       @cancel="cancelDelete"
     />
 
-    <RecordDetail
+    <MistakeArchiveDetail v-if="activeCategory === 'mistake'" :visible="showDetail" :record="detailData"
+      :loading="detailLoading" :error="archiveError" :previewing="showImagePreview"
+      @close="closeDetail" @close-preview="showImagePreview = false" @retry="selectedRecord && openDetail(selectedRecord)" @preview="handleOpenPreview" />
+    <RecordDetail v-else
       :visible="showDetail"
       :record="selectedRecord"
       :detail-data="detailData"
@@ -202,6 +205,7 @@ import type { EmendaJob } from '@shared/types/emenda'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import UploadRecordCard from './UploadRecordCard.vue'
+import MistakeArchiveDetail from './MistakeArchiveDetail.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
@@ -281,6 +285,8 @@ const showUploadDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
+const archiveError = ref('')
+let detailRequest = 0
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
@@ -396,6 +402,8 @@ const emptyStateDesc = computed(() => {
 })
 
 watch(selectedStudent, () => {
+  closeDetail()
+  showImagePreview.value = false
   currentPage.value = 1
   selectedSubject.value = null
   openSubjects.value = []
@@ -679,6 +687,8 @@ const openDetail = async (item: RecordItem) => {
     openUploadDetail(item)
     return
   }
+  const request = ++detailRequest
+  archiveError.value = ''
   selectedRecord.value = item
   showDetail.value = true
   detailLoading.value = true
@@ -691,7 +701,9 @@ const openDetail = async (item: RecordItem) => {
     const apiBase = '/api/mistake'
 
     const response = await apiFetch(`${apiBase}/${item.id}?${params}`)
+    if (!response.ok) throw new Error('Detail request failed')
     const result = await response.json()
+    if (request !== detailRequest) return
     if (result.success && result.data) {
       detailData.value = {
         ...result.data,
@@ -709,9 +721,10 @@ const openDetail = async (item: RecordItem) => {
       detailLoading.value = false
       return
     }
-  } catch (error) {
+  } catch {
+    if (request === detailRequest) archiveError.value = '暂时无法读取这道错题。'
   } finally {
-    detailLoading.value = false
+    if (request === detailRequest) detailLoading.value = false
   }
 }
 
@@ -750,6 +763,7 @@ const openUploadDetail = async (item: RecordItem) => {
 }
 
 const closeDetail = () => {
+  detailRequest++
   showDetail.value = false
 }
 

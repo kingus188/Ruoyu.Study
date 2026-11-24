@@ -123,6 +123,30 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
+    public async Task GetMistake_WorksheetSnapshot_ProjectsAnalysisIndependentlyOfReviewerCause()
+    {
+        SetupAuthenticatedClient();
+        var item = new MistakeItemDto
+        {
+            Id = "worksheet-item", StudentId = OwnStudentId,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
+            AnalysisSnapshot = new("Expand", "3x+2", "3x+6", "Distribute the factor.", "The constant was not multiplied.", 2),
+            RootCause = "Reviewer note"
+        };
+        Factory.MockMistakeClient.Setup(c => c.GetMistakeItemAsync(item.Id, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+        using var response = await Client.GetAsync($"/api/mistake/{item.Id}");
+        response.EnsureSuccessStatusCode();
+        using var payload = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var detail = payload.RootElement.GetProperty("data");
+        detail.GetProperty("questionText").GetString().Should().Be("Expand");
+        detail.GetProperty("studentAnswer").GetString().Should().Be("3x+2");
+        detail.GetProperty("referenceAnswer").GetString().Should().Be("3x+6");
+        detail.GetProperty("explanation").GetString().Should().Be("Distribute the factor.");
+        detail.GetProperty("evidence").GetString().Should().Be("The constant was not multiplied.");
+        detail.GetProperty("description").GetString().Should().Be("Reviewer note");
+    }
+
+    [Fact]
     public async Task GetMistake_NonExistentId_ReturnsError()
     {
         // Arrange
