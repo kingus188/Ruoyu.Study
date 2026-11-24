@@ -1,66 +1,73 @@
 <template>
-  <header class="panel-head">
-    <button class="back" @click="p.page === 'summary' ? p.open() : p.close()">← {{ p.page === 'summary' ? '选单元' : '背单词' }}</button>
-    <span class="dialog-title">单元突击</span>
-  </header>
-  <main class="scroll">
-    <template v-if="p.page === 'pick'">
-      <h2>单元突击</h2><p>选择一个单元和出题方式，全部答完后看小结。</p>
-      <button v-if="p.session" class="resume" :disabled="p.busy" @click="p.resume">
-        {{ p.session.nextQuestion ? '继续上次练习' : '查看最近小结' }}
-        <small>{{ scope }} · {{ p.modeLabel(p.session.mode) }} · {{ p.session.roundAnswered }} / {{ p.session.roundTotal }} 题</small>
-      </button>
-      <div v-if="p.books.length" class="cover">
-        <label for="practice-book">练习教材</label>
-        <select id="practice-book" :value="p.bookId" :disabled="p.busy || p.confirming" @change="p.selectBook(($event.target as HTMLSelectElement).value)">
-          <option v-for="b in p.books" :key="b.id" :value="b.id">{{ b.bookName }}</option>
-        </select>
-        <small v-if="p.units.length">{{ p.units.length }} 个单元</small>
-      </div>
-      <div class="section"><h3>选择单元</h3><small>全部答完后看小结</small></div>
-      <label v-for="u in p.units" :key="u.id" class="unit" :class="{selected:p.selectedUnitId === u.id}">
-        <span class="number"><small>UNIT</small>{{ u.number }}</span>
-        <span>{{ u.title || 'Unit ' + u.number }}</span>
-        <input type="radio" name="practice-unit" :checked="p.selectedUnitId === u.id" @change="p.selectUnit(u.id)" :disabled="p.busy || p.confirming" />
-      </label>
-      <p v-if="!p.busy && !p.error && !p.units.length">暂无可选单元。</p>
-    </template>
-    <template v-else-if="p.session">
-      <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }} · {{ p.modeLabel(p.session.mode) }}</p>
-      <div class="cover"><span>首轮答对</span><div><strong>{{ p.session.firstPassCorrect }}</strong> / {{ p.session.total }} 题</div>
-        <small>已订正 {{ p.session.mistakes.length - p.outstanding }} 题 · 待订正 {{ p.outstanding }} 题</small>
-      </div>
-      <div class="section"><h3>首轮错词</h3><small>{{ p.session.mistakes.length }} 个词义</small></div>
-      <p v-if="!p.session.mistakes.length">本次复习首轮全部答对。</p>
-      <div v-for="m in p.session.mistakes" :key="m.target.meaningId" class="miss">
-        <div><b lang="en">{{ m.target.word }}</b><small>{{ m.target.partOfSpeech }} {{ m.target.meaning }}
-          {{ m.corrected ? ' · 已订正' : '' }}</small></div>
-        <button :disabled="p.busy || p.added.has(m.target.meaningId)" @click="p.add(m.target)">{{ p.added.has(m.target.meaningId) ? '已加入' : '+ 生词本' }}</button>
-      </div>
-    </template>
-  </main>
-  <footer>
-    <p v-if="p.error" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
-    <p v-if="p.busy" role="status">正在读取…</p>
-    <template v-if="p.page === 'pick'">
-      <div v-if="p.confirming"><p>开始新练习将替换上一次的答题和订正记录。</p>
-        <div class="actions"><button @click="p.confirming = false">取消</button><button class="primary" @click="p.start(true)">替换并开始</button></div>
-      </div>
-      <fieldset v-if="!p.confirming" class="modes" :disabled="p.busy">
-        <legend>出题方式</legend>
-        <label v-for="m in practiceModes" :key="m.value" :class="{selected:p.mode === m.value}">
-          <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.mode = m.value" />
-          <b>{{ m.label }} · {{ m.level }}</b><small>{{ m.detail }}</small>
-        </label>
-      </fieldset>
-      <div v-if="!p.confirming" class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
-          <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
-        <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
-      </div>
-    </template>
-    <div v-else class="actions"><button v-if="p.outstanding" class="primary" :disabled="p.busy" @click="p.retryMisses">重练 {{ p.outstanding }} 道错题</button>
-      <button @click="p.open">返回选单元</button></div>
-  </footer>
+  <div class="practice-panel" :class="{ summary: p.page === 'summary' }">
+    <header class="panel-head">
+      <button class="back" @click="p.page === 'summary' ? p.open() : p.close()">← {{ p.page === 'summary' ? '选单元' : '背单词' }}</button>
+      <span class="dialog-title">单元突击</span>
+      <h2 v-if="p.page === 'pick'" class="desktop-title">单元突击</h2>
+    </header>
+    <div class="scroll">
+      <template v-if="p.page === 'pick'">
+        <h2>单元突击</h2><p>选择一个单元和出题方式，全部答完后看小结。</p>
+        <button v-if="p.session" class="resume" :disabled="p.busy" @click="p.resume">
+          {{ p.session.nextQuestion ? '继续上次练习' : '查看最近小结' }}
+          <small>{{ scope }} · {{ p.modeLabel(p.session.mode) }} · {{ p.session.roundAnswered }} / {{ p.session.roundTotal }} 题</small>
+        </button>
+        <div v-if="p.books.length" class="cover">
+          <label for="practice-book">练习教材</label>
+          <select id="practice-book" :value="p.bookId" :disabled="p.busy || p.confirming" @change="p.selectBook(($event.target as HTMLSelectElement).value)">
+            <option v-for="b in p.books" :key="b.id" :value="b.id">{{ b.bookName }}</option>
+          </select>
+          <small v-if="p.units.length">{{ p.units.length }} 个单元</small>
+        </div>
+        <div class="section"><h3>选择单元</h3></div>
+        <div class="units">
+          <label v-for="u in p.units" :key="u.id" class="unit" :class="{selected:p.selectedUnitId === u.id}">
+            <span class="number"><small>UNIT</small>{{ u.number }}</span>
+            <span>{{ u.title || 'Unit ' + u.number }}</span>
+            <input type="radio" name="practice-unit" :checked="p.selectedUnitId === u.id" @change="p.selectUnit(u.id)" :disabled="p.busy || p.confirming" />
+          </label>
+        </div>
+        <p v-if="!p.busy && !p.error && !p.units.length">暂无可选单元。</p>
+      </template>
+      <template v-else-if="p.session">
+        <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }} · {{ p.modeLabel(p.session.mode) }}</p>
+        <div class="cover"><span>首轮答对</span><div><strong>{{ p.session.firstPassCorrect }}</strong> / {{ p.session.total }} 题</div>
+          <small>已订正 {{ p.session.mistakes.length - p.outstanding }} 题 · 待订正 {{ p.outstanding }} 题</small>
+        </div>
+        <div class="mistakes">
+          <div class="section"><h3>首轮错词</h3><small>{{ p.session.mistakes.length }} 个词义</small></div>
+          <p v-if="!p.session.mistakes.length">本次复习首轮全部答对。</p>
+          <div v-for="m in p.session.mistakes" :key="m.target.meaningId" class="miss">
+            <div><b lang="en">{{ m.target.word }}</b><small>{{ m.target.partOfSpeech }} {{ m.target.meaning }}
+              {{ m.corrected ? ' · 已订正' : '' }}</small></div>
+            <button :disabled="p.busy || p.added.has(m.target.meaningId)" @click="p.add(m.target)">{{ p.added.has(m.target.meaningId) ? '已加入' : '+ 生词本' }}</button>
+          </div>
+        </div>
+      </template>
+    </div>
+    <footer>
+      <p v-if="p.error" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
+      <p v-if="p.busy" role="status">正在读取…</p>
+      <template v-if="p.page === 'pick'">
+        <div v-if="p.confirming"><p>开始新练习将替换上一次的答题和订正记录。</p>
+          <div class="actions"><button @click="p.confirming = false">取消</button><button class="primary" @click="p.start(true)">替换并开始</button></div>
+        </div>
+        <fieldset v-if="!p.confirming" class="modes" :disabled="p.busy">
+          <legend>出题方式</legend>
+          <label v-for="m in practiceModes" :key="m.value" :class="{selected:p.mode === m.value}">
+            <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.mode = m.value" />
+            <b>{{ m.label }} · {{ m.level }}</b><small>{{ m.detail }}</small>
+          </label>
+        </fieldset>
+        <div v-if="!p.confirming" class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
+            <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
+          <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
+        </div>
+      </template>
+      <div v-else class="actions"><button v-if="p.outstanding" class="primary" :disabled="p.busy" @click="p.retryMisses">重练 {{ p.outstanding }} 道错题</button>
+        <button @click="p.open">返回选单元</button></div>
+    </footer>
+  </div>
 </template>
 <script setup lang="ts">
 import { computed, type UnwrapNestedRefs } from 'vue'
@@ -73,6 +80,7 @@ const scope = computed(() => {
 })
 </script>
 <style scoped>
+.practice-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .panel-head, footer, .scroll { width:100%; max-width:640px; margin-inline:auto; box-sizing:border-box; }
 .panel-head, .section, .actions, .unit, .miss { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .panel-head, footer { flex:none; padding:8px 20px; }
@@ -106,6 +114,7 @@ p { margin:4px 0 12px; }
 button { font:inherit; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-elevated); color:var(--color-text-primary); min-height:44px; padding:8px 14px; cursor:pointer; }
 button:disabled { opacity:.55; cursor:default; }
 button.back { padding-inline:0; border:0; background:transparent; }
+.desktop-title { display: none; }
 footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--color-border); background:var(--color-surface-elevated); }
 .actions > * { flex:1; }
 .actions .primary { color:var(--color-surface-elevated); background:var(--color-brand); font-weight:600; }
@@ -118,4 +127,38 @@ footer { padding-bottom:calc(12px + env(safe-area-inset-bottom)); border-top:1px
 .modes b { font-size:14px; }
 .modes small { font-size:12px; overflow-wrap:anywhere; }
 .modes:disabled label { opacity:.55; cursor:default; }
+@media (min-width: 1024px) {
+  .practice-panel { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(236px, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .panel-head, footer, .scroll { max-width: none; margin: 0; }
+  .panel-head { grid-column: 1 / -1; padding-inline: var(--desk-pad); }
+  .practice-panel:not(.summary) .panel-head { flex-direction: row-reverse; padding-block: 10px; }
+  .desktop-title { display: block; margin: 0; font-size: 25px; }
+  .practice-panel:not(.summary) .dialog-title, .practice-panel:not(.summary) .scroll > h2 { display: none; }
+  .scroll, footer { padding: clamp(16px, 2.5vh, 26px) var(--desk-pad); }
+  footer { align-self: start; max-height: 100%; overflow: auto; border: 0; border-inline-start: 1px solid var(--color-border); background: transparent; }
+  .cover { padding-block: 14px; }
+  .scroll > p { margin-bottom: 0; }
+  .units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .unit { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 8px 10px; gap: 8px; overflow-wrap: anywhere; }
+  .unit.selected { border-color: var(--color-brand); }
+  .unit input { width: 16px; height: 16px; }
+  .number { font-size: 21px; min-width: 30px; }
+  .modes { grid-template-columns: 1fr; gap: 8px; margin-bottom: 18px; }
+  .modes legend { font: 600 19px var(--font-display); color: var(--color-text-primary); margin-bottom: 12px; }
+  .modes label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px; }
+  .modes input { position: static; opacity: 1; width: 16px; height: 16px; grid-row: span 2; accent-color: var(--color-brand); }
+  .modes small { grid-column: 2; }
+  .actions { flex-direction: column; align-items: stretch; }
+  .actions > span { display: grid; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
+  .selection-scope { white-space: normal; color: var(--color-text-primary); }
+  .summary { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .summary .scroll { display: grid; grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; align-content: start; column-gap: var(--desk-pad); }
+  .summary .scroll > h2, .summary .scroll > p, .summary .cover { grid-column: 1; }
+  .summary .cover { align-self: start; }
+  .summary .mistakes { grid-column: 2; grid-row: 1 / 4; }
+  .summary .section { margin-top: 0; }
+  .summary footer { padding-block: 14px; border-inline: 0; border-top: 1px solid var(--color-border); }
+  .summary .actions { flex-direction: row; justify-content: flex-end; }
+  .summary .actions > button { flex: 0 1 auto; }
+}
 </style>

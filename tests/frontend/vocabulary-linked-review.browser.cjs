@@ -20,7 +20,7 @@ async function main() {
   for (const free of [false, true]) {
     for (const direction of ['FormChoice', 'RelationChoice', 'FormFill']) await exercise(base, direction, free)
   }
-  await continuousDay(base)
+  for (const width of [390, 1280]) await continuousDay(base, width)
   console.log('Continuous 50-word session passed, including resume and the transition into assigned review.')
   console.log('Six 375 px daily/free review flows passed: linked prompts, keyboard answers, audio and no horizontal overflow.')
 }
@@ -37,21 +37,26 @@ async function openToday(page, base) {
   await page.getByRole('button', { name: '日常', exact: true }).click()
 }
 
-async function continuousDay(base) {
+async function continuousDay(base, width) {
   const configure = body => fetch(base + '/__control', { method: 'POST', body: JSON.stringify(body) })
   await configure({ reset: true })
   await configure({ dailyTarget: 25, learned: 24 })
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const mobile = width < 1024
+  const page = await browser.newPage({ viewport: { width, height: mobile ? 844 : 720 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' })
   await openToday(page, base)
   const actions = page.locator('.modes-row button')
   await page.getByText('新词 25 个 · 复习 25 个').waitFor()
   assert.deepEqual(await actions.allTextContents(), ['开始学习', '再来一组'])
   assert.equal(await actions.nth(1).isDisabled(), true)
   const capture = async name => {
-    if (process.env.VOCABULARY_SCREENSHOTS) await page.screenshot({ animations: 'disabled', path: path.join(process.env.VOCABULARY_SCREENSHOTS, name + '.png') })
+    if (!process.env.VOCABULARY_SCREENSHOTS) return
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(resolve))))
+    const filename = (mobile ? '' : 'desktop-') + name + '.png'
+    await page.screenshot({ animations: 'disabled', path: path.join(process.env.VOCABULARY_SCREENSHOTS, filename) })
   }
   await actions.first().scrollIntoViewIfNeeded()
   await page.getByText('从今天开始积累', { exact: true }).waitFor()
+  if (!mobile) assert(await page.locator('.portal-view').evaluate(el => el.scrollHeight <= el.clientHeight + 1))
   await capture('daily-entry')
   const layer = page.locator('.study')
   const meter = layer.locator('.study-progress-text b')

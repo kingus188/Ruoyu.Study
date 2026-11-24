@@ -8,45 +8,52 @@
     <template v-else>
       <div class="today" :class="{ 'is-replaced': focusOpen && desktop }" :inert="focusOpen">
         <VocabularyCheckIns :refresh-key="checkInRefreshKey" />
-        <div v-if="today && !noPlan" class="card progress">
-          <div class="card-head">
-            <h2>今日任务</h2>
+        <div class="daily-tasks">
+          <div v-if="today && !noPlan" class="card progress">
+            <div class="card-head">
+              <h2>今日任务</h2>
+            </div>
+            <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
+            <div class="meter">
+              <div class="meter-label"><span>今日学习进度</span><b>{{ dailyProgress.done }} / {{ dailyProgress.total }}</b></div>
+              <div class="bar"><i :style="{ width: percent(dailyProgress.done, dailyProgress.total) + '%' }"></i></div>
+              <p class="hint">新词 {{ newWordProgress.total }} 个 · 复习 {{ reviewRequired }} 个</p>
+            </div>
+            <template v-if="today.dayCompleted">
+              <p class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+              <p v-if="canStartExtra" class="hint">{{ today.extraReviewBatch?.completedAt === null
+                ? `上次复习到 ${today.extraReviewBatch.completed} / ${today.extraReviewBatch.required}，点「再来一组」继续。`
+                : `再来一组可复习最多 ${today.extraReviewBatchSize} 个已学词。` }}</p>
+            </template>
+            <div v-else-if="noTaskToday" class="expand-prompt" role="status">
+              <p v-if="today.learning">今天暂无任务。可以在「学习计划」追加词书或单元，明天继续学习。</p>
+              <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。可以在「学习计划」追加词书或单元。</p>
+            </div>
           </div>
-          <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
-          <div class="meter">
-            <div class="meter-label"><span>今日学习进度</span><b>{{ dailyProgress.done }} / {{ dailyProgress.total }}</b></div>
-            <div class="bar"><i :style="{ width: percent(dailyProgress.done, dailyProgress.total) + '%' }"></i></div>
-            <p class="hint">新词 {{ newWordProgress.total }} 个 · 复习 {{ reviewRequired }} 个</p>
+          <div v-if="noPlan" class="card progress free-review">
+            <div class="card-head">
+              <h2>自由复习</h2>
+            </div>
+            <p>还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。</p>
+            <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
+            <p v-if="reviews && reviews.allDue === 0" class="hint">暂无到期复习</p>
+            <p class="hint">独立复习不计入计划进度或打卡。</p>
           </div>
-          <template v-if="today.dayCompleted">
-            <p class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
-            <p v-if="canStartExtra" class="hint">{{ today.extraReviewBatch?.completedAt === null
-              ? `上次复习到 ${today.extraReviewBatch.completed} / ${today.extraReviewBatch.required}，点「再来一组」继续。`
-              : `再来一组可复习最多 ${today.extraReviewBatchSize} 个已学词。` }}</p>
+          <template v-if="!studying">
+            <p v-if="error" class="message error" role="alert">{{ error }} <button :disabled="loading" class="secondary" @click="retry">重试</button></p>
+            <p v-if="notice" class="message" role="status">{{ notice }}</p>
+            <p v-if="loading" class="loading" role="status">正在读取…</p>
           </template>
-          <div v-else-if="noTaskToday" class="expand-prompt" role="status">
-            <p v-if="today.learning">今天暂无任务。可以在「学习计划」追加词书或单元，明天继续学习。</p>
-            <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。可以在「学习计划」追加词书或单元。</p>
+          <div class="modes-row">
+            <button :disabled="loading || !dailyAvailable" :data-recommended="dailyAvailable || undefined" @click="start('daily')">开始学习</button>
+            <button :disabled="loading || !canStartExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再来一组</button>
           </div>
         </div>
-        <div v-if="noPlan" class="card progress">
-          <div class="card-head">
-            <h2>自由复习</h2>
-          </div>
-          <p>还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。</p>
-          <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
-          <p v-if="reviews && reviews.allDue === 0" class="hint">暂无到期复习</p>
-          <p class="hint">独立复习不计入计划进度或打卡。</p>
-        </div>
-        <template v-if="!studying">
-          <p v-if="error" class="message error" role="alert">{{ error }} <button :disabled="loading" class="secondary" @click="retry">重试</button></p>
-          <p v-if="notice" class="message" role="status">{{ notice }}</p>
-          <p v-if="loading" class="loading" role="status">正在读取…</p>
-        </template>
-        <div class="modes-row">
-          <button :disabled="loading || !dailyAvailable" :data-recommended="dailyAvailable || undefined" @click="start('daily')">开始学习</button>
-          <button :disabled="loading || !canStartExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再来一组</button>
-        </div>
+        <button ref="practiceEntry" type="button" class="practice-entry" @click="practice.open">
+          <span class="practice-book" aria-hidden="true"><i></i></span>
+          <span class="entry-copy"><strong>单元突击</strong><small>选一个教材单元，集中练习</small></span>
+          <span class="entry-arrow" aria-hidden="true">→</span>
+        </button>
       </div>
       <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
            Desktop: study in place of today's tasks, keeping the portal navigation. -->
@@ -70,7 +77,7 @@
               </div>
             </div>
           </header>
-          <div v-if="practicing && practice.session?.nextQuestion && !practiceQuestion" class="study-main fill">
+          <div v-if="practicing && practice.session?.nextQuestion && !practiceQuestion" class="study-main fill practice-spelling">
             <div class="study-prompt">
               <p class="practice-meta">{{ practice.unitLabel(practice.session.unitId, practice.session.bookId) }} · {{ practice.session.nextQuestion.partOfSpeech || '英文拼写' }}</p>
               <h3 lang="zh">{{ practice.session.nextQuestion.meaning }}</h3>
@@ -82,7 +89,7 @@
               @keydown.enter="submitPracticeKey" />
             <p v-if="practice.feedback" class="practice-scored" role="status">{{ practice.feedback.correct ? '拼写正确' : '正确拼写' }} <b lang="en">{{ practice.feedback.target.word }}</b></p>
           </div>
-          <div v-else-if="q && qVisible" :key="q.id" ref="questionArea" class="study-main" :class="{ fill: qSpelling, linked: !!link }">
+          <div v-else-if="q && qVisible" :key="q.id" ref="questionArea" class="study-main" :class="{ fill: qSpelling, choice: !qSpelling, linked: !!link }">
             <div ref="promptBlock" class="study-prompt" :class="{ linked: link }">
               <!-- Word-family questions draw the relationship: source word → relation → target.
                    Labels stay English until the answer is scored, then gain their Chinese names. -->
@@ -206,8 +213,7 @@ const partOfSpeechLabels: Record<string, string> = {
   preposition: '介词', conjunction: '连词', determiner: '限定词', article: '冠词',
   numeral: '数词', interjection: '感叹词',
 }
-const props = defineProps<{ unitPractice?: boolean }>()
-const emit = defineEmits<{ 'create-plan': []; 'close-practice': []; session: [active: boolean] }>()
+const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 // Word-family questions share one diagram whose "?" already marks what to answer, so the question is
 // only the group's accessible name. It stays generic so no Chinese relation name leaks before scoring.
 const linkAsks: Record<string, string> = {
@@ -218,8 +224,12 @@ const linkAsks: Record<string, string> = {
 }
 const { extraBatch, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning()
 const practice = reactive(useUnitPractice(studentId))
-watch(() => props.unitPractice && studentId.value, enabled => { if (enabled) practice.open() }, { immediate: true })
-watch(() => practice.page, page => { if (props.unitPractice && page === 'closed') emit('close-practice') })
+const practiceEntry = ref<HTMLButtonElement | null>(null)
+watch(() => practice.page, async page => {
+  await nextTick()
+  if (page === 'closed') practiceEntry.value?.focus({ preventScroll: true })
+  if (page === 'pick' || page === 'summary') layer.value?.focus({ preventScroll: true })
+})
 const practicing = computed(() => practice.page === 'answer')
 const focusOpen = computed(() => studying.value || practice.page !== 'closed')
 const focusProgress = computed(() => {
@@ -524,6 +534,15 @@ onUnmounted(() => {
 .learning, .study { --font-latin: 'Inter', var(--font-sans); }
 .learning { width: 100%; color: var(--color-text-primary); }
 .today { display: flex; flex-direction: column; gap: 12px; }
+.daily-tasks { display: grid; gap: 12px; min-width: 0; }
+button.practice-entry { display: flex; align-items: center; gap: 14px; padding: 14px 18px; text-align: left; color: var(--color-brand); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-lg); }
+.practice-book { position: relative; flex: none; width: 32px; height: 40px; border-radius: 3px 5px 5px 3px; background: var(--color-brand); border-left: 4px double var(--color-surface-elevated); box-shadow: inset 0 -3px var(--color-accent-green-border); transform: rotate(-7deg); }
+.practice-book::before { content: ''; position: absolute; left: 6px; top: 12px; width: 12px; height: 6px; border-block: 1px solid var(--color-surface-elevated); }
+.practice-book i { position: absolute; top: 0; right: 4px; width: 6px; height: 10px; background: var(--color-accent-yellow-border); clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+.entry-copy { display: grid; gap: 3px; }
+.entry-copy strong { font: 600 19px var(--font-display); }
+.entry-copy small { font: 13px var(--font-sans); color: var(--color-text-secondary); }
+.entry-arrow { margin-left: auto; font-size: 21px; }
 .card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .empty { align-items: flex-start; }
@@ -697,19 +716,38 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .options button { min-height: 44px; padding: 6px 12px; }
   .text { font-size: 15px; }
 }
+/* The inline session inherits the available height from the portal content area. */
+.today.is-replaced { display: none; }
 @media (min-width: 1024px) {
-  .study { padding-top: 0; }
-  .study-head { padding: 22px 24px 8px 14px; }
+  .today { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(220px, 1fr); gap: 16px; }
+  .free-review { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 14px; }
+  .free-review > p { grid-column: 1 / -1; }
+  .free-review .due-count { grid-column: 2; grid-row: 1; }
+  .free-review .due-count b { font-size: 25px; }
+  .today > .checkins { grid-column: 1 / -1; }
+  button.practice-entry { position: relative; align-items: flex-start; flex-direction: column; justify-content: center; gap: 18px; padding: 24px; }
+  .entry-arrow { position: absolute; right: 22px; bottom: 22px; }
+  .entry-copy { padding-right: 18px; }
+  .entry-copy strong { font-size: 23px; }
+  .study.is-inline { --desk-pad: clamp(18px, 2.4vw, 36px); position: relative; inset: auto; z-index: auto; flex: 1; min-height: 0; height: auto; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
+  .study-head { max-width: none; padding: 16px var(--desk-pad); border-bottom: 1px solid var(--color-border); }
   .study-progress { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 24px; }
-  .study-main { gap: 24px; }
+  .study-main { max-width: none; padding: var(--desk-pad); }
+  .study-main.choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: safe center; gap: var(--desk-pad); }
+  .choice .study-prompt { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; margin: 0; padding: 22px; border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-lg); background: var(--color-accent-green-bg); }
+  .choice h3:lang(en) { font-size: clamp(36px, 3.5vw, 52px); }
+  .choice .audio-row.reserved { display: none; }
+  .options { gap: 12px; }
+  .options button { min-height: 52px; }
+  .study-foot { max-width: none; align-items: center; justify-content: flex-end; padding: 14px var(--desk-pad); border-top: 1px solid var(--color-border); }
+  .study-foot .study-btn { flex: 0 1 180px; min-height: 46px; }
+  .study-keys { order: -1; flex: 1; text-align: left; }
+  .practice-spelling { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto 1fr; align-items: center; }
+  .practice-spelling .study-prompt { grid-column: 1; grid-row: 1 / -1; align-content: center; align-self: stretch; padding: 20px; background: var(--color-accent-green-bg); border-radius: var(--radius-lg); }
+  .practice-spelling .practice-input { grid-column: 2; grid-row: 2; justify-self: center; max-width: 100%; }
+  .practice-spelling .practice-scored { grid-column: 2; grid-row: 3; align-self: start; }
 }
 @media (min-width: 1024px) and (hover: hover) { .study-keys { display: block; } }
-/* Desktop: a study card in place of today's tasks rather than a full-screen layer. */
-.today.is-replaced { display: none; }
-.study.is-inline { position: relative; inset: auto; z-index: auto; height: auto; flex: 1; min-height: 460px; padding: 6px 0 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
-.study.is-inline .study-head { padding: 14px 24px 6px 12px; }
-.study.is-inline .study-foot { padding-bottom: 18px; }
-.study.is-inline .study-main { gap: 18px; }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
