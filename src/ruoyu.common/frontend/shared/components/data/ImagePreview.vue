@@ -434,7 +434,10 @@ const handleImageLoad = () => {
   cursor: not-allowed;
 }
 
-.close-btn { --dialog-close-color: white; }
+.close-btn {
+  --dialog-close-color: white;
+  --dialog-close-backdrop: radial-gradient(circle, rgb(12 12 12 / 72%) 0 13px, transparent 14px);
+}
 
 .zoom-level {
   font-size: 13px;

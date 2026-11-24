@@ -130,7 +130,9 @@ async function scenario(browser, base, engine, viewport) {
         const preview = page.locator('.image-preview-overlay')
         await preview.waitFor()
         assert((await preview.locator('.preview-image-highres').getAttribute('src')).includes('reference-2.svg'))
-        await preview.locator('.close-btn').click(); await preview.waitFor({state:'hidden'})
+        const dismiss = preview.getByRole('button', { name: '关闭大图' })
+        assert.match(await dismiss.evaluate(el => getComputedStyle(el).backgroundImage), /radial-gradient/, 'the close glyph retains its backing over bright photos')
+        await dismiss.click(); await preview.waitFor({state:'hidden'})
         const opened = context.waitForEvent('page')
         await drawer.locator('.attachment-links a').first().focus(); await page.keyboard.press('Enter')
         // The detached tab is still created with noopener; inspect it through the browser context.

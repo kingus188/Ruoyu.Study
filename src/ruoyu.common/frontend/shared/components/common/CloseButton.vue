@@ -25,7 +25,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
   border: 0;
   border-radius: var(--radius-sm);
   color: var(--dialog-close-color, var(--color-text-secondary));
-  background: transparent;
+  background: var(--dialog-close-backdrop, transparent);
   cursor: pointer;
 }
 .close-btn.quiet { position: static; }
@@ -33,6 +33,6 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .close-btn:disabled { opacity: .45; cursor: default; }
 .close-btn:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 @media (hover: hover) {
-  .close-btn:hover:enabled { background: radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 0 13px, transparent 14px); }
+  .close-btn:hover:enabled { background: var(--dialog-close-backdrop, radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 0 13px, transparent 14px)); }
 }
 </style>
