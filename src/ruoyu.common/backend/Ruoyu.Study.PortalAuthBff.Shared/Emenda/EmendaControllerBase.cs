@@ -13,6 +13,7 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
 {
     protected IEmendaHttpClient EmendaClient => client;
     protected bool EmendaEnabled => options.Enabled;
+    protected bool UploadsEnabled => EmendaEnabled && options.CanUpload;
 
     protected async Task<IActionResult> ExecuteEmendaAsync(Func<Task<IActionResult>> operation, CancellationToken ct)
     {

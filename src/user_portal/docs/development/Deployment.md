@@ -85,6 +85,10 @@ Export nonempty `AI_TUTOR_URL` before `start-api.sh` or its existing `rebuild-an
 
 Four optional integer-second budget keys in the same `AiTutorService` section tune the adapter: `OperationTimeoutSeconds` (default 110), `ChatFirstOutputTimeoutSeconds` (default 110), `ChatInactivityTimeoutSeconds` (default 30) and `ChatTotalTimeoutSeconds` (default 165). They use the same precedence chain, live-KV update plus User API restart semantics and startup snapshot behavior as the URL; unset or invalid values keep the defaults instead of disabling the adapter. Chat total-budget semantics are per delivered write: a budget raised above the 175-second edge read/send waits must be matched by raising those waits (and any outer gateway waits) above it. Deploy the [conversation frontend](../modules/AiTutor/Conversation.md#compatible-operator-smoke) with a compatible BFF/provider; record exact deployed frontend/API/provider revisions and perform its User Web page smoke separately from controlled tests.
 
+## Signed Emenda uploads
+
+The learner BFF signs only student identities resolved through the current authenticated account mapping. Provider trust, private-key mount, configuration keys, failure semantics and paired rollout are defined in [signed images-only admission](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#signed-images-only-admission). `start-api.sh` validates the configured host key file before stopping the existing container. Store the private PEM outside the checkout and image, mount it read-only, and keep its public verification PEM with the corresponding Emenda caller. Read-only staff BFFs do not need this private key. Verify actual Portal upload/replay and foreign-student rejection through the normal authenticated entry before claiming migration complete.
+
 ## User Web 外挂 Nginx 配置
 
 `start-web.sh` 将脚本同级目录中的完整配置挂载到容器：

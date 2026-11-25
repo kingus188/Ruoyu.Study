@@ -6,7 +6,7 @@ public interface IEmendaHttpClient
 {
     Task<List<EmendaJob>> ListJobsAsync(string studentId, int page, CancellationToken ct = default);
     Task<EmendaJob> GetJobAsync(Guid id, CancellationToken ct = default);
-    Task<EmendaJob> UploadAsync(string studentId, int grade, string sourceKey, IReadOnlyList<IFormFile> images, CancellationToken ct = default);
+    Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default);
     Task<EmendaJob> ReviseAsync(EmendaJob job, Guid key, string reason, List<EmendaQuestion> questions, CancellationToken ct);
     Task<EmendaJob> RetryAsync(Guid id, Guid requestKey, CancellationToken ct = default);
     Task<EmendaSnapshot> GetVersionAsync(Guid id, int version, CancellationToken ct = default);

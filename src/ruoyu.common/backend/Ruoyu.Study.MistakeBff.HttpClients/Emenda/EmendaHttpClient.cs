@@ -10,11 +10,13 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 {
     private readonly HttpClient http;
     private readonly EmendaServiceOptions options;
+    private readonly EmendaStudentAssertionSigner signer;
 
-    public EmendaHttpClient(HttpClient http, EmendaServiceOptions options)
+    public EmendaHttpClient(HttpClient http, EmendaServiceOptions options, EmendaStudentAssertionSigner signer)
     {
         this.http = http;
         this.options = options;
+        this.signer = signer;
         options.Validate();
         http.DefaultRequestHeaders.Clear();
     }
@@ -52,16 +54,13 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return revised;
     }
 
-    public async Task<EmendaJob> UploadAsync(string studentId, int grade, string sourceKey, IReadOnlyList<IFormFile> images, CancellationToken ct = default)
+    public async Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default)
     {
-        EnsureEnabled(); ct.ThrowIfCancellationRequested(); Student(studentId); Input(grade is >= 1 and <= 12);
-        Input(sourceKey is { Length: >= 1 and <= 64 } && sourceKey.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'));
+        ct.ThrowIfCancellationRequested(); Student(studentId); EnsureEnabled();
+        if (!options.CanUpload) throw Failure(503, "EMENDA_UNAVAILABLE");
         Input(images is { Count: >= 1 and <= MaxUploadImages });
         using var budget = Budget(ct, 120);
         using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(studentId), "studentId");
-        form.Add(new StringContent(grade.ToString(System.Globalization.CultureInfo.InvariantCulture)), "grade");
-        form.Add(new StringContent(sourceKey), "sourceKey");
         try
         {
             foreach (var image in images)
@@ -72,9 +71,17 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
                 part.Headers.ContentType = new MediaTypeHeaderValue(image.ContentType);
                 form.Add(part, "images", image.ContentType == "image/png" ? "image.png" : "image.jpg");
             }
-            var job = await ReadAsync<EmendaJob>(HttpMethod.Post, Extractions, form, budget.Token);
-            EmendaWireValidation.Job(job); Valid(job.StudentId == studentId && job.Grade == grade); return job;
+            var summary = await ReadAsync<JsonElement>(HttpMethod.Post, Extractions + "/images", form, budget.Token, signer.Sign(studentId));
+            Valid(summary.ValueKind == JsonValueKind.Object
+                && summary.EnumerateObject().Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == summary.EnumerateObject().Count());
+            Valid(summary.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var admitted) && admitted != Guid.Empty);
+            Valid(summary.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String
+                && status.GetString() is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed");
+            var job = await GetJobAsync(id.GetGuid(), budget.Token);
+            Valid(job.StudentId == studentId);
+            return job;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
         catch (IOException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
     }
@@ -128,7 +135,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         try { item = await ReadAsync<MistakeItemDto>(HttpMethod.Get, $"api/mistakes/{id:D}", null, ct); }
         catch (EmendaFailureException ex) when (ex.StatusCode == 404) { return null; }
         Valid(Guid.TryParse(item.Id, out var actual) && actual == id && !string.IsNullOrWhiteSpace(item.StudentId)
-            && item.StudentId.Length <= 36 && item.Subject is >= 1 and <= 9 && item.Grade is >= 1 and <= 12
+            && item.StudentId.Length <= 36 && item.Subject is >= 1 and <= 9 && item.Grade is >= 0 and <= 12
             && (int)item.ReviewStatus is >= 1 and <= 3
             && Guid.TryParse(item.QuestionId, out var question) && question != Guid.Empty
             && item.SourceUploadId.StartsWith("extract:", StringComparison.Ordinal)
@@ -177,11 +184,12 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
             && practice.StudentAnswer != null && practice.StudentAnswer.Length <= 8000 && practice.Comments != null && practice.Comments.Length <= 2000);
     }
 
-    private async Task<T> ReadAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
+    private async Task<T> ReadAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct, string? assertion = null)
     {
         EnsureEnabled(); ct.ThrowIfCancellationRequested();
         using var budget = Budget(ct, method == HttpMethod.Get ? 30 : 120);
         using var request = Request(method, path, content);
+        if (assertion != null) request.Headers.Add("X-Emenda-Student-Assertion", assertion);
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
@@ -274,7 +282,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         _ => Failure(502, "EMENDA_DEPENDENCY_FAILED")
     };
     private static void Id(Guid id) => Input(id != Guid.Empty);
-    private static void Student(string id) => Input(!string.IsNullOrWhiteSpace(id) && id.Length <= 36 && !id.Any(char.IsControl));
+    private static void Student(string id) => Input(EmendaStudentAssertionSigner.ValidStudent(id));
     private static void Input([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition) { if (!condition) throw Failure(400, "EMENDA_INVALID_REQUEST"); }
     internal static void Valid([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition) { if (!condition) throw Failure(502, "EMENDA_INVALID_RESPONSE"); }
     private static EmendaFailureException Failure(int status, string code) => new(status, code);

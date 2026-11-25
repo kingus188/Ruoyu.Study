@@ -35,7 +35,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
   const uploadError = ref('')
-  const files = ref<File[]>([]), uploading = ref(false), writing = ref(false), sourceKey = ref('')
+  const files = ref<File[]>([]), uploading = ref(false), writing = ref(false)
   const items = ref<Record<string, Item>>({}), practices = ref<Record<string, EmendaPractice[]>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
   const roots = ref<Record<string, string>>({})
@@ -82,7 +82,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
-    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; sourceKey.value = ''; uploading.value = false; retryKeys.clear(); uploadError.value = ''
+    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); uploadError.value = ''
   }
   async function discover() {
     reset()
@@ -226,15 +226,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       uploadError.value = '请选择 1 至 30 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
     }
     admission.value = null
-    files.value = next; sourceKey.value = next.length ? requestKey() : ''
+    files.value = [...next]
   }
   async function upload() {
     if (!options.value?.canUpload || props.reviewer || uploading.value || !files.value.length) return
-    const generation = epoch
+    const generation = epoch, submitted = [...files.value], studentId = props.studentId
     const body = new FormData()
-    body.append('studentId', props.studentId)
-    body.append('sourceKey', sourceKey.value)
-    files.value.forEach(file => body.append('images', file, file.name))
+    body.append('studentId', studentId)
+    submitted.forEach(file => body.append('images', file, file.name))
     uploadPercent.value = 0
     uploading.value = true
     uploadError.value = ''
@@ -245,9 +244,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
         onUploadProgress(percent) { if (isCurrent(generation)) uploadPercent.value = percent },
       })
       if (!isCurrent(generation)) return
-      admission.value = { id: result.data.id, count: files.value.length }
+      admission.value = { id: result.data.id, count: submitted.length }
       files.value = []
-      sourceKey.value = ''
       unlisted.set(result.data.id, result.data)
       updateLearnerRows()
       void loadJobs()

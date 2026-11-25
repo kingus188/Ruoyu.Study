@@ -14,6 +14,42 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Tests;
 public sealed class EmendaTransportPrivacyTests
 {
     [Fact]
+    public async Task RegisteredUploadTransportNeverLogsAssertionOrReturnsSignatureErrorDetails()
+    {
+        using var signing = new EmendaSigningFixture();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["EmendaService:Enabled"] = "true", ["EmendaService:BaseUrl"] = $"http://127.0.0.1:{port}/",
+            ["EmendaService:ApiKey"] = signing.Options.ApiKey,
+            ["EmendaService:StudentAssertionPrivateKeyPath"] = signing.Path,
+            ["EmendaService:StudentAssertionIssuer"] = signing.Options.StudentAssertionIssuer,
+            ["EmendaService:StudentAssertionAudience"] = signing.Options.StudentAssertionAudience,
+            ["EmendaService:CallerName"] = signing.Options.CallerName
+        }).Build();
+        var log = new LogCapture();
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.AddProvider(log).SetMinimumLevel(LogLevel.Trace));
+        services.AddEmendaHttpClient(config);
+        using var provider = services.BuildServiceProvider();
+        const string body = "private-signature-validation-error";
+        var serve = ReplyAsync(listener, $"HTTP/1.1 403 Forbidden\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}", deadline.Token);
+        using var bytes = new MemoryStream([137, 80, 78, 71, 13, 10, 26, 10]);
+        var image = new FormFile(bytes, 0, bytes.Length, "images", "private.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => provider.GetRequiredService<IEmendaHttpClient>().UploadAsync("Opaque_Student-1", [image], deadline.Token));
+        var wire = await serve;
+        wire.Should().StartWith("POST /api/intake/extractions/images HTTP/1.1");
+        var header = wire.Split("\r\n").Single(line => line.StartsWith("X-Emenda-Student-Assertion: ", StringComparison.OrdinalIgnoreCase));
+        var assertion = header[(header.IndexOf(':') + 1)..].Trim();
+        signing.Verify(assertion, "Opaque_Student-1");
+        error.ToString().Should().NotContain(assertion).And.NotContain(body).And.NotContain(signing.Path);
+        log.Messages.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RegisteredTransport_DoesNotRedirectOrLogCredentialUriOrStudent()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -67,7 +103,9 @@ public sealed class EmendaTransportPrivacyTests
         using var entered = new SemaphoreSlim(0);
         using var handler = new WaitingHandler(entered);
         using var http = new HttpClient(handler);
-        var client = new EmendaHttpClient(http, new EmendaServiceOptions { Enabled = true, BaseUrl = "http://emenda.invalid/", ApiKey = "key" });
+        var options = new EmendaServiceOptions { Enabled = true, BaseUrl = "http://emenda.invalid/", ApiKey = "key" };
+        using var signer = new EmendaStudentAssertionSigner(options);
+        var client = new EmendaHttpClient(http, options, signer);
         var request = client.ListJobsAsync("student", 1, cancellation.Token);
         await entered.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
@@ -81,7 +119,9 @@ public sealed class EmendaTransportPrivacyTests
         using var entered = new SemaphoreSlim(0);
         using var handler = new BodyHandler(entered);
         using var http = new HttpClient(handler);
-        var client = new EmendaHttpClient(http, new EmendaServiceOptions { Enabled = true, BaseUrl = "http://emenda.invalid/", ApiKey = "key" });
+        var options = new EmendaServiceOptions { Enabled = true, BaseUrl = "http://emenda.invalid/", ApiKey = "key" };
+        using var signer = new EmendaStudentAssertionSigner(options);
+        var client = new EmendaHttpClient(http, options, signer);
         var request = client.ListJobsAsync("student", 1, cancellation.Token);
         await entered.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);

@@ -57,6 +57,21 @@ if [ -n "${USER_CONSOLE_CLIENT_ID:-}" ]; then
     fi
 fi
 
+# Student assertions stay in the BFF; only the public verification key is shared with Emenda.
+emenda_signing_args=()
+if [ -n "${EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE:-}" ]; then
+    test -f "$EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE"
+    test -r "$EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE"
+    : "${EMENDA_STUDENT_ASSERTION_ISSUER:?A signing issuer is required}"
+    : "${EMENDA_STUDENT_ASSERTION_AUDIENCE:?A signing audience is required}"
+    : "${EMENDA_CALLER_NAME:?The authenticated Emenda caller name is required}"
+    emenda_signing_args+=(-v "$EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE:/run/secrets/emenda-student-assertion.pem:ro")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionPrivateKeyPath=/run/secrets/emenda-student-assertion.pem")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionIssuer=$EMENDA_STUDENT_ASSERTION_ISSUER")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionAudience=$EMENDA_STUDENT_ASSERTION_AUDIENCE")
+    emenda_signing_args+=(-e "EmendaService__CallerName=$EMENDA_CALLER_NAME")
+fi
+
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -77,5 +92,6 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   ${ai_tutor_args[@]+"${ai_tutor_args[@]}"} \
   ${mistake_api_key_args[@]+"${mistake_api_key_args[@]}"} \
+  ${emenda_signing_args[@]+"${emenda_signing_args[@]}"} \
   ${console_args[@]+"${console_args[@]}"} \
   "$IMAGE_NAME"

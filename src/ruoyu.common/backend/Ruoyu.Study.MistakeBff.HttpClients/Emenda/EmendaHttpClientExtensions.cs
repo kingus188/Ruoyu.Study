@@ -10,6 +10,8 @@ public static class EmendaHttpClientExtensions
         var options = new EmendaServiceOptions();
         configuration.GetSection(EmendaServiceOptions.SectionName).Bind(options);
         options.Validate();
+        var signer = new EmendaStudentAssertionSigner(options);
+        services.AddSingleton<EmendaStudentAssertionSigner>(_ => signer);
         services.AddSingleton(options);
         services.AddHttpClient<EmendaAnalysisClient>(client => { client.MaxResponseContentBufferSize = 2 * 1024 * 1024; client.Timeout = TimeSpan.FromSeconds(120); })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();

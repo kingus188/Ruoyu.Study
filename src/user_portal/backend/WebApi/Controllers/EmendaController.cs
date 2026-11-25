@@ -17,7 +17,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     [HttpGet("options")]
     public IActionResult Options() => Ok(new { success = true, data = new
     {
-        enabled = EmendaEnabled, canUpload = EmendaEnabled, canReview = EmendaEnabled,
+        enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
         canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled,
         canAddQuestion = RevisionsEnabled, canAnalyzeRegion = AnalysisEnabled
     } });
@@ -58,19 +58,19 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     [RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public Task<IActionResult> UploadAsync(CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {
+        if (!UploadsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
+        if (Request.Headers.ContainsKey("X-Emenda-Student-Assertion")) return Failure(400, "EMENDA_INVALID_REQUEST");
         if (!Request.HasFormContentType || Request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) != true)
             return Failure(415, "EMENDA_INVALID_REQUEST");
         var form = await Request.ReadFormAsync(ct);
-        if (form["studentId"].Count != 1 || form["sourceKey"].Count != 1 || form.Keys.Any(key => key is not ("studentId" or "sourceKey")))
+        if (form["studentId"].Count != 1 || form.Keys.Any(key => key != "studentId"))
             return Failure(400, "EMENDA_INVALID_REQUEST");
         var student = await StudentAsync(form["studentId"].ToString(), ct);
-        var sourceKey = form["sourceKey"].ToString();
         var images = form.Files.ToList();
-        if (student.Grade is < 1 or > 12 || sourceKey.Length is < 1 or > 64 ||
-            sourceKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')) || images.Count is < 1 or > EmendaHttpClient.MaxUploadImages ||
+        if (images.Count is < 1 or > EmendaHttpClient.MaxUploadImages ||
             images.Any(image => image.Name is not ("images" or "images[]") || image.Length is < 1 or > 15 * 1024 * 1024 || image.ContentType is not ("image/jpeg" or "image/png")))
             return Failure(400, "EMENDA_INVALID_REQUEST");
-        var job = await EmendaClient.UploadAsync(student.Id, student.Grade, sourceKey, images, ct);
+        var job = await EmendaClient.UploadAsync(student.Id, images, ct);
         if (!string.Equals(job.StudentId, student.Id, StringComparison.OrdinalIgnoreCase))
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
         return StatusCode(202, new { success = true, data = job });

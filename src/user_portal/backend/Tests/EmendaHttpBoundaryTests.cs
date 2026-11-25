@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -15,7 +16,7 @@ namespace WebApi.Tests;
 
 public sealed class EmendaHttpBoundaryTests
 {
-    private const string Student = "10000000-0000-0000-0000-000000000001";
+    private const string Student = "student-Alpha_1";
 
     [Fact]
     public async Task AnonymousOptionsAndBusinessRequestsAreUnauthorizedAndUncacheable()
@@ -31,27 +32,24 @@ public sealed class EmendaHttpBoundaryTests
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(30)]
-    [InlineData(31)]
-    public async Task MultipartUploadUsesTrustedStudentGradeAndServiceBoundAdmission(int count)
+    [InlineData(2, 7)]
+    [InlineData(2, 0)]
+    [InlineData(2, 99)]
+    [InlineData(30, 7)]
+    [InlineData(31, 7)]
+    public async Task MultipartUploadUsesMappedStudentWithoutGradeAndPreservesAdmission(int count, int grade)
     {
-        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student, Grade = 7 }] };
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student, Grade = grade }] };
         var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
         var jobId = Guid.NewGuid();
         var admitted = new EmendaJob(jobId, Student, 7, "Queued", 0, 0, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [], []);
-        upstream.Setup(client => client.UploadAsync(Student, 7, "front-back-http", It.IsAny<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(), It.IsAny<CancellationToken>())).ReturnsAsync(admitted);
-        using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<EmendaServiceOptions>(); services.AddSingleton(new EmendaServiceOptions { Enabled = true });
-            services.RemoveAll<IEmendaHttpClient>(); services.AddSingleton(upstream.Object);
-        }));
+        upstream.Setup(client => client.UploadAsync(Student, It.IsAny<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(), It.IsAny<CancellationToken>())).ReturnsAsync(admitted);
+        using var factory = Configure(fixture, upstream, signing.Options);
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(
-            new JwtSecurityToken(claims: [new Claim("sub", "student-account")])));
+        SignIn(client);
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(Student), "studentId");
-        form.Add(new StringContent("front-back-http"), "sourceKey");
         var names = Enumerable.Range(1, count).Select(i => $"page-{i}.png").ToArray();
         foreach (var name in names)
         {
@@ -65,10 +63,93 @@ public sealed class EmendaHttpBoundaryTests
             return;
         }
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(new[] { "student-account" }, fixture.FetcherRequestedAccountIds);
         Assert.True(response.Headers.CacheControl?.NoStore);
         var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal(jobId, body.GetProperty("data").GetProperty("id").GetGuid());
         Assert.Equal("Queued", body.GetProperty("data").GetProperty("status").GetString());
-        upstream.Verify(c => c.UploadAsync(Student, 7, "front-back-http", It.Is<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(files => files.Select(f => f.FileName).SequenceEqual(names)), It.IsAny<CancellationToken>()), Times.Once);
+        upstream.Verify(c => c.UploadAsync(Student, It.Is<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(files => files.Select(f => f.FileName).SequenceEqual(names)), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static WebApplicationFactory<Program> Configure(CustomWebApplicationFactory fixture, Mock<IEmendaHttpClient> upstream, EmendaServiceOptions options) =>
+        fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<EmendaServiceOptions>(); services.AddSingleton(options);
+            services.RemoveAll<IEmendaHttpClient>(); services.AddSingleton(upstream.Object);
+        }));
+
+    private static void SignIn(HttpClient client) => client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+        new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(claims: [new Claim("sub", "student-account")])));
+
+    private static MultipartFormDataContent Form(string? student = Student)
+    {
+        var form = new MultipartFormDataContent();
+        if (student != null) form.Add(new StringContent(student), "studentId");
+        var image = new ByteArrayContent([1, 2, 3]);
+        image.Headers.ContentType = new("image/png");
+        form.Add(image, "images", "page.png");
+        return form;
+    }
+
+    [Theory]
+    [InlineData("sourceKey")]
+    [InlineData("grade")]
+    [InlineData("assertion")]
+    [InlineData("studentId")]
+    [InlineData("extra")]
+    [InlineData("X-Emenda-Student-Assertion")]
+    public async Task MultipartUploadRejectsExtraFieldsDuplicateSelectionAndClientAssertion(string field)
+    {
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        using var factory = Configure(fixture, upstream, signing.Options);
+        using var client = factory.CreateClient();
+        SignIn(client);
+        using var form = Form();
+        if (field == "X-Emenda-Student-Assertion") client.DefaultRequestHeaders.Add(field, "client-assertion");
+        else form.Add(new StringContent("client-supplied"), field);
+        using var response = await client.PostAsync("/api/emenda/extractions", form);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        upstream.VerifyNoOtherCalls();
+        Assert.Equal(0, fixture.FetcherCallCount);
+    }
+
+    [Theory]
+    [InlineData("foreign-student")]
+    [InlineData(null)]
+    public async Task MultipartUploadRequiresCurrentAccountMappingBeforeUpstream(string? student)
+    {
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        using var factory = Configure(fixture, upstream, signing.Options);
+        using var client = factory.CreateClient();
+        SignIn(client);
+        using var form = Form(student);
+        using var response = await client.PostAsync("/api/emenda/extractions", form);
+        Assert.Equal(student == null ? HttpStatusCode.BadRequest : HttpStatusCode.Forbidden, response.StatusCode);
+        upstream.VerifyNoOtherCalls();
+        if (student != null) Assert.Equal(new[] { "student-account" }, fixture.FetcherRequestedAccountIds);
+    }
+
+    [Fact]
+    public async Task MissingSigningConfigurationAdvertisesReadOnlyAndRejectsUploadExplicitly()
+    {
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        using var factory = Configure(fixture, upstream, new EmendaServiceOptions { Enabled = true });
+        using var client = factory.CreateClient();
+        SignIn(client);
+        var options = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/emenda/options");
+        Assert.True(options.GetProperty("data").GetProperty("enabled").GetBoolean());
+        Assert.False(options.GetProperty("data").GetProperty("canUpload").GetBoolean());
+        Assert.True(options.GetProperty("data").GetProperty("canReview").GetBoolean());
+        using var form = Form();
+        using var response = await client.PostAsync("/api/emenda/extractions", form);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("EMENDA_UNAVAILABLE", body.GetProperty("errorCode").GetString());
+        upstream.VerifyNoOtherCalls();
     }
 }

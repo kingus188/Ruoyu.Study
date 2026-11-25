@@ -43,7 +43,7 @@ internal static class EmendaWireValidation
     internal static void Job(EmendaJob job)
     {
         Valid(job.Id != Guid.Empty && !string.IsNullOrWhiteSpace(job.StudentId) && job.StudentId.Length <= 36
-            && !job.StudentId.Any(char.IsControl) && job.Grade is >= 1 and <= 12
+            && !job.StudentId.Any(char.IsControl) && job.Grade is >= 0 and <= 12
             && job.Status is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed"
             && job.Version >= 0 && job.Attempt is >= 0 and <= 5 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt
             && job.Sources.Count is >= 1 and <= EmendaHttpClient.MaxUploadImages && job.Sources.Select(s => s.Id).Distinct().Count() == job.Sources.Count);

@@ -62,6 +62,9 @@ Each participating BFF has the same independent section:
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
 | `EmendaService__CallerRevisionsEnabled` | Optional, default false | Enable after the target supports caller-scoped `PUT /api/intake/extractions/{id}/questions` ([Emenda PR 17](https://github.com/philfanzhou/Emenda/pull/17)). |
 | `EmendaService__TutorBaseUrl`, `EmendaService__TutorAnalysisKey` | For regional AI assistance | Configure the trusted AI Tutor origin and its server-only `X-Emenda-Analysis-Key` for `/api/v1/problems/analyze-images`. Manual changes use only Emenda. |
+| `EmendaService__StudentAssertionPrivateKeyPath` | For learner uploads | Readable, backend-only RSA private PEM file (2048 bits or stronger), mounted read-only; never send it or a signed assertion to the browser. Read-only staff clients may omit signing configuration. |
+| `EmendaService__StudentAssertionIssuer`, `EmendaService__StudentAssertionAudience` | With a signing key | Exact values registered in Emenda's caller-bound public-key trust configuration. |
+| `EmendaService__CallerName` | With a signing key | The stable caller name resolved by the existing Emenda API key; not a browser-supplied student or account claim. |
 
 No URL/key is returned to the browser. When disabled, options hide the upload controls, the learner sees the unavailable state and business requests return `503 EMENDA_UNAVAILABLE`. Invalid enabled configuration fails startup. Existing Mistake and Student clients are unchanged. The typed client disables redirects, cookies, request logging and automatic retries, applies finite network/body limits, and maps upstream service-auth failures to a dependency error rather than a Portal `401` that logs the user out.
 
@@ -71,6 +74,18 @@ The Ruoyu upload ceiling is 30 ordered photos in one job. Deployment of 10–30 
 
 Deployment order: Emenda with the versioned extraction contract, `questionNumber` support and the conditional extraction review endpoint, its configured real StructaDoc/AI Tutor dependencies, BFFs with explicit secrets, then portal frontend. Keep `MistakeService:Url` unchanged. Disabling the new section does not delete retained jobs, originals or mistakes. Existing Student upload/returned-record and old mistake counts remain separate.
 
+### Signed images-only admission
+
+Learner uploads require Emenda's signed `POST /api/intake/extractions/images` contract (rc.13 or a verified compatible successor). The Portal still accepts the selected `studentId`, resolves its canonical identity through the authenticated account's current Student mapping, then signs only that authorized identity. The browser sends `studentId` and ordered images to the BFF; the BFF forwards **images only**, with its existing API key and a server-generated `X-Emenda-Student-Assertion`. Grade is inferred by Emenda, not taken from the learner profile. No browser `grade`, `sourceKey`, identity assertion or signing material is accepted or forwarded.
+
+The RS256 assertion uses `typ=emenda-student-assertion+jwt`, integer `iat`/`exp` with a 60-second lifetime, and exact configured issuer/audience/caller, trusted student `sub`, purpose `worksheet-images-upload` and route `/api/intake/extractions/images`. Emenda selects the public verification key from the authenticated API-key caller before verifying the assertion. Provision a dedicated test key pair outside Git: the private PEM stays with User API, and Emenda receives only its public PEM under `Emenda__Security__PortalStudentAssertions__0__{CallerName,Issuer,Audience,PublicKeyPem}`. Never reuse SignaCore's signing key or the API key as an RSA secret.
+
+Read-only BFFs need no private key. Missing signing configuration disables learner upload rather than reverting to the old Emenda route; incomplete or invalid configured signing material fails startup. `start-api.sh` accepts the host file through `EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE` plus `EMENDA_STUDENT_ASSERTION_ISSUER`, `EMENDA_STUDENT_ASSERTION_AUDIENCE` and `EMENDA_CALLER_NAME`, and mounts it at `/run/secrets/emenda-student-assertion.pem` before exposing the container. Existing URL/API-key configuration is unchanged.
+
+After admission, the BFF resolves the returned task ID through the caller-owned job reader and verifies its student before returning the existing Portal job DTO. Same-student ordered content replays the same task; another student produces a separate task. Explicit manual retry preserves the chosen photo bytes/order without a client-generated source key. Content already fenced by deletion returns the upstream deletion outcome rather than creating a replacement job. Deploy provider trust, then the signed BFF and matching frontend; retain the previous image/configuration for paired rollback. This section defines the contract, not proof that a particular environment has completed acceptance.
+
+Images-only jobs report `grade=0` because no learner-profile grade was submitted; per-question content grades remain independent. Portal job/list readers and mistake readers accept `0` as unknown, retaining the `0..12` bound without substituting the Student profile's grade. The admission response is resolved through the task reader before any result is presented as a completed worksheet.
+
 ## Portal API
 
 All `/api/emenda/*` routes require normal Portal authentication and are `Cache-Control: no-store`, including auth failures. Student-scoped reads/writes require exactly one authorized `studentId`; no fallback to another/default student. Response envelopes use `{success:true,data:...}` and fixed safe `errorCode` on failure. Arbitrary object paths, upstream URLs, reviewer IDs and caller credentials are not accepted from the browser.
@@ -79,7 +94,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 |---|---|---|---|
 | `GET /options` | Yes | Yes | Enabled, upload/review, revision, regional AI capabilities and staff subject IDs |
 | `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff questions filtered by assigned subjects, with upstream `hasMore` preserved |
-| `POST /extractions` | Yes | No | Multipart `studentId`, `sourceKey`, repeated `images`; canonical grade comes from Student, 1–30 JPEG/PNG, at most 15 MiB each |
+| `POST /extractions` | Yes | No | Multipart `studentId` and ordered `images` only; verifies Account Mapping, signs the canonical student and forwards images only. Grade and content identity derive in Emenda. |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/versions/{version}?studentId=` | Yes | Yes | Historical snapshot; staff subjects checked independently in that version |
@@ -100,7 +115,7 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff review the linked student's authorized-subject questions. Current pending items offer confirmation according to the BFF capability. The learner can record practice after confirmation. Legacy rejection receipts remain readable but do not create supplement requests.
 
-Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. An unchanged upload retry reuses its original key and frozen photos; different content requires a new key. Service secrets stay server-side. Model text and labels render as plain text.
+Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. A manually repeated unchanged upload preserves the frozen photo bytes and order; Emenda derives its content identity within the authorized student. Service secrets stay server-side. Model text and labels render as plain text.
 
 Per-question item/history read sequences also reject older refreshes within the same open detail; starting a write invalidates outstanding reads. This prevents a late pre-write reload from restoring stale review status, root-cause draft or correction history after the saved state has been refreshed.
 

@@ -16,13 +16,16 @@ class UserConsoleInput(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ruoyu-user-console-") as temp:
             directory = pathlib.Path(temp)
             docker = directory / "docker"
-            docker.write_text('#!/usr/bin/env python3\nimport os,sys,json\nif sys.argv[1] == "run": json.dump(sys.argv[1:],open(os.environ["CALL_LOG"],"w"))\n')
+            docker.write_text('#!/usr/bin/env python3\nimport os,sys,json\nwith open(os.environ["COMMAND_LOG"],"a") as trace: trace.write(json.dumps(sys.argv[1:])+"\\n")\nif sys.argv[1] == "run": json.dump(sys.argv[1:],open(os.environ["CALL_LOG"],"w"))\n')
             docker.chmod(0o700)
             env = {"PATH": str(directory) + os.pathsep + os.environ["PATH"], "CALL_LOG": str(directory / "args.json"),
+                   "COMMAND_LOG": str(directory / "commands.jsonl"),
                    "IDENTITY_APP_ID": "synthetic-client", "IDENTITY_APP_SECRET": "synthetic-secret", **values}
             result = subprocess.run(["bash", str(ROOT / "src/user_portal/start-api.sh")], env=env, capture_output=True, text=True)
             log = directory / "args.json"
             args = json.loads(log.read_text()) if log.exists() else None
+            commands = directory / "commands.jsonl"
+            self.docker_calls = [json.loads(line) for line in commands.read_text().splitlines()] if commands.exists() else []
             self.assertNotIn(SECRET, result.stdout + result.stderr)
             return result, args
 
@@ -73,6 +76,20 @@ class UserConsoleInput(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertIn(missing, result.stderr)
             self.assertIsNone(args)
+
+    def test_missing_or_directory_signing_key_fails_before_any_docker_operation(self):
+        with tempfile.TemporaryDirectory(prefix="ruoyu-signing-preflight-") as temp:
+            for path in [str(pathlib.Path(temp) / "missing.pem"), temp]:
+                with self.subTest(path_kind="missing" if path.endswith(".pem") else "directory"):
+                    result, args = self.run_start({
+                        "EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE": path,
+                        "EMENDA_STUDENT_ASSERTION_ISSUER": "test-portal",
+                        "EMENDA_STUDENT_ASSERTION_AUDIENCE": "test-emenda",
+                        "EMENDA_CALLER_NAME": "test-caller",
+                    })
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIsNone(args)
+                    self.assertEqual([], self.docker_calls)
 
     def run_caller(self, variables):
         source = (ROOT / "docs/deploy-test/scripts/rebuild-and-test.sh").read_text(encoding="utf-8-sig")

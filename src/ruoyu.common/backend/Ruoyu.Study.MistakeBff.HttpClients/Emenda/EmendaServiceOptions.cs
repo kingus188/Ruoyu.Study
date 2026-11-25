@@ -6,6 +6,15 @@ public sealed class EmendaServiceOptions
     public bool Enabled { get; set; }
     public string BaseUrl { get; set; } = "";
     public string ApiKey { get; set; } = "";
+    public string StudentAssertionPrivateKeyPath { get; set; } = "";
+    public string StudentAssertionIssuer { get; set; } = "";
+    public string StudentAssertionAudience { get; set; } = "";
+    public string CallerName { get; set; } = "";
+    public bool CanUpload { get; private set; }
+
+    internal void SetSigningKeyValidated() => CanUpload = true;
+    private static bool AssertionValue(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 2048
+        && value == value.Trim() && !value.Any(char.IsControl);
 
     public bool CallerRevisionsEnabled { get; set; }
     public string TutorBaseUrl { get; set; } = "";
@@ -14,6 +23,11 @@ public sealed class EmendaServiceOptions
 
     internal void Validate()
     {
+        if ((!string.IsNullOrEmpty(StudentAssertionPrivateKeyPath) || !string.IsNullOrEmpty(StudentAssertionIssuer)
+            || !string.IsNullOrEmpty(StudentAssertionAudience) || !string.IsNullOrEmpty(CallerName))
+            && (!AssertionValue(StudentAssertionPrivateKeyPath) || !AssertionValue(StudentAssertionIssuer)
+                || !AssertionValue(StudentAssertionAudience) || !AssertionValue(CallerName)))
+            throw new InvalidOperationException("Student assertion configuration must be complete and valid.");
         if (!Enabled) return;
         if (RegionAnalysisEnabled && (!Uri.TryCreate(TutorBaseUrl, UriKind.Absolute, out var tutor)
             || tutor.Scheme is not ("http" or "https") || tutor.UserInfo.Length != 0 || tutor.Query.Length != 0 || tutor.Fragment.Length != 0
