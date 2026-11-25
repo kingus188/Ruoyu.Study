@@ -37,11 +37,13 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
+Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the crops and analysis, and learners can still record a correction. The single-question adjustment, crop editing and supplement controls are hidden for confirmed mistakes.
+
 Opening a learner's upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
 upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.
 The gallery loads a medium image for the selected page and thumbnails for its visible
-three-page strip. Enlarging a page or crop requests the original. If that request fails,
+three-page strip. While a page preview loads, the gallery shows its cached thumbnail when available. Both the gallery and the AI reference panel label this as preview loading. Enlarging a page or crop requests the original. If that request fails,
 the portal shows an error and the learner can tap the image to retry. Reviewer access to originals remains in the authorized adjustment tools.
 
 The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. The current result summary counts the questions visible to the caller and follows the subject filter. Removed incorrect questions have a separate count. Each mistake card shows its statement and ordered crops in equal-sized frames. The evidence appears directly below the crops. Expand the answer comparison and solution to inspect the analysis, then use the confirmation action at the foot of the card. Selecting a thumbnail opens the cropped image in the shared zoom viewer. Reviewers can return to the task list by closing the record.

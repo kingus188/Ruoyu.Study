@@ -91,7 +91,7 @@ async function run() {
         if(await dialog.count()) await dialog.getByRole('button',{name:'关闭详情'}).click()
         if(role==='user') await p.getByText('去核对 ›',{exact:true}).click()
         else await p.locator('.job-row').filter({hasText:'识别已完成'}).click()
-        await p.locator('.question .decision').first().waitFor()
+        await p.locator('.question .decision, .question .confirmed-toggle').first().waitFor()
       }})
     }
     for (const portal of portals) {
@@ -128,7 +128,7 @@ async function run() {
       await editor.getByText('AI 建议已显示，请核对后保存。').waitFor()
       const save=editor.getByRole('button',{name:'保存并返回'})
       await capture('ai');await save.click();await assertReturned(12);await capture('ai-return')
-      await confirm(card(12)).click();await card(12).locator('.decision').getByText('已确认').waitFor()
+      await confirm(card(12)).click();await card(12).getByRole('button', { name: /已确认.*展开/ }).waitFor()
       await p.getByRole('button',{name:'指出漏题或错分'}).click()
       await editor.getByRole('button',{name:'从原图圈出一道漏题'}).click()
       await drag(q13);await capture('missing-frame')
@@ -147,11 +147,11 @@ async function run() {
       const peers=portals.filter(x=>x!==portal)
       // Leave one peer looking at the old pending state to exercise the conflict refresh.
       await peers[0].open()
-      await confirm(card(13)).click();await card(13).locator('.decision').getByText('已确认').waitFor()
+      await confirm(card(13)).click();await card(13).getByRole('button', { name: /已确认.*展开/ }).waitFor()
       await capture('confirmed')
       await confirm(peers[0].p.locator('[data-question-id=q13]')).click()
-      await peers[0].p.locator('[data-question-id=q13] .decision').getByText('已确认').waitFor()
-      for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13] .decision').getByText('已确认').waitFor()}
+      await peers[0].p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()
+      for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()}
       assert.deepEqual(savedBy,[role,role,role]);assert.equal(reviewWrites,2)
       console.log(role+': manual, AI, missing question, focus, one confirmation and two peer reads passed')
     }

@@ -26,7 +26,7 @@ async function main() {
       page.setDefaultTimeout(9000)
       // Reads are recorded as id:size; the page uses display variants and the viewers read originals on demand.
       const errors = [], reads = [], cropReads = []
-      let sourceCount = 2
+      let sourceCount = 2, firstConfirmed = false, previewGate
       page.on('pageerror', error => errors.push(error.message))
       await page.route('**/sample-job?*', async route => {
         const result = await (await route.fetch()).json()
@@ -46,13 +46,14 @@ async function main() {
         await route.fulfill({ json: result })
       })
       let failOriginal = true, failCrop = true
-      await page.route('**/sample-job/sources/*?*', route => {
+      await page.route('**/sample-job/sources/*?*', async route => {
         const url = new URL(route.request().url()), id = url.pathname.split('/').pop()
         if (id === 'source-1' && !url.searchParams.has('size') && failOriginal) {
           failOriginal = false
           return route.fulfill({ status: 503 })
         }
         reads.push(id + ':' + (url.searchParams.get('size') || 'full'))
+        if (id === 'source-1' && url.searchParams.get('size') === 'medium') await previewGate
         if (id === 'source-4' && reads.filter(entry => entry.startsWith(id + ':')).length === 1) return route.fulfill({ status: 503 })
         return route.fulfill({ contentType: 'image/png', body: id === 'source-2' ? first : second })
       })
@@ -67,7 +68,8 @@ async function main() {
       })
       await page.route('**/q13/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: nextCrop }))
       await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
-        reviewStatus: 1, rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
+        reviewStatus: firstConfirmed && route.request().url().includes('/q1/') ? 2 : 1,
+        rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
       } } }))
       const archived = { id: '33333333-3333-4333-8333-333333333333', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
         questionText: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6',
@@ -177,6 +179,33 @@ async function main() {
       assert.equal(new Set(reads).size, reads.length, 'revisiting a photo reuses its authorized bytes')
       assert(reads.every(read => /:(medium|thumbnail|full)$/.test(read)))
       assert(await dialog.locator('.detail-body').evaluate(el => el.scrollWidth <= el.clientWidth))
+      await dialog.getByRole('button', { name: '关闭详情' }).click()
+      firstConfirmed = true
+      reads.length = 0
+      await page.getByText('去核对 ›', { exact: true }).click()
+      const disclosure = card.getByRole('button', { name: /已确认.*展开/ })
+      await disclosure.waitFor()
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false')
+      assert.equal(await card.locator('.question-evidence').count(), 0)
+      await dialog.locator('[data-question-id=q13]').getByRole('button', { name: '确认错题' }).waitFor()
+      await gallery.locator('.thumb img').nth(1).waitFor()
+      await capture(width + '-mixed-review')
+      let releasePreview
+      previewGate = new Promise(resolve => { releasePreview = resolve })
+      try {
+        await gallery.getByRole('button', { name: '下一张原图' }).click()
+        await gallery.getByRole('status').filter({ hasText: '正在加载预览图' }).waitFor()
+        await gallery.locator('.placeholder img').evaluate(img => img.decode())
+        assert(!reads.some(read => read.endsWith(':full')))
+        await capture(width + '-preview-switch')
+      } finally { releasePreview() }
+      await secondPhoto.waitFor()
+      await disclosure.click()
+      await card.getByRole('button', { name: '查看第 1 张裁图大图' }).waitFor()
+      assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|确认错题/ }).count(), 0)
+      await card.locator('.analysis-details summary').click()
+      assert(await card.getByLabel('本次文字订正').isVisible())
+      await card.getByRole('button', { name: /已确认.*收起/ }).click()
       if (width === 390) {
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         reads.length = 0

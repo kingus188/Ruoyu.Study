@@ -58,8 +58,8 @@
                       <option v-for="(source, index) in sources" :key="source.id" :value="source.id">原图 {{ index + 1 }}</option>
                     </select></label>
                     <img v-if="images['source:' + referenceSource + '@medium']?.url" :src="images['source:' + referenceSource + '@medium']?.url" alt="核对说明时参照的原图" />
-                    <p v-else-if="images['source:' + referenceSource + '@medium']?.loading" role="status">正在读取原图…</p>
-                    <button v-else type="button" class="secondary" @click="emit('load', referenceSource, 'medium')">重新读取原图</button>
+                    <p v-else-if="images['source:' + referenceSource + '@medium']?.loading" role="status">正在加载预览图…</p>
+                    <button v-else type="button" class="secondary" @click="emit('load', referenceSource, 'medium')">加载预览图</button>
                   </details>
                   <label v-if="!view && !reviewer">处理范围<select v-model="scope" @change="clearSuggestion"><option value="location">只处理说明指出的位置</option><option value="batch">重新提取整次上传</option></select></label>
                   <label>请描述需要改哪里<textarea v-model.trim="instruction" maxlength="2000" placeholder="例如：补入第 12 题最后一行解答，到第 13 题前为止。" /></label>

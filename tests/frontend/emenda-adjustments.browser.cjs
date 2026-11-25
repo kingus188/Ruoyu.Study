@@ -265,7 +265,7 @@ async function run() {
       assert(await confirm.isEnabled())
       if (!mobile) {
         await confirm.click()
-        await question.locator('.decision').getByText('已确认', {exact:true}).waitFor()
+        await question.getByRole('button', {name:/已确认.*展开/}).waitFor()
       }
       if (mobile) {
         await question.locator('.launch').click()
