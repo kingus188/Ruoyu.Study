@@ -53,11 +53,11 @@
                 </section>
                 <div v-if="!suggestion || refining" class="form-card">
                   <details v-if="canRead && sources.length" class="source-lookup" @toggle="onSourceToggle">
-                    <summary>对照上传原图</summary>
+                    <summary>对照原图</summary>
                     <label>查看原图<select v-model="referenceSource" @change="emit('load', referenceSource)">
                       <option v-for="(source, index) in sources" :key="source.id" :value="source.id">原图 {{ index + 1 }}</option>
                     </select></label>
-                    <img v-if="images['source:' + referenceSource]?.url" :src="images['source:' + referenceSource]?.url" alt="核对说明时参照的上传原图" />
+                    <img v-if="images['source:' + referenceSource]?.url" :src="images['source:' + referenceSource]?.url" alt="核对说明时参照的原图" />
                     <p v-else-if="images['source:' + referenceSource]?.loading" role="status">正在读取原图…</p>
                     <button v-else type="button" class="secondary" @click="emit('load', referenceSource)">重新读取原图</button>
                   </details>
@@ -220,7 +220,9 @@ function chooseFiles(event: Event) {
   min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
   color: var(--color-brand); background: white; font: 600 14px/1.45 var(--font-sans); text-align: start; cursor: pointer;
 }
-.launch:hover { background: var(--tint); border-color: var(--color-brand-lighter); }
+@media (hover: hover) {
+  .launch:hover { background: var(--tint); border-color: var(--color-brand-lighter); }
+}
 .mark { flex: none; width: 16px; text-align: center; font-size: 16px; }
 .mark.crop, .tool-icon.image { height: 13px; border: 2px dashed currentColor; border-radius: 2px; }
 .arrow { margin-left: auto; font-size: 16px; }
@@ -282,7 +284,7 @@ function chooseFiles(event: Event) {
 .change { margin-bottom: 8px; font-size: 14px; }
 .editor .text-btn { justify-self: start; color: var(--accent); border: 0; background: transparent; padding: 10px 0; font-weight: 600; }
 .form-card .picker { position: relative; place-items: center; gap: 4px; padding: 18px 10px; border: 1px dashed var(--color-brand-lighter); border-radius: 10px; background: var(--tint); color: var(--accent); cursor: pointer; }
-.picker:focus-within { outline: 2px solid var(--accent); }
+html:not([data-mistake-touch]) .picker:has(input:focus-visible) { outline: 2px solid var(--accent); }
 .picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .picker .upload-icon { color: var(--accent); font-size: 22px; }
 .files { display: grid; gap: 6px; list-style: none; }

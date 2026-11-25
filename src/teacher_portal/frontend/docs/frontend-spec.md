@@ -321,7 +321,7 @@ Escape, outside click and focus restoration. Opening editing or confirmation loc
 the parent drawer's dismissal. Editing starts focus on its heading without opening
 a mobile keyboard or scrolling the form. Review/annotation actions stay in the detail footer.
 
-The daily plan drawer saves scope changes locally with 保存词书与单元 and stays open. **撤销指派** is an
+The daily plan drawer saves scope changes locally with 保存教材 and stays open. **撤销指派** is an
 outlined danger button in a separate section below the settings, with its effect
 explained beside it. Save/revoke locks the form, tabs and dismissal until settled.
 Delete/revoke confirmations use the shared dialog's opt-in managed focus and cancel

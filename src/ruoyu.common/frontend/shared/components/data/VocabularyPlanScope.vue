@@ -1,7 +1,7 @@
 <template>
-  <section class="plan-scope" aria-label="词书与单元">
+  <section class="plan-scope" aria-label="教材">
     <header>
-      <h2>词书与单元</h2>
+      <h2>教材</h2>
       <button v-if="action" type="button" :disabled="disabled" :aria-expanded="editing" @click="emit('toggle')">{{ action }}</button>
     </header>
     <slot />
@@ -18,7 +18,6 @@ const emit = defineEmits<{ toggle: [] }>()
   min-width: 0;
   padding: clamp(16px, 3vw, 24px);
   border: 1px solid var(--color-border);
-  border-top: 3px solid var(--color-brand);
   border-radius: var(--radius-lg);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);

@@ -7,7 +7,7 @@
     :aria-label="`查看上传记录，${statusLabel}`"
     @click="emit('view-detail', record)"
     @keydown.space.self.prevent="emit('view-detail', record)"
-    @keydown.enter.self="emit('view-detail', record)"
+    @keydown.enter.self.prevent="emit('view-detail', record)"
   >
     <span ref="imageContainerRef" class="upload-thumb" @click.stop="emit('view-images', record)">
       <svg v-if="record.type === 'extraction'" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">

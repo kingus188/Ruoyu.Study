@@ -1,11 +1,11 @@
 <template>
-  <section class="original-gallery" aria-label="上传原图">
+  <section class="original-gallery" aria-label="原图">
     <header>
-      <h3>上传原图</h3>
+      <h3>原图</h3>
       <span class="counter" aria-live="polite">{{ index + 1 }} / {{ sources.length }}</span>
     </header>
     <button v-if="currentImage?.url" class="photo" type="button" :aria-label="`放大第 ${index + 1} 张原图`" title="查看大图" @click="openViewer">
-      <img :src="currentImage.url" :alt="`第 ${index + 1} 张上传原图`">
+      <img :src="currentImage.url" :alt="`第 ${index + 1} 张原图`">
       <PhotoZoomIcon badge />
     </button>
     <div v-else class="photo placeholder" :aria-busy="!currentImage?.error">

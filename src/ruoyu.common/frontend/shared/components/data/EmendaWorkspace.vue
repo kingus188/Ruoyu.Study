@@ -28,7 +28,7 @@
       <button type="button" :disabled="listing || !hasMore || page >= 100" @click="loadJobs(page + 1)">下一页</button>
     </nav>
   </section>
-  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="close">
+  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
     <header class="detail-head">
       <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
       <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
@@ -171,6 +171,10 @@ function showDetail(id: string) {
   void openJob(id)
 }
 function dismiss() { container.value?.close() }
+function onDialogClose() {
+  // A queued native close event may arrive after the next record has opened.
+  if (!container.value?.open) close()
+}
 function reupload(status: string) {
   dismiss()
   emit('reupload', status)
@@ -223,7 +227,9 @@ button, select {
 }
 button { font-size: 14px; }
 button:disabled { opacity: .54; cursor: not-allowed; }
-button:not(:disabled):hover { border-color: var(--color-brand); }
+@media (hover: hover) {
+  button:not(.close-btn):not(:disabled):hover { border-color: var(--color-brand); }
+}
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .jobs { display: grid; gap: 8px; margin-top: 18px; }
 .job-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: start; background: white; }

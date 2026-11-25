@@ -160,7 +160,7 @@ onUnmounted(() => { active = false; summaryRequest?.abort(); cancelQuery() })
 </script>
 
 <style scoped>
-.notebook-page { container-type: inline-size; min-width: 0; border: 1px solid var(--color-border); border-top: 3px solid var(--color-brand); border-radius: var(--radius-lg); background: var(--color-surface-elevated); color: var(--color-text-primary); }
+.notebook-page { container-type: inline-size; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); color: var(--color-text-primary); }
 header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 16px clamp(16px, 3vw, 24px); border-bottom: 1px solid var(--color-border-subtle); }
 h2, h3, p { margin: 0; }
 h2 { font-size: 18px; }

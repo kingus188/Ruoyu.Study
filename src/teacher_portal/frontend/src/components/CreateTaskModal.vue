@@ -7,7 +7,7 @@
       </div>
       <div v-else class="hw-form-header">
         <h2 class="dialog-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
-        <p>{{ studentTabs ? studentSubtitle : '按顺序选择词书与单元，设置每组词数' }}</p>
+        <p>{{ studentTabs ? studentSubtitle : '按顺序选择教材，设置每组词数' }}</p>
       </div>
       <CloseButton variant="quiet" :aria-label="taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
     </template>
@@ -212,7 +212,7 @@
                 @change="vocabScope = $event"
                 @retry-books="loadVocabBooks"
               />
-              <button v-if="studentTabs" class="task-button task-button--primary scope-save" type="button" :disabled="!canSubmit || isSubmitting || editingCount || (vocabPrefill?.controller === 'Teacher' && !vocabScope?.scopeChanged)" @click="handleSubmit">{{ isSubmitting ? '保存中…' : vocabPrefill?.controller === 'Student' && vocabScope && !vocabScope.scopeChanged ? '接管当前计划' : '保存词书与单元' }}</button>
+              <button v-if="studentTabs" class="task-button task-button--primary scope-save" type="button" :disabled="!canSubmit || isSubmitting || editingCount || (vocabPrefill?.controller === 'Teacher' && !vocabScope?.scopeChanged)" @click="handleSubmit">{{ isSubmitting ? '保存中…' : vocabPrefill?.controller === 'Student' && vocabScope && !vocabScope.scopeChanged ? '接管当前计划' : '保存教材' }}</button>
             </div>
             <section v-if="studentTabs && vocabPrefill && vocabPrefill.controller === 'Teacher'" class="task-secondary-action">
               <div><h3>交还学生管理</h3><p>撤销指派后，学习和打卡记录会保留。</p></div>
@@ -795,7 +795,7 @@ const submitVocabularySettings = async () => {
     if (results.length > 0 && results.every(item => item.success)) {
       if (studentTabs.value) {
         editingScope.value = false
-        showToast(existing.length && !scopeChanged ? '已接管当前计划' : '词书与单元已保存', 'success')
+        showToast(existing.length && !scopeChanged ? '已接管当前计划' : '教材已保存', 'success')
         if (fresh.length) loadVocabPlanStates()
         emit('created')
       } else {

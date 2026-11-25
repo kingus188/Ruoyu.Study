@@ -228,9 +228,9 @@ async function run() {
         assert.equal(saveAttempts, 0)
       }
       await question.getByRole('button', { name:'AI 重提' }).click()
-      await question.getByText('对照上传原图', { exact: true }).click()
-      await question.getByAltText('核对说明时参照的上传原图').waitFor()
-      await question.getByText('对照上传原图', { exact: true }).click()
+      await question.getByText('对照原图', { exact: true }).click()
+      await question.getByAltText('核对说明时参照的原图').waitFor()
+      await question.getByText('对照原图', { exact: true }).click()
       await question.getByLabel('请描述需要改哪里').fill('把最后一行解答保留下来，不要切入下一题。')
       await question.getByRole('button', { name:'生成建议' }).click()
       await question.getByText('建议预览 · 基于版本 2').waitFor()

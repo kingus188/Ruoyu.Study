@@ -1,0 +1,132 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+const { chromium, webkit, devices } = require('playwright')
+const { createFixture } = require('./emenda-fixture.cjs')
+
+const screenshotDir = process.env.EMENDA_SCREENSHOT_DIR
+
+async function capture(page, name) {
+  if (!screenshotDir) return
+  await fs.mkdir(screenshotDir, { recursive: true })
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: path.join(screenshotDir, name + '.png'), scale: 'css', animations: 'disabled' })
+}
+
+async function assertFocus(control, outlined) {
+  const actual = await control.evaluate(el => ({
+    focused: document.activeElement === el,
+    outlined: getComputedStyle(el).outlineStyle !== 'none',
+  }))
+  assert.deepEqual(actual, { focused: true, outlined })
+}
+
+async function run(browser, mobile, base, photos) {
+  const name = mobile ? 'iphone' : 'desktop'
+  const page = await browser.newPage({
+    ...(mobile ? devices['iPhone 13'] : { viewport: { width: 1366, height: 860 } }),
+    locale: 'zh-CN', timezoneId: 'Asia/Shanghai', reducedMotion: 'reduce',
+  })
+  const activate = control => mobile ? control.tap() : control.click()
+  await page.route('**/sample-job/sources/*?*', route => route.fulfill({
+    contentType: 'image/png', body: photos[route.request().url().includes('/source-2?') ? 0 : 1],
+  }))
+  await page.goto(base)
+  await activate(page.locator('.login-landing-btn'))
+  await page.getByLabel('账号', { exact: true }).fill('fixture-account')
+  await page.getByLabel('密码', { exact: true }).fill('fixture-password')
+  await activate(page.locator('button[type=submit]'))
+
+  const upload = page.locator('.mistake-capture')
+  await upload.waitFor()
+  assert.equal(await upload.locator('input[type=file]').count(), 1)
+  assert.equal(await upload.locator('[capture]').count(), 0)
+  assert.equal(await upload.getByRole('button').count(), 1)
+  const recognized = page.locator('.upload-card.status-recognized')
+  await recognized.waitFor()
+  await page.locator('.drawer-overlay').waitFor({ state: 'hidden' })
+  await page.locator('.list-enter-active, .list-leave-active').first().waitFor({ state: 'hidden' })
+  await capture(page, name + '-upload')
+
+  const detail = page.getByRole('dialog', { name: '上传记录详情' })
+  const close = detail.getByRole('button', { name: '关闭详情' })
+  await activate(recognized)
+  await activate(detail.getByRole('button', { name: '查看错题 ↓' }))
+  const question = detail.locator('[data-question-id=q1]')
+  await assertFocus(question, false)
+  await activate(question.getByRole('button', { name: /调整这道题/ }))
+  const editor = detail.getByRole('dialog', { name: '单题核对' })
+  await activate(editor.getByRole('button', { name: '补充照片', exact: true }))
+  await activate(editor.getByRole('button', { name: '关闭调整' }))
+  await activate(close)
+
+  const chooser = page.waitForEvent('filechooser')
+  await activate(upload.getByRole('button', { name: /点击上传/ }))
+  await (await chooser).setFiles(photos.map((buffer, index) => ({ name: 'worksheet-' + index + '.png', mimeType: 'image/png', buffer })))
+  await upload.getByRole('button', { name: '继续选图' }).waitFor()
+  assert.equal(await upload.getByRole('button', { name: '拍照添加' }).count(), 0)
+  await activate(upload.getByRole('button', { name: '提交 2 张' }))
+  const card = page.locator('.upload-card.status-pending').first()
+  if (mobile) await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await activate(card.locator('.upload-title'))
+  const original = detail.getByRole('button', { name: '放大第 1 张原图' })
+  await original.locator('img').evaluate(img => img.decode())
+  await assertFocus(close, false)
+  await capture(page, name + '-detail')
+  await activate(original)
+  const viewer = detail.getByRole('dialog', { name: '原图大图' })
+  await viewer.locator('.highres-loaded').waitFor()
+  await activate(viewer.getByRole('button', { name: '关闭大图' }))
+  await viewer.waitFor({ state: 'hidden' })
+  await activate(close)
+  await assertFocus(card, false)
+  await capture(page, name + '-returned')
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+  // The same phone can now be used with a keyboard, including the native return to its opener.
+  await page.keyboard.press('Enter')
+  await assertFocus(close, true)
+  await original.waitFor()
+  // Reopen in the same turn, before the browser delivers the old close event.
+  await card.evaluate(async opener => {
+    const dialog = document.querySelector('.extraction-dialog[open]')
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
+    dialog.close()
+    opener.click()
+    await closed
+  })
+  await original.waitFor()
+  await page.keyboard.press('Tab')
+  assert(await detail.evaluate(el => el.contains(document.activeElement) &&
+    getComputedStyle(document.activeElement).outlineStyle !== 'none'))
+  await page.keyboard.press('Escape')
+  await assertFocus(card, true)
+
+  await activate(page.getByRole('button', { name: '作业', exact: true }).first())
+  assert.equal(await page.locator('html[data-mistake-touch]').count(), 0)
+  await page.close()
+}
+
+async function main() {
+  const { server, state } = createFixture()
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    for (const mobile of [false, true]) {
+      const browser = await (mobile ? webkit : chromium).launch()
+      try {
+        state.admission = false
+        const sheet = await browser.newPage({ viewport: { width: 740, height: 1080 } })
+        await sheet.goto(pathToFileURL(path.join(__dirname, 'fixtures/emenda-worksheet.html')).href)
+        await sheet.evaluate(() => document.fonts.ready)
+        const first = await sheet.screenshot()
+        await sheet.evaluate(() => document.querySelector('main').replaceChildren(document.querySelector('#continuation-page').content.cloneNode(true)))
+        const second = await sheet.screenshot()
+        await sheet.close()
+        await run(browser, mobile, 'http://127.0.0.1:' + server.address().port, [first, second])
+      } finally { await browser.close() }
+    }
+  } finally { server.close() }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 })

@@ -11,7 +11,6 @@
     </header>
 
     <input ref="picker" hidden type="file" accept="image/jpeg,image/png" multiple @change="picked">
-    <input ref="camera" hidden type="file" accept="image/jpeg,image/png" capture="environment" @change="picked">
     <button v-if="!files.length" :disabled="busy" type="button" class="upload-zone" @click="picker?.click()">
       <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 8l5-5 5 5M12 3v12"/>
@@ -41,11 +40,10 @@
     </div>
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
     <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片，可在下方查看进度。</p>
-    <div class="capture-actions">
-      <button type="button" :disabled="busy || files.length >= 30" @click="camera?.click()">拍照添加</button>
-      <button v-if="files.length" type="button" :disabled="busy || files.length >= 30" @click="picker?.click()">继续选图</button>
-      <button v-if="files.length" type="button" :disabled="busy" @click="clearPhotos">清空</button>
-      <button v-if="files.length" type="button" class="submit" :disabled="busy" @click="submitPhotos">{{ busy ? '正在提交，请稍候…' : '提交 ' + files.length + ' 张' }}</button>
+    <div v-if="files.length" class="capture-actions">
+      <button type="button" :disabled="busy || files.length >= 30" @click="picker?.click()">继续选图</button>
+      <button type="button" :disabled="busy" @click="clearPhotos">清空</button>
+      <button type="button" class="submit" :disabled="busy" @click="submitPhotos">{{ busy ? '正在提交，请稍候…' : '提交 ' + files.length + ' 张' }}</button>
     </div>
   </section>
 </template>
@@ -56,7 +54,7 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const props = defineProps<{ files: File[]; busy: boolean; percent: number; receipt: { id: string; count: number } | null; error: string }>()
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
-const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>(), camera = ref<HTMLInputElement>()
+const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
 const mode = ref(''), localError = ref('')
 const heading = computed(() => mode.value === 'returned' ? '退回后整组重交' : mode.value === 'failed' ? '重新上传错题照片' : '拍下错题 · 试卷、作业、错题本都可以')
 const previewOpen = ref(false), previewIndex = ref(0)

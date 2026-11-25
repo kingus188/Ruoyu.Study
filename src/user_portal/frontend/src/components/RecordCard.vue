@@ -219,12 +219,6 @@ const handleDelete = () => {
   box-shadow: var(--shadow-rest);
 }
 
-.record-card:hover {
-  border-color: var(--color-border-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-hover);
-}
-
 .record-card.status-processing {
   border-color: var(--color-border);
   background: var(--color-surface-elevated);
@@ -237,21 +231,10 @@ const handleDelete = () => {
   box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
 }
 
-.record-card.status-failed:hover,
-.record-card.status-returned:hover {
-  border-color: var(--color-accent-orange-border);
-  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-orange) 8%, transparent);
-}
-
 .record-card.status-pending {
   border-color: var(--color-accent-blue-border);
   background: var(--color-surface-elevated);
   box-shadow: inset 3px 0 0 var(--color-accent-blue), var(--shadow-rest);
-}
-
-.record-card.status-pending:hover {
-  border-color: var(--color-accent-blue-border);
-  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-blue) 8%, transparent);
 }
 
 .card-image {
@@ -270,10 +253,6 @@ const handleDelete = () => {
   object-fit: cover;
   display: block;
   transition: transform 0.3s var(--ease-out-quart);
-}
-
-.record-card:hover .card-image img {
-  transform: scale(1.03);
 }
 
 .img-loading {
@@ -477,18 +456,10 @@ const handleDelete = () => {
   border: 1px solid var(--color-border);
 }
 
-.action-btn.view:hover {
-  background: var(--color-border);
-}
-
 .action-btn.reupload {
   background: var(--color-accent-orange-bg);
   color: var(--color-accent-orange);
   border: 1px solid var(--color-accent-orange-border);
-}
-
-.action-btn.reupload:hover {
-  background: color-mix(in srgb, var(--color-accent-orange) 8%, var(--color-accent-orange-bg));
 }
 
 .action-btn.delete {
@@ -497,10 +468,41 @@ const handleDelete = () => {
   border: 1px solid transparent;
 }
 
-.action-btn.delete:hover {
-  background: var(--color-accent-red-bg);
-  color: var(--color-accent-red);
-  border-color: var(--color-accent-red-border);
+@media (hover: hover) {
+  .record-card:hover {
+    border-color: var(--color-border-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+
+  .record-card.status-failed:hover,
+  .record-card.status-returned:hover {
+    border-color: var(--color-accent-orange-border);
+    box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-orange) 8%, transparent);
+  }
+
+  .record-card.status-pending:hover {
+    border-color: var(--color-accent-blue-border);
+    box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-blue) 8%, transparent);
+  }
+
+  .record-card:hover .card-image img {
+    transform: scale(1.03);
+  }
+
+  .action-btn.view:hover {
+    background: var(--color-border);
+  }
+
+  .action-btn.reupload:hover {
+    background: color-mix(in srgb, var(--color-accent-orange) 8%, var(--color-accent-orange-bg));
+  }
+
+  .action-btn.delete:hover {
+    background: var(--color-accent-red-bg);
+    color: var(--color-accent-red);
+    border-color: var(--color-accent-red-border);
+  }
 }
 
 @media (max-width: 480px) {

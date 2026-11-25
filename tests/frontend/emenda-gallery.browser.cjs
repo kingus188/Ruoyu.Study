@@ -81,7 +81,7 @@ async function main() {
       await page.getByText('去核对 ›', { exact: true }).click()
       const dialog = page.locator('.extraction-dialog[open]')
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
-      const gallery = dialog.getByRole('region', { name: '上传原图' })
+      const gallery = dialog.getByRole('region', { name: '原图', exact: true })
       const photo = gallery.getByRole('button', { name: '放大第 1 张原图' })
       await photo.waitFor()
       assert.equal((await photo.innerText()).trim(), '')

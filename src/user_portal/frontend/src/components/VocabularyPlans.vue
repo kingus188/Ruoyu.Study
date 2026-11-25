@@ -49,7 +49,7 @@
           />
           <p v-if="teacherControlled && !expansionValid" class="hint warn" role="alert">老师安排的单元不能取消或调整顺序，只能在后面追加。</p>
           <div class="actions">
-            <button type="submit" class="primary" :disabled="!canSave || editingCount || (!!plans.active && !scopeChanged)">{{ saving ? '提交中…' : '保存词书与单元' }}</button>
+            <button type="submit" class="primary" :disabled="!canSave || editingCount || (!!plans.active && !scopeChanged)">{{ saving ? '提交中…' : '保存教材' }}</button>
           </div>
         </form>
       </template>

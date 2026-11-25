@@ -173,6 +173,10 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
+:root[data-mistake-touch] :is(button, summary, dialog, [role="button"], [tabindex]):focus-visible {
+  outline: none;
+}
+
 /* shared page frame */
 .ip-page {
   width: 100%;

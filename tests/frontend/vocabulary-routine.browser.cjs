@@ -33,7 +33,7 @@ async function main() {
     await page.getByRole('button', { name: '选择词书', exact: true }).click()
     assert.equal(await page.getByText('暂不学习新词', { exact: false }).count(), 0)
     assert.equal(await page.getByRole('button', { name: '结束计划', exact: true }).count(), 0)
-    assert.equal(await page.getByRole('button', { name: '保存词书与单元', exact: true }).isDisabled(), true)
+    assert.equal(await page.getByRole('button', { name: '保存教材', exact: true }).isDisabled(), true)
     await page.getByRole('button', { name: '验收词书甲', exact: true }).click()
     await page.getByRole('button', { name: '调整单元', exact: true }).click()
     await page.getByText('问候', { exact: true }).click()
@@ -46,7 +46,7 @@ async function main() {
     }
     await page.getByRole('button', { name: '确定词数', exact: true }).click()
     const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/plans'))
-    await page.getByRole('button', { name: '保存词书与单元', exact: true }).click()
+    await page.getByRole('button', { name: '保存教材', exact: true }).click()
     assert.equal((await saved).status(), 200)
     await page.getByText('计划已创建', { exact: true }).waitFor()
     await page.getByRole('button', { name: '调整范围', exact: true }).waitFor()
@@ -54,6 +54,15 @@ async function main() {
     const notebook = page.locator('.notebook-page')
     await notebook.getByText('1,000', { exact: true }).waitFor()
     await notebook.getByText('1,048', { exact: true }).waitFor()
+    const materials = page.getByRole('region', { name: '教材', exact: true })
+    await materials.getByRole('heading', { name: '教材', exact: true }).waitFor()
+    for (const panel of [materials, notebook]) {
+      const borders = await panel.evaluate(el => {
+        const style = getComputedStyle(el)
+        return [style.borderTop, style.borderBottom]
+      })
+      assert.equal(borders[0], borders[1], 'plan cards use the same border on every edge')
+    }
     const reads = async () => (await (await fetch(base + '/__evidence')).json()).data.requests
       .filter(request => request.path.includes('/notebook')).map(request => request.path)
     await notebook.getByRole('searchbox', { name: '搜索单词' }).waitFor()
@@ -66,6 +75,8 @@ async function main() {
         await page.screenshot({ path: path.join(process.env.NOTEBOOK_SCREENSHOTS, `notebook-${name}-${width}.png`) })
       }
     }
+    await page.locator('.plan-count').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+    await capture('plan')
     await notebook.scrollIntoViewIfNeeded()
     await capture('summary')
     const chooser = page.waitForEvent('filechooser')
