@@ -238,12 +238,6 @@ A successful check returns a boolean membership result. Missing account identity
 
 错题列表和详情里，切题、对话错题的图片地址都指向这个路由（旧错题仍是 `/api/image`）。BFF 校验当前账户与学生的关联后，从 Emenda 按错题读取图片字节，不签名、不暴露存储地址；响应 `Cache-Control: no-store`。`size` 同上，卡片用 `small`、详情用 `medium`、放大用 `full`；未知尺寸返回 400。
 
-### 删除上传记录（自动切题）
-
-`DELETE /api/emenda/extractions/{id}?studentId=`
-
-学生删除自己的错题分析上传记录：未确认的错题、上传原图、补图、题图和全部缩略图一起删除。记录里有已确认错题时返回 409。详见 [Emenda 切题接入](../../ruoyu.common/docs/bff-shared/EmendaExtraction.md)。
-
 ---
 
 ## 错题相关 API

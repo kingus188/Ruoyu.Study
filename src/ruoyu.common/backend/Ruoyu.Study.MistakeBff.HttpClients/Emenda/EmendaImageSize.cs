@@ -1,7 +1,7 @@
 namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 /// <summary>
-/// The Emenda display-size vocabulary (mistake-http-v7 / emenda-extraction-v3). Lists and cards use
+/// The Emenda display-size vocabulary (mistake-http-v6 / emenda-extraction-v2). Lists and cards use
 /// variants; viewers and the box editor use full. Unknown names are refused before any upstream call.
 /// </summary>
 public static class EmendaImageSize

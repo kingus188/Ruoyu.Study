@@ -18,7 +18,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     public IActionResult Options() => Ok(new { success = true, data = new
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
-        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled, canDelete = EmendaEnabled,
+        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled,
         canAddQuestion = RevisionsEnabled, canAnalyzeRegion = AnalysisEnabled
     } });
 
@@ -108,18 +108,6 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
         return await SizedImageAsync(size,
             async () => VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType),
             display => EmendaClient.ReadSourceVariantAsync(id, source, display, ct));
-    }, ct);
-
-    /// <summary>Deletes the student's own upload task with all images; Emenda refuses while a mistake from it is confirmed.</summary>
-    [HttpDelete("extractions/{id:guid}")]
-    public Task<IActionResult> DeleteAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-    {
-        var student = await StudentAsync(studentId, ct);
-        await RequireJobAsync(id, student.Id, ct);
-        var deleted = await EmendaClient.DeleteJobAsync(id, ct);
-        if (deleted.Id != id || !string.Equals(deleted.StudentId, student.Id, StringComparison.OrdinalIgnoreCase))
-            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-        return Ok(new { success = true, data = deleted });
     }, ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]

@@ -166,23 +166,6 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
-    public async Task DeleteJob_ReturnsTheReceipt_AndMapsConfirmedMistakesToConflict()
-    {
-        using var handler = new Handler(request =>
-        {
-            request.Method.Should().Be(HttpMethod.Delete);
-            request.RequestUri!.AbsolutePath.Should().Be($"/prefix/api/intake/extractions/{JobId:D}");
-            return Response(new { id = JobId, studentId = Student, status = "Deleted", deletedItems = 2 });
-        });
-        using var http = new HttpClient(handler);
-        (await CreateClient(http, Options()).DeleteJobAsync(JobId)).DeletedItems.Should().Be(2);
-        using var refused = new Handler(_ => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("{\"success\":false,\"errorCode\":\"job_has_confirmed_mistakes\"}") });
-        using var refusedHttp = new HttpClient(refused);
-        (await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(refusedHttp, Options()).DeleteJobAsync(JobId)))
-            .StatusCode.Should().Be(409);
-    }
-
-    [Fact]
     public async Task MistakeActual404_IsNullable_ButMalformedSuccessIsNotAbsence()
     {
         using var missing = new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

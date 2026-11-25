@@ -277,28 +277,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
-  /** Deletes the open upload task; true when the caller should close the detail view. */
-  async function deleteJob(): Promise<boolean> {
-    const job = selected.value
-    if (!job || props.reviewer || !options.value?.canDelete || writing.value) return false
-    const generation = epoch, detail = detailEpoch
-    writing.value = true; error.value = ''
-    try {
-      await json<unknown>(`${jobUrl(job.id)}?${studentQuery()}`, { method: 'DELETE' }, detailController.signal)
-      if (!isCurrent(generation, detail)) return false
-      unlisted.delete(job.id)
-      for (const [n, records] of learnerPages) learnerPages.set(n, records.filter(entry => entry.id !== job.id))
-      updateLearnerRows()
-      writing.value = false
-      void loadJobs()
-      return true
-    } catch (cause) {
-      if (isCurrent(generation, detail)) {
-        error.value = cause instanceof RequestFailure && cause.status === 409 ? '这条记录里已有确认过的错题，不能删除。' : failureText(cause)
-      }
-      return false
-    } finally { if (isCurrent(generation, detail)) writing.value = false }
-  }
   async function review(question: EmendaQuestionView) {
     const id = question.question.id
     if (!options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
@@ -428,7 +406,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice, deleteJob }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice }
 }
 
 export type Adjustment =

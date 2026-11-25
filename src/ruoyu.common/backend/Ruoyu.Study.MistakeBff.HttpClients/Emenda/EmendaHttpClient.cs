@@ -153,14 +153,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return await ReadDisplayAsync($"api/mistakes/{item:D}/images/{index}?size={normalized}", normalized!, ct, budget.Token);
     }
 
-    public async Task<EmendaDeletion> DeleteJobAsync(Guid id, CancellationToken ct = default)
-    {
-        Id(id);
-        var deletion = await ReadAsync<EmendaDeletion>(HttpMethod.Delete, $"{Extractions}/{id:D}", null, ct);
-        Valid(deletion.Id == id && deletion.Status == "Deleted" && deletion.DeletedItems >= 0 && !string.IsNullOrWhiteSpace(deletion.StudentId));
-        return deletion;
-    }
-
     private static string Variant(string size)
     {
         var normalized = EmendaImageSize.Normalize(size);

@@ -63,7 +63,6 @@
             </label>
             <small>尝试 {{ selected.attempt }} 次</small>
             <button v-if="!detailLoading" type="button" @click="openJob(selected.id)">重新读取详情</button>
-            <button v-if="!reviewer && options?.canDelete" type="button" class="delete-record" :disabled="writing" @click="onDelete">删除这条记录</button>
           </div>
         </details>
         <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
@@ -149,7 +148,7 @@ import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEm
 import type { EmendaFetcher } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice, deleteJob } = useEmendaWorkspace(props, focusSavedQuestion)
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice } = useEmendaWorkspace(props, focusSavedQuestion)
 const subjectFilter = ref(0)
 const subjectIds = computed(() => [...new Set(questions.value.map(view => view.question.subject))])
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
@@ -175,10 +174,6 @@ function dismiss() { container.value?.close() }
 function onDialogClose() {
   // A queued native close event may arrive after the next record has opened.
   if (!container.value?.open) close()
-}
-async function onDelete() {
-  if (!window.confirm('删除这条上传记录？\n未确认的错题、上传的原图和题图会一起删除，无法恢复。已有确认错题的记录不能删除。')) return
-  if (await deleteJob()) dismiss()
 }
 function reupload(status: string) {
   dismiss()
@@ -252,7 +247,6 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 .record-options summary::after { content: '⌄'; }
 .record-options[open] summary::after { transform: rotate(180deg); }
 .record-filters { display: flex; align-items: center; padding-bottom: 12px; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-.record-filters .delete-record { color: var(--danger, #b42318); }
 .version-picker { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
 .with-originals { display: grid; gap: 16px; margin-top: 14px; }
 .record-results { min-width: 0; }

@@ -18,8 +18,6 @@ public interface IEmendaHttpClient
     Task<EmendaImage> ReadCropVariantAsync(Guid job, Guid question, int version, int index, string size, CancellationToken ct = default);
     /// <summary>Any picture of a mistake (extraction, conversation or legacy) at a display size; the caller checks the item first.</summary>
     Task<EmendaImage> ReadMistakeImageAsync(Guid item, int index, string size, CancellationToken ct = default);
-    /// <summary>Deletes an upload task with its unconfirmed mistakes and all images; 409 while a mistake is confirmed.</summary>
-    Task<EmendaDeletion> DeleteJobAsync(Guid id, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeAsync(Guid id, CancellationToken ct = default);
     Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? rootCause, string? returnReason, CancellationToken ct = default);
     Task<List<EmendaPractice>> GetPracticesAsync(Guid item, CancellationToken ct = default);

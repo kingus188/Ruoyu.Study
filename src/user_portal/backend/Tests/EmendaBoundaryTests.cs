@@ -122,19 +122,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task DeletingATaskChecksTheStudentFirst()
-    {
-        JobResponse(Job("other"));
-        Assert.Equal(403, Code(await Controller().DeleteAsync(JobId, Student, default)));
-        _client.Verify(c => c.DeleteJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-        JobResponse();
-        _client.Setup(c => c.DeleteJobAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaDeletion(JobId, Student, "Deleted", 1));
-        Assert.Equal(200, Code(await Controller().DeleteAsync(JobId, Student, default)));
-        _client.Setup(c => c.DeleteJobAsync(JobId, It.IsAny<CancellationToken>())).ThrowsAsync(new EmendaFailureException(409, "EMENDA_CONFLICT"));
-        Assert.Equal(409, Code(await Controller().DeleteAsync(JobId, Student, default)));
-    }
-
-    [Fact]
     public void ExtractionThumbnailUsesScopedPerMistakeImageInsteadOfRetiredSigningPath()
     {
         const string path = "mistakes/extractions/retained-current.png";

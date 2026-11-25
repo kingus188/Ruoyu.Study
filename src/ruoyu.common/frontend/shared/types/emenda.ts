@@ -2,8 +2,6 @@ export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
   canAddQuestion?: boolean; canAnalyzeRegion?: boolean; editableSubjects?: number[]
   canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
-  /** Learner portal only: delete an upload task with all of its images. */
-  canDelete?: boolean
 }
 export interface EmendaSuggestion {
   id: string; expectedVersion: number
