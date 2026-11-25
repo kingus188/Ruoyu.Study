@@ -149,6 +149,7 @@ async function rendered(state) {
  const context=vm.createContext({exports:{}})
  const imports=name=>name==='vue'?vue:name.endsWith('/CloseButton.vue')?closeModule.exports:name.endsWith('/vocabularyFamily')
   ?vocabularyModule('src/ruoyu.common/frontend/shared/components/data/vocabularyFamily.ts')
+  :name.endsWith('/vocabularyPartsOfSpeech')?vocabularyModule('src/ruoyu.common/frontend/shared/components/data/vocabularyPartsOfSpeech.ts')
   :{useVocabularyLearning:()=>state,useUnitPractice:()=>({page:'closed'}),useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:''}
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(imports,context.exports)
  const ssr={}

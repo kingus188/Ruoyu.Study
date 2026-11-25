@@ -13,10 +13,44 @@ function page(teacher,handler,{ photoStatus, component, extraProps } = {}){
  const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
  const context=vm.createContext({exports:{},URLSearchParams,AbortController,Date,FormData,File,setTimeout,clearTimeout})
- function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(()=>({...vue,onMounted:fn=>queueMicrotask(fn),onUnmounted:fn=>lifecycle.push(fn)}),result);return result}
+ function resolve(name) {
+   const shared = path.join(root, 'src/ruoyu.common/frontend/shared/components/data')
+   if (name === './NotebookPartOfSpeech.vue') {
+     const child = compiler.parse(fs.readFileSync(path.join(shared, 'NotebookPartOfSpeech.vue'), 'utf8')).descriptor
+     return evaluate(compiler.compileScript(child, { id: 'notebook-pos', inlineTemplate: true }).content)
+   }
+   if (name === './vocabularyPartsOfSpeech') return evaluate(fs.readFileSync(path.join(shared, name + '.ts'), 'utf8'))
+   return {...vue,onMounted:fn=>queueMicrotask(fn),onUnmounted:fn=>lifecycle.push(fn)}
+ }
+ function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(resolve,result);return result}
  const scope=vue.effectScope(),ui=scope.run(()=>evaluate(script.content).default.setup(props,{expose(){},emit(){}})),render=evaluate(template.code).render
  return{props,ui,calls,html:()=>renderToString(vue.createSSRApp({props:['studentId','fetcher','teacher'],setup:()=>ui,render},props)),dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
+
+test('part-of-speech choices use exact-word catalog labels and retain a rejected item’s original label', async () => {
+  const rejected = item('r1', { status: 'rejected', partOfSpeech: '旧标注' })
+  const p = page(false, url => reply({ items: url.includes('/search') ? [
+    { ...match('m1', 'run', '跑'), partOfSpeech: 'vi.' },
+    { ...match('m2', 'run', '经营'), partOfSpeech: 'verb' },
+    { ...match('m3', 'runner', '跑步者'), partOfSpeech: '仅前缀匹配' },
+    { ...match('m4', 'run', '管理'), partOfSpeech: 'x'.repeat(33) },
+  ] : [rejected] }))
+  try {
+    await flush()
+    p.ui.keyword.value = 'Run'
+    await p.ui.search()
+    p.ui.openSubmit()
+    let html = await p.html()
+    assert.match(html, />不指定词性<\/option>/)
+    assert.match(html, /<option value="vi\.">vi\./)
+    assert.match(html, /<option value="verb">动词（v\.）/)
+    assert.doesNotMatch(html, /<option value="仅前缀匹配"/)
+    assert.doesNotMatch(html, /<option value="x{33}"/)
+    p.ui.openResubmit(rejected)
+    html = await p.html()
+    assert.match(html, /<option value="旧标注">旧标注/)
+  } finally { p.dispose() }
+})
 
 for(const teacher of [false,true])test(`${teacher?'teacher':'student'} routes cover list, search, add and remove`,async()=>{
  let items=[item('i1',{addedBy:'teacher',status:'pending',learned:true})]

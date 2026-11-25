@@ -62,7 +62,8 @@
               </select>
               <div v-if="row.choice === SUBMIT" class="edit-row">
                 <input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="photoAction" :aria-label="`${row.word} 的拼写`" />
-                <input v-model="row.partOfSpeech" maxlength="32" placeholder="词性" :disabled="photoAction" :aria-label="`${row.word} 的词性`" />
+                <NotebookPartOfSpeech v-model="row.partOfSpeech" :original="row.printedPartOfSpeech" :catalog-labels="catalogLabels(row.word, row.meanings)"
+                  :disabled="photoAction" :aria-label="`${row.word} 的词性`" />
                 <input v-model="row.meaning" maxlength="500" placeholder="填写中文释义" :disabled="photoAction" :aria-label="`${row.word} 的中文释义`" />
               </div>
               <small v-if="row.error" class="review">{{ row.error }}</small>
@@ -94,7 +95,7 @@
       <form v-if="showSubmit" class="submit" @submit.prevent="submit">
         <h3>填写新释义</h3>
         <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
-        <label>词性<input v-model="draft.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
+        <label>词性<NotebookPartOfSpeech v-model="draft.partOfSpeech" :catalog-labels="catalogLabels(draft.word, matches)" /></label>
         <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
         <p class="hint">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
@@ -127,7 +128,7 @@
             </div>
             <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
               <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
-              <label>词性<input v-model="edit.partOfSpeech" maxlength="32" placeholder="可选，如 n. / v." /></label>
+              <label>词性<NotebookPartOfSpeech v-model="edit.partOfSpeech" :original="item.partOfSpeech" :catalog-labels="catalogLabels(edit.word, matches)" /></label>
               <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
               <p class="hint">修改后重新提交给管理员审核，审核通过后开始学。</p>
               <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
@@ -155,6 +156,7 @@ export interface NotebookItem { id: string; wordKey: string; meaningKey: string;
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import VocabularyWordFamily from './VocabularyWordFamily.vue'
+import NotebookPartOfSpeech from './NotebookPartOfSpeech.vue'
 import { familyRelationLabel } from './vocabularyFamily'
 
 type Item = NotebookItem
@@ -167,7 +169,7 @@ interface PhotoSelection { key: number; word: string; meaningId?: string; partOf
 interface PhotoCandidate { key: number; word: string; recognized: string | null; partOfSpeech: string | null; meaning: string | null; state: 'matched' | 'choose' | 'new'; meaningId: string | null; meanings: PhotoMeaning[]; selection?: PhotoSelection; error?: string }
 interface PhotoStatus { id: string; version: number; state: 'recognizing' | 'ready' | 'failed' | 'adding'; candidates?: PhotoCandidate[]; message?: string; added: number; failed: number }
 // choice: a meaning ID, SUBMIT to submit the (editable) printed text, or '' while a choice is still needed.
-interface CandidateRow { key: number; checked: boolean; word: string; recognized: string | null; partOfSpeech: string; meaning: string; hasPrintedMeaning: boolean; state: PhotoCandidate['state']; meanings: PhotoMeaning[]; choice: string; error: string }
+interface CandidateRow { key: number; checked: boolean; word: string; recognized: string | null; printedPartOfSpeech: string | null; partOfSpeech: string; meaning: string; hasPrintedMeaning: boolean; state: PhotoCandidate['state']; meanings: PhotoMeaning[]; choice: string; error: string }
 
 // teacher: the Teacher Portal's routes for the selected student; otherwise the student's own User Portal routes.
 const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean
@@ -225,6 +227,12 @@ const groups = computed(() => {
 // Lexarbor's catalog key: trimmed, ASCII letters lowered. Its search also lists
 // longer words with the same prefix, which do not mean the keyword itself is known.
 const catalogKey = (text: string) => text.trim().replace(/[A-Z]/g, letter => letter.toLowerCase())
+function catalogLabels(word: string, meanings: Pick<Match, 'wordKey' | 'partOfSpeech'>[]) {
+  const key = catalogKey(word)
+  // Catalog labels can be longer than the notebook submission's 32-character limit.
+  return meanings.filter(meaning => meaning.wordKey === key && (meaning.partOfSpeech?.trim().length ?? 0) <= 32)
+    .map(meaning => meaning.partOfSpeech)
+}
 const exactFound = computed(() => groups.value.some(group => group.wordKey === catalogKey(searchedKeyword.value)))
 // Notebook items and catalog meanings share Lexarbor's comparison keys (the memory-card key).
 // A rejected item does not count: adding the catalog meaning replaces it.
@@ -446,7 +454,7 @@ function applyPhoto(result: PhotoStatus | null, closed: boolean) {
       const meaning = selection?.meaning ?? candidate.meaning ?? ''
       const row: CandidateRow = {
         key: candidate.key, checked: true, word: selection?.word ?? candidate.word, recognized: candidate.recognized,
-        partOfSpeech: (selection ? selection.partOfSpeech : candidate.partOfSpeech) ?? '', meaning,
+        printedPartOfSpeech: candidate.partOfSpeech, partOfSpeech: (selection ? selection.partOfSpeech : candidate.partOfSpeech) ?? '', meaning,
         hasPrintedMeaning: !!candidate.meaning?.trim(), state: candidate.state, meanings: candidate.meanings ?? [],
         choice, error: candidate.error ?? '',
       }

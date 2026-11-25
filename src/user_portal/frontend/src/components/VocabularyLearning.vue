@@ -208,11 +208,7 @@ import UnitPracticePanel from './UnitPracticePanel.vue'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
-const partOfSpeechLabels: Record<string, string> = {
-  noun: '名词', verb: '动词', adjective: '形容词', adverb: '副词', pronoun: '代词',
-  preposition: '介词', conjunction: '连词', determiner: '限定词', article: '冠词',
-  numeral: '数词', interjection: '感叹词',
-}
+import { vocabularyPartsOfSpeech } from '@shared/components/data/vocabularyPartsOfSpeech'
 const emit = defineEmits<{ 'create-plan': []; session: [active: boolean] }>()
 // Word-family questions share one diagram whose "?" already marks what to answer, so the question is
 // only the group's accessible name. It stays generic so no Chinese relation name leaks before scoring.
@@ -310,7 +306,7 @@ const link = computed(() => {
   if (!value || !ask) return null
   const relation = (type: string) => ({ en: familyRelationEnglish(type), zh: familyRelationLabel(type) })
   // RelationChoice asks for the relation itself; the tag stays unknown until the scored answer reveals it.
-  const tag = value.direction === 'PartOfSpeechChoice' ? { en: value.partOfSpeech ?? 'word', zh: partOfSpeechLabels[value.partOfSpeech ?? ''] ?? '' }
+  const tag = value.direction === 'PartOfSpeechChoice' ? { en: value.partOfSpeech ?? 'word', zh: vocabularyPartsOfSpeech.find(part => part.code === value.partOfSpeech)?.label ?? '' }
     : value.direction === 'RelationChoice' ? (correctOptionText.value ? relation(correctOptionText.value) : null)
       : relation(value.relationType ?? '')
   return {
