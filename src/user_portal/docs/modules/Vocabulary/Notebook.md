@@ -38,7 +38,7 @@ The import lives in the accepting portal API process. Use a single API instance 
 
 ## 页面
 
-Students open **生词本** under **日常 → 背单词 → 学习计划**, with or without an active plan. The first view requests only the summary. A keyword or filter opens matching meanings with removal and resubmission actions. **＋ 加词** opens public catalog search, photo import and word-family expansion. Catalog and photo previews check membership for just their candidate pairs. Returning from an unsuccessful notebook lookup carries the keyword into catalog search when the student selects 去词库查并加入.
+**日常 → 背单词 → 学习计划** shows the notebook alongside the plan settings, with or without an active plan. Catalog search, photo import and word-family expansion sit beside the notebook lookup on wide layouts and above it on phones. Opening the plan loads summary counts and checks for an existing photo import. A keyword or filter requests a page of saved meanings with removal and resubmission actions. A lookup with no matches offers **去词库查并加入**, which searches the catalog using the same keyword and preserves the notebook filters. Catalog and photo previews check membership for just their candidate pairs. Changes update the counts and active results in place. See the [desktop](./screenshots/notebook-plan-1280.png) and [mobile](./screenshots/notebook-plan-390.png) views from the browser fixture.
 
 - 搜索框按拼写搜索，结果按单词分组列出各词书的释义；已在生词本的显示「已在生词本」，否则可「加入」。
 - 搜索前提示词库里没有的词可以自己填写。Lexarbor 按前缀匹配，结果里没有与输入相同的单词（大小写和首尾空格不计）时，显示「词库里没有『输入』」（有前缀相近的词时注明「下面是拼写相近的词」），并自动展开「填写新释义」（单词、可选词性、中文释义），说明需要管理员审核、审核通过后才开始学. The note also says that a rejected word stays in the notebook with the reason, is no longer scheduled for learning, and can be changed and resubmitted.
