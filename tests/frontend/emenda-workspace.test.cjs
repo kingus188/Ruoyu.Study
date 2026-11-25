@@ -515,7 +515,10 @@ test('practice requires teacher confirmation and explicit self-report, then list
   await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
   p.ui.answers.value.q1 = 'B'; p.ui.correctness.value.q1 = 'true'; await p.ui.addPractice(view)
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  state.reviewStatus = 2; await p.ui.loadItem(view); p.ui.correctness.value.q1 = ''; await p.ui.addPractice(view)
+  state.reviewStatus = 2; await p.ui.loadItem(view)
+  assert.doesNotMatch(await p.html(), /本次文字订正|调整这道题/)
+  p.ui.toggleConfirmed(view.question.id)
+  p.ui.correctness.value.q1 = ''; await p.ui.addPractice(view)
   assert.match(p.ui.error.value, /明确选择/); p.ui.correctness.value.q1 = 'false'; await p.ui.addPractice(view)
   const write = p.calls.find(call => call.options.method === 'POST'); assert.deepEqual(JSON.parse(write.options.body), { studentAnswer: 'B', isCorrect: false, comments: null })
   assert.equal(p.ui.practices.value.q1[0].isCorrect, false); assert.match(await p.html(), /自评仍未订正正确/); assert.equal(p.ui.correctness.value.q1, '')

@@ -313,6 +313,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       : command.kind === 'request-images' || command.kind === 'append-images' ? 'canSupplement' : 'canReviseQuestion'
     if (!job || options.value?.[flag] !== true || writing.value || !currentVersion.value || version.value < 1 ||
         job.status !== 'Succeeded' || (questionId && !questions.value.some(view => view.question.id === questionId && !view.itemDeleted)) ||
+        (questionId && items.value[questionId]?.reviewStatus === 2) ||
         (!questionId && flag !== 'canSuggest' && flag !== 'canAddQuestion') ||
         ((flag === 'canSupplement' || command.kind === 'not-mistake') && items.value[questionId!]?.reviewStatus !== 1)) return
     const generation = epoch, detail = detailEpoch
@@ -373,6 +374,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       notice.value = action === 'review' ? '审核已保存。' : '订正已记录，自评结果不代表老师判定。'
       if (action === 'practices') { answers.value = { ...answers.value, [id]: '' }; correctness.value = { ...correctness.value, [id]: '' }; comments.value = { ...comments.value, [id]: '' } }
       await loadItem(question, generation, detail)
+      if (action === 'review' && isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) afterSave?.(id)
     } catch (cause) {
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)

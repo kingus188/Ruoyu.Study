@@ -13,7 +13,10 @@
         <p role="alert">{{ currentImage.error }}</p>
         <button type="button" @click="loadSource(sources[index]!.id, 'medium')">重新加载此图</button>
       </template>
-      <span v-else role="status">正在加载原图…</span>
+      <template v-else>
+        <img v-if="thumbnail" :src="thumbnail" alt="">
+        <span role="status" :class="{ 'preview-caption': thumbnail }">正在加载预览图…</span>
+      </template>
     </div>
     <p v-if="fullImage?.error" role="alert">原图加载失败，请再次点图重试。</p>
     <nav v-if="sources.length > 1" aria-label="原图翻页">
@@ -53,6 +56,7 @@ const viewing = ref(false)
 const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@medium']?.url || ''))
 const urls = computed(() => props.sources.map(source => props.images['source:' + source.id]?.url || ''))
 const currentId = computed(() => props.sources[index.value]?.id)
+const thumbnail = computed(() => props.images['source:' + currentId.value + '@thumbnail']?.url)
 const fullImage = computed(() => props.images['source:' + currentId.value])
 const currentImage = computed(() => props.images['source:' + currentId.value + '@medium'])
 const stripSize = 3
@@ -94,6 +98,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .photo { position: relative; display: grid; place-items: center; width: 100%; height: clamp(260px, 46dvh, 440px); overflow: hidden; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
 .photo img { height: 100%; width: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 3px rgb(32 43 38 / 15%)); }
 .placeholder { align-content: center; gap: 10px; padding: 18px; cursor: default; color: var(--color-text-secondary); font-size: 14px; text-align: center; }
+.placeholder:has(img) { grid-template-rows: minmax(0, 1fr); padding: 10px; }
+.preview-caption { position: absolute; bottom: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-high); }
 .placeholder button, .arrow { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-high); padding: 0 10px; }
 nav { margin-top: 10px; }
 .thumbs { min-width: 0; gap: 6px; }
