@@ -86,7 +86,8 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
                 questionText = item.ConversationSource?.Statement, studentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
                 evidence = item.ConversationSource?.Evidence, referenceAnswer = item.ConversationSource?.ReferenceAnswer,
                 automaticCollection = item.ConversationActive && item.ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
-                imageUrls = item.SourceRegions.Select(region => ConversationMistakeImages.Url(item, region.SourceImagePath, "medium")).ToArray() });
+                // The tutor source view validates exact per-mistake routes without a size suffix; it reads originals.
+                imageUrls = item.SourceRegions.Select(region => ConversationMistakeImages.Url(item, region.SourceImagePath, "full")).ToArray() });
         }, ct);
     }
 

@@ -94,7 +94,7 @@ public sealed class ConversationImageBoundaryTests
         Assert.Equal(HttpStatusCode.OK, source.StatusCode);
         using var json = JsonDocument.Parse(await source.Content.ReadAsStringAsync());
         var route = Assert.Single(json.RootElement.GetProperty("imageUrls").EnumerateArray()).GetString();
-        Assert.Equal($"/api/mistake/{Item}/images/0?studentId={Student}&size=medium", route);
+        Assert.Equal($"/api/mistake/{Item}/images/0?studentId={Student}", route);
         Assert.DoesNotContain(Path, await source.Content.ReadAsStringAsync());
         using var denied = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId=other");
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Images.Calls);
