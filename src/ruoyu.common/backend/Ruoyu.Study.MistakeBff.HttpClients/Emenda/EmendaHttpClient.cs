@@ -128,6 +128,74 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
     }
 
+    public async Task<EmendaImage> ReadSourceVariantAsync(Guid job, Guid source, string size, CancellationToken ct = default)
+    {
+        Id(job); Id(source);
+        var variant = Variant(size);
+        using var budget = Budget(ct, 60);
+        return await ReadDisplayAsync($"{Extractions}/{job:D}/sources/{source:D}?size={variant}", variant, ct, budget.Token);
+    }
+
+    public async Task<EmendaImage> ReadCropVariantAsync(Guid job, Guid question, int version, int index, string size, CancellationToken ct = default)
+    {
+        Id(job); Id(question); Input(version > 0 && index is >= 0 and < 32);
+        var variant = Variant(size);
+        using var budget = Budget(ct, 60);
+        return await ReadDisplayAsync($"{Extractions}/{job:D}/questions/{question:D}/images/{version}/{index}?size={variant}", variant, ct, budget.Token);
+    }
+
+    public async Task<EmendaImage> ReadMistakeImageAsync(Guid item, int index, string size, CancellationToken ct = default)
+    {
+        Id(item); Input(index is >= 0 and < 256);
+        var normalized = EmendaImageSize.Normalize(size);
+        Input(normalized != null);
+        using var budget = Budget(ct, 60);
+        return await ReadDisplayAsync($"api/mistakes/{item:D}/images/{index}?size={normalized}", normalized!, ct, budget.Token);
+    }
+
+    public async Task<EmendaDeletion> DeleteJobAsync(Guid id, CancellationToken ct = default)
+    {
+        Id(id);
+        var deletion = await ReadAsync<EmendaDeletion>(HttpMethod.Delete, $"{Extractions}/{id:D}", null, ct);
+        Valid(deletion.Id == id && deletion.Status == "Deleted" && deletion.DeletedItems >= 0 && !string.IsNullOrWhiteSpace(deletion.StudentId));
+        return deletion;
+    }
+
+    private static string Variant(string size)
+    {
+        var normalized = EmendaImageSize.Normalize(size);
+        Input(normalized is not null and not EmendaImageSize.Full);
+        return normalized!;
+    }
+
+    // Variants are caches without a recorded digest: they are bounded, typed and signature-checked instead.
+    private async Task<EmendaImage> ReadDisplayAsync(string path, string size, CancellationToken caller, CancellationToken ct)
+    {
+        EnsureEnabled(); caller.ThrowIfCancellationRequested();
+        using var request = Request(HttpMethod.Get, path, null);
+        try
+        {
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) throw Status((int)response.StatusCode);
+            var type = response.Content.Headers.ContentType?.MediaType;
+            Valid(response.StatusCode == System.Net.HttpStatusCode.OK
+                && (size == EmendaImageSize.Full ? type is "image/jpeg" or "image/png" or "image/webp" : type == "image/jpeg"));
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            var bytes = await BoundedAsync(stream, size == EmendaImageSize.Full ? CropLimit : EmendaImageSize.VariantLimit, ct);
+            Valid(type switch
+            {
+                "image/png" => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+                "image/webp" => bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8),
+                _ => bytes.Length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255
+            });
+            return new EmendaImage(bytes, type!);
+        }
+        catch (OperationCanceledException) when (caller.IsCancellationRequested) { throw new OperationCanceledException(caller); }
+        catch (OperationCanceledException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
+        catch (HttpRequestException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
+        catch (IOException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
+    }
+
     public async Task<MistakeItemDto?> GetMistakeAsync(Guid id, CancellationToken ct = default)
     {
         Id(id);

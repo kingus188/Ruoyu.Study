@@ -648,9 +648,12 @@ public class MistakeReviewController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
-    public async Task<IActionResult> ConversationImage(Guid id, int index, CancellationToken ct)
+    public async Task<IActionResult> ConversationImage(Guid id, int index, [FromQuery] string? size,
+        [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
+        var display = Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImageSize.Normalize(size);
+        if (display is null) return BadRequest();
         var subjects = GetReviewerSubjects();
         if (subjects.Count == 0) return SubjectForbidden();
         try
@@ -659,9 +662,15 @@ public class MistakeReviewController : ControllerBase
             if (item is null || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
             if (!subjects.Contains(item.Subject)) return SubjectForbidden();
             if (!string.Equals(Request.Query["studentId"], item.StudentId, StringComparison.OrdinalIgnoreCase)) return NotFound();
-            var image = await ConversationMistakeImages.ReadAsync(_mistakeClient, _images, item, index, ct);
+            // Extraction pictures moved here from the Emenda routes; keep their staff-to-student association.
+            if (!await ExtractionReviewScope.AllowsItemAsync(item, User, _studentClient, ct))
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, errorCode = "EMENDA_FORBIDDEN" });
+            var image = await ConversationMistakeImages.ReadAsync(emenda, item, index, display, ct);
             return File(image.Bytes, image.MediaType);
         }
+        // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.
+        catch (Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaFailureException failure) when (failure.StatusCode is 400 or 404) { return StatusCode(failure.StatusCode); }
+        catch (Ruoyu.Study.PortalAuthBff.Shared.Emenda.EmendaResourceException failure) { return StatusCode(failure.StatusCode, new { success = false, errorCode = failure.ErrorCode }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) { return StatusCode(504); }
         catch (Exception) { return StatusCode(502); }

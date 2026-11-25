@@ -118,6 +118,71 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task DisplaySizes_UseTheClosedVocabulary_AndBoundTypedVariantBytes()
+    {
+        var jpeg = new byte[] { 255, 216, 255, 217 };
+        var paths = new List<string>();
+        using var handler = new Handler(request =>
+        {
+            paths.Add(request.RequestUri!.PathAndQuery);
+            request.Headers.GetValues("X-Emenda-Api-Key").Should().Equal(Secret);
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(request.RequestUri.Query.Contains("size=full") ? Png : jpeg) };
+            response.Content.Headers.ContentType = new(request.RequestUri.Query.Contains("size=full") ? "image/png" : "image/jpeg");
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        var client = CreateClient(http, Options());
+        (await client.ReadSourceVariantAsync(JobId, SourceId, "Thumbnail")).Bytes.Should().Equal(jpeg);
+        (await client.ReadCropVariantAsync(JobId, QuestionId, 2, 0, "small")).ContentType.Should().Be("image/jpeg");
+        (await client.ReadMistakeImageAsync(ItemId, 1, "medium")).Bytes.Should().Equal(jpeg);
+        (await client.ReadMistakeImageAsync(ItemId, 1, "large")).ContentType.Should().Be("image/png");
+        paths.Should().Equal(
+            $"/prefix/api/intake/extractions/{JobId:D}/sources/{SourceId:D}?size=thumbnail",
+            $"/prefix/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/images/2/0?size=small",
+            $"/prefix/api/mistakes/{ItemId:D}/images/1?size=medium",
+            $"/prefix/api/mistakes/{ItemId:D}/images/1?size=full");
+        // Unknown sizes and full-size variant requests never reach Emenda.
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadSourceVariantAsync(JobId, SourceId, "huge"));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadCropVariantAsync(JobId, QuestionId, 2, 0, "full"));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadMistakeImageAsync(ItemId, 0, "../x"));
+        paths.Should().HaveCount(4);
+
+        using var oversized = new Handler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([.. jpeg, .. new byte[EmendaImageSize.VariantLimit]]) };
+            response.Content.Headers.ContentType = new("image/jpeg"); return response;
+        });
+        using var oversizedHttp = new HttpClient(oversized);
+        (await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(oversizedHttp, Options()).ReadMistakeImageAsync(ItemId, 0, "small")))
+            .StatusCode.Should().Be(502);
+        using var mislabeled = new Handler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png) };
+            response.Content.Headers.ContentType = new("image/png"); return response;
+        });
+        using var mislabeledHttp = new HttpClient(mislabeled);
+        (await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(mislabeledHttp, Options()).ReadSourceVariantAsync(JobId, SourceId, "small")))
+            .StatusCode.Should().Be(502);
+    }
+
+    [Fact]
+    public async Task DeleteJob_ReturnsTheReceipt_AndMapsConfirmedMistakesToConflict()
+    {
+        using var handler = new Handler(request =>
+        {
+            request.Method.Should().Be(HttpMethod.Delete);
+            request.RequestUri!.AbsolutePath.Should().Be($"/prefix/api/intake/extractions/{JobId:D}");
+            return Response(new { id = JobId, studentId = Student, status = "Deleted", deletedItems = 2 });
+        });
+        using var http = new HttpClient(handler);
+        (await CreateClient(http, Options()).DeleteJobAsync(JobId)).DeletedItems.Should().Be(2);
+        using var refused = new Handler(_ => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("{\"success\":false,\"errorCode\":\"job_has_confirmed_mistakes\"}") });
+        using var refusedHttp = new HttpClient(refused);
+        (await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(refusedHttp, Options()).DeleteJobAsync(JobId)))
+            .StatusCode.Should().Be(409);
+    }
+
+    [Fact]
     public async Task MistakeActual404_IsNullable_ButMalformedSuccessIsNotAbsence()
     {
         using var missing = new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

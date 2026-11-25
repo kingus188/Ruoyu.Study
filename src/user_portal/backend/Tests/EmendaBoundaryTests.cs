@@ -102,14 +102,53 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public void ExtractionThumbnailUsesScopedCurrentImageInsteadOfRetiredSigningPath()
+    public async Task DisplaySizesReadVariantsOnlyAfterTheJobOwnershipCheck()
+    {
+        JobResponse();
+        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
+        _client.Setup(c => c.ReadSourceVariantAsync(JobId, SourceId, "thumbnail", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaImage([255, 216, 255, 217], "image/jpeg"));
+        _client.Setup(c => c.ReadCropVariantAsync(JobId, QuestionId, 1, 0, "small", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaImage([255, 216, 255, 218], "image/jpeg"));
+        var source = Assert.IsType<FileContentResult>(await Controller().SourceAsync(JobId, SourceId, Student, default, "THUMBNAIL"));
+        Assert.Equal("image/jpeg", source.ContentType);
+        var crop = Assert.IsType<FileContentResult>(await Controller().CropAsync(JobId, QuestionId, null, 0, Student, default, "small"));
+        Assert.Equal(new byte[] { 255, 216, 255, 218 }, crop.FileContents);
+        Assert.Equal(400, Code(await Controller().SourceAsync(JobId, SourceId, Student, default, "huge")));
+        JobResponse(Job("other"));
+        Assert.Equal(403, Code(await Controller().CropAsync(JobId, QuestionId, null, 0, Student, default, "small")));
+        _client.Verify(c => c.ReadSourceAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _client.Verify(c => c.ReadCropVariantAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeletingATaskChecksTheStudentFirst()
+    {
+        JobResponse(Job("other"));
+        Assert.Equal(403, Code(await Controller().DeleteAsync(JobId, Student, default)));
+        _client.Verify(c => c.DeleteJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        JobResponse();
+        _client.Setup(c => c.DeleteJobAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaDeletion(JobId, Student, "Deleted", 1));
+        Assert.Equal(200, Code(await Controller().DeleteAsync(JobId, Student, default)));
+        _client.Setup(c => c.DeleteJobAsync(JobId, It.IsAny<CancellationToken>())).ThrowsAsync(new EmendaFailureException(409, "EMENDA_CONFLICT"));
+        Assert.Equal(409, Code(await Controller().DeleteAsync(JobId, Student, default)));
+    }
+
+    [Fact]
+    public void ExtractionThumbnailUsesScopedPerMistakeImageInsteadOfRetiredSigningPath()
     {
         const string path = "mistakes/extractions/retained-current.png";
         var item = new MistakeItemDto { Id = ItemId.ToString(), StudentId = Student,
             SourceUploadId = $"extract:{JobId:N}", QuestionId = QuestionId.ToString(),
             SourceRegions = [new() { SourceImagePath = path }] };
-        Assert.Equal($"/api/emenda/extractions/{JobId}/questions/{QuestionId}/images/0?studentId={Student}",
+        Assert.Equal($"/api/mistake/{ItemId}/images/0?studentId={Student}&size=small",
             ConversationMistakeImages.Url(item, path, "small"));
+        Assert.Equal($"/api/mistake/{ItemId}/images/0?studentId={Student}", ConversationMistakeImages.Url(item, path, "large"));
+        // Legacy pictures keep the signed route with the same closed size vocabulary.
+        var legacy = new MistakeItemDto { Id = ItemId.ToString(), StudentId = Student, SourceUploadId = "upload",
+            SourceRegions = [new() { SourceImagePath = "mistakes/2025/06/14/def/image.jpg" }] };
+        Assert.Equal("/api/image?path=mistakes%2F2025%2F06%2F14%2Fdef%2Fimage.jpg&size=small",
+            ConversationMistakeImages.Url(legacy, "mistakes/2025/06/14/def/image.jpg", "small"));
     }
     private static int Code(IActionResult result) => result switch
     {

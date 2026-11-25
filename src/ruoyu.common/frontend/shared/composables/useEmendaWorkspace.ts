@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
+import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -24,6 +24,8 @@ function requestKey() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+/** Image-state key for one picture at one size; full keeps the historical unsuffixed key. */
+export function emendaImageKey(base: string, size: EmendaImageSize = 'full') { return size === 'full' ? base : `${base}@${size}` }
 export function isRecognizedMistake(view: EmendaQuestionView) {
   return view.question.outcome === 'incorrect' && !view.itemDeleted
 }
@@ -177,7 +179,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) detailLoading.value = false }
   }
-  function cropKey(question: string, index: number) { return `crop:${version.value}:${question}:${index}` }
+  function cropKey(question: string, index: number, size: EmendaImageSize = 'full') { return emendaImageKey(`crop:${version.value}:${question}:${index}`, size) }
+  function sized(url: string, size: EmendaImageSize) { return size === 'full' ? url : `${url}&size=${size}` }
   async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
     if (images.value[key]?.loading || images.value[key]?.url) return
     images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
@@ -193,12 +196,13 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation, detail)) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
     }
   }
-  async function loadCrop(question: string, index: number, generation = epoch, detail = detailEpoch) {
-    await loadImage(cropKey(question, index), `${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, generation, detail)
+  // Cards default to the small variant; viewers ask for full explicitly.
+  async function loadCrop(question: string, index: number, size: EmendaImageSize = 'small', generation = epoch, detail = detailEpoch) {
+    await loadImage(cropKey(question, index, size), sized(`${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, size), generation, detail)
   }
-  async function loadSource(id: string) {
+  async function loadSource(id: string, size: EmendaImageSize = 'full') {
     if ((props.reviewer && !options.value?.canReadOriginals) || !selected.value?.sources.some(source => source.id === id)) return
-    await loadImage(`source:${id}`, `${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`)
+    await loadImage(emendaImageKey(`source:${id}`, size), sized(`${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`, size))
   }
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
     const id = question.question.id
@@ -216,7 +220,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
-    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, generation, detail))]))
+    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
   }
   function chooseFiles(next: File[]) {
     if (uploading.value) return
@@ -272,6 +276,28 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       await openJob(id, true)
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
+  }
+  /** Deletes the open upload task; true when the caller should close the detail view. */
+  async function deleteJob(): Promise<boolean> {
+    const job = selected.value
+    if (!job || props.reviewer || !options.value?.canDelete || writing.value) return false
+    const generation = epoch, detail = detailEpoch
+    writing.value = true; error.value = ''
+    try {
+      await json<unknown>(`${jobUrl(job.id)}?${studentQuery()}`, { method: 'DELETE' }, detailController.signal)
+      if (!isCurrent(generation, detail)) return false
+      unlisted.delete(job.id)
+      for (const [n, records] of learnerPages) learnerPages.set(n, records.filter(entry => entry.id !== job.id))
+      updateLearnerRows()
+      writing.value = false
+      void loadJobs()
+      return true
+    } catch (cause) {
+      if (isCurrent(generation, detail)) {
+        error.value = cause instanceof RequestFailure && cause.status === 409 ? '这条记录里已有确认过的错题，不能删除。' : failureText(cause)
+      }
+      return false
+    } finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   async function review(question: EmendaQuestionView) {
     const id = question.question.id
@@ -402,7 +428,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice, deleteJob }
 }
 
 export type Adjustment =

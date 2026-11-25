@@ -18,7 +18,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     public IActionResult Options() => Ok(new { success = true, data = new
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
-        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled,
+        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled, canDelete = EmendaEnabled,
         canAddQuestion = RevisionsEnabled, canAnalyzeRegion = AnalysisEnabled
     } });
 
@@ -100,17 +100,31 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     }, ct);
 
     [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
-    public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
         var image = job.Sources.SingleOrDefault(image => image.Id == source);
         if (image is null) return Failure(404, "EMENDA_NOT_FOUND");
-        return VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType);
+        return await SizedImageAsync(size,
+            async () => VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType),
+            display => EmendaClient.ReadSourceVariantAsync(id, source, display, ct));
+    }, ct);
+
+    /// <summary>Deletes the student's own upload task with all images; Emenda refuses while a mistake from it is confirmed.</summary>
+    [HttpDelete("extractions/{id:guid}")]
+    public Task<IActionResult> DeleteAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    {
+        var student = await StudentAsync(studentId, ct);
+        await RequireJobAsync(id, student.Id, ct);
+        var deleted = await EmendaClient.DeleteJobAsync(id, ct);
+        if (deleted.Id != id || !string.Equals(deleted.StudentId, student.Id, StringComparison.OrdinalIgnoreCase))
+            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
+        return Ok(new { success = true, data = deleted });
     }, ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
-    public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
         var currentVersion = version ?? job.Version;
@@ -118,7 +132,9 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
         var group = RequireQuestion(snapshot.Questions, question);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
-        return VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png");
+        return await SizedImageAsync(size,
+            async () => VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png"),
+            display => EmendaClient.ReadCropVariantAsync(id, question, currentVersion, index, display, ct));
     }, ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/mistake")]

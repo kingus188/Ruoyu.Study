@@ -1,5 +1,20 @@
 # Standalone Emenda worksheet extraction
 
+## 显示尺寸与删除记录（Emenda mistake-http-v7 / emenda-extraction-v3，2026-11-25）
+
+界面上显示小图的地方都读 Emenda 的缩略图，只有放大查看和框选编辑才读原图。尺寸只有 `full`（默认，`large`/`original` 为别名）、`medium`（800px）、`small`（400px）和 `thumbnail`（200px）四种，其他值在门户直接返回 400，不会请求 Emenda。
+
+| 位置 | 尺寸 |
+|---|---|
+| 错题列表卡片、审核队列卡片、详情胶片条、工作台题图卡片、纠偏首张题图、改框前对比图 | `small` |
+| 上传原图画廊胶片条 | `thumbnail` |
+| 上传原图画廊主图、错题详情主图、AI 学习详情、纠偏参照原图 | `medium` |
+| 点开大图（原图查看器、题图灯箱、错题大图预览）、框选编辑器、区域 AI 分析 | `full` |
+
+- 切题和对话错题的图片统一走 `GET /api/mistake/{itemId}/images/{index}?studentId=&size=`。BFF 校验学生（教师端还校验学科）后，调用 Emenda 的 `GET /api/mistakes/{id}/images/{index}?size=`；旧错题仍走 `/api/image?path=&size=`。
+- `/api/emenda/extractions/.../sources/{source}` 和 `.../images/{version}/{index}` 新增 `size`。`full` 继续做长度与 SHA-256 校验；缩略图没有记录摘要，BFF 校验类型为 JPEG、JPEG 文件头和 4 MiB 上限，读取前的学生/学科/版本检查不变。
+- 学生端上传记录详情新增「删除这条记录」（能力 `canDelete`，教师端不提供）。`DELETE /api/emenda/extractions/{job}?studentId=` 先校验学生归属，再调用 Emenda 删除任务：未确认的错题、原图、补图、裁图和全部缩略图会一并清理；记录里只要有已确认的错题，就返回 409，界面提示不能删除。
+
 ## 当前 v2 行为（2026-11-22）
 
 当前任务支持超过 32 题；历史版本只展示变更元数据，不读取已退役的几何与裁图。本节覆盖下文历史 v1 规格和验收记录中的旧限制。
@@ -98,8 +113,9 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/versions/{version}?studentId=` | Yes | Yes | Historical snapshot; staff subjects checked independently in that version |
-| `GET /extractions/{job}/sources/{source}?studentId=` | Yes | With revision access | Retained original, byte length and SHA-256 checked |
-| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified; API part index starts at 0 |
+| `GET /extractions/{job}/sources/{source}?studentId=&size=` | Yes | With revision access | Retained original, byte length and SHA-256 checked; `size=medium/small/thumbnail` returns a bounded JPEG variant after the same checks |
+| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified for full; variants as above; API part index starts at 0 |
+| `DELETE /extractions/{job}?studentId=` | Yes | No | Ownership preflight, then Emenda deletes the task with its unconfirmed mistakes and every image; 409 while a mistake from it is confirmed |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 | `GET /extractions/{job}/questions/{question}/practices?studentId=` | Yes | Yes | Only the bound item's practice history |

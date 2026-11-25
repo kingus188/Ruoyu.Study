@@ -203,18 +203,23 @@ public class MistakeController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
-    public async Task<IActionResult> ConversationImage(Guid id, int index, CancellationToken ct)
+    public async Task<IActionResult> ConversationImage(Guid id, int index, [FromQuery] string? size,
+        [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
+        var display = Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImageSize.Normalize(size);
+        if (display is null) return BadRequest();
         var student = await _studentAuthorization.ResolveAsync(User, AiTutorStudentContext.RequestedId(HttpContext), ct);
         if (student is null) return StudentAuthorizationService.StudentForbidden();
         try
         {
             var item = await _mistakeClient.GetMistakeItemAsync(id.ToString("D"), ct);
             if (item is null || item.StudentId != student.Id || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
-            var image = await ConversationMistakeImages.ReadAsync(_mistakeClient, _images, item, index, ct);
+            var image = await ConversationMistakeImages.ReadAsync(emenda, item, index, display, ct);
             return File(image.Bytes, image.MediaType);
         }
+        // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.
+        catch (Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaFailureException failure) when (failure.StatusCode is 400 or 404) { return StatusCode(failure.StatusCode); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) { return StatusCode(504); }
         catch (Exception) { return StatusCode(502); }

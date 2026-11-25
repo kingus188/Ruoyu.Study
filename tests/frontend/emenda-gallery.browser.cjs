@@ -24,7 +24,8 @@ async function main() {
     for (const width of [1366, 390]) {
       const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 860 }, hasTouch: width === 390, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
       page.setDefaultTimeout(9000)
-      const errors = [], reads = []
+      // Reads are recorded as id:size; the page uses display variants and the viewers read originals on demand.
+      const errors = [], reads = [], cropReads = []
       let sourceCount = 2
       page.on('pageerror', error => errors.push(error.message))
       await page.route('**/sample-job?*', async route => {
@@ -45,12 +46,16 @@ async function main() {
         await route.fulfill({ json: result })
       })
       await page.route('**/sample-job/sources/*?*', route => {
-        const id = new URL(route.request().url()).pathname.split('/').pop()
-        reads.push(id)
-        if (id === 'source-4' && reads.filter(entry => entry === id).length === 1) return route.fulfill({ status: 503 })
+        const url = new URL(route.request().url()), id = url.pathname.split('/').pop()
+        reads.push(id + ':' + (url.searchParams.get('size') || 'full'))
+        if (id === 'source-4' && reads.filter(entry => entry.startsWith(id + ':')).length === 1) return route.fulfill({ status: 503 })
         return route.fulfill({ contentType: 'image/png', body: id === 'source-2' ? first : second })
       })
-      await page.route('**/q1/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: new URL(route.request().url()).pathname.endsWith('/1') ? continuation : crop }))
+      await page.route('**/q1/images/*/*?*', route => {
+        const url = new URL(route.request().url())
+        cropReads.push('q1/' + url.pathname.split('/').pop() + ':' + (url.searchParams.get('size') || 'full'))
+        return route.fulfill({ contentType: 'image/png', body: url.pathname.endsWith('/1') ? continuation : crop })
+      })
       await page.route('**/q13/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: nextCrop }))
       await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
         reviewStatus: 1, rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
@@ -88,7 +93,8 @@ async function main() {
       assert(await photo.locator('svg[aria-hidden=true]').isVisible())
       await gallery.locator('.thumb img').nth(1).waitFor()
       await gallery.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())))
-      assert.deepEqual(reads, ['source-2', 'source-1'])
+      assert.deepEqual(reads, ['source-2:medium', 'source-2:thumbnail', 'source-1:thumbnail'])
+      assert.deepEqual(cropReads.sort(), ['q1/0:small', 'q1/1:small'])
       const directory = process.env.EMENDA_GALLERY_SCREENSHOTS
       async function capture(name) {
         if (!directory) return
@@ -117,12 +123,15 @@ async function main() {
       const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
       const fullImage = enlarged.locator('.preview-image-highres.highres-loaded')
       await fullImage.waitFor()
-      assert.equal(await fullImage.getAttribute('src'), await tile.locator('img').getAttribute('src'))
+      // The card shows the small variant; the lightbox reads every part of this question at full size once.
+      assert.match(await fullImage.getAttribute('src'), /^blob:/)
+      assert.deepEqual(cropReads.slice(2).sort(), ['q1/0:full', 'q1/1:full'])
       await capture(width + '-crop')
       await enlarged.getByRole('button', { name: '放大', exact: true }).click()
       assert.equal(await enlarged.locator('.zoom-level').innerText(), '125%')
+      const secondPart = await fullImage.getAttribute('src')
       await enlarged.getByRole('button', { name: '上一张', exact: true }).click()
-      assert.equal(await fullImage.getAttribute('src'), await card.locator('.crop-frame img').first().getAttribute('src'))
+      assert.notEqual(await fullImage.getAttribute('src'), secondPart)
       await page.keyboard.press('Escape')
       assert(await dialog.isVisible())
       await gallery.getByRole('button', { name: '下一张原图' }).click()
@@ -130,7 +139,9 @@ async function main() {
       await secondPhoto.press('Enter')
       const viewer = gallery.getByRole('dialog', { name: '原图大图' })
       await viewer.locator('.preview-image-highres.highres-loaded').waitFor()
-      assert.equal(await viewer.locator('.preview-image-highres').getAttribute('src'), await secondPhoto.locator('img').getAttribute('src'))
+      await page.waitForFunction(() => document.querySelector('.original-gallery dialog .preview-image-highres')?.getAttribute('src')
+        !== document.querySelector('.original-gallery .photo img')?.getAttribute('src'))
+      assert(reads.includes('source-1:full'), 'the enlarged viewer reads the original')
       await viewer.getByRole('button', { name: '放大', exact: true }).click()
       assert.equal(await viewer.locator('.zoom-level').innerText(), '125%')
       await viewer.getByRole('button', { name: '上一张', exact: true }).click()
@@ -140,7 +151,8 @@ async function main() {
       assert(await dialog.isVisible())
       await gallery.getByRole('button', { name: '第 1 张原图', exact: true }).click()
       assert(await photo.isVisible())
-      assert.deepEqual(reads, ['source-2', 'source-1'], 'revisiting a photo reuses its authorized bytes')
+      assert.equal(new Set(reads).size, reads.length, 'revisiting a photo reuses its authorized bytes')
+      assert(reads.every(read => /:(medium|thumbnail|full)$/.test(read)))
       assert(await dialog.locator('.detail-body').evaluate(el => el.scrollWidth <= el.clientWidth))
       if (width === 390) {
         await dialog.getByRole('button', { name: '关闭详情' }).click()
@@ -148,12 +160,12 @@ async function main() {
         sourceCount = 4
         await page.getByText('去核对 ›', { exact: true }).click()
         await gallery.locator('.thumb img').nth(2).waitFor()
-        assert.deepEqual(reads, ['source-2', 'source-1', 'source-3'])
+        assert.deepEqual(reads, ['source-2:medium', 'source-2:thumbnail', 'source-1:thumbnail', 'source-3:thumbnail'])
         await gallery.getByRole('button', { name: '第 3 张原图', exact: true }).click()
         await gallery.getByRole('button', { name: '下一张原图' }).click()
         await gallery.getByRole('button', { name: '重新加载此图' }).click()
         await gallery.getByRole('button', { name: '放大第 4 张原图' }).waitFor()
-        assert.equal(reads.filter(id => id === 'source-4').length, 2)
+        assert.equal(reads.filter(read => read === 'source-4:medium').length, 2)
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         sourceCount = 0
         await page.getByText('去核对 ›', { exact: true }).click()

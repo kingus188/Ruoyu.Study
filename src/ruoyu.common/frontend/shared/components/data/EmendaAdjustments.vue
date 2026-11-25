@@ -54,12 +54,12 @@
                 <div v-if="!suggestion || refining" class="form-card">
                   <details v-if="canRead && sources.length" class="source-lookup" @toggle="onSourceToggle">
                     <summary>对照原图</summary>
-                    <label>查看原图<select v-model="referenceSource" @change="emit('load', referenceSource)">
+                    <label>查看原图<select v-model="referenceSource" @change="emit('load', referenceSource, 'medium')">
                       <option v-for="(source, index) in sources" :key="source.id" :value="source.id">原图 {{ index + 1 }}</option>
                     </select></label>
-                    <img v-if="images['source:' + referenceSource]?.url" :src="images['source:' + referenceSource]?.url" alt="核对说明时参照的原图" />
-                    <p v-else-if="images['source:' + referenceSource]?.loading" role="status">正在读取原图…</p>
-                    <button v-else type="button" class="secondary" @click="emit('load', referenceSource)">重新读取原图</button>
+                    <img v-if="images['source:' + referenceSource + '@medium']?.url" :src="images['source:' + referenceSource + '@medium']?.url" alt="核对说明时参照的原图" />
+                    <p v-else-if="images['source:' + referenceSource + '@medium']?.loading" role="status">正在读取原图…</p>
+                    <button v-else type="button" class="secondary" @click="emit('load', referenceSource, 'medium')">重新读取原图</button>
                   </details>
                   <label v-if="!view && !reviewer">处理范围<select v-model="scope" @change="clearSuggestion"><option value="location">只处理说明指出的位置</option><option value="batch">重新提取整次上传</option></select></label>
                   <label>请描述需要改哪里<textarea v-model.trim="instruction" maxlength="2000" placeholder="例如：补入第 12 题最后一行解答，到第 13 题前为止。" /></label>
@@ -102,14 +102,14 @@ import EmendaRegionReview from './EmendaRegionReview.vue'
 import CloseButton from '../common/CloseButton.vue'
 import EmendaCropEditor from './EmendaCropEditor.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
-import type { AnalyzeRegion, EmendaOptions, EmendaSource, EmendaQuestionView, EmendaSuggestion, EmendaImageState, EmendaRegion, EmendaItem } from '../../types/emenda'
+import type { AnalyzeRegion, EmendaOptions, EmendaSource, EmendaQuestionView, EmendaSuggestion, EmendaImageState, EmendaRegion, EmendaItem, EmendaImageSize } from '../../types/emenda'
 const props = defineProps<{
   view?: EmendaQuestionView; item?: EmendaItem; questions: EmendaQuestionView[]; sources: EmendaSource[]
   version: number; subject?: string; error?: string; images: Record<string, EmendaImageState>; options: EmendaOptions; reviewer?: boolean; busy: boolean
   analyzeRegion: AnalyzeRegion
   adjust: (questionId: string | null, command: Adjustment) => Promise<EmendaSuggestion | undefined>
 }>()
-const emit = defineEmits<{ load: [id: string] }>()
+const emit = defineEmits<{ load: [id: string, size?: EmendaImageSize] }>()
 type Mode = Exclude<Adjustment['kind'], 'apply' | 'missing-question'>
 const dialog = ref<HTMLDialogElement>(), refining = ref(false), lastInstruction = ref('')
 const fullCrop = ref(false), regional = ref(false)
@@ -153,9 +153,9 @@ const canRead = computed(() => !props.reviewer || props.options.canReadOriginals
 const cropChanged = computed(() => JSON.stringify(regions.value) !== JSON.stringify(props.view?.question.regions))
 const referenceSource = ref(props.view?.question.regions[0]?.sourceId || props.sources[0]?.id || '')
 function onSourceToggle(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && referenceSource.value) emit('load', referenceSource.value)
+  if ((event.currentTarget as HTMLDetailsElement).open && referenceSource.value) emit('load', referenceSource.value, 'medium')
 }
-const firstCrop = computed(() => props.view && props.images['crop:' + props.version + ':' + props.view.question.id + ':0']?.url)
+const firstCrop = computed(() => props.view && props.images['crop:' + props.version + ':' + props.view.question.id + ':0@small']?.url)
 const titles: Record<Mode,string> = { recrop:'重新框选题图', suggest:'按说明重新提取', 'request-images':'请补充题图', 'append-images':'追加补充照片', 'not-mistake':'纠正 AI 判定' }
 const descriptions: Record<Mode,string> = { recrop:'拖动选框移动位置，拖动四角缩放，在框外拖动可重新画框。', suggest:'让 AI 对照原图提出建议，由你决定是否采用。', 'request-images':'指出看不清或缺失的位置，只请对方补这一题。', 'append-images':'将新照片附在原题下，已有题图会保留。', 'not-mistake':'如果作答本来正确，说明依据即可，无需重新上传。' }
 type Group = 'image' | 'supplement' | 'judgment'

@@ -119,7 +119,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
-    public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
         var currentVersion = version ?? job.Version;
@@ -128,17 +128,21 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         RequireSubject(group);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
-        return VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png");
+        return await SizedImageAsync(size,
+            async () => VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png"),
+            display => EmendaClient.ReadCropVariantAsync(id, question, currentVersion, index, display, ct));
     }, ct);
 
     [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
-    public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
         if (!RevisionsEnabled || !HasRevisionAccess(job)) return Failure(403, "EMENDA_FORBIDDEN");
         var image = job.Sources.SingleOrDefault(entry => entry.Id == source);
         if (image == null) return Failure(404, "EMENDA_NOT_FOUND");
-        return VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType);
+        return await SizedImageAsync(size,
+            async () => VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType),
+            display => EmendaClient.ReadSourceVariantAsync(id, source, display, ct));
     }, ct);
 
     private async Task<MistakeItemDto> ItemAsync(Guid id, Guid question, string? studentId, CancellationToken ct)

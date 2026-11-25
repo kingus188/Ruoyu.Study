@@ -46,6 +46,28 @@ public sealed class ExtractionReviewScopeTests
         return (controller, mistakes, students);
     }
 
+    [Theory]
+    [InlineData(Student, 200)]
+    [InlineData("unlinked", 403)]
+    public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, int expected)
+    {
+        var f = Fixture();
+        var id = Guid.NewGuid();
+        f.Mistakes.Setup(m => m.GetMistakeItemAsync(id.ToString("D"), It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
+        {
+            Id = id.ToString("D"), StudentId = student, Subject = 2, SourceUploadId = OwnUpload,
+            SourceRegions = [new() { SourceImagePath = "mistakes/extractions/job/versions/key/crop.png" }]
+        });
+        var emenda = new Mock<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>(MockBehavior.Strict);
+        emenda.Setup(e => e.ReadMistakeImageAsync(id, 0, "small", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImage([255, 216, 255, 217], "image/jpeg"));
+        f.Controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=" + student);
+        var result = await f.Controller.ConversationImage(id, 0, "small", emenda.Object, default);
+        Assert.Equal(expected, result switch { FileContentResult => 200, ObjectResult o => o.StatusCode ?? 200, StatusCodeResult c => c.StatusCode, _ => 0 });
+        emenda.Verify(e => e.ReadMistakeImageAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            expected == 200 ? Times.Once() : Times.Never());
+    }
+
     [Fact]
     public async Task UnlinkedExtractionsAreFilteredBeforeCountsAndPagingWithoutChangingLegacyScope()
     {

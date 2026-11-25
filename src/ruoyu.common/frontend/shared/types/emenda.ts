@@ -2,6 +2,8 @@ export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
   canAddQuestion?: boolean; canAnalyzeRegion?: boolean; editableSubjects?: number[]
   canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
+  /** Learner portal only: delete an upload task with all of its images. */
+  canDelete?: boolean
 }
 export interface EmendaSuggestion {
   id: string; expectedVersion: number
@@ -23,6 +25,8 @@ export interface EmendaQuestionView {
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
 export interface EmendaPractice { id: string; studentAnswer: string; isCorrect: boolean; comments: string; practiceDate: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
+/** Emenda display sizes: lists and cards use variants; viewers and the box editor use full. */
+export type EmendaImageSize = 'full' | 'medium' | 'small' | 'thumbnail'
 export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }
 export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promise<Response>
 

@@ -31,6 +31,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     internal AiTutorLogs Logs { get; } = new();
     internal Mock<IMistakeHttpClient> Mistakes { get; } = new();
     internal Mock<IStudentHttpClient> Uploads { get; } = new();
+    internal Mock<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient> Emenda { get; } = new();
     internal AiTutorHandler Images { get; } = new();
     internal AiTutorHandler Collections { get; } = new();
     internal bool CollectMistakes { get; set; }
@@ -71,6 +72,8 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.AddSingleton(Mistakes.Object);
             services.RemoveAll<IStudentHttpClient>();
             services.AddSingleton(Uploads.Object);
+            services.RemoveAll<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>();
+            services.AddSingleton(Emenda.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.AddHttpClient(ConversationMistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();

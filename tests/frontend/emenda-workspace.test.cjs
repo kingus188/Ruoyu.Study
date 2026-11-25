@@ -77,12 +77,17 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   const p = page((url, options) => url.includes('/q1/images/2/0?') ? first.promise : routes(url, options, { job: j }))
   await flush(); const opening = p.ui.openJob('job1'); await flush()
   assert.equal(p.ui.questions.value[0].images[0].sourceId, 's2')
-  assert.ok(p.ui.images.value['crop:2:q1:1'].url)
+  // Cards read the small display variant; the full crop is only fetched for the lightbox.
+  assert.ok(p.ui.images.value['crop:2:q1:1@small'].url)
+  assert.equal(p.ui.images.value['crop:2:q1:1'], undefined)
+  assert.ok(p.calls.filter(call => call.url.includes('/images/2/')).every(call => call.url.endsWith('&size=small')))
   first.resolve(new Response(new Blob(['first'], { type: 'image/png' }))); await opening
   const html = await p.html(); assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.doesNotMatch(html, /<img src=x/)
   assert.match(html, /题号 <span[^>]*>未知/); assert.equal((html.match(/class="question-number">&lt;img/g) || []).length, 2)
-  assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1'].url))
-  assert.equal(p.calls.find(call => call.url.includes('/sources/'))?.url, '/api/emenda/extractions/job1/sources/s2?studentId=student-a')
+  assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0@small'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1@small'].url))
+  // The gallery shows the medium variant (strip thumbnails are covered by emenda-gallery.browser.cjs); originals wait for the viewer.
+  assert.equal(p.calls.find(call => call.url.includes('/sources/'))?.url, '/api/emenda/extractions/job1/sources/s2?studentId=student-a&size=medium')
+  assert.ok(p.calls.filter(call => call.url.includes('/sources/')).every(call => /&size=(medium|thumbnail)$/.test(call.url)))
   await flush()
   assert.ok(p.calls.every(call => !call.url.includes('never-navigate')))
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()

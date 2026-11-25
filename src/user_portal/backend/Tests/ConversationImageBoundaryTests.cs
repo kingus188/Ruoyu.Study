@@ -22,8 +22,8 @@ public sealed class ConversationImageBoundaryTests
             Id = Item, StudentId = Student, Subject = 2, ReviewStatus = MistakeReviewStatus.Confirmed, CreatedAt = "2026-11-18T00:00:00Z",
             ConversationSource = new global::Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Question" },
             SourceRegions = [new() { SourceImagePath = Path }] });
-        factory.Mistakes.Setup(m => m.GetPresignedUrlAsync(Path, 60, "full", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MistakePresignedUrlResult { Url = "https://storage.invalid/private-signed" });
+        factory.Emenda.Setup(e => e.ReadMistakeImageAsync(Guid.Parse(Item), 0, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImage([255, 216, 255, 217], "image/jpeg"));
         factory.Images.Respond = (request, _) => {
             Assert.Null(request.Headers.Authorization);
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([255, 216, 255, 217]) };
@@ -47,8 +47,28 @@ public sealed class ConversationImageBoundaryTests
         f.Students.Clear();
         using var revoked = await client.GetAsync(route);
         Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
-        Assert.Single(f.Images.Calls);
-        f.Mistakes.Verify(m => m.GetPresignedUrlAsync(Path, 60, "full", It.IsAny<CancellationToken>()), Times.Once);
+        // Bytes come from Emenda's per-mistake read; no storage URL is signed or fetched by the portal.
+        Assert.Empty(f.Images.Calls);
+        f.Mistakes.Verify(m => m.GetPresignedUrlAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Emenda.Verify(e => e.ReadMistakeImageAsync(Guid.Parse(Item), 0, "full", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("small", "small")]
+    [InlineData("THUMBNAIL", "thumbnail")]
+    [InlineData("large", "full")]
+    public async Task DisplaySizesAreForwardedAfterTheSameOwnershipCheck(string requested, string forwarded)
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        using var owned = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId={Student}&size={requested}");
+        Assert.Equal(HttpStatusCode.OK, owned.StatusCode);
+        f.Emenda.Verify(e => e.ReadMistakeImageAsync(Guid.Parse(Item), 0, forwarded, It.IsAny<CancellationToken>()), Times.Once);
+        using var unknown = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId={Student}&size=huge");
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        using var foreign = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId=other&size=small");
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        f.Emenda.Verify(e => e.ReadMistakeImageAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -74,7 +94,7 @@ public sealed class ConversationImageBoundaryTests
         Assert.Equal(HttpStatusCode.OK, source.StatusCode);
         using var json = JsonDocument.Parse(await source.Content.ReadAsStringAsync());
         var route = Assert.Single(json.RootElement.GetProperty("imageUrls").EnumerateArray()).GetString();
-        Assert.Equal($"/api/mistake/{Item}/images/0?studentId={Student}", route);
+        Assert.Equal($"/api/mistake/{Item}/images/0?studentId={Student}&size=medium", route);
         Assert.DoesNotContain(Path, await source.Content.ReadAsStringAsync());
         using var denied = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId=other");
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Images.Calls);

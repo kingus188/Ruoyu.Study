@@ -12,6 +12,14 @@ public interface IEmendaHttpClient
     Task<EmendaSnapshot> GetVersionAsync(Guid id, int version, CancellationToken ct = default);
     Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default);
     Task<EmendaImage> ReadCropAsync(Guid job, Guid question, int version, int index, CancellationToken ct = default);
+    /// <summary>A display variant (medium/small/thumbnail JPEG) of a retained original; the caller checks job ownership first.</summary>
+    Task<EmendaImage> ReadSourceVariantAsync(Guid job, Guid source, string size, CancellationToken ct = default);
+    /// <summary>A display variant of a current crop; the caller checks job ownership and subject first.</summary>
+    Task<EmendaImage> ReadCropVariantAsync(Guid job, Guid question, int version, int index, string size, CancellationToken ct = default);
+    /// <summary>Any picture of a mistake (extraction, conversation or legacy) at a display size; the caller checks the item first.</summary>
+    Task<EmendaImage> ReadMistakeImageAsync(Guid item, int index, string size, CancellationToken ct = default);
+    /// <summary>Deletes an upload task with its unconfirmed mistakes and all images; 409 while a mistake is confirmed.</summary>
+    Task<EmendaDeletion> DeleteJobAsync(Guid id, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeAsync(Guid id, CancellationToken ct = default);
     Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? rootCause, string? returnReason, CancellationToken ct = default);
     Task<List<EmendaPractice>> GetPracticesAsync(Guid item, CancellationToken ct = default);

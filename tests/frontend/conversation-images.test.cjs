@@ -65,9 +65,10 @@ test('real image component authenticates extraction URLs after portal base rebas
   }
 })
 
-test('extraction accepts a legal 16MiB PNG while conversation keeps its 15MiB limit', async () => {
+test('full images accept a legal 16MiB extraction PNG while display variants keep a 4MiB limit', async () => {
   const extraction = '/api/emenda/extractions/22222222-2222-4222-8222-222222222222/questions/33333333-3333-4333-8333-333333333333/images/0?studentId=student'
-  for (const [source, allowed] of [[extraction, true], [route, false]]) {
+  // The per-mistake route also serves extraction crops, so its full size follows the 64MiB crop budget.
+  for (const [source, allowed] of [[extraction, true], [route, true], [route + '&size=small', false], [extraction + '&size=thumbnail', false]]) {
     const f = fixture(source)
     f.respond(new Uint8Array(16 * 1024 * 1024), 200, 'image/png'); await flush()
     assert.equal(f.state.failed.value, !allowed)

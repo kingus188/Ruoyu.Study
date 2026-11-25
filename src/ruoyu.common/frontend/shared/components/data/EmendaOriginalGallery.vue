@@ -11,7 +11,7 @@
     <div v-else class="photo placeholder" :aria-busy="!currentImage?.error">
       <template v-if="currentImage?.error">
         <p role="alert">{{ currentImage.error }}</p>
-        <button type="button" @click="loadSource(sources[index]!.id)">重新加载此图</button>
+        <button type="button" @click="loadSource(sources[index]!.id, 'medium')">重新加载此图</button>
       </template>
       <span v-else role="status">正在加载原图…</span>
     </div>
@@ -20,7 +20,7 @@
       <div class="thumbs">
         <button v-for="(source, offset) in strip" :key="source.id" type="button"
           class="thumb" :aria-label="`第 ${start + offset + 1} 张原图`" :aria-pressed="index === start + offset" @click="index = start + offset">
-          <img v-if="images['source:' + source.id]?.url" :src="images['source:' + source.id]!.url" alt="">
+          <img v-if="images['source:' + source.id + '@thumbnail']?.url" :src="images['source:' + source.id + '@thumbnail']!.url" alt="">
           <span>{{ start + offset + 1 }}</span>
         </button>
       </div>
@@ -28,7 +28,7 @@
     </nav>
 
     <dialog ref="viewer" class="viewer" aria-label="原图大图" @close="viewing = false">
-      <ImagePreview inline :visible="viewing" :initial-index="index" :image-urls="urls"
+      <ImagePreview inline :visible="viewing" :initial-index="index" :image-urls="urls" :thumbnail-urls="previews"
         @update:index="index = $event" @update:visible="viewer?.close()" />
     </dialog>
   </section>
@@ -38,19 +38,21 @@
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
-import type { EmendaImageState, EmendaSource } from '../../types/emenda'
+import type { EmendaImageSize, EmendaImageState, EmendaSource } from '../../types/emenda'
 
 const props = defineProps<{
   sources: EmendaSource[]
   images: Record<string, EmendaImageState>
-  loadSource: (id: string) => Promise<void>
+  loadSource: (id: string, size?: EmendaImageSize) => Promise<void>
 }>()
 const index = ref(0)
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
-const urls = computed(() => props.sources.map(source => props.images['source:' + source.id]?.url || ''))
+// The page shows the medium variant and 200px strip thumbnails; only the enlarged viewer reads originals.
+const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@medium']?.url || ''))
+const urls = computed(() => props.sources.map((source, i) => props.images['source:' + source.id]?.url || previews.value[i] || ''))
 const currentId = computed(() => props.sources[index.value]?.id)
-const currentImage = computed(() => props.images['source:' + currentId.value])
+const currentImage = computed(() => props.images['source:' + currentId.value + '@medium'])
 const stripSize = 3
 const start = computed(() => Math.floor(index.value / stripSize) * stripSize)
 const strip = computed(() => props.sources.slice(start.value, start.value + stripSize))
@@ -60,17 +62,20 @@ function openViewer() {
   viewer.value?.showModal()
   viewing.value = true
 }
+watch([currentId, viewing], ([id, open]) => {
+  if (id && open && !props.images['source:' + id]) void props.loadSource(id)
+})
 watch([currentId, currentImage], ([id, state]) => {
-  if (id && !state) void props.loadSource(id)
+  if (id && !state) void props.loadSource(id, 'medium')
 }, { immediate: true })
-// The API serves originals only. Prioritize the selected page, then fill the visible thumbnails serially.
+// Prioritize the selected page, then fill the visible strip thumbnails serially.
 watch([() => currentImage.value?.url, () => strip.value.map(source => source.id).join('|')], async ([ready], _, onCleanup) => {
   if (!ready) return
   let cancelled = false
   onCleanup(() => { cancelled = true })
   for (const source of strip.value) {
     if (cancelled) break
-    if (!props.images['source:' + source.id]) await props.loadSource(source.id)
+    if (!props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
   }
 }, { immediate: true })
 watch(() => currentImage.value?.error, error => { if (error && viewer.value?.open) viewer.value.close() })

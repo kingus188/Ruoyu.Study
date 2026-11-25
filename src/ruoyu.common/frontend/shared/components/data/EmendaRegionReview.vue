@@ -49,7 +49,7 @@ const regions = ref<EmendaRegion[]>(props.view?.question.regions.map(r => ({ ...
   (props.sources[0] ? [{ sourceId: props.sources[0].id, x0:0, y0:0, x1:0, y1:0 }] : []))
 const region = computed(() => regions.value[part.value]), original = computed(() => props.view?.question.regions[part.value])
 const source = computed(() => props.sources.find(s => s.id === region.value?.sourceId))
-const beforeImage = computed(() => props.view && props.images['crop:' + props.version + ':' + props.view.question.id + ':' + part.value]?.url)
+const beforeImage = computed(() => props.view && props.images['crop:' + props.version + ':' + props.view.question.id + ':' + part.value + '@small']?.url)
 const image = computed(() => props.images['source:' + region.value?.sourceId])
 const hasArea = computed(() => !!region.value && region.value.x1 > region.value.x0 && region.value.y1 > region.value.y0)
 const subjectNames = ['', '语文','数学','英语','物理','化学','生物','历史','地理','政治']

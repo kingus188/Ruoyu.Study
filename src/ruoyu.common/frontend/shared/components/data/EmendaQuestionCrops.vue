@@ -34,12 +34,13 @@ import { computed, nextTick, ref, watch } from 'vue'
 import EmendaCropEditor from './EmendaCropEditor.vue'
 import ImagePreview from './ImagePreview.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
-import type { EmendaImageState, EmendaQuestionView, EmendaRegion, EmendaSource } from '../../types/emenda'
+import type { EmendaImageSize, EmendaImageState, EmendaQuestionView, EmendaRegion, EmendaSource } from '../../types/emenda'
 
 const props = defineProps<{
   view: EmendaQuestionView; sources: EmendaSource[]; images: Record<string, EmendaImageState>
   editable: boolean; busy: boolean; error: string
-  cropKey: (id: string, index: number) => string
+  cropKey: (id: string, index: number, size?: EmendaImageSize) => string
+  loadCrop: (id: string, index: number, size?: EmendaImageSize) => Promise<void>
   adjust: (id: string, command: Adjustment) => Promise<unknown>
 }>()
 const emit = defineEmits<{ load: [id: string]; retry: [index: number] }>()
@@ -48,14 +49,18 @@ const index = ref(0), draft = ref<EmendaRegion | null>(null)
 const original = computed(() => props.view.question.regions[index.value])
 const adding = computed(() => index.value === props.view.question.regions.length)
 const atLimit = computed(() => props.view.question.regions.length >= 32)
-const parts = computed(() => props.view.images.map((_, i) => props.images[props.cropKey(props.view.question.id, i)]))
+// Cards show the small variant; the lightbox loads full crops on demand.
+const parts = computed(() => props.view.images.map((_, i) => props.images[props.cropKey(props.view.question.id, i, 'small')]))
+const fullParts = computed(() => props.view.images.map((_, i) => props.images[props.cropKey(props.view.question.id, i)]))
 const lightbox = ref<HTMLDialogElement>()
 const viewing = ref(false)
 const preview = ref<{ urls: string[]; index: number } | null>(null)
 async function previewPart(target: number) {
-  const url = parts.value[target]?.url
+  if (!parts.value[target]?.url) return
+  await Promise.all(props.view.images.map((_, i) => props.loadCrop(props.view.question.id, i, 'full')))
+  const urls = fullParts.value.map((part, i) => part?.url || parts.value[i]?.url || '')
+  const url = urls[target]
   if (!url) return
-  const urls = parts.value.map(part => part?.url || '')
   preview.value = urls.every(Boolean) ? { urls, index: target } : { urls: [url], index: 0 }
   await nextTick()
   if (lightbox.value?.isConnected) {

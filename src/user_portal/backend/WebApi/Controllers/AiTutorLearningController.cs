@@ -86,9 +86,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
                 questionText = item.ConversationSource?.Statement, studentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
                 evidence = item.ConversationSource?.Evidence, referenceAnswer = item.ConversationSource?.ReferenceAnswer,
                 automaticCollection = item.ConversationActive && item.ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
-                imageUrls = item.SourceRegions.Select((region, index) => item.ConversationSource is null
-                    ? "/api/image?path=" + Uri.EscapeDataString(region.SourceImagePath) + "&size=medium"
-                    : $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(student.Id)}").ToArray() });
+                imageUrls = item.SourceRegions.Select(region => ConversationMistakeImages.Url(item, region.SourceImagePath, "medium")).ToArray() });
         }, ct);
     }
 

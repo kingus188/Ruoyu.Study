@@ -93,5 +93,16 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         return File(image.Bytes, contentType);
     }
 
+    /// <summary>Full images keep digest verification; display variants are bounded JPEG caches read after the same ownership checks.</summary>
+    protected async Task<IActionResult> SizedImageAsync(string? size, Func<Task<IActionResult>> full,
+        Func<string, Task<EmendaImage>> variant)
+    {
+        var display = EmendaImageSize.Normalize(size);
+        if (display is null) return Failure(400, "EMENDA_INVALID_REQUEST");
+        if (display == EmendaImageSize.Full) return await full();
+        var image = await variant(display);
+        return File(image.Bytes, image.ContentType);
+    }
+
     protected ObjectResult Failure(int status, string code) => StatusCode(status, new { success = false, errorCode = code });
 }
