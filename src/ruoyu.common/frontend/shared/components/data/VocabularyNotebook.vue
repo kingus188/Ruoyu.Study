@@ -1,14 +1,14 @@
 <template>
-  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'">
+  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'">
     <header v-if="!mode" class="notebook-head">
       <h2>补充生词</h2>
       <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>
     </header>
     <p v-if="!studentId" class="status">请先选择学生</p>
     <template v-if="studentId && mode !== 'results'">
-      <form class="search" role="search" @submit.prevent="search">
-        <input v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
-        <button type="submit" class="primary" :disabled="searching || !keyword.trim()">搜索</button>
+      <form class="search" role="search" aria-label="搜索词库" @submit.prevent="search">
+        <input ref="catalogInput" v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
+        <button type="submit" class="primary" :disabled="searching || !keyword.trim()">{{ mode === 'catalog' ? '查词库' : '搜索' }}</button>
       </form>
       <div class="import-actions">
         <label class="photo-button" :class="{ disabled: photoLocked }">
@@ -173,7 +173,6 @@ interface CandidateRow { key: number; checked: boolean; word: string; recognized
 const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean
   mode?: 'catalog' | 'results'
   pageItems?: NotebookItem[]
-  initialKeyword?: string
   teacherFiltered?: boolean
   refreshPage?: (message?: string) => void
 }>()
@@ -346,6 +345,18 @@ async function search() {
     if (controller === searchRequest) searching.value = false
   }
 }
+
+const catalogInput = ref<HTMLInputElement | null>(null)
+function searchFor(text: string) {
+  keyword.value = text
+  catalogInput.value?.focus()
+  return search()
+}
+function refreshCatalog() {
+  notice.value = ''
+  return readMembership()
+}
+defineExpose({ searchFor, refreshCatalog })
 
 function openSubmit() {
   draft.word = searchedKeyword.value || keyword.value.trim(); draft.partOfSpeech = ''; draft.meaning = ''
@@ -546,10 +557,6 @@ watch(() => props.studentId, () => {
     if (props.mode === 'catalog') {
       included.value = new Set()
       await readMembership()
-      if (props.initialKeyword && active && scope === photoScope) {
-        keyword.value = props.initialKeyword
-        void search()
-      }
     } else await load()
     if (scope === photoScope && props.studentId && active) await refreshPhoto()
   })()
@@ -559,6 +566,7 @@ onUnmounted(() => { active = false; clearTimeout(membershipTimer); generation++;
 
 <style scoped>
 .vocabulary-notebook { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); }
+.inline-catalog { padding: 0; border: 0; background: transparent; }
 .notebook-list { border-top: 1px solid var(--color-border-subtle); }
 .notebook-list summary { padding: 12px 0 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .notebook-list[open] summary { margin-bottom: 8px; }

@@ -470,9 +470,10 @@ test('catalog membership batches exact candidate pairs and disables writes after
     assert(keys.length <= 100)
     if (failing) return failure(503, '稍后重试')
     return reply({ included: keys.filter(pair => pair.meaningKey === 'meaning 100') })
-  }, { extraProps: { mode: 'catalog', initialKeyword: 'apple' } })
+  }, { extraProps: { mode: 'catalog' } })
   try {
     await flush()
+    await p.ui.searchFor('apple')
     if (!p.ui.ready.value) await p.ui.readMembership()
     assert.equal(p.ui.inNotebook('apple', 'meaning 100'), true)
     assert.equal(p.ui.inNotebook('apple', 'meaning 0'), false)
