@@ -10,6 +10,7 @@
           <span v-if="part?.loading" role="status">正在加载…</span>
           <template v-else><span :title="part?.error">裁图未加载</span><button type="button" @click="emit('retry', index)">重试此部分</button></template>
         </div>
+        <p v-if="fullParts[index]?.error" role="alert">裁图原图加载失败，请再次点图重试。</p>
         <figcaption>裁图 {{ index + 1 }} <button v-if="editable && part?.url" type="button" class="crop-link" :disabled="busy"
           :aria-label="`修改第 ${index + 1} 张裁图`" @click="open(index)">修改裁图</button></figcaption>
       </figure>
@@ -58,7 +59,7 @@ const preview = ref<{ urls: string[]; index: number } | null>(null)
 async function previewPart(target: number) {
   if (!parts.value[target]?.url) return
   await Promise.all(props.view.images.map((_, i) => props.loadCrop(props.view.question.id, i, 'full')))
-  const urls = fullParts.value.map((part, i) => part?.url || parts.value[i]?.url || '')
+  const urls = fullParts.value.map(part => part?.url || '')
   const url = urls[target]
   if (!url) return
   preview.value = urls.every(Boolean) ? { urls, index: target } : { urls: [url], index: 0 }

@@ -15,6 +15,7 @@
       </template>
       <span v-else role="status">正在加载原图…</span>
     </div>
+    <p v-if="fullImage?.error" role="alert">原图加载失败，请再次点图重试。</p>
     <nav v-if="sources.length > 1" aria-label="原图翻页">
       <button type="button" class="arrow" aria-label="上一张原图" :disabled="index === 0" @click="index--">‹</button>
       <div class="thumbs">
@@ -50,8 +51,9 @@ const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
 // The page shows the medium variant and 200px strip thumbnails; only the enlarged viewer reads originals.
 const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@medium']?.url || ''))
-const urls = computed(() => props.sources.map((source, i) => props.images['source:' + source.id]?.url || previews.value[i] || ''))
+const urls = computed(() => props.sources.map(source => props.images['source:' + source.id]?.url || ''))
 const currentId = computed(() => props.sources[index.value]?.id)
+const fullImage = computed(() => props.images['source:' + currentId.value])
 const currentImage = computed(() => props.images['source:' + currentId.value + '@medium'])
 const stripSize = 3
 const start = computed(() => Math.floor(index.value / stripSize) * stripSize)
@@ -63,7 +65,7 @@ function openViewer() {
   viewing.value = true
 }
 watch([currentId, viewing], ([id, open]) => {
-  if (id && open && !props.images['source:' + id]) void props.loadSource(id)
+  if (id && open) void props.loadSource(id)
 })
 watch([currentId, currentImage], ([id, state]) => {
   if (id && !state) void props.loadSource(id, 'medium')
@@ -78,7 +80,7 @@ watch([() => currentImage.value?.url, () => strip.value.map(source => source.id)
     if (!props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
   }
 }, { immediate: true })
-watch(() => currentImage.value?.error, error => { if (error && viewer.value?.open) viewer.value.close() })
+watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) viewer.value.close() })
 </script>
 
 <style scoped>

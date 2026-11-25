@@ -8,8 +8,8 @@
 |---|---|
 | 错题列表卡片、审核队列卡片、详情胶片条、工作台题图卡片、纠偏首张题图、改框前对比图 | `small` |
 | 上传原图画廊胶片条 | `thumbnail` |
-| 上传原图画廊主图、错题详情主图、AI 学习详情、纠偏参照原图 | `medium` |
-| 点开大图（原图查看器、题图灯箱、错题大图预览）、框选编辑器、区域 AI 分析 | `full` |
+| 上传原图画廊主图、错题详情主图、纠偏参照原图 | `medium` |
+| AI 学习对话错题来源、点开大图（原图查看器、题图灯箱、错题大图预览）、框选编辑器、区域 AI 分析 | `full` |
 
 - 切题和对话错题的图片统一走 `GET /api/mistake/{itemId}/images/{index}?studentId=&size=`。BFF 校验学生（教师端还校验学科）后，调用 Emenda 的 `GET /api/mistakes/{id}/images/{index}?size=`；旧错题仍走 `/api/image?path=&size=`。
 - `/api/emenda/extractions/.../sources/{source}` 和 `.../images/{version}/{index}` 新增 `size`。`full` 继续做长度与 SHA-256 校验；缩略图没有记录摘要，BFF 校验类型为 JPEG、JPEG 文件头和 4 MiB 上限，读取前的学生/学科/版本检查不变。
@@ -40,9 +40,9 @@ Historical Student uploads and the original confirmed archive remain readable se
 Opening a learner's upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
 upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.
-The gallery loads the selected original first and then the rest of its visible
-three-page strip, reusing the authenticated image cache. A failed read can be retried
-on that page. Reviewer access to originals remains in the authorized adjustment tools.
+The gallery loads a medium image for the selected page and thumbnails for its visible
+three-page strip. Enlarging a page or crop requests the original. If that request fails,
+the portal shows an error and the learner can tap the image to retry. Reviewer access to originals remains in the authorized adjustment tools.
 
 The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. The current result summary counts the questions visible to the caller and follows the subject filter. Removed incorrect questions have a separate count. Each mistake card shows its statement and ordered crops in equal-sized frames. The evidence appears directly below the crops. Expand the answer comparison and solution to inspect the analysis, then use the confirmation action at the foot of the card. Selecting a thumbnail opens the cropped image in the shared zoom viewer. Reviewers can return to the task list by closing the record.
 

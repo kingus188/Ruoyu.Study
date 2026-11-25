@@ -45,14 +45,23 @@ async function main() {
         if (sourceCount === 4) result.data.sources.push({ id: 'source-3' }, { id: 'source-4' })
         await route.fulfill({ json: result })
       })
+      let failOriginal = true, failCrop = true
       await page.route('**/sample-job/sources/*?*', route => {
         const url = new URL(route.request().url()), id = url.pathname.split('/').pop()
+        if (id === 'source-1' && !url.searchParams.has('size') && failOriginal) {
+          failOriginal = false
+          return route.fulfill({ status: 503 })
+        }
         reads.push(id + ':' + (url.searchParams.get('size') || 'full'))
         if (id === 'source-4' && reads.filter(entry => entry.startsWith(id + ':')).length === 1) return route.fulfill({ status: 503 })
         return route.fulfill({ contentType: 'image/png', body: id === 'source-2' ? first : second })
       })
       await page.route('**/q1/images/*/*?*', route => {
         const url = new URL(route.request().url())
+        if (url.pathname.endsWith('/1') && !url.searchParams.has('size') && failCrop) {
+          failCrop = false
+          return route.fulfill({ status: 503 })
+        }
         cropReads.push('q1/' + url.pathname.split('/').pop() + ':' + (url.searchParams.get('size') || 'full'))
         return route.fulfill({ contentType: 'image/png', body: url.pathname.endsWith('/1') ? continuation : crop })
       })
@@ -60,7 +69,7 @@ async function main() {
       await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
         reviewStatus: 1, rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
       } } }))
-      const archived = { id: 'worksheet-12', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
+      const archived = { id: '33333333-3333-4333-8333-333333333333', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
         questionText: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6',
         evidence: '第一行把 3(x − 2) 展开为 3x − 2，括号里的 −2 漏乘了 3。',
         explanation: '展开括号得到 3x − 6 = 12。两边加 6 得 3x = 18，再除以 3 得 x = 6。' }
@@ -73,9 +82,17 @@ async function main() {
       await page.route('**/sample-upload.png', route => route.fulfill({ contentType: 'image/png', body: first }))
       const archivedItems = [archived, legacy]
       await page.route('**/api/mistake/list?*', route => route.fulfill({ json: { success: true, total: 2, totalPages: 1, data: archivedItems } }))
+      const archiveImage = '/api/mistake/' + archived.id + '/images/0?studentId=11111111-1111-1111-1111-111111111111'
+      const archiveSizes = []
+      await page.route('**' + archiveImage.split('?')[0] + '?*', route => {
+        const params = new URL(route.request().url()).searchParams
+        assert.equal(params.get('studentId'), '11111111-1111-1111-1111-111111111111')
+        archiveSizes.push(params.get('size'))
+        return route.fulfill({ contentType: 'image/png', body: crop })
+      })
       for (const item of archivedItems) {
         await page.route(`**/api/mistake/${item.id}?*`, route => route.fulfill({ json: { success: true, data: {
-          ...item, imageUrls: ['/sample-' + item.id + '.png'] } } }))
+          ...item, imageUrls: [item === archived ? archiveImage + '&size=medium' : '/sample-' + item.id + '.png'] } } }))
         await page.route('**/sample-' + item.id + '.png', route => route.fulfill({ contentType: 'image/png', body: item === legacy ? nextCrop : crop }))
       }
       await page.goto('http://127.0.0.1:' + server.address().port)
@@ -120,6 +137,9 @@ async function main() {
       await card.locator('.analysis-details summary').click()
       const tile = card.getByRole('button', { name: '查看第 2 张裁图大图' })
       await tile.click()
+      await card.getByText('裁图原图加载失败，请再次点图重试。').waitFor()
+      assert.equal(await card.locator('dialog[open]').count(), 0)
+      await tile.click()
       const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
       const fullImage = enlarged.locator('.preview-image-highres.highres-loaded')
       await fullImage.waitFor()
@@ -136,6 +156,9 @@ async function main() {
       assert(await dialog.isVisible())
       await gallery.getByRole('button', { name: '下一张原图' }).click()
       const secondPhoto = gallery.getByRole('button', { name: '放大第 2 张原图' })
+      await secondPhoto.press('Enter')
+      await gallery.getByText('原图加载失败，请再次点图重试。').waitFor()
+      await gallery.locator('dialog').waitFor({ state: 'hidden' })
       await secondPhoto.press('Enter')
       const viewer = gallery.getByRole('dialog', { name: '原图大图' })
       await viewer.locator('.preview-image-highres.highres-loaded').waitFor()
@@ -185,8 +208,13 @@ async function main() {
         await capture(width + (item === archived ? '-archive' : '-legacy'))
         const enlarge = drawer.getByRole('button', { name: '放大第 1 张题图' })
         assert.equal((await enlarge.innerText()).trim(), '')
+        if (item === archived) {
+          assert(archiveSizes.includes('medium'))
+          assert(!archiveSizes.includes('full'))
+        }
         await enlarge.click()
         await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+        if (item === archived) assert(archiveSizes.includes('full'))
         if (width === 390) await page.getByRole('button', { name: '关闭大图' }).click()
         else await page.keyboard.press('Escape')
         await page.locator('.image-preview-overlay:visible').waitFor({ state: 'hidden' })
@@ -197,13 +225,13 @@ async function main() {
       if (width === 390) {
         await page.setViewportSize({ width: 320, height: 720 })
         const card = page.locator('.record-card.type-mistake').first()
-        const detailUrl = '**/api/mistake/worksheet-12?*'
+        const detailUrl = '**/api/mistake/' + archived.id + '?*'
         await page.route(detailUrl, route => route.fulfill({ status: 503 }))
         await card.getByRole('button', { name: '查看错题' }).click()
         await drawer.getByRole('alert').waitFor()
         await page.route(detailUrl, route => route.fulfill({ json: { success: true, data: {
           ...archived, questionText: 'x'.repeat(220), explanation: null, studentAnswer: 'a'.repeat(512),
-          imageUrls: ['/sample-worksheet-12.png', '/sample-legacy-13.png']
+          imageUrls: [archiveImage + '&size=medium', '/sample-legacy-13.png']
         } } }))
         await drawer.getByRole('button', { name: '重新读取' }).click()
         await drawer.getByText('a'.repeat(512), { exact: true }).waitFor()
