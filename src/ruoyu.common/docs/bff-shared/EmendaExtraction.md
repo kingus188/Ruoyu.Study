@@ -39,6 +39,8 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the crops and analysis, and learners can still record a correction. The single-question adjustment, crop editing and supplement controls are hidden for confirmed mistakes.
 
+The learner's task list previews the first original in upload order using its authenticated thumbnail. If the task has no original or the thumbnail cannot be loaded, the card shows the worksheet icon.
+
 Opening a learner's upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
 upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.

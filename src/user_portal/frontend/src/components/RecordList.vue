@@ -263,9 +263,13 @@ const extractionStatuses: Record<string, string> = {
 }
 const displayRecords = computed<RecordItem[]>(() => {
   if (!props.extractionJobs?.length || activeCategory.value !== 'pending') return recordList.value
+  const studentId = selectedStudent.value?.id
   const extractions = props.extractionJobs.map(job => ({
     id: job.id, type: 'extraction', status: extractionStatuses[job.status] || 'unknown',
     createdAt: job.createdAt, imageCount: job.sources.length,
+    thumbnailUrl: studentId && job.sources[0]?.id
+      ? `/api/emenda/extractions/${encodeURIComponent(job.id)}/sources/${encodeURIComponent(job.sources[0].id)}?studentId=${encodeURIComponent(studentId)}&size=thumbnail`
+      : undefined,
   }))
   return [...extractions, ...recordList.value].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 })

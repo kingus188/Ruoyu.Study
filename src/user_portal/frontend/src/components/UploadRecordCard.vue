@@ -10,9 +10,12 @@
     @keydown.enter.self.prevent="emit('view-detail', record)"
   >
     <span ref="imageContainerRef" class="upload-thumb" @click.stop="emit('view-images', record)">
-      <svg v-if="record.type === 'extraction'" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M5 2h10l5 5v17H5zM15 2v6h5M8.5 12h8M8.5 16h8M8.5 20h5"/>
-      </svg>
+      <template v-if="record.type === 'extraction'">
+        <img v-if="thumbnail && thumbnail !== brokenThumbnail" :key="thumbnail" :src="thumbnail" alt="" @error="onThumbnailError" />
+        <svg v-else-if="!record.thumbnailUrl || thumbnailFailed || thumbnail && thumbnail === brokenThumbnail" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 2h10l5 5v17H5zM15 2v6h5M8.5 12h8M8.5 16h8M8.5 20h5"/>
+        </svg>
+      </template>
       <img
         v-else-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
@@ -72,6 +75,8 @@
 import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
 import { useLazyImage } from '@shared/composables/useLazyImage'
+import { useProtectedMistakeImage } from '@shared/composables/useProtectedMistakeImage'
+import { useAuth } from '@/composables/useAuth'
 
 const props = defineProps<{
   record: RecordItem
@@ -87,6 +92,15 @@ const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2
 
 const imageContainerRef = ref<HTMLElement | null>(null)
 const { state: imgState, onLoad: onImgLoad, onError: onImgError } = useLazyImage(imageContainerRef)
+const { apiFetch, authToken, selectedStudent } = useAuth()
+const studentId = computed(() => selectedStudent.value?.id ?? null)
+const source = computed(() => props.record.type === 'extraction' && imgState.shouldLoad.value
+  ? props.record.thumbnailUrl : undefined)
+const { display: thumbnail, failed: thumbnailFailed } = useProtectedMistakeImage(source, authToken, studentId, apiFetch)
+const brokenThumbnail = ref<string>()
+function onThumbnailError(event: Event) {
+  brokenThumbnail.value = (event.currentTarget as HTMLImageElement).src
+}
 
 const handleImgError = (e: Event) => {
   onImgError()
