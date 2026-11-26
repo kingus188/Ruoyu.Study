@@ -90,7 +90,9 @@ python3 -m unittest tests.integration.test_pre_commit
 [`baseline.json`](../../documentation/baseline.json)，新增问题不得写入基线。
 完整说明见[文档治理检查入口](../../documentation/README.md)。
 
-`tests.integration.test_pre_commit` 在独立临时目录复制真实 runner，以无网络/服务访问的假工具验证 Student 完整测试、报告校验、失败传播和 skip 开关；不执行实际 .NET 构建或性能验收。
+`python3 -m unittest tests.integration.test_pre_commit` runs the scheduling regression with Bash and Python, including native Windows Python under Git Bash. It copies both runners into a temporary checkout and uses a fake SDK process to exercise success, failure, missing or empty reports, skipped tests and the integration switches.
+
+The quick pre-commit also checks private session and textbook fixtures. On Windows, run it in WSL or in an MSYS2 shell with its POSIX `/usr/bin/python3`. For MSYS2, set `TMPDIR` to a directory on an ACL-enabled mount and use a symlink mode that preserves links (for example, `MSYS=winsymlinks:sys`). These checks exercise `O_NOFOLLOW` and owner-only file permissions.
 
 ### 失败标准
 
@@ -191,6 +193,8 @@ With the student frontend dependencies installed, this stage checks native dialo
 #### Student verification
 
 The runner executes the complete Student test project once and verifies that its TRX contains passed tests. Lexarbor owns the scheduling, grading and vocabulary report implementations. Student covers its gateway and portal compatibility.
+
+Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance and `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` for that same container. The snapshot tests use the Docker CLI to run `pg_dump` and restore into their own database. Set `HOMEWORK_REFERENCE_TEST_CONNECTION` to enable the Homework database cases. These fixtures create and drop databases, so use a test-owned instance.
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -444,7 +448,7 @@ bash tests/e2e/run.sh 04-admin-bind-student.py
 - [平台级文档入口](../../../docs/README.md)
 
 ### 相关脚本
-- `tests/integration/scripts/pre-commit.sh` - 提交前检查（唯一入口；Windows 需在 Git Bash 或 WSL 中运行）
+- `tests/integration/scripts/pre-commit.sh` — pre-commit entry point. See the Windows runtime requirements above.
 - `tests/integration/scripts/run_student_tests.py` - Student 分组验收（阶段 2 由 pre-commit 调用）
 
 ---
