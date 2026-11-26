@@ -2,6 +2,10 @@
   <div
     class="record-card"
     :class="[`status-${record.status}`, `type-${record.recordType || record.type}`]"
+    :role="record.type === 'mistake' ? 'button' : undefined"
+    :tabindex="record.type === 'mistake' ? 0 : undefined"
+    @keydown.enter.self="record.type === 'mistake' && handleCardClick()"
+    @keydown.space.self.prevent="record.type === 'mistake' && handleCardClick()"
     @click="handleCardClick"
   >
     <!-- 作业仅在确有已上传图片时展示缩略图；错题继续保持原有图片布局。 -->

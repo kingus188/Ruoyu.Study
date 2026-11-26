@@ -1,12 +1,17 @@
 <template>
   <BaseDrawer :visible="visible" max-width="520px" :drawer-class="['detail-drawer', drawerClass].filter(Boolean).join(' ')" @close="handleClose">
     <template #header>
-      <CloseButton variant="floating" @click="handleClose" />
+      <CloseButton variant="floating" :aria-label="record?.type === 'mistake' ? '关闭错题详情' : '关闭'" @click="handleClose" />
     </template>
 
     <div v-if="loading" class="detail-loading">
       <div class="global-spinner"></div>
       <span>加载中...</span>
+    </div>
+
+    <div v-else-if="error" role="alert" class="detail-loading">
+      <span>{{ error }}</span>
+      <button type="button" class="task-action-btn" @click="$emit('retry')">重新读取</button>
     </div>
 
     <div v-else-if="record" class="detail-content">
@@ -62,56 +67,15 @@
           </div>
         </div>
 
-        <div class="detail-image-section" v-if="!isTask && imageUrls.length > 0">
-          <div class="detail-image-wrapper">
-            <MistakeImage :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
-            <div v-if="showDelete && canDelete" class="image-delete-btn" @click.stop="$emit('delete-image', currentImageIndex)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-              </svg>
-            </div>
-            <button type="button" class="record-photo-zoom" :aria-label="`放大第 ${currentImageIndex + 1} 张图片`" title="查看大图" @click.stop="openImagePreview">
-              <PhotoZoomIcon badge />
-            </button>
-            <div v-if="imageUrls.length > 1" class="image-nav-overlay" @click.stop>
-              <button class="nav-btn prev" @click="prevImage">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="15 18 9 12 15 6"/>
-                </svg>
-              </button>
-              <span class="image-counter">{{ currentImageIndex + 1 }} / {{ imageUrls.length }}</span>
-              <button class="nav-btn next" @click="nextImage">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="thumbnailUrls.length > 1" ref="thumbnailStrip" class="thumbnail-strip">
-            <div
-              v-for="(thumb, idx) in thumbnailUrls"
-              :key="idx"
-              ref="thumbnailItems"
-              class="thumbnail-item"
-              :class="{ active: idx === currentImageIndex }"
-              @click="currentImageIndex = idx"
-            >
-              <MistakeImage :src="thumb" alt="缩略图" loading="lazy" />
-              <button
-                v-if="showDelete && canDelete"
-                class="thumbnail-delete-btn"
-                @click.stop="$emit('delete-image', idx)"
-              >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"/>
-                  <line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
+        <RecordPhotoGallery
+          v-if="!isTask && imageUrls.length"
+          :key="displayRecord.id"
+          :images="imageUrls"
+          :thumbnails="thumbnailUrls"
+          :can-delete="showDelete && canDelete"
+          @delete="$emit('delete-image', $event)"
+          @preview="$emit('open-preview', imageUrls, $event)"
+        />
 
         <div v-if="!isTask" class="detail-info">
           <div class="detail-header">
@@ -135,6 +99,9 @@
             </div>
             <div v-if="displayRecord.referenceAnswer" class="detail-meta-item">
               <span class="detail-meta-label">参考讲解</span><span class="detail-meta-value">{{ displayRecord.referenceAnswer }}</span>
+            </div>
+            <div v-if="displayRecord.explanation" class="detail-meta-item">
+              <span class="detail-meta-label">解题过程</span><span class="detail-meta-value">{{ displayRecord.explanation }}</span>
             </div>
             <div v-if="displayRecord.automaticCollection" class="detail-meta-item">
               <span class="detail-meta-value">根据答疑自动收录，尚未经老师审核</span>
@@ -174,9 +141,8 @@
 </template>
 
 <script setup lang="ts">
-import PhotoZoomIcon from '@shared/components/common/PhotoZoomIcon.vue'
-import MistakeImage from '@shared/components/common/MistakeImage.vue'
-import { ref, computed, watch } from 'vue'
+import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
+import { computed } from 'vue'
 import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
@@ -188,21 +154,19 @@ const props = defineProps<{
   detailData: RecordItem | null
   loading: boolean
   showDelete: boolean
+  error?: string
   drawerClass?: string
 }>()
 
 const emit = defineEmits<{
   close: []
+  retry: []
   'delete-image': [index: number]
   'delete-record': [record: RecordItem]
   'mark-complete': [record: RecordItem]
   'open-preview': [urls: string[], index: number]
 }>()
 
-
-const currentImageIndex = ref(0)
-const thumbnailStrip = ref<HTMLElement | null>(null)
-const thumbnailItems = ref<HTMLElement[]>([])
 
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || {} as RecordItem
@@ -221,14 +185,6 @@ const imageUrls = computed(() => {
   if (props.detailData?.imageUrls) return props.detailData.imageUrls
   if (props.record?.imageUrl) return [props.record.imageUrl]
   return []
-})
-
-watch(imageUrls, (newUrls) => {
-  if (newUrls.length === 0) {
-    currentImageIndex.value = 0
-  } else if (currentImageIndex.value >= newUrls.length) {
-    currentImageIndex.value = newUrls.length - 1
-  }
 })
 
 const thumbnailUrls = computed(() => {
@@ -265,47 +221,8 @@ const statusLabel = computed(() => {
   return map[r.status] || r.status
 })
 
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
-    currentImageIndex.value = 0
-  }
-})
-
 const handleClose = () => {
   emit('close')
-}
-
-const scrollThumbnailIntoView = (index: number) => {
-  if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
-  const strip = thumbnailStrip.value
-  const item = thumbnailItems.value[index]
-  const stripRect = strip.getBoundingClientRect()
-  const itemRect = item.getBoundingClientRect()
-  const itemLeft = itemRect.left - stripRect.left + strip.scrollLeft
-  const itemRight = itemLeft + itemRect.width
-  if (itemLeft < strip.scrollLeft) {
-    strip.scrollTo({ left: itemLeft - 8, behavior: 'smooth' })
-  } else if (itemRight > strip.scrollLeft + stripRect.width) {
-    strip.scrollTo({ left: itemRight - stripRect.width + 8, behavior: 'smooth' })
-  }
-}
-
-const prevImage = () => {
-  if (!imageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value - 1 + imageUrls.value.length) % imageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const nextImage = () => {
-  if (!imageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value + 1) % imageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const openImagePreview = () => {
-  const urls = imageUrls.value
-  if (!urls.length) return
-  emit('open-preview', urls, currentImageIndex.value)
 }
 
 const printPdf = () => {
@@ -395,278 +312,26 @@ const canDelete = computed(() => {
 }
 
 @media (min-width: 1024px) {
-  .detail-main {
+  .detail-main:has(.detail-task-section) {
     flex-direction: row;
     height: 90vh;
     max-height: 800px;
   }
 }
 
-.detail-image-section {
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-section {
-    flex: 1.4;
-    background: var(--color-surface);
-    justify-content: center;
-    padding: 32px;
-    min-height: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-  }
-}
-
-.detail-image-wrapper {
-  width: 100%;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--color-surface-subtle);
-  margin-bottom: 16px;
-  position: relative;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper {
-    border-radius: var(--radius-xl);
-    margin-bottom: 20px;
-    max-height: calc(90vh - 140px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-.detail-image-wrapper img {
-  width: 100%;
-  height: auto;
-  display: block;
-  cursor: zoom-in;
-  transition: transform 0.3s var(--ease-out-quart);
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper img {
-    max-height: calc(90vh - 140px);
-    width: auto;
-    max-width: 100%;
-    object-fit: contain;
-  }
-}
-
-.detail-image-wrapper:hover img {
-  transform: scale(1.02);
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper:hover img {
-    transform: scale(1.01);
-  }
-}
-
-.image-delete-btn {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-accent-red) 85%, transparent);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
-  color: var(--color-surface-elevated);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s var(--ease-out-quart);
-  z-index: 5;
-}
-
-.detail-image-wrapper:hover .image-delete-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .image-delete-btn {
-    opacity: 1;
-  }
-}
-
-.image-delete-btn:hover {
-  background: color-mix(in srgb, var(--color-accent-red) 95%, transparent);
-  transform: scale(1.1);
-}
-
-.image-nav-overlay {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
-  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
-  backdrop-filter: blur(8px);
-  border-radius: 100px;
-}
-
-.nav-btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: color-mix(in srgb, var(--color-surface-elevated) 20%, transparent);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-surface-elevated);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.nav-btn:hover {
-  background: color-mix(in srgb, var(--color-surface-elevated) 35%, transparent);
-}
-
-.image-counter {
-  font-size: 13px;
-  color: var(--color-surface-elevated);
-  font-weight: 500;
-  min-width: 40px;
-  text-align: center;
-}
-
-
-@media (max-width: 767px) {
-  .image-delete-btn {
-    top: 12px;
-    left: 12px;
-    right: auto;
-  }
-
-}
-
-.thumbnail-strip {
-  display: flex;
-  gap: 8px;
-  padding: 12px 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.thumbnail-strip::-webkit-scrollbar {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .thumbnail-strip {
-    justify-content: center;
-    padding: 8px 0 0;
-  }
-}
-
-.thumbnail-item {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s var(--ease-out-quart);
-  opacity: 0.6;
-}
-
-.thumbnail-item:hover {
-  opacity: 0.85;
-}
-
-.thumbnail-item.active {
-  border-color: var(--color-brand);
-  opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
-}
-
-.thumbnail-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}
-
-.thumbnail-delete-btn {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-accent-red);
-  border: 1.5px solid var(--color-surface-elevated);
-  color: var(--color-surface-elevated);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s var(--ease-out-quart);
-  z-index: 2;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-text-primary) 20%, transparent);
-}
-
-.thumbnail-item:hover .thumbnail-delete-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .thumbnail-delete-btn {
-    opacity: 1;
-  }
-}
-
-.thumbnail-delete-btn:hover {
-  background: var(--color-accent-red);
-  transform: scale(1.15);
-}
 
 .detail-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0 4px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .detail-info {
-    flex: 1;
-    padding: 40px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
   }
-}
-
-.detail-info::-webkit-scrollbar {
-  width: 6px;
-}
-
-.detail-info::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.detail-info::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: 3px;
 }
 
 .detail-header {
@@ -686,7 +351,7 @@ const canDelete = computed(() => {
 
 .detail-meta-list {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -721,6 +386,7 @@ const canDelete = computed(() => {
 }
 
 .detail-meta-value {
+  white-space: pre-wrap;
   font-size: 13px;
   color: var(--color-brand);
   font-weight: 600;

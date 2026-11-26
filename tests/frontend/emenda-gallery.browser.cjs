@@ -21,6 +21,12 @@ async function main() {
     await sheet.evaluate(() => document.querySelector('main').replaceChildren(document.querySelector('#continuation-page').content.cloneNode(true)))
     const second = await sheet.screenshot()
     const continuation = await sheet.locator('#second-part').screenshot()
+    const answerClip = await sheet.evaluate(() => {
+      const heading = document.querySelector('h3').getBoundingClientRect()
+      const lastLine = document.querySelector('#extra-part').getBoundingClientRect()
+      return { x: heading.x, y: heading.y, width: heading.width, height: lastLine.bottom - heading.y }
+    })
+    const worksheetAnswer = await sheet.screenshot({ clip: answerClip })
     for (const width of [1366, 390]) {
       const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 860 }, hasTouch: width === 390, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
       page.setDefaultTimeout(9000)
@@ -74,7 +80,7 @@ async function main() {
       const archived = { id: '33333333-3333-4333-8333-333333333333', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
         questionText: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6',
         evidence: '第一行把 3(x − 2) 展开为 3x − 2，括号里的 −2 漏乘了 3。',
-        explanation: '展开括号得到 3x − 6 = 12。两边加 6 得 3x = 18，再除以 3 得 x = 6。' }
+        description: '展开括号时漏乘了常数项。', explanation: '展开括号得到 3x − 6 = 12。两边加 6 得 3x = 18，再除以 3 得 x = 6。' }
       const legacy = { id: 'legacy-13', subjectName: '数学', gradeName: '七年级', createdAt: '2026-09-08T07:00:00Z',
         description: '移项时注意符号变化，可以把结果代回原式检查。' }
       const oldUpload = { id: 'older-upload', recordType: 'upload', status: 'returned', subjectName: '数学', gradeName: '七年级',
@@ -83,7 +89,8 @@ async function main() {
       await page.route('**/api/upload-record/older-upload?*', route => route.fulfill({ json: { success: true, data: oldUpload } }))
       await page.route('**/sample-upload.png', route => route.fulfill({ contentType: 'image/png', body: first }))
       const archivedItems = [archived, legacy]
-      await page.route('**/api/mistake/list?*', route => route.fulfill({ json: { success: true, total: 2, totalPages: 1, data: archivedItems } }))
+      await page.route('**/api/mistake/list?*', route => route.fulfill({ json: { success: true, total: 2, totalPages: 1,
+        data: archivedItems.map(item => ({ ...item, imageUrl: '/sample-' + item.id + '.png', thumbnailUrl: '/sample-' + item.id + '.png' })) } }))
       const archiveImage = '/api/mistake/' + archived.id + '/images/0?studentId=11111111-1111-1111-1111-111111111111'
       const archiveSizes = []
       await page.route('**' + archiveImage.split('?')[0] + '?*', route => {
@@ -92,9 +99,11 @@ async function main() {
         archiveSizes.push(params.get('size'))
         return route.fulfill({ contentType: 'image/png', body: crop })
       })
+      const answerUrl = '/sample-question-12-answer.png'
+      await page.route('**' + answerUrl, route => route.fulfill({ contentType: 'image/png', body: worksheetAnswer }))
       for (const item of archivedItems) {
         await page.route(`**/api/mistake/${item.id}?*`, route => route.fulfill({ json: { success: true, data: {
-          ...item, imageUrls: [item === archived ? archiveImage + '&size=medium' : '/sample-' + item.id + '.png'] } } }))
+          ...item, imageUrls: item === archived ? [archiveImage + '&size=medium', answerUrl] : ['/sample-' + item.id + '.png'] } } }))
         await page.route('**/sample-' + item.id + '.png', route => route.fulfill({ contentType: 'image/png', body: item === legacy ? nextCrop : crop }))
       }
       await page.goto('http://127.0.0.1:' + server.address().port)
@@ -102,6 +111,8 @@ async function main() {
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
+      await page.locator('.upload-card.status-recognized img').evaluate(img => img.decode())
+      reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
       await page.getByText('去核对 ›', { exact: true }).click()
       const dialog = page.locator('.extraction-dialog[open]')
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
@@ -225,17 +236,57 @@ async function main() {
         assert.equal(await gallery.count(), 0)
       }
       if (await dialog.isVisible()) await dialog.getByRole('button', { name: '关闭详情' }).click()
-      const drawer = page.locator('.archive-drawer')
+      const drawer = page.locator('.detail-drawer')
+      const cards = page.locator('.record-card.type-mistake')
+      async function captureList(role) {
+        await cards.last().scrollIntoViewIfNeeded()
+        await cards.first().locator('.card-image img').evaluate(img => img.decode())
+        assert.equal(await cards.getByRole('button', { name: '查看错题' }).count(), 0)
+        await capture(role + '-' + width + '-list')
+      }
+      async function checkGallery(role) {
+        const thumbs = drawer.locator('.thumbnail-item')
+        assert.equal(await thumbs.count(), 2)
+        await drawer.getByRole('button', { name: '下一张题图' }).click()
+        assert.equal(await drawer.locator('.image-counter').innerText(), '2 / 2')
+        assert.equal(await thumbs.nth(1).getAttribute('aria-pressed'), 'true')
+        await drawer.locator('.detail-image-wrapper img').evaluate(img => img.decode())
+        const checkLayout = async () => {
+          const { image, gallery, controls, info } = await drawer.evaluate(el =>
+            Object.fromEntries(Object.entries({ image: '.detail-image-wrapper', gallery: '.record-photos',
+              controls: '.gallery-controls', info: '.detail-info' }).map(([key, selector]) =>
+              [key, el.querySelector(selector).getBoundingClientRect().toJSON()])))
+          assert(controls.top >= image.bottom, 'navigation stays below the photo')
+          if (page.viewportSize().width >= 768) assert(gallery.right <= info.left, 'desktop image is on the left')
+          else assert(gallery.bottom <= info.top, 'mobile image is above the record')
+          assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth))
+        }
+        await checkLayout()
+        await page.mouse.move(0, 0)
+        await capture(role + '-' + width + '-multi')
+        if (width === 1366) {
+          await page.setViewportSize({ width: 768, height: 820 })
+          await checkLayout()
+          await page.setViewportSize({ width, height: 860 })
+        }
+        await thumbs.first().click()
+        assert.equal(await drawer.locator('.image-counter').innerText(), '1 / 2')
+      }
+      await captureList('student')
       for (const item of archivedItems) {
-        await page.locator('.record-card.type-mistake').filter({ hasText: item.questionText || item.description }).getByRole('button', { name: '查看错题' }).click()
-        await drawer.locator('.archive-photos img').evaluate(img => img.decode())
+        const record = cards.filter({ hasText: item.questionText || item.description })
+        if (width === 390) await record.locator('.card-info').click()
+        else await record.press('Enter')
+        await drawer.locator('.detail-image-wrapper img').evaluate(img => img.decode())
         assert.equal(await drawer.getByText('解题过程', { exact: true }).count(), item === archived ? 1 : 0)
         if (item === archived) {
           for (const field of ['studentAnswer', 'referenceAnswer', 'explanation', 'evidence']) assert(await drawer.getByText(item[field], { exact: true }).isVisible())
         } else assert(await drawer.getByText(legacy.description, { exact: true }).isVisible())
         assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth))
         await capture(width + (item === archived ? '-archive' : '-legacy'))
-        const enlarge = drawer.getByRole('button', { name: '放大第 1 张题图' })
+        if (item === archived) await checkGallery('student')
+        else assert.equal(await drawer.locator('.gallery-controls').count(), 0)
+        const enlarge = drawer.getByRole('button', { name: '放大第 1 张图片' })
         assert.equal((await enlarge.innerText()).trim(), '')
         if (item === archived) {
           assert(archiveSizes.includes('medium'))
@@ -256,7 +307,7 @@ async function main() {
         const card = page.locator('.record-card.type-mistake').first()
         const detailUrl = '**/api/mistake/' + archived.id + '?*'
         await page.route(detailUrl, route => route.fulfill({ status: 503 }))
-        await card.getByRole('button', { name: '查看错题' }).click()
+        await card.press('Space')
         await drawer.getByRole('alert').waitFor()
         await page.route(detailUrl, route => route.fulfill({ json: { success: true, data: {
           ...archived, questionText: 'x'.repeat(220), explanation: null, studentAnswer: 'a'.repeat(512),
@@ -264,8 +315,10 @@ async function main() {
         } } }))
         await drawer.getByRole('button', { name: '重新读取' }).click()
         await drawer.getByText('a'.repeat(512), { exact: true }).waitFor()
-        assert.deepEqual(await drawer.locator('figcaption').allTextContents(), ['1 / 2', '2 / 2'])
-        await drawer.getByRole('button', { name: '放大第 2 张题图' }).press('Enter')
+        assert.equal(await drawer.locator('.image-counter').innerText(), '1 / 2')
+        await drawer.locator('.nav-btn.next').click()
+        assert.equal(await drawer.locator('.image-counter').innerText(), '2 / 2')
+        await drawer.getByRole('button', { name: '放大第 2 张图片' }).press('Enter')
         await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
         assert.match(await page.locator('.preview-image-highres.highres-loaded:visible').getAttribute('src'), /sample-legacy-13/)
         await page.getByRole('button', { name: '关闭大图' }).click()
@@ -283,6 +336,40 @@ async function main() {
       await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
       await page.getByRole('button', { name: '关闭大图' }).click()
       await old.getByRole('button', { name: '关闭上传详情' }).click()
+      await page.route(/\/teacher\/api\/auth\/(?:[^/]+-login|me|refresh)$/, async route => {
+        const result = await (await route.fetch()).json()
+        Object.assign(result.userInfo, { subjects: [2], subjectsName: '数学' })
+        await route.fulfill({ json: result })
+      })
+      await page.route('**/teacher/api/enum-options', route => route.fulfill({ json: {
+        subjects: [{ value: 2, displayName: '数学' }], grades: [] } }))
+      await page.route('**/teacher/api/mistake/' + archived.id, route => route.fulfill({ json: { success: true,
+        data: { ...archived, imageUrls: ['/sample-' + archived.id + '.png', answerUrl] } } }))
+      await page.goto('http://127.0.0.1:' + server.address().port + '/teacher/')
+      await page.locator('.login-landing-btn').click()
+      await page.getByLabel('账号', { exact: true }).fill('fixture-teacher')
+      await page.getByLabel('密码', { exact: true }).fill('fixture-password')
+      await page.locator('button[type=submit]').click()
+      await page.getByRole('button', { name: '错题', exact: true }).first().click()
+      await captureList('teacher')
+      await cards.first().locator('.card-image').click()
+      await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+      assert.equal(await drawer.count(), 0)
+      await page.getByRole('button', { name: '关闭大图' }).click()
+      if (width === 390) await cards.first().locator('.card-info').click()
+      else await cards.first().press('Space')
+      await drawer.getByText(archived.description, { exact: true }).waitFor()
+      await drawer.locator('.detail-image-wrapper img').evaluate(img => img.decode())
+      assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth))
+      await capture('teacher-' + width + '-detail')
+      await checkGallery('teacher')
+      await drawer.getByRole('button', { name: '放大第 1 张图片' }).click()
+      await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('.image-preview-overlay:visible').waitFor({ state: 'hidden' })
+      assert(await drawer.isVisible())
+      await drawer.getByRole('button', { name: '关闭', exact: true }).click()
+      await drawer.waitFor({ state: 'hidden' })
       assert.deepEqual(errors, [])
       await page.close()
     }

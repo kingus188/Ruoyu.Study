@@ -11,40 +11,13 @@
 
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
-        <div class="detail-image-section" v-if="imageUrls.length > 0">
-          <div class="detail-image-wrapper">
-            <MistakeImage :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
-            <button type="button" class="record-photo-zoom" :aria-label="`放大第 ${currentImageIndex + 1} 张图片`" title="查看大图" @click.stop="openImagePreview">
-              <PhotoZoomIcon badge />
-            </button>
-            <div v-if="imageUrls.length > 1" class="image-nav-overlay" @click.stop>
-              <button class="nav-btn prev" @click="prevImage">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="15 18 9 12 15 6"/>
-                </svg>
-              </button>
-              <span class="image-counter">{{ currentImageIndex + 1 }} / {{ imageUrls.length }}</span>
-              <button class="nav-btn next" @click="nextImage">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="thumbnailUrls.length > 1" ref="thumbnailStrip" class="thumbnail-strip">
-            <div
-              v-for="(thumb, idx) in thumbnailUrls"
-              :key="idx"
-              ref="thumbnailItems"
-              class="thumbnail-item"
-              :class="{ active: idx === currentImageIndex }"
-              @click="currentImageIndex = idx"
-            >
-              <MistakeImage :src="thumb" alt="缩略图" loading="lazy" />
-            </div>
-          </div>
-        </div>
+        <RecordPhotoGallery
+          v-if="imageUrls.length"
+          :key="displayRecord.id"
+          :images="imageUrls"
+          :thumbnails="thumbnailUrls"
+          @preview="$emit('open-preview', imageUrls, $event)"
+        />
 
         <div class="detail-info">
           <div class="detail-header">
@@ -110,9 +83,8 @@
 </template>
 
 <script setup lang="ts">
-import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
-import MistakeImage from '@shared/components/common/MistakeImage.vue'
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useToast } from '@shared/composables/useToast'
@@ -134,10 +106,6 @@ const emit = defineEmits<{
   'open-preview': [urls: string[], index: number]
   reanalyzed: [payload: { itemId: string; newRootCause: string }]
 }>()
-
-const currentImageIndex = ref(0)
-const thumbnailStrip = ref<HTMLElement | null>(null)
-const thumbnailItems = ref<HTMLElement[]>([])
 
 // AI 重新分析状态
 const showReanalyzeModal = ref(false)
@@ -189,14 +157,6 @@ const imageUrls = computed(() => {
   return []
 })
 
-watch(imageUrls, (newUrls) => {
-  if (newUrls.length === 0) {
-    currentImageIndex.value = 0
-  } else if (currentImageIndex.value >= newUrls.length) {
-    currentImageIndex.value = newUrls.length - 1
-  }
-})
-
 const thumbnailUrls = computed(() => {
   if (props.detailData?.thumbnailUrls) return props.detailData.thumbnailUrls
   if (props.detailData?.imageUrls) return props.detailData.imageUrls
@@ -205,47 +165,8 @@ const thumbnailUrls = computed(() => {
   return []
 })
 
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
-    currentImageIndex.value = 0
-  }
-})
-
 const handleClose = () => {
   emit('close')
-}
-
-const scrollThumbnailIntoView = (index: number) => {
-  if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
-  const strip = thumbnailStrip.value
-  const item = thumbnailItems.value[index]
-  const stripRect = strip.getBoundingClientRect()
-  const itemRect = item.getBoundingClientRect()
-  const itemLeft = itemRect.left - stripRect.left + strip.scrollLeft
-  const itemRight = itemLeft + itemRect.width
-  if (itemLeft < strip.scrollLeft) {
-    strip.scrollTo({ left: itemLeft - 8, behavior: 'smooth' })
-  } else if (itemRight > strip.scrollLeft + stripRect.width) {
-    strip.scrollTo({ left: itemRight - stripRect.width + 8, behavior: 'smooth' })
-  }
-}
-
-const prevImage = () => {
-  if (!imageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value - 1 + imageUrls.value.length) % imageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const nextImage = () => {
-  if (!imageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value + 1) % imageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const openImagePreview = () => {
-  const urls = imageUrls.value
-  if (!urls.length) return
-  emit('open-preview', urls, currentImageIndex.value)
 }
 
 const closeReanalyzeModal = () => {
@@ -352,200 +273,17 @@ const handleReanalyze = async () => {
   flex-direction: column;
 }
 
-@media (min-width: 1024px) {
-  .detail-main {
-    flex-direction: row;
-    height: 90vh;
-    max-height: 800px;
-  }
-}
-
-.detail-image-section {
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-section {
-    flex: 1.4;
-    background: var(--color-surface);
-    justify-content: center;
-    padding: 32px;
-    min-height: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-  }
-}
-
-.detail-image-wrapper {
-  width: 100%;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--color-surface-subtle);
-  margin-bottom: 16px;
-  position: relative;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper {
-    border-radius: var(--radius-xl);
-    margin-bottom: 20px;
-    max-height: calc(90vh - 140px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-.detail-image-wrapper img {
-  width: 100%;
-  height: auto;
-  display: block;
-  cursor: zoom-in;
-  transition: transform 0.3s var(--ease-out-quart);
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper img {
-    max-height: calc(90vh - 140px);
-    width: auto;
-    max-width: 100%;
-    object-fit: contain;
-  }
-}
-
-.detail-image-wrapper:hover img {
-  transform: scale(1.02);
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper:hover img {
-    transform: scale(1.01);
-  }
-}
-
-.image-nav-overlay {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
-  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
-  backdrop-filter: blur(8px);
-  border-radius: 100px;
-}
-
-.nav-btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: color-mix(in srgb, var(--color-surface-elevated) 20%, transparent);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-surface-elevated);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.nav-btn:hover {
-  background: color-mix(in srgb, var(--color-surface-elevated) 35%, transparent);
-}
-
-.image-counter {
-  font-size: 13px;
-  color: var(--color-surface-elevated);
-  font-weight: 500;
-  min-width: 40px;
-  text-align: center;
-}
-
-
-.thumbnail-strip {
-  display: flex;
-  gap: 8px;
-  padding: 12px 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.thumbnail-strip::-webkit-scrollbar {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .thumbnail-strip {
-    justify-content: center;
-    padding: 8px 0 0;
-  }
-}
-
-.thumbnail-item {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s var(--ease-out-quart);
-  opacity: 0.6;
-}
-
-.thumbnail-item:hover {
-  opacity: 0.85;
-}
-
-.thumbnail-item.active {
-  border-color: var(--color-brand);
-  opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
-}
-
-.thumbnail-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}
 
 .detail-info {
   padding: 0 4px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .detail-info {
-    flex: 1;
-    padding: 40px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
   }
-}
-
-.detail-info::-webkit-scrollbar {
-  width: 6px;
-}
-
-.detail-info::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.detail-info::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: 3px;
 }
 
 .detail-header {

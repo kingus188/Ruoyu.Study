@@ -143,16 +143,15 @@
       @cancel="cancelDelete"
     />
 
-    <MistakeArchiveDetail v-if="activeCategory === 'mistake'" :visible="showDetail" :record="detailData"
-      :loading="detailLoading" :error="archiveError" :previewing="showImagePreview"
-      @close="closeDetail" @close-preview="showImagePreview = false" @retry="selectedRecord && openDetail(selectedRecord)" @preview="handleOpenPreview" />
-    <RecordDetail v-else
+    <RecordDetail
       :visible="showDetail"
       :record="selectedRecord"
       :detail-data="detailData"
       :loading="detailLoading"
       :show-delete="activeCategory === 'pending'"
-      @close="closeDetail"
+      :error="archiveError"
+      @retry="selectedRecord && openDetail(selectedRecord)"
+      @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @delete-image="deleteSingleImage"
       @delete-record="handleDetailDelete"
       @mark-complete="markTaskComplete"
@@ -205,7 +204,6 @@ import type { EmendaJob } from '@shared/types/emenda'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import UploadRecordCard from './UploadRecordCard.vue'
-import MistakeArchiveDetail from './MistakeArchiveDetail.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
