@@ -40,7 +40,7 @@
     </div>
 
     <template v-else>
-      <div v-if="activeTab === 'mistakes'" v-mistake-touch-focus class="ip-page">
+      <div v-if="activeTab === 'mistakes'" class="ip-page">
         <div class="page-overline">
           <span class="cn">错题本</span>
           <span lang="en">MISTAKES</span>
@@ -180,7 +180,6 @@ import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
-import { vMistakeTouchFocus } from '@shared/utils/mistakeTouchFocus'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'

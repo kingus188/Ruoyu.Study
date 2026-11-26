@@ -73,7 +73,7 @@
                   <template v-if="mode === 'append-images'">
                     <div v-if="item?.supplementReason" class="note"><strong>需要补拍的内容</strong><p>{{ item.supplementReason }}</p></div>
                     <ul v-if="files.length" class="files"><li v-for="(file,index) in files" :key="index"><img :src="thumbnails[index]" alt="" loading="lazy" /><div><strong>{{ file.name }}</strong><small>已选择 · {{ Math.max(1, Math.round(file.size/1024)) }} KB</small></div></li></ul>
-                    <label class="picker" :class="{compact:files.length}"><span v-if="!files.length" class="upload-icon" aria-hidden="true">↑</span><strong>{{ files.length ? '重新选择照片' : '选择补充照片' }}</strong><span v-if="!files.length">JPG 或 PNG · 每张最多 15 MiB</span><input type="file" aria-label="为原题追加图片" accept="image/jpeg,image/png" multiple @change="chooseFiles" /></label>
+                    <label class="picker file-picker" :class="{compact:files.length}"><span v-if="!files.length" class="upload-icon" aria-hidden="true">↑</span><strong>{{ files.length ? '重新选择照片' : '选择补充照片' }}</strong><span v-if="!files.length">JPG 或 PNG · 每张最多 15 MiB</span><input type="file" aria-label="为原题追加图片" accept="image/jpeg,image/png" multiple @change="chooseFiles" /></label>
                     <p v-if="fileError" role="alert" class="message">{{ fileError }}</p>
                   </template>
                 </div>
@@ -284,7 +284,6 @@ function chooseFiles(event: Event) {
 .change { margin-bottom: 8px; font-size: 14px; }
 .editor .text-btn { justify-self: start; color: var(--accent); border: 0; background: transparent; padding: 10px 0; font-weight: 600; }
 .form-card .picker { position: relative; place-items: center; gap: 4px; padding: 18px 10px; border: 1px dashed var(--color-brand-lighter); border-radius: 10px; background: var(--tint); color: var(--accent); cursor: pointer; }
-html:not([data-mistake-touch]) .picker:has(input:focus-visible) { outline: 2px solid var(--accent); }
 .picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .picker .upload-icon { color: var(--accent); font-size: 22px; }
 .files { display: grid; gap: 6px; list-style: none; }

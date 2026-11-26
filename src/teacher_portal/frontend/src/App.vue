@@ -30,7 +30,7 @@
     />
 
     <template v-else>
-      <div v-if="activeTab === 'review'" v-mistake-touch-focus class="ip-page">
+      <div v-if="activeTab === 'review'" class="ip-page">
         <div class="page-overline">
           <span class="cn">错题审核</span>
           <span lang="en">REVIEW</span>
@@ -44,7 +44,7 @@
         <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
       </div>
 
-      <div v-else-if="activeTab === 'mistakes'" v-mistake-touch-focus class="ip-page">
+      <div v-else-if="activeTab === 'mistakes'" class="ip-page">
         <div class="page-overline">
           <span class="cn">错题归档</span>
           <span lang="en">MISTAKES</span>
@@ -134,7 +134,6 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
-import { vMistakeTouchFocus } from '@shared/utils/mistakeTouchFocus'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'

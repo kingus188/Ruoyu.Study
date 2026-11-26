@@ -280,6 +280,16 @@ else
     echo ""
     echo "运行单元测试..."
 
+    if [ -d src/user_portal/frontend/node_modules/@vue/compiler-sfc ]; then
+        if ! node --test tests/frontend/dialog-titles.test.cjs; then
+            FAILED_STAGE="Frontend unit tests"
+            FAILED_PROJECT="Portal dialog headers"
+            exit 1
+        fi
+    else
+        echo "Skipping dialog title checks because the student frontend dependencies are unavailable."
+    fi
+
     # Keep the shared Mistake BFF consumer coverage mandatory even with --skip-integration;
     # the provider suite moved to the external Emenda repository with the service (ADR-0031).
     UNIT_TEST_PROJECTS=(

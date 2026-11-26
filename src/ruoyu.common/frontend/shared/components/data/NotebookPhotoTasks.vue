@@ -2,7 +2,7 @@
   <section class="imports" aria-label="导入任务列表">
     <header class="list-head">
       <h3>导入任务</h3>
-      <label class="upload">
+      <label class="upload file-picker">
         <span aria-hidden="true">＋</span> 添加照片
         <input type="file" accept="image/jpeg,image/png" aria-label="拍照导入单词表" @change="pick" />
       </label>
@@ -83,7 +83,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 .list-head,.task { display:flex; align-items:center; gap:12px; }
 .list-head { justify-content:space-between; }
 h3,h4,ul,p { margin:0; }
-h3 { font:600 18px/1.4 var(--font-display); }
+h3 { font:600 14px/1.5 var(--font-sans); }
 ul { margin:0; list-style:none; padding:0; }
 li + li { border-top:1px solid var(--color-border-subtle); }
 .task { width:100%; padding:12px 0; border:0; background:transparent; text-align:left; color:inherit; cursor:pointer; }
@@ -97,7 +97,6 @@ li + li { border-top:1px solid var(--color-border-subtle); }
 .state { color:var(--color-brand); }
 .arrow { font-size:20px; color:var(--color-text-tertiary); }
 .upload { position:relative; display:flex; align-items:center; gap:5px; border-radius:8px; min-height:40px; padding:0 14px; color:white; background:var(--color-brand); font-size:14px; font-weight:600; cursor:pointer; }
-.upload:focus-within { outline:2px solid var(--color-brand); outline-offset:2px; }
 .upload input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
 @media(max-width:480px) { .task { gap:8px; } }
 </style>

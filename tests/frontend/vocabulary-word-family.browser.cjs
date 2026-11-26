@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const path = require('node:path')
-const { chromium } = require('playwright')
+const { chromium, webkit, devices } = require('playwright')
 const { server: teacherFixture, students } = require('./teacher-daily-roster-fixture.cjs')
 
 const root = path.resolve(__dirname, '../..')
@@ -22,17 +22,70 @@ async function main() {
     })
     fixture.once('exit', code => reject(new Error(`Fixture exited ${code}`)))
   })
-  browser = await chromium.launch({ headless: true })
   await new Promise(resolve => teacherFixture.listen(0, '127.0.0.1', resolve))
   for (const width of [375, 1440]) {
+    browser = await (width === 375 ? webkit : chromium).launch()
     await exercise(base, false, width)
     await exercise(`http://127.0.0.1:${teacherFixture.address().port}/teacher/`, true, width)
+    await browser.close()
   }
+}
+
+async function checkPhotoDialog(page, mobile) {
+  const opener = page.getByRole('button', { name: '拍照加词', exact: true })
+  const dialog = page.getByRole('dialog', { name: '拍照加词' })
+  const close = dialog.getByRole('button', { name: '关闭拍照加词' })
+  const upload = dialog.getByLabel('拍照导入单词表')
+  const outline = el => getComputedStyle(el).outlineStyle
+  const isFocused = el => document.activeElement === el
+  if (mobile) await opener.tap()
+  else await opener.click()
+  await close.waitFor()
+  const heading = dialog.getByRole('heading', { name: '拍照加词' })
+  const typography = await heading.evaluate(el => {
+    const { fontFamily, fontSize, fontWeight } = getComputedStyle(el)
+    return { fontFamily, fontSize, fontWeight }
+  })
+  assert.deepEqual([typography.fontSize, typography.fontWeight, await close.evaluate(outline)],
+    [mobile ? '14px' : '15px', '400', 'none'])
+  assert.match(typography.fontFamily, /Inter/)
+  const target = await close.boundingBox()
+  assert.deepEqual([target.width, target.height], [44, 44])
+  assert(await close.evaluate(isFocused))
+  if (mobile) {
+    const choosing = page.waitForEvent('filechooser')
+    await upload.tap()
+    await choosing
+    assert.equal(await upload.locator('..').evaluate(outline), 'none')
+    await close.tap()
+    await dialog.waitFor({ state: 'hidden' })
+    assert(await opener.evaluate(isFocused))
+    assert.equal(await opener.evaluate(outline), 'none')
+    await page.keyboard.press('Enter')
+  }
+  await page.keyboard.press('Tab')
+  assert(await upload.evaluate(isFocused))
+  assert.notEqual(await upload.locator('..').evaluate(outline), 'none')
+  await page.keyboard.press('Shift+Tab')
+  assert(await close.evaluate(isFocused))
+  assert.notEqual(await close.evaluate(outline), 'none')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert(await opener.evaluate(isFocused))
+  assert.notEqual(await opener.evaluate(outline), 'none')
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: /课后词表/ }).click()
+  await dialog.getByLabel('investigate 的释义').waitFor()
+  assert(await dialog.locator('.photo-dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await close.click()
 }
 
 async function exercise(base, teacher, width) {
   const mobile = width < 760
-  const page = await browser.newPage({ viewport: { width, height: mobile ? 667 : 900 }, isMobile: mobile, hasTouch: mobile })
+  const page = await browser.newPage({
+    ...(mobile ? devices['iPhone 13'] : {}),
+    viewport: { width, height: mobile ? 667 : 900 },
+  })
   const errors = []
   const requests = []
   let linked = false, added = false
@@ -86,7 +139,16 @@ async function exercise(base, teacher, width) {
         added = true
         data = { items: [{ relationId: 'eased-0', meaningId: 'eased-meaning', status: 'added' }, { relationId: 'eased-1', meaningId: 'eased-meaning', status: 'linked' }, { relationId: 'form', meaningId: 'meaning-c', status: 'added' }] }
       }
-    } else if (last === 'photo') data = null
+    } else if (last === 'tasks') data = { items: [{ id: 'photo-1', state: 'ready', remaining: 1,
+      fileName: '课后词表.png', startedAt: '2026-11-01T08:00:00Z' }] }
+    else if (last === 'photo') {
+      const meaning = '研究；调查事情发生的原因并通过记录和比较来检验推测是否成立'
+      data = { id: 'photo-1', fileName: '课后词表.png', state: 'ready', version: 0, candidates: [
+        { key: 0, word: 'investigate', state: 'matched', meaningId: 'investigate-1', meanings: [
+          { word: 'investigate', wordKey: 'investigate', meaningId: 'investigate-1', meaning, meaningKey: meaning, bookName: '英语拓展阅读' },
+        ] },
+      ] }
+    } else if (last === 'membership') data = { included: [] }
     else if (last === 'summary') {
       const count = added ? 3 : 1
       data = { words: count, meanings: count, teacher: 0, recent: count, rejected: 0 }
@@ -118,6 +180,7 @@ async function exercise(base, teacher, width) {
   else await area.getByRole('button', { name: /近 7 天加入/ }).click()
   await wordList.getByText('happiness').waitFor()
   assert.equal(requests.some(request => request.endsWith('/sources')), false)
+  await checkPhotoDialog(page, mobile)
   const trigger = page.getByRole('button', { name: '词形与派生词', exact: true })
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: '词形与派生词' })
@@ -172,7 +235,7 @@ async function exercise(base, teacher, width) {
   await eased.getByText(/来自.*ease.*过去分词/).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   assert.deepEqual(errors, [])
-  console.log(`${teacher ? 'Teacher' : 'Student'} word-family notebook at ${width}px passed.`)
+  console.log(`${teacher ? 'Teacher' : 'Student'} photo and word-family notebook dialogs at ${width}px passed.`)
   await page.close()
 }
 

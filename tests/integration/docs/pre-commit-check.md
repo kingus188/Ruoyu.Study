@@ -166,6 +166,8 @@ cd src/teacher_portal/frontend && npm run build
 
 ### 测试分类
 
+With the student frontend dependencies installed, this stage checks native dialog headings across both portals. A missing shared title style fails the check. See the [dialog header tests](../../frontend/README.md#dialog-headers).
+
 #### 单元测试
 - **定义**：测试单个类或函数，使用 Mock 依赖，不依赖外部系统
 - **特点**：运行快速、独立、可重复

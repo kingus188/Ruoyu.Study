@@ -15,9 +15,9 @@ function page(teacher,handler,{ photoStatus, component, extraProps } = {}){
  const context=vm.createContext({exports:{},URLSearchParams,AbortController,crypto,Date,FormData,File,setTimeout,clearTimeout})
  function resolve(name) {
    const shared = path.join(root, 'src/ruoyu.common/frontend/shared/components/data')
-   if (name === './NotebookPartOfSpeech.vue') {
-     const child = compiler.parse(fs.readFileSync(path.join(shared, 'NotebookPartOfSpeech.vue'), 'utf8')).descriptor
-     return evaluate(compiler.compileScript(child, { id: 'notebook-pos', inlineTemplate: true }).content)
+   if (name === './NotebookPartOfSpeech.vue' || name === '../common/CloseButton.vue') {
+     const child = compiler.parse(fs.readFileSync(path.join(shared, name), 'utf8')).descriptor
+     return evaluate(compiler.compileScript(child, { id: path.basename(name), inlineTemplate: true }).content)
    }
    if (name === './vocabularyPartsOfSpeech') return evaluate(fs.readFileSync(path.join(shared, name + '.ts'), 'utf8'))
    return {...vue,onMounted:fn=>queueMicrotask(fn),onUnmounted:fn=>lifecycle.push(fn)}
