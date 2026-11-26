@@ -78,6 +78,12 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new("1.3.6.1.5.5.7.3.1") }, true));
         using var signed = request.Create(_ca, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(50), RandomNumberGenerator.GetBytes(16));
         _server = signed.CopyWithPrivateKey(serverKey);
+        if (OperatingSystem.IsWindows())
+        {
+            // Schannel needs a key container for the server credential during the TLS handshake.
+            using var ephemeral = _server;
+            _server = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.UserKeySet);
+        }
     }
 
     internal static async Task<SourceSnapshotFixture> CreateAsync(bool initialize = true)
