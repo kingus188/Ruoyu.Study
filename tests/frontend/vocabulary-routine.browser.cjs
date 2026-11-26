@@ -15,7 +15,7 @@ async function checkPhotoTask(page, width) {
   let uploads = 0
   let failNextRead = false
   const longMeaning = '观察；仔细留意事物的变化，尤其是在一段时间内通过记录和比较来了解自然现象'
-  const meanings = ['观察；留意', longMeaning].map((meaning, i) => ({
+  const meanings = ['观察；留意', longMeaning, '观察；注视'].map((meaning, i) => ({
     meaningId: 'observe-' + i, word: 'observe', wordKey: 'observe', meaningKey: meaning, meaning,
     partOfSpeech: 'v.', bookName: '初中英语拓展阅读 · 自然科学与日常观察',
   }))
@@ -33,10 +33,19 @@ async function checkPhotoTask(page, width) {
     if (request.method() === 'POST' && url.pathname.endsWith('/confirm')) {
       const index = rows.findIndex(row => url.pathname.endsWith('/' + row.id + '/confirm'))
       assert.notEqual(index, -1)
-      const [finished] = rows.splice(index, 1)
+      const finished = rows[index]
+      const selection = request.postDataJSON()
+      assert.equal(selection.version, finished.version)
+      if (selection.version === 0) {
+        assert.deepEqual(selection.rows, [{ key: 0, word: 'observe', meaningId: 'observe-0' }])
+        rows[index] = { ...finished, version: 1, candidates: candidates.slice(1), remaining: 2, added: 1, addedTotal: 1,
+          addedWords: [{ key: 0, word: 'observe', meaning: meanings[0].meaning }] }
+        return route.fulfill({ json: { success: true, data: { ...finished, candidates: null, total: 1, processed: 0, state: 'adding', version: 1 } } })
+      }
+      rows.splice(index, 1)
       removedId = finished.id
-      assert.deepEqual(request.postDataJSON().rows.map(row => row.meaningId || row.meaning), ['observe-0', '求知欲', '用脑电图记录的方法'])
-      return route.fulfill({ json: { success: true, data: { ...finished, total: 3, processed: 1, state: 'adding', version: 1 } } })
+      assert.deepEqual(selection.rows.map(row => [row.key, row.meaning]), [[1, '求知欲'], [2, '用脑电图记录的方法']])
+      return route.fulfill({ json: { success: true, data: { ...finished, candidates: null, total: 2, processed: 1, state: 'adding', version: 2 } } })
     }
     if (removedId && id === removedId) return route.fulfill({ status: 410, json: {
       success: false, code: 'PHOTO_TASK_REMOVED', message: '已加入 3 个词条，任务已移除。' } })
@@ -76,7 +85,7 @@ async function checkPhotoTask(page, width) {
         }).map(node => [node.tagName, node.className, node.clientWidth, node.scrollWidth])
       })
       assert.deepEqual(overflowing, [], state + ' exceeds the dialog at ' + page.viewportSize().width + 'px')
-      const add = dialog.getByRole('button', { name: /^加入/ })
+      const add = dialog.getByRole('button', { name: /^加入所选/ })
       if (await add.count()) {
         assert(await add.evaluate(el => {
           const rect = el.getBoundingClientRect()
@@ -116,7 +125,8 @@ async function checkPhotoTask(page, width) {
     await activate(dialog.getByRole('button', { name: '重查进度' }))
     await dialog.getByText(/已等待.*秒/).waitFor()
     rows[0] = { ...rows[0], state: 'ready', remaining: candidates.length, candidates }
-    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await dialog.getByRole('button', { name: '加入所选 2 个' }).waitFor()
+    assert(await dialog.getByRole('button', { name: '加入 electroencephalographically' }).isDisabled())
     await capture('preview')
     if (width === 390) {
       await page.setViewportSize({ width: 320, height: 568 })
@@ -135,7 +145,7 @@ async function checkPhotoTask(page, width) {
     await dialog.waitFor({ state: 'hidden' })
     await activate(open)
     await activate(dialog.getByRole('button', { name: /英语课本第六课/ }))
-    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await dialog.getByRole('button', { name: '加入所选 2 个' }).waitFor()
     assert.equal(uploads, 1)
     const firstId = rows[0].id
     await activate(dialog.getByRole('button', { name: /任务列表/ }))
@@ -148,17 +158,51 @@ async function checkPhotoTask(page, width) {
     await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()
     await capture('tasks')
     await activate(dialog.getByRole('button', { name: /英语课本第六课.*待确认/ }))
-    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await dialog.getByRole('button', { name: '加入所选 2 个' }).waitFor()
+    const savedObserve = dialog.locator('details').filter({ has: page.locator('summary', { hasText: 'observe' }) })
+    await dialog.getByLabel('observe 的释义').selectOption('observe-2')
+    await savedObserve.locator('summary', { hasText: '已在生词本' }).waitFor()
+    assert.equal(await dialog.getByLabel('observe 的释义').isVisible(), false)
+    await capture('already-in-notebook')
+    await activate(savedObserve.locator('summary'))
     await dialog.getByLabel('observe 的释义').selectOption('observe-0')
     await dialog.getByLabel('curiosity 的中文释义').fill('求知欲')
     await dialog.getByLabel('electroencephalographically 的中文释义').fill('用脑电图记录的方法')
-    await dialog.getByRole('checkbox', { name: '选择 curiosity' }).uncheck()
-    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
-    await dialog.getByRole('checkbox', { name: '选择 curiosity' }).check()
+    await dialog.getByRole('checkbox', { name: '选择 electroencephalographically' }).uncheck()
+    await dialog.getByRole('button', { name: '加入所选 2 个' }).waitFor()
+    await dialog.getByRole('checkbox', { name: '选择 observe' }).uncheck()
     await dialog.locator('.photo-footer .primary:enabled').waitFor()
-    await capture('edited')
-    await activate(dialog.getByRole('button', { name: '加入 3 个' }))
-    await dialog.getByText('已处理 1/3 个词条').waitFor()
+    await capture('single')
+    await activate(dialog.getByRole('button', { name: '加入 observe' }))
+    await dialog.getByText('加入中…', { exact: true }).waitFor()
+    assert(await dialog.getByRole('button', { name: '加入 curiosity' }).isDisabled())
+    assert(await dialog.locator('.photo-footer .primary').isDisabled())
+    await dialog.getByRole('button', { name: '加入 observe' }).waitFor({ state: 'detached' })
+    await savedObserve.locator('summary', { hasText: '已加入' }).waitFor()
+    assert.equal(await savedObserve.getAttribute('open'), null)
+    assert.equal(await savedObserve.locator('.saved-definition').isVisible(), false)
+    assert.equal(await savedObserve.locator('input, select, textarea, button').count(), 0)
+    await dialog.getByText('已将「observe」加入生词本。').waitFor()
+    assert.equal(await dialog.getByLabel('curiosity 的中文释义').inputValue(), '求知欲')
+    assert(await dialog.getByRole('checkbox', { name: '选择 curiosity' }).isChecked())
+    assert.equal(await dialog.getByRole('checkbox', { name: '选择 electroencephalographically' }).isChecked(), false)
+    await dialog.locator('.photo-footer .primary:enabled').waitFor()
+    await capture('single-result')
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await capture('single-result')
+      await page.setViewportSize({ width, height: 844 })
+      await savedObserve.locator('summary').tap()
+    } else {
+      await savedObserve.locator('summary').focus()
+      await page.keyboard.press('Enter')
+    }
+    await savedObserve.getByText('观察；留意', { exact: true }).waitFor()
+    await capture('saved-expanded')
+    await activate(savedObserve.locator('summary'))
+    await dialog.getByRole('checkbox', { name: '选择 electroencephalographically' }).check()
+    await activate(dialog.getByRole('button', { name: '加入所选 2 个' }))
+    await dialog.getByText('已处理 1/2 个词条').waitFor()
     await capture('adding')
     await dialog.getByText('已加入 3 个词条，任务已移除。').waitFor()
     await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()

@@ -4,6 +4,8 @@
 
 In the notebook, 拍照加词 opens the current teacher and student’s task list. 添加照片 starts an independent import, and each row opens its own candidates. The teacher routes accept the same importId query parameter and photo/tasks collection as the student portal. Closing the dialog keeps the current import available. Open it again under the same account and student to resume. The server removes a named task as soon as no candidates remain, including an empty recognition. Unselected rows and failed additions keep the task open. Cancellation or clearing the preview also removes it. The portal keeps up to 256 removal receipts for up to one hour. A matching receipt returns HTTP 410 with code `PHOTO_TASK_REMOVED` on a repeated request for the same ID. Recognition shows elapsed time from `startedAt`, and confirmation shows `processed` out of `total` rows.
 
+Teachers can use 加入 on a photo candidate to add just its current meaning for the selected student. Confirmed words collapse in place with 已加入. Expand one to read the saved definition. A meaning already in the notebook starts collapsed with 已在生词本 and can be expanded to choose a different meaning. The remaining candidates keep their edits and checkbox states. The footer still adds the checked, complete candidates together.
+
 ## BFF 契约
 
 教师身份、英语学科（3）与管辖学生由 `TeacherVocabularyAuthorization` 校验，失败不调用 Student；写入以 `actor: {type: "teacher", teacherId}` 转发，`teacherId` 取自已校验的登录身份。

@@ -21,7 +21,7 @@
         </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
-      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': photoDone && !listOpen }" aria-label="拍照加词" @close="listOpen = false">
+      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': showCandidates && !listOpen }" aria-label="拍照加词" @close="listOpen = false">
         <header class="photo-dialog-head dialog-heading-row">
           <h2 class="dialog-title">拍照加词</h2>
           <CloseButton variant="quiet" aria-label="关闭拍照加词" autofocus @click="photoDialog?.close()" />
@@ -51,7 +51,7 @@
             </div>
             <button v-if="photo?.state === 'recognizing'" type="button" :disabled="photoAction" @click="closePhoto">取消识别</button>
           </div>
-          <div v-if="adding" class="photo-feedback" role="status">
+          <div v-if="adding && !showCandidates" class="photo-feedback" role="status">
             <span class="global-spinner" aria-hidden="true"></span>
             <div class="photo-feedback-text"><strong>正在加入生词本</strong><span v-if="photo?.total" class="elapsed">已处理 {{ photo.processed ?? 0 }}/{{ photo.total }} 个词条</span><span class="hint">可以离开此页，回来后查看加入结果。</span></div>
           </div>
@@ -61,36 +61,48 @@
             <button v-else-if="retryPhoto" type="button" :disabled="photoAction" @click="importPhoto(retryPhoto)">重试识别</button>
             <button v-if="!statusError && !photoBusy && !adding && !photoDone" type="button" :disabled="photoAction" @click="closePhoto">清除</button>
           </div>
-          <section v-if="photoDone" class="results photo" aria-label="照片里的单词">
-            <h3>照片里的单词<small v-if="candidates.length">共 {{ candidates.length }} 个，已选 {{ checkedCount }} 个</small></h3>
+          <section v-if="showCandidates" class="results photo" aria-label="照片里的单词">
+            <h3>照片里的单词<small v-if="previewRows.length">待加入 {{ previewRows.length - savedCount }} · 已加入 {{ savedCount }}</small></h3>
             <p v-if="photoSummary" class="status" role="status">{{ photoSummary }}</p>
             <p v-if="photo?.message" class="status error" role="alert">{{ photo.message }}</p>
-            <p v-if="!candidates.length && !photoSummary && !photo?.message" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
-            <p v-if="candidates.some(row => row.choice === SUBMIT)" class="hint">自己填写的新释义，审核通过后开始学。</p>
-            <ul v-if="candidates.length" class="candidates">
-              <li v-for="row in candidates" :key="row.key" :class="{ failed: row.error }">
-                <div class="candidate">
-                  <component :is="chosenInNotebook(row) ? 'div' : 'label'" class="candidate-head">
-                    <input v-if="!chosenInNotebook(row)" v-model="row.checked" type="checkbox" :disabled="photoAction" :aria-label="`选择 ${row.word}`" />
-                    <b>{{ row.word }}</b>
-                    <span v-if="!chosenInNotebook(row)" class="badge" :class="row.state">{{ chosenMeaning(row) ? '可加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
-                    <span v-if="chosenInNotebook(row)" class="badge learned">已在生词本</span>
+            <p v-if="!previewRows.length && !photoSummary && !photo?.message" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
+            <p v-if="previewRows.some(entry => !entry.saved && entry.row?.choice === SUBMIT)" class="hint">自己填写的新释义，审核通过后开始学。</p>
+            <ul v-if="previewRows.length" class="candidates">
+              <li v-for="{ key, word, row, saved, meaning } in previewRows" :key="key" :class="{ saved, failed: row?.error }">
+                <component :is="saved ? 'details' : 'div'" class="candidate-frame">
+                  <summary v-if="saved" class="saved-summary">
+                    <span class="saved-check" aria-hidden="true">✓</span>
+                    <b>{{ word }}</b><span class="saved-state">{{ row ? '已在生词本' : '已加入' }}</span>
+                  </summary>
+                  <div v-if="row" class="candidate">
+                    <div v-if="!saved" class="candidate-bar">
+                      <label class="candidate-head">
+                        <input v-model="row.checked" type="checkbox" :disabled="candidateBusy" :aria-label="`选择 ${row.word}`" />
+                        <span class="candidate-title">
+                          <b>{{ row.word }}</b>
+                          <span class="badge" :class="row.state">{{ chosenMeaning(row) ? '待加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
+                        </span>
+                      </label>
+                      <button type="button" class="add-one" :aria-label="`加入 ${row.word}`"
+                        :disabled="!canConfirmPhoto || !completeCandidate(row)" @click="addCandidates(row)">{{ singleAddKey === row.key && candidateBusy ? '加入中…' : '加入' }}</button>
+                    </div>
                     <span v-if="row.choice !== SUBMIT && (chosenMeaning(row) || row.meaning)" class="candidate-definition">{{ [chosenMeaning(row)?.partOfSpeech ?? row.partOfSpeech, chosenMeaning(row)?.meaning ?? row.meaning].filter(Boolean).join(' ') }}</span>
-                  </component>
-                  <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
-                  <select v-if="row.meanings.length" v-model="row.choice" :disabled="photoAction" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
-                    <option v-if="row.state === 'choose'" value="" disabled>请选择一个释义</option>
-                    <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}{{ inNotebook(meaning.wordKey, meaning.meaningKey) ? ' · 已在生词本' : '' }}）</option>
-                    <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>
-                  </select>
-                  <div v-if="row.choice === SUBMIT" class="edit-row">
-                    <label>拼写<input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="photoAction" :aria-label="`${row.word} 的拼写`" /></label>
-                    <label>词性<NotebookPartOfSpeech v-model="row.partOfSpeech" :original="row.printedPartOfSpeech" :catalog-labels="catalogLabels(row.word, row.meanings)"
-                      :disabled="photoAction" :aria-label="`${row.word} 的词性`" /></label>
-                    <label>中文释义<textarea v-model="row.meaning" rows="2" maxlength="500" placeholder="填写中文释义" :disabled="photoAction" :aria-label="`${row.word} 的中文释义`"></textarea></label>
+                    <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
+                    <select v-if="row.meanings.length" v-model="row.choice" :disabled="candidateBusy" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
+                      <option v-if="row.state === 'choose'" value="" disabled>请选择一个释义</option>
+                      <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}{{ inNotebook(meaning.wordKey, meaning.meaningKey) ? ' · 已在生词本' : '' }}）</option>
+                      <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>
+                    </select>
+                    <div v-if="row.choice === SUBMIT" class="edit-row">
+                      <label>拼写<input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="candidateBusy" :aria-label="`${row.word} 的拼写`" /></label>
+                      <label>词性<NotebookPartOfSpeech v-model="row.partOfSpeech" :original="row.printedPartOfSpeech" :catalog-labels="catalogLabels(row.word, row.meanings)"
+                        :disabled="candidateBusy" :aria-label="`${row.word} 的词性`" /></label>
+                      <label>中文释义<textarea v-model="row.meaning" rows="2" maxlength="500" placeholder="填写中文释义" :disabled="candidateBusy" :aria-label="`${row.word} 的中文释义`"></textarea></label>
+                    </div>
+                    <small v-if="row.error" class="review">{{ row.error }}</small>
                   </div>
-                  <small v-if="row.error" class="review">{{ row.error }}</small>
-                </div>
+                  <p v-else class="saved-definition">{{ meaning }}</p>
+                </component>
               </li>
             </ul>
             <p v-if="incompleteCount" class="hint">{{ incompleteCount }} 个已选词还需选择释义或补全内容，可先加入其他已填好的词。</p>
@@ -98,9 +110,9 @@
           <p v-if="photoDone && error" class="status error" role="alert">{{ error }} <button type="button" @click="load">重试</button></p>
           </template>
         </div>
-        <footer v-if="photoDone && !listOpen" class="photo-footer">
-          <button type="button" :disabled="photoAction" @click="closePhoto">{{ candidates.length ? '清除预览' : '完成' }}</button>
-          <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="photoAction || statusError || !ready || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
+        <footer v-if="showCandidates && !listOpen" class="photo-footer">
+          <button type="button" :disabled="candidateBusy" @click="closePhoto">{{ candidates.length ? '清除预览' : '完成' }}</button>
+          <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="!canConfirmPhoto || !readyRows.length" @click="addCandidates()">{{ readyRows.length ? `加入所选 ${readyRows.length} 个` : '加入所选' }}</button>
         </footer>
       </dialog>
       <p v-if="searchError" class="status error" role="alert">{{ searchError }}</p>
@@ -196,7 +208,8 @@ interface Match { wordId: string; word: string; wordKey: string; phoneticUk: str
 interface PhotoMeaning { meaningId: string; word: string; wordKey: string; partOfSpeech: string | null; meaning: string; meaningKey: string; bookName: string }
 interface PhotoSelection { key: number; word: string; meaningId?: string; partOfSpeech?: string | null; meaning?: string }
 interface PhotoCandidate { key: number; word: string; recognized: string | null; partOfSpeech: string | null; meaning: string | null; state: 'matched' | 'choose' | 'new'; meaningId: string | null; meanings: PhotoMeaning[]; selection?: PhotoSelection; error?: string }
-interface PhotoStatus { fileName?: string; addedTotal?: number; startedAt?: string; total?: number; processed?: number; id: string; version: number; state: 'recognizing' | 'ready' | 'failed' | 'adding'; candidates?: PhotoCandidate[]; message?: string; added: number; failed: number }
+interface AddedWord { key: number; word: string; meaning: string | null }
+interface PhotoStatus { fileName?: string; addedTotal?: number; addedWords?: AddedWord[]; startedAt?: string; total?: number; processed?: number; id: string; version: number; state: 'recognizing' | 'ready' | 'failed' | 'adding'; candidates?: PhotoCandidate[]; message?: string; added: number; failed: number }
 // choice: a meaning ID, SUBMIT to submit the (editable) printed text, or '' while a choice is still needed.
 interface CandidateRow { key: number; checked: boolean; word: string; recognized: string | null; printedPartOfSpeech: string | null; partOfSpeech: string; meaning: string; hasPrintedMeaning: boolean; state: PhotoCandidate['state']; meanings: PhotoMeaning[]; choice: string; error: string }
 
@@ -221,6 +234,8 @@ const editing = ref(''), editError = ref('')
 const edit = reactive({ word: '', partOfSpeech: '', meaning: '' })
 const SUBMIT = '__submit__'
 const candidates = ref<CandidateRow[]>([]), photo = ref<PhotoStatus | null>(null)
+const singleAddKey = ref<number | null>(null)
+const lastAddedWord = ref('')
 const photoDialog = ref<HTMLDialogElement | null>(null)
 const observedAt = ref(Date.now())
 const elapsedSeconds = computed(() => {
@@ -249,6 +264,7 @@ function openImportDialog(kind: 'photo' | 'family', event: MouseEvent) {
   showList()
 }
 function resetDetail() {
+  singleAddKey.value = null
   taskNotice.value = ''
   stopPhotoRequests()
   photo.value = null
@@ -277,11 +293,15 @@ let photoPoll: ReturnType<typeof setTimeout> | undefined
 const photoBusy = computed(() => uploading.value || photo.value?.state === 'recognizing')
 const adding = computed(() => photo.value?.state === 'adding')
 const photoDone = computed(() => photo.value?.state === 'ready')
+const candidateBusy = computed(() => photoAction.value || adding.value)
+const showCandidates = computed(() => photoDone.value || (adding.value && singleAddKey.value !== null))
+const canConfirmPhoto = computed(() => photoDone.value && ready.value && !photoAction.value && !statusError.value)
 const photoLocked = computed(() => photoAction.value || photoBusy.value || adding.value || photoDone.value || statusError.value)
 const photoSummary = computed(() => {
   const result = photo.value
   if (!result || result.state !== 'ready') return ''
   if (result.failed) return `已加入 ${result.added} 个，${result.failed} 个未确认加入，详见下方。`
+  if (lastAddedWord.value) return `已将「${lastAddedWord.value}」加入生词本。`
   const added = result.addedTotal ?? result.added
   return added ? `已加入 ${added} 个；新词审核通过后开始学。` : ''
 })
@@ -347,9 +367,15 @@ const chosenInNotebook = (row: CandidateRow) => {
   return !!meaning && inNotebook(meaning.wordKey, meaning.meaningKey)
 }
 const selectedRows = computed(() => candidates.value.filter(row => row.checked && !chosenInNotebook(row)))
+const previewRows = computed(() => [
+  ...candidates.value.map(row => ({ key: row.key, word: row.word, row, saved: chosenInNotebook(row), meaning: null })),
+  ...(photo.value?.addedWords ?? []).map(entry => ({ ...entry, row: null, saved: true })),
+].sort((a, b) => a.key - b.key))
+const savedCount = computed(() => previewRows.value.filter(entry => entry.saved).length)
 const checkedCount = computed(() => selectedRows.value.length)
-const readyRows = computed(() => selectedRows.value.filter(row =>
-  row.choice === SUBMIT ? row.word.trim() && row.meaning.trim() : chosenMeaning(row)))
+const completeCandidate = (row: CandidateRow) => row.choice === SUBMIT
+  ? !!row.word.trim() && !!row.meaning.trim() : !!chosenMeaning(row)
+const readyRows = computed(() => selectedRows.value.filter(completeCandidate))
 const incompleteCount = computed(() => checkedCount.value - readyRows.value.length)
 
 class PhotoTaskRemoved extends Error {}
@@ -517,6 +543,8 @@ function stopPhotoRequests() {
 function applyPhoto(result: PhotoStatus | null, closed: boolean) {
   observedAt.value = Date.now()
   const previous = photo.value
+  const key = singleAddKey.value
+  if (result?.state !== 'adding') singleAddKey.value = null
   photo.value = result
   photoError.value = result?.state === 'failed' ? result.message || '照片识别失败，请重试' : ''
   statusError.value = false
@@ -524,6 +552,7 @@ function applyPhoto(result: PhotoStatus | null, closed: boolean) {
     retryPhoto.value = null
     if (previous?.id === result.id && previous.version === result.version && previous.state === 'ready') return
     const priorRows = previous?.id === result.id ? new Map(candidates.value.map(row => [row.key, row])) : new Map()
+    lastAddedWord.value = result.addedWords?.find(entry => entry.key === key)?.word ?? ''
     candidates.value = (result.candidates ?? []).map(candidate => {
       const existing = priorRows.get(candidate.key)
       if (existing) {
@@ -613,10 +642,14 @@ async function importPhoto(file: File) {
   await requestPhoto(photoPath(), { method: 'PUT', body: form })
 }
 
-async function addCandidates() {
+async function addCandidates(single?: CandidateRow) {
   const current = photo.value
-  if (!ready.value || current?.state !== 'ready' || photoAction.value || statusError.value || !readyRows.value.length) return
-  const rows: PhotoSelection[] = readyRows.value.map(row => {
+  if (!current || !canConfirmPhoto.value) return
+  if (single && (!candidates.value.includes(single) || chosenInNotebook(single) || !completeCandidate(single))) return
+  const targets = single ? [single] : readyRows.value
+  if (!targets.length) return
+  singleAddKey.value = single?.key ?? null
+  const rows: PhotoSelection[] = targets.map(row => {
     const meaning = chosenMeaning(row)
     return meaning ? { key: row.key, word: meaning.word, meaningId: meaning.meaningId }
       : { key: row.key, word: row.word.trim(), meaning: row.meaning.trim(), partOfSpeech: row.partOfSpeech.trim() || null }
@@ -649,6 +682,7 @@ async function remove(item: Item) {
 
 let active = true
 watch(() => props.studentId, () => {
+  singleAddKey.value = null
   selectedId.value = ''
   writingPhoto.value = false
   listOpen.value = false
@@ -745,16 +779,28 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 .candidates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .candidates li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface); }
 .candidates li.failed { border-color: var(--color-accent-red); }
-.candidate-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px; align-items:center; padding:4px 0; }
-.candidate-head input { width:18px; height:18px; margin:0; padding:0; accent-color:var(--color-brand); }
-.candidate-head b { grid-column:2; font-size:16px; }
-div.candidate-head b { grid-column:span 2; }
+.candidate-frame { width:100%; min-width:0; }
+.candidates li.saved { padding:0 12px; background:var(--color-accent-green-bg); }
+.saved-summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; list-style:none; font-size:14px; }
+.saved-summary::-webkit-details-marker { display:none; }
+.saved-check { flex:none; color:var(--color-accent-green); font-weight:700; }
+.saved-summary b { min-width:0; line-height:1.4; }
+.saved-state { margin-left:auto; flex:none; font-size:12px; color:var(--color-text-secondary); }
+.saved-summary::after { content:''; flex:none; width:6px; height:6px; margin:0 3px 3px; border:solid var(--color-text-secondary); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+details[open] > .saved-summary::after { transform:rotate(225deg); margin-bottom:-3px; }
+.saved .candidate, .saved-definition { margin:0; padding:0 0 12px 20px; font-size:14px; }
+.candidate-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.candidate-head { min-width:0; display:flex; gap:8px; align-items:baseline; padding:4px 0; }
+.candidate-title { display:flex; align-items:center; gap:4px 8px; flex-wrap:wrap; min-width:0; }
+.candidate-head input { flex:none; width:18px; height:18px; margin:0; padding:0; align-self:flex-start; margin-top:2px; accent-color:var(--color-brand); }
+.candidate-head b { min-width:0; font-size:16px; }
+.candidate-bar .add-one { min-height:44px; padding:6px 12px; color:var(--color-brand); font-weight:600; }
 label.candidate-head { cursor:pointer; }
-.candidate-definition { grid-column:1 / -1; line-height:1.55; }
+.candidate-definition { line-height:1.55; }
 .candidate { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .candidate .revision { font-size: 12px; color: var(--color-text-tertiary); }
 .candidate .review { font-size: 12px; color: var(--color-accent-red); }
-.badge.matched { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
+.badge.matched { color: var(--color-text-secondary); background: var(--color-surface-subtle); }
 .badge.choose { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
 .badge.new { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }

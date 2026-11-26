@@ -77,7 +77,12 @@ const server = http.createServer(async (req, res) => {
           ok({ included: body.keys.filter(key => items.some(item => item.status !== 'rejected' && item.wordKey === key.wordKey && item.meaningKey === key.meaningKey)) })
           return
         }
-        if (url.pathname.endsWith('/remove')) { notebooks[selected] = items.filter(item => !url.pathname.includes(item.id)); ok(null); return }
+        if (url.pathname.endsWith('/remove')) {
+          const itemId = url.pathname.split('/').at(-2)
+          notebooks[selected] = items.filter(item => item.id !== itemId)
+          ok(null)
+          return
+        }
         if (req.method === 'POST') {
           const pending = !body.meaningId
           const item = { id: `66666666-6666-6666-6666-${String(items.length).padStart(12, '0')}`, wordKey: body.word.toLowerCase(), meaningKey: pending ? body.meaning : (body.meaningId === 'm-apple-1' ? '苹果' : '苹果树'), word: body.word, partOfSpeech: body.partOfSpeech ?? 'n.', meaning: pending ? body.meaning : (body.meaningId === 'm-apple-1' ? '苹果' : '苹果树'), status: pending ? 'pending' : 'ready', addedBy: 'student', addedAt: new Date().toISOString(), learned: false }
