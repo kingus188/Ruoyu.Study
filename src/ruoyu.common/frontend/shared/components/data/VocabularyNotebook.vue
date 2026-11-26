@@ -559,6 +559,7 @@ async function requestPhoto(path: string, options: RequestInit = {}) {
     if (controller !== photoRequest) return
     if (result) selectedId.value = result.id
     applyPhoto(result, options.method === 'DELETE')
+    if (options.method === 'DELETE' && !result) listOpen.value = photoDialog.value?.open ?? false
   } catch (failure) {
     if (controller !== photoRequest) return
     if (failure instanceof PhotoTaskRemoved) {
@@ -623,10 +624,7 @@ async function closePhoto() {
   const current = photo.value
   if (adding.value || photoAction.value) return
   retryPhoto.value = null
-  if (current) {
-    await requestPhoto(url(`photo/${current.id}`), { method: 'DELETE' })
-    if (!photo.value && !photoError.value) showList()
-  }
+  if (current) await requestPhoto(url(`photo/${current.id}`), { method: 'DELETE' })
   else photoError.value = ''
 }
 

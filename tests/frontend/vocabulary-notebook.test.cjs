@@ -387,14 +387,20 @@ test('empty previews can be dismissed and only explicit cancellation clears acce
  await flush()
  await p.ui.importPhoto(photo())
  assert.match(await p.html(), /取消识别/)
- await p.ui.closePhoto()
+ p.ui.photoDialog.value = { open: true }
+ const cancellation = p.ui.closePhoto()
+ p.ui.photoDialog.value.open = false
+ await cancellation
+ assert.equal(p.ui.listOpen.value, false)
  assert.equal(backend.status, null)
  assert.equal(p.ui.photoError.value, '')
  await p.ui.importPhoto(photo())
  backend.recognize()
  await p.ui.refreshPhoto()
  assert.match(await p.html(), /没有从照片里识别出单词/)
+ p.ui.photoDialog.value.open = true
  await p.ui.closePhoto()
+ assert.equal(p.ui.listOpen.value, true)
  assert.equal(p.ui.photoDone.value, false)
  p.dispose()
 })

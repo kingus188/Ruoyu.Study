@@ -131,7 +131,7 @@ public sealed class AdminVocabularyNotebookController(
         return denied ?? imports.Get(PhotoOwner(student), importId);
     }
 
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("students/{studentId}/notebook/photo/tasks")]
     public async Task<IActionResult> ListPhotosAsync(string studentId, CancellationToken ct)
     {

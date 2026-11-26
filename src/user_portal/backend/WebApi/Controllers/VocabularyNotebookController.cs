@@ -178,7 +178,7 @@ public sealed class VocabularyNotebookController(
         return error ?? imports.Get(PhotoOwner(studentId!), importId);
     }
 
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("photo/tasks")]
     public async Task<IActionResult> ListPhotosAsync(CancellationToken ct)
     {
