@@ -23,7 +23,7 @@ const loginData = { success: true, accessToken: 'fixture-token', refreshToken: '
 function harness() {
   const storage = new Map(), cache = new Map(), toasts = [], requests = []
   const scope = vue.effectScope(), unlocks = []
-  const context = vm.createContext({ Response, AbortController, Error, URLSearchParams, URL, atob, FormData, console,
+  const context = vm.createContext({ Response, AbortController, AbortSignal, Error, URLSearchParams, URL, atob, FormData, console,
     setTimeout: () => 0, clearTimeout: () => {},
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
@@ -273,6 +273,46 @@ test('the processing list uses the original card for each extraction and preserv
       ['extraction', 'processing', 30], ['upload', 'completed', 1],
     ])
     assert.notEqual(cards[0].key, cards[1].key)
+  } finally { h.stop() }
+})
+
+test('extraction cards lazily preview the first original and fall back to the worksheet icon on failure', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const job = {
+      id: '22222222-2222-4222-8222-222222222222', status: 'Succeeded', createdAt: '2026-11-19T10:00:00Z',
+      sources: [{ id: '33333333-3333-4333-8333-333333333333' }, { id: '44444444-4444-4444-8444-444444444444' }],
+    }
+    const list = h.records({ category: 'pending', extractionJobs: [job] })
+    const record = list.render().named('/UploadRecordCard.vue')[0].props.record
+    const calls = []
+    let response = new Response(new Uint8Array([255, 216, 255]), { headers: { 'Content-Type': 'image/jpeg' } })
+    h.auth.apiFetch = async url => { calls.push(url); return response }
+    const hasIcon = card => card.render().nodes.some(node => node?.props?.class === 'worksheet-icon')
+    const image = card => card.render().nodes.find(node => node?.type === 'img')
+    const card = h.card(record)
+    assert.equal(calls.length, 0)
+    card.ui.imgState.shouldLoad.value = true
+    await settle()
+    assert.deepEqual(calls, [`/api/emenda/extractions/${job.id}/sources/${job.sources[0].id}?studentId=fixture-student&size=thumbnail`])
+    const preview = image(card)
+    assert.match(preview.props.src, /^blob:/)
+    assert.equal(hasIcon(card), false)
+    preview.props.onError({ currentTarget: { src: preview.props.src } })
+    assert.equal(hasIcon(card), true)
+    assert.equal(image(card), undefined)
+
+    response = new Response(null, { status: 404 })
+    const unavailable = h.card(record)
+    unavailable.ui.imgState.shouldLoad.value = true
+    await settle()
+    assert.equal(hasIcon(unavailable), true)
+    assert.equal(image(unavailable), undefined)
+    const noSource = h.card({ ...record, imageCount: 0, thumbnailUrl: undefined })
+    noSource.ui.imgState.shouldLoad.value = true
+    assert.equal(hasIcon(noSource), true)
+    assert.equal(calls.length, 2)
   } finally { h.stop() }
 })
 
