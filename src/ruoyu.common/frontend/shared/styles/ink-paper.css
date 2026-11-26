@@ -173,8 +173,13 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
-:root[data-mistake-touch] :is(button, summary, dialog, [role="button"], [tabindex]):focus-visible {
+:root[data-portal-touch] :is(button, summary, dialog, [role="button"], [tabindex]):where(:not(input, textarea, select, [contenteditable])):focus-visible {
   outline: none;
+}
+
+:root:not([data-portal-touch]) .file-picker:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 /* shared page frame */

@@ -11,22 +11,20 @@
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">{{ mode === 'catalog' ? '查词库' : '搜索' }}</button>
       </form>
       <div class="import-actions">
-        <button type="button" aria-haspopup="dialog" @click="openPhotoDialog">
+        <button type="button" aria-haspopup="dialog" @click="openImportDialog('photo', $event)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
           拍照加词
         </button>
-        <button type="button" aria-haspopup="dialog" :aria-expanded="familyOpen" @click="familyOpen = !familyOpen">
+        <button type="button" aria-haspopup="dialog" :aria-expanded="familyOpen" @click="openImportDialog('family', $event)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-3c8 0 12-1 12-6"/></svg>
           词形与派生词
         </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
-      <dialog ref="photoDialog" class="photo-dialog" aria-label="拍照加词" @close="listOpen = false">
-        <header class="photo-dialog-head">
-          <h2>拍照加词</h2>
-          <button class="dismiss" type="button" aria-label="关闭拍照加词" @click="photoDialog?.close()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
+      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': photoDone && !listOpen }" aria-label="拍照加词" @close="listOpen = false">
+        <header class="photo-dialog-head dialog-heading-row">
+          <h2 class="dialog-title">拍照加词</h2>
+          <CloseButton variant="quiet" aria-label="关闭拍照加词" autofocus @click="photoDialog?.close()" />
         </header>
         <div class="photo-dialog-body">
           <NotebookPhotoTasks v-if="listOpen" :key="studentId" :notice="taskNotice" :url="url('photo/tasks')" :fetcher="fetcher"
@@ -39,7 +37,7 @@
           <p v-if="!photo && photoAction && !uploading" class="status" role="status">正在查询导入任务…</p>
           <div v-if="!selectedId && !photoBusy && !adding && !photoDone && !statusError && !photoAction" class="photo-pick">
             <p>选择一张单词表照片，识别后可逐词确认。</p>
-            <label class="photo-button">
+            <label class="photo-button file-picker">
               选择照片<input type="file" accept="image/jpeg,image/png" aria-label="拍照导入单词表" @change="pickPhoto" />
             </label>
             <small>JPG 或 PNG，最大 20 MB</small>
@@ -64,7 +62,7 @@
             <button v-if="!statusError && !photoBusy && !adding && !photoDone" type="button" :disabled="photoAction" @click="closePhoto">清除</button>
           </div>
           <section v-if="photoDone" class="results photo" aria-label="照片里的单词">
-            <h3>照片里的单词<small v-if="candidates.length"> · 共 {{ candidates.length }} 个，已选 {{ checkedCount }} 个</small></h3>
+            <h3>照片里的单词<small v-if="candidates.length">共 {{ candidates.length }} 个，已选 {{ checkedCount }} 个</small></h3>
             <p v-if="photoSummary" class="status" role="status">{{ photoSummary }}</p>
             <p v-if="photo?.message" class="status error" role="alert">{{ photo.message }}</p>
             <p v-if="!candidates.length && !photoSummary && !photo?.message" class="status">没有从照片里识别出单词，换一张更清晰的照片再试。</p>
@@ -74,9 +72,10 @@
                 <div class="candidate">
                   <component :is="chosenInNotebook(row) ? 'div' : 'label'" class="candidate-head">
                     <input v-if="!chosenInNotebook(row)" v-model="row.checked" type="checkbox" :disabled="photoAction" :aria-label="`选择 ${row.word}`" />
-                    <b>{{ row.word }}</b> <i>{{ chosenMeaning(row)?.partOfSpeech ?? row.partOfSpeech }}</i> {{ chosenMeaning(row)?.meaning ?? row.meaning }}
+                    <b>{{ row.word }}</b>
                     <span v-if="!chosenInNotebook(row)" class="badge" :class="row.state">{{ chosenMeaning(row) ? '可加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
                     <span v-if="chosenInNotebook(row)" class="badge learned">已在生词本</span>
+                    <span v-if="row.choice !== SUBMIT && (chosenMeaning(row) || row.meaning)" class="candidate-definition">{{ [chosenMeaning(row)?.partOfSpeech ?? row.partOfSpeech, chosenMeaning(row)?.meaning ?? row.meaning].filter(Boolean).join(' ') }}</span>
                   </component>
                   <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
                   <select v-if="row.meanings.length" v-model="row.choice" :disabled="photoAction" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
@@ -85,24 +84,24 @@
                     <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>
                   </select>
                   <div v-if="row.choice === SUBMIT" class="edit-row">
-                    <input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="photoAction" :aria-label="`${row.word} 的拼写`" />
-                    <NotebookPartOfSpeech v-model="row.partOfSpeech" :original="row.printedPartOfSpeech" :catalog-labels="catalogLabels(row.word, row.meanings)"
-                      :disabled="photoAction" :aria-label="`${row.word} 的词性`" />
-                    <input v-model="row.meaning" maxlength="500" placeholder="填写中文释义" :disabled="photoAction" :aria-label="`${row.word} 的中文释义`" />
+                    <label>拼写<input v-model="row.word" maxlength="100" placeholder="单词或短语" :disabled="photoAction" :aria-label="`${row.word} 的拼写`" /></label>
+                    <label>词性<NotebookPartOfSpeech v-model="row.partOfSpeech" :original="row.printedPartOfSpeech" :catalog-labels="catalogLabels(row.word, row.meanings)"
+                      :disabled="photoAction" :aria-label="`${row.word} 的词性`" /></label>
+                    <label>中文释义<textarea v-model="row.meaning" rows="2" maxlength="500" placeholder="填写中文释义" :disabled="photoAction" :aria-label="`${row.word} 的中文释义`"></textarea></label>
                   </div>
                   <small v-if="row.error" class="review">{{ row.error }}</small>
                 </div>
               </li>
             </ul>
             <p v-if="incompleteCount" class="hint">{{ incompleteCount }} 个已选词还需选择释义或补全内容，可先加入其他已填好的词。</p>
-            <div class="actions">
-              <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="photoAction || statusError || !ready || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
-              <button type="button" :disabled="photoAction" @click="closePhoto">{{ candidates.length ? '清除预览' : '完成' }}</button>
-            </div>
           </section>
           <p v-if="photoDone && error" class="status error" role="alert">{{ error }} <button type="button" @click="load">重试</button></p>
           </template>
         </div>
+        <footer v-if="photoDone && !listOpen" class="photo-footer">
+          <button type="button" :disabled="photoAction" @click="closePhoto">{{ candidates.length ? '清除预览' : '完成' }}</button>
+          <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="photoAction || statusError || !ready || !readyRows.length" @click="addCandidates">{{ readyRows.length ? `加入 ${readyRows.length} 个` : '加入' }}</button>
+        </footer>
       </dialog>
       <p v-if="searchError" class="status error" role="alert">{{ searchError }}</p>
       <p v-else-if="searching" class="status" role="status">正在搜索词库…</p>
@@ -183,6 +182,7 @@ export interface NotebookItem { id: string; wordKey: string; meaningKey: string;
 
 <script setup lang="ts">
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import CloseButton from '../common/CloseButton.vue'
 import VocabularyWordFamily from './VocabularyWordFamily.vue'
 import NotebookPhotoTasks from './NotebookPhotoTasks.vue'
 import NotebookPartOfSpeech from './NotebookPartOfSpeech.vue'
@@ -237,7 +237,13 @@ function showList() {
   stopPhotoRequests()
   listOpen.value = true
 }
-function openPhotoDialog() {
+function openImportDialog(kind: 'photo' | 'family', event: MouseEvent) {
+  // Safari does not focus a tapped button before showModal records the return target.
+  if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus({ preventScroll: true })
+  if (kind === 'family') {
+    familyOpen.value = true
+    return
+  }
   taskNotice.value = ''
   photoDialog.value?.showModal()
   showList()
@@ -713,12 +719,12 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 .photo-button { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; font-size: 13px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .photo-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height: min(84dvh, 740px); padding:0; margin:auto; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:0 18px 60px rgb(0 0 0 / .18); }
 .photo-dialog[open] { display:flex; flex-direction:column; }
+.photo-dialog.show-preview { width:min(720px, calc(100% - 24px)); }
 .photo-dialog::backdrop { background:rgb(30 32 27 / .38); }
-.photo-dialog-head { flex:none; display:flex; align-items:center; justify-content:space-between; padding:12px 16px 12px 20px; border-bottom:1px solid var(--color-border); }
-.photo-dialog-head h2 { margin:0; font:600 21px/1.4 var(--font-display); }
-.photo-dialog .dismiss { display:grid; place-items:center; width:40px; height:40px; padding:8px; border:0; background:transparent; }
-.dismiss svg { width:20px; }
-.photo-dialog-body { display:grid; gap:12px; padding:20px; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.photo-dialog-head { flex:none; padding:6px 12px 6px 20px; border-bottom:1px solid var(--color-border); }
+.photo-dialog-body { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; padding:20px; min-height:0; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.photo-footer { flex:none; display:flex; justify-content:flex-end; gap:10px; padding:10px 20px; border-top:1px solid var(--color-border); }
+.photo-footer button { min-height:44px; }
 .photo-pick { display:grid; justify-items:center; gap:12px; padding:18px 8px; text-align:center; }
 .photo-pick p { margin:0; font-size:15px; }
 .photo-pick small,.elapsed { color:var(--color-text-secondary); font-size:13px; }
@@ -728,31 +734,45 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 .photo-nav strong { font-size:13px; overflow-wrap:anywhere; text-align:right; }
 .photo-nav .link { min-height:36px; font-size:14px; color:var(--color-brand); }
 .photo-dialog .results { padding:0; border:0; background:transparent; }
-@media (max-width:480px) { .photo-dialog-body { padding:16px; } .photo-dialog .edit-row input { font-size:16px; } }
-.photo-button:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .photo-button input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: inherit; }
 .photo-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
 .photo-feedback-text { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
 .photo-feedback-text strong { display: block; font-size: 14px; margin-bottom: 4px; }
 .photo-feedback .global-spinner { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .photo-feedback .global-spinner { animation: none; } }
+.photo h3 { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; font:600 16px/1.5 var(--font-sans); }
 .photo h3 small { font-weight: 400; font-size: 12px; color: var(--color-text-tertiary); }
 .candidates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .candidates li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface); }
 .candidates li.failed { border-color: var(--color-accent-red); }
-.candidate-head input { width: 18px; height: 18px; margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--color-brand); }
-label.candidate-head { display: block; padding: 4px 0; cursor: pointer; }
+.candidate-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px; align-items:center; padding:4px 0; }
+.candidate-head input { width:18px; height:18px; margin:0; padding:0; accent-color:var(--color-brand); }
+.candidate-head b { grid-column:2; font-size:16px; }
+div.candidate-head b { grid-column:span 2; }
+label.candidate-head { cursor:pointer; }
+.candidate-definition { grid-column:1 / -1; line-height:1.55; }
 .candidate { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere; }
-.candidate-head i { font-style: normal; color: var(--color-text-tertiary); }
-.candidate-head .badge { margin-left: 6px; }
 .candidate .revision { font-size: 12px; color: var(--color-text-tertiary); }
 .candidate .review { font-size: 12px; color: var(--color-accent-red); }
 .badge.matched { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .badge.choose { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
 .badge.new { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.edit-row input { flex: 1 1 120px; min-width: 0; }
+.candidate select, .edit-row :is(input, textarea) { width:100%; min-width:0; min-height:44px; }
+/* WebKit can include the full option text in an ancestor's scroll area even when the select fits. */
+.candidate select { contain:paint; text-overflow:ellipsis; }
+.edit-row { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.4fr); gap:8px; }
+.edit-row label { display:grid; align-content:start; gap:4px; color:var(--color-text-secondary); font-size:12px; }
+.edit-row textarea { resize:vertical; padding:8px 12px; line-height:1.45; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface); }
+@media (max-width:600px) {
+  .photo-dialog-body { padding:14px; }
+  .photo-footer { justify-content:space-between; padding:8px 14px; }
+  .edit-row { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+  .edit-row label:last-child { grid-column:1 / -1; }
+}
+@media (max-width:360px) {
+  .edit-row { grid-template-columns:minmax(0, 1fr); }
+}
 @media (max-width: 480px) { .items li { flex-wrap: wrap; } .search { flex-wrap: wrap; } }
 .entry-actions { display: contents; }
 .query-results { padding: 0 16px; }

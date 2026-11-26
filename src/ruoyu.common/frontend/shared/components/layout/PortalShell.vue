@@ -1,5 +1,5 @@
 <template>
-  <div class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
+  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -149,6 +149,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { PortalRole } from '../../utils/portalAccess'
+import { vPortalTouchFocus } from '../../utils/portalTouchFocus'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PortalAccountMenu from './PortalAccountMenu.vue'
 

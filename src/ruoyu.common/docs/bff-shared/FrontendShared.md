@@ -20,6 +20,8 @@ Student, teacher and administration dialogs use the shared `.dialog-title` style
 
 Use `CloseButton` for a dismiss icon. Its 16 px glyph sits inside a 44 × 44 px button. Use `variant="quiet"` in a header row, give the button a contextual accessible name and bind the dialog's saving lock where applicable. The shared style supplies hover, keyboard focus and disabled states. Dark image tools set `--dialog-close-color` for contrast. The photo viewer also sets `--dialog-close-backdrop` so the white glyph stays visible over light images. Confirmation dialogs keep their existing Cancel action.
 
+The student and teacher `PortalShell` tracks the last input across the page and its dialogs. Touch and pen activation keep DOM focus on the active control without drawing a keyboard ring. The next keypress restores keyboard focus indicators, including on phones. For a file input overlaid on a visible label, apply `.file-picker` to the label so keyboard users can see its focus. Before calling `showModal()` from a button, focus the opener so Safari can return focus to it when the dialog closes.
+
 ### 布局组件（`components/layout/`）
 
 | 组件 | props / emits | 用途 |

@@ -2,21 +2,30 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { chromium } = require('playwright')
+const { chromium, webkit, devices } = require('playwright')
 const root = path.resolve(__dirname, '../..')
 let fixture, browser
 
 async function checkPhotoTask(page, width) {
   const started = Date.now()
   const rows = [
-    { id: 'ready', fileName: 'Unit 4 · 自然与科学.jpg', state: 'ready', remaining: 12, startedAt: new Date(started - 76000).toISOString() },
+    { id: 'failed', fileName: 'Unit 4 · 自然与科学.jpg', state: 'failed', message: '照片文字不够清晰，请重新拍摄。', startedAt: new Date(started - 76000).toISOString() },
   ]
   let removedId
   let uploads = 0
+  let failNextRead = false
+  const longMeaning = '观察；仔细留意事物的变化，尤其是在一段时间内通过记录和比较来了解自然现象'
+  const meanings = ['观察；留意', longMeaning].map((meaning, i) => ({
+    meaningId: 'observe-' + i, word: 'observe', wordKey: 'observe', meaningKey: meaning, meaning,
+    partOfSpeech: 'v.', bookName: '初中英语拓展阅读 · 自然科学与日常观察',
+  }))
   const candidates = [
-    { key: 0, word: 'observe', meaning: '观察', partOfSpeech: 'v.', state: 'new', meanings: [] },
+    { key: 0, word: 'observe', recognized: 'obserue', state: 'matched', meaningId: 'observe-1', meanings },
     { key: 1, word: 'curiosity', meaning: '好奇心', partOfSpeech: 'n.', state: 'new', meanings: [] },
+    { key: 2, word: 'electroencephalographically', state: 'new', meanings: [] },
   ]
+  let acceptUpload
+  const firstUpload = new Promise(resolve => { acceptUpload = resolve })
   const photo = '**/api/vocabulary/notebook/photo**'
   await page.route(photo, async route => {
     const request = route.request(), url = new URL(request.url()), id = url.searchParams.get('importId')
@@ -26,68 +35,139 @@ async function checkPhotoTask(page, width) {
       assert.notEqual(index, -1)
       const [finished] = rows.splice(index, 1)
       removedId = finished.id
-      return route.fulfill({ json: { success: true, data: { ...finished, state: 'adding', version: 1 } } })
+      assert.deepEqual(request.postDataJSON().rows.map(row => row.meaningId || row.meaning), ['observe-0', '求知欲', '用脑电图记录的方法'])
+      return route.fulfill({ json: { success: true, data: { ...finished, total: 3, processed: 1, state: 'adding', version: 1 } } })
     }
     if (removedId && id === removedId) return route.fulfill({ status: 410, json: {
-      success: false, code: 'PHOTO_TASK_REMOVED', message: '已加入 2 个词条，任务已移除。' } })
+      success: false, code: 'PHOTO_TASK_REMOVED', message: '已加入 3 个词条，任务已移除。' } })
+    if (request.method() === 'DELETE') {
+      rows.splice(rows.findIndex(row => url.pathname.endsWith('/' + row.id)), 1)
+      return route.fulfill({ json: { success: true, data: null } })
+    }
+    if (request.method() === 'GET' && failNextRead) {
+      failNextRead = false
+      return route.fulfill({ status: 503, json: { success: false, message: '暂时无法读取进度，请重试。' } })
+    }
     if (request.method() === 'PUT') {
       uploads++
-      rows.unshift({ id, fileName: uploads === 1 ? '英语课本第六课.jpg' : '复习卡片.png', version: 0, state: 'recognizing', added: 0, failed: 0,
+      if (uploads === 1) await firstUpload
+      rows.unshift({ id, fileName: uploads === 1 ? '英语课本第六课.png' : '复习卡片.png', version: 0, state: 'recognizing', added: 0, failed: 0,
         startedAt: new Date(started - 18000).toISOString() })
     }
     return route.fulfill({ json: { success: true, data: rows.find(row => row.id === id) ?? null } })
   })
   try {
+    const activate = control => width === 390 ? control.tap() : control.click()
     const open = page.getByRole('button', { name: /^拍照加词/ })
     const dialog = page.getByRole('dialog', { name: '拍照加词' })
     const capture = async state => {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       if (process.env.VOCABULARY_SCREENSHOTS) {
         await page.evaluate(() => document.fonts.ready)
-        await page.screenshot({ path: path.join(process.env.VOCABULARY_SCREENSHOTS, `photo-${width}-${state}.png`) })
+        await page.screenshot({ path: path.join(process.env.VOCABULARY_SCREENSHOTS, `photo-${page.viewportSize().width}-${state}.png`), scale: 'css', animations: 'disabled' })
+      }
+      const overflowing = await dialog.evaluate(el => {
+        const body = el.querySelector('.photo-dialog-body')
+        const bounds = body.getBoundingClientRect()
+        return [el, body, ...body.querySelectorAll('li, label, button, select, input, textarea')].filter(node => {
+          const rect = node.getBoundingClientRect()
+          if (node === el || node === body) return node.scrollWidth > node.clientWidth + 1
+          return rect.width && (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)
+        }).map(node => [node.tagName, node.className, node.clientWidth, node.scrollWidth])
+      })
+      assert.deepEqual(overflowing, [], state + ' exceeds the dialog at ' + page.viewportSize().width + 'px')
+      const add = dialog.getByRole('button', { name: /^加入/ })
+      if (await add.count()) {
+        assert(await add.evaluate(el => {
+          const rect = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+        }), 'confirmation stays in view while the candidate list scrolls')
       }
     }
-    await open.click()
+    await activate(open)
     await dialog.getByLabel('拍照导入单词表').waitFor()
     await dialog.getByText('Unit 4 · 自然与科学.jpg').waitFor()
-    await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: 'words.png', mimeType: 'image/png',
+    await activate(dialog.getByRole('button', { name: /自然与科学/ }))
+    await dialog.getByText('照片文字不够清晰，请重新拍摄。').waitFor()
+    await capture('failed')
+    await activate(dialog.getByRole('button', { name: '清除', exact: true }))
+    await dialog.getByText(/当前没有待处理的任务/).waitFor()
+    await capture('empty')
+    await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from('observe') })
+    await dialog.getByRole('alert').filter({ hasText: 'JPG 或 PNG' }).waitFor()
+    await capture('invalid')
+    await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: '英语课本第六课.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC04AAAAASUVORK5CYII=', 'base64') })
+    await dialog.getByText('正在上传照片').waitFor()
+    await capture('upload')
+    acceptUpload()
     await dialog.getByText('可以离开此页，回来后查看识别结果。').waitFor()
-    await dialog.getByRole('button', { name: '关闭拍照加词' }).click()
+    await capture('recognizing')
+    await activate(dialog.getByRole('button', { name: '关闭拍照加词' }))
     await page.getByRole('button', { name: '作业', exact: true }).click()
     await page.getByRole('button', { name: '日常', exact: true }).click()
     await page.getByRole('tab', { name: '学习计划', exact: true }).click()
-    await open.click()
-    await dialog.getByText('英语课本第六课.jpg', { exact: true }).waitFor()
-    await capture('tasks')
-    await dialog.getByRole('button', { name: /英语课本第六课/ }).click()
+    await activate(open)
+    await dialog.getByText('英语课本第六课.png', { exact: true }).waitFor()
+    failNextRead = true
+    await activate(dialog.getByRole('button', { name: /英语课本第六课/ }))
+    await dialog.getByText('暂时无法读取进度，请重试。').waitFor()
+    await capture('retry')
+    await activate(dialog.getByRole('button', { name: '重查进度' }))
     await dialog.getByText(/已等待.*秒/).waitFor()
-    rows[0] = { ...rows[0], state: 'ready', remaining: 2, candidates }
+    rows[0] = { ...rows[0], state: 'ready', remaining: candidates.length, candidates }
     await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
     await capture('preview')
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await capture('preview')
+      const body = dialog.locator('.photo-dialog-body')
+      const scroll = await body.evaluate(el => {
+        el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight, behavior: 'instant' })
+        return { left: el.scrollLeft, top: el.scrollTop }
+      })
+      assert.equal(scroll.left, 0)
+      assert(scroll.top > 0)
+      await capture('preview-bottom')
+      await page.setViewportSize({ width, height: 844 })
+    }
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
-    await open.click()
-    await dialog.getByRole('button', { name: /英语课本第六课/ }).click()
+    await activate(open)
+    await activate(dialog.getByRole('button', { name: /英语课本第六课/ }))
     await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
     assert.equal(uploads, 1)
     const firstId = rows[0].id
-    await dialog.getByRole('button', { name: /任务列表/ }).click()
+    await activate(dialog.getByRole('button', { name: /任务列表/ }))
     await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: '复习卡片.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC04AAAAASUVORK5CYII=', 'base64') })
     await dialog.getByText('可以离开此页，回来后查看识别结果。').waitFor()
     assert.equal(uploads, 2)
     assert.notEqual(firstId, rows[0].id)
-    await dialog.getByRole('button', { name: /任务列表/ }).click()
+    await activate(dialog.getByRole('button', { name: /任务列表/ }))
     await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()
-    await dialog.getByRole('button', { name: /英语课本第六课.*待确认/ }).click()
+    await capture('tasks')
+    await activate(dialog.getByRole('button', { name: /英语课本第六课.*待确认/ }))
     await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
-    await dialog.getByRole('button', { name: '加入 2 个' }).click()
-    await dialog.getByText('已加入 2 个词条，任务已移除。').waitFor()
+    await dialog.getByLabel('observe 的释义').selectOption('observe-0')
+    await dialog.getByLabel('curiosity 的中文释义').fill('求知欲')
+    await dialog.getByLabel('electroencephalographically 的中文释义').fill('用脑电图记录的方法')
+    await dialog.getByRole('checkbox', { name: '选择 curiosity' }).uncheck()
+    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await dialog.getByRole('checkbox', { name: '选择 curiosity' }).check()
+    await dialog.locator('.photo-footer .primary:enabled').waitFor()
+    await capture('edited')
+    await activate(dialog.getByRole('button', { name: '加入 3 个' }))
+    await dialog.getByText('已处理 1/3 个词条').waitFor()
+    await capture('adding')
+    await dialog.getByText('已加入 3 个词条，任务已移除。').waitFor()
     await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()
     assert.equal(await dialog.getByRole('button', { name: /英语课本第六课/ }).count(), 0)
     await capture('removed')
-  } finally { await page.unroute(photo) }
+    await activate(dialog.getByRole('button', { name: /复习卡片.*识别中/ }))
+    await activate(dialog.getByRole('button', { name: '取消识别' }))
+    await dialog.getByText(/当前没有待处理的任务/).waitFor()
+  } finally { acceptUpload(); await page.unroute(photo) }
 }
 
 async function main() {
@@ -96,10 +176,10 @@ async function main() {
     fixture.stdout.on('data', chunk => { const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/); if (match) resolve(match[0]) })
     fixture.once('exit', code => reject(new Error(`Fixture exited ${code}`)))
   })
-  browser = await chromium.launch({ headless: true })
   for (const width of [390, 1280]) {
+    browser = await (width === 390 ? webkit : chromium).launch()
     await fetch(base + '/__control', { method: 'POST', body: JSON.stringify({ reset: true, largeNotebook: true }) })
-    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 }, isMobile: width === 390, hasTouch: width === 390 })
+    const page = await browser.newPage({ ...(width === 390 ? devices['iPhone 13'] : {}), viewport: { width, height: width === 390 ? 844 : 900 } })
     const errors = [], external = []
     page.on('pageerror', error => errors.push(error.message))
     page.on('request', request => { if (!request.url().startsWith(base) && !/^(blob:|data:)/.test(request.url())) external.push(request.url()) })
@@ -224,6 +304,7 @@ async function main() {
     assert.deepEqual(errors, [])
     assert.deepEqual(external, [])
     await page.close()
+    await browser.close()
   }
   console.log('Daily vocabulary browser checks passed at mobile and desktop sizes.')
 }

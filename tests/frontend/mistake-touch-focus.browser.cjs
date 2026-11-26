@@ -104,7 +104,8 @@ async function run(browser, mobile, base, photos) {
   await assertFocus(card, true)
 
   await activate(page.getByRole('button', { name: '作业', exact: true }).first())
-  assert.equal(await page.locator('html[data-mistake-touch]').count(), 0)
+  await page.keyboard.press('Tab')
+  assert(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'))
   await page.close()
 }
 

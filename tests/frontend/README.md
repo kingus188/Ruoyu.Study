@@ -313,6 +313,8 @@ Ctrl+C both owned hosts after acceptance. Their temporary fixture database/boots
 
 The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-daily-routine.md). Build both portals, then run the vocabulary plan/learning/stats, teacher assignment/edit/progress and homework card Node suites. The production student-build smoke check is `node tests/frontend/vocabulary-routine.browser.cjs`, using the existing external Playwright runtime through NODE_PATH. Its owned loopback fixture covers the mobile/desktop no-plan page, creating settings with a required book and per-group quota without an end action or review-only option ([ADR-0026](../../docs/adr/0026-vocabulary-plan-requires-book.md)), and navigation to the homework page. This controlled replay is separate from the real PostgreSQL list/count and history-preservation tests, and does not claim real deployment acceptance. Stop the owned test database after backend checks. The linked-review browser suite (`node tests/frontend/vocabulary-linked-review.browser.cjs`) also exercises a resumed 50-word day across the new-to-review boundary. Set `VOCABULARY_SCREENSHOTS` to a directory when running these two browser suites to capture the daily total setting, Today actions and the first assigned review.
 
+The same routine checks the photo import in mobile WebKit and desktop Chromium with a loopback API. It measures the dialog's own scroll width and control bounds during upload, recognition, corrections, confirmation and recovery. The narrowest preview is 320 px. Set `VOCABULARY_SCREENSHOTS` to save the rendered states.
+
 ### Listening calendar and server dates
 
 Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md).
@@ -352,13 +354,15 @@ Homework assignment attachment/edit/delete checks: `node --test tests/frontend/h
 
 ## Dialog headers
 
+Run `node --test tests/frontend/dialog-titles.test.cjs` with the student frontend dependencies installed to check native dialog header templates across both portals and shared components. It reports the source location of each heading missing the shared style.
+
 After building both portals, run `node tests/frontend/dialog-headers.browser.cjs` with Playwright on `NODE_PATH`. The student login, teacher assignment and student administration fixtures check heading typography, close icon and hit-area dimensions, room for the title and dismissal at 390 px and 1440 px. Set `DIALOG_HEADER_SCREENSHOT_DIR` to capture each rendered header.
 
-## Word-family notebook
+## Notebook photo and word-family dialogs
 
 After building both portals, run `node tests/frontend/vocabulary-word-family.browser.cjs`
-with the existing Playwright runtime on `NODE_PATH`. The student page and teacher
-drawer use synthetic notebook and family responses at 375 px and 1440 px to verify filter and source changes, selection retention, an unobstructed confirmation button, focus restoration and explicit
+with Playwright on `NODE_PATH`, mobile WebKit at 375 px and desktop Chromium at 1440 px. Both portals check the photo dialog's rendered title, close target, touch opening and dismissal, keyboard focus on the file picker and return to the opener.
+The student page and teacher drawer also use synthetic notebook and family responses to verify filter and source changes, selection retention, an unobstructed confirmation button, focus restoration and explicit
 confirmation of a selected meaning, the source label on an existing item, and
 adding selected inflections, including simultaneous past-tense and past-participle selections for `eased` and both source labels on one item.
 
