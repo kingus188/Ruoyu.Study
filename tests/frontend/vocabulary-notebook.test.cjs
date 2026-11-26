@@ -234,15 +234,17 @@ function photoBackend(candidates = preview.candidates) {
   finish(failWord) {
    assert.equal(status.state, 'adding')
    const byKey = new Map(pending.map(row => [row.key, row]))
-   let added = 0
+   const addedWords = [...(status.addedWords ?? [])]
    const remaining = status.candidates.flatMap(row => {
     const selection = byKey.get(row.key)
     if (!selection) return [row]
     if (selection.word === failWord) return [{ ...row, selection, error: '词库暂时不可用，请重试' }]
-    added++
+    const meaning = selection.meaning ?? row.meanings.find(option => option.meaningId === selection.meaningId).meaning
+    addedWords.push({ key: row.key, word: selection.word, meaning })
     return []
    })
-   status = { ...status, state: 'ready', candidates: remaining, added, failed: pending.length - added }
+   const added = addedWords.length - (status.addedWords?.length ?? 0)
+   status = { ...status, state: 'ready', candidates: remaining, addedWords, added, addedTotal: addedWords.length, failed: pending.length - added }
   },
   handler(url, options) {
    if (!url.includes('/photo')) return reply({ items: [item('existing', { word: 'pear', wordKey: 'pear', meaning: '梨', meaningKey: '梨' })] })
@@ -281,12 +283,51 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} ph
   assert.doesNotMatch(await p.html(), /aria-label="选择 pear"/)
   assert.equal(p.ui.checkedCount.value, 0)
   assert.equal(p.ui.incompleteCount.value, 0)
+  const savedHtml = await p.html()
+  assert.doesNotMatch(savedHtml, /aria-label="加入 pear"/)
+  assert.match(savedHtml, /<summary[^>]*>[\s\S]*?已在生词本[\s\S]*?<\/summary>/)
+  await p.ui.addCandidates(row)
   await p.ui.addCandidates()
   assert.equal(backend.selections.length, 0)
   row.choice = tree.meaningId
   assert.match(await p.html(), /aria-label="选择 pear"/)
   await p.ui.addCandidates()
   assert.deepEqual(backend.selections, [[{ key: 0, word: 'pear', meaningId: 'pear-tree' }]])
+ } finally { p.dispose() }
+})
+
+for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} can retry one edited candidate independently of batch selection`, async () => {
+ const backend = photoBackend()
+ const p = page(teacher, backend.handler, { photoStatus: backend.handler })
+ try {
+  await flush()
+  await p.ui.importPhoto(photo())
+  backend.recognize()
+  await p.ui.refreshPhoto()
+  const [apple, bank, receive] = p.ui.candidates.value
+  await p.ui.addCandidates(bank)
+  assert.equal(backend.selections.length, 0, 'an unresolved catalog choice cannot be added')
+  receive.checked = false
+  receive.word = ' receive '
+  receive.meaning = ' 收到来信 '
+  bank.choice = 'm-bank'
+  await Promise.all([p.ui.addCandidates(receive), p.ui.addCandidates(apple)])
+  const one = [{ key: receive.key, word: 'receive', meaning: '收到来信', partOfSpeech: 'v.' }]
+  assert.deepEqual(backend.selections, [one])
+  assert.equal(p.ui.showCandidates.value, true)
+  backend.finish('receive')
+  await p.ui.refreshPhoto()
+  assert.equal(receive.checked, false)
+  assert.match(receive.error, /重试/)
+  await p.ui.addCandidates(receive)
+  assert.deepEqual(backend.selections, [one, one])
+  backend.finish()
+  await p.ui.refreshPhoto()
+  assert(!p.ui.candidates.value.includes(receive))
+  assert(apple.checked)
+  assert.equal(bank.choice, 'm-bank')
+  await p.ui.addCandidates(receive)
+  assert.equal(backend.selections.length, 2, 'a removed candidate cannot be sent again')
  } finally { p.dispose() }
 })
 
@@ -344,6 +385,7 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} re
  reopened.ui.selectPhoto(backend.status.id)
  await flush()
  assert.match(await reopened.html(), /已加入 1 个，1 个未确认加入/)
+ assert.match(await reopened.html(), /class="saved-definition"[^>]*>苹果；苹果树</)
  assert.deepEqual(reopened.ui.candidates.value.map(row => [row.word, row.error]), [
   ['bank', ''], ['recover', '词库暂时不可用，请重试'], ['pear', ''],
  ])
@@ -352,7 +394,7 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} re
  backend.finish()
  await reopened.ui.refreshPhoto()
  assert.deepEqual(backend.selections[1].map(row => row.key), [1, 2])
- assert.match(await reopened.html(), /已加入 2 个/)
+ assert.match(await reopened.html(), /已加入 3 个/)
  assert.deepEqual(reopened.ui.candidates.value.map(row => row.word), ['pear'])
  reopened.dispose()
 })

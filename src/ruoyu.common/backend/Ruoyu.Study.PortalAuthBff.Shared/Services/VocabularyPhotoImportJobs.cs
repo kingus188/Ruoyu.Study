@@ -36,12 +36,14 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     public readonly record struct Owner(string AccountId, string StudentId);
     public sealed record Selection([property: JsonRequired] int Key, string? Word, string? MeaningId, string? PartOfSpeech, string? Meaning);
     public sealed record Confirmation([property: JsonRequired] int Version, Selection[] Rows);
+    public sealed record AddedWord(int Key, string Word, string? Meaning);
     public sealed record Status(Guid Id, int Version, string State, JsonArray? Candidates = null,
         string? Message = null, int Added = 0, int Failed = 0)
     {
         [JsonIgnore] public bool Legacy { get; init; }
         public string FileName { get; init; } = "单词照片";
         public int AddedTotal { get; init; }
+        public IReadOnlyList<AddedWord> AddedWords { get; init; } = [];
         public int Total { get; init; }
         public int Processed { get; init; }
         public DateTimeOffset StartedAt { get; init; } = DateTimeOffset.UtcNow;
@@ -167,7 +169,7 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
             Run(owner, job, async (services, ct) =>
             {
                 var remaining = new JsonArray();
-                var added = 0;
+                var addedWords = status.AddedWords.ToList();
                 foreach (var row in candidates.OfType<JsonObject>())
                 {
                     if (!selections.TryGetValue((int)row["key"]!, out var selection))
@@ -191,7 +193,9 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
                     lock (_gate) job.Status = job.Status with { Processed = job.Status.Processed + 1 };
                     if (error is null)
                     {
-                        added++;
+                        var meaning = string.IsNullOrWhiteSpace(selection.MeaningId) ? selection.Meaning
+                            : (string?)SelectedMeaning(selection, row)?["meaning"];
+                        addedWords.Add(new AddedWord(selection.Key, selection.Word!.Trim(), meaning?.Trim()));
                         continue;
                     }
                     var failed = (JsonObject)row.DeepClone();
@@ -200,7 +204,9 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
                     failed["error"] = error;
                     remaining.Add(failed);
                 }
-                return accepted with { State = "ready", Candidates = remaining, AddedTotal = status.AddedTotal + added, Added = added, Failed = selections.Count - added, Processed = selections.Count };
+                var added = addedWords.Count - status.AddedWords.Count;
+                return accepted with { State = "ready", Candidates = remaining, AddedWords = addedWords, AddedTotal = addedWords.Count,
+                    Added = added, Failed = selections.Count - added, Processed = selections.Count };
             }, accepted with { State = "ready", Candidates = candidates, Message = "加入结果暂时无法确认，请刷新生词本后重试" });
             return Result(accepted);
         }
@@ -281,9 +287,12 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     {
         if (string.IsNullOrWhiteSpace(selection.Word)) return false;
         if (string.IsNullOrWhiteSpace(selection.MeaningId)) return !string.IsNullOrWhiteSpace(selection.Meaning);
-        return candidate["meanings"] is JsonArray meanings && meanings.OfType<JsonObject>().Any(meaning =>
-            (string?)meaning["meaningId"] == selection.MeaningId && (string?)meaning["word"] == selection.Word);
+        return SelectedMeaning(selection, candidate) is not null;
     }
+
+    private static JsonObject? SelectedMeaning(Selection selection, JsonObject candidate) =>
+        (candidate["meanings"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(meaning =>
+            (string?)meaning["meaningId"] == selection.MeaningId && (string?)meaning["word"] == selection.Word);
 
     private static JsonObject? Body(IActionResult result) => (result as ObjectResult)?.Value as JsonObject;
     private static string Message(IActionResult result, string fallback) => (result as ObjectResult)?.Value switch

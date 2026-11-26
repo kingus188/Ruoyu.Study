@@ -236,7 +236,7 @@ public sealed class VocabularyNotebookBoundaryTests
     {
         using var factory = new VocabularyFactory();
         factory.Handler.RoutedData["/photo"] = JsonNode.Parse("""
-            {"candidates":[{"word":"apple", "meanings":[]},{"word":"pear", "meanings":[]}]}
+            {"candidates":[{"word":"apple","meanings":[{"word":"apple","meaningId":"fruit","meaning":"苹果"}]},{"word":"pear","meanings":[]}]}
             """);
         var releasePreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseAdds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -287,7 +287,7 @@ public sealed class VocabularyNotebookBoundaryTests
             """))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         factory.Handler.Requests.Should().ContainSingle();
         const string body = """
-            {"version":0,"rows":[{"key":0,"word":"apple","meaning":"苹果"},{"key":1,"word":"pear","meaning":"梨"}]}
+            {"version":0,"rows":[{"key":0,"word":"apple","meaningId":"fruit"},{"key":1,"word":"pear","meaning":"梨"}]}
             """;
         (await anotherAccount.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         using (var confirm = Client(factory))
@@ -312,6 +312,8 @@ public sealed class VocabularyNotebookBoundaryTests
         var completed = await WaitForPhotoAsync(returned, route, "ready");
         completed["added"]!.GetValue<int>().Should().Be(2);
         completed["candidates"]!.AsArray().Should().BeEmpty();
+        var saved = completed["addedWords"]!.AsArray();
+        saved.Select(word => (string?)word!["meaning"]).Should().Equal("苹果", "梨");
         (await returned.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
         factory.Handler.Requests.Select(request => request.Path).Should().Equal(
             $"/api/vocabulary/students/{StudentId}/notebook/photo",
@@ -385,6 +387,11 @@ public sealed class VocabularyNotebookBoundaryTests
         factory.Handler.Failure = "network";
         (await AddAsync(1, 1, "pear")).EnsureSuccessStatusCode();
         await WaitForAsync(rows => rows[0]?["failed"]?.GetValue<int>() == 1);
+        var partial = JsonNode.Parse(await client.GetStringAsync(path))!["data"]!;
+        var saved = partial["addedWords"]!.AsArray().Should().ContainSingle().Which!;
+        ((int)saved["key"]!).Should().Be(0);
+        ((string?)saved["word"]).Should().Be("apple");
+        ((string?)saved["meaning"]).Should().Be("fruit");
         factory.Handler.Failure = null;
         (await AddAsync(2, 1, "pear")).EnsureSuccessStatusCode();
         await WaitForAsync(rows => rows.AsArray().Count == 0);
