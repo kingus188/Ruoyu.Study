@@ -53,6 +53,7 @@ const server = http.createServer(async (req, res) => {
         // Prefix matching like Lexarbor: "app" also lists apple.
         ok({ items: word && 'apple'.startsWith(word) ? [['m-apple-1', '苹果', '验收词书甲'], ['m-apple-2', '苹果树', '验收词书乙']].map(([meaningId, meaning, bookName]) => ({ wordId: 'w-apple', word: 'apple', wordKey: 'apple', phoneticUk: 'ˈæpl', phoneticUs: 'ˈæpl', bookId: 'book-a', bookName, meaningId, partOfSpeech: 'n.', meaning, meaningKey: meaning })) : [] }); return
       }
+      if (url.pathname.endsWith('/notebook/photo/tasks')) { ok({ items: [] }); return }
       if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
       if (url.pathname.startsWith('/api/vocabulary/notebook')) {
         const items = notebooks[selected] ??= [{ id: '55555555-5555-5555-5555-555555555555', wordKey: 'curious', meaningKey: '好奇的', word: 'curious', partOfSpeech: 'adj.', meaning: '好奇的', status: 'ready', addedBy: 'teacher', addedAt: '2026-10-30T08:00:00Z', learned: true }]

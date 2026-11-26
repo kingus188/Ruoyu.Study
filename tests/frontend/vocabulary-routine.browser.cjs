@@ -5,6 +5,91 @@ const { spawn } = require('node:child_process')
 const { chromium } = require('playwright')
 const root = path.resolve(__dirname, '../..')
 let fixture, browser
+
+async function checkPhotoTask(page, width) {
+  const started = Date.now()
+  const rows = [
+    { id: 'ready', fileName: 'Unit 4 · 自然与科学.jpg', state: 'ready', remaining: 12, startedAt: new Date(started - 76000).toISOString() },
+  ]
+  let removedId
+  let uploads = 0
+  const candidates = [
+    { key: 0, word: 'observe', meaning: '观察', partOfSpeech: 'v.', state: 'new', meanings: [] },
+    { key: 1, word: 'curiosity', meaning: '好奇心', partOfSpeech: 'n.', state: 'new', meanings: [] },
+  ]
+  const photo = '**/api/vocabulary/notebook/photo**'
+  await page.route(photo, async route => {
+    const request = route.request(), url = new URL(request.url()), id = url.searchParams.get('importId')
+    if (url.pathname.endsWith('/tasks')) return route.fulfill({ json: { success: true, data: { items: rows } } })
+    if (request.method() === 'POST' && url.pathname.endsWith('/confirm')) {
+      const index = rows.findIndex(row => url.pathname.endsWith('/' + row.id + '/confirm'))
+      assert.notEqual(index, -1)
+      const [finished] = rows.splice(index, 1)
+      removedId = finished.id
+      return route.fulfill({ json: { success: true, data: { ...finished, state: 'adding', version: 1 } } })
+    }
+    if (removedId && id === removedId) return route.fulfill({ status: 410, json: {
+      success: false, code: 'PHOTO_TASK_REMOVED', message: '已加入 2 个词条，任务已移除。' } })
+    if (request.method() === 'PUT') {
+      uploads++
+      rows.unshift({ id, fileName: uploads === 1 ? '英语课本第六课.jpg' : '复习卡片.png', version: 0, state: 'recognizing', added: 0, failed: 0,
+        startedAt: new Date(started - 18000).toISOString() })
+    }
+    return route.fulfill({ json: { success: true, data: rows.find(row => row.id === id) ?? null } })
+  })
+  try {
+    const open = page.getByRole('button', { name: /^拍照加词/ })
+    const dialog = page.getByRole('dialog', { name: '拍照加词' })
+    const capture = async state => {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      if (process.env.VOCABULARY_SCREENSHOTS) {
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: path.join(process.env.VOCABULARY_SCREENSHOTS, `photo-${width}-${state}.png`) })
+      }
+    }
+    await open.click()
+    await dialog.getByLabel('拍照导入单词表').waitFor()
+    await dialog.getByText('Unit 4 · 自然与科学.jpg').waitFor()
+    await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: 'words.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC04AAAAASUVORK5CYII=', 'base64') })
+    await dialog.getByText('可以离开此页，回来后查看识别结果。').waitFor()
+    await dialog.getByRole('button', { name: '关闭拍照加词' }).click()
+    await page.getByRole('button', { name: '作业', exact: true }).click()
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByRole('tab', { name: '学习计划', exact: true }).click()
+    await open.click()
+    await dialog.getByText('英语课本第六课.jpg', { exact: true }).waitFor()
+    await capture('tasks')
+    await dialog.getByRole('button', { name: /英语课本第六课/ }).click()
+    await dialog.getByText(/已等待.*秒/).waitFor()
+    rows[0] = { ...rows[0], state: 'ready', remaining: 2, candidates }
+    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await capture('preview')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await open.click()
+    await dialog.getByRole('button', { name: /英语课本第六课/ }).click()
+    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    assert.equal(uploads, 1)
+    const firstId = rows[0].id
+    await dialog.getByRole('button', { name: /任务列表/ }).click()
+    await dialog.getByLabel('拍照导入单词表').setInputFiles({ name: '复习卡片.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC04AAAAASUVORK5CYII=', 'base64') })
+    await dialog.getByText('可以离开此页，回来后查看识别结果。').waitFor()
+    assert.equal(uploads, 2)
+    assert.notEqual(firstId, rows[0].id)
+    await dialog.getByRole('button', { name: /任务列表/ }).click()
+    await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()
+    await dialog.getByRole('button', { name: /英语课本第六课.*待确认/ }).click()
+    await dialog.getByRole('button', { name: '加入 2 个' }).waitFor()
+    await dialog.getByRole('button', { name: '加入 2 个' }).click()
+    await dialog.getByText('已加入 2 个词条，任务已移除。').waitFor()
+    await dialog.getByRole('button', { name: /复习卡片.*识别中/ }).waitFor()
+    assert.equal(await dialog.getByRole('button', { name: /英语课本第六课/ }).count(), 0)
+    await capture('removed')
+  } finally { await page.unroute(photo) }
+}
+
 async function main() {
   fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
   const base = await new Promise((resolve, reject) => {
@@ -66,9 +151,9 @@ async function main() {
     const reads = async () => (await (await fetch(base + '/__evidence')).json()).data.requests
       .filter(request => request.path.includes('/notebook')).map(request => request.path)
     await notebook.getByRole('searchbox', { name: '搜索单词' }).waitFor()
-    await notebook.getByLabel('拍照导入单词表').waitFor()
+    await notebook.getByRole('button', { name: /^拍照加词/ }).waitFor()
     await notebook.getByRole('button', { name: '词形与派生词' }).waitFor()
-    assert.deepEqual((await reads()).sort(), ['/api/vocabulary/notebook/photo', '/api/vocabulary/notebook/summary'])
+    assert.deepEqual((await reads()).sort(), ['/api/vocabulary/notebook/summary'])
     const capture = async name => {
       if (process.env.NOTEBOOK_SCREENSHOTS) {
         await page.evaluate(() => document.fonts.ready)
@@ -79,9 +164,11 @@ async function main() {
     await capture('plan')
     await notebook.scrollIntoViewIfNeeded()
     await capture('summary')
+    await notebook.getByRole('button', { name: /^拍照加词/ }).click()
     const chooser = page.waitForEvent('filechooser')
     await notebook.getByLabel('拍照导入单词表').click()
     assert.equal((await chooser).isMultiple(), false)
+    await page.getByRole('button', { name: '关闭拍照加词' }).click()
     await notebook.getByRole('button', { name: /老师加入/ }).click()
     await notebook.getByText('找到 182 条释义').waitFor()
     await notebook.getByRole('button', { name: '下一页' }).click()
@@ -95,7 +182,7 @@ async function main() {
     await notebook.getByRole('searchbox', { name: '查询已收录的词', exact: true }).fill('apple')
     await notebook.getByText('没有符合条件的释义').waitFor()
     await notebook.getByRole('button', { name: /去词库查并加入/ }).click()
-    await page.getByLabel('拍照导入单词表').waitFor()
+    await page.getByRole('button', { name: /^拍照加词/ }).waitFor()
     await page.getByRole('button', { name: '加入', exact: true }).first().click()
     await notebook.getByText('已在生词本', { exact: true }).waitFor()
     await capture('catalog')
@@ -131,6 +218,9 @@ async function main() {
     await page.getByRole('button', { name: '作业', exact: true }).click()
     await page.getByText('当前条件下没有作业', { exact: true }).waitFor()
     assert.equal(await page.locator('.homework-card').count(), 0)
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByRole('tab', { name: '学习计划', exact: true }).click()
+    await checkPhotoTask(page, width)
     assert.deepEqual(errors, [])
     assert.deepEqual(external, [])
     await page.close()

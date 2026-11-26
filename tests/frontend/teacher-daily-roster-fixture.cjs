@@ -127,7 +127,8 @@ const server = http.createServer(async (req, res) => {
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/plan$/))) { ok({ active: planOf(m[1]), latestFinished: null }); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/check-ins$/))) { ok(checkIns(m[1], url.searchParams.get('from'), url.searchParams.get('to'))); return }
     if (api === '/api/admin/vocabulary/notebook/search') { ok({ items: notebookSearch((url.searchParams.get('keyword') || '').trim().toLowerCase()) }); return }
-    if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
+    if (url.pathname.endsWith('/notebook/photo/tasks')) { ok({ items: [] }); return }
+      if (url.pathname.endsWith('/notebook/photo') && req.method === 'GET') { ok(null); return }
     if ((m = api.match(/^\/api\/admin\/vocabulary\/students\/([^/]+)\/notebook(\/items(?:\/([^/]+)\/remove)?)?$/))) {
       const items = notebookOf(m[1])
       if (m[3]) { notebooks[m[1]] = items.filter(item => item.id !== m[3]); ok(null); return }

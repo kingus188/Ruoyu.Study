@@ -131,7 +131,10 @@ async function scenario(base, viewport) {
     await settings.getByRole('spinbutton',{name:'每日总词数',exact:true}).fill('50')
     await layout(page,settings,viewport)
     await shot(page,`daily-settings-${viewport.width}`)
-    assert(await settings.getByLabel('拍照导入单词表').isVisible())
+    await settings.getByRole('button', { name: /^拍照加词/ }).click()
+    await page.getByRole('dialog', { name: '拍照加词' }).getByLabel('拍照导入单词表').waitFor()
+    await page.keyboard.press('Escape')
+    assert(await settings.isVisible())
     assert.equal(await settings.locator('> .drawer-footer').count(),0)
     const startedSave = new Promise(resolve => { saveStarted = resolve })
     await settings.getByRole('button',{name:'保存词数',exact:true}).click(); await startedSave

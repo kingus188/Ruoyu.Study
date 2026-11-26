@@ -12,7 +12,7 @@ function page(teacher,handler,{ photoStatus, component, extraProps } = {}){
  const filename=path.join(root,component || 'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue'),{descriptor}=compiler.parse(fs.readFileSync(filename,'utf8'))
  const script=compiler.compileScript(descriptor,{id:'vocabulary-notebook'}),template=compiler.compileTemplate({source:descriptor.template.content,filename,id:'vocabulary-notebook',compilerOptions:{bindingMetadata:script.bindings}})
  assert.deepEqual(template.errors,[])
- const context=vm.createContext({exports:{},URLSearchParams,AbortController,Date,FormData,File,setTimeout,clearTimeout})
+ const context=vm.createContext({exports:{},URLSearchParams,AbortController,crypto,Date,FormData,File,setTimeout,clearTimeout})
  function resolve(name) {
    const shared = path.join(root, 'src/ruoyu.common/frontend/shared/components/data')
    if (name === './NotebookPartOfSpeech.vue') {
@@ -296,7 +296,9 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} ca
  await flush()
  await first.ui.importPhoto(photo())
  const upload = first.calls.find(call => call.method === 'PUT')
- assert.equal(upload.url, teacher ? 'api/admin/vocabulary/students/student-a/notebook/photo' : '/api/vocabulary/notebook/photo?studentId=student-a')
+ const acceptedUrl = new URL(upload.url, 'https://test/')
+ assert.equal(acceptedUrl.pathname, teacher ? '/api/admin/vocabulary/students/student-a/notebook/photo' : '/api/vocabulary/notebook/photo')
+ assert.match(acceptedUrl.searchParams.get('importId'), /^[a-f0-9]{32}$/)
  assert.ok(upload.body instanceof FormData)
  assert.equal(upload.body.get('file').name, 'list.jpg')
  assert.match(await first.html(), /可以离开此页，回来后查看识别结果/)
@@ -305,6 +307,7 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} ca
  assert.equal(first.calls.some(call => call.method === 'DELETE'), false)
 
  const reopened = page(teacher, backend.handler, { photoStatus: backend.handler })
+ reopened.ui.selectPhoto(backend.status.id)
  await flush()
  assert.match(await reopened.html(), /正在识别照片并核对词库/)
  backend.recognize()
@@ -338,6 +341,7 @@ for (const teacher of [false, true]) test(`${teacher ? 'teacher' : 'student'} re
  first.dispose()
  backend.finish('recover')
  const reopened = page(teacher, backend.handler, { photoStatus: backend.handler })
+ reopened.ui.selectPhoto(backend.status.id)
  await flush()
  assert.match(await reopened.html(), /已加入 1 个，1 个未确认加入/)
  assert.deepEqual(reopened.ui.candidates.value.map(row => [row.word, row.error]), [
@@ -383,14 +387,20 @@ test('empty previews can be dismissed and only explicit cancellation clears acce
  await flush()
  await p.ui.importPhoto(photo())
  assert.match(await p.html(), /取消识别/)
- await p.ui.closePhoto()
+ p.ui.photoDialog.value = { open: true }
+ const cancellation = p.ui.closePhoto()
+ p.ui.photoDialog.value.open = false
+ await cancellation
+ assert.equal(p.ui.listOpen.value, false)
  assert.equal(backend.status, null)
  assert.equal(p.ui.photoError.value, '')
  await p.ui.importPhoto(photo())
  backend.recognize()
  await p.ui.refreshPhoto()
  assert.match(await p.html(), /没有从照片里识别出单词/)
+ p.ui.photoDialog.value.open = true
  await p.ui.closePhoto()
+ assert.equal(p.ui.listOpen.value, true)
  assert.equal(p.ui.photoDone.value, false)
  p.dispose()
 })
@@ -401,6 +411,7 @@ test('a failed status read offers a retry that restores the upload control', asy
  const p = page(false, backend.handler, { photoStatus: (url, options) =>
   ++reads === 1 ? failure(503, '词汇服务暂时不可用') : backend.handler(url, options),
  })
+ p.ui.selectPhoto('test-id')
  await flush()
  const html = await p.html()
  assert.match(html, /重查进度/)
@@ -446,6 +457,7 @@ test('changing students aborts the old status read and only shows the new studen
   }
   return backend.handler(url, options)
  } })
+ p.ui.selectPhoto('test-id')
  await flush()
  p.props.studentId = 'student-b'
  await flush()

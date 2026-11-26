@@ -15,7 +15,9 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     private const int MaxRetained = 256;
     private static readonly TimeSpan Retention = TimeSpan.FromHours(1);
     private readonly object _gate = new();
-    private readonly Dictionary<Owner, Job> _jobs = new();
+    private readonly Dictionary<(Owner Owner, Guid Id), Job> _jobs = new();
+    private sealed record Removal(DateTimeOffset At, string Message);
+    private readonly Dictionary<(Owner Owner, Guid Id), Removal> _removed = new();
     private readonly IServiceScopeFactory _scopes;
     private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<VocabularyPhotoImportJobs> _logger;
@@ -35,7 +37,15 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     public sealed record Selection([property: JsonRequired] int Key, string? Word, string? MeaningId, string? PartOfSpeech, string? Meaning);
     public sealed record Confirmation([property: JsonRequired] int Version, Selection[] Rows);
     public sealed record Status(Guid Id, int Version, string State, JsonArray? Candidates = null,
-        string? Message = null, int Added = 0, int Failed = 0);
+        string? Message = null, int Added = 0, int Failed = 0)
+    {
+        [JsonIgnore] public bool Legacy { get; init; }
+        public string FileName { get; init; } = "单词照片";
+        public int AddedTotal { get; init; }
+        public int Total { get; init; }
+        public int Processed { get; init; }
+        public DateTimeOffset StartedAt { get; init; } = DateTimeOffset.UtcNow;
+    }
 
     private sealed class Job(Status status, CancellationToken stopping)
     {
@@ -46,20 +56,30 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     }
 
     public IActionResult Start(Owner owner, Func<IServiceProvider, CancellationToken, Task<IActionResult>> recognize,
-        CancellationToken requestAborted)
+        CancellationToken requestAborted, Guid? importId = null, string? fileName = null)
     {
         lock (_gate)
         {
             requestAborted.ThrowIfCancellationRequested();
             PruneExpired();
-            if (_jobs.TryGetValue(owner, out var existing) && existing.Status.State != "failed")
-                return Result(existing.Status);
-            if (_active >= MaxActive || (_jobs.Count >= MaxRetained && existing is null)) return Busy();
+            if (importId.HasValue && _removed.TryGetValue((owner, importId.Value), out var removal)) return Gone(removal);
+            var existing = importId is Guid requested
+                ? _jobs.GetValueOrDefault((owner, requested))
+                : LegacyJob(owner);
+            if (existing != null && (importId.HasValue || existing.Status.State != "failed")) return Result(existing.Status);
+            if (_active >= MaxActive || (_jobs.Count >= MaxRetained && existing == null)) return Busy();
+            if (existing != null) _jobs.Remove((owner, existing.Status.Id));
 
-            var status = new Status(Guid.NewGuid(), 0, "recognizing");
+            var name = Path.GetFileName(fileName?.Replace('\\', '/') ?? "");
+            name = string.Concat(name.Where(c => !char.IsControl(c)).Take(160)).Trim();
+            var status = new Status(importId ?? Guid.NewGuid(), 0, "recognizing")
+            {
+                Legacy = !importId.HasValue,
+                FileName = name.Length == 0 ? "单词照片" : name,
+            };
             var job = new Job(status, _lifetime.ApplicationStopping);
-            _jobs[owner] = job;
-            Run(job, async (services, ct) =>
+            _jobs[(owner, status.Id)] = job;
+            Run(owner, job, async (services, ct) =>
             {
                 var result = await recognize(services, ct);
                 if (Body(result)?["data"]?["candidates"] is not JsonArray candidates)
@@ -77,12 +97,31 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
         }
     }
 
-    public IActionResult Get(Owner owner)
+    private Job? LegacyJob(Owner owner) =>
+        _jobs.FirstOrDefault(pair => pair.Key.Owner == owner && pair.Value.Status.Legacy).Value;
+
+    public IActionResult List(Owner owner)
     {
         lock (_gate)
         {
             PruneExpired();
-            return Result(_jobs.GetValueOrDefault(owner)?.Status);
+            var items = _jobs.Where(pair => pair.Key.Owner == owner).Select(pair => pair.Value.Status)
+                .Where(status => !Finished(status))
+                .OrderByDescending(status => status.StartedAt)
+                .Select(status => new { status.Id, status.FileName, status.StartedAt, status.State, status.Version,
+                    status.AddedTotal, status.Failed, status.Processed, status.Total, remaining = status.Candidates?.Count ?? 0,
+                    needsAttention = status.Message != null && status.State == "ready" }).ToArray();
+            return new OkObjectResult(new { success = true, data = new { items } });
+        }
+    }
+
+    public IActionResult Get(Owner owner, Guid? id = null)
+    {
+        lock (_gate)
+        {
+            PruneExpired();
+            if (id == null) return Result(LegacyJob(owner)?.Status);
+            return _jobs.TryGetValue((owner, id.Value), out var job) ? Result(job.Status) : MissingOrRemoved(owner, id.Value);
         }
     }
 
@@ -90,10 +129,12 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     {
         lock (_gate)
         {
-            if (!_jobs.TryGetValue(owner, out var job) || job.Status.Id != id) return Missing();
+            if (!_jobs.TryGetValue((owner, id), out var job)) return MissingOrRemoved(owner, id);
             if (job.Status.State == "adding") return Result(job.Status);
-            _jobs.Remove(owner);
-            if (job.FinishedAt is null) job.Canceling = job.Cancellation.CancelAsync();
+            _jobs.Remove((owner, id));
+            if (!job.Status.Legacy)
+                RecordRemoval(owner, id, "任务已移除。");
+            if (job.FinishedAt is null && job.Canceling is null) job.Canceling = job.Cancellation.CancelAsync();
             return Result(null);
         }
     }
@@ -105,7 +146,7 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
         {
             requestAborted.ThrowIfCancellationRequested();
             PruneExpired();
-            if (!_jobs.TryGetValue(owner, out var previous) || previous.Status.Id != id) return Missing();
+            if (!_jobs.TryGetValue((owner, id), out var previous)) return MissingOrRemoved(owner, id);
             var status = previous.Status;
             if (status.Version != confirmation.Version || status.State == "adding") return Result(status);
             if (status is not { State: "ready", Candidates: { } candidates } || confirmation.Rows is not { Length: > 0 })
@@ -120,10 +161,10 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
             }
             if (_active >= MaxActive) return Busy();
 
-            var accepted = status with { Version = status.Version + 1, State = "adding", Candidates = null, Added = 0, Failed = 0 };
+            var accepted = status with { Version = status.Version + 1, State = "adding", Candidates = null, Added = 0, Failed = 0, Total = selections.Count, Processed = 0 };
             var job = new Job(accepted, _lifetime.ApplicationStopping);
-            _jobs[owner] = job;
-            Run(job, async (services, ct) =>
+            _jobs[(owner, id)] = job;
+            Run(owner, job, async (services, ct) =>
             {
                 var remaining = new JsonArray();
                 var added = 0;
@@ -147,6 +188,7 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
                         LogFailure(exception);
                         error = "加入结果暂时无法确认，请刷新生词本后重试";
                     }
+                    lock (_gate) job.Status = job.Status with { Processed = job.Status.Processed + 1 };
                     if (error is null)
                     {
                         added++;
@@ -158,14 +200,14 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
                     failed["error"] = error;
                     remaining.Add(failed);
                 }
-                return accepted with { State = "ready", Candidates = remaining, Added = added, Failed = selections.Count - added };
+                return accepted with { State = "ready", Candidates = remaining, AddedTotal = status.AddedTotal + added, Added = added, Failed = selections.Count - added, Processed = selections.Count };
             }, accepted with { State = "ready", Candidates = candidates, Message = "加入结果暂时无法确认，请刷新生词本后重试" });
             return Result(accepted);
         }
     }
 
     // The work owns a DI scope and a shutdown token. Only explicit cancellation stops an accepted preview.
-    private void Run(Job job, Func<IServiceProvider, CancellationToken, Task<Status>> work, Status failure)
+    private void Run(Owner owner, Job job, Func<IServiceProvider, CancellationToken, Task<Status>> work, Status failure)
     {
         _active++;
         _ = Task.Run(async () =>
@@ -184,6 +226,12 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
                 lock (_gate)
                 {
                     job.Status = status;
+                    if (!status.Legacy && Finished(status) && _jobs.GetValueOrDefault((owner, status.Id)) == job)
+                    {
+                        _jobs.Remove((owner, status.Id));
+                        var message = status.AddedTotal > 0 ? $"已加入 {status.AddedTotal} 个词条，任务已移除。" : "照片中没有识别到词条，任务已移除。";
+                        RecordRemoval(owner, status.Id, message);
+                    }
                     job.FinishedAt = DateTimeOffset.UtcNow;
                     _active--;
                     canceling = job.Canceling;
@@ -195,6 +243,23 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
         });
     }
 
+    // Retain only enough information to answer retries without recreating a removed import.
+    private void RecordRemoval(Owner owner, Guid id, string message)
+    {
+        if (_removed.Count >= MaxRetained)
+            _removed.Remove(_removed.MinBy(entry => entry.Value.At).Key);
+        _removed[(owner, id)] = new(DateTimeOffset.UtcNow, message);
+    }
+
+    private static bool Finished(Status status) =>
+        status is { State: "ready", Candidates.Count: 0, Failed: 0, Message: null };
+
+    private IActionResult MissingOrRemoved(Owner owner, Guid id) =>
+        _removed.TryGetValue((owner, id), out var removal) ? Gone(removal) : Missing();
+
+    private static IActionResult Gone(Removal removal) =>
+        new ObjectResult(new { success = false, code = "PHOTO_TASK_REMOVED", message = removal.Message }) { StatusCode = 410 };
+
     private void Prune()
     {
         lock (_gate) PruneExpired();
@@ -203,6 +268,8 @@ public sealed class VocabularyPhotoImportJobs : IDisposable
     private void PruneExpired()
     {
         var cutoff = DateTimeOffset.UtcNow - Retention;
+        foreach (var key in _removed.Where(entry => entry.Value.At <= cutoff).Select(entry => entry.Key).ToArray())
+            _removed.Remove(key);
         foreach (var owner in _jobs.Where(entry => entry.Value.FinishedAt <= cutoff).Select(entry => entry.Key).ToArray())
             _jobs.Remove(owner);
     }
