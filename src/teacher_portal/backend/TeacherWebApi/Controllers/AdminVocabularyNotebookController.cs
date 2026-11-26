@@ -113,22 +113,30 @@ public sealed class AdminVocabularyNotebookController(
     [HttpPut("students/{studentId}/notebook/photo")]
     [RequestSizeLimit(VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
-    public async Task<IActionResult> StartPhotoAsync(string studentId, CancellationToken ct)
+    public async Task<IActionResult> StartPhotoAsync(string studentId, CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (student, denied) = await VerifyAsync(studentId, ct);
         if (denied != null) return denied;
         var photo = await VocabularyNotebookProxyService.ReadPhotoAsync(Request, ct);
         if (photo == null) return VocabularyNotebookProxyService.Error(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return imports.Start(PhotoOwner(student), (services, token) => services.GetRequiredService<VocabularyNotebookProxyService>()
-            .SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, token), ct);
+            .SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, token), ct, importId, Request.Form.Files[0].FileName);
     }
 
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("students/{studentId}/notebook/photo")]
-    public async Task<IActionResult> GetPhotoAsync(string studentId, CancellationToken ct)
+    public async Task<IActionResult> GetPhotoAsync(string studentId, CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (student, denied) = await VerifyAsync(studentId, ct);
-        return denied ?? imports.Get(PhotoOwner(student));
+        return denied ?? imports.Get(PhotoOwner(student), importId);
+    }
+
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("students/{studentId}/notebook/photo/tasks")]
+    public async Task<IActionResult> ListPhotosAsync(string studentId, CancellationToken ct)
+    {
+        var (student, denied) = await VerifyAsync(studentId, ct);
+        return denied ?? imports.List(PhotoOwner(student));
     }
 
     [HttpDelete("students/{studentId}/notebook/photo/{id:guid}")]

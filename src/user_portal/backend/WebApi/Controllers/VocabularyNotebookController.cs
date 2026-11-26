@@ -160,22 +160,30 @@ public sealed class VocabularyNotebookController(
     [HttpPut("photo")]
     [RequestSizeLimit(StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
-    public async Task<IActionResult> StartPhotoAsync(CancellationToken ct)
+    public async Task<IActionResult> StartPhotoAsync(CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (studentId, error) = await VerifyAsync(ct);
         if (error != null) return error;
         var photo = await StudentVocabularyProxyService.ReadPhotoAsync(Request, ct);
         if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return imports.Start(PhotoOwner(studentId!), async (services, token) => StudentVocabularyProxyService.ToResult(
-            await services.GetRequiredService<StudentVocabularyProxyService>().SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, token)), ct);
+            await services.GetRequiredService<StudentVocabularyProxyService>().SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, token)), ct, importId, Request.Form.Files[0].FileName);
     }
 
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("photo")]
-    public async Task<IActionResult> GetPhotoAsync(CancellationToken ct)
+    public async Task<IActionResult> GetPhotoAsync(CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (studentId, error) = await VerifyAsync(ct);
-        return error ?? imports.Get(PhotoOwner(studentId!));
+        return error ?? imports.Get(PhotoOwner(studentId!), importId);
+    }
+
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("photo/tasks")]
+    public async Task<IActionResult> ListPhotosAsync(CancellationToken ct)
+    {
+        var (studentId, error) = await VerifyAsync(ct);
+        return error ?? imports.List(PhotoOwner(studentId!));
     }
 
     [HttpDelete("photo/{id:guid}")]

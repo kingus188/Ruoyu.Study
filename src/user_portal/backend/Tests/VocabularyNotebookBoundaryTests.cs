@@ -240,10 +240,19 @@ public sealed class VocabularyNotebookBoundaryTests
             """);
         var releasePreview = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseAdds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        factory.Handler.BeforeReply = (request, ct) => (request.RequestUri!.AbsolutePath.EndsWith("/photo")
-            ? releasePreview.Task : releaseAdds.Task).WaitAsync(ct);
+        var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSecond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adds = 0;
+        factory.Handler.BeforeReply = (request, ct) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/photo")) return releasePreview.Task.WaitAsync(ct);
+            if (Interlocked.Increment(ref adds) == 1) return releaseAdds.Task.WaitAsync(ct);
+            secondStarted.SetResult();
+            return releaseSecond.Task.WaitAsync(ct);
+        };
         const string route = "/api/vocabulary/notebook/photo";
         string id;
+        DateTimeOffset startedAt;
         using (var upload = Client(factory))
         using (var disconnect = new CancellationTokenSource())
         {
@@ -251,6 +260,7 @@ public sealed class VocabularyNotebookBoundaryTests
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var accepted = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
             accepted["state"]!.GetValue<string>().Should().Be("recognizing");
+            startedAt = accepted["startedAt"]!.GetValue<DateTimeOffset>();
             id = accepted["id"]!.GetValue<string>();
             disconnect.Cancel();
         }
@@ -264,6 +274,7 @@ public sealed class VocabularyNotebookBoundaryTests
             JsonNode.Parse(await duplicate.Content.ReadAsStringAsync())!["data"]!["id"]!.GetValue<string>().Should().Be(id);
         releasePreview.SetResult();
         var preview = await WaitForPhotoAsync(returned, route, "ready");
+        preview["startedAt"]!.GetValue<DateTimeOffset>().Should().Be(startedAt);
         preview["candidates"]!.AsArray().Should().HaveCount(2);
         factory.Handler.Requests.Should().ContainSingle();
 
@@ -283,11 +294,21 @@ public sealed class VocabularyNotebookBoundaryTests
         using (var disconnect = new CancellationTokenSource())
         {
             using var response = await confirm.PostAsync(confirmationRoute, Json(body), disconnect.Token);
-            JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["state"]!.GetValue<string>().Should().Be("adding");
+            var adding = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!;
+            adding["state"]!.GetValue<string>().Should().Be("adding");
+            adding["processed"]!.GetValue<int>().Should().Be(0);
+            adding["total"]!.GetValue<int>().Should().Be(2);
             disconnect.Cancel();
         }
         (await returned.PostAsync(confirmationRoute, Json(body))).StatusCode.Should().Be(HttpStatusCode.OK);
         releaseAdds.SetResult();
+        try
+        {
+            await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var inProgress = await GetPhotoAsync(returned, route);
+            inProgress!["processed"]!.GetValue<int>().Should().Be(1);
+        }
+        finally { releaseSecond.SetResult(); }
         var completed = await WaitForPhotoAsync(returned, route, "ready");
         completed["added"]!.GetValue<int>().Should().Be(2);
         completed["candidates"]!.AsArray().Should().BeEmpty();
@@ -297,6 +318,82 @@ public sealed class VocabularyNotebookBoundaryTests
             $"/api/vocabulary/students/{StudentId}/notebook/items",
             $"/api/vocabulary/students/{StudentId}/notebook/items");
         factory.Handler.Requests.Skip(1).Should().OnlyContain(request => request.Body!["actor"]!["type"]!.GetValue<string>() == "student");
+    }
+
+    [Fact]
+    public async Task PhotoListKeepsConcurrentImportsIndependentAndScopedAsync()
+    {
+        using var factory = new VocabularyFactory();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.Handler.BeforeReply = (_, token) => release.Task.WaitAsync(token);
+        factory.Handler.RoutedData["/photo"] = JsonNode.Parse("""{"candidates":[]}""");
+        using var client = Client(factory);
+        using var other = Client(factory, account: "second-account");
+        const string route = "/api/vocabulary/notebook/photo";
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        string PathFor(Guid id) => $"{route}?studentId={StudentId}&importId={id}";
+        try
+        {
+            foreach (var id in new[] { a, b, a })
+            {
+                using var put = await client.PutAsync(PathFor(id), Photo(Jpeg, "image/jpeg"));
+                put.EnsureSuccessStatusCode();
+                JsonNode.Parse(await put.Content.ReadAsStringAsync())!["data"]!["id"]!.GetValue<Guid>().Should().Be(id);
+            }
+            var active = (await GetPhotoAsync(client, route + "/tasks"))!["items"]!.AsArray();
+            active.Select(row => row!["id"]!.GetValue<Guid>()).Should().BeEquivalentTo(new[] { a, b });
+            active.Should().OnlyContain(row => row!["state"]!.GetValue<string>() == "recognizing");
+            (await GetPhotoAsync(other, route + "/tasks"))!["items"]!.AsArray().Should().BeEmpty();
+            (await other.GetAsync(PathFor(a))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await client.DeleteAsync($"{route}/{a}?studentId={StudentId}")).EnsureSuccessStatusCode();
+            var after = (await GetPhotoAsync(client, route + "/tasks"))!["items"]!.AsArray();
+            after.Should().ContainSingle();
+            (await client.GetAsync(PathFor(a))).StatusCode.Should().Be(HttpStatusCode.Gone);
+            after.Single(row => row!["id"]!.GetValue<Guid>() == b)!["state"]!.GetValue<string>().Should().Be("recognizing");
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task OnlyTheLastSuccessfullyHandledRowRemovesANamedImportAsync()
+    {
+        using var factory = new VocabularyFactory();
+        factory.Handler.RoutedData["/photo"] = JsonNode.Parse("""{"candidates":[{"word":"apple","meanings":[]},{"word":"pear","meanings":[]}]}""");
+        using var client = Client(factory);
+        var id = Guid.NewGuid();
+        const string photo = "/api/vocabulary/notebook/photo";
+        var path = $"{photo}?studentId={StudentId}&importId={id}";
+        var confirm = $"{photo}/{id}/confirm?studentId={StudentId}";
+        async Task WaitForAsync(Func<JsonNode, bool> expected)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (true)
+            {
+                var rows = (await GetPhotoAsync(client, photo + "/tasks"))!["items"]!;
+                if (expected(rows)) return;
+                await Task.Delay(15, timeout.Token);
+            }
+        }
+        Task<HttpResponseMessage> AddAsync(int version, int key, string word) =>
+            client.PostAsync(confirm, Json($$"""{"version":{{version}},"rows":[{"key":{{key}},"word":"{{word}}","meaning":"fruit"}]}"""));
+
+        (await client.PutAsync(path, Photo(Jpeg, "image/jpeg"))).EnsureSuccessStatusCode();
+        await WaitForAsync(rows => rows[0]?["remaining"]?.GetValue<int>() == 2);
+        (await AddAsync(0, 0, "apple")).EnsureSuccessStatusCode();
+        await WaitForAsync(rows => rows[0]?["remaining"]?.GetValue<int>() == 1);
+        factory.Handler.Failure = "network";
+        (await AddAsync(1, 1, "pear")).EnsureSuccessStatusCode();
+        await WaitForAsync(rows => rows[0]?["failed"]?.GetValue<int>() == 1);
+        factory.Handler.Failure = null;
+        (await AddAsync(2, 1, "pear")).EnsureSuccessStatusCode();
+        await WaitForAsync(rows => rows.AsArray().Count == 0);
+        using var removed = await client.GetAsync(path);
+        removed.StatusCode.Should().Be(HttpStatusCode.Gone);
+        JsonNode.Parse(await removed.Content.ReadAsStringAsync())!["message"]!.GetValue<string>().Should().Contain("2 个词条");
+        (await AddAsync(2, 1, "pear")).StatusCode.Should().Be(HttpStatusCode.Gone);
+        (await client.PutAsync(path, Photo(Jpeg, "image/jpeg"))).StatusCode.Should().Be(HttpStatusCode.Gone);
+        factory.Handler.Requests.Should().HaveCount(4);
     }
 
     private static async Task<JsonNode?> GetPhotoAsync(HttpClient client, string route)
