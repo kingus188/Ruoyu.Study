@@ -30,7 +30,7 @@
 
 The archive opens the authorized single-item detail. The adapter supports the proposed optional upstream `analysisSnapshot` from [Emenda #36](https://github.com/philfanzhou/Emenda/issues/36). It maps the statement to `questionText` and exposes `studentAnswer`, `referenceAnswer`, `explanation`, and `evidence`. The existing `description` carries the reviewer cause independently. Availability of worksheet text depends on the upstream contract and stored item. No extraction lookup or model call is needed to display it.
 
-On phones the archive presents the question, zoomable images, the original answer beside the reference, evidence, worked solution and any saved cause. A magnifier marks each tappable image. Multi-image records show the position below each image. Missing sections collapse. Older records can consist of an image, notes or archive metadata alone. A failed detail read offers a retry.
+Select a confirmed card to open its detail drawer. Selecting the thumbnail opens the image preview directly. At viewport widths of 768px and above, the drawer fits its content with the current image on the left and record details on the right. Narrower screens stack the image above the record. For multiple images, the thumbnail strip and page controls share a row below the preview. The record displays available question, answer, evidence, explanation and cause fields, followed by subject and grade tags. A failed detail read offers a retry.
 
 ## 实现与依赖
 

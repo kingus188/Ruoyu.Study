@@ -2,6 +2,10 @@
   <div
     class="record-card"
     :class="[`status-${record.status}`, `type-${record.recordType || record.type}`]"
+    :role="record.type === 'mistake' ? 'button' : undefined"
+    :tabindex="record.type === 'mistake' ? 0 : undefined"
+    @keydown.enter.self="record.type === 'mistake' && handleCardClick()"
+    @keydown.space.self.prevent="record.type === 'mistake' && handleCardClick()"
     @click="handleCardClick"
   >
     <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
@@ -61,7 +65,6 @@
       </div>
 
       <div class="card-actions">
-        <button v-if="record.type === 'mistake'" type="button" class="action-btn archive-link" @click.stop="handleCardClick">查看错题 <span aria-hidden="true">›</span></button>
         <button
           v-if="record.status === 'failed'"
           class="action-btn reupload"
@@ -430,6 +433,8 @@ const handleDelete = () => {
   margin-top: 10px;
 }
 
+.card-actions:empty { display: none; }
+
 .action-btn {
   display: inline-flex;
   align-items: center;
@@ -443,8 +448,6 @@ const handleDelete = () => {
   transition: all 0.2s var(--ease-out-quart);
   border: none;
 }
-
-.action-btn.archive-link { min-height: 44px; padding: 0 12px; background: var(--color-accent-green-bg); color: var(--color-brand); border: 1px solid var(--color-accent-green-border); }
 
 .action-btn:active {
   transform: scale(0.96);

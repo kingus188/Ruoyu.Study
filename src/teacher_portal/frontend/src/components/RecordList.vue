@@ -211,7 +211,7 @@
       :record="selectedRecord"
       :detail-data="detailData"
       :loading="detailLoading"
-      @close="showDetail = false"
+      @close="showImagePreview ? showImagePreview = false : showDetail = false"
       @open-preview="openDetailPreview"
       @reanalyzed="handleReanalyzed"
     />
