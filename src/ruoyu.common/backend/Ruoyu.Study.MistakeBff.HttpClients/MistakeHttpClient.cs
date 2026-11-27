@@ -31,8 +31,6 @@ public enum MistakeProcessAction
     Analyzed = 2,
     ReviewConfirmed = 3,
     ReviewRejected = 4,
-    Practiced = 5,
-    Mastered = 6,
     Reanalyzed = 7,
 }
 
@@ -81,15 +79,15 @@ public class MistakeItemDto
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
 
-    /// <summary>mistake-http-v7: extraction, conversation or legacy (see <see cref="MistakeSourceKind"/>).</summary>
+    /// <summary>mistake-http-v9: extraction, conversation or legacy (see <see cref="MistakeSourceKind"/>).</summary>
     public string SourceKind { get; set; } = string.Empty;
 
-    /// <summary>mistake-http-v7: the question in one shape for every source; images match <see cref="SourceRegions"/> by index.</summary>
+    /// <summary>mistake-http-v9: the question in one shape for every source; images match <see cref="SourceRegions"/> by index.</summary>
     public MistakeContentDto Content { get; set; } = new();
 }
 
 /// <summary>
-/// mistake-http-v7 content (version 1). A text member is null when the source has none or Emenda withholds it
+/// mistake-http-v9 content (version 1). A text member is null when the source has none or Emenda withholds it
 /// (extraction text only while pending review or confirmed). Explanation is extraction-only; knowledge points are
 /// conversation-only.
 /// </summary>
@@ -484,7 +482,7 @@ public class MistakeHttpClient : IMistakeHttpClient
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
-            // List/detail are read against the Emenda-owned v7 document (unified source kind and content); legacy writes stay v3-pinned.
+            // List/detail are read against the Emenda-owned v9 document (unified source kind and content); legacy writes stay v3-pinned.
             if (method == HttpMethod.Get && (request.RequestUri!.AbsolutePath == "/api/mistakes"
                 || System.Text.RegularExpressions.Regex.IsMatch(request.RequestUri.AbsolutePath, @"^/api/mistakes/[0-9a-fA-F-]{36}$")))
                 global::Emenda.HttpContracts.MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri.AbsolutePath, status, root);

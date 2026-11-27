@@ -21,7 +21,6 @@ export interface EmendaQuestionView {
   images: { sourceId: string; width: number; height: number }[]
 }
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
-export interface EmendaPractice { id: string; studentAnswer: string; isCorrect: boolean; comments: string; practiceDate: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
 /** Emenda display sizes: lists and cards use variants; viewers and the box editor use full. */
 export type EmendaImageSize = 'full' | 'medium' | 'small' | 'thumbnail'

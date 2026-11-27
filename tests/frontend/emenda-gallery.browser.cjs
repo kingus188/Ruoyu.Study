@@ -216,7 +216,7 @@ async function main() {
       await card.getByRole('button', { name: '查看第 1 张裁图大图' }).waitFor()
       assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|确认错题/ }).count(), 0)
       await card.locator('.analysis-details summary').click()
-      assert(await card.getByLabel('本次文字订正').isVisible())
+      assert.equal(await card.getByLabel('本次文字订正').count(), 0)
       await card.getByRole('button', { name: /已确认.*收起/ }).click()
       if (width === 390) {
         await dialog.getByRole('button', { name: '关闭详情' }).click()

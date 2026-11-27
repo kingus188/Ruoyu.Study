@@ -132,28 +132,4 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
         return Ok(new { success = true, data = await RequireMistakeAsync(job, question, ct) });
     }, ct);
 
-    [HttpGet("extractions/{id:guid}/questions/{question:guid}/practices")]
-    public Task<IActionResult> PracticesAsync(Guid id, Guid question, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-    {
-        var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
-        var item = await RequireMistakeAsync(job, question, ct);
-        var practices = await EmendaClient.GetPracticesAsync(Guid.Parse(item.Id), ct);
-        if (practices.Any(practice => practice.MistakeItemId != Guid.Parse(item.Id) || !string.Equals(practice.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase)))
-            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-        return Ok(new { success = true, data = practices });
-    }, ct);
-
-    [HttpPost("extractions/{id:guid}/questions/{question:guid}/practices")]
-    public Task<IActionResult> PracticeAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaPracticeRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-    {
-        var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
-        var item = await RequireMistakeAsync(job, question, ct);
-        if (item.ReviewStatus != MistakeReviewStatus.Confirmed) return Failure(409, "EMENDA_REVIEW_REQUIRED");
-        if (string.IsNullOrWhiteSpace(body.StudentAnswer) || body.StudentAnswer.Length > 8000 || body.IsCorrect is null || body.Comments?.Length > 2000)
-            return Failure(400, "EMENDA_INVALID_REQUEST");
-        var practice = await EmendaClient.AddPracticeAsync(Guid.Parse(item.Id), job.StudentId, body.StudentAnswer, body.IsCorrect.Value, body.Comments, ct);
-        if (practice.MistakeItemId != Guid.Parse(item.Id) || !string.Equals(practice.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase))
-            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-        return Ok(new { success = true, data = practice });
-    }, ct);
 }

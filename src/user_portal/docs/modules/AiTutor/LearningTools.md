@@ -1,6 +1,6 @@
 # Mistake reading, tutoring and submission
 
-The student can ask the tutor to review recent mistakes by subject and date, or explicitly request that an original question image be submitted to the mistake workflow. AI Tutor chooses records through three read-only tools: `find_mistakes`, `read_mistake` and `read_mistake_image`, and, with collection disabled, submits original images through `save_mistake`. Enabled automatic collection and deeper analysis are described below. Emenda remains the owner of review and practice records; the new tool creates a Student upload, not an immediately confirmed Mistake Item. It does not change mastery, grades, review decisions or practice records.
+The student can ask the tutor to review recent mistakes by subject and date, or explicitly request that an original question image be submitted to the mistake workflow. AI Tutor chooses records through three read-only tools: `find_mistakes`, `read_mistake` and `read_mistake_image`, and, with collection disabled, submits original images through `save_mistake`. Enabled automatic collection and deeper analysis are described below. Emenda remains the owner of mistake evidence and review records; the new tool creates a Student upload, not an immediately confirmed Mistake Item. It does not change mastery, grades, or review decisions.
 
 ## Authorization and lifecycle
 

@@ -35,7 +35,6 @@ class WorksheetReviewTests(unittest.TestCase):
                         sources=[{"id": s} for s in self.sources], questions=questions)
         self.pages = [(case.FIXTURE / f"worksheet-page-{i}.png").read_bytes() for i in (1, 2)]
         self.confirmed = False
-        self.history = []
         self.source_keys = []
         self.can_review = True
         self.reviews = 0
@@ -47,6 +46,7 @@ class WorksheetReviewTests(unittest.TestCase):
         config.chmod(0o600)
         self.enterContext(patch.dict(os.environ, E2E_WORKSHEET_ACCOUNTS_FILE=str(config),
                                      E2E_USER_URL="student", E2E_TEACHER_URL="teacher"))
+        self.enterContext(patch.object(case, "_file", return_value=config))
         self.enterContext(patch.object(case, "login", side_effect=self.login))
         self.enterContext(patch.object(case, "request", side_effect=self.request))
 
@@ -85,25 +85,18 @@ class WorksheetReviewTests(unittest.TestCase):
             self.confirmed = True
             self.reviews += 1
             return {"data": {}}
-        if path.endswith("/practices"):
-            self.assertEqual(role, "student")
-            if method == "POST":
-                self.assertTrue(self.confirmed)
-                self.history.append(kwargs["json"])
-            return {"data": self.history}
         self.fail("Unexpected fixture request " + path)
 
     def test_resume_after_teacher_denial_then_replay(self):
         self.can_review = False
         with self.assertRaisesRegex(ValueError, "审核权限"):
             case.run()
-        self.assertEqual((self.reviews, len(self.history)), (0, 0))
+        self.assertEqual(self.reviews, 0)
         self.can_review = True
         case.run()
         case.run()
         self.assertEqual(len(set(self.source_keys)), 1)
         self.assertEqual(self.reviews, 1)
-        self.assertEqual(self.history, [case.PRACTICE])
         self.assertEqual(self.logins[-3:], ["student", "teacher", "student"])
 
     def test_unknown_misclassified_stops_before_teacher_login(self):

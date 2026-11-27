@@ -539,26 +539,6 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
-    public async Task Practices_ReadActualWrappedList_AndNeverSubmitImagePaths()
-    {
-        var practice = new EmendaPractice(Guid.NewGuid(), ItemId, Student, DateTimeOffset.UtcNow, [], "answer", true, "");
-        Task<string>? payload = null;
-        using var handler = new Handler(request =>
-        {
-            if (request.Method == HttpMethod.Get) return Response(new { practices = new[] { practice } });
-            payload = request.Content!.ReadAsStringAsync();
-            return Response(practice);
-        });
-        using var http = new HttpClient(handler);
-        var client = CreateClient(http, Options());
-        (await client.GetPracticesAsync(ItemId)).Should().ContainSingle();
-        (await client.AddPracticeAsync(ItemId, Student, "answer", true, null)).Id.Should().Be(practice.Id);
-        using var document = JsonDocument.Parse(await payload!);
-        document.RootElement.GetProperty("imagePaths").GetArrayLength().Should().Be(0);
-        document.RootElement.GetProperty("studentId").GetString().Should().Be(Student);
-    }
-
-    [Fact]
     public async Task Retry_UsesExplicitRequestKeyOnce()
     {
         var key = Guid.NewGuid();
@@ -585,7 +565,6 @@ public sealed class EmendaHttpClientTests
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ListJobsAsync("", 1));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.RetryAsync(JobId, Guid.Empty));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadCropAsync(JobId, QuestionId, 0, 0));
-        await Assert.ThrowsAsync<EmendaFailureException>(() => client.AddPracticeAsync(ItemId, Student, "", false, null));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 3, "reviewer", null, ""));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 0, ItemId, 2, "reviewer", null, null));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, new string('r', 37), null, null));

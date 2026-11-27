@@ -156,16 +156,6 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     public Task<IActionResult> MistakeAsync(Guid id, Guid question, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
         Ok(new { success = true, data = await ItemAsync(id, question, studentId, ct) }), ct);
 
-    [HttpGet("extractions/{id:guid}/questions/{question:guid}/practices")]
-    public Task<IActionResult> PracticesAsync(Guid id, Guid question, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-    {
-        var item = await ItemAsync(id, question, studentId, ct);
-        var practices = await EmendaClient.GetPracticesAsync(Guid.Parse(item.Id), ct);
-        if (practices.Any(practice => practice.MistakeItemId != Guid.Parse(item.Id) || !string.Equals(practice.StudentId, item.StudentId, StringComparison.OrdinalIgnoreCase)))
-            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-        return Ok(new { success = true, data = practices });
-    }, ct);
-
     [HttpPost("extractions/{id:guid}/questions/{question:guid}/review")]
     public Task<IActionResult> ReviewAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaReviewRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {

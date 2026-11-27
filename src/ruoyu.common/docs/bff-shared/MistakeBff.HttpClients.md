@@ -64,9 +64,9 @@
 
 ## Conversation-aware consumer contract
 
-The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v7.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v7 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5 artifacts remain immutable (v5 is no longer embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
+The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v9.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v9 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5/v7 artifacts remain immutable (v5 is no longer embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
 
-### Unified mistake source (mistake-http-v7)
+### Unified mistake source (mistake-http-v9)
 
 v7 adds two required members to every `MistakeItemDto`: `sourceKind` (`extraction`, `conversation` or `legacy`) and `content`, the question in one shape for every source (`statement`, `studentAnswer`, `referenceAnswer`, `explanation`, `evidence`, `knowledgePoints`, and `images[i]` with `path`, `role` = `question`/`source` and `box`). `content.images[i]` describes `sourceRegions[i]`. Emenda withholds extraction text unless the item is pending review or confirmed, exactly as it did for the v6 `analysisSnapshot`. Portal reads them as follows:
 
@@ -75,9 +75,11 @@ v7 adds two required members to every `MistakeItemDto`: `sourceKind` (`extractio
 - The tutor detail labels image `i` with `content.images[i].role`. Extraction crops and legacy pictures are therefore `question` (before v7 every non-conversation picture was reported as `source`). A response whose images do not match its regions is rejected.
 - The v6 `analysisSnapshot` is no longer read. `conversationSource` is still read for what only it holds: the attempts, the evidence hash and the saved analysis, plus the snapshot version gate for automatic items.
 
-This Portal requires Emenda v0.1.1-rc.19 or later (the first release serving v7): against an older Emenda, list and detail reads fail with `invalid_contract`. Deploy Emenda first.
+List and detail reads remain compatible with Emenda v0.1.1-rc.19 or later (the first release serving v7): against an older Emenda, list and detail reads fail with `invalid_contract`. Deploy Emenda first.
 
 Conversation admission/status/stop/analysis use the existing `MistakeApiKeyHandler` for `X-Emenda-Api-Key` and a separate configured `X-Question-Collection-Key`. User JWTs are neither forwarded nor retained in capability leases. Portal derives actor, canonical student and owner assertions server-side. See the User Portal [conversation deployment contract](../../../user_portal/docs/modules/AiTutor/LearningTools.md#conversation-collection-deployment) for default-off rollout and the strict current-authorization callback.
 
 
 Extraction and conversation mistake images use `ConversationMistakeImages`: URLs point at the authenticated item/image route with an optional display `size`, and the bytes come from Emenda's caller-scoped `GET /api/mistakes/{id}/images/{index}?size=` through `IEmendaHttpClient.ReadMistakeImageAsync`, so no storage URL is signed or reaches the browser. `EmendaImageSize` is the closed size vocabulary (full/medium/small/thumbnail; large aliases full). Student reads reauthorize the current canonical Student association; staff reads retain the existing staff/subject gates. All three Portal hosts register the redirect/cookie-disabled image client. Anonymous shared signing rejects the normalized conversation namespace without changing legacy upload images.
+
+The Portal no longer calls practice routes. Schema v28 in Emenda retires practice storage and the v9 contract removes its operations. Deploy the Portal update before upgrading the service.

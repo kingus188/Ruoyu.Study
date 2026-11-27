@@ -218,33 +218,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return result;
     }
 
-    public async Task<List<EmendaPractice>> GetPracticesAsync(Guid item, CancellationToken ct = default)
-    {
-        Id(item);
-        var result = await ReadAsync<JsonElement>(HttpMethod.Get, $"api/mistakes/{item:D}/practices", null, ct);
-        Valid(result.ValueKind == JsonValueKind.Object && result.TryGetProperty("practices", out _));
-        Valid(result.EnumerateObject().Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == result.EnumerateObject().Count());
-        var list = Deserialize<List<EmendaPractice>>(result.GetProperty("practices"));
-        foreach (var practice in list) Practice(practice, item);
-        Valid(list.Select(p => p.Id).Distinct().Count() == list.Count);
-        return list;
-    }
-
-    public async Task<EmendaPractice> AddPracticeAsync(Guid item, string studentId, string answer, bool isCorrect, string? comments, CancellationToken ct = default)
-    {
-        Id(item); Student(studentId); Input(!string.IsNullOrWhiteSpace(answer) && answer.Length <= 8000 && (comments?.Length ?? 0) <= 2000);
-        var practice = await ReadAsync<EmendaPractice>(HttpMethod.Post, $"api/mistakes/{item:D}/practices",
-            JsonContent.Create(new { mistakeItemId = item.ToString(), studentId, studentAnswer = answer, isCorrect, comments, imagePaths = Array.Empty<string>() }), ct);
-        Practice(practice, item); Valid(practice.StudentId == studentId); return practice;
-    }
-
-    private static void Practice(EmendaPractice practice, Guid item)
-    {
-        Valid(practice.Id != Guid.Empty && practice.MistakeItemId == item && !string.IsNullOrWhiteSpace(practice.StudentId)
-            && practice.StudentId.Length <= 36 && practice.PracticeDate != default && practice.ImagePaths != null
-            && practice.StudentAnswer != null && practice.StudentAnswer.Length <= 8000 && practice.Comments != null && practice.Comments.Length <= 2000);
-    }
-
     private async Task<T> ReadAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct, string? assertion = null)
     {
         EnsureEnabled(); ct.ThrowIfCancellationRequested();
