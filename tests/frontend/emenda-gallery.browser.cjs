@@ -22,6 +22,7 @@ async function main() {
     const second = await sheet.screenshot()
     const continuation = await sheet.locator('#second-part').screenshot()
     const answerClip = await sheet.evaluate(() => {
+      document.querySelector('main').style.width = '430px'
       const heading = document.querySelector('h3').getBoundingClientRect()
       const lastLine = document.querySelector('#extra-part').getBoundingClientRect()
       return { x: heading.x, y: heading.y, width: heading.width, height: lastLine.bottom - heading.y }
@@ -247,30 +248,40 @@ async function main() {
       async function checkGallery(role) {
         const thumbs = drawer.locator('.thumbnail-item')
         assert.equal(await thumbs.count(), 2)
-        await drawer.getByRole('button', { name: '下一张题图' }).click()
-        assert.equal(await drawer.locator('.image-counter').innerText(), '2 / 2')
-        assert.equal(await thumbs.nth(1).getAttribute('aria-pressed'), 'true')
-        await drawer.locator('.detail-image-wrapper img').evaluate(img => img.decode())
-        const checkLayout = async () => {
-          const { image, gallery, controls, info } = await drawer.evaluate(el =>
+        async function measure(orientation) {
+          const img = drawer.locator('.detail-image-wrapper img[src]')
+          await img.evaluate(el => el.decode())
+          const ratio = await img.evaluate(el => el.naturalWidth / el.naturalHeight)
+          assert(orientation === 'landscape' ? ratio > 1 : ratio < 1)
+          const bounds = await drawer.evaluate(el =>
             Object.fromEntries(Object.entries({ image: '.detail-image-wrapper', gallery: '.record-photos',
-              controls: '.gallery-controls', info: '.detail-info' }).map(([key, selector]) =>
+              strip: '.thumbnail-strip', navigation: '.image-navigation', info: '.detail-info' }).map(([key, selector]) =>
               [key, el.querySelector(selector).getBoundingClientRect().toJSON()])))
-          assert(controls.top >= image.bottom, 'navigation stays below the photo')
-          if (page.viewportSize().width >= 768) assert(gallery.right <= info.left, 'desktop image is on the left')
-          else assert(gallery.bottom <= info.top, 'mobile image is above the record')
+          assert(bounds.strip.top >= bounds.image.bottom && bounds.navigation.top >= bounds.image.bottom)
+          if (page.viewportSize().width >= 768) assert(bounds.gallery.right <= bounds.info.left, 'desktop image is on the left')
+          else assert(bounds.gallery.bottom <= bounds.info.top, 'mobile image is above the record')
           assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth))
+          return bounds
         }
-        await checkLayout()
-        await page.mouse.move(0, 0)
-        await capture(role + '-' + width + '-multi')
-        if (width === 1366) {
-          await page.setViewportSize({ width: 768, height: 820 })
-          await checkLayout()
-          await page.setViewportSize({ width, height: 860 })
+        await page.locator('.drawer-overlay.modal-enter-active').waitFor({ state: 'hidden' })
+        const sizes = width === 1366 ? [1366, 768] : [width]
+        for (const size of sizes) {
+          if (size !== width) await page.setViewportSize({ width: size, height: 820 })
+          const initial = await measure('landscape')
+          await page.mouse.move(0, 0)
+          await capture(role + '-' + size + '-landscape')
+          await drawer.getByRole('button', { name: '下一张题图' }).click()
+          assert.equal(await drawer.locator('.image-counter').innerText(), '2 / 2')
+          assert.equal(await thumbs.nth(1).getAttribute('aria-pressed'), 'true')
+          const switched = await measure('portrait')
+          await page.mouse.move(0, 0)
+          await capture(role + '-' + size + '-portrait')
+          assert.deepEqual(switched, initial, role + ' ' + size + 'px: switching photos must preserve gallery and detail positions')
+          await thumbs.first().click()
+          assert.equal(await drawer.locator('.image-counter').innerText(), '1 / 2')
+          assert.deepEqual(await measure('landscape'), initial)
         }
-        await thumbs.first().click()
-        assert.equal(await drawer.locator('.image-counter').innerText(), '1 / 2')
+        if (sizes.length > 1) await page.setViewportSize({ width, height: 860 })
       }
       await captureList('student')
       for (const item of archivedItems) {
