@@ -61,9 +61,8 @@ public class MistakeSourceRegionDto
 
 public class MistakeItemDto
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WorksheetAnalysisSnapshot? AnalysisSnapshot { get; set; }
-
+    // The conversation snapshot stays for what only it holds: attempts, the evidence hash and the saved analysis.
+    // Question text and image roles are read from Content.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConversationQuestionSnapshot? ConversationSource { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -81,6 +80,40 @@ public class MistakeItemDto
     public string QuestionId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
+
+    /// <summary>mistake-http-v7: extraction, conversation or legacy (see <see cref="MistakeSourceKind"/>).</summary>
+    public string SourceKind { get; set; } = string.Empty;
+
+    /// <summary>mistake-http-v7: the question in one shape for every source; images match <see cref="SourceRegions"/> by index.</summary>
+    public MistakeContentDto Content { get; set; } = new();
+}
+
+/// <summary>
+/// mistake-http-v7 content (version 1). A text member is null when the source has none or Emenda withholds it
+/// (extraction text only while pending review or confirmed). Explanation is extraction-only; knowledge points are
+/// conversation-only.
+/// </summary>
+public class MistakeContentDto
+{
+    public int Version { get; set; }
+    public string? Statement { get; set; }
+    public string? StudentAnswer { get; set; }
+    public string? ReferenceAnswer { get; set; }
+    public string? Explanation { get; set; }
+    public string? Evidence { get; set; }
+    public List<string> KnowledgePoints { get; set; } = new();
+    public List<MistakeContentImageDto> Images { get; set; } = new();
+}
+
+public class MistakeContentImageDto
+{
+    public string Path { get; set; } = string.Empty;
+
+    /// <summary>question (display image) or source (an original kept as evidence).</summary>
+    public string Role { get; set; } = string.Empty;
+
+    /// <summary>[x1, y1, x2, y2] inside the original when known.</summary>
+    public List<int>? Box { get; set; }
 }
 
 public class MistakePageMetaDto
@@ -451,7 +484,7 @@ public class MistakeHttpClient : IMistakeHttpClient
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
-            // List/detail can include independent conversation snapshots; legacy writes stay v3-pinned.
+            // List/detail are read against the Emenda-owned v7 document (unified source kind and content); legacy writes stay v3-pinned.
             if (method == HttpMethod.Get && (request.RequestUri!.AbsolutePath == "/api/mistakes"
                 || System.Text.RegularExpressions.Regex.IsMatch(request.RequestUri.AbsolutePath, @"^/api/mistakes/[0-9a-fA-F-]{36}$")))
                 global::Emenda.HttpContracts.MistakeHttpContract.ValidateResponse(method.Method, request.RequestUri.AbsolutePath, status, root);

@@ -123,14 +123,18 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetMistake_WorksheetSnapshot_ProjectsAnalysisIndependentlyOfReviewerCause()
+    public async Task GetMistake_WorksheetContent_ProjectsAnalysisIndependentlyOfReviewerCause()
     {
         SetupAuthenticatedClient();
         var item = new MistakeItemDto
         {
             Id = "worksheet-item", StudentId = OwnStudentId,
-            ReviewStatus = MistakeReviewStatus.Confirmed,
-            AnalysisSnapshot = new("Expand", "3x+2", "3x+6", "Distribute the factor.", "The constant was not multiplied.", 2),
+            ReviewStatus = MistakeReviewStatus.Confirmed, SourceKind = MistakeSourceKind.Extraction,
+            Content = new MistakeContentDto
+            {
+                Version = 1, Statement = "Expand", StudentAnswer = "3x+2", ReferenceAnswer = "3x+6",
+                Explanation = "Distribute the factor.", Evidence = "The constant was not multiplied."
+            },
             RootCause = "Reviewer note"
         };
         Factory.MockMistakeClient.Setup(c => c.GetMistakeItemAsync(item.Id, It.IsAny<CancellationToken>())).ReturnsAsync(item);

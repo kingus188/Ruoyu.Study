@@ -131,7 +131,9 @@ public sealed class AiTutorQuestionTests
         var item = new Ruoyu.Study.MistakeBff.HttpClients.MistakeItemDto { Id = id, StudentId = Student, Subject = 2,
             CreatedAt = "2026-11-18T00:00:00Z", ConversationActive = true,
             ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview,
-            ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "2 + 2?", StudentAttempt = new(0, "5", null), Evidence = "2 + 2 = 4" } };
+            ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "2 + 2?", StudentAttempt = new(0, "5", null), Evidence = "2 + 2 = 4" },
+            SourceKind = Ruoyu.Study.MistakeBff.HttpClients.MistakeSourceKind.Conversation,
+            Content = new() { Version = 1, Statement = "2 + 2?", StudentAnswer = "5", Evidence = "2 + 2 = 4" } };
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(id, Moq.It.IsAny<CancellationToken>())).ReturnsAsync(item);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/ai-tutor/learning/mistakes/{id}");
         request.Headers.Add(AiTutorLearningLeases.Header, lease.Token);

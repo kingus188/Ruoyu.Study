@@ -29,11 +29,18 @@ internal static class EmendaWireValidation
         {
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
-                || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive" or "AnalysisSnapshot")
+                || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
                 if (!value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var optional) || optional.ValueKind == JsonValueKind.Null) continue;
+            }
+            // mistake-http-v7 content members are always present but may be null.
+            if (type == typeof(MistakeContentDto) && property.Name is "Statement" or "StudentAnswer" or "ReferenceAnswer" or "Explanation" or "Evidence"
+                || type == typeof(MistakeContentImageDto) && property.Name == "Box")
+            {
+                Valid(value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var member));
+                if (member.ValueKind == JsonValueKind.Null) continue;
             }
             Valid(value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var field));
             Shape(field, property.PropertyType);

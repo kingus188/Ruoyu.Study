@@ -12,11 +12,13 @@
     <!-- Vendored copies of the Emenda-owned contract artifacts (ADR-0031): the
          mistake service tree is retired from this repository; these bytes are
          the consumer snapshot of the same published mistake-http v1/v2/v3
-         OpenAPI documents and their pinned schema validator. -->
+         OpenAPI documents and their pinned schema validator. List/detail reads
+         use the Emenda-owned mistake-http-v7 document and its validator
+         (Contracts/EmendaMistakeHttpContract.cs). -->
     <EmbeddedResource Include="Contracts/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v2.json" LogicalName="mistake-http-v2.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
-    <EmbeddedResource Include="Contracts/mistake-http-v5.json" LogicalName="mistake-http-v5.json" />
+    <EmbeddedResource Include="Contracts/mistake-http-v7.json" LogicalName="mistake-http-v7.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

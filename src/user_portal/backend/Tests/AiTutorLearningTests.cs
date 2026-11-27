@@ -28,8 +28,9 @@ public sealed class AiTutorLearningTests
     {
         Id = Item, StudentId = student ?? Student, Subject = 2, ReviewStatus = MistakeReviewStatus.Confirmed,
         CreatedAt = "2026-11-02T16:01:00Z", RootCause = "Existing analysis",
-        ReviewerId = "PRIVATE-REVIEWER", SourceUploadId = "PRIVATE-UPLOAD",
-        SourceRegions = [new() { SourceImagePath = "mistakes/private/test.png", BoundingBox = new() { X1 = 0, Y1 = 0, X2 = 1, Y2 = 1 } }]
+        ReviewerId = "PRIVATE-REVIEWER", SourceUploadId = "PRIVATE-UPLOAD", SourceKind = MistakeSourceKind.Legacy,
+        SourceRegions = [new() { SourceImagePath = "mistakes/private/test.png", BoundingBox = new() { X1 = 0, Y1 = 0, X2 = 1, Y2 = 1 } }],
+        Content = new() { Version = 1, Images = [new() { Path = "mistakes/private/test.png", Role = MistakeSourceKind.QuestionRole, Box = [0, 0, 1, 1] }] }
     };
     private static AiTutorLearningLeases.Lease Open(AiTutorFactory factory, CancellationToken ct = default, bool expired = false)
     {
@@ -123,6 +124,12 @@ public sealed class AiTutorLearningTests
         Assert.Contains("Existing analysis", body); Assert.Contains("mistake:" + Item, body);
         Assert.DoesNotContain("PRIVATE", body); Assert.DoesNotContain("private/test", body); Assert.DoesNotContain("studentId", body);
         using var parsed = JsonDocument.Parse(body); Assert.Equal(JsonValueKind.Null, parsed.RootElement.GetProperty("questionText").ValueKind);
+        // The picture role comes from content.images[i].role: a legacy picture is the question itself.
+        Assert.Equal("question", parsed.RootElement.GetProperty("images")[0].GetProperty("kind").GetString());
+        // Content that does not describe the regions one to one is an upstream defect and is not projected.
+        var mismatched = Mistake(); mismatched.Content.Images[0].Path = "mistakes/private/other.png";
+        f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(mismatched);
+        using var rejected = await client.SendAsync(Tool("/" + Item, lease.Token)); Assert.NotEqual(HttpStatusCode.OK, rejected.StatusCode);
         // Even another student linked to this same account cannot enter the selected student's turn.
         f.Students.Add(new StudentInfo { Id = "other" });
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake("other"));
@@ -182,6 +189,7 @@ public sealed class AiTutorLearningTests
         Assert.Contains("/api/image?path=", await own.Content.ReadAsStringAsync());
         var conversation = Mistake();
         conversation.ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Retained question" };
+        conversation.SourceKind = MistakeSourceKind.Conversation; conversation.Content.Statement = "Retained question";
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(conversation);
         using var protectedSource = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, protectedSource.StatusCode);
