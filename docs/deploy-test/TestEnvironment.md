@@ -38,7 +38,7 @@
 │  HTTP services                                           │
 │  ├─ signacore           (Identity API + bootstrap/admin SPA)│
 │  ├─ ruoyu-student       (ruoyu.study.student)              │
-│  ├─ emenda              (external image)              │
+│  ├─ emenda              (external, own start.sh)      │
 │  ├─ ruoyu-homework      (ruoyu.study.homework)             │
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
@@ -113,7 +113,7 @@ sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
-> Each Portal hosts its own administration console. The deployment script starts Emenda from its external image. See the [deployment guide](./README.md#upgrading-from-the-retired-services) for upgrades.
+> Each Portal hosts its own administration console. Emenda is deployed from its own repository's `start.sh`; the deployment script only checks its readiness. See the [deployment guide](./README.md#upgrading-from-the-retired-services) for upgrades.
 > SignaCore 由独立仓库维护；Ruoyu 部署流程使用 `SIGNACORE_IMAGE` 指定满足可编辑 bootstrap 契约的镜像并解析实际 image ID。生产应固定版本或 digest；本地联调可先在 SignaCore 仓库构建 `signacore:latest`。
 
 ### 3.4 验证服务健康
@@ -145,7 +145,7 @@ curl -s http://localhost:8500/v1/catalog/services
 |--------------|---------------|
 | signacore | TokenService, Authentication, JwtBearer |
 | ruoyu-student | GrpcService, ImageUpload, Fingerprint |
-| emenda | UploadPollingWorker, MistakeHttpEndpoints |
+| emenda | MistakeHttpEndpoints, ExtractionWorker, Request finished |
 | ruoyu-homework | HomeworkDomainService, Validation |
 | ruoyu-doclibrary | OssService, Mapster |
 
