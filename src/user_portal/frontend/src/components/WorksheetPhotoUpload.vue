@@ -5,7 +5,7 @@
       <div>
         <span class="mistake-capture-kicker">上传错题</span>
         <h2 id="capture-heading">{{ heading }}</h2>
-        <p>{{ mode ? '请按页序重新选齐整组照片，提交后可在下方查看进度。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
+        <p>{{ mode ? '请按页序重新选齐整组照片。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
       </div>
       <span class="mistake-capture-seal" aria-hidden="true">采</span>
     </header>
@@ -18,7 +18,7 @@
       <span><strong>点击上传或拖入照片</strong><small>一次最多 30 张 · JPG / PNG · 每张 15 MiB 以内</small></span>
     </button>
     <template v-else>
-      <div class="selection"><strong>已选 {{ files.length }} / 30 张</strong><span>按页序提交</span></div>
+      <div class="selection"><strong>已选 {{ files.length }} / 30 张</strong></div>
       <ol class="pages" aria-label="照片页序">
         <li v-for="(photo, index) in previews" :key="photo.url">
           <button type="button" class="photo-preview" :aria-label="'放大查看第 ' + (index + 1) + ' 页'" @click="openPreview(index)">
@@ -39,7 +39,7 @@
       <span>{{ percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…' }}</span>
     </div>
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
-    <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片，可在下方查看进度。</p>
+    <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。</p>
     <div v-if="files.length" class="capture-actions">
       <button type="button" :disabled="busy || files.length >= 30" @click="picker?.click()">继续选图</button>
       <button type="button" :disabled="busy" @click="clearPhotos">清空</button>
@@ -124,9 +124,9 @@ defineExpose({ startResubmission })
 
 <style scoped>
 .mistake-capture { padding: clamp(16px, 3vw, 28px); min-width: 0; }
-.mistake-capture-head, .selection, .capture-actions { display: flex; align-items: center; gap: 12px; }
-.mistake-capture-head, .selection { justify-content: space-between; }
-.mistake-capture-kicker, .selection span, small { color: var(--ink-muted); font-size: 12px; }
+.mistake-capture-head, .capture-actions { display: flex; align-items: center; gap: 12px; }
+.mistake-capture-head { justify-content: space-between; }
+.mistake-capture-kicker, small { color: var(--ink-muted); font-size: 12px; }
 h2 { font: 600 clamp(18px, 3vw, 22px)/1.4 var(--font-display); margin: 4px 0; }
 p { font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
 .mistake-capture-seal { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 1px solid var(--seal); border-radius: 7px; color: var(--seal); transform: rotate(4deg); font: 18px var(--font-display); }

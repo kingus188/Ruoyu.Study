@@ -227,15 +227,19 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | Returned upload | The detail drawer opens the complete-set photo picker. |
 
-**UploadRecordCard 布局（处理中）**：缩略图（多张时右下角“N 图”）+ 状态标签 + 时间（今天/昨天/M月D日 + HH:mm）、标题“N 张图片”、两行描述，底部左侧为“需要你处理”（退回、识别失败）或“学科由 AI 识别”，右侧为该状态唯一的操作或进度。卡片左缘 2px 状态色条。点击卡片打开上传记录详情。
+**Upload record cards.** Each card shows a thumbnail, image count, upload time and status. Multiple images add an “N 图” badge to the thumbnail. A 2px status strip runs along the left edge. Selecting the card opens the upload details. Returned records also show the teacher’s reason or the fallback “教师已退回此记录，请重新上传”.
 
-| 后端状态 | 状态标签 | 颜色 | 描述 | 右下角 |
-|---------|---------|------|------|-------|
-| processing | AI 识别中 | 蓝 | 正在识别题目、学科与错因。 | 转圈 + 识别中 |
-| pending（兼容旧值） | 等待处理 | 蓝 | 已进入处理队列，请稍候。 | 转圈 + 识别中 |
-| completed（Student UnderReview） | 待老师确认 | 黄 | AI 已完成识别，等待老师审核入库。 | 时钟 + 待老师确认 |
-| failed | 识别失败 | 红 | 图片质量或网络异常，识别未能完成。 | “重新拍摄”按钮 |
-| returned | 老师已退回 | 橙 | `returnReason`，为空时“教师已退回此记录，请重新上传” | “处理”按钮（打开详情） |
+| Status | Label | Student card footer |
+|--------|-------|---------------------|
+| pending | 等待处理 | Spinner with “排队中” for extractions or “识别中” for legacy uploads |
+| processing | AI 识别中 | — |
+| completed (Student UnderReview) | 待老师确认 | — |
+| recognized | 识别完成 | 去核对 › |
+| unknown | 状态待确认 | 查看结果 › |
+| failed | 识别失败 | 重新拍摄 |
+| returned | 老师已退回 | 处理 |
+
+The photo picker shows the selected count and the submission receipt shows the submitted count. Resubmission asks for the complete set in page order. Task details show the current status, any failure code and available recovery actions. The student’s recognition summary shows the question count and labels the subject when a filter is selected.
 
 **RecordCard 布局（已确认错题 / 任务卡片）**：
 

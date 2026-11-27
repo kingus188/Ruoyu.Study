@@ -23,7 +23,7 @@
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="currentVersion && selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <div>
-            <small>{{ subjectFilter ? subjects[subjectFilter] : reviewer ? '可见学科' : '本次识别' }}</small>
+            <small v-if="subjectFilter || reviewer">{{ subjectFilter ? subjects[subjectFilter] : '可见学科' }}</small>
             <h3>共识别 <b>{{ visibleQuestions.length }}</b> 道题</h3>
           </div>
           <ul aria-label="识别结果分布">
@@ -52,8 +52,7 @@
           <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
           <div class="record-results">
-            <p v-if="active(selected)" class="muted">任务已受理，正在等待或识别。此页面只自动读取状态，不自动重试提交。</p>
-            <p v-if="selected.status === 'Failed'" class="feedback error">识别失败，不代表已保存错题。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
+            <p v-if="selected.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
             <section v-if="!currentVersion && historyEntry" aria-label="版本变更记录">
               <h3>版本 {{ historyEntry.version }} · 变更记录</h3>
               <dl>
@@ -137,7 +136,7 @@ import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEm
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; closed: []; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean; target?: { job: string; question: string; studentName: string } }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
