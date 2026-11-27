@@ -42,7 +42,7 @@
           @click.stop="emit('view-detail', record)"
         >处理</button>
         <button
-          v-else-if="record.status === 'failed'"
+          v-else-if="record.status === 'failed' && !reviewer"
           type="button"
           class="upload-action"
           @click.stop="emit('reupload', record)"
@@ -53,6 +53,7 @@
           </svg>
           重新拍摄
         </button>
+        <span v-else-if="reviewer && record.status === 'failed'" class="upload-activity">查看详情 ›</span>
         <span v-else-if="record.status === 'completed'" class="upload-activity waiting">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9"/>
@@ -73,13 +74,14 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { RecordItem } from '@/types'
+import type { UploadCardRecord as RecordItem } from '../../types/emenda'
 import { useLazyImage } from '@shared/composables/useLazyImage'
 import { useProtectedMistakeImage } from '@shared/composables/useProtectedMistakeImage'
 import { useAuth } from '@/composables/useAuth'
 
 const props = defineProps<{
   record: RecordItem
+  reviewer?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -120,7 +122,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const statusLabel = computed(() => STATUS_LABELS[props.record.status] || props.record.status)
 
-const actionable = computed(() => props.record.status === 'failed' || props.record.status === 'returned')
+const actionable = computed(() => !props.reviewer && (props.record.status === 'failed' || props.record.status === 'returned'))
 
 const description = computed(() => {
   const { status, returnReason } = props.record

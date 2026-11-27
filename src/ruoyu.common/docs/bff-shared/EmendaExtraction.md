@@ -132,6 +132,10 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 ## UI and isolation
 
+Both portals render the same mistake book in their existing palettes. Use the header student switcher to open 全部学生 for pending review across the authorized scope, or select a student for their upload history and archive. The all-students view has no upload target. In a student view, uploaded questions open through their existing cards. Pending questions outside the displayed uploads remain accessible. Both portals periodically refresh active upload records and offer a retry if the read fails.
+
+The learner BFF's `GET /api/mistake/pending-items` accepts optional `studentId`, `page` and `pageSize`. It reads pending items for the authenticated account’s mapped students only, pages by canonical student ID and rejects a filter outside that mapping. The staff BFF applies the student filter within the existing review scope. Both return the extraction source and question IDs so that opening a row uses its own student and the existing version-checked confirmation flow.
+
 The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff review the linked student's authorized-subject questions. Current pending items offer confirmation according to the BFF capability. The learner can record practice after confirmation. Legacy rejection receipts remain readable but do not create supplement requests.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. A manually repeated unchanged upload preserves the frozen photo bytes and order; Emenda derives its content identity within the authorized student. Service secrets stay server-side. Model text and labels render as plain text.

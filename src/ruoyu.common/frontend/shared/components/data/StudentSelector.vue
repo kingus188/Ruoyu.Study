@@ -22,6 +22,11 @@
         <div class="menu-students">
           <p class="menu-label">关联学生 <span>STUDENTS</span></p>
           <div class="student-list">
+            <button v-if="allowAll" type="button" class="student-card"
+              :class="{ active: selectedId === null }" :aria-pressed="selectedId === null" @click="selectedId = null">
+              <span class="student-avatar" aria-hidden="true">全</span>
+              <span class="student-info"><b class="student-name">全部学生</b><small class="student-meta">查看全部待确认错题</small></span>
+            </button>
             <button
               v-for="student in sortedStudents"
               :key="student.id"
@@ -36,7 +41,7 @@
                 <span class="student-name-row">
                   <b class="student-name">{{ student.name }}</b>
                   <span v-if="student.isDefault" class="student-tag">默认</span>
-                  <span v-if="student.id === selectedStudent?.id" class="student-tag student-tag--current">当前</span>
+                  <span v-if="!allSelected && student.id === selectedStudent?.id" class="student-tag student-tag--current">当前</span>
                 </span>
                 <small class="student-meta">{{ formatMeta(student) }}</small>
               </span>
@@ -56,7 +61,7 @@
           >
             设为默认
           </button>
-          <button type="button" class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
+          <button type="button" class="confirm-btn" :disabled="!selectedId && !allowAll" @click="handleConfirm">
             确认选择
           </button>
         </div>
@@ -72,8 +77,10 @@ import type { CSSProperties } from 'vue'
 import { useStudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 import { useModalManager } from '@/composables/useModalManager'
 
+const props = defineProps<{ allowAll?: boolean; allSelected?: boolean }>()
 const emit = defineEmits<{
   confirm: [student: SharedStudent]
+  all: []
   cancel: []
 }>()
 
@@ -107,7 +114,7 @@ const sortedStudents = computed(() => {
 
 watch(showStudentSelector, async (newVal) => {
   if (newVal) {
-    selectedId.value = selectedStudent.value?.id || null
+    selectedId.value = props.allSelected ? null : selectedStudent.value?.id || null
     opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     positioned.value = false
     if (!modalOpen) { openModal(); modalOpen = true }
@@ -186,6 +193,11 @@ const handleSetDefaultAndConfirm = () => {
 }
 
 const handleConfirm = () => {
+  if (props.allowAll && selectedId.value === null) {
+    closeStudentSelector()
+    emit('all')
+    return
+  }
   const student = students.value.find(s => s.id === selectedId.value)
   if (student) {
     selectStudent(student)

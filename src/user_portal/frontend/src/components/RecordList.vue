@@ -203,7 +203,8 @@ import type { RecordItem } from '@/types'
 import type { EmendaJob } from '@shared/types/emenda'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
-import UploadRecordCard from './UploadRecordCard.vue'
+import { extractionCard } from '@shared/utils/extractionCard'
+import UploadRecordCard from '@shared/components/data/UploadRecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
@@ -256,19 +257,11 @@ const totalPages = ref(0)
 
 const activeCategory = ref(props.category)
 
-const extractionStatuses: Record<string, string> = {
-  Staging: 'pending', Queued: 'pending', Running: 'processing', Succeeded: 'recognized', Failed: 'failed',
-}
 const displayRecords = computed<RecordItem[]>(() => {
   if (!props.extractionJobs?.length || activeCategory.value !== 'pending') return recordList.value
   const studentId = selectedStudent.value?.id
-  const extractions = props.extractionJobs.map(job => ({
-    id: job.id, type: 'extraction', status: extractionStatuses[job.status] || 'unknown',
-    createdAt: job.createdAt, imageCount: job.sources.length,
-    thumbnailUrl: studentId && job.sources[0]?.id
-      ? `/api/emenda/extractions/${encodeURIComponent(job.id)}/sources/${encodeURIComponent(job.sources[0].id)}?studentId=${encodeURIComponent(studentId)}&size=thumbnail`
-      : undefined,
-  }))
+  const extractions = props.extractionJobs.map(job => extractionCard(job, studentId))
+
   return [...extractions, ...recordList.value].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 })
 // 退回和识别失败的上传记录需要学生自己处理

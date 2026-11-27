@@ -13,8 +13,8 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
-    :student-name="selectedStudent?.name || ''"
-    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :student-name="allMistakes ? '全部学生' : selectedStudent?.name || ''"
+    :student-sub="allMistakes ? '待确认错题' : selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
     :immersive="isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
     @select="setTab"
@@ -40,47 +40,25 @@
     </div>
 
     <template v-else>
-      <div v-if="activeTab === 'mistakes'" class="ip-page">
-        <div class="page-overline">
-          <span class="cn">错题本</span>
-          <span lang="en">MISTAKES</span>
-        </div>
-
-        <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
-        <EmendaWorkspace
-          :key="`${selectedStudent?.id}:${authToken}`"
-          :student-id="selectedStudent?.id || ''"
-          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
-          :fetcher="apiFetch"
-          @reupload="startResubmission"
-        >
-          <template #upload="{ files, busy, percent, admission, error, change, submit }">
-            <WorksheetPhotoUpload ref="capture" :files="files" :busy="busy" :percent="percent" :receipt="admission" :error="error" @change="change" @submit="submit" />
-          </template>
-          <template #records="{ jobs, openJob, listing, listError, refresh, hasMore, loadMore }">
-            <section class="workspace-section" aria-labelledby="processing-heading">
-              <div class="workspace-section-head">
-                <h2 id="processing-heading">处理中</h2>
-                <button v-if="jobs?.length || listError" type="button" class="refresh-uploads" :disabled="listing" @click="refresh()">刷新进度</button>
-              </div>
-              <p v-if="listError" class="compact-empty" role="alert">{{ listError }}</p>
-              <RecordList category="pending" embedded compact-empty
-                :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
-                @open-extraction="openJob" @more-extractions="loadMore"
-                @reupload="startResubmission" @need-select-student="openStudentSelector" />
-            </section>
-          </template>
-        </EmendaWorkspace>
-
-        <section class="workspace-section" aria-labelledby="confirmed-heading">
-          <div class="workspace-section-head">
-            <div>
-              <h2 id="confirmed-heading">已确认错题</h2>
-            </div>
-          </div>
-          <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
-        </section>
-      </div>
+      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" :students="students"
+        :all-students="allMistakes" :student-id="allMistakes ? '' : selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+        :fetcher="apiFetch" @reupload="startResubmission">
+        <template #select-student>
+          <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
+        </template>
+        <template #upload="{ files, busy, percent, admission, error, change, submit }">
+          <WorksheetPhotoUpload ref="capture" :files="files" :busy="busy" :percent="percent" :receipt="admission" :error="error" @change="change" @submit="submit" />
+        </template>
+        <template #processing="{ jobs, openJob, listing, hasMore, loadMore }">
+          <RecordList category="pending" embedded compact-empty
+            :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
+            @open-extraction="openJob" @more-extractions="loadMore"
+            @reupload="startResubmission" @need-select-student="openStudentSelector" />
+        </template>
+        <template #archive="{ revision }">
+          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+        </template>
+      </MistakeBook>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline">
@@ -168,18 +146,17 @@
 
     <LoginDialog role="student" :stay-on-site="!!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
-    <StudentSelector @confirm="handleStudentSelected" />
+    <StudentSelector :allow-all="canViewAllMistakes" :all-selected="allMistakes" @all="allRequested = true" @confirm="allRequested = false" />
     <ToastDisplay />
   </PortalShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue'
-import type { SharedStudent } from '@shared/composables/useStudentContext'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
-import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
+import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -245,6 +222,11 @@ const desktop = useMediaQuery(DESKTOP_QUERY)
 const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
+const allRequested = ref(false)
+const canViewAllMistakes = computed(() => activeTab.value === 'mistakes' && students.value.length > 1)
+const allMistakes = computed(() => canViewAllMistakes.value && (allRequested.value))
+watch([activeTab, () => userInfo.value?.userId], () => { allRequested.value = false })
+
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
   badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
@@ -321,8 +303,7 @@ const handleLogout = () => {
   logout()
 }
 
-const handleStudentSelected = (_student: SharedStudent) => {
-}
+
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
@@ -385,31 +366,6 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
 .access-message p { margin: 12px 0 20px; color: var(--color-text-secondary); }
 .access-message button { padding: 10px 16px; margin-right: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .access-message button:first-of-type { background: var(--color-brand); color: var(--color-surface-elevated); }
-
-
-.refresh-uploads { margin-left: auto; background: transparent; border: 0; color: var(--color-brand); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 10px; }
-.workspace-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  scroll-margin-top: 16px;
-}
-
-.workspace-section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 2px 0;
-}
-
-.workspace-section-head h2 {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
 
 
 .page-overline {

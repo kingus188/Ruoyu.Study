@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
 
-interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
+interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; target?: { job: string }; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
 class RequestFailure extends Error {
   constructor(readonly status: number, readonly code = '') { super(code) }
@@ -94,7 +94,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       const result = await json<EmendaOptions>(`${base()}/options`)
       if (!isCurrent(generation)) return
       options.value = result.data
-      if (result.data.enabled) await loadJobs(1)
+      if (result.data.enabled && !props.target) await loadJobs(1)
     } catch (cause) { if (isCurrent(generation)) discoveryError.value = failureText(cause) }
   }
   function updateLearnerRows() {
@@ -135,7 +135,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } finally {
       if (isCurrent(generation) && list === listEpoch) {
         listing.value = false
-        if (!props.reviewer && !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0) {
+        if (!listError.value && jobs.value.some(active) && listReadsRemaining-- > 0) {
           listPoll = window.setTimeout(() => void loadJobs(page.value, true), 4000)
         }
       }
@@ -391,10 +391,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   function refreshVisibleJob() {
-    if (document.visibilityState !== 'visible' || props.reviewer || detailLoading.value) return
+    if (document.visibilityState !== 'visible' || detailLoading.value) return
     const job = selected.value
     if (job) {
-      if (!active(job) || !currentVersion.value || writing.value) return
+      if (props.reviewer || !active(job) || !currentVersion.value || writing.value) return
       clearTimeout(poll)
       error.value = ''; notice.value = ''
       void openJob(job.id, true)

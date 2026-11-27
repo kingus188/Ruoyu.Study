@@ -14,7 +14,7 @@ Saving a crop, an AI-assisted edit, or a manually added missing question returns
 
 The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays retained per-question crops and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. The Processing list displays one upload card per accepted extraction alongside historical Student uploads, ordered by submission time. The confirmed archive follows below. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
 
-Students submit 1–30 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload preserves the photo bytes and order; Emenda derives the task's content identity within the authorized student, so no browser source key is generated. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; the learner list refreshes active pages every four seconds for up to 30 rounds, with manual refresh available afterwards. Selected active details also poll for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
+Students submit 1–30 ordered JPEG/PNG files (up to 15 MiB each). Multipart requests leave `Content-Type` to the browser. A manually repeated unchanged upload preserves the photo bytes and order; Emenda derives the task's content identity within the authorized student, so no browser source key is generated. HTTP 202 means admission only, not successful recognition or correction. Task pages are bounded to 100; active upload records refresh every four seconds for up to 30 rounds. Returning to the browser tab rechecks active records. Selected active details also poll for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
 
 When a student returns to the browser tab, the portal checks the open task if it still shows a pending or running status. In list view it refreshes pages with active tasks. The check also works after periodic polling has stopped and preserves the remaining polling budget.
 
@@ -96,7 +96,6 @@ src/user_portal/frontend/src/
 │   ├── WorksheetPhotoUpload.vue     # Ordered exam photo selection and whole-set resubmission
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 已确认错题 / 任务卡片（user_portal 独有：task 分支）
-│   ├── UploadRecordCard.vue         # 错题页“处理中”的上传记录卡片（状态、张数、时间、单一操作）
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
 │   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
@@ -156,6 +155,8 @@ PortalShell（共享布局）
 ```
 
 `RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 只用于错题页“处理中”区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+
+Both portals render the shared `MistakeBook`. The header student switcher offers 全部学生 for accounts with multiple linked students. That choice shows pending questions across linked students. Selecting a student restores their upload panel, records and confirmed archive. Active upload records refresh automatically. The upload panel, upload history and confirmed archive retain the existing student layout and palette.
 
 学生端没有单独的“记录”页：图片上传只服务错题（作业在作业页按任务提交，见 [ADR-0005](../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)），所以上传区、处理中的上传记录和已确认错题都放在错题页。
 
