@@ -28,7 +28,7 @@
 
 ### Archived worksheet detail
 
-The archive opens the authorized single-item detail. The adapter supports the proposed optional upstream `analysisSnapshot` from [Emenda #36](https://github.com/philfanzhou/Emenda/issues/36). It maps the statement to `questionText` and exposes `studentAnswer`, `referenceAnswer`, `explanation`, and `evidence`. The existing `description` carries the reviewer cause independently. Availability of worksheet text depends on the upstream contract and stored item. No extraction lookup or model call is needed to display it.
+The archive opens the authorized single-item detail. The adapter reads the question text from the unified `content` of Emenda's mistake-http-v7 (any source). It maps the statement to `questionText` and exposes `studentAnswer`, `referenceAnswer`, `explanation`, and `evidence`; Emenda withholds extraction text unless the item is pending review or confirmed. The existing `description` carries the reviewer cause independently. Availability of worksheet text depends on the upstream contract and stored item. No extraction lookup or model call is needed to display it.
 
 Select a confirmed card to open its detail drawer. Selecting the thumbnail opens the image preview directly. At viewport widths of 768px and above, the drawer fits its content with the current image on the left and record details on the right. Narrower screens stack the image above the record. For multiple images, the thumbnail strip and page controls share a row below the preview. The record displays available question, answer, evidence, explanation and cause fields, followed by subject and grade tags. A failed detail read offers a retry.
 

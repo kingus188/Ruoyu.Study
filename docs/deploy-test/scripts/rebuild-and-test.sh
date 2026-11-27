@@ -49,10 +49,10 @@ LEXARBOR_PUBLIC_API_PERMIT_LIMIT="${LEXARBOR_PUBLIC_API_PERMIT_LIMIT:-3000}"
 
 # Emenda（ADR-0031）：原 Mistake 服务已迁出为外部仓库 Emenda（standalone 产品模式，
 # 每调用方 API key 认证），接管同端口 5007、同一 ruoyu_study_mistake 库与 ruoyu-study
-# 桶，并显式保留 Student 轮询采集与 ADR-0014 RS256 服务身份。镜像钉 v0.1.1-rc.2；
+# 桶，并显式保留 Student 轮询采集与 ADR-0014 RS256 服务身份。镜像钉 0.1.1-rc.19（Portal 按 mistake-http-v7 读列表/详情的最低版本）；
 # 升级用 EMENDA_IMAGE 固定新 tag。EMENDA_API_KEY 建议来自部署 secret（否则每次运行
 # 随机生成，跨运行轮换）。
-EMENDA_IMAGE="${EMENDA_IMAGE:-ghcr.io/philfanzhou/emenda:v0.1.1-rc.2}"
+EMENDA_IMAGE="${EMENDA_IMAGE:-ghcr.io/philfanzhou/emenda:0.1.1-rc.19}"
 EMENDA_CONTAINER_NAME="${EMENDA_CONTAINER_NAME:-emenda}"
 EMENDA_PORT="${EMENDA_PORT:-5007}"
 EMENDA_DB_HOST="${EMENDA_DB_HOST:-192.168.100.10}"

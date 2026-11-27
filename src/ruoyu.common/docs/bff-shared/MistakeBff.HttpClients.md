@@ -64,7 +64,18 @@
 
 ## Conversation-aware consumer contract
 
-The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v5.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v5 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v4 artifacts remain immutable. `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the additive v5 transition against the preserved product v4.
+The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v7.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v7 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5 artifacts remain immutable (v5 is no longer embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
+
+### Unified mistake source (mistake-http-v7)
+
+v7 adds two required members to every `MistakeItemDto`: `sourceKind` (`extraction`, `conversation` or `legacy`) and `content`, the question in one shape for every source (`statement`, `studentAnswer`, `referenceAnswer`, `explanation`, `evidence`, `knowledgePoints`, and `images[i]` with `path`, `role` = `question`/`source` and `box`). `content.images[i]` describes `sourceRegions[i]`. Emenda withholds extraction text unless the item is pending review or confirmed, exactly as it did for the v6 `analysisSnapshot`. Portal reads them as follows:
+
+- Source checks use `MistakeSourceKind` (`IsManaged` routes extraction and conversation pictures through the per-mistake image route; `IsConversation` selects conversation-only behavior) instead of the `extract:` prefix or the presence of `conversationSource`. The upload-level review scope keeps the prefix, because pending-upload groups carry no source kind.
+- Question text comes from `content`. The learner detail shows it for every source; the learner list, the tutor source view and the tutor `read_mistake` detail keep showing it only for conversation mistakes, as before.
+- The tutor detail labels image `i` with `content.images[i].role`. Extraction crops and legacy pictures are therefore `question` (before v7 every non-conversation picture was reported as `source`). A response whose images do not match its regions is rejected.
+- The v6 `analysisSnapshot` is no longer read. `conversationSource` is still read for what only it holds: the attempts, the evidence hash and the saved analysis, plus the snapshot version gate for automatic items.
+
+This Portal requires Emenda v0.1.1-rc.19 or later (the first release serving v7): against an older Emenda, list and detail reads fail with `invalid_contract`. Deploy Emenda first.
 
 Conversation admission/status/stop/analysis use the existing `MistakeApiKeyHandler` for `X-Emenda-Api-Key` and a separate configured `X-Question-Collection-Key`. User JWTs are neither forwarded nor retained in capability leases. Portal derives actor, canonical student and owner assertions server-side. See the User Portal [conversation deployment contract](../../../user_portal/docs/modules/AiTutor/LearningTools.md#conversation-collection-deployment) for default-off rollout and the strict current-authorization callback.
 

@@ -83,17 +83,22 @@ public sealed class EmendaHttpClientTests
     [InlineData(true, 7)]
     [InlineData(false, 0)]
     [InlineData(true, 0)]
-    public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire(bool hasAnalysisSnapshot, int grade)
+    public async Task LifecycleReadsAndReviews_UseStandaloneServiceAndTrueWire(bool hasText, int grade)
     {
-        var snapshot = hasAnalysisSnapshot
-            ? new WorksheetAnalysisSnapshot("Solve x + 1 = 4.", "2", "3", "Subtract 1 from both sides.", "x = 2", 1)
-            : null;
+        // v7 content members are always present; withheld or missing text and an unknown box are JSON null.
+        var content = new MistakeContentDto
+        {
+            Version = 1,
+            Statement = hasText ? "Solve x + 1 = 4." : null, StudentAnswer = hasText ? "2" : null,
+            ReferenceAnswer = hasText ? "3" : null, Explanation = hasText ? "Subtract 1 from both sides." : null,
+            Evidence = hasText ? "x = 2" : null,
+            Images = [new MistakeContentImageDto { Path = "private/crop.png", Role = "question", Box = hasText ? [1, 2, 30, 40] : null }]
+        };
         var item = new MistakeItemDto
         {
-            AnalysisSnapshot = snapshot,
             Id = ItemId.ToString(), StudentId = Student, Subject = 1, Grade = grade,
             QuestionId = QuestionId.ToString(), SourceUploadId = $"extract:{JobId:N}",
-            ReviewStatus = MistakeReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview, SourceKind = MistakeSourceKind.Extraction, Content = content,
             SourceRegions = [new MistakeSourceRegionDto { SourceImagePath = "private/crop.png", BoundingBox = null }]
         };
         Task<string>? reviewPayload = null;
@@ -110,7 +115,8 @@ public sealed class EmendaHttpClientTests
         var result = await client.GetMistakeAsync(ItemId);
         result!.QuestionId.Should().Be(QuestionId.ToString());
         result.Grade.Should().Be(grade);
-        result.AnalysisSnapshot.Should().Be(snapshot);
+        result.SourceKind.Should().Be(MistakeSourceKind.Extraction);
+        result.Content.Should().BeEquivalentTo(content);
         (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null, null)).Success.Should().BeTrue();
         using var payload = JsonDocument.Parse(await reviewPayload!);
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);

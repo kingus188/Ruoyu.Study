@@ -38,8 +38,7 @@ public static class ConversationMistakeImages
     {
         var index = item.SourceRegions.FindIndex(region => region.SourceImagePath == path);
         var display = EmendaImageSize.Normalize(size) ?? EmendaImageSize.Full;
-        var managed = item.SourceUploadId?.StartsWith("extract:", StringComparison.Ordinal) == true
-            || item.ConversationSource is not null || IsConversationPath(path);
+        var managed = MistakeSourceKind.IsManaged(item) || IsConversationPath(path);
         if (!managed || index < 0)
             return $"/api/image?path={Uri.EscapeDataString(path)}&size={display}";
         var url = $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(item.StudentId)}";

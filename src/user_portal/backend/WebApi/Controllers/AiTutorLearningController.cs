@@ -80,11 +80,13 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         {
             var item = await reader.FindAsync(student.Id, id, ct);
             if (item is null) return NotFound();
+            var conversation = MistakeSourceKind.IsConversation(item);
             return Ok(new { id = item.Id, type = "mistake", subject = item.Subject,
                 subjectName = Ruoyu.Study.Common.Constants.SubjectConstants.GetDisplayName(item.Subject),
                 item.CreatedAt, description = item.RootCause,
-                questionText = item.ConversationSource?.Statement, studentAnswer = item.ConversationSource?.StudentAttempt?.Quote,
-                evidence = item.ConversationSource?.Evidence, referenceAnswer = item.ConversationSource?.ReferenceAnswer,
+                // The tutor source view carries text only for conversation mistakes.
+                questionText = conversation ? item.Content.Statement : null, studentAnswer = conversation ? item.Content.StudentAnswer : null,
+                evidence = conversation ? item.Content.Evidence : null, referenceAnswer = conversation ? item.Content.ReferenceAnswer : null,
                 automaticCollection = item.ConversationActive && item.ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
                 // The tutor source view validates exact per-mistake routes without a size suffix; it reads originals.
                 imageUrls = item.SourceRegions.Select(region => ConversationMistakeImages.Url(item, region.SourceImagePath, "full")).ToArray() });
