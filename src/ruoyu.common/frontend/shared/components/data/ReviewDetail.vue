@@ -351,7 +351,7 @@ watch([() => props.visible, () => props.itemId], ([newVisible, newItemId]) => {
   } else if (!newVisible) {
     detail.value = null
   }
-})
+}, { immediate: true })
 
 const handleClose = () => {
   emit('close')

@@ -1,6 +1,6 @@
 # 教师待审核列表
 
-教师“审核”页显示全部学生在当前教师授权学科内的待审核错题，逐条打开 `ReviewDetail` 弹窗确认或退回，不提供批量审核。端点实现、DTO 与公共失败映射由 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)主责；教师侧通过 `ISubjectResolver` 从教职学科配置取得权限。
+In Mistakes, choose 全部学生 in the header student switcher to review questions across the authorized scope. Selecting an individual student shows that student’s uploads, pending work and archive. Extraction questions require both a linked student and an assigned subject. Legacy reviews retain their existing subject authority. The [shared BFF](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) owns the API and failure mapping.
 
 ## 查询与权限
 
@@ -21,28 +21,10 @@ BFF 经 Mistake HTTP 客户端按每页 50 条读取上传摘要，以 `PendingC
 
 下游 `MistakeFailureException` 按共享合同映射状态与安全文案；其他异常返回 502 并记录通用日志，请求取消继续传播。当前实现不承诺单个上传读取失败后仍返回部分成功列表。
 
-## 页面行为
+## Pending questions in the mistake book
 
-- 顶部汇总条显示全部授权学科的“N 道待审核”，不随当前学生或单学科筛选变成局部数。
-- 多学科教师显示“全部”和各授权学科，数量由对应 `pending-items?page=1&pageSize=1` 的 `total` 并行读取；失败隐藏数量，不编造零值或阻塞条目列表。
-- `ReviewQueueCard` 先显示学生头像与姓名，再显示学科、年级、时间、AI 根因与“审核”入口；去掉重复“待审核”标签与“共 N 条记录”行。姓名优先用条目值，其次从已加载学生反查。
-- 点击卡片打开详情弹窗，点击缩略图打开图片；审核后刷新列表、汇总与导航待审核总数。列表与计数请求随切学生、退出、换页、刷新或卸载失效，迟到结果不能恢复旧数据。
-- 卡片沿用根因重分析状态：Pending/Running 显示“AI 分析中”，Failed 显示失败，Done 清除状态并更新文本。重新分析不改变审核状态。
+The teacher pending-items endpoint accepts an optional `studentId` in addition to the existing paging and subject parameters. The student filter applies before pagination. The list total follows both filters, and `allSubjectsTotal` remains the global badge count. Rows include `questionId` for versioned extraction review. An extraction opens the shared question workspace. Historical items open the [teacher review detail](./ReviewDetail.md).
 
-完整布局与共享弹窗宽度见[教师前端规格](../../../frontend/docs/frontend-spec.md)，详情交互见[审核详情](./ReviewDetail.md)。
+## Verification
 
-## 根因重分析刷新
-
-`useReanalyzePolling` 为列表和两个详情组件共享的模块单例。列表挂载时用 `loadActiveOnMount()` 恢复活跃任务并继续轮询；列表级 `onJobDone` 按 itemId 就地更新 `description` 与 `rootCause`，同步当前选中项和已读详情，不重排列表。
-
-任务失败保留原根因并提示错误；并行任务分别更新各自条目。详情打开时由详情显示完成提示，列表仍更新但跳过重复 toast；详情关闭时列表负责提示。卡片通过 `getStatusForItem` 独立显示对应任务状态。
-
-## 验证
-
-共享后端及教师控制器测试覆盖无学科、交集过滤、混合上传、状态过滤、分页与下游失败；真实实现位于共享库，而非历史 `backend/Controllers/MistakeController.cs`。前端专项执行实际 Vue 组件与响应式状态：
-
-```bash
-node --test tests/frontend/teacher-list-pages.test.cjs tests/frontend/portal-pending-record-card.test.cjs
-```
-
-教师前端目录执行 `npm run build`。核对汇总/筛选数量、学生优先卡片、详情关闭后任务完成、多个任务、失败保留根因和刷新恢复；前端替身不代表真实服务或部署环境已验收。通用验证命令见[前端测试入口](../../../../../tests/frontend/README.md)。
+Build both portals and run `node tests/frontend/mistake-book.browser.cjs` with Playwright. The browser fixture exercises desktop and phone layouts, student filtering and confirmation for both roles. The shared BFF and portal tests cover authorization, pagination and upstream failures.

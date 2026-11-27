@@ -80,6 +80,19 @@ public sealed class ExtractionReviewScopeTests
     }
 
     [Fact]
+    public async Task StudentFilterAppliesBeforePagingAndKeepsGlobalBadge()
+    {
+        var f = Fixture();
+        f.Controller.Request.QueryString = new QueryString("?studentId=legacy-student&pageSize=1");
+        var result = Assert.IsType<OkObjectResult>(await f.Controller.PendingItems(default));
+        var data = Assert.IsType<PendingReviewItemListResponse>(result.Value);
+        Assert.Equal(2, data.AllSubjectsTotal);
+        Assert.Equal(1, data.Total);
+        Assert.Equal("legacy-student", Assert.Single(data.Data).StudentId);
+        f.Mistakes.Verify(m => m.GetMistakeItemsByUploadAsync(OwnUpload, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task MappingFailureReturns503RatherThanAnEmptyQueue()
     {
         var f = Fixture();

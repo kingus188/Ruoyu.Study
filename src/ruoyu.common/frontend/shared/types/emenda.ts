@@ -31,3 +31,9 @@ export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promis
 export type EmendaQuestionDraft = Pick<EmendaQuestionView['question'], 'questionNumber' | 'subject' | 'statement' | 'studentAnswer' | 'referenceAnswer' | 'evidence'>
 export interface EmendaRegionResult { question: EmendaQuestionView['question'] | null; region: EmendaRegion | null }
 export type AnalyzeRegion = (questionId: string | null, region: EmendaRegion) => Promise<EmendaRegionResult | undefined>
+
+export interface UploadCardRecord {
+  [key: string]: unknown
+  id: string; type?: string; status: string; createdAt: string; imageCount: number
+  thumbnailUrl?: string; returnReason?: string
+}

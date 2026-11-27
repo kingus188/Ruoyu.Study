@@ -1,39 +1,22 @@
 <template>
-  <div v-if="discoveryError" class="emenda-discovery" role="status">
+  <div v-if="!target && discoveryError" class="emenda-discovery" role="status">
     {{ discoveryError }} <button type="button" @click="discover">重新检查识题功能</button>
   </div>
-  <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
+  <div v-else-if="!target && !reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题分析服务暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
-  <slot v-if="!reviewer" name="records" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
-  <section v-if="visible && reviewer" class="emenda-workspace" aria-label="试卷拆题">
-    <header class="workspace-head">
-      <div><h2>拆题审核</h2><p class="muted">选择上传记录，核对负责学科的题目。</p></div>
-      <button type="button" :disabled="listing" @click="loadJobs()">{{ listing ? '读取中…' : '刷新任务' }}</button>
-    </header>
-    <p v-if="listError" class="feedback error" role="alert">{{ listError }}</p>
-    <div class="jobs" :aria-busy="listing">
-      <p v-if="!jobs.length && !listing && !listError" class="muted">当前学生暂无新识题任务。</p>
-      <button v-for="job in jobs" :key="job.id" type="button" class="job-row" @click="showDetail(job.id)">
-        <span class="sheet-icon" aria-hidden="true"></span>
-        <span class="job-info"><strong>{{ statusLabel(job.status) }}</strong><small>{{ formatTime(job.createdAt) }}</small></span>
-        <span class="job-meta">{{ job.sources.length }} 张原图 · 版本 {{ job.version }}</span>
-        <span aria-hidden="true" class="chevron">›</span>
-      </button>
-    </div>
-    <nav v-if="page > 1 || hasMore" class="pagination" aria-label="识题任务分页">
-      <button type="button" :disabled="listing || page <= 1" @click="loadJobs(page - 1)">上一页</button>
-      <span>第 {{ page }} 页</span>
-      <button type="button" :disabled="listing || !hasMore || page >= 100" @click="loadJobs(page + 1)">下一页</button>
-    </nav>
-  </section>
-  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
+  <slot name="records" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
+  <dialog v-if="visible || target" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
     <header class="detail-head">
-      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
+      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected"><template v-if="target">{{ target.studentName }} · </template>{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
       <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
     </header>
     <div class="detail-body">
+      <p v-if="target && !visible" class="feedback" role="status">
+        {{ discoveryError || (options ? '识题功能暂不可用。' : '正在读取错题…') }}
+        <button v-if="discoveryError || options" @click="discover">重试</button>
+      </p>
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
@@ -154,9 +137,12 @@ import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaAdjustments from './EmendaAdjustments.vue'
 import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
-const emit = defineEmits<{ reupload: [status: string] }>()
-const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice } = useEmendaWorkspace(props, focusSavedQuestion)
+const emit = defineEmits<{ reupload: [status: string]; closed: []; saved: [] }>()
+const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean; target?: { job: string; question: string; studentName: string } }>()
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice } = useEmendaWorkspace(props, id => {
+  emit('saved')
+  void focusSavedQuestion(id)
+})
 const subjectFilter = ref(0)
 const subjectIds = computed(() => [...new Set(questions.value.map(view => view.question.subject))])
 const visibleQuestions = computed(() => !subjectIds.value.includes(subjectFilter.value) ? questions.value : questions.value.filter(view => view.question.subject === subjectFilter.value))
@@ -196,10 +182,21 @@ function showDetail(id: string) {
   container.value?.showModal()
   void openJob(id)
 }
+watch([container, visible], async ([dialog, enabled]) => {
+  const target = props.target
+  if (!target || !dialog) return
+  if (!dialog.open) dialog.showModal()
+  if (enabled) {
+    await openJob(target.job)
+    const normalized = (id: string) => id.replace(/-/g, '').toLowerCase()
+    const question = questions.value.find(view => normalized(view.question.id) === normalized(target.question))
+    if (dialog.open && question) await focusSavedQuestion(question.question.id)
+  }
+}, { flush: 'post' })
 function dismiss() { container.value?.close() }
 function onDialogClose() {
   // A queued native close event may arrive after the next record has opened.
-  if (!container.value?.open) close()
+  if (!container.value?.open) { close(); emit('closed') }
 }
 function reupload(status: string) {
   dismiss()
@@ -217,7 +214,7 @@ function formatTime(value: string) { const date = new Date(value); return Number
 <style scoped>
 .decision { margin-inline-start: auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; color:var(--color-brand); }
 .decision .primary { min-height:44px; }
-.emenda-workspace, .extraction-dialog {
+.extraction-dialog {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--ink);
@@ -225,12 +222,11 @@ function formatTime(value: string) { const date = new Date(value); return Number
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
-.emenda-workspace { margin-block: 24px; padding: clamp(16px, 3vw, 32px); }
 .extraction-dialog { margin: auto; width: min(900px, calc(100% - 48px)); max-height: 90dvh; padding: 0; box-shadow: var(--shadow-elevated); overflow: hidden; }
 .extraction-dialog[open] { display: flex; flex-direction: column; }
 .extraction-dialog::backdrop { background: rgb(24 34 28 / 54%); }
 :global(html:has(.extraction-dialog[open])) { overflow: hidden; }
-.workspace-head, .detail-head, .question-head, .pagination {
+.detail-head, .question-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -238,9 +234,9 @@ function formatTime(value: string) { const date = new Date(value); return Number
 }
 .detail-head { padding: 8px clamp(16px, 4vw, 32px); border-bottom: 1px solid var(--line); flex: none; }
 .detail-body { overflow: auto; overscroll-behavior: contain; padding: 20px clamp(14px, 4vw, 32px); background: var(--paper); }
-.workspace-head h2, h3 { font: 600 1rem/1.45 var(--font-sans); }
+h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
-.muted, small, figcaption, .job-meta, .subject, dt { font-size: 13px; color: var(--ink-muted); }
+.muted, small, figcaption, .subject, dt { font-size: 13px; color: var(--ink-muted); }
 .muted { margin-block: 6px; }
 button, select, textarea { font: inherit; color: inherit; max-width: 100%; }
 button, select {
@@ -257,13 +253,7 @@ button:disabled { opacity: .54; cursor: not-allowed; }
   button:not(.close-btn):not(:disabled):hover { border-color: var(--color-brand); }
 }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.jobs { display: grid; gap: 8px; margin-top: 18px; }
-.job-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: start; background: white; }
-.job-info small, .record-options small { display: block; margin-top: 3px; font: 13px/1.5 var(--font-sans); }
-.sheet-icon { position: relative; width: 34px; height: 42px; border: 1px solid var(--line); border-radius: 3px 8px 3px 3px; background: var(--paper-high); }
-.sheet-icon::after { content: ''; position: absolute; inset: 12px 7px auto; height: 6px; border-block: 2px solid var(--color-brand-lighter); }
-.chevron { font-size: 16px; color: var(--color-brand); }
-.pagination { justify-content: center; margin-top: 16px; font-size: 13px; }
+.record-options small { display: block; margin-top: 3px; font: 13px/1.5 var(--font-sans); }
 .record-options { border-block-end: 1px solid var(--line); }
 .record-options summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink-soft); font-size: 13px; }
 .record-options summary strong { margin-inline-end: auto; font: 400 .875rem/1.5 var(--font-sans); }
@@ -339,11 +329,6 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .recognition-summary { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .recognition-summary ul { grid-row: 2; grid-column: 1 / -1; }
   .jump-to-mistakes { display: block; grid-area: 1 / 2; color: var(--color-brand); }
-  .workspace-head { flex-wrap: wrap; }
-  .job-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; }
-  .job-meta { grid-column: 2; }
-  .sheet-icon, .chevron { grid-row: 1 / 3; }
-  .chevron { grid-column: 3; }
   .action-form { padding: 12px; }
   .action-form > button { width: 100%; }
 }

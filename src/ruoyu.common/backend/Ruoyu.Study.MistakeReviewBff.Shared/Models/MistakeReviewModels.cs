@@ -46,6 +46,7 @@ public class PendingReviewUploadItem
 
 public class PendingReviewItemDto
 {
+    public string QuestionId { get; set; } = string.Empty;
     public string Id { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }

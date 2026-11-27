@@ -67,7 +67,7 @@ function harness() {
   return { auth, toasts, unlocks, requests, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
-    card: (record, emit) => component(path.join(frontend, 'src/components/UploadRecordCard.vue'), vue.reactive({ record }), emit),
+    card: (record, emit) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record }), emit),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -168,15 +168,14 @@ test('错题 makes extraction the only default upload while retaining legacy rec
     const app = h.app(); await settle()
     const view = app.render()
     assert.equal(view.named('/UploadZone.vue').length, 0, 'the whole-image uploader must not compete with extraction')
-    const workspace = view.named('/EmendaWorkspace.vue')
+    const workspace = view.named('/MistakeBook.vue')
     assert.equal(workspace.length, 1)
     assert.equal(workspace[0].props['student-id'], 'fixture-student')
     assert.equal(workspace[0].props.fetcher, h.auth.apiFetch)
     const lists = view.named('/RecordList.vue')
     assert.deepEqual(plain(lists.map(list => list.props.category)), ['pending', 'mistake'])
-    const order = ['/EmendaWorkspace.vue', '处理中', '/RecordList.vue', '已确认错题']
-      .map(marker => view.nodes.findIndex(x => marker.startsWith('/') ? x?.type?.name?.endsWith(marker) : x === marker))
-    assert.ok(order.every((index, i) => index >= 0 && (i === 0 || index > order[i - 1])), `section order ${order}`)
+    assert.equal(typeof workspace[0].children.processing, 'function')
+    assert.equal(typeof workspace[0].children.archive, 'function')
   } finally { h.stop() }
 })
 
@@ -188,12 +187,12 @@ test('upload requested before login lands on extraction without replaying an old
     h.auth.showLogin('upload')
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
-    assert.equal(app.render().named('/EmendaWorkspace.vue').length, 1)
+    assert.equal(app.render().named('/MistakeBook.vue').length, 1)
     assert.equal(app.render().named('/UploadZone.vue').length, 0)
     assert.equal(h.requests.some(url => url.includes('/api/image/upload')), false)
 
     h.auth.selectStudent({ id: 'fixture-student-2', name: 'Second', isDefault: false }); await settle()
-    assert.equal(app.render().named('/EmendaWorkspace.vue')[0].props['student-id'], 'fixture-student-2')
+    assert.equal(app.render().named('/MistakeBook.vue')[0].props['student-id'], 'fixture-student-2')
   } finally { h.stop() }
 })
 

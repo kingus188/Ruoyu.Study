@@ -42,7 +42,7 @@ test('Daily navigation requires a confirmed English assignment', async t => {
         await page.getByText('每日学习 · 全班', { exact: true }).waitFor()
       } else {
         assert.equal(await daily.count(), 0)
-        assert.match(await nav.locator('[aria-current="page"]').innerText(), /审核/)
+        assert.match(await nav.locator('[aria-current="page"]').innerText(), /错题/)
       }
     })
   }

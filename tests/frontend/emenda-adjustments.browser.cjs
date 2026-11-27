@@ -149,11 +149,7 @@ async function run() {
       await page.getByLabel('账号', { exact:true }).fill('fixture-account')
       await page.getByLabel('密码', { exact:true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      if (role === 'user') await page.getByText('去核对 ›', { exact:true }).click()
-      else {
-        await page.getByRole('button', { name:'审核', exact:true }).first().click()
-        await page.locator('.job-row').filter({ hasText:'识别已完成' }).click()
-      }
+      await page.getByText('去核对 ›', { exact:true }).click()
       const question = page.locator('.question').first()
       const details = page.locator('dialog.extraction-dialog[open]')
       await details.locator('.record-options summary').click()

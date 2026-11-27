@@ -12,9 +12,9 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
-    :student-name="selectedStudent?.name || ''"
-    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
-    :can-switch="students.length > 1"
+    :student-name="allMistakes ? '全部学生' : selectedStudent?.name || ''"
+    :student-sub="allMistakes ? '待确认错题' : selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :can-switch="canViewAllMistakes || students.length > 1"
     :hide-student-switch="activeTab === 'vocabulary' || students.length === 0"
     @select="setTab"
     @students="openStudentSelector"
@@ -30,27 +30,16 @@
     />
 
     <template v-else>
-      <div v-if="activeTab === 'review'" class="ip-page">
-        <div class="page-overline">
-          <span class="cn">错题审核</span>
-          <span lang="en">REVIEW</span>
-        </div>
-        <EmendaWorkspace
-          :student-id="selectedStudent?.id || ''"
-          :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
-          :fetcher="apiFetch"
-          reviewer
-        />
-        <RecordList category="pending" embedded @need-select-student="openStudentSelector" />
-      </div>
-
-      <div v-else-if="activeTab === 'mistakes'" class="ip-page">
-        <div class="page-overline">
-          <span class="cn">错题归档</span>
-          <span lang="en">MISTAKES</span>
-        </div>
-        <RecordList category="mistake" embedded @need-select-student="openStudentSelector" />
-      </div>
+      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer :students="students"
+        :all-students="allMistakes" :student-id="allMistakes ? '' : selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+        :fetcher="apiFetch" :subjects="teacherSubjects" @count="publishReviewTotal" @saved="refreshBadges({ review: true, homework: false })">
+        <template #legacy="{ itemId, close, saved }">
+          <ReviewDetail :visible="true" :item-id="itemId" @reviewed="saved" @close="close" />
+        </template>
+        <template #archive="{ revision }">
+          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+        </template>
+      </MistakeBook>
 
       <div v-else-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline-row">
@@ -114,7 +103,7 @@
 
     <LoginDialog role="teacher" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
-    <StudentSelector @confirm="handleStudentSelected" />
+    <StudentSelector :allow-all="canViewAllMistakes" :all-selected="allMistakes" @all="allRequested = true" @confirm="allRequested = false" />
     <NudgeSheet />
     <ToastDisplay />
   </PortalShell>
@@ -124,7 +113,6 @@
 import { ref, watch, computed, onMounted } from 'vue'
 import { apiUrl } from '@shared/utils/url'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
-import type { SharedStudent } from '@shared/composables/useStudentContext'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
@@ -133,7 +121,8 @@ import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
-import EmendaWorkspace from '@shared/components/data/EmendaWorkspace.vue'
+import MistakeBook from '@shared/components/data/MistakeBook.vue'
+import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
@@ -141,7 +130,7 @@ import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
 import { useNavBadges } from './composables/useNavBadges'
 
-type TabId = 'review' | 'mistakes' | 'homework' | 'vocabulary' | 'me'
+type TabId = 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
 // The sign-in line comes from this Portal's rotation pool (ADR-0030); the default stays when it is empty or unreachable.
 const DEFAULT_LANDING_TITLE = '把每一次审核，\n都变成学生的底气。'
@@ -150,7 +139,6 @@ const landingTitle = ref('')
 let landingQuoteRequested = false
 
 const baseTabs = [
-  { id: 'review', label: '审核', icon: 'review' },
   { id: 'mistakes', label: '错题', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
   { id: 'vocabulary', label: '日常', icon: 'daily' },
@@ -164,13 +152,17 @@ const {
 } = useAuth()
 
 // Navigation counts: the whole review queue, and the current student's homework waiting to be graded.
-const { reviewBadge, homeworkBadge, refreshBadges: readBadgeCounts } = useNavBadges()
+const { reviewBadge, homeworkBadge, publishReviewTotal, refreshBadges: readBadgeCounts } = useNavBadges()
 
-const activeTab = ref<TabId>('review')
-// Each mounted page publishes its badge from the list response it loads anyway, so only the
-// badges of unmounted pages need their own count query on login or student changes.
+const activeTab = ref<TabId>('mistakes')
+const allRequested = ref(false)
+const canViewAllMistakes = computed(() => activeTab.value === 'mistakes' && isLoggedIn.value)
+const allMistakes = computed(() => canViewAllMistakes.value && (allRequested.value || !selectedStudent.value))
+watch([activeTab, () => userInfo.value?.userId], () => { allRequested.value = false })
+
+// Pending responses include the global badge count even in a single-student view.
 const refreshBadges = (overrides: { review?: boolean; homework?: boolean } = {}) => {
-  void readBadgeCounts({ review: activeTab.value !== 'review', homework: activeTab.value !== 'homework', ...overrides })
+  void readBadgeCounts({ review: activeTab.value !== 'mistakes', homework: activeTab.value !== 'homework', ...overrides })
 }
 const canViewDaily = computed(() =>
   isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
@@ -179,10 +171,10 @@ const tabs = computed(() => baseTabs
   .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
   .map(tab => ({
     ...tab,
-    badge: tab.id === 'review' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+    badge: tab.id === 'mistakes' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
   })))
 watch(canViewDaily, allowed => {
-  if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'review'
+  if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'
 })
 const { loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
@@ -233,11 +225,10 @@ const setTab = (tab: string) => {
 
 const handleLogout = () => {
   logout()
-  activeTab.value = 'review'
+  activeTab.value = 'mistakes'
 }
 
-const handleStudentSelected = (_student: SharedStudent) => {
-}
+
 
 watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()

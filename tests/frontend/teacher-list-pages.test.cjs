@@ -176,7 +176,7 @@ test('the review queue shows the summary, counted subject filters and queue card
     // A student missing from the list response is named from the teacher's linked students.
     assert.equal(view.named('/ReviewQueueCard.vue')[0].props.record.studentName, '陈若愚')
 
-    const counts = h.requests.filter(url => url.includes('pending-items') && url.includes('pageSize=1'))
+    const counts = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1')
     assert.equal(counts.length, 0, 'the list returns all authorized subject counts without extra requests')
   } finally { h.stop() }
 })
@@ -241,7 +241,7 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
     assert.equal(view.classed('list-stats').length, 0, 'no repeated 共 N 条记录 row')
     assert.match(textOf(view.classed('list-note')[0]), /教师不能在这里删除/)
 
-    const counts = h.requests.filter(url => url.includes('/api/mistake/list') && url.includes('pageSize=1')).map(url => new URL(url, 'http://fixture').searchParams)
+    const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')
     assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3', null].sort())
 
@@ -462,22 +462,21 @@ test('navigation badges ride along with the page lists instead of duplicate coun
     const app = h.app()
     await h.login(); await settle()
     const badges = () => Object.fromEntries(app.ui.tabs.value.map(tab => [tab.id, tab.badge]))
-    // Login lands on 审核: the mounted queue publishes its own total, so only the homework
-    // badge needs a count query and no pageSize=1 pending-items request is made.
-    assert.deepEqual(badges(), { review: 0, mistakes: undefined, homework: 1, vocabulary: undefined, me: undefined })
-    assert.equal(h.requests.some(url => url.includes('pending-items') && url.includes('pageSize=1')), false)
+    // The mounted mistake book publishes the global total from its pending rows.
+    assert.deepEqual(badges(), { mistakes: 0, homework: 1, vocabulary: undefined, me: undefined })
+    assert.equal(h.requests.some(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1'), false)
     const homeworkCount = h.requests.filter(url => /\/api\/homework\?/.test(url)).map(url => new URL(url, 'http://fixture').searchParams).at(-1)
     assert.equal(homeworkCount.get('status'), '2'); assert.equal(homeworkCount.get('studentId'), 'student-a')
 
     const queue = h.queue(); await queue.ui.loadRecords(); await settle()
-    assert.equal(badges().review, 5, 'the queue response allSubjectsTotal publishes the review badge')
+    assert.equal(badges().mistakes, 5, 'the queue response allSubjectsTotal publishes the review badge')
     const board = h.board(); await board.ui.loadRecords(); await settle()
     assert.equal(badges().homework, 1, 'the task list statusCounts publishes the homework badge')
 
     // A failed explicit read hides that badge instead of keeping a stale or invented number.
     h.setCounts('failure')
     await app.ui.refreshBadges({ review: true, homework: false }); await settle()
-    assert.equal(badges().review, 0)
+    assert.equal(badges().mistakes, 0)
     assert.equal(badges().homework, 1)
   } finally { h.stop() }
 })
@@ -488,15 +487,16 @@ test('student changes only query the badges of pages that are not mounted', asyn
     const app = h.app()
     await h.login(); await settle()
     const queue = h.queue(); await queue.ui.loadRecords(); await settle()
-    assert.equal(app.ui.tabs.value.find(tab => tab.id === 'review').badge, 5)
+    assert.equal(app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge, 5)
 
     // On the homework page a student switch re-reads the review total only; the mounted
     // homework board reloads its list and publishes the homework badge itself.
+    const reviewQueriesBefore = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').length
     const homeworkQueriesBefore = h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length
     app.ui.activeTab.value = 'homework'
     h.auth.selectStudent(h.auth.students.value[1]); await settle()
-    const badgeQueries = h.requests.filter(url => url.includes('pending-items') && url.includes('pageSize=1'))
-    assert.equal(badgeQueries.length, 1, 'the unmounted review page queries its own count')
+    const badgeQueries = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1')
+    assert.equal(badgeQueries.length, reviewQueriesBefore + 1, 'the unmounted review page queries its own count')
     assert.equal(h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length, homeworkQueriesBefore,
       'the mounted homework page does not re-query its badge count')
   } finally { h.stop() }

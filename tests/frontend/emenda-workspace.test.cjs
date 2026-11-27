@@ -56,15 +56,12 @@ test('disabled extraction shows learner unavailability without offering whole-im
   await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
 })
 
-test('staff queue reports a failed list read outside the record dialog and clears it on refresh', async () => {
+test('staff list failures stay separate from detail errors and clear on refresh', async () => {
   let unavailable = true
   const p = page((url, options) => url.includes('/extractions?') && unavailable ? fail() : routes(url, options), { reviewer: true })
   await flush()
   assert.ok(p.ui.listError.value)
   assert.equal(p.ui.error.value, '')
-  const queue = (await p.html()).split('<dialog')[0]
-  assert.ok(queue.includes(p.ui.listError.value))
-  assert.doesNotMatch(queue, /当前学生暂无新识题任务/)
   unavailable = false
   await p.ui.loadJobs()
   assert.equal(p.ui.listError.value, '')
@@ -263,11 +260,11 @@ test('one accepted set appears immediately, survives stale reads and advances in
   assert.equal(p.timers.size, 0); p.dispose()
 })
 
-for (const view of ['list', 'detail']) test(`returning to the learner ${view} reads a long-running job once after polling expires`, async () => {
+for (const [role, view] of [['learner', 'list'], ['learner', 'detail'], ['teacher', 'list']]) test(`returning to the ${role} ${view} reads a long-running job once after polling expires`, async () => {
   const running = job({ status: 'Running', questions: [] }), finished = job({ questions: [] })
   const response = deferred()
   let resume = false
-  const p = page((url, options) => resume ? response.promise : routes(url, options, { job: running }))
+  const p = page((url, options) => resume ? response.promise : routes(url, options, { job: running }), { reviewer: role === 'teacher' })
   await flush()
   if (view === 'detail') await p.ui.openJob(running.id)
   for (let round = 0; round < 30; round++) {
@@ -285,7 +282,8 @@ for (const view of ['list', 'detail']) test(`returning to the learner ${view} re
   changeVisibility('visible')
   const reads = p.calls.slice(before)
   assert.equal(reads.length, 1)
-  assert.equal(reads[0].url, view === 'detail' ? '/api/emenda/extractions/job1?studentId=student-a' : '/api/emenda/extractions?studentId=student-a&page=1')
+  const base = role === 'teacher' ? 'api/emenda/extractions' : '/api/emenda/extractions'
+  assert.equal(reads[0].url, base + (view === 'detail' ? '/job1?studentId=student-a' : '?studentId=student-a&page=1'))
   assert.equal(reads[0].options.method ?? 'GET', 'GET')
   response.resolve(ok(view === 'detail' ? finished : [finished]))
   await flush()

@@ -85,12 +85,10 @@ async function run() {
       await p.getByLabel('账号',{exact:true}).fill('fixture-account')
       await p.getByLabel('密码',{exact:true}).fill('fixture-password')
       await p.locator('button[type=submit]').click()
-      if(role!=='user') await p.getByRole('button',{name:'审核',exact:true}).first().click()
       portals.push({role,p,open:async()=>{
         const dialog=p.locator('dialog.extraction-dialog[open]')
         if(await dialog.count()) await dialog.getByRole('button',{name:'关闭详情'}).click()
-        if(role==='user') await p.getByText('去核对 ›',{exact:true}).click()
-        else await p.locator('.job-row').filter({hasText:'识别已完成'}).click()
+        await p.getByText('去核对 ›',{exact:true}).click()
         await p.locator('.question .decision, .question .confirmed-toggle').first().waitFor()
       }})
     }

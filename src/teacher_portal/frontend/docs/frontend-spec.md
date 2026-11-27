@@ -111,14 +111,13 @@ PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单（按权限显示切站目标）
-   ├─ 审核：双语眉题 + RecordList(category="pending", embedded)
-   ├─ 错题：双语眉题 + RecordList(category="mistake", embedded)
+   ├─ Mistakes: shared MistakeBook (upload history, pending questions and confirmed archive)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
    ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍是唯一的错题/作业数据入口，原有分页、详情、创建任务和打卡进度均保留；审核、错题页按学科筛选，作业页按状态筛选。`embedded` 隐藏内部一级分类条并适配 `.ip-page`。背单词概览（`VocabularyOverview`）目前不在任何页面挂载。日常页由 `DailyBoard` 呈现全部管辖学生，规则与接口见 [教师日常：全班看板](../../docs/modules/DailyRoster.md)。桌面 ≥1024px 使用左侧 rail，移动端使用底部五项导航。
+The shared mistake book uses the teacher palette. The confirmed archive and homework still use the local embedded `RecordList`. Daily uses `DailyBoard`. Desktop uses the navigation rail and mobile uses the bottom navigation.
 
 各一级页仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。作业页保留眉题右侧的“新建任务”，沿用原有创建入口。
 
@@ -154,19 +153,18 @@ PortalShell（共享布局）
 **登录前后的页面**：
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
 - `restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。本地 access token 仍有效时不经过该状态。没有本地资料缓存时，`/me` 成功后同样进入登录态并写回缓存；`/me` 进行中退出登录或换账号登录，其迟到结果会被丢弃；`/me` 10 秒未响应即中止，保留已从缓存恢复的状态。
-- 登录成功后进入默认一级页“审核”，嵌入的 `RecordList(category="pending")` 挂载并加载待审核数据；退出登录回到 `LoginLanding`，再次登录仍从“审核”开始。
+- Sign-in opens Mistakes. Logging out returns to the landing page.
 
 ### 2. 一级页布局
 
 | 一级页 | 说明 |
 |-------|------|
-| 审核 | 待审核队列，跨学生、按授权科目筛选，点击进入逐条审核 |
-| 错题 | 保留“错题归档 MISTAKES”眉题；当前学生的已确认错题与 AI 重新分析 |
+| 错题 | Upload history and confirmed mistakes for the selected student. Select 全部学生 in the header switcher to see all authorized pending questions and optionally filter by subject. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
-**导航角标**：“审核”显示待审核总数（跨学生、跨授权学科）；“作业”显示当前学生待批阅的普通作业数（`statusCounts[2]`，打卡批次无状态不计入）。角标随已有的列表往返合并刷新：审核队列响应的 `allSubjectsTotal` 与作业任务列表响应的 `statusCounts` 直接发布对应角标，登录、切换学生或完成批阅后随列表重载免费更新，不再单独发起 `pending-items?page=1&pageSize=1` 或 `status=2&page=1&size=1` 计数请求；仅当对应页面未挂载（如在其他一级页切换学生）时，`useNavBadges` 才为未挂载页面的角标补一次计数查询。切到对应一级页时挂载的列表会加载并顺带刷新角标；新一轮刷新取消旧请求；读取失败或为 0 时不显示角标，列表响应缺失计数时角标保持原值。
+The Mistakes badge counts all authorized pending questions across students and subjects. Signing in and changing the selected student refresh it. Queue responses publish `allSubjectsTotal` even when filtered. The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 2.1 作业批改入口（2026-10 UI 调整）
 
@@ -180,15 +178,15 @@ PortalShell（共享布局）
 
 | 功能 | 说明 |
 |------|------|
-| 队列汇总 | 列表上方的深色汇总条显示全部待审核条数（跨学生、跨授权科目，不受当前学科筛选影响）与“逐条确认，不批量处理”说明；条数未知时显示“—” |
-| 待审核列表 | `ReviewQueueCard`：缩略图（右下角图片张数）；首行学生头像与姓名、学科、年级、时间（今天/昨天 HH:mm，更早只显示日期）；其下“AI”标记加根因摘要（2 行截断），没有摘要时显示“逐条核对原图与 AI 错因”；底部“逐条审核”与“审核 ›”，AI 重新分析进行中或失败时底部左侧改为对应状态 |
-| 点击进入详情 | 点击卡片打开 ReviewDetail 弹窗（点击缩略图只预览图片） |
+| Queue count | The inline list shows the filtered total. The navigation badge keeps the global total. |
+| Pending questions | Each row identifies the student, subject and question. Choose 全部学生 or an individual student in the portal header. |
+| Open a question | An extraction opens its versioned question in the shared workspace. A historical item opens ReviewDetail. The following legacy detail actions apply to historical items. |
 | 查看完整图片 | 详情页显示大图，支持缩放/拖拽/多图切换 |
 | 查看根因分析 | 显示 AI 生成的错误根因（纯文本），教师可编辑 |
 | 编辑学科/年级 | 详情页可修改学科和年级 |
 | 确认错题 | 点击"确认"按钮，调用 `POST /api/mistake/review-item` |
 | 退回错题 | 点击"退回"按钮，弹出退回原因模态框，填写后调用 `POST /api/mistake/review-item`（status=3，含 returnReason） |
-| 科目筛选 | 按教师负责的科目筛选待审核错题；多科目教师的“全部”和每个科目后显示待审核条数。条数直接使用列表响应中的 `allSubjectsTotal` 与 `subjectCounts`，只涵盖教师授权学科；不再为每个学科另发计数请求；计数缺失时只隐藏数字，不影响列表 |
+| Subject filter | Teachers with multiple assigned subjects can narrow the queue within their authorized subjects. |
 
 **审核详情页布局（ReviewDetail）**：
 ```
@@ -222,7 +220,7 @@ PortalShell（共享布局）
 | 功能 | 说明 |
 |------|------|
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
-| 科目筛选 | 按教师负责的科目筛选，保留“全部”；多科目教师的“全部”和每个科目后显示当前学生的错题数，用 `mistake/list?page=1&pageSize=1&studentId=`（分别不带和带 `subject`）的 `total` 读取，与列表并行请求；读取失败只隐藏数字 |
+| Subject filter | Teachers with multiple assigned subjects can narrow the queue within their authorized subjects. |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
 | 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除，可在详情中“AI 重新分析根因”且不改变审核状态 |
@@ -253,7 +251,6 @@ PortalShell（共享布局）
 ```
 
 - 错题本记录不显示状态标签，学科和年级标签上移至 `info-header` 行（与导入时间同行），导入时间右对齐
-- 待审核记录改用 `ReviewQueueCard`（见“3. 单条错题审核”），不再显示重复的“待审核”状态标签和“共 N 条记录”统计行；AI 重新分析完成后就地更新摘要；学科按学科类型着色：数学(蓝)、语文(黄)、英语(绿)、物理(橙)、化学(紫)、生物(绿)、历史(红)、地理(蓝)、政治(紫)，未知学科使用默认灰色
 - 年级标签始终使用默认灰色样式
 
 ### 4.1 作业本任务卡片

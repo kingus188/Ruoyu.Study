@@ -56,6 +56,8 @@ public class MistakeReviewController : ControllerBase
         if (pageSize <= 0) pageSize = 20;
         if (pageSize > 100) pageSize = 100;
 
+        if (Request.Query["studentId"].Count > 1) return BadRequest();
+        var studentFilter = Request.Query["studentId"].ToString();
         var subjectsParam = Request.Query["subjects"].ToString();
         List<int>? subjects = null;
         var hasSubjectFilter = !string.IsNullOrWhiteSpace(subjectsParam);
@@ -121,6 +123,8 @@ public class MistakeReviewController : ControllerBase
             allUploads = allUploads.Where(upload => reviewerSubjects.Contains(upload.Subject)).ToList();
             allUploads = await ExtractionReviewScope.FilterAsync(allUploads, User, _studentClient, cancellationToken);
             var allTotal = allUploads.Sum(upload => (int)upload.PendingCount);
+            if (studentFilter.Length > 0)
+                allUploads = allUploads.Where(u => string.Equals(u.StudentId, studentFilter, StringComparison.OrdinalIgnoreCase)).ToList();
             var subjectCounts = reviewerSubjects.Distinct().ToDictionary(subject => subject,
                 subject => allUploads.Where(upload => upload.Subject == subject).Sum(upload => (int)upload.PendingCount));
             allUploads = allUploads.Where(upload => subjects.Contains(upload.Subject)).ToList();
@@ -141,23 +145,23 @@ public class MistakeReviewController : ControllerBase
                 });
             }
 
-            var skipCount = (page - 1) * pageSize;
-            var seenUploadIds = new HashSet<string>();
+            var skipCount = (long)(Math.Max(1, page) - 1) * pageSize;
+
             var seenItemIds = new HashSet<string>();
             var pagedItems = new List<PendingReviewItemDto>();
             var itemsSkipped = 0;
             var itemsCollected = 0;
             var needMoreItems = true;
 
-            foreach (var upload in allUploads)
+            foreach (var source in allUploads.GroupBy(u => u.SourceUploadId))
             {
                 if (!needMoreItems) break;
-                if (!seenUploadIds.Add(upload.SourceUploadId))
-                    continue;
+                var upload = source.First();
+                var sourceCount = source.Sum(summary => summary.PendingCount);
 
-                if (itemsSkipped + upload.PendingCount <= skipCount)
+                if (itemsSkipped + sourceCount <= skipCount)
                 {
-                    itemsSkipped += (int)upload.PendingCount;
+                    itemsSkipped += sourceCount;
                     continue;
                 }
 
@@ -167,7 +171,8 @@ public class MistakeReviewController : ControllerBase
 
                 foreach (var item in itemsResponse.Items
                     .Where(i => i.ReviewStatus == MistakeReviewStatus.PendingReview
-                                && subjects.Contains(i.Subject)))
+                                && subjects.Contains(i.Subject)
+                                && (studentFilter.Length == 0 || string.Equals(i.StudentId, studentFilter, StringComparison.OrdinalIgnoreCase))))
                 {
                     if (!seenItemIds.Add(item.Id))
                         continue;
@@ -190,6 +195,7 @@ public class MistakeReviewController : ControllerBase
                             Grade = item.Grade,
                             GradeName = Mappings.GradeToName(item.Grade),
                             SourceUploadId = item.SourceUploadId,
+                            QuestionId = item.QuestionId,
                             ThumbnailUrl = firstRegion != null
                                 ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "small")
                                 : null,
