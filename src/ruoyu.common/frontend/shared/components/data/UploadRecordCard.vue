@@ -32,9 +32,8 @@
         <span class="upload-time">{{ timeLabel }}</span>
       </span>
       <span class="upload-title">{{ record.imageCount || 1 }} 张图片</span>
-      <span class="upload-desc">{{ description }}</span>
-      <span class="upload-foot">
-        <span class="upload-hint">{{ actionable ? '需要你处理' : '学科由 AI 识别' }}</span>
+      <span v-if="record.status === 'returned'" class="upload-desc">{{ record.returnReason || '教师已退回此记录，请重新上传' }}</span>
+      <span v-if="record.status !== 'processing' && record.status !== 'completed'" class="upload-foot">
         <button
           v-if="record.status === 'returned'"
           type="button"
@@ -54,13 +53,6 @@
           重新拍摄
         </button>
         <span v-else-if="reviewer && record.status === 'failed'" class="upload-activity">查看详情 ›</span>
-        <span v-else-if="record.status === 'completed'" class="upload-activity waiting">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9"/>
-            <polyline points="12 7 12 12 15 14"/>
-          </svg>
-          待老师确认
-        </span>
         <span v-else-if="record.status === 'recognized'" class="upload-activity">去核对 ›</span>
         <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
@@ -121,19 +113,6 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const statusLabel = computed(() => STATUS_LABELS[props.record.status] || props.record.status)
-
-const actionable = computed(() => !props.reviewer && (props.record.status === 'failed' || props.record.status === 'returned'))
-
-const description = computed(() => {
-  const { status, returnReason } = props.record
-  if (status === 'recognized') return '查看这组照片的识别结果与逐题反馈。'
-  if (status === 'unknown') return '打开记录查看最新识别进度。'
-  if (status === 'returned') return returnReason || '教师已退回此记录，请重新上传'
-  if (status === 'failed') return '图片质量或网络异常，识别未能完成。'
-  if (status === 'completed') return 'AI 已完成识别，等待老师审核入库。'
-  if (status === 'pending') return '已进入处理队列，请稍候。'
-  return '正在识别题目、学科与错因。'
-})
 
 const timeLabel = computed(() => {
   if (!props.record.createdAt) return ''
@@ -320,11 +299,6 @@ const timeLabel = computed(() => {
   margin-top: auto;
 }
 
-.upload-hint {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
 .upload-action {
   margin-left: auto;
   display: inline-flex;
@@ -354,10 +328,6 @@ const timeLabel = computed(() => {
   gap: 6px;
   font-size: 11px;
   color: var(--color-accent-blue);
-}
-
-.upload-activity.waiting {
-  color: var(--color-accent-yellow);
 }
 
 .upload-spinner {
