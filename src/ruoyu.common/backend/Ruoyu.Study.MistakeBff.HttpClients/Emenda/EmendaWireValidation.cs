@@ -29,6 +29,7 @@ internal static class EmendaWireValidation
         {
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
+                || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
@@ -52,7 +53,7 @@ internal static class EmendaWireValidation
         Valid(job.Id != Guid.Empty && !string.IsNullOrWhiteSpace(job.StudentId) && job.StudentId.Length <= 36
             && !job.StudentId.Any(char.IsControl) && job.Grade is >= 0 and <= 12
             && job.Status is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed"
-            && job.Version >= 0 && job.Attempt is >= 0 and <= 5 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt
+            && job.Version >= 0 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt
             && job.Sources.Count is >= 1 and <= EmendaHttpClient.MaxUploadImages && job.Sources.Select(s => s.Id).Distinct().Count() == job.Sources.Count);
         foreach (var source in job.Sources)
         {
@@ -64,11 +65,7 @@ internal static class EmendaWireValidation
         Questions(job.Questions);
         var sources = job.Sources.Select(s => s.Id).ToHashSet();
         foreach (var view in job.Questions) foreach (var region in view.Question.Regions) Valid(sources.Contains(region.SourceId));
-        Valid(job.Versions.Select(v => v.Version).Distinct().Count() == job.Versions.Count);
-        foreach (var version in job.Versions)
-            Valid(version.Version > 0 && version.Version <= job.Version && version.RequestKey != Guid.Empty
-                && !string.IsNullOrWhiteSpace(version.Actor) && version.Reason != null && version.Model != null && version.CreatedAt != default);
-        Valid(job.Version == 0 ? job.Questions.Count == 0 && job.Versions.Count == 0 : job.Versions.Any(v => v.Version == job.Version));
+        Valid(job.Version > 0 || job.Questions.Count == 0);
         Valid(job.Status != "Succeeded" || job.Version > 0);
     }
 

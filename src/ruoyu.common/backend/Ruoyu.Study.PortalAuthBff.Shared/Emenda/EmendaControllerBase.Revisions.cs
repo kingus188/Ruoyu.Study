@@ -28,8 +28,7 @@ public abstract partial class EmendaControllerBase
             if (!correct && (body.Regions is not { Count: >= 1 and <= 32 } || body.Regions.Distinct().Count() != body.Regions.Count ||
                 body.Regions.Any(r => !ValidRegion(job, r)))) return Failure(400, "EMENDA_INVALID_REGION");
 
-            // Assemble the complete version on the server. A subject-filtered portal never supplies its siblings.
-            var drafts = job.Questions.Select(view => view.Question).ToList();
+            EmendaQuestionView savedView;
             EmendaQuestion edited;
             if (questionId is Guid existingId)
             {
@@ -40,7 +39,9 @@ public abstract partial class EmendaControllerBase
                 if (correct && (await RequireMistakeAsync(job, existingId, ct)).ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview)
                     return Failure(409, "EMENDA_REVIEW_REJECTED");
                 edited = correct ? view.Question with { Outcome = "correct", Evidence = body.Reason! } : view.Question with { Regions = body.Regions! };
-                drafts[drafts.IndexOf(view.Question)] = edited;
+                savedView = await EmendaClient.UpdateQuestionAsync(job, body.RequestKey,
+                    correct ? "Correct mistake judgment" : "Update question crops", edited, ct);
+                if (savedView.ItemId != view.ItemId) return Failure(502, "EMENDA_INVALID_RESPONSE");
             }
             else
             {
@@ -52,11 +53,8 @@ public abstract partial class EmendaControllerBase
                     return Failure(400, "EMENDA_INVALID_REQUEST");
                 edited = new(Guid.NewGuid(), body.QuestionNumber, body.Subject, body.Statement, body.StudentAnswer,
                     body.ReferenceAnswer, "", "incorrect", body.Evidence, body.Regions!);
-                drafts.Add(edited);
+                savedView = await EmendaClient.AddMissingQuestionAsync(job, body.RequestKey, edited, ct);
             }
-            var saved = await EmendaClient.ReviseAsync(job, body.RequestKey, correct ? "Correct mistake judgment" :
-                questionId.HasValue ? "Update question crops" : "Add missing question", drafts, ct);
-            var savedView = RequireQuestion(saved.Questions, edited.Id);
             if (!correct && (savedView.ItemId == null || savedView.ItemDeleted)) return Failure(502, "EMENDA_INVALID_RESPONSE");
             return Ok(new { success = true, data = new { success = true, questionId = edited.Id } });
         }, ct);

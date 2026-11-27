@@ -33,7 +33,9 @@ export function isRecognizedMistake(view: EmendaQuestionView) {
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
-  const selected = ref<EmendaJob | null>(null), questions = ref<EmendaQuestionView[]>([]), version = ref(0), detailLoading = ref(false)
+  const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
+  const questions = computed(() => selected.value?.questions ?? [])
+  const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
   const uploadError = ref('')
@@ -53,7 +55,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const urls = new Set<string>(), retryKeys = new Map<string, string>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
-  const currentVersion = computed(() => version.value === selected.value?.version)
   const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
   const isCurrent = (generation: number, detail?: number) => !disposed && generation === epoch && (detail === undefined || detail === detailEpoch)
   const base = () => `${props.reviewer ? 'api' : '/api'}/emenda`
@@ -72,7 +73,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
-    clearTimeout(poll); releaseImages(); selected.value = null; questions.value = []; version.value = 0
+    clearTimeout(poll); releaseImages(); selected.value = null
     items.value = {}; itemErrors.value = {}; roots.value = {}
     detailLoading.value = false; writing.value = false
     pollsRemaining = 30
@@ -143,7 +144,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function schedulePoll(generation: number, detail: number) {
     clearTimeout(poll)
     if (!selected.value || !active(selected.value)) return
-    if (pollsRemaining-- <= 0) { notice.value = '自动读取已暂停，请手动刷新任务。'; return }
+    if (pollsRemaining-- <= 0) { notice.value = '自动读取已暂停，请重新打开记录查看进度。'; return }
     poll = window.setTimeout(async () => {
       if (!isCurrent(generation, detail) || !selected.value) return
       await openJob(selected.value.id, true)
@@ -156,25 +157,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     try {
       const result = await json<EmendaJob>(`${jobUrl(id)}?${studentQuery()}`, {}, signal)
       if (!isCurrent(generation, detail)) return
-      selected.value = result.data; version.value = result.data.version; questions.value = result.data.questions
+      selected.value = result.data
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
       if (!active(result.data)) await enrich(generation, detail)
       if (isCurrent(generation, detail)) schedulePoll(generation, detail)
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) detailLoading.value = false }
-  }
-  async function selectVersion(target: number) {
-    if (!selected.value || !Number.isInteger(target) || target < 1) return
-    const id = selected.value.id, latest = selected.value.version
-    if (target !== latest && !selected.value.versions.some(entry => entry.version === target)) return
-    ++detailEpoch; detailController.abort(); detailController = new AbortController(); clearTimeout(poll); releaseImages()
-    const generation = epoch, detail = detailEpoch
-    version.value = target; questions.value = []; items.value = {}; itemErrors.value = {}; detailLoading.value = true; error.value = ''
-    try {
-      if (target === latest) {
-        questions.value = selected.value.questions
-        await enrich(generation, detail)
-      }
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) detailLoading.value = false }
   }
@@ -276,12 +262,12 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function review(question: EmendaQuestionView) {
     const id = question.question.id
-    if (!options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
+    if (!options.value?.canReview || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
     await writeReview(question, { expectedVersion: version.value, reviewStatus: 2, rootCause: roots.value[id] || null, returnReason: null })
   }
   async function analyzeRegion(questionId: string | null, region: EmendaRegion) {
     const job = selected.value, imageUrl = images.value['source:' + region.sourceId]?.url
-    if (!job || !imageUrl || !options.value?.canAnalyzeRegion || !currentVersion.value || writing.value) return
+    if (!job || !imageUrl || !options.value?.canAnalyzeRegion || writing.value) return
     const generation = epoch, detail = detailEpoch, signal = detailController.signal
     writing.value = true; error.value = ''
     try {
@@ -308,7 +294,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const job = selected.value
     const flag = command.kind === 'missing-question' ? 'canAddQuestion' : command.kind === 'suggest' || command.kind === 'apply' ? 'canSuggest'
       : command.kind === 'request-images' || command.kind === 'append-images' ? 'canSupplement' : 'canReviseQuestion'
-    if (!job || options.value?.[flag] !== true || writing.value || !currentVersion.value || version.value < 1 ||
+    if (!job || options.value?.[flag] !== true || writing.value || version.value < 1 ||
         job.status !== 'Succeeded' || (questionId && !questions.value.some(view => view.question.id === questionId && !view.itemDeleted)) ||
         (questionId && items.value[questionId]?.reviewStatus === 2) ||
         (!questionId && flag !== 'canSuggest' && flag !== 'canAddQuestion') ||
@@ -384,7 +370,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (document.visibilityState !== 'visible' || detailLoading.value) return
     const job = selected.value
     if (job) {
-      if (props.reviewer || !active(job) || !currentVersion.value || writing.value) return
+      if (props.reviewer || !active(job) || writing.value) return
       clearTimeout(poll)
       error.value = ''; notice.value = ''
       void openJob(job.id, true)
@@ -398,7 +384,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion }
 }
 
 export type Adjustment =

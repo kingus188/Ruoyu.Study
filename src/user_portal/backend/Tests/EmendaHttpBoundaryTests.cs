@@ -31,6 +31,16 @@ public sealed class EmendaHttpBoundaryTests
         }
     }
 
+    [Fact]
+    public async Task HistoricalExtractionRouteIsAbsent()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+        SignIn(client);
+        using var response = await client.GetAsync($"/api/emenda/extractions/{Guid.NewGuid()}/versions/1?studentId={Student}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Theory]
     [InlineData(2, 7)]
     [InlineData(2, 0)]
@@ -43,7 +53,7 @@ public sealed class EmendaHttpBoundaryTests
         using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student, Grade = grade }] };
         var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
         var jobId = Guid.NewGuid();
-        var admitted = new EmendaJob(jobId, Student, 7, "Queued", 0, 0, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [], []);
+        var admitted = new EmendaJob(jobId, Student, 7, "Queued", 0, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], []);
         upstream.Setup(client => client.UploadAsync(Student, It.IsAny<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(), It.IsAny<CancellationToken>())).ReturnsAsync(admitted);
         using var factory = Configure(fixture, upstream, signing.Options);
         using var client = factory.CreateClient();
@@ -66,6 +76,8 @@ public sealed class EmendaHttpBoundaryTests
         Assert.Equal(new[] { "student-account" }, fixture.FetcherRequestedAccountIds);
         Assert.True(response.Headers.CacheControl?.NoStore);
         var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.False(body.GetProperty("data").TryGetProperty("versions", out _));
+        Assert.False(body.GetProperty("data").TryGetProperty("attempt", out _));
         Assert.Equal(jobId, body.GetProperty("data").GetProperty("id").GetGuid());
         Assert.Equal("Queued", body.GetProperty("data").GetProperty("status").GetString());
         upstream.Verify(c => c.UploadAsync(Student, It.Is<IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile>>(files => files.Select(f => f.FileName).SequenceEqual(names)), It.IsAny<CancellationToken>()), Times.Once);

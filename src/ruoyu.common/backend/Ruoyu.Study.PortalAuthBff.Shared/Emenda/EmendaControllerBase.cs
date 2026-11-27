@@ -79,12 +79,6 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         return item;
     }
 
-    protected async Task<EmendaSnapshot> RequireVersionAsync(EmendaJob job, int version, CancellationToken ct)
-    {
-        if (version < 1 || version > job.Version) throw new EmendaResourceException(404, "EMENDA_NOT_FOUND");
-        return await client.GetVersionAsync(job.Id, version, ct);
-    }
-
     protected IActionResult VerifiedImage(EmendaImage image, long expectedLength, string expectedHash, string contentType)
     {
         if (image.Bytes.LongLength != expectedLength || image.ContentType != contentType ||

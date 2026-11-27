@@ -108,29 +108,19 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
         Ok(new { success = true, data = Project(await RequireJobAsync(id, await StudentAsync(studentId, ct), ct)) }), ct);
 
-    [HttpGet("extractions/{id:guid}/versions/{version:int}")]
-    public Task<IActionResult> VersionAsync(Guid id, int version, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-    {
-        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
-        var snapshot = await RequireVersionAsync(job, version, ct);
-        var allowed = Subjects();
-        return Ok(new { success = true, data = snapshot with { Questions = snapshot.Questions.Where(view => allowed.Contains(view.Question.Subject)).ToList() } });
-    }, ct);
-
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
     public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
-        var currentVersion = version ?? job.Version;
-        var snapshot = await RequireVersionAsync(job, currentVersion, ct);
-        var group = RequireQuestion(snapshot.Questions, question);
+        if (job.Version < 1 || (version.HasValue && version != job.Version)) return Failure(404, "EMENDA_NOT_FOUND");
+        var group = RequireQuestion(job.Questions, question);
         RequireSubject(group);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
         return await SizedImageAsync(size,
-            async () => VerifiedImage(await EmendaClient.ReadCropAsync(id, question, currentVersion, index, ct), image.Length, image.Sha256, "image/png"),
-            display => EmendaClient.ReadCropVariantAsync(id, question, currentVersion, index, display, ct));
+            async () => VerifiedImage(await EmendaClient.ReadCropAsync(id, question, job.Version, index, ct), image.Length, image.Sha256, "image/png"),
+            display => EmendaClient.ReadCropVariantAsync(id, question, job.Version, index, display, ct));
     }, ct);
 
     [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
