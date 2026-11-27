@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaPractice, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
+import type { EmendaQuestionDraft, EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; target?: { job: string }; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -38,10 +38,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const uploadPercent = ref(0)
   const uploadError = ref('')
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false)
-  const items = ref<Record<string, Item>>({}), practices = ref<Record<string, EmendaPractice[]>>({})
+  const items = ref<Record<string, Item>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
   const roots = ref<Record<string, string>>({})
-  const answers = ref<Record<string, string>>({}), correctness = ref<Record<string, string>>({}), comments = ref<Record<string, string>>({})
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
   let poll: number | undefined
@@ -74,8 +73,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
     clearTimeout(poll); releaseImages(); selected.value = null; questions.value = []; version.value = 0
-    items.value = {}; practices.value = {}; itemErrors.value = {}; roots.value = {}
-    answers.value = {}; correctness.value = {}; comments.value = {}; detailLoading.value = false; writing.value = false
+    items.value = {}; itemErrors.value = {}; roots.value = {}
+    detailLoading.value = false; writing.value = false
     pollsRemaining = 30
   }
   function reset() {
@@ -170,7 +169,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (target !== latest && !selected.value.versions.some(entry => entry.version === target)) return
     ++detailEpoch; detailController.abort(); detailController = new AbortController(); clearTimeout(poll); releaseImages()
     const generation = epoch, detail = detailEpoch
-    version.value = target; questions.value = []; items.value = {}; practices.value = {}; itemErrors.value = {}; detailLoading.value = true; error.value = ''
+    version.value = target; questions.value = []; items.value = {}; itemErrors.value = {}; detailLoading.value = true; error.value = ''
     try {
       if (target === latest) {
         questions.value = selected.value.questions
@@ -215,8 +214,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (!current()) return
       items.value = { ...items.value, [id]: result.data }; roots.value = { ...roots.value, [id]: result.data.rootCause }
       itemErrors.value = { ...itemErrors.value, [id]: '' }
-      const history = await json<EmendaPractice[]>(`${questionUrl(id)}/practices?${studentQuery()}`, {}, detailController.signal)
-      if (current()) practices.value = { ...practices.value, [id]: history.data }
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
@@ -280,7 +277,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function review(question: EmendaQuestionView) {
     const id = question.question.id
     if (!options.value?.canReview || !currentVersion.value || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
-    await writeQuestion(question, 'review', { expectedVersion: version.value, reviewStatus: 2, rootCause: roots.value[id] || null, returnReason: null })
+    await writeReview(question, { expectedVersion: version.value, reviewStatus: 2, rootCause: roots.value[id] || null, returnReason: null })
   }
   async function analyzeRegion(questionId: string | null, region: EmendaRegion) {
     const job = selected.value, imageUrl = images.value['source:' + region.sourceId]?.url
@@ -357,28 +354,21 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
-  async function addPractice(question: EmendaQuestionView) {
-    const id = question.question.id
-    if (props.reviewer || !currentVersion.value || items.value[id]?.reviewStatus !== 2 || writing.value) return
-    if (!answers.value[id]?.trim() || !['true', 'false'].includes(correctness.value[id] || '')) { error.value = '请填写订正答案，并明确选择本次自评结果。'; return }
-    await writeQuestion(question, 'practices', { studentAnswer: answers.value[id]!.trim(), isCorrect: correctness.value[id] === 'true', comments: comments.value[id] || null })
-  }
-  async function writeQuestion(question: EmendaQuestionView, action: string, body: object) {
+  async function writeReview(question: EmendaQuestionView, body: object) {
     const generation = epoch, detail = detailEpoch, id = question.question.id
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ success?: boolean }>(`${questionUrl(id)}/${action}?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
+      const result = await json<{ success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
       if (result.data?.success === false) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
-      notice.value = action === 'review' ? '审核已保存。' : '订正已记录，自评结果不代表老师判定。'
-      if (action === 'practices') { answers.value = { ...answers.value, [id]: '' }; correctness.value = { ...correctness.value, [id]: '' }; comments.value = { ...comments.value, [id]: '' } }
+      notice.value = '审核已保存。'
       await loadItem(question, generation, detail)
-      if (action === 'review' && isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) afterSave?.(id)
+      if (isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) afterSave?.(id)
     } catch (cause) {
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)
-        if (action === 'review' && cause instanceof RequestFailure && cause.status === 409 && selected.value) {
+        if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
           await openJob(selected.value.id, true)
           if (isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) {
             error.value = ''
@@ -408,7 +398,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion }
 }
 
 export type Adjustment =

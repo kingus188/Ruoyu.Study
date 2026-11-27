@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '../..'), requests = []
 const studentA = '11111111-1111-1111-1111-111111111111', studentB = '22222222-2222-2222-2222-222222222222'
 const students = [{ id: studentA, name: '识题验收学生', grade: 8, gradeName: '八年级', isDefault: true }, { id: studentB, name: '切换验收学生', grade: 8, gradeName: '八年级' }]
 const token = `e30.${Buffer.from(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })).toString('base64url')}.fixture`
-const state = { enabled: true, delay: 0, failImage: false, reviewStatus: 1, practices: [], admission: false }
+const state = { enabled: true, delay: 0, failImage: false, reviewStatus: 1, admission: false }
 function question(id, number, outcome = 'incorrect') {
   return { question: { id, questionNumber: number, subject: 3, statement: 'Read the passage and choose the correct answer. 跨页题目按原图顺序阅读。', studentAnswer: 'A', referenceAnswer: 'B', explanation: '过去时态与上下文的时间线保持一致。', outcome, evidence: '原图中可见学生选择 A，参考答案为 B。', regions: [{ sourceId: 'source-2', x0: 0, y0: 0, x1: 1, y1: 1 }, { sourceId: 'source-1', x0: 0, y0: 0, x1: 1, y1: 1 }] }, itemId: outcome === 'incorrect' ? 'item-' + id : null, itemDeleted: false, images: [{ sourceId: 'source-2', width: 900, height: 220 }, { sourceId: 'source-1', width: 900, height: 220 }] }
 }
@@ -62,10 +62,6 @@ function createFixture() {
           if (route.endsWith('/review')) {
             if (body.expectedVersion !== job(studentId).version || state.reviewStatus !== 1) { json({ success: false, errorCode: 'CONFLICT' }, 409); return }
             state.reviewStatus = body.reviewStatus; ok({ success: true }); return
-          }
-          if (route.endsWith('/practices')) {
-            if (req.method === 'POST') { const practice = { id: `practice-${state.practices.length + 1}`, ...body, studentId, practiceDate: new Date().toISOString(), imagePaths: [] }; state.practices.unshift(practice); ok(practice); return }
-            ok(state.practices); return
           }
           if (route.endsWith('/retry')) { state.admission = true; ok(job(studentId)); return }
           ok(job(studentId, route.endsWith('failed-job'))); return

@@ -1,6 +1,6 @@
 namespace Ruoyu.Study.MistakeBff.HttpClients;
 
-/// <summary>The mistake-http-v7 <c>sourceKind</c> values and the reads Portal derives from them.</summary>
+/// <summary>The mistake-http-v9 <c>sourceKind</c> values and the reads Portal derives from them.</summary>
 public static class MistakeSourceKind
 {
     public const string Extraction = "extraction";

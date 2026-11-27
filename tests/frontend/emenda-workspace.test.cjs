@@ -44,7 +44,6 @@ function routes(url, options, state = {}) {
   if (/\/extractions\?/.test(url)) return ok([state.job || job()], { hasMore: false })
   if (/\/images\//.test(url) || /\/sources\//.test(url)) return new Response(new Blob(['png'], { type: 'image/png' }))
   if (/\/mistake\?/.test(url)) return ok({ id: 'item-q1', reviewStatus: state.reviewStatus || 1, rootCause: 'Tense' })
-  if (/\/practices\?/.test(url)) return ok(state.practices || [])
   return ok(state.job || job())
 }
 
@@ -343,7 +342,7 @@ for (const reviewer of [false, true]) test(`history displays records without req
   for (const label of ['版本变更记录', 'Reframed question', 'analysis-model', 'history-request', '返回当前版本']) assert.ok(html.includes(label))
   assert.ok(html.includes('&lt;script&gt;actor&lt;/script&gt;'))
   assert.ok(!html.includes('正在查看历史识别快照'))
-  await p.ui.review(original, 2); await p.ui.addPractice(original)
+  await p.ui.review(original, 2)
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
   await p.ui.selectVersion(99)
   assert.equal(p.ui.version.value, 1)
@@ -471,17 +470,13 @@ test('review requires a positive displayed current version and sends it without 
   p.dispose()
 })
 
-for (const pending of ['item', 'history']) for (const timing of ['during', 'after']) test(`late same-detail ${pending} reload ${timing} a review cannot overwrite its state`, async () => {
+for (const timing of ['during', 'after']) test(`late same-detail item reload ${timing} a review cannot overwrite its state`, async () => {
   const late = deferred(), write = deferred(); let delaying = false, saved = false
   const p = page((url, options) => {
     if (options.method === 'POST') return write.promise.then(() => { saved = true; return ok({ success: true }) })
     if (url.includes('/mistake?')) {
-      if (delaying && pending === 'item') { delaying = false; return late.promise }
+      if (delaying) { delaying = false; return late.promise }
       return ok({ id: 'item-q1', reviewStatus: saved ? 2 : 1, rootCause: saved ? 'Saved root' : 'Old root' })
-    }
-    if (url.includes('/practices?')) {
-      if (delaying && pending === 'history') { delaying = false; return late.promise }
-      return ok(saved ? [{ id: 'saved-practice', studentAnswer: 'B', isCorrect: false }] : [])
     }
     return routes(url, options)
   }, { reviewer: true })
@@ -492,34 +487,25 @@ for (const pending of ['item', 'history']) for (const timing of ['during', 'afte
     write.resolve(); await reviewing
     p.ui.roots.value.q1 = 'New unsaved draft'
   }
-  late.resolve(pending === 'item' ? ok({ id: 'item-q1', reviewStatus: 3, rootCause: 'Obsolete root' }) : ok([{ id: 'obsolete-practice' }]))
+  late.resolve(ok({ id: 'item-q1', reviewStatus: 3, rootCause: 'Obsolete root' }))
   await reload
   if (timing === 'during') {
-    assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.equal(p.ui.roots.value.q1, 'Old root'); assert.deepEqual(Array.from(p.ui.practices.value.q1), [])
+    assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.equal(p.ui.roots.value.q1, 'Old root')
     write.resolve(); await reviewing
   }
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
   assert.equal(p.ui.roots.value.q1, timing === 'after' ? 'New unsaved draft' : 'Saved root')
-  assert.equal(p.ui.practices.value.q1[0].id, 'saved-practice')
   p.dispose()
 })
 
-test('practice requires teacher confirmation and explicit self-report, then lists actual saved history', async () => {
-  const state = { reviewStatus: 1, practices: [] }
-  const p = page((url, options) => {
-    if (options.method === 'POST') { const body = JSON.parse(options.body); const practice = { id: 'practice1', ...body, practiceDate: '2026-11-01T09:00:00Z' }; state.practices = [practice]; return ok(practice) }
-    return routes(url, options, state)
-  })
-  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
-  p.ui.answers.value.q1 = 'B'; p.ui.correctness.value.q1 = 'true'; await p.ui.addPractice(view)
-  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  state.reviewStatus = 2; await p.ui.loadItem(view)
-  assert.doesNotMatch(await p.html(), /本次文字订正|调整这道题/)
-  p.ui.toggleConfirmed(view.question.id)
-  p.ui.correctness.value.q1 = ''; await p.ui.addPractice(view)
-  assert.match(p.ui.error.value, /明确选择/); p.ui.correctness.value.q1 = 'false'; await p.ui.addPractice(view)
-  const write = p.calls.find(call => call.options.method === 'POST'); assert.deepEqual(JSON.parse(write.options.body), { studentAnswer: 'B', isCorrect: false, comments: null })
-  assert.equal(p.ui.practices.value.q1[0].isCorrect, false); assert.match(await p.html(), /自评仍未订正正确/); assert.equal(p.ui.correctness.value.q1, '')
+test('confirmed question opens for inspection without a practice request or form', async () => {
+  const p = page((url, options) => routes(url, options, { reviewStatus: 2 }))
+  await flush(); await p.ui.openJob('job1')
+  p.ui.toggleConfirmed(p.ui.questions.value[0].question.id)
+  const html = await p.html()
+  assert.match(html, /作答与解析/)
+  assert.doesNotMatch(html, /写订正|本次文字订正|本次自评|订正记录/)
+  assert.equal(p.calls.some(call => call.url.includes('/practices')), false)
   p.dispose()
 })
 

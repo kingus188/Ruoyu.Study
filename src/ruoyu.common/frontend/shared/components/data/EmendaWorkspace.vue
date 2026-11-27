@@ -100,19 +100,17 @@
                 <p v-if="currentVersion && items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
                 <div v-if="view.question.evidence" class="evidence-note"><strong>判错依据</strong><p>{{ view.question.evidence }}</p></div>
                 <details class="analysis-details">
-                  <summary>{{ items[view.question.id]?.reviewStatus === 1 ? '作答、解析与错因' : '作答与解析' }}{{ !reviewer && items[view.question.id]?.reviewStatus === 2 ? ' · 写订正' : '' }}</summary>
+                  <summary>{{ items[view.question.id]?.reviewStatus === 1 ? '作答、解析与错因' : '作答与解析' }}</summary>
                   <MistakeAnswerAnalysis :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
                     :explanation="view.question.explanation" />
-                  <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核与练习</button></p>
+                  <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
                   <template v-if="items[view.question.id]">
                     <p v-if="items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
                     <form v-if="currentVersion && version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
                       <label v-if="options?.canReview">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
                       <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
                     </form>
-                    <form v-if="!reviewer && currentVersion && items[view.question.id]!.reviewStatus === 2" class="action-form" @submit.prevent="addPractice(view)"><label>本次文字订正<textarea v-model="answers[view.question.id]" maxlength="8000" required :disabled="writing" /></label><label>本次自评<select v-model="correctness[view.question.id]" required :disabled="writing"><option value="">请明确选择</option><option value="true">我认为已订正正确</option><option value="false">我认为仍未订正正确</option></select></label><label>备注（可选）<textarea v-model="comments[view.question.id]" maxlength="2000" :disabled="writing" /></label><p class="muted">结果由你自行报告，不是 AI 判分或老师判定。</p><button class="primary" type="submit" :disabled="writing">保存本次订正</button></form>
                   </template>
-                  <section v-if="items[view.question.id]?.reviewStatus === 2 || practices[view.question.id]?.length" class="practices" aria-label="订正练习记录"><h4>订正记录</h4><p v-if="!practices[view.question.id]?.length" class="muted">暂无已读取的订正记录。</p><article v-for="practice in practices[view.question.id]" :key="practice.id"><p><strong>{{ practice.isCorrect ? '自评已订正正确' : '自评仍未订正正确' }}</strong> · {{ formatTime(practice.practiceDate) }}</p><p>{{ practice.studentAnswer }}</p><p v-if="practice.comments" class="muted">{{ practice.comments }}</p></article></section>
                 </details>
                 <div v-if="currentVersion && items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
                   <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
@@ -139,7 +137,7 @@ import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEm
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; closed: []; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean; target?: { job: string; question: string; studentName: string } }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, practices, images, roots, answers, correctness, comments, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion, addPractice } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, currentVersion, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, selectVersion, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, adjust, analyzeRegion } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
@@ -287,7 +285,7 @@ summary { cursor: pointer; padding-block: 10px; }
 .question-title { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .question-title .subject { color: var(--color-text-secondary); }
 .question-head h3 { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); font: 600 1rem/1.45 var(--font-sans); }
-.question-number, .question-statement, dd, .root-cause, .practices article p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-number, .question-statement, dd, .root-cause { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 14px 18px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
 .recognition-summary small { color: #d5e3d8; }
 .recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
@@ -309,12 +307,11 @@ summary { cursor: pointer; padding-block: 10px; }
 .analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 
-.root-cause, .practices article { margin: 6px 0 12px; font-size: 14px; }
+.root-cause { margin: 6px 0 12px; font-size: 14px; }
 .action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper-high); border-radius: var(--radius-sm); }
 .action-form label { display: grid; gap: 6px; font-size: 14px; }
 .action-form textarea { width: 100%; min-height: 72px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
-.practices { margin-top: 16px; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
 @media (min-width: 960px) {
   .question { padding: 20px 22px; }

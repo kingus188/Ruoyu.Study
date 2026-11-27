@@ -304,27 +304,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task PracticeRequiresConfirmedItemAndExplicitSelfReportedCorrectness()
-    {
-        var controller = Controller(); JobResponse(); ItemResponse(MistakeReviewStatus.PendingReview);
-        Assert.Equal(409, Code(await controller.PracticeAsync(JobId, QuestionId, Student, new("7", true, null), default)));
-        ItemResponse();
-        Assert.Equal(400, Code(await controller.PracticeAsync(JobId, QuestionId, Student, new("7", null, null), default)));
-        _client.Setup(c => c.AddPracticeAsync(ItemId, Student, "7", true, "checked", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EmendaPractice(Guid.NewGuid(), ItemId, Student, DateTimeOffset.UtcNow, [], "7", true, "checked"));
-        Assert.Equal(200, Code(await controller.PracticeAsync(JobId, QuestionId, Student, new("7", true, "checked"), default)));
-        _client.Verify(c => c.AddPracticeAsync(ItemId, Student, "7", true, "checked", It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task TamperedQuestionToItemBindingCannotReadOrWritePractices()
-    {
-        var controller = Controller(); JobResponse(); ItemResponse(student: "other-student");
-        Assert.Equal(502, Code(await controller.PracticeAsync(JobId, QuestionId, Student, new("7", true, null), default)));
-        _client.Verify(c => c.AddPracticeAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
     public async Task RepeatedStudentQueryIsRejectedWithoutReadingAnyResource()
     {
         var controller = Controller(); controller.Request.QueryString = new("?studentId=" + Student + "&studentId=other");

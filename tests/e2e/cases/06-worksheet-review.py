@@ -20,7 +20,6 @@ from lib.textbook_audio import _file
 FIXTURE = E2E / "fixtures/worksheet-review"
 OUTCOMES = {"11": "incorrect", "12": "correct", "13": "incorrect", "14": "unknown"}
 ROOT_CAUSE = "长方形周长应取两条不同边长之和的两倍。"
-PRACTICE = {"studentAnswer": "22 cm", "isCorrect": True, "comments": "两页合成试卷验收"}
 
 
 def require(ok, message):
@@ -135,16 +134,10 @@ def run():
                 json={"expectedVersion": inspected["version"], "reviewStatus": 2, "rootCause": ROOT_CAUSE})
     confirmed = request(learner, user_url, qpath + "/mistake", params=params)["data"]
     require(confirmed["reviewStatus"] == 2 and confirmed["rootCause"] == ROOT_CAUSE, "学生未读到本次审核结果")
-    history_path = qpath + "/practices"
-    history = request(learner, user_url, history_path, params=params)["data"]
-    if not history:
-        request(learner, user_url, history_path, method="POST", params=params, json=PRACTICE)
     fresh, _ = login(user_url, accounts["accounts"]["student"])
-    history = request(fresh, user_url, history_path, params=params)["data"]
-    require(len(history) == 1 and all(history[0].get(k) == v for k, v in PRACTICE.items()),
-            "重新登录后应读到且只读到一条预期的订正记录")
+    require(request(fresh, user_url, qpath + "/mistake", params=params)["data"]["rootCause"] == ROOT_CAUSE, "错因未保留")
     require(request(fresh, user_url, other_path, params=params)["data"]["reviewStatus"] == 1, "审核误更新了第 11 题")
-    print("通过：教师核对两张裁图并确认，学生重新登录后读到订正")
+    print("通过：教师核对两张裁图并确认，学生重新登录后读到已确认的错因")
 
 
 if __name__ == "__main__":

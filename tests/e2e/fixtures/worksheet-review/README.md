@@ -9,4 +9,4 @@
 | 13 | 长方形周长写成 11 cm | 答错 | 两页合成一道题，两张裁图按页序显示，只产生一条待审核错题，参考答案为 22 cm |
 | 14 | 7 + 8 的作答被涂抹 | 无法判断 | 保留分析结果，无待审核错题 |
 
-教师用有权审核该学生数学作业的测试账号打开第 13 题，核对两张裁图与原卷后确认。学生重新打开这道题，提交 `22 cm` 并勾选订正正确。退出详情再进入，应能看到同一条订正记录。第 11 题应继续停留在待审核状态。
+The teacher reviews both crops for question 13 and confirms its root cause. After signing in again, the student can read the confirmed cause. Question 11 stays pending.

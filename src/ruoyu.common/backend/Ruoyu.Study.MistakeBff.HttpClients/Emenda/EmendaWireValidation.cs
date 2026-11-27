@@ -35,7 +35,7 @@ internal static class EmendaWireValidation
             {
                 if (!value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var optional) || optional.ValueKind == JsonValueKind.Null) continue;
             }
-            // mistake-http-v7 content members are always present but may be null.
+            // mistake-http-v9 content members are always present but may be null.
             if (type == typeof(MistakeContentDto) && property.Name is "Statement" or "StudentAnswer" or "ReferenceAnswer" or "Explanation" or "Evidence"
                 || type == typeof(MistakeContentImageDto) && property.Name == "Box")
             {

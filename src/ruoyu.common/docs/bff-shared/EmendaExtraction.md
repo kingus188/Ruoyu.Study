@@ -31,13 +31,13 @@ Extraction v2 retires old question geometry and crop bytes. Portal history rende
 
 ## Boundary
 
-This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and generated mistake/review/practice history.
+This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers additionally need active staff enrollment, a linked student and the question's assigned subject. Emenda owns original images, ordered crops, extraction jobs and mistake content and review history.
 
 Historical Student uploads and the original confirmed archive remain readable separately. An extraction returns `202` when accepted, not when recognition or mistake creation succeeds. The summary counts correct and inconclusive outcomes. Only current, non-deleted incorrect questions have detail cards. Only source-backed incorrect questions have generated item IDs. Printed `questionNumber` is optional and not unique; UUIDs identify questions, and regions/images arrays define part order.
 
 ## Per-question review capabilities
 
-Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the crops and analysis, and learners can still record a correction. The single-question adjustment, crop editing and supplement controls are hidden for confirmed mistakes.
+Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the original answer, crops, explanation, evidence and reviewed root cause. The single-question adjustment, crop editing and supplement controls are hidden for confirmed mistakes.
 
 The learner's task list previews the first original in upload order using its authenticated thumbnail. If the task has no original or the thumbnail cannot be loaded, the card shows the worksheet icon.
 
@@ -121,8 +121,6 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified for full; variants as above; API part index starts at 0 |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
-| `GET /extractions/{job}/questions/{question}/practices?studentId=` | Yes | Yes | Only the bound item's practice history |
-| `POST /extractions/{job}/questions/{question}/practices?studentId=` | Yes | No | `{studentAnswer,isCorrect,comments}`, confirmed item required; explicit self-reported correction, not AI grading; no arbitrary image path writes |
 
 The upload route alone raises the multipart/request budget to `30*15 MiB+65536`; existing 20 MiB upload endpoints are unchanged. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
 
@@ -136,11 +134,11 @@ Both portals render the same mistake book in their existing palettes. Use the he
 
 The learner BFF's `GET /api/mistake/pending-items` accepts optional `studentId`, `page` and `pageSize`. It reads pending items for the authenticated account’s mapped students only, pages by canonical student ID and rejects a filter outside that mapping. The staff BFF applies the student filter within the existing review scope. Both return the extraction source and question IDs so that opening a row uses its own student and the existing version-checked confirmation flow.
 
-The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff review the linked student's authorized-subject questions. Current pending items offer confirmation according to the BFF capability. The learner can record practice after confirmation. Legacy rejection receipts remain readable but do not create supplement requests.
+The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff review the linked student's authorized-subject questions. Current pending items offer confirmation according to the BFF capability. Legacy rejection receipts remain readable but do not create supplement requests.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. A manually repeated unchanged upload preserves the frozen photo bytes and order; Emenda derives its content identity within the authorized student. Service secrets stay server-side. Model text and labels render as plain text.
 
-Per-question item/history read sequences also reject older refreshes within the same open detail; starting a write invalidates outstanding reads. This prevents a late pre-write reload from restoring stale review status, root-cause draft or correction history after the saved state has been refreshed.
+Per-question item read sequences also reject older refreshes within the same open detail; starting a write invalidates outstanding reads. This prevents a late pre-write reload from restoring stale review status or root-cause draft after the saved state has been refreshed.
 
 ## Verification
 
@@ -150,7 +148,7 @@ Tests exercise the adapter rather than source-string wiring:
 
 - Client protocol/config/error/privacy and bounded byte/JSON checks in `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Emenda*`.
 - Staff enrollment, linked-student ownership, historical subject isolation and review boundaries in `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/EmendaReviewBoundaryTests.cs`.
-- Learner ownership, authoritative upload identity/grade, crop membership/digest and confirmed-practice boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
+- Learner ownership, authoritative upload identity/grade, crop membership/digest and review boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 
 Run `node tests/frontend/emenda-confirm-flow.browser.cjs` with Playwright available to exercise mobile saves, returned focus, cross-role confirmation and conflicting stale pages. Set `EMENDA_SCREENSHOT_DIR` for per-portal images. Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three participating frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
