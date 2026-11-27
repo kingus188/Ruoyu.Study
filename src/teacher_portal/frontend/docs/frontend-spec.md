@@ -6,7 +6,7 @@ Confirmed mistake cards open the record drawer by click, Enter or Space. The thu
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for manual crop, AI proposals, per-item image supplements, and unavailable-service behavior.
 
-Saving a crop, an AI-assisted edit, or a manually added missing question returns to its card in the same upload. Each pending card has one confirmation button. Any authorized learner, teacher or assistant can complete that transition. See the shared contract for subject access, caller revisions and optional regional AI analysis.
+On a completed upload, **增加错题** accepts a text instruction identifying a question on the original pages. A successful addition returns to its card in the same upload. A correct answer collected by request retains its correct grading outcome. Saving an existing crop or AI-assisted edit also returns to its card. Each pending card has one confirmation button. Any authorized learner, teacher or assistant can complete that transition. See the shared contract for subject access, caller revisions and optional regional AI analysis.
 
 The existing Review page retains the original cross-student Mistake queue and adds a separate shared `EmendaWorkspace` for the selected linked student. This is an additive data source, not a replacement queue/archive or a navigation change. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
 

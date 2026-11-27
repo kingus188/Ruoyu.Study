@@ -388,15 +388,32 @@ test('staff crop entries require original access and revision capability, with a
   p.dispose()
 })
 
-test('zero-item upload can propose without committing', async () => {
-  const empty = job({ questions: [] })
-  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
-    : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[] }) : routes(url, options, { job:empty }))
+test('add from originals retries the same instruction safely and includes a correct answer without changing its outcome', async () => {
+  const data = job({ questions: [] }), requests = []
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({enabled:true, canAddMistake:true})
+    if (url.includes('/add-mistake?')) {
+      requests.push(JSON.parse(options.body))
+      if (requests.length === 1) return fail(503, 'EMENDA_ADD_UNAVAILABLE')
+      const included = q('q1', '6', {includedByRequest:true})
+      included.question.outcome = 'correct'
+      data.questions.push(included)
+      return ok({questionId:'q1', itemId:'item-q1'})
+    }
+    return routes(url, options, {job:data})
+  })
   await flush(); await p.ui.openJob('job1')
-  assert.match(await p.html(), /本次没有可展示的错题/)
-  const suggestion = await p.ui.adjust(null, { kind:'suggest', scope:'location', instruction:'原图右下角漏题' })
-  assert.equal(suggestion.id, 'draft'); assert.equal(p.ui.selected.value.version, 2)
-  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
+  assert.match(await p.html(), /增加错题/)
+  await p.ui.addMistake('   '); assert.equal(requests.length, 0)
+  const instruction = '虽然第6题做对了，但是我依然想加入错题本'
+  await p.ui.addMistake(instruction); assert.ok(p.ui.error.value)
+  await p.ui.addMistake(instruction)
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[0], requests[1])
+  assert.deepEqual(Object.keys(requests[0]).sort(), ['instruction','requestKey'])
+  assert.equal(requests[0].instruction, instruction)
+  assert.equal(p.ui.incorrectCount.value, 0); assert.equal(p.ui.correctCount.value, 1)
+  assert.match(await p.html(), /主动收录 · 作答正确/); p.dispose()
 })
 
 test('single-question proposal cannot include an edit to another question', async () => {

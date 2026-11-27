@@ -8,7 +8,7 @@ public interface IEmendaHttpClient
     Task<EmendaJob> GetJobAsync(Guid id, CancellationToken ct = default);
     Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default);
     Task<EmendaQuestionView> UpdateQuestionAsync(EmendaJob job, Guid key, string reason, EmendaQuestion question, CancellationToken ct);
-    Task<EmendaQuestionView> AddMissingQuestionAsync(EmendaJob job, Guid key, EmendaQuestion question, CancellationToken ct);
+    Task<EmendaAddedMistake> AddMistakeAsync(EmendaJob job, Guid key, string instruction, int[] allowedSubjects, CancellationToken ct);
     Task<EmendaJob> RetryAsync(Guid id, Guid requestKey, CancellationToken ct = default);
     Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default);
     Task<EmendaImage> ReadCropAsync(Guid job, Guid question, int version, int index, CancellationToken ct = default);

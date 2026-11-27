@@ -60,16 +60,20 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 
     internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
 
-    public async Task<EmendaQuestionView> AddMissingQuestionAsync(EmendaJob job, Guid key, EmendaQuestion question, CancellationToken ct)
+    public async Task<EmendaAddedMistake> AddMistakeAsync(EmendaJob job, Guid key, string instruction, int[] allowedSubjects, CancellationToken ct)
     {
         if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
-        var questions = job.Questions.Select(view => view.Question).Append(question);
-        var revised = await ReadAsync<EmendaJob>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions",
-            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason = "Add missing question", questions }), ct);
-        EmendaWireValidation.Job(revised);
-        Valid(revised.Id == job.Id && revised.StudentId == job.StudentId && revised.Version == job.Version + 1);
-        return revised.Questions.SingleOrDefault(q => q.Question.Id == question.Id)
-            ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
+        var receipt = await ReadAsync<EmendaAddedMistake>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/add-mistake",
+            JsonContent.Create(new { requestKey = key, instruction, allowedSubjects }), ct, checkResponse: response =>
+            {
+                if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_ADD_UNAVAILABLE");
+                if ((int)response.StatusCode == 403) throw Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
+                if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_CLARIFY_INSTRUCTION");
+                if (response.IsSuccessStatusCode) Valid(response.StatusCode == System.Net.HttpStatusCode.OK);
+            });
+        Valid(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.RequestKey == key &&
+            receipt.QuestionId != Guid.Empty && receipt.ItemId != Guid.Empty && allowedSubjects.Contains(receipt.Subject));
+        return receipt;
     }
 
     public async Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default)
@@ -230,7 +234,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return result;
     }
 
-    private async Task<T> ReadAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct, string? assertion = null)
+    private async Task<T> ReadAsync<T>(HttpMethod method, string path, HttpContent? content, CancellationToken ct, string? assertion = null, Action<HttpResponseMessage>? checkResponse = null)
     {
         EnsureEnabled(); ct.ThrowIfCancellationRequested();
         using var budget = Budget(ct, method == HttpMethod.Get ? 30 : 120);
@@ -239,6 +243,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
+            checkResponse?.Invoke(response);
             if (!response.IsSuccessStatusCode) throw Status((int)response.StatusCode);
             Valid(response.StatusCode == System.Net.HttpStatusCode.OK || (method == HttpMethod.Post && response.StatusCode == System.Net.HttpStatusCode.Accepted));
             Valid(response.Content.Headers.ContentType?.MediaType == "application/json");
