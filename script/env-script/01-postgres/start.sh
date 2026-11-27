@@ -21,6 +21,8 @@ mkdir -p "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --log-opt max-size=50m \
+  --log-opt max-file=3 \
   -p "${HOST_PORT}:5432" \
   -e POSTGRES_USER="${DB_USER}" \
   -e POSTGRES_PASSWORD="${DB_PASS}" \

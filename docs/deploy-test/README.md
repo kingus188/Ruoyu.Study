@@ -50,8 +50,11 @@ export TEACHER_CALLBACK_URL=https://teacher.test.ruoyu.study/api/auth/callback
 # 与下方 LEXARBOR_REDIRECT_URI 必须一致（测试机为私网 HTTP，见「Lexarbor 部署」）。
 export LEXARBOR_REDIRECT_URIS='http://192.168.55.10:5008/admin/auth/callback'
 export LEXARBOR_POST_LOGOUT_URIS='http://192.168.55.10:5008/admin/auth/logout/return'
+# Emenda 管理台在 SignaCore 的注册（register-apps.sh 收敛 EMENDA 应用）。Emenda 本身由其仓库的
+# start.sh 部署：把下面注册得到的 IDENTITY_APP_*_EMENDA 和这个回调交给它的 EMENDA_ADMIN_*。
 export EMENDA_REDIRECT_URIS='http://192.168.55.10:5007/admin/auth/oidc/callback'
-export EMENDA_ADMIN_REDIRECT_URI="$EMENDA_REDIRECT_URIS"
+# Emenda 为两个 Portal 配置的调用方 key（部署 secret，等于 Emenda 侧的 EMENDA_API_KEY）。
+export MISTAKE_API_KEY='...'
 # User Portal 管理端（ADR-0030，可选）：独立的 Confidential Code 客户端；不设置则跳过注册，
 # 管理端登录显示“尚未配置”。回调必须是 User Web 对外地址下的 /api/console/auth/callback。
 # export USER_CONSOLE_REDIRECT_URIS='http://192.168.55.10/api/console/auth/callback'
@@ -139,22 +142,15 @@ Upgrade and backup: installations still using SQLite must first run Lexarbor `v0
 
 ## Emenda caller authentication
 
-The deployment script starts Emenda Standalone and configures the `EMENDA_API_KEY` caller credential. It passes the key to each Portal as `MISTAKE_API_KEY`, which the Portal sends to Emenda as `X-Emenda-Api-Key`. The Portal authorizes the end user or administrator at its own request boundary. Set `MistakeService:Url` to the Emenda origin in Consul. See [ADR-0031](../adr/0031-retire-mistake-to-emenda.md).
+Emenda is an external product ([ADR-0031](../adr/0031-retire-mistake-to-emenda.md)). It is deployed, upgraded and backed up from its own repository with `start.sh` ([Emenda deployment](https://github.com/philfanzhou/Emenda/blob/main/docs/development/Deployment.md)); this deployment script does not start, stop or upgrade it. Run Emenda's `start.sh` before the platform script; the platform script checks `EMENDA_READY_URL` (default `http://localhost:5007/health/ready`) and only warns when Emenda is not ready.
 
-Student upload compatibility requires explicit `Mistake__Student__Enabled=true`,
-`Mistake__Workers__UploadPollingWorker__Enabled=true` and a reachable `StudentService__Url`
-on the Emenda container; Standalone disables this consumer by default. Keep the existing
-Student service-authentication policy and provide its signing material when required.
-Inject a working `VlAnalyzer__ApiKey`, `VlAnalyzer__BaseUrl` and `VlAnalyzer__Model` from
-protected deployment configuration. An empty key skips AI analysis rather than proving
-recognition works. Use the same source-image bucket as Student for this legacy pipeline.
-The separate `EmendaService` extraction configuration does not consume Student records.
+The Portals call Emenda with the caller key Emenda has configured for them. Provide it from deployment secrets as `MISTAKE_API_KEY` (an older environment that only sets `EMENDA_API_KEY` still works). The script refuses to start without it, before any container is stopped, and passes it to each Portal, which sends it to Emenda as `X-Emenda-Api-Key`. The Portal authorizes the end user or administrator at its own request boundary. Set `MistakeService:Url` to the Emenda origin in Consul.
 
-After deployment, verify the worker startup log and process an existing upload through
-real VL analysis, mistake creation, image migration and the Student removal receipt.
-`/health/ready` alone is insufficient: a healthy Standalone instance with no polling
-worker leaves Student uploads in `Processing`, which the UI labels as AI recognition.
+`register-apps.sh` still registers Emenda's administration console (the `EMENDA` application) in SignaCore. Pass the resulting `IDENTITY_APP_ID_EMENDA` / `IDENTITY_APP_SECRET_EMENDA` and the callback to Emenda's `start.sh` as `EMENDA_ADMIN_CLIENT_ID`, `EMENDA_ADMIN_CLIENT_SECRET` and `EMENDA_ADMIN_REDIRECT_URI`.
 
+## Container logs
+
+Every container the deployment scripts start uses the `json-file` driver with rotation: application containers keep at most `CONTAINER_LOG_MAX_FILE` (default 3) files of `CONTAINER_LOG_MAX_SIZE` (default `20m`); the infrastructure scripts in `script/env-script` keep 3 × 50 MB. The setting applies when a container is created, so an existing container keeps its old setting until its script recreates it. `tests/deployment/test-emenda-external.py` checks that no starter omits it.
 
 ## 测试环境作业图片存储
 

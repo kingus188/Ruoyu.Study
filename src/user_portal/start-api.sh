@@ -84,6 +84,8 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --log-opt max-size="${CONTAINER_LOG_MAX_SIZE:-20m}" \
+  --log-opt max-file="${CONTAINER_LOG_MAX_FILE:-3}" \
   -p "${Port}:5003" \
   -e TZ=Asia/Shanghai \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \

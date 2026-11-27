@@ -2,6 +2,8 @@
 
 - `python3 tests/deployment/test-rebuild-environment.py`: runs the real rebuild entry with an inert Docker command; missing/invalid/production targets fail before Docker, help is read-only, and explicit test scope reaches the existing preflight. This is an argument guard, not host attestation. See the [release and deployment policy](../../docs/release-and-deployment.md).
 
+- `python3 tests/deployment/test-emenda-external.py`: checks that the rebuild script neither starts, stops nor upgrades Emenda (ADR-0031) and does not create its database; that a missing `MISTAKE_API_KEY` stops the script before any container changes while `EMENDA_API_KEY` is still accepted; that the Emenda step only checks readiness; and that every container the deployment scripts start rotates its log.
+
 - `python3 tests/deployment/test-lexarbor-post-logout.py`: executes the real preflight and Lexarbor deployment section with inert Docker/HTTP commands. It checks required PostgreSQL configuration before container changes, exact connection-string forwarding and secret masking, plus the existing OIDC logout and Student API-key behavior. It does not connect to PostgreSQL or migrate a database.
 
 - The Mistake runtime probes (`smoke-service-identity.py`, `strict_local_probe.py`, `enabled_runtime_probe.py`, `runtime_transport*.py`, `RuntimeSchemaFixture`, `ServiceIdentitySmoke`, `test-mistake-admin-audience.py`) were retired together with the in-repo Mistake service (ADR-0031); their scope now lives in the external Emenda repository. `test-service-identity-mounts.py` keeps covering the Student public-key mount side of the ADR-0014 service identity.
