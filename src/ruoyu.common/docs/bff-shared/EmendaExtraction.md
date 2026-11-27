@@ -17,17 +17,19 @@
 
 ## 当前 v2 行为（2026-11-22）
 
-当前任务支持超过 32 题；历史版本只展示变更元数据，不读取已退役的几何与裁图。本节覆盖下文历史 v1 规格和验收记录中的旧限制。
+Extraction jobs support more than 32 questions.
 
-错题列表从已验证的 `sourceUploadId=extract:{jobId:N}`、`questionId` 和裁图顺序生成 `GET /api/emenda/extractions/{jobId}/questions/{questionId}/images/{index}?studentId=…`。这个不带版本的门户别名每次解析当前版本，继续执行学生关联、教师学科、图片长度与摘要校验；带版本路由保持兼容。前端使用已有会话读取字节并回收临时 Blob URL，不能使用已禁止的 extraction 对象签名入口。
+错题列表从已验证的 `sourceUploadId=extract:{jobId:N}`、`questionId` 和裁图顺序生成 `GET /api/emenda/extractions/{jobId}/questions/{questionId}/images/{index}?studentId=…`。这个不带版本的门户别名每次解析当前版本，继续执行学生关联、教师学科、图片长度与摘要校验；前端使用已有会话读取字节并回收临时 Blob URL，不能使用已禁止的 extraction 对象签名入口。
 
 教师能力响应明确 `canLegacyReanalyze=false`。旧根因重分析入口和活动队列轮询不再展示或请求；当前任务的 AI 建议与逐题纠偏继续使用 v2 工作区。
 
 审核队列在计数与分页前，按当前账户的真实关联学生过滤 extraction 来源，并验证返回条目的学生与上传来源一致；传统审核来源保持既有合同。关联查询失败明确返回 503，不能当作没有学生。当前裁图允许至 64 MiB，独立对话图片继续保持 15 MiB；教师相对部署路径也必须通过带会话的图片读取。
 
-## Version change records
+## Current upload detail
 
-Extraction v2 retires old question geometry and crop bytes. Portal history renders the authorized job's version metadata (version, actor, reason, model, request key and timestamp), without requesting retired `/versions/{version}` snapshots or crop URLs. Historical selection clears current question details and disables question writes; returning to the current version reloads current item/review information. Originals retain their existing access checks. The UI must not label metadata as an old question snapshot or fabricate historical content from current questions.
+Opening an upload shows its current recognition result and the questions the caller can access. Both portals omit extraction history and attempt counts from job responses. A crop request pinned to a revision returns 404 if the job has changed. Question edits and confirmations carry the inspected revision so concurrent changes require a fresh read.
+
+When upgrading the portals from a build with a history selector, serve the new frontends before removing the history fields from the BFFs. The new frontends accept either response shape.
 
 ## Boundary
 
@@ -48,11 +50,11 @@ The gallery loads a medium image for the selected page and thumbnails for its vi
 three-page strip. While a page preview loads, the gallery shows its cached thumbnail when available. Both the gallery and the AI reference panel label this as preview loading. Enlarging a page or crop requests the original. If that request fails,
 the portal shows an error and the learner can tap the image to retry. Reviewer access to originals remains in the authorized adjustment tools.
 
-The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. The current result summary counts the questions visible to the caller and follows the subject filter. Removed incorrect questions have a separate count. Each mistake card shows its statement and ordered crops in equal-sized frames. The evidence appears directly below the crops. Expand the answer comparison and solution to inspect the analysis, then use the confirmation action at the foot of the card. Selecting a thumbnail opens the cropped image in the shared zoom viewer. Reviewers can return to the task list by closing the record.
+The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. The current result summary counts the questions visible to the caller. Removed incorrect questions have a separate count. Each mistake card shows its statement and ordered crops in equal-sized frames. The evidence appears directly below the crops. Expand the answer comparison and solution to inspect the analysis, then use the confirmation action at the foot of the card. Selecting a thumbnail opens the cropped image in the shared zoom viewer. Reviewers can return to the task list by closing the record.
 
 The question opens an adjustment editor with side navigation on desktop and full-screen tools on phones. Desktop shows the source and live crop together. On phones, Manual framing opens a dedicated edge-to-edge canvas. The header provides the question, source/part selection, precision controls and Save. The toolbar provides framing, panning, zoom and preview and moves to the side in landscape. Preview and Back preserve the local draft. Only Save submits it, then focus returns to the same question in the refreshed record. Reviewers can enlarge the source, pan to the relevant work, then edit the frame or enter precise bounds. The AI instruction form can display an authorized original on demand. A suggestion requires explicit adoption. A pending supplement request opens the photo picker with the reviewer’s instructions and the question evidence. Mistake confirmation remains a separate action on the question.
 
-When current-version question revision and original-image access are available, **修改裁图** opens that specific part on its original page in the full-screen editor. **添加裁图** starts a blank frame on an uploaded page. Both entry points use **保存裁切**. The save request for the displayed question replaces the selected region or appends the new region after all saved regions, preserving the order and coordinates of its other parts. Preview and cancellation leave the saved list intact. The portal limits the list to the 32 regions accepted by its extraction reader. Historical version entries show change metadata.
+When current-version question revision and original-image access are available, **修改裁图** opens that specific part on its original page in the full-screen editor. **添加裁图** starts a blank frame on an uploaded page. Both entry points use **保存裁切**. The save request for the displayed question replaces the selected region or appends the new region after all saved regions, preserving the order and coordinates of its other parts. Preview and cancellation leave the saved list intact. The portal limits the list to the 32 regions accepted by its extraction reader.
 
 Adding a crop attaches evidence to an existing question. For a missed question, open **指出漏题或错分** on the completed upload and select **从原图圈出一道漏题**. This also works when the upload has no questions. Frame the statement and original answer together, then enter the subject, statement, actual and reference answers, and evidence. The printed label is optional. **AI 辅助填写** can draft the fields from the selected region. A correct or inconclusive analysis does not fill a mistake draft. Saving adds one pending item with its own question UUID.
 
@@ -66,7 +68,7 @@ For an existing mistake, Manual framing saves the selected crop. **AI 重提** c
 | `canAnalyzeRegion` | POST `analyze-region` with the version, region, optional existing question ID, and an upright JPEG preview of the source page bounded to 1400 pixels on its longest side. The BFF authorizes the job, subject and source, supplies the trusted grade and forwards a single page and region hint to AI Tutor. It selects the overlapping prediction with greatest intersection-over-union within the allowed subject. No match, an error or generation alone produces no write. |
 | `canSuggest`, `canSupplement` | Reserved for record-wide natural-language proposals and supplemental-photo operations. These capabilities have independent upstream dependencies. |
 
-Revision writes include a request key and expected version. The BFF reads the complete caller-owned job, applies only the authorized question delta, and sends the full draft set to Emenda's conditional caller revision endpoint. The browser never supplies sibling drafts. Emenda serializes publication and confirmation; existing question and item IDs survive recropping. The BFF returns the saved question ID after publication. Historical snapshots remain read-only.
+Revision writes include a request key and expected version. The BFF reads the complete caller-owned job, applies only the authorized question delta, and sends the full draft set to Emenda's conditional caller revision endpoint. The browser never supplies sibling drafts. Emenda serializes publication and confirmation; existing question and item IDs survive recropping. The BFF returns the saved question ID after publication.
 
 The portals apply no per-upload question-count limit when reading an extraction, consuming AI suggestions or saving a missing question. This includes saving question 33 on a record with 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
 
@@ -116,9 +118,8 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `POST /extractions` | Yes | No | Multipart `studentId` and ordered `images` only; verifies Account Mapping, signs the canonical student and forwards images only. Grade and content identity derive in Emenda. |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
-| `GET /extractions/{job}/versions/{version}?studentId=` | Yes | Yes | Historical snapshot; staff subjects checked independently in that version |
 | `GET /extractions/{job}/sources/{source}?studentId=&size=` | Yes | With revision access | Retained original, byte length and SHA-256 checked; `size=medium/small/thumbnail` returns a bounded JPEG variant after the same checks |
-| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Historical membership and staff subject checked before bytes; PNG digest verified for full; variants as above; API part index starts at 0 |
+| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Current revision, question membership and staff subject checked before bytes. Full PNGs use digest verification. Part indexes start at 0. |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 
@@ -147,7 +148,7 @@ After building both active Portal frontends, run `node tests/frontend/emenda-adj
 Tests exercise the adapter rather than source-string wiring:
 
 - Client protocol/config/error/privacy and bounded byte/JSON checks in `src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Emenda*`.
-- Staff enrollment, linked-student ownership, historical subject isolation and review boundaries in `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/EmendaReviewBoundaryTests.cs`.
+- Staff enrollment, linked-student ownership, current subject isolation and review boundaries in `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/EmendaReviewBoundaryTests.cs`.
 - Learner ownership, authoritative upload identity/grade, crop membership/digest and review boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 

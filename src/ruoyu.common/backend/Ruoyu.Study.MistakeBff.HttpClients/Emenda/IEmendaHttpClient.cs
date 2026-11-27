@@ -9,7 +9,6 @@ public interface IEmendaHttpClient
     Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default);
     Task<EmendaJob> ReviseAsync(EmendaJob job, Guid key, string reason, List<EmendaQuestion> questions, CancellationToken ct);
     Task<EmendaJob> RetryAsync(Guid id, Guid requestKey, CancellationToken ct = default);
-    Task<EmendaSnapshot> GetVersionAsync(Guid id, int version, CancellationToken ct = default);
     Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default);
     Task<EmendaImage> ReadCropAsync(Guid job, Guid question, int version, int index, CancellationToken ct = default);
     /// <summary>A display variant (medium/small/thumbnail JPEG) of a retained original; the caller checks job ownership first.</summary>

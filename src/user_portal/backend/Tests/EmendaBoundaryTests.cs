@@ -71,11 +71,10 @@ public sealed class EmendaBoundaryTests : IDisposable
     private static EmendaJob Job(string student = Student)
     {
         var region = new EmendaRegion(SourceId, 0, 0, 1, 1);
-        return new(JobId, student, 7, "Succeeded", 1, 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+        return new(JobId, student, 7, "Succeeded", 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
             [new(SourceId, "mistakes/extractions/original.png", "image/png", 3, Hash([1, 2, 3]), 10, 10, 1)],
             [new(new(QuestionId, "12", 2, "Question across two pages", "9", "7", "", "incorrect", "Visible error", [region]), ItemId, false,
-                [new("mistakes/extractions/crop.png", 10, 10, SourceId, region, 3, Hash([1, 2, 3]))])],
-            [new(1, Guid.NewGuid(), "automatic", "initial", "fixture", DateTimeOffset.UtcNow)]);
+                [new("mistakes/extractions/crop.png", 10, 10, SourceId, region, 3, Hash([1, 2, 3]))])]);
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -84,7 +83,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     public async Task CurrentCropAliasUsesAuthorizedCurrentVersionAndVerifiedBytes()
     {
         JobResponse();
-        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
         _client.Setup(c => c.ReadCropAsync(JobId, QuestionId, 1, 0, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaImage([1, 2, 3], "image/png"));
         var result = Assert.IsType<FileContentResult>(await Controller().CropAsync(JobId, QuestionId, null, 0, Student, default));
         Assert.Equal(new byte[] { 1, 2, 3 }, result.FileContents);
@@ -105,7 +103,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     public async Task DisplaySizesReadVariantsOnlyAfterTheJobOwnershipCheck()
     {
         JobResponse();
-        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
         _client.Setup(c => c.ReadSourceVariantAsync(JobId, SourceId, "thumbnail", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmendaImage([255, 216, 255, 217], "image/jpeg"));
         _client.Setup(c => c.ReadCropVariantAsync(JobId, QuestionId, 1, 0, "small", It.IsAny<CancellationToken>()))
@@ -198,10 +195,12 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task HistoricalImagePreflightRejectsForeignQuestionAndInvalidPartBeforeBytes()
+    public async Task CropRejectsOldRevisionForeignQuestionAndInvalidPartBeforeBytes()
     {
-        var controller = Controller(); JobResponse();
-        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
+        var controller = Controller();
+        JobResponse(Job() with { Version = 2 });
+        Assert.Equal(404, Code(await controller.CropAsync(JobId, QuestionId, 1, 0, Student, default)));
+        JobResponse();
         Assert.Equal(404, Code(await controller.CropAsync(JobId, Guid.NewGuid(), 1, 0, Student, default)));
         Assert.Equal(404, Code(await controller.CropAsync(JobId, QuestionId, 1, 1, Student, default)));
         _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -211,7 +210,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     public async Task AuthorizedCropChecksRetainedDigestAndNeverRedirectsToObjectPath()
     {
         var controller = Controller(); JobResponse();
-        _client.Setup(c => c.GetVersionAsync(JobId, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot(Job().Questions));
         _client.Setup(c => c.ReadCropAsync(JobId, QuestionId, 1, 0, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaImage([1, 2, 3], "image/png"));
         var result = Assert.IsType<FileContentResult>(await controller.CropAsync(JobId, QuestionId, 1, 0, Student, default));
         Assert.Equal(new byte[] { 1, 2, 3 }, result.FileContents);

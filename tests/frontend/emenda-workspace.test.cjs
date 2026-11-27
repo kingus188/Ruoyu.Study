@@ -9,7 +9,7 @@ const deferred = () => { let resolve; const promise = new Promise(done => { reso
 const ok = (data, extra = {}, status = 200) => new Response(JSON.stringify({ success: true, data, ...extra }), { status })
 const fail = (status = 502, errorCode = 'DEPENDENCY_ERROR') => new Response(JSON.stringify({ success: false, errorCode }), { status })
 const q = (id = 'q1', number = '12', extra = {}) => ({ question: { id, questionNumber: number, subject: 3, statement: 'Choose the answer.', studentAnswer: 'A', referenceAnswer: 'B', explanation: 'Check the tense.', outcome: 'incorrect', evidence: 'A is visible.', regions: [{ sourceId: 's2' }, { sourceId: 's1' }] }, itemId: 'item-' + id, itemDeleted: false, images: [{ sourceId: 's2', path: 'never-navigate-this' }, { sourceId: 's1', path: 'never-navigate-that' }], ...extra })
-const job = (extra = {}) => ({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, attempt: 1, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], versions: [{ version: 1 }, { version: 2 }], ...extra })
+const job = (extra = {}) => ({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], ...extra })
 function page(handler, extra = {}) {
   const calls = [], lifecycle = [], timers = new Map(), created = [], revoked = []
   const document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
@@ -89,7 +89,7 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
 
-test('summary follows visible subjects and only live incorrect questions fetch evidence', async () => {
+test('summary counts all authorized subjects and only live incorrect questions fetch evidence', async () => {
   const entries = ['incorrect', 'correct', 'unknown', 'incorrect'].map((outcome, i) => {
     const view = q('entry' + i, '12')
     Object.assign(view.question, { outcome, subject: i === 1 ? 2 : 3, statement: 'statement-' + i })
@@ -102,12 +102,9 @@ test('summary follows visible subjects and only live incorrect questions fetch e
   assert.deepEqual(Array.from(p.ui.mistakes.value, view => view.question.id), ['entry0'])
   assert.deepEqual([p.ui.correctCount.value, p.ui.unknownCount.value, p.ui.removedCount.value], [1, 1, 1])
   assert(p.calls.every(call => !/questions\/entry[123]\//.test(call.url)))
-  p.ui.subjectFilter.value = 2
-  assert.equal(p.ui.mistakes.value.length, 0)
-  assert.equal(p.ui.visibleQuestions.value.length, 1)
   const html = await p.html()
-  assert.doesNotMatch(html, /data-question-id=|statement-1/)
-  assert.match(html, /该学科暂无识别出的错题/)
+  assert.match(html, /data-question-id="entry0"/)
+  assert.doesNotMatch(html, /statement-[123]/)
   p.dispose()
 })
 
@@ -328,29 +325,14 @@ test('student/session switch discards pending detail JSON and late blobs, includ
   assert.equal(p.ui.selected.value.id, 'job-next'); assert.equal(p.created.length, p.revoked.length); p.dispose()
 })
 
-for (const reviewer of [false, true]) test(`history displays records without requesting retired snapshots (staff=${reviewer})`, async () => {
-  const historical = { version: 1, requestKey: 'history-request', actor: '<script>actor</script>', reason: 'Reframed question', model: 'analysis-model', createdAt: '2026-11-01T08:00:00Z' }
-  const p = page((url, options) => routes(url, options, { job: job({ versions: [historical, { version: 2 }] }) }), { reviewer })
+for (const reviewer of [false, true]) test(`upload details open directly on current questions (staff=${reviewer})`, async () => {
+  const p = page((url, options) => routes(url, options), { reviewer })
   await flush(); await p.ui.openJob('job1')
-  const original = p.ui.questions.value[0], before = p.calls.length
-  await p.ui.selectVersion(1)
-  assert.equal(p.ui.currentVersion.value, false)
-  assert.equal(p.ui.questions.value.length, 0)
-  assert.equal(p.ui.error.value, '')
-  assert.equal(p.calls.length, before)
   const html = await p.html()
-  for (const label of ['版本变更记录', 'Reframed question', 'analysis-model', 'history-request', '返回当前版本']) assert.ok(html.includes(label))
-  assert.ok(html.includes('&lt;script&gt;actor&lt;/script&gt;'))
-  assert.ok(!html.includes('正在查看历史识别快照'))
-  await p.ui.review(original, 2)
-  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  await p.ui.selectVersion(99)
-  assert.equal(p.ui.version.value, 1)
-  await p.ui.selectVersion(2)
-  assert.equal(p.ui.currentVersion.value, true)
-  assert.equal(p.ui.questions.value[0].question.id, original.question.id)
+  assert.match(html, /data-question-id="q1"/)
+  assert.doesNotMatch(html, /记录选项|版本|识题历史|重新读取详情|按学科查看|尝试 \d+ 次/)
   assert.ok(!p.calls.some(call => call.url.includes('/versions/')))
-  p.ui.close(); assert.equal(p.ui.selected.value, null); p.dispose()
+  p.dispose()
 })
 
 for (const reviewer of [true, false]) test(`authorized portal confirms once (staff=${reviewer}) without returning the question`, async () => {
@@ -406,7 +388,7 @@ test('staff crop entries require original access and revision capability, with a
   p.dispose()
 })
 
-test('zero-item upload can propose without committing, but not from history', async () => {
+test('zero-item upload can propose without committing', async () => {
   const empty = job({ questions: [] })
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
     : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[] }) : routes(url, options, { job:empty }))
@@ -414,7 +396,6 @@ test('zero-item upload can propose without committing, but not from history', as
   assert.match(await p.html(), /本次没有可展示的错题/)
   const suggestion = await p.ui.adjust(null, { kind:'suggest', scope:'location', instruction:'原图右下角漏题' })
   assert.equal(suggestion.id, 'draft'); assert.equal(p.ui.selected.value.version, 2)
-  await p.ui.selectVersion(1); await p.ui.adjust(null, { kind:'apply', suggestionId:'draft', regions:[] })
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
 })
 
@@ -443,8 +424,7 @@ test('mixed-subject job sends only the selected question crop; stale save does n
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canReviseQuestion:true })
     : options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options, { job:mixed }))
   await flush(); await p.ui.openJob('job1')
-  p.ui.subjectFilter.value = 2
-  assert.equal(p.ui.visibleQuestions.value.length, 1); assert.equal(p.ui.visibleQuestions.value[0].question.id, 'q2')
+  assert.equal(p.ui.questions.value.length, 2)
   const regions = [{sourceId:'s2', x0:.1, y0:0, x1:1, y1:.9}]
   await p.ui.adjust('q2', { kind:'recrop', regions })
   const writes = p.calls.filter(call => call.options.method === 'POST')
@@ -456,14 +436,12 @@ test('mixed-subject job sends only the selected question crop; stale save does n
   assert.equal(p.ui.selected.value.questions.length, 2); p.dispose()
 })
 
-test('review requires a positive displayed current version and sends it without refreshing', async () => {
+test('review requires a positive current revision and sends it without refreshing', async () => {
   const p = page((url, options) => options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options), { reviewer: true })
   await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
-  p.ui.version.value = 0; p.ui.selected.value.version = 0
+  p.ui.selected.value.version = 0
   await p.ui.review(view, 2); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  p.ui.version.value = 1; p.ui.selected.value.version = 2
-  await p.ui.review(view, 2); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
-  p.ui.version.value = 2
+  p.ui.selected.value.version = 2
   await p.ui.review(view, 2)
   assert.equal(JSON.parse(p.calls.find(call => call.options.method === 'POST').options.body).expectedVersion, 2)
   assert.equal(p.ui.notice.value, ''); assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.notEqual(p.ui.error.value, '')

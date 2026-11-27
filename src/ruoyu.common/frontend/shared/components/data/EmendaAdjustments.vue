@@ -14,7 +14,7 @@
         :busy="busy" :can-save="ready" :message="error || (!available ? '当前服务尚未开放保存裁切。' : '')"
         @change="regions = $event" @load="emit('load', $event)" @back="leaveCanvas" @save="submit" />
       <template v-else-if="expanded">
-        <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }} · 版本 {{ version }}</span>
+        <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }}</span>
           <h2 class="dialog-title">{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
           <CloseButton variant="quiet" aria-label="关闭调整" @click="dialog?.close()" />
         </header>
@@ -43,7 +43,7 @@
               <button v-if="!view && options.canAddQuestion && sources.length" class="primary region-entry" type="button" @click="regional = true">从原图圈出一道漏题</button>
               <template v-if="mode === 'suggest' && (options.canSuggest || !options.canAddQuestion)">
                 <section v-if="suggestion" class="candidate">
-                  <div class="note"><strong>建议预览 · 基于版本 {{ suggestion.expectedVersion }}</strong><p v-if="lastInstruction">你的说明：{{ lastInstruction }}</p></div>
+                  <div class="note"><strong>建议预览</strong><p v-if="lastInstruction">你的说明：{{ lastInstruction }}</p></div>
                   <p v-if="!suggestion.changes.length">没有建议修改，可补充说明再试。</p>
                   <div v-for="(change, index) in suggestion.changes" :key="suggestion.id + ':' + index">
                     <p class="change">{{ change.summary }}</p>

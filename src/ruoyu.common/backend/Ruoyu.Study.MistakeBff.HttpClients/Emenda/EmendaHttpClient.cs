@@ -93,13 +93,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
     }
 
-    public async Task<EmendaSnapshot> GetVersionAsync(Guid id, int version, CancellationToken ct = default)
-    {
-        Id(id); Input(version > 0);
-        var snapshot = await ReadAsync<EmendaSnapshot>(HttpMethod.Get, $"{Extractions}/{id:D}/versions/{version}", null, ct);
-        EmendaWireValidation.Questions(snapshot.Questions); return snapshot;
-    }
-
     public async Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default)
     {
         Id(job); Id(source);
@@ -119,8 +112,9 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         using var budget = Budget(ct, 60);
         try
         {
-            var snapshot = await GetVersionAsync(job, version, budget.Token);
-            var view = snapshot.Questions.SingleOrDefault(q => q.Question.Id == question);
+            var current = await GetJobAsync(job, budget.Token);
+            if (current.Version != version) throw Failure(404, "EMENDA_NOT_FOUND");
+            var view = current.Questions.SingleOrDefault(q => q.Question.Id == question);
             if (view == null || index >= view.Images.Count) throw Failure(404, "EMENDA_NOT_FOUND");
             var crop = view.Images[index];
             return await ReadImageAsync($"{Extractions}/{job:D}/questions/{question:D}/images/{version}/{index}", "image/png", crop.Length, crop.Sha256, CropLimit, ct, budget.Token);

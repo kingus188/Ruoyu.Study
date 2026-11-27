@@ -38,9 +38,9 @@ public sealed class EmendaReviewBoundaryTests
         return new(new(id, number, subject, "Question", "9", "7", "", "incorrect", "visible evidence", [region]), _item, false,
             [new("mistakes/crop.png", 10, 10, _source, region, 3, new string('a', 64))]);
     }
-    private EmendaJob Job(params EmendaQuestionView[] questions) => new(_job, Student, 7, "Succeeded", 1, 1, null,
+    private EmendaJob Job(params EmendaQuestionView[] questions) => new(_job, Student, 7, "Succeeded", 1, null,
         DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [new(_source, "mistakes/original.png", "image/png", 3, new string('a', 64), 10, 10, 1)],
-        questions.ToList(), [new(1, Guid.NewGuid(), "automatic", "initial", "test", DateTimeOffset.UtcNow)]);
+        questions.ToList());
     private void SetupJob(params EmendaQuestionView[] questions) => _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(Job(questions));
     private void SetupItem(int subject = 2) => _client.Setup(c => c.GetMistakeAsync(_item, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
     {
@@ -111,27 +111,25 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
-    public async Task JobsAndHistoricalVersionsFilterEachQuestionsCurrentSubjectIndependently()
+    public async Task JobAndCropReadsEnforceCurrentSubject()
     {
         var controller = Controller(true, true, 2);
-        SetupJob(Question(_question, 2), Question(Guid.NewGuid(), 3, "12"));
+        var hidden = Guid.NewGuid();
+        SetupJob(Question(_question, 2), Question(hidden, 3, "12"));
         var job = Data<EmendaJob>(await controller.GetAsync(_job, Student, default));
         Assert.Equal(_question, Assert.Single(job.Questions).Question.Id);
-        _client.Setup(c => c.GetVersionAsync(_job, 1, It.IsAny<CancellationToken>())).ReturnsAsync(new EmendaSnapshot([Question(_question, 3)]));
-        var history = Data<EmendaSnapshot>(await controller.VersionAsync(_job, 1, Student, default));
-        Assert.Empty(history.Questions);
-        Assert.Equal(403, Code(await controller.CropAsync(_job, _question, 1, 0, Student, default)));
-        Assert.Equal(403, Code(await controller.CropAsync(_job, _question, null, 0, Student, default)));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, hidden, 1, 0, Student, default)));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, hidden, null, 0, Student, default)));
         _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task ForeignSubjectCannotTriggerReviewOrPracticeRead()
+    public async Task ForeignSubjectCannotReviewOrReadMistake()
     {
         var controller = Controller(true, true, 3);
         SetupJob(Question(_question, 2));
         Assert.Equal(403, Code(await controller.ReviewAsync(_job, _question, Student, new(1, 2, "cause", null), default)));
-        Assert.Equal(403, Code(await controller.PracticesAsync(_job, _question, Student, default)));
+        Assert.Equal(403, Code(await controller.MistakeAsync(_job, _question, Student, default)));
         _client.Verify(c => c.GetMistakeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _client.Verify(c => c.ReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
