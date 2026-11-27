@@ -17,12 +17,11 @@ public abstract partial class EmendaControllerBase
         if (!ValidRegion(job, body.Region) || body.Width is < 1 or > 1400 || body.Height is < 1 or > 1400 ||
             body.Preview is not { Length: > 30 and <= 2800000 } || !body.Preview.StartsWith("data:image/jpeg;base64,/9j/", StringComparison.Ordinal))
             return Failure(400, "EMENDA_INVALID_REQUEST");
-        var subject = body.QuestionId is Guid q ? RequireQuestion(job.Questions, q).Question.Subject : (int?)null;
-        if (subject.HasValue ? !CanEditSubject(subject.Value) : !Enumerable.Range(1, 9).Any(CanEditSubject))
-            return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
+        var subject = RequireQuestion(job.Questions, body.QuestionId).Question.Subject;
+        if (!CanEditSubject(subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
         var region = body.Region;
         var results = await analyzer.AnalyzeAsync(job.Grade, region, body.Preview, body.Width, body.Height, ct);
-        var nearest = results.Where(q => q != null && CanEditSubject(q.Subject) && (!subject.HasValue || subject == q.Subject)
+        var nearest = results.Where(q => q != null && q.Subject == subject
                 && q.Regions is { Count: > 0 and <= 32 } && q.Regions.All(r => ValidRegion(job, r) && r.SourceId == region.SourceId)
                 && q.Outcome is "incorrect" or "correct" or "unknown" && !string.IsNullOrWhiteSpace(q.Statement))
             .SelectMany(q => q.Regions.Select(r => new { Question = q, Region = r, Match = Overlap(region, r) }))

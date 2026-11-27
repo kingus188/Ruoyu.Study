@@ -59,6 +59,23 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task ExplicitCollectionRequiresAnItemAndCropsWhileOlderCorrectAnswersRemainReadable()
+    {
+        var job = Job();
+        var question = job.Questions[0].Question with { Outcome = "correct" };
+        var view = job.Questions[0] with { Question = question, IncludedByRequest = true };
+        var data = JsonSerializer.SerializeToNode(job with { Questions = [view] }, Json)!;
+        var wireView = data["questions"]![0]!.AsObject();
+        using var http = new HttpClient(new Handler(_ => Response(data)));
+        var client = CreateClient(http, Options());
+        Assert.True((await client.GetJobAsync(JobId)).Questions[0].IncludedByRequest);
+        wireView["images"] = new JsonArray();
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(JobId));
+        wireView.Remove("includedByRequest");
+        Assert.False((await client.GetJobAsync(JobId)).Questions[0].IncludedByRequest);
+    }
+
+    [Fact]
     public async Task ReadWorksheetPreservesAllFortyQuestionsFromOneSource()
     {
         var job = Job();
@@ -604,27 +621,35 @@ public sealed class EmendaHttpClientTests
 
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
     private static EmendaHttpClient CreateClient(HttpClient http, EmendaServiceOptions options) => new(http, options, new EmendaStudentAssertionSigner(options));
-    [Fact]
-    public async Task AddingMissingQuestionPreservesExistingQuestionsInTheWholeSet()
+    [Theory]
+    [InlineData(200, 2, 200)]
+    [InlineData(200, 3, 502)]
+    [InlineData(202, 2, 502)]
+    [InlineData(404, 2, 503)]
+    [InlineData(403, 2, 403)]
+    [InlineData(422, 2, 422)]
+    public async Task AddMistakeSendsOnlyTheInstructionKeyAndSubjectScope(int upstream, int subject, int expected)
     {
         var job = Job();
         var key = Guid.NewGuid();
-        var added = job.Questions[0] with { Question = job.Questions[0].Question with { Id = Guid.NewGuid() }, ItemId = Guid.NewGuid() };
+        const string instruction = "Include question 6 even though it was correct.";
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
-            Assert.Equal(HttpMethod.Put, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions", request.RequestUri!.AbsolutePath);
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/add-mistake", request.RequestUri!.AbsolutePath);
             Assert.Equal(Secret, Assert.Single(request.Headers.GetValues("X-Emenda-Api-Key")));
-            using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-            Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
-            Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
-            Assert.Equal(QuestionId, doc.RootElement.GetProperty("questions")[0].GetProperty("id").GetGuid());
-            Assert.Equal(2, doc.RootElement.GetProperty("questions").GetArrayLength());
-            Assert.Equal(added.Question.Id, doc.RootElement.GetProperty("questions")[1].GetProperty("id").GetGuid());
-            return Response(job with { Version = 2, Questions = [..job.Questions, added] });
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            var body = json.RootElement;
+            Assert.Equal(3, body.EnumerateObject().Count());
+            Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
+            Assert.Equal(instruction, body.GetProperty("instruction").GetString());
+            Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
+            return Response(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, subject), (HttpStatusCode)upstream);
         }));
         var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
-        Assert.Equal(added.Question.Id, (await client.AddMissingQuestionAsync(job, key, added.Question, default)).Question.Id);
+        var add = () => client.AddMistakeAsync(job, key, instruction, [2], default);
+        if (expected == 200) Assert.Equal(ItemId, (await add()).ItemId);
+        else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(add)).StatusCode);
     }
 
     [Theory]

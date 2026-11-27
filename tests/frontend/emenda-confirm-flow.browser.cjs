@@ -19,7 +19,7 @@ async function run() {
     await paper.goto(require('node:url').pathToFileURL(path.join(__dirname, 'fixtures/emenda-worksheet.html')).href)
     await paper.locator('article').nth(2).locator('.work').evaluate(node => { node.innerHTML = '解：2x = 17 + 5 = 22<br>　　　x = 11' })
     await paper.evaluate(() => document.fonts.ready)
-    const original = await paper.screenshot()
+    let original = await paper.screenshot()
     async function coords(index) {
       const b = await paper.locator('article').nth(index).boundingBox()
       return { sourceId:'source-2', x0:b.x/740, y0:b.y/1080, x1:(b.x+b.width)/740, y1:(b.y+b.height)/1080 }
@@ -29,7 +29,8 @@ async function run() {
       const clip = { x:r.x0 * 740, y:r.y0 * 1080, width:(r.x1 - r.x0) * 740, height:(r.y1-r.y0) * 1080 }
       return paper.screenshot({clip})
     }
-    const initialCrop = await renderedCrop({...q12,y1:q12.y1-.055}), missingCrop = await renderedCrop(q13)
+    const initialCrop = await renderedCrop({...q12,y1:q12.y1-.055})
+    let missingCrop = await renderedCrop(q13)
     let version, questions, reviews, savedBy, reviewWrites, crops
     function question(n, statement, answer, evidence, r) {
       return { question:{ id:'q'+n, questionNumber:String(n), subject:2, statement, studentAnswer:answer,
@@ -48,7 +49,7 @@ async function run() {
         const pathname=new URL(route.request().url()).pathname
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
         if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:role==='user', canReview:true, canReadOriginals:true,
-          canReviseQuestion:true, canAddQuestion:true, canAnalyzeRegion:true, editableSubjects:[2] })
+          canReviseQuestion:true, canAddMistake:true, canAnalyzeRegion:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
           return ok({...result.data,version,questions,sources:[{id:'source-2',width:740,height:1080}]})
@@ -59,20 +60,26 @@ async function run() {
         if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:view.question.evidence})
         if (request.method()!=='POST') return route.continue()
         const body=request.postDataJSON()
+        if (pathname.endsWith('/add-mistake')) {
+          assert.deepEqual(Object.keys(body).sort(), ['instruction','requestKey'])
+          assert.equal(body.instruction, role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
+          const correct = role === 'teacher'
+          const added = question(13, '解方程：2x + 5 = 17。', correct ? 'x = 6' : 'x = 11',
+            correct ? '原作答与参考答案相同。' : '移项时符号出错。', q13)
+          added.includedByRequest = true
+          if (correct) added.question.outcome = 'correct'
+          questions.push(added); crops.set('q13', missingCrop); reviews.set('q13', 1)
+          version++; savedBy.push(role)
+          return ok({questionId:'q13', itemId:'item-13'})
+        }
         assert.equal(body.expectedVersion,version)
         if (pathname.endsWith('/analyze-region')) {
           assert.match(body.preview,/^data:image\/jpeg;base64,/)
-          return ok(body.questionId ? {question:view?.question||questions[0].question,region:q12} :
-            {question:question(13,'解方程：2x + 5 = 17。','x = 11','移项时将减 5 写成加 5。',q13).question,region:q13})
+          assert.equal(body.questionId, 'q12')
+          return ok({question:questions[0].question,region:q12})
         }
         if (pathname.endsWith('/recrop')) {
           crops.set(id, await renderedCrop(body.regions[0])); view.question.regions=body.regions; version++; savedBy.push(role); return ok({success:true,questionId:id})
-        }
-        if (pathname.endsWith('/missing-question')) {
-          assert.equal(body.questionNumber,'13'); assert.equal(body.studentAnswer,'x = 11')
-          assert( Math.abs(body.regions[0].y0-q13.y0)<.015 )
-          questions.push(question(13,body.statement,body.studentAnswer,body.evidence,body.regions[0]))
-          crops.set('q13',missingCrop); reviews.set('q13',1); version++; savedBy.push(role);return ok({success:true,questionId:'q13'})
         }
         if (pathname.endsWith('/review')) {
           if (reviews.get(id)!==1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
@@ -95,8 +102,13 @@ async function run() {
     for (const portal of portals) {
       reset()
       const {role,p}=portal
+      if (role === 'teacher') {
+        await paper.locator('article').nth(2).locator('.work').evaluate(node => { node.innerHTML = '解：2x = 17 − 5 = 12<br>　　　x = 6' })
+        original = await paper.screenshot()
+        missingCrop = await renderedCrop(q13)
+      }
       const card=n=>p.locator('[data-question-id="q'+n+'"]')
-      const confirm=target=>target.getByRole('button',{name:'确认错题',exact:true})
+      const confirm=target=>target.getByRole('button',{name:/^(确认错题|确认收录)$/})
       const editor=p.locator('dialog.editor[open]')
       async function capture(name) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
@@ -127,19 +139,13 @@ async function run() {
       const save=editor.getByRole('button',{name:'保存并返回'})
       await capture('ai');await save.click();await assertReturned(12);await capture('ai-return')
       await confirm(card(12)).click();await card(12).getByRole('button', { name: /已确认.*展开/ }).waitFor()
-      await p.getByRole('button',{name:'指出漏题或错分'}).click()
-      await editor.getByRole('button',{name:'从原图圈出一道漏题'}).click()
-      await drag(q13);await capture('missing-frame')
-      await editor.getByRole('button',{name:'使用选区'}).click()
-      if(role==='teacher'){
-        await editor.getByLabel('题号（选填）').fill('13');await editor.getByLabel('题目',{exact:true}).fill('解方程：2x + 5 = 17。')
-        await editor.getByLabel('原作答',{exact:true}).fill('x = 11');await editor.getByLabel('参考答案',{exact:true}).fill('x = 6')
-        await editor.getByLabel('判错依据',{exact:true}).fill('移项时将减 5 写成加 5。')
-      } else {
-        await editor.getByRole('button',{name:'AI 辅助填写'}).click()
-        await editor.getByText('AI 建议已显示，请核对后保存。').waitFor()
-      }
-      await capture('missing-edit');await save.click();await assertReturned(13)
+      await p.getByRole('button',{name:'增加错题'}).click()
+      const addDialog = p.getByRole('dialog',{name:'增加错题',exact:true})
+      await addDialog.getByRole('textbox').fill(role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
+      await capture('add-instruction')
+      await addDialog.getByRole('button',{name:'加入错题本'}).click()
+      await assertReturned(13)
+      if (role === 'teacher') await card(13).getByText('主动收录 · 作答正确').waitFor()
       assert.equal(questions.length,2);assert.equal(reviews.get('q12'),2);assert.equal(reviewWrites,1)
       await capture('missing-return')
       const peers=portals.filter(x=>x!==portal)
@@ -151,7 +157,7 @@ async function run() {
       await peers[0].p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()
       for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()}
       assert.deepEqual(savedBy,[role,role,role]);assert.equal(reviewWrites,2)
-      console.log(role+': manual, AI, missing question, focus, one confirmation and two peer reads passed')
+      console.log(role+': recrop, AI adjustment, add from text and shared confirmation passed')
     }
     for (const {p} of portals) await p.unrouteAll({behavior:'wait'})
     assert.deepEqual(errors,[])

@@ -53,12 +53,12 @@ public sealed class EmendaBoundaryTests : IDisposable
 
     public void Dispose() => _signing?.Dispose();
 
-    private EmendaController Controller(bool enabled = true, bool mapped = true, int grade = 7, bool signing = false)
+    private EmendaController Controller(bool enabled = true, bool mapped = true, int grade = 7, bool signing = false, bool revisions = false)
     {
         _students.Setup(s => s.FetchAsync("account", It.IsAny<CancellationToken>())).ReturnsAsync(mapped
             ? [new StudentInfo { Id = Student, Grade = grade, Name = "Student" }] : []);
         var authorization = new StudentAuthorizationService(_students.Object, NullLogger<StudentAuthorizationService>.Instance);
-        var configuration = signing ? (_signing ??= new()).Options : new EmendaServiceOptions { Enabled = enabled };
+        var configuration = signing ? (_signing ??= new()).Options : new EmendaServiceOptions { Enabled = enabled, CallerRevisionsEnabled = revisions };
         return new(_client.Object, configuration, authorization)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext
@@ -78,6 +78,27 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    [Fact]
+    public async Task AddFromOriginalsRequiresMappedStudentAndCompletedOwnedUploadWithImages()
+    {
+        var key = Guid.NewGuid();
+        var body = new EmendaAddMistakeRequest(key, "Question 15 was also wrong.");
+        var controller = Controller(revisions: true);
+        JobResponse(Job("another-student"));
+        Assert.Equal(403, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
+        JobResponse(Job() with { Status = "Running" });
+        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
+        JobResponse(Job() with { Sources = [] });
+        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
+        var own = Job();
+        JobResponse(own);
+        _client.Setup(c => c.AddMistakeAsync(own, key, body.Instruction,
+            It.Is<int[]>(subjects => subjects.SequenceEqual(Enumerable.Range(1, 9))), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, 2));
+        Assert.Equal(200, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
+        Assert.Equal(403, Code(await Controller(mapped: false, revisions: true).AddMistakeAsync(JobId, Student, body, default)));
+    }
 
     [Fact]
     public async Task CurrentCropAliasUsesAuthorizedCurrentVersionAndVerifiedBytes()

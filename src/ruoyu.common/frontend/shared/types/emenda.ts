@@ -1,6 +1,6 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
-  canAddQuestion?: boolean; canAnalyzeRegion?: boolean; editableSubjects?: number[]
+  canAddMistake?: boolean; canAnalyzeRegion?: boolean
   canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
 }
 export interface EmendaSuggestion {
@@ -16,6 +16,7 @@ export interface EmendaSource { id: string; contentType: string; width: number; 
 export interface EmendaQuestionView {
   question: { id: string; questionNumber?: string | null; subject: number; statement: string; studentAnswer?: string | null; referenceAnswer: string; explanation: string; outcome: string; evidence: string; regions: EmendaRegion[] }
   itemId: string | null
+  includedByRequest?: boolean
   itemDeleted: boolean
   images: { sourceId: string; width: number; height: number }[]
 }
@@ -26,9 +27,8 @@ export type EmendaImageSize = 'full' | 'medium' | 'small' | 'thumbnail'
 export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }
 export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promise<Response>
 
-export type EmendaQuestionDraft = Pick<EmendaQuestionView['question'], 'questionNumber' | 'subject' | 'statement' | 'studentAnswer' | 'referenceAnswer' | 'evidence'>
 export interface EmendaRegionResult { question: EmendaQuestionView['question'] | null; region: EmendaRegion | null }
-export type AnalyzeRegion = (questionId: string | null, region: EmendaRegion) => Promise<EmendaRegionResult | undefined>
+export type AnalyzeRegion = (questionId: string, region: EmendaRegion) => Promise<EmendaRegionResult | undefined>
 
 export interface UploadCardRecord {
   [key: string]: unknown

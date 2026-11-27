@@ -27,6 +27,8 @@ internal static class EmendaWireValidation
         foreach (var property in value.EnumerateObject()) Valid(seen.Add(property.Name));
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
+            if (type == typeof(EmendaQuestionView) && property.Name == "IncludedByRequest" && !value.TryGetProperty("includedByRequest", out _))
+                continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
@@ -82,6 +84,7 @@ internal static class EmendaWireValidation
                 && q.Regions.Count is >= 1 and <= 32
                 && (view.Images.Count == q.Regions.Count || q.Outcome != "incorrect" && view.Images.Count == 0)
                 && (view.ItemId == null || view.ItemId != Guid.Empty));
+            if (view.IncludedByRequest && !view.ItemDeleted) Valid(view.ItemId.HasValue && view.Images.Count == q.Regions.Count);
             if (q.Outcome != "unknown") Valid(!string.IsNullOrWhiteSpace(q.StudentAnswer) && !string.IsNullOrWhiteSpace(q.ReferenceAnswer) && !string.IsNullOrWhiteSpace(q.Evidence));
             for (var index = 0; index < q.Regions.Count; index++)
             {

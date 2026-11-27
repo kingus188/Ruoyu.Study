@@ -9,15 +9,11 @@ public abstract partial class EmendaControllerBase
     public Task<IActionResult> RecropAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaQuestionEdit body, CancellationToken ct) =>
         SaveQuestionAsync(id, question, studentId, body, false, ct);
 
-    [HttpPost("extractions/{id:guid}/missing-question")]
-    public Task<IActionResult> AddQuestionAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaQuestionEdit body, CancellationToken ct) =>
-        SaveQuestionAsync(id, null, studentId, body, false, ct);
-
     [HttpPost("extractions/{id:guid}/questions/{question:guid}/not-mistake")]
     public Task<IActionResult> CorrectJudgmentAsync(Guid id, Guid question, [FromQuery] string? studentId, [FromBody] EmendaQuestionEdit body, CancellationToken ct) =>
         SaveQuestionAsync(id, question, studentId, body, true, ct);
 
-    private Task<IActionResult> SaveQuestionAsync(Guid id, Guid? questionId, string? studentId, EmendaQuestionEdit body, bool correct, CancellationToken ct) =>
+    private Task<IActionResult> SaveQuestionAsync(Guid id, Guid questionId, string? studentId, EmendaQuestionEdit body, bool correct, CancellationToken ct) =>
         ExecuteEmendaAsync(async () =>
         {
             if (!RevisionsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
@@ -28,33 +24,16 @@ public abstract partial class EmendaControllerBase
             if (!correct && (body.Regions is not { Count: >= 1 and <= 32 } || body.Regions.Distinct().Count() != body.Regions.Count ||
                 body.Regions.Any(r => !ValidRegion(job, r)))) return Failure(400, "EMENDA_INVALID_REGION");
 
-            EmendaQuestionView savedView;
-            EmendaQuestion edited;
-            if (questionId is Guid existingId)
-            {
-                var view = RequireQuestion(job.Questions, existingId);
-                if (!CanEditSubject(view.Question.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-                if (view.Question.Outcome != "incorrect" || view.ItemDeleted || view.ItemId == null) return Failure(409, "EMENDA_ITEM_REQUIRED");
-                if (correct && (string.IsNullOrWhiteSpace(body.Reason) || body.Reason.Length > 2000)) return Failure(400, "EMENDA_INVALID_REQUEST");
-                if (correct && (await RequireMistakeAsync(job, existingId, ct)).ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview)
-                    return Failure(409, "EMENDA_REVIEW_REJECTED");
-                edited = correct ? view.Question with { Outcome = "correct", Evidence = body.Reason! } : view.Question with { Regions = body.Regions! };
-                savedView = await EmendaClient.UpdateQuestionAsync(job, body.RequestKey,
-                    correct ? "Correct mistake judgment" : "Update question crops", edited, ct);
-                if (savedView.ItemId != view.ItemId) return Failure(502, "EMENDA_INVALID_RESPONSE");
-            }
-            else
-            {
-                if (!CanEditSubject(body.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-                if (body.QuestionNumber is { } label && (label.Length is < 1 or > 64 || label.Trim() != label || label.Any(char.IsControl)) || string.IsNullOrWhiteSpace(body.Statement) || body.Statement.Length > 8000 ||
-                    string.IsNullOrWhiteSpace(body.StudentAnswer) || body.StudentAnswer.Length > 8000 ||
-                    string.IsNullOrWhiteSpace(body.ReferenceAnswer) || body.ReferenceAnswer.Length > 16000 ||
-                    string.IsNullOrWhiteSpace(body.Evidence) || body.Evidence.Length > 16000)
-                    return Failure(400, "EMENDA_INVALID_REQUEST");
-                edited = new(Guid.NewGuid(), body.QuestionNumber, body.Subject, body.Statement, body.StudentAnswer,
-                    body.ReferenceAnswer, "", "incorrect", body.Evidence, body.Regions!);
-                savedView = await EmendaClient.AddMissingQuestionAsync(job, body.RequestKey, edited, ct);
-            }
+            var view = RequireQuestion(job.Questions, questionId);
+            if (!CanEditSubject(view.Question.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
+            if ((view.Question.Outcome != "incorrect" && (correct || !view.IncludedByRequest)) || view.ItemDeleted || view.ItemId == null) return Failure(409, "EMENDA_ITEM_REQUIRED");
+            if (correct && (string.IsNullOrWhiteSpace(body.Reason) || body.Reason.Length > 2000)) return Failure(400, "EMENDA_INVALID_REQUEST");
+            if (correct && (await RequireMistakeAsync(job, questionId, ct)).ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview)
+                return Failure(409, "EMENDA_REVIEW_REJECTED");
+            var edited = correct ? view.Question with { Outcome = "correct", Evidence = body.Reason! } : view.Question with { Regions = body.Regions! };
+            var savedView = await EmendaClient.UpdateQuestionAsync(job, body.RequestKey,
+                correct ? "Correct mistake judgment" : "Update question crops", edited, ct);
+            if (savedView.ItemId != view.ItemId) return Failure(502, "EMENDA_INVALID_RESPONSE");
             if (!correct && (savedView.ItemId == null || savedView.ItemDeleted)) return Failure(502, "EMENDA_INVALID_RESPONSE");
             return Ok(new { success = true, data = new { success = true, questionId = edited.Id } });
         }, ct);

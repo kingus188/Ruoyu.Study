@@ -1,36 +1,36 @@
 <template>
   <div class="adjustments">
     <button type="button" class="launch" @click="openEditor">
-      <span class="mark" :class="{ crop: view }" aria-hidden="true">{{ view ? '' : '+' }}</span>
-      {{ view ? (item?.supplementReason ? '查看要求并补图' : '调整这道题') : '指出漏题或错分' }}
+      <span class="mark crop" aria-hidden="true"></span>
+      {{ item?.supplementReason ? '查看要求并补图' : '调整这道题' }}
       <span class="arrow" aria-hidden="true">›</span>
     </button>
-    <dialog ref="dialog" class="editor" :class="{ immersive: fullCrop || regional }" @cancel="onCancel" :aria-label="view ? '单题核对' : '重新提取'" @close="expanded = false; fullCrop = false; regional = false">
+    <dialog ref="dialog" class="editor" :class="{ immersive: fullCrop || regional }" @cancel="onCancel" aria-label="单题核对" @close="expanded = false; fullCrop = false; regional = false">
       <EmendaRegionReview v-if="expanded && regional" :view="view" :version="version" :sources="sources" :images="images" :options="options"
         :busy="busy" :error="error" :adjust="adjust" :analyze-region="analyzeRegion" @load="emit('load', $event)" @back="regional = false" />
-      <EmendaCropEditor v-else-if="expanded && fullCrop && view" fullscreen
+      <EmendaCropEditor v-else-if="expanded && fullCrop" fullscreen
         :title="view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目'"
         :regions="regions" :originals="view.question.regions" :sources="sources" :images="images"
         :busy="busy" :can-save="ready" :message="error || (!available ? '当前服务尚未开放保存裁切。' : '')"
         @change="regions = $event" @load="emit('load', $event)" @back="leaveCanvas" @save="submit" />
       <template v-else-if="expanded">
-        <header class="head"><div class="heading"><span class="eyebrow">{{ view ? '单题核对' : '上传记录' }}</span>
-          <h2 class="dialog-title">{{ view ? (view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目') : '重新提取' }}<small v-if="subject">{{ subject }}</small></h2></div>
+        <header class="head"><div class="heading"><span class="eyebrow">单题核对</span>
+          <h2 class="dialog-title">{{ view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '当前题目' }}<small v-if="subject">{{ subject }}</small></h2></div>
           <CloseButton variant="quiet" aria-label="关闭调整" @click="dialog?.close()" />
         </header>
         <div class="workbench">
-          <nav v-if="view" class="tabs" aria-label="调整类型">
+          <nav class="tabs" aria-label="调整类型">
             <button v-for="tab in tabs" :key="tab.value" :aria-pressed="group === tab.value" type="button" :disabled="busy" @click="selectGroup(tab.value)"><span class="tool-icon" :class="tab.value" aria-hidden="true"></span>{{ tab.label }}</button>
           </nav>
           <div class="scroll">
             <fieldset :disabled="busy" class="content">
-              <div class="section-head" :class="{ framing: mode === 'recrop' }"><div class="mode-description"><h3>{{ !view && options.canAddQuestion && !options.canSuggest ? '补录整道漏题' : titles[mode] }}</h3><p>{{ !view && options.canAddQuestion && !options.canSuggest ? '选一张已上传的原图，圈入遗漏的题干和原作答。' : descriptions[mode] }}</p></div>
-                <div v-if="view && group !== 'judgment'" class="switcher" aria-label="操作方式">
+              <div class="section-head" :class="{ framing: mode === 'recrop' }"><div class="mode-description"><h3>{{ titles[mode] }}</h3><p>{{ descriptions[mode] }}</p></div>
+                <div v-if="group !== 'judgment'" class="switcher" aria-label="操作方式">
                   <button v-for="choice in choices" :key="choice.key" type="button" :aria-pressed="mode === choice.key" :data-choice="choice.key" @click="chooseMode(choice.key)">{{ choice.label }}</button>
                 </div>
                 <details v-if="mode === 'recrop'" class="gesture-help"><summary>调框说明</summary><p>{{ descriptions.recrop }}</p></details>
               </div>
-              <template v-if="mode === 'recrop' && view">
+              <template v-if="mode === 'recrop'">
                 <p v-if="!regions.length" class="message">此题暂无可调整的裁切范围。</p>
                 <section v-else-if="phone && canRead" class="reference">
                   <span class="overline">当前题图</span>
@@ -40,8 +40,7 @@
                 <EmendaCropEditor v-else-if="canRead" :regions="regions" :originals="view.question.regions" :sources="sources" :images="images" @change="regions = $event" @load="emit('load', $event)" />
                 <p v-else class="message">本门户尚未开放原图重框。</p>
               </template>
-              <button v-if="!view && options.canAddQuestion && sources.length" class="primary region-entry" type="button" @click="regional = true">从原图圈出一道漏题</button>
-              <template v-if="mode === 'suggest' && (options.canSuggest || !options.canAddQuestion)">
+              <template v-if="mode === 'suggest'">
                 <section v-if="suggestion" class="candidate">
                   <div class="note"><strong>建议预览</strong><p v-if="lastInstruction">你的说明：{{ lastInstruction }}</p></div>
                   <p v-if="!suggestion.changes.length">没有建议修改，可补充说明再试。</p>
@@ -61,7 +60,6 @@
                     <p v-else-if="images['source:' + referenceSource + '@medium']?.loading" role="status">正在加载预览图…</p>
                     <button v-else type="button" class="secondary" @click="emit('load', referenceSource, 'medium')">加载预览图</button>
                   </details>
-                  <label v-if="!view && !reviewer">处理范围<select v-model="scope" @change="clearSuggestion"><option value="location">只处理说明指出的位置</option><option value="batch">重新提取整次上传</option></select></label>
                   <label>请描述需要改哪里<textarea v-model.trim="instruction" maxlength="2000" placeholder="例如：补入第 12 题最后一行解答，到第 13 题前为止。" /></label>
                   <button v-if="suggestion" class="secondary" type="button" :disabled="!options.canSuggest || !instruction" @click="generate">按补充说明再生成</button>
                 </div>
@@ -79,17 +77,17 @@
                 </div>
                 <section class="reference"><span class="overline">本题记录</span><h4>{{ view?.question.statement || '已提取的题目' }}</h4>
                   <img v-if="firstCrop" :src="firstCrop" alt="本题已保存的第一张题图" />
-                  <p v-if="view?.question.studentAnswer">原作答：{{ view.question.studentAnswer }}</p>
+                  <p v-if="view.question.studentAnswer">原作答：{{ view.question.studentAnswer }}</p>
                 </section>
               </div>
-              <p v-if="!available && (view || !options.canAddQuestion)" class="message" role="status">当前服务尚未开放此操作，修改不会提交。</p>
+              <p v-if="!available" class="message" role="status">当前服务尚未开放此操作，修改不会提交。</p>
               <p v-if="error" class="message error" role="alert">{{ error }}</p>
             </fieldset>
           </div>
         </div>
         <footer><p>{{ footnote }}</p><div>
           <button type="button" class="secondary" :disabled="busy" @click="suggestion && mode === 'suggest' ? clearSuggestion() : dialog?.close()">{{ suggestion && mode === 'suggest' ? '放弃建议' : '关闭' }}</button>
-          <button v-if="!(phone && mode === 'recrop') && (view || options.canSuggest || !options.canAddQuestion)" type="button" class="primary" :disabled="busy || !ready" @click="submit">{{ busy ? '处理中…' : actionLabel }}</button>
+          <button v-if="!(phone && mode === 'recrop')" type="button" class="primary" :disabled="busy || !ready" @click="submit">{{ busy ? '处理中…' : actionLabel }}</button>
         </div></footer>
       </template>
     </dialog>
@@ -104,18 +102,18 @@ import EmendaCropEditor from './EmendaCropEditor.vue'
 import type { Adjustment } from '../../composables/useEmendaWorkspace'
 import type { AnalyzeRegion, EmendaOptions, EmendaSource, EmendaQuestionView, EmendaSuggestion, EmendaImageState, EmendaRegion, EmendaItem, EmendaImageSize } from '../../types/emenda'
 const props = defineProps<{
-  view?: EmendaQuestionView; item?: EmendaItem; questions: EmendaQuestionView[]; sources: EmendaSource[]
+  view: EmendaQuestionView; item?: EmendaItem; questions: EmendaQuestionView[]; sources: EmendaSource[]
   version: number; subject?: string; error?: string; images: Record<string, EmendaImageState>; options: EmendaOptions; reviewer?: boolean; busy: boolean
   analyzeRegion: AnalyzeRegion
-  adjust: (questionId: string | null, command: Adjustment) => Promise<EmendaSuggestion | undefined>
+  adjust: (questionId: string, command: Adjustment) => Promise<EmendaSuggestion | undefined>
 }>()
 const emit = defineEmits<{ load: [id: string, size?: EmendaImageSize] }>()
-type Mode = Exclude<Adjustment['kind'], 'apply' | 'missing-question'>
+type Mode = Exclude<Adjustment['kind'], 'apply'>
 const dialog = ref<HTMLDialogElement>(), refining = ref(false), lastInstruction = ref('')
 const fullCrop = ref(false), regional = ref(false)
 const phone = useMediaQuery('(max-width: 780px), (pointer: coarse) and (max-height: 500px)')
 function chooseMode(next: Mode) {
-  if (next === 'suggest' && props.view && props.options.canAnalyzeRegion && !props.options.canSuggest) {
+  if (next === 'suggest' && props.options.canAnalyzeRegion && !props.options.canSuggest) {
     regional.value = true
     return
   }
@@ -137,10 +135,9 @@ function onCancel(event: Event) {
   event.preventDefault()
   void leaveCanvas()
 }
-const expanded = ref(false), mode = ref<Mode>(props.view ? 'recrop' : 'suggest')
-const scope = ref<'location' | 'batch'>('location')
+const expanded = ref(false), mode = ref<Mode>('recrop')
 const instruction = ref(''), missing = ref(''), reason = ref(''), fileError = ref('')
-const regions = ref<EmendaRegion[]>(props.view?.question.regions.map(region => ({ ...region })) || [])
+const regions = ref<EmendaRegion[]>(props.view.question.regions.map(region => ({ ...region })))
 const suggestion = ref<EmendaSuggestion>(), edits = ref<EmendaRegion[][]>([])
 const files = ref<File[]>([])
 const thumbnails = ref<string[]>([])
@@ -150,18 +147,18 @@ watch(files, (selected, _, cleanup) => {
   cleanup(() => urls.forEach(url => URL.revokeObjectURL(url)))
 })
 const canRead = computed(() => !props.reviewer || props.options.canReadOriginals)
-const cropChanged = computed(() => JSON.stringify(regions.value) !== JSON.stringify(props.view?.question.regions))
-const referenceSource = ref(props.view?.question.regions[0]?.sourceId || props.sources[0]?.id || '')
+const cropChanged = computed(() => JSON.stringify(regions.value) !== JSON.stringify(props.view.question.regions))
+const referenceSource = ref(props.view.question.regions[0]?.sourceId || props.sources[0]?.id || '')
 function onSourceToggle(event: Event) {
   if ((event.currentTarget as HTMLDetailsElement).open && referenceSource.value) emit('load', referenceSource.value, 'medium')
 }
-const firstCrop = computed(() => props.view && props.images['crop:' + props.version + ':' + props.view.question.id + ':0@small']?.url)
+const firstCrop = computed(() => props.images['crop:' + props.version + ':' + props.view.question.id + ':0@small']?.url)
 const titles: Record<Mode,string> = { recrop:'重新框选题图', suggest:'按说明重新提取', 'request-images':'请补充题图', 'append-images':'追加补充照片', 'not-mistake':'纠正 AI 判定' }
 const descriptions: Record<Mode,string> = { recrop:'拖动选框移动位置，拖动四角缩放，在框外拖动可重新画框。', suggest:'让 AI 对照原图提出建议，由你决定是否采用。', 'request-images':'指出看不清或缺失的位置，只请对方补这一题。', 'append-images':'将新照片附在原题下，已有题图会保留。', 'not-mistake':'如果作答本来正确，说明依据即可，无需重新上传。' }
 type Group = 'image' | 'supplement' | 'judgment'
 const group = computed<Group>(() => mode.value === 'not-mistake' ? 'judgment' : ['request-images','append-images'].includes(mode.value) ? 'supplement' : 'image')
 const tabs = computed<{ value: Group; label: string }[]>(() => props.item?.reviewStatus === 1
-  ? [{value:'image',label:'题图调整'}, {value:'supplement',label:'补充照片'}, {value:'judgment',label:'判定更正'}] : [{value:'image',label:'题图调整'}])
+  ? [{value:'image',label:'题图调整'}, {value:'supplement',label:'补充照片'}, ...(props.view.question.outcome === 'incorrect' ? [{value:'judgment' as const,label:'判定更正'}] : [])] : [{value:'image',label:'题图调整'}])
 const choices = computed<{ key:Mode; label:string }[]>(() => group.value === 'image'
   ? [{key:'recrop',label:'手动调框'},{key:'suggest',label:'AI 重提'}]
   : [{key:'request-images',label:'请补图'},{key:'append-images',label:'我来补图'}])
@@ -196,10 +193,10 @@ function submit() {
     case 'append-images': return send({kind:'append-images',files:files.value})
   }
 }
-function send(command: Adjustment) { return props.adjust(props.view?.question.id ?? null, command) }
+function send(command: Adjustment) { return props.adjust(props.view.question.id, command) }
 function clearSuggestion() { suggestion.value = undefined; edits.value = []; refining.value = false }
 async function generate() {
-  const next = await send({ kind: 'suggest', instruction: instruction.value, scope: props.view ? 'question' : scope.value, previousId: suggestion.value?.id })
+  const next = await send({ kind: 'suggest', instruction: instruction.value, scope: 'question', previousId: suggestion.value?.id })
   if (next) { lastInstruction.value = instruction.value; refining.value = false; suggestion.value = next; edits.value = next.changes.map(change => change.regions.map(region => ({ ...region }))); instruction.value = '' }
 }
 function chooseFiles(event: Event) {
@@ -212,7 +209,6 @@ function chooseFiles(event: Event) {
 }
 </script>
 <style scoped>
-.region-entry { width: 100%; margin-bottom: 12px; }
 .adjustments { margin-block: 14px; }
 .launch, .editor { --tint: color-mix(in srgb, var(--color-brand) 8%, white); }
 .launch {
