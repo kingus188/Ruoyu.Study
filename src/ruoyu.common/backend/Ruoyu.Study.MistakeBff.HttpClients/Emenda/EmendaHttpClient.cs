@@ -44,14 +44,32 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
     }
 
-    public async Task<EmendaJob> ReviseAsync(EmendaJob job, Guid key, string reason, List<EmendaQuestion> questions, CancellationToken ct)
+    public async Task<EmendaQuestionView> UpdateQuestionAsync(EmendaJob job, Guid key, string reason, EmendaQuestion question, CancellationToken ct)
     {
         if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        var result = await ReadAsync<QuestionUpdateResult>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions/{question.Id:D}",
+            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason, question }), ct);
+        Valid(result.Id == job.Id && result.StudentId == job.StudentId && result.Version == job.Version + 1);
+        if (result.Superseded) throw Failure(409, "EMENDA_VERSION_CONFLICT");
+        var saved = result.Question ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
+        EmendaWireValidation.Questions([saved]);
+        Valid(saved.Question.Id == question.Id && saved.Question.Subject == question.Subject &&
+            saved.Question.Outcome == question.Outcome && saved.Question.Regions.SequenceEqual(question.Regions));
+        return saved;
+    }
+
+    internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
+
+    public async Task<EmendaQuestionView> AddMissingQuestionAsync(EmendaJob job, Guid key, EmendaQuestion question, CancellationToken ct)
+    {
+        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        var questions = job.Questions.Select(view => view.Question).Append(question);
         var revised = await ReadAsync<EmendaJob>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions",
-            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason, questions }), ct);
+            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason = "Add missing question", questions }), ct);
         EmendaWireValidation.Job(revised);
         Valid(revised.Id == job.Id && revised.StudentId == job.StudentId && revised.Version == job.Version + 1);
-        return revised;
+        return revised.Questions.SingleOrDefault(q => q.Question.Id == question.Id)
+            ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
     }
 
     public async Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default)

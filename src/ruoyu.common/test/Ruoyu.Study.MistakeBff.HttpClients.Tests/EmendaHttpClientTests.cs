@@ -605,10 +605,11 @@ public sealed class EmendaHttpClientTests
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
     private static EmendaHttpClient CreateClient(HttpClient http, EmendaServiceOptions options) => new(http, options, new EmendaStudentAssertionSigner(options));
     [Fact]
-    public async Task RevisionUsesCallerEndpointAndPreservesStableQuestionIds()
+    public async Task AddingMissingQuestionPreservesExistingQuestionsInTheWholeSet()
     {
         var job = Job();
         var key = Guid.NewGuid();
+        var added = job.Questions[0] with { Question = job.Questions[0].Question with { Id = Guid.NewGuid() }, ItemId = Guid.NewGuid() };
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
             Assert.Equal(HttpMethod.Put, request.Method);
@@ -618,10 +619,49 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
             Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
             Assert.Equal(QuestionId, doc.RootElement.GetProperty("questions")[0].GetProperty("id").GetGuid());
-            return Response(job with { Version = 2 });
+            Assert.Equal(2, doc.RootElement.GetProperty("questions").GetArrayLength());
+            Assert.Equal(added.Question.Id, doc.RootElement.GetProperty("questions")[1].GetProperty("id").GetGuid());
+            return Response(job with { Version = 2, Questions = [..job.Questions, added] });
         }));
         var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
-        Assert.Equal(2, (await client.ReviseAsync(job, key, "Change crop", [job.Questions[0].Question], default)).Version);
+        Assert.Equal(added.Question.Id, (await client.AddMissingQuestionAsync(job, key, added.Question, default)).Question.Id);
+    }
+
+    [Theory]
+    [InlineData("current", 200)]
+    [InlineData("superseded", 409)]
+    [InlineData("wrong student", 502)]
+    [InlineData("wrong question", 502)]
+    [InlineData("wrong job", 502)]
+    [InlineData("wrong revision", 502)]
+    public async Task EditingQuestionSendsOnlyTheTargetAndValidatesTheReceipt(string scenario, int status)
+    {
+        var job = Job();
+        var target = job.Questions.Single();
+        var key = Guid.NewGuid();
+        using var http = new HttpClient(new AsyncHandler(async request =>
+        {
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}", request.RequestUri!.AbsolutePath);
+            using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
+            Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
+            Assert.Equal(QuestionId, doc.RootElement.GetProperty("question").GetProperty("id").GetGuid());
+            Assert.False(doc.RootElement.TryGetProperty("questions", out _));
+            return Response(new
+            {
+                id = scenario == "wrong job" ? Guid.NewGuid() : JobId,
+                studentId = scenario == "wrong student" ? "another" : Student,
+                version = scenario == "wrong revision" ? 3 : 2,
+                superseded = scenario == "superseded",
+                question = scenario == "superseded" ? null : scenario == "wrong question"
+                    ? target with { Question = target.Question with { Id = Guid.NewGuid() } } : target
+            });
+        }));
+        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var update = client.UpdateQuestionAsync(job, key, "Update question crops", target.Question, default);
+        if (status == 200) Assert.Equal(QuestionId, (await update).Question.Id);
+        else Assert.Equal(status, (await Assert.ThrowsAsync<EmendaFailureException>(() => update)).StatusCode);
     }
 
     [Theory]

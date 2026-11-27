@@ -29,6 +29,7 @@ internal static class EmendaWireValidation
         {
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
+                || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
@@ -68,7 +69,7 @@ internal static class EmendaWireValidation
         Valid(job.Status != "Succeeded" || job.Version > 0);
     }
 
-    private static void Questions(List<EmendaQuestionView> questions)
+    internal static void Questions(List<EmendaQuestionView> questions)
     {
         Valid(questions.Select(v => v.Question.Id).Distinct().Count() == questions.Count);
         foreach (var view in questions)
