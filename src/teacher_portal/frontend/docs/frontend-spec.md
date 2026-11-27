@@ -2,7 +2,7 @@
 
 历史识题版本展示版本变更记录（操作者、原因、模型、请求编号、时间），不读取已退役的题目快照或裁图。历史状态不可修改、审核或确认；返回当前版本后读取当前题目与审核状态。口径见共享 [版本变更记录](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#version-change-records)。本文既有“历史图片”验收描述由此规则取代。
 
-Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview.
+Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview. The preview frame is sized by the layout. Each image fits in full, so switching between landscape and portrait keeps the controls and record details in place.
 
 ## Independent Emenda review
 

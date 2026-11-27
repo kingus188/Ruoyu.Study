@@ -86,17 +86,19 @@ watch(index, () => {
 }
 .detail-image-wrapper {
   position: relative;
-  display: grid;
-  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 38svh;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
 }
 .detail-image-wrapper img {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-height: 56dvh;
+  height: 100%;
   object-fit: contain;
   cursor: zoom-in;
 }
@@ -164,6 +166,6 @@ watch(index, () => {
 .delete-thumb { width: 18px; height: 18px; }
 @media (min-width: 768px) {
   .record-photos { margin-bottom: 0; }
-  .detail-image-wrapper img { max-height: min(65dvh, 640px); }
+  .detail-image-wrapper { aspect-ratio: 8 / 5; max-height: 56svh; }
 }
 </style>
