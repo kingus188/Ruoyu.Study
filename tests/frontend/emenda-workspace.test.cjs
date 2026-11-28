@@ -123,7 +123,7 @@ test('teacher reads every crop in a matching upload and reviews only assigned su
   assert.match(html, /确认错题/)
   const otherCard = html.split('data-question-id="english"')[1].split('</section>')[0]
   assert.match(otherCard, /仅查看/)
-  assert.doesNotMatch(otherCard, /确认错题|不是错题|>调整</)
+  assert.doesNotMatch(otherCard, /确认错题|不是错题|>修改</)
   assert(p.calls.some(call => call.url.includes('/english/images/')))
   assert(!p.calls.some(call => call.url.includes('/english/mistake?')))
   await p.ui.review(english)
@@ -431,6 +431,34 @@ test('pending questions show an inline adjustment form and a multi-image selecto
   assert.match(await p.html(), /调整题目.*?即将开放/s)
   assert.match(html, /显示第 2 张题图/)
   assert.doesNotMatch(html, /修改裁图|添加裁图|>调整这道题<|>待确认</)
+  p.dispose()
+})
+
+test('a lost adjustment receipt can be retried without reapplying an edit to a confirmed item', async () => {
+  const requests = []
+  let saved = false
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({enabled:true, canReview:true, canAdjustQuestion:true})
+    if (url.includes('/adjust?')) {
+      requests.push(JSON.parse(options.body))
+      saved = true
+      return requests.length === 1 ? fail(503) : fail(409, 'EMENDA_ADJUST_SUPERSEDED')
+    }
+    return routes(url, options, {job:job({version:saved ? 4 : 2}), reviewStatus:saved ? 2 : 1})
+  })
+  await flush()
+  await p.ui.openJob('job1')
+  const adjust = () => p.ui.adjustQuestion(p.ui.questions.value[0], ' Include the last line. ')
+  await adjust()
+  await adjust()
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[0], requests[1])
+  assert.equal(requests[0].instruction, 'Include the last line.')
+  assert.equal(requests[0].expectedVersion, 2)
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  assert.match(p.ui.questionFeedback.value.q1, /已保存/)
+  await adjust()
+  assert.equal(requests.length, 2)
   p.dispose()
 })
 

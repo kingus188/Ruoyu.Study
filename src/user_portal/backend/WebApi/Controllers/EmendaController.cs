@@ -18,7 +18,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     public IActionResult Options() => Ok(new { success = true, data = new
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
-        canReadOriginals = EmendaEnabled, canReviseQuestion = EmendaEnabled,
+        canReadOriginals = EmendaEnabled, canAdjustQuestion = EmendaEnabled,
         canReanalyze = ReanalysisEnabled, canAddMistake = EmendaEnabled, canRemoveMistake = EmendaEnabled, canAnalyzeRegion = AnalysisEnabled
     } });
 

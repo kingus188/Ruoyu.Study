@@ -34,4 +34,6 @@ public abstract partial class EmendaControllerBase
         var intersection = Math.Max(0, Math.Min(a.X1, b.X1) - Math.Max(a.X0, b.X0)) * Math.Max(0, Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0));
         return intersection / ((a.X1 - a.X0) * (a.Y1 - a.Y0) + (b.X1 - b.X0) * (b.Y1 - b.Y0) - intersection);
     }
+    private static bool ValidRegion(EmendaJob job, EmendaRegion? r) => r != null && job.Sources.Any(s => s.Id == r.SourceId) &&
+        r.X0 >= 0 && r.Y0 >= 0 && r.X1 <= 1 && r.Y1 <= 1 && r.X0 < r.X1 && r.Y0 < r.Y1;
 }

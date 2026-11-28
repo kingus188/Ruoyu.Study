@@ -44,17 +44,23 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
     }
 
-    public async Task<EmendaQuestionView> UpdateQuestionAsync(EmendaJob job, Guid key, string reason, EmendaQuestion question, CancellationToken ct)
+    public async Task<int> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct)
     {
-        var result = await ReadAsync<QuestionUpdateResult>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions/{question.Id:D}",
-            JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason, question }), ct);
-        Valid(result.Id == job.Id && result.StudentId == job.StudentId && result.Version == job.Version + 1);
-        if (result.Superseded) throw Failure(409, "EMENDA_VERSION_CONFLICT");
+        var question = target.Question;
+        var result = await ReadAsync<QuestionUpdateResult>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/questions/{question.Id:D}/adjust",
+            JsonContent.Create(new { requestKey = key, expectedVersion, itemId = target.ItemId, instruction }), ct, checkResponse: response =>
+            {
+                if ((int)response.StatusCode is 405 or 501) throw Failure(503, "EMENDA_ADJUST_UNAVAILABLE");
+                if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_ADJUST_SCOPE");
+                if (response.IsSuccessStatusCode) Valid(response.StatusCode == System.Net.HttpStatusCode.OK);
+            });
+        Valid(result.Id == job.Id && result.StudentId == job.StudentId && result.Version == (long)expectedVersion + 1);
+        if (result.Superseded) throw Failure(409, "EMENDA_ADJUST_SUPERSEDED");
         var saved = result.Question ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
         EmendaWireValidation.Questions([saved]);
         Valid(saved.Question.Id == question.Id && saved.Question.Subject == question.Subject &&
-            saved.Question.Outcome == question.Outcome && saved.Question.Regions.SequenceEqual(question.Regions));
-        return saved;
+            saved.Question.Outcome == "incorrect" && !saved.ItemDeleted && saved.ItemId == target.ItemId);
+        return result.Version;
     }
 
     internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
