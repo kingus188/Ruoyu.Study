@@ -2,12 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Emenda;
 
-public sealed record EmendaReanalysisRequest(int ExpectedVersion, Guid RequestKey, string Instruction);
-
 public abstract partial class EmendaControllerBase
 {
     [HttpPost("extractions/{id:guid}/reanalyze")]
-    public Task<IActionResult> ReanalyzeAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaReanalysisRequest body, CancellationToken ct) =>
+    public Task<IActionResult> ReanalyzeAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaInstructionRequest body, CancellationToken ct) =>
         ExecuteEmendaAsync(async () =>
         {
             if (!ReanalysisEnabled) return Failure(503, "EMENDA_UNAVAILABLE");

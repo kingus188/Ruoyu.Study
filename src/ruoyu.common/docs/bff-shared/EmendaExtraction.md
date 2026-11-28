@@ -39,7 +39,7 @@ Historical Student uploads and the original confirmed archive remain readable se
 
 ## Per-question review capabilities
 
-Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the original answer, crops, explanation, evidence and reviewed root cause. The single-question adjustment, crop editing and supplement controls are hidden for confirmed mistakes.
+Pending mistakes open expanded. A confirmed mistake collapses to its subject, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the original answer, crops, explanation, evidence and reviewed root cause. Confirmed mistakes can be expanded for inspection and have no editing controls.
 
 Once the review write succeeds, the question immediately shows its confirmed status. If the subsequent detail read fails, the collapsed card keeps that status and offers a retry beside the question. Retrying reads only that question and clears the message when the read succeeds.
 
@@ -54,7 +54,7 @@ the portal shows an error and the learner can tap the image to retry. Staff orig
 
 The learner and teacher portals open the upload record in a dialog. The standalone Assistant Portal is retired; enrolled assistants use the teacher portal. The current result summary counts the questions visible to the caller. Removed incorrect questions have a separate count. The card uses the confirmed-record photo gallery for its crops. It shows a contained preview, with selectable thumbnails and a counter for a multi-part question. The evidence appears directly below the crops. Expand the answer comparison and solution to inspect the analysis, then use the confirmation action at the foot of the card. Selecting a thumbnail switches the preview. Activating the main image opens the shared zoom viewer. Reviewers can return to the task list by closing the record.
 
-The **调整** button on a pending question expands a natural-language field below its heading. A separate **补充分析提示** button in the result summary expands a field for the entire completed upload, including uploads with originals and zero recognized questions. A hint can identify continuation pages, provide grading context or point out a missed question. After **重新分析**, the portal reloads the upload and focuses its summary. A correct answer included by request retains its outcome and displays **主动收录 · 作答正确**. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. Each empty field shows examples for its scope as native placeholder text. Typing hides the examples, clearing the draft restores them, and only user input can be submitted. Unavailable AI actions display **即将开放** with submission disabled.
+The **修改** button on a pending incorrect question expands a natural-language field below its heading. A separate **补充分析提示** button in the result summary expands a field for the entire completed upload, including uploads with originals and zero recognized questions. A hint can identify continuation pages, provide grading context or point out a missed question. After **重新分析**, the portal reloads the upload and focuses its summary. A correct answer included by request retains its outcome and displays **主动收录 · 作答正确**. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. Each empty field shows examples for its scope as native placeholder text. Typing hides the examples, clearing the draft restores them, and only user input can be submitted. Unavailable AI actions display **即将开放** with submission disabled.
 
 The pending footer places **不是错题** on the left and confirmation on the right. Each opens an inline explanation scoped to that question. Focus starts on **取消**. Only **确定移除** or **确定收录** sends the command. Cancelling returns focus to the opener.
 
@@ -63,13 +63,13 @@ Each pending card has one confirmation action, labeled **确认错题** for an i
 | Capability | Portal operation and scope |
 |---|---|
 | `canReadOriginals` | Read an original belonging to the authorized upload. When the linked student's upload contains a question in an assigned subject, staff can read every original and crop in upload order, including pages and crops from other subjects. Those questions are read-only. Jobs without a matching recognized subject are excluded from the staff list and direct reads. |
-| `canReviseQuestion` | POST `questions/{questionId}/recrop` with ordered regions, or `not-mistake` with the reason. |
+| `canAdjustQuestion` | POST `questions/{questionId}/adjust` with the inspected version, request key and an instruction for the selected pending incorrect question. |
 | `canReanalyze` | POST `extractions/{jobId}/reanalyze` with a task-wide hint, request key and inspected version. |
 | `canAddMistake` | Legacy client compatibility. POST `extractions/{jobId}/add-mistake` with a request key and an instruction of 1–2000 characters after trimming. |
 | `canAnalyzeRegion` | POST `analyze-region` with the version, region, existing question ID, and an upright JPEG preview of the source page bounded to 1400 pixels on its longest side. The BFF authorizes the job, subject and source, supplies the trusted grade and forwards a single page and region hint to AI Tutor. It selects the overlapping prediction with greatest intersection-over-union within the allowed subject. No match, an error or generation alone produces no write. |
-| `canSuggest`, `canSupplement` | Reserved for single-question natural-language proposals and supplemental-photo operations. These capabilities have independent upstream dependencies. |
+| `canSupplement` | Reserved for supplemental-photo operations. |
 
-Recrops and judgment corrections carry the expected version and a request key. The BFF sends only the affected question to Emenda's single-question PUT after checking job ownership and subject access.
+The BFF checks the student, subject and bound mistake, then adds the verified item ID to the instruction sent to Emenda’s single-question adjustment endpoint. Emenda checks the binding, version and pending status again before publishing under the same lock as confirmation. If confirmation wins, the portal refreshes the card and explains that the edit was discarded. If an edit wins, confirmation from a stale card refreshes the upload and requires a fresh explicit decision. Retrying an unchanged instruction after an uncertain response reuses its request key.
 
 ### Removing an incorrectly recognized mistake
 
@@ -171,7 +171,7 @@ Tests exercise the adapter rather than source-string wiring:
 - Learner ownership, authoritative upload identity/grade, crop membership/digest and review boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 
-Run `node tests/frontend/emenda-confirm-flow.browser.cjs` with Playwright available to exercise mobile saves, returned focus, cross-role confirmation and conflicting stale pages. Set `EMENDA_SCREENSHOT_DIR` for per-portal images. Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, the three participating frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
+Run `node tests/frontend/emenda-confirm-flow.browser.cjs` with Playwright available to exercise mobile saves, returned focus, cross-role confirmation and both publication orders when confirmation overlaps a single-question edit. Set `EMENDA_SCREENSHOT_DIR` for per-portal images. Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, both active portals’ frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
 
 > Historical implementation record from before the Assistant Portal was retired.
 

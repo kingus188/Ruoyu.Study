@@ -717,6 +717,9 @@ public sealed class EmendaHttpClientTests
     [InlineData("wrong student", 502)]
     [InlineData("wrong question", 502)]
     [InlineData("wrong job", 502)]
+    [InlineData("wrong item", 502)]
+    [InlineData("confirmed concurrently", 409)]
+    [InlineData("cross question", 422)]
     [InlineData("wrong revision", 502)]
     public async Task EditingQuestionSendsOnlyTheTargetAndValidatesTheReceipt(string scenario, int status)
     {
@@ -725,26 +728,30 @@ public sealed class EmendaHttpClientTests
         var key = Guid.NewGuid();
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
-            Assert.Equal(HttpMethod.Put, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}", request.RequestUri!.AbsolutePath);
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/adjust", request.RequestUri!.AbsolutePath);
             using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
             Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
             Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
-            Assert.Equal(QuestionId, doc.RootElement.GetProperty("question").GetProperty("id").GetGuid());
+            Assert.Equal(target.ItemId, doc.RootElement.GetProperty("itemId").GetGuid());
+            Assert.Equal("Include the last line.", doc.RootElement.GetProperty("instruction").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("question", out _));
             Assert.False(doc.RootElement.TryGetProperty("questions", out _));
+            if (scenario == "confirmed concurrently") return new(System.Net.HttpStatusCode.Conflict);
+            if (scenario == "cross question") return new(System.Net.HttpStatusCode.UnprocessableEntity);
             return Response(new
             {
                 id = scenario == "wrong job" ? Guid.NewGuid() : JobId,
                 studentId = scenario == "wrong student" ? "another" : Student,
                 version = scenario == "wrong revision" ? 3 : 2,
                 superseded = scenario == "superseded",
-                question = scenario == "superseded" ? null : scenario == "wrong question"
+                question = scenario == "superseded" ? null : scenario == "wrong item" ? target with { ItemId = Guid.NewGuid() } : scenario == "wrong question"
                     ? target with { Question = target.Question with { Id = Guid.NewGuid() } } : target
             });
         }));
         var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
-        var update = client.UpdateQuestionAsync(job, key, "Update question crops", target.Question, default);
-        if (status == 200) Assert.Equal(QuestionId, (await update).Question.Id);
+        var update = client.AdjustQuestionAsync(job, target, job.Version, key, "Include the last line.", default);
+        if (status == 200) Assert.Equal(2, await update);
         else Assert.Equal(status, (await Assert.ThrowsAsync<EmendaFailureException>(() => update)).StatusCode);
     }
 

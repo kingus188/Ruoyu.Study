@@ -42,10 +42,10 @@ public sealed class EmendaReviewBoundaryTests
         DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [new(_source, "mistakes/original.png", "image/png", 3, new string('a', 64), 10, 10, 1)],
         questions.ToList());
     private void SetupJob(params EmendaQuestionView[] questions) => _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(Job(questions));
-    private void SetupItem(int subject = 2) => _client.Setup(c => c.GetMistakeAsync(_item, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
+    private void SetupItem(int subject = 2, MistakeReviewStatus status = MistakeReviewStatus.PendingReview) => _client.Setup(c => c.GetMistakeAsync(_item, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
     {
         Id = _item.ToString(), StudentId = Student, QuestionId = _question.ToString(), Subject = subject, Grade = 7,
-        SourceUploadId = $"extract:{_job:N}", ReviewStatus = MistakeReviewStatus.PendingReview
+        SourceUploadId = $"extract:{_job:N}", ReviewStatus = status
     });
     private static int Code(IActionResult value) => value is ObjectResult result ? result.StatusCode ?? 200 : 200;
     private static T Data<T>(IActionResult value)
@@ -76,46 +76,46 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
-    public async Task CorrectingJudgmentWritesOnlyTheAuthorizedPendingQuestion()
-    {
-        var controller = Controller(true, true, 2);
-        var target = Question(_question, 2);
-        var job = Job(target, Question(Guid.NewGuid(), 3));
-        var key = Guid.NewGuid();
-        var body = new EmendaQuestionEdit(1, key, null, "The original answer is correct.");
-        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
-        SetupItem();
-        _client.Setup(c => c.UpdateQuestionAsync(job, key, "Correct mistake judgment",
-            It.Is<EmendaQuestion>(q => q.Id == _question && q.Outcome == "correct" && q.Evidence == body.Reason),
-            It.IsAny<CancellationToken>())).Returns((EmendaJob _, Guid _, string _, EmendaQuestion q, CancellationToken _) =>
-                Task.FromResult(target with { Question = q, Images = [] }));
-        Assert.Equal(200, Code(await controller.CorrectJudgmentAsync(_job, _question, Student, body, default)));
-    }
-
-    [Fact]
-    public async Task RecropUpdatesOnlyTheAuthorizedQuestion()
+    public async Task AdjustmentChecksTheLinkedPendingItemAndPassesOnlyTheInstruction()
     {
         var controller = Controller(true, true, 2);
         var target = Question(_question, 2);
         var other = Question(Guid.NewGuid(), 3);
         var job = Job(target, other);
-        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
         var key = Guid.NewGuid();
-        var regions = new List<EmendaRegion> { new(_source, .1, .2, .9, .7) };
-        var body = new EmendaQuestionEdit(1, key, regions, null);
-        _client.Setup(c => c.UpdateQuestionAsync(job, key, "Update question crops",
-            It.Is<EmendaQuestion>(q => q.Id == _question && q.Regions.SequenceEqual(regions)), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(target);
-        Assert.Equal(403, Code(await controller.RecropAsync(_job, other.Question.Id, Student, body, default)));
-        Assert.Equal(409, Code(await controller.RecropAsync(_job, _question, Student, body with { ExpectedVersion = 2 }, default)));
-        Assert.Equal(200, Code(await controller.RecropAsync(_job, _question, Student, body, default)));
+        var body = new EmendaInstructionRequest(1, key, " Include the last line. ");
+        Assert.Equal(400, Code(await controller.AdjustQuestionAsync(_job, _question, Student, body with { Instruction = " " }, default)));
+        Assert.Equal(403, Code(await controller.AdjustQuestionAsync(_job, other.Question.Id, Student, body, default)));
+        Assert.Equal(409, Code(await controller.AdjustQuestionAsync(_job, _question, Student, body with { ExpectedVersion = 2 }, default)));
+        SetupItem(status: MistakeReviewStatus.Confirmed);
+        Assert.Equal(409, Code(await controller.AdjustQuestionAsync(_job, _question, Student, body, default)));
+        SetupItem();
+        _client.Setup(c => c.AdjustQuestionAsync(job, target, 1, key, "Include the last line.", default)).ReturnsAsync(2);
+        Assert.Equal(200, Code(await controller.AdjustQuestionAsync(_job, _question, Student, body, default)));
+        Assert.Equal(403, Code(await Controller(true, false, 2).AdjustQuestionAsync(_job, _question, Student, body, default)));
+    }
+
+    [Fact]
+    public async Task AdjustmentReturnsPublicationConflictWithoutRetrying()
+    {
+        var controller = Controller(true, true, 2);
+        var target = Question(_question, 2);
+        var job = Job(target);
+        _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
+        SetupItem();
+        var key = Guid.NewGuid();
+        _client.Setup(c => c.AdjustQuestionAsync(job, target, 1, key, "Include all work.", default))
+            .ThrowsAsync(new EmendaFailureException(409, "EMENDA_CONFLICT"));
+        Assert.Equal(409, Code(await controller.AdjustQuestionAsync(_job, _question, Student, new(1, key, "Include all work."), default)));
+        _client.Verify(c => c.AdjustQuestionAsync(job, target, 1, key, "Include all work.", default), Times.Once);
     }
 
     [Fact]
     public async Task ReanalysisRequiresAnEnabledLinkedJobAndServerDerivedSubjects()
     {
         var key = Guid.NewGuid();
-        var body = new EmendaReanalysisRequest(1, key, " Read both pages together. ");
+        var body = new EmendaInstructionRequest(1, key, " Read both pages together. ");
         Assert.Equal(503, Code(await Controller(true, true, 2).ReanalyzeAsync(_job, Student, body, default)));
         _reanalysisEnabled = true;
         var controller = Controller(true, true, 2);

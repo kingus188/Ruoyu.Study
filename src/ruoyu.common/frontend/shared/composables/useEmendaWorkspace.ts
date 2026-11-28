@@ -8,6 +8,8 @@ class RequestFailure extends Error {
 }
 const failureText = (error: unknown) => {
   if (error instanceof RequestFailure) {
+    if (error.code === 'EMENDA_ADJUST_SCOPE') return '请只描述这道题需要修改的内容，再试一次。'
+    if (error.code === 'EMENDA_ADJUST_UNAVAILABLE') return '识题服务暂未开放单题修改，请稍后再试。'
     if (error.code === 'EMENDA_REMOVE_UNAVAILABLE') return '识题服务暂未开放移除错题，请稍后再试。'
     if (error.code === 'EMENDA_REANALYSIS_UNAVAILABLE') return '按提示重新分析即将开放。'
     if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
@@ -60,6 +62,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const listError = ref('')
   const urls = new Set<string>(), retryKeys = new Map<string, string>()
   const reanalysisKeys = new Map<string, { instruction: string; key: string; version: number }>()
+  const questionFeedback = ref<Record<string, string>>({})
+  const adjustmentKeys = new Map<string, { instruction: string; key: string; version: number; itemId: string }>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
   const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
@@ -82,7 +86,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
     clearTimeout(poll); releaseImages(); selected.value = null
     items.value = {}; itemErrors.value = {}; roots.value = {}
-    removingId.value = ''; removalError.value = null
+    removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
     pollsRemaining = 30
   }
@@ -92,7 +96,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
-    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); uploadError.value = ''
+    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); adjustmentKeys.clear(); uploadError.value = ''
   }
   async function discover() {
     reset()
@@ -345,10 +349,62 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
+  async function refreshQuestionConflict(jobId: string, previous: EmendaQuestionView, operation: 'adjust' | 'review' | 'superseded', generation: number, detail: number) {
+    await openJob(jobId)
+    if (!isCurrent(generation, detail + 1) || selected.value?.id !== jobId) return
+    const id = previous.question.id
+    const latest = questions.value.find(view => view.question.id === id && isRecognizedMistake(view))
+    const item = items.value[id]
+    if (!latest?.itemId || !previous.itemId || normalizedEmendaId(latest.itemId) !== normalizedEmendaId(previous.itemId) || !item || normalizedEmendaId(item.id) !== normalizedEmendaId(latest.itemId) || itemErrors.value[id]) {
+      error.value = '题目状态已变化，请核对本次上传的最新结果。'
+      return
+    }
+    if (operation === 'superseded') {
+      questionFeedback.value[id] = '本次修改已保存，当前显示的是后续更新的结果。'
+    } else if (item.reviewStatus === 2) {
+      if (operation === 'adjust') questionFeedback.value[id] = '这道题已确认，本次修改未应用。'
+      else notice.value = '这道错题已确认。'
+    } else if (operation === 'review' && item.reviewStatus === 1 && JSON.stringify(previous) !== JSON.stringify(latest)) {
+      questionFeedback.value[id] = '这道题已修改，请核对最新题图后再确认。'
+    } else {
+      error.value = '上传结果已变化，请重新核对后再操作。'
+    }
+    afterSave?.(id)
+  }
+  async function adjustQuestion(view: EmendaQuestionView, text: string) {
+    const job = selected.value, id = view.question.id, instruction = text.trim(), item = items.value[id]
+    if (!options.value?.canAdjustQuestion || !job || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
+        outsideReviewSubjects(view) || view.itemDeleted || view.question.outcome !== 'incorrect' || !view.itemId ||
+        item?.reviewStatus !== 1 || normalizedEmendaId(item.id) !== normalizedEmendaId(view.itemId) || itemErrors.value[id] ||
+        !instruction || instruction.length > 2000) return
+    const generation = epoch, detail = detailEpoch, target = job.id + '/' + id
+    const prior = adjustmentKeys.get(target)
+    const key = prior?.version === job.version && prior.itemId === view.itemId && prior.instruction === instruction ? prior.key : requestKey()
+    adjustmentKeys.set(target, { key, instruction, version: job.version, itemId: view.itemId })
+    writing.value = true; questionFeedback.value[id] = ''; error.value = ''; notice.value = ''
+    try {
+      const result = await json<{ jobId: string; questionId: string; version: number }>(questionUrl(id) + '/adjust?' + studentQuery(), {
+        method: 'POST', body: JSON.stringify({ expectedVersion: job.version, requestKey: key, instruction })
+      }, detailController.signal)
+      if (!isCurrent(generation, detail)) return
+      if (result.data?.jobId !== job.id || result.data.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
+      adjustmentKeys.delete(target)
+      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
+      questionFeedback.value[id] = '本次修改已保存。'
+      afterSave?.(id)
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
+        await refreshQuestionConflict(job.id, view, cause.code === 'EMENDA_ADJUST_SUPERSEDED' ? 'superseded' : 'adjust', generation, detail)
+      } else {
+        questionFeedback.value[id] = failureText(cause)
+      }
+    } finally { if (isCurrent(generation, detail)) writing.value = false }
+  }
   async function review(question: EmendaQuestionView) {
     const generation = epoch, detail = detailEpoch, id = question.question.id
     const item = items.value[id]
-    if (!options.value?.canReview || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
+    if (!options.value?.canReview || detailLoading.value || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
     const rootCause = question.question.outcome === 'incorrect' ? roots.value[id] || null : null
     const body = { expectedVersion: version.value, reviewStatus: 2, rootCause, returnReason: null }
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
@@ -358,6 +414,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
       items.value = { ...items.value, [id]: { ...item, reviewStatus: 2, rootCause: rootCause ?? '' } }
+      questionFeedback.value[id] = ''
       notice.value = '审核已保存。'
       afterSave?.(id)
       await loadItem(question, generation, detail)
@@ -365,12 +422,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)
         if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
-          await openJob(selected.value.id, true)
-          if (isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) {
-            error.value = ''
-            notice.value = '这道错题已确认。'
-            afterSave?.(id)
-          }
+          await refreshQuestionConflict(selected.value.id, question, 'review', generation, detail)
         }
       }
     }
@@ -394,5 +446,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

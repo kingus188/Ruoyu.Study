@@ -59,19 +59,20 @@
                     <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
                     <span class="disclosure-arrow" aria-hidden="true"></span>
                   </button>
-                  <button v-else-if="items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
-                    class="adjust-trigger" :disabled="writing" :data-trigger="'adjust-' + view.question.id"
-                    :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">调整</button>
+                  <button v-else-if="view.question.outcome === 'incorrect' && items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
+                    class="adjust-trigger" :disabled="writing || detailLoading" :data-trigger="'adjust-' + view.question.id"
+                    :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
                 </div>
               </div>
               <div v-if="items[view.question.id]?.reviewStatus === 2 && itemErrors[view.question.id]" class="readback-warning">
                 <span role="status">已收录到错题本，题目详情暂未刷新。</span>
                 <button type="button" @click="loadItem(view)">重新读取</button>
               </div>
+              <p v-if="questionFeedback[view.question.id]" class="readback-warning" role="status">{{ questionFeedback[view.question.id] }}</p>
               <EmendaHintEditor v-if="panel === 'adjust-' + view.question.id && items[view.question.id]?.reviewStatus === 1"
                 v-model="drafts[view.question.id]" class="question-editor" :label="'希望 AI 怎样调整' + questionName(view) + '？'"
                 placeholder="例如：请补上第二页最后一行验算。&#10;或者：我写的是 6，请重新核对。"
-                action="调整题目" :busy="writing" @close="cancelPanel" />
+                action="调整题目" :busy="writing" :submit="options?.canAdjustQuestion ? text => adjustQuestion(view, text) : undefined" @close="cancelPanel" />
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
                 <div class="question-evidence">
@@ -102,7 +103,7 @@
                   <p>{{ panel === 'remove-' + view.question.id ? '这道题及其裁图将从本次上传中移除，上传原图会保留。' : '确认后将进入已确认错题，无法再从本次上传中移除。' }}</p>
                   <div class="check-actions">
                     <button type="button" data-panel-focus @click="cancelPanel">取消</button>
-                    <button class="commit" type="button" :disabled="writing" @click="commitDecision(view)">
+                    <button class="commit" type="button" :disabled="writing || detailLoading" @click="commitDecision(view)">
                       {{ panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
                     </button>
                   </div>
@@ -114,7 +115,7 @@
                   </button>
                   <strong v-else-if="items[view.question.id]!.reviewStatus !== 1">{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
                   <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="button"
-                    :data-trigger="'confirm-' + view.question.id" :disabled="writing || !options?.canReview" @click="togglePanel('confirm-' + view.question.id)">
+                    :data-trigger="'confirm-' + view.question.id" :disabled="writing || detailLoading || !options?.canReview" @click="togglePanel('confirm-' + view.question.id)">
                     {{ view.question.outcome === 'incorrect' ? '确认错题' : '确认收录' }}
                   </button>
                 </div>
@@ -138,7 +139,7 @@ import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEm
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })

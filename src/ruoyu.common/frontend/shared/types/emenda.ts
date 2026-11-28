@@ -1,6 +1,6 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
-  canReanalyze?: boolean; canRemoveMistake?: boolean
+  canReanalyze?: boolean; canRemoveMistake?: boolean; canAdjustQuestion?: boolean
   canReadOriginals?: boolean
   reviewSubjects?: number[]
 }
