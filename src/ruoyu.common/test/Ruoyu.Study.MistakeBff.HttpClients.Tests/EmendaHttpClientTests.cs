@@ -779,92 +779,41 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData(1, 1, false, "pending", 2)]
-    [InlineData(1, 1, true, "pending", 1)]
-    [InlineData(2, 1, true, "otherSubjects", 0)]
-    [InlineData(2, 1, false, "pending", 1)]
-    [InlineData(2, 2, true, "reviewed", 0)]
-    [InlineData(1, 2, false, "pending", 2, true)]
-    [InlineData(1, 2, true, "pending", 1, true)]
-    [InlineData(2, 2, true, "otherSubjects", 0, true)]
-    public async Task ReviewProgressUsesLiveBoundItemsAndReviewerSubjects(int firstStatus, int secondStatus, bool staff, string state, int count, bool hasUnlinkedQuestion = false)
-    {
-        var first = Job().Questions.Single();
-        var second = first with { ItemId = Guid.NewGuid(), IncludedByRequest = true,
-            Question = first.Question with { Id = Guid.NewGuid(), Subject = 3, Outcome = "correct" } };
-        var job = Job() with { Questions = [first, second] };
-        if (hasUnlinkedQuestion)
-            job.Questions.Add(first with { ItemId = null, Images = [], Question = first.Question with { Id = Guid.NewGuid(), Subject = 3, Outcome = "unknown" } });
-        var source = $"extract:{job.Id:N}";
-        object Row(EmendaQuestionView q, int status) => new { id = q.ItemId, sourceUploadId = source,
-            studentId = Student, q.Question.Subject, sourceKind = "extraction", questionId = q.Question.Id, reviewStatus = status };
-        using var http = new HttpClient(new Handler(request =>
-        {
-            Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("/prefix/api/mistakes/by-upload/" + source, Uri.UnescapeDataString(request.RequestUri!.AbsolutePath));
-            return Response(new { items = new[] { Row(first, firstStatus), Row(second, secondStatus) } });
-        }));
-        var result = await CreateClient(http, Options()).WithReviewProgressAsync(job, staff ? new HashSet<int> { 1 } : null, default);
-        Assert.Equal(new EmendaReviewProgress(state, count), result.ReviewProgress);
-    }
-
-    [Theory]
-    [InlineData(false, false, "pending", 2)]
-    [InlineData(true, false, "pending", 1)]
-    [InlineData(true, true, "otherSubjects", 0)]
-    public async Task UnlinkedInconclusiveQuestionsUseTheirOwnSubjectAndRequireNoItemRead(bool staff, bool removeFirst, string state, int count)
-    {
-        var first = Job().Questions.Single();
-        first = first with { ItemId = null, ItemDeleted = removeFirst, Question = first.Question with { Outcome = "unknown" }, Images = [] };
-        var second = first with { ItemDeleted = false, Question = first.Question with { Id = Guid.NewGuid(), Subject = 3 } };
-        using var http = new HttpClient(new Handler(_ => throw new InvalidOperationException("Unexpected item lookup")));
-        var job = Job() with { Questions = [first, second] };
-        var result = await CreateClient(http, Options()).WithReviewProgressAsync(job, staff ? new HashSet<int> { 1 } : null, default);
-        Assert.Equal(new EmendaReviewProgress(state, count), result.ReviewProgress);
-    }
-
-    [Theory]
-    [InlineData("missing")]
-    [InlineData("foreign student")]
-    [InlineData("wrong subject")]
-    [InlineData("missing status")]
-    [InlineData("duplicate")]
-    [InlineData("dependency")]
-    public async Task UnverifiedReviewProgressLeavesTheUploadAvailable(string scenario)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadsTotalsAndMistakeIdsFromAllSummaryGroups(bool found)
     {
         var job = Job();
-        var row = new JsonObject { ["id"] = ItemId, ["questionId"] = QuestionId, ["sourceKind"] = "extraction",
-            ["sourceUploadId"] = $"extract:{JobId:N}", ["studentId"] = scenario == "foreign student" ? "other" : Student,
-            ["subject"] = scenario == "wrong subject" ? 3 : 1, ["reviewStatus"] = 2 };
-        if (scenario == "missing status") row.Remove("reviewStatus");
-        var rows = new JsonArray();
-        if (scenario != "missing") rows.Add(row);
-        if (scenario == "duplicate") rows.Add(row.DeepClone());
-        using var http = new HttpClient(new Handler(_ => scenario == "dependency" ? new(HttpStatusCode.ServiceUnavailable) : Response(new { items = rows })));
-        var result = await CreateClient(http, Options()).WithReviewProgressAsync(job, null, default);
-        Assert.Null(result.ReviewProgress);
-        Assert.Equal(job.Id, result.Id);
+        var math = job.Questions.Single() with { Question = job.Questions[0].Question with { Subject = 2 } };
+        job.Questions[0] = math;
+        var english = math with { Question = math.Question with { Id = Guid.NewGuid(), Subject = 3 } };
+        job.Questions.Add(english);
+        var count = found ? 1 : 0;
+        using var http = new HttpClient(new Handler(req =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.Equal($"/prefix/api/intake/extractions/{job.Id:D}/summary", req.RequestUri!.AbsolutePath);
+            return Response(new { job.Id, job.Status, job.Version, groups = new[] {
+                new { summary = new { total = 4, incorrect = count }, mistakes = found ? new[] { new { questionId = math.Question.Id } } : [] },
+                new { summary = new { total = 2, incorrect = count }, mistakes = found ? new[] { new { questionId = english.Question.Id } } : [] } } });
+        }));
+        var result = await CreateClient(http, Options()).WithResultSummaryAsync(job, default);
+        Assert.Equal(new EmendaResultCounts(6, found ? 2 : 0), result.Summary);
+        Assert.Equal(found ? new[] { math.Question.Id, english.Question.Id } : [], result.Questions.Select(q => q.Question.Id).ToArray());
     }
 
     [Theory]
-    [InlineData(false, "notRequired")]
-    [InlineData(true, "reviewed")]
-    public async Task EmptyUploadDistinguishesNeverRequiredFromRemovedWithoutExposingRevisions(bool removed, string state)
+    [InlineData("stale")]
+    [InlineData("foreign")]
+    [InlineData("invalid count")]
+    public async Task RejectsInconsistentUploadSummary(string scenario)
     {
-        var snapshot = JsonSerializer.SerializeToNode(Job() with { Questions = [] }, Json)!.AsObject();
-        snapshot["versions"] = new JsonArray(new JsonObject { ["model"] = removed ? "mistake_removal" : "recognition" });
-        snapshot["reviewProgress"] = new JsonObject { ["state"] = "pending", ["pendingCount"] = 123 };
-        using var http = new HttpClient(new Handler(request =>
-        {
-            Assert.Equal("/prefix/api/intake/extractions", request.RequestUri!.AbsolutePath);
-            return Response(new[] { snapshot });
-        }));
-        var client = CreateClient(http, Options());
-        var job = Assert.Single(await client.ListJobsAsync(Student, 1));
-        Assert.Null(job.ReviewProgress);
-        var result = await client.WithReviewProgressAsync(job, null, default);
-        Assert.Equal(new EmendaReviewProgress(state, 0), result.ReviewProgress);
-        Assert.DoesNotContain("versions", JsonSerializer.Serialize(result, Json));
+        var job = Job();
+        using var http = new HttpClient(new Handler(_ => Response(new { job.Id, job.Status,
+            version = scenario == "stale" ? job.Version + 1 : job.Version,
+            groups = new[] { new { summary = new { total = 1, incorrect = scenario == "invalid count" ? 0 : 1 },
+                mistakes = new[] { new { questionId = scenario == "foreign" ? Guid.NewGuid() : QuestionId } } } } })));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).WithResultSummaryAsync(job, default));
     }
 
     private static EmendaJob Job()

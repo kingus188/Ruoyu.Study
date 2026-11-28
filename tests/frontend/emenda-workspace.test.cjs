@@ -90,7 +90,7 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
 
-test('inconclusive questions share the review list without fetching a missing item or crop', async () => {
+test('only mistakes are listed and the header uses the supplied summary', async () => {
   const entries = ['incorrect', 'correct', 'unknown', 'incorrect'].map((outcome, i) => {
     const view = q('entry' + i, '12')
     Object.assign(view.question, { outcome, subject: i === 1 ? 2 : 3, statement: 'statement-' + i })
@@ -98,17 +98,15 @@ test('inconclusive questions share the review list without fetching a missing it
     view.itemDeleted = i === 3
     return view
   })
-  const p = page((url, options) => routes(url, options, { job: job({questions:entries}) }))
+  const p = page((url, options) => routes(url, options, { job: job({questions:entries, summary:{total:20, incorrect:1}}) }))
   await flush()
   await p.ui.openJob('job1')
-  assert.deepEqual(Array.from(p.ui.reviewQuestions.value, view => view.question.id), ['entry0', 'entry2'])
-  assert.equal(p.ui.pendingCount.value, 2)
-  assert.equal(p.ui.removedCount.value, 1)
+  assert.deepEqual(Array.from(p.ui.reviewQuestions.value, view => view.question.id), ['entry0'])
   assert(p.calls.every(call => !/questions\/entry[123]\//.test(call.url)))
   const html = await p.html()
   assert.match(html, /data-question-id="entry0"/)
-  assert.match(html, /statement-2/)
-  assert.match(html, /即将开放/)
+  assert.doesNotMatch(html, /statement-2|待核对|待审核/)
+  assert.match(html, /本次共处理 <b>20<\/b> 道题，其中 <b>1<\/b> 道错题/)
   assert.doesNotMatch(html, /statement-[13]/)
   p.dispose()
 })
@@ -558,7 +556,6 @@ test('task reanalysis retries the same instruction safely and includes a correct
   assert.deepEqual(requests[0], requests[1])
   assert.deepEqual(Object.keys(requests[0]).sort(), ['expectedVersion','instruction','requestKey'])
   assert.equal(requests[0].instruction, instruction)
-  assert.equal(p.ui.pendingCount.value, 1)
   assert.match(await p.html(), /主动收录 · 作答正确/); p.dispose()
 })
 

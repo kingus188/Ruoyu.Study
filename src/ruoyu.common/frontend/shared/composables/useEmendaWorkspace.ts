@@ -36,10 +36,6 @@ export function normalizedEmendaId(id: string) { return id.replace(/-/g, '').toL
 export function isRecognizedMistake(view: EmendaQuestionView) {
   return !view.itemDeleted && (view.question.outcome === 'incorrect' || (!!view.itemId && view.includedByRequest === true))
 }
-export function isReviewQuestion(view: EmendaQuestionView) {
-  return isRecognizedMistake(view) || (!view.itemDeleted && view.question.outcome === 'unknown')
-}
-
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
@@ -209,7 +205,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
     const id = question.question.id
-    if (!question.itemId || !isReviewQuestion(question) || outsideReviewSubjects(question)) return
+    if (!question.itemId || !isRecognizedMistake(question) || outsideReviewSubjects(question)) return
     const sequence = (itemReads.get(id) || 0) + 1
     itemReads.set(id, sequence)
     const current = () => isCurrent(generation, detail) && itemReads.get(id) === sequence
@@ -222,7 +218,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
-    await Promise.all(questions.value.filter(isReviewQuestion).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
+    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
   }
   function chooseFiles(next: File[]) {
     if (uploading.value) return

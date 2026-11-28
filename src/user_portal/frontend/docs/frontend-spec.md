@@ -8,7 +8,7 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
-The **上传记录** cards count pending reviews across the selected student’s upload.
+The **上传记录** cards show recognition status and open the task result.
 
 On a completed upload with original images, **补充分析提示** opens a text field beneath the result summary. A hint applies to the original pages and current results of the whole upload. **修改** opens a separate field beneath the selected pending incorrect question’s heading. If the question is confirmed during editing, the portal shows its confirmed status and the result of the edit next to the question. If an edit precedes a stale confirmation, the reviewer must inspect the refreshed card and confirm again. Unavailable AI operations display **即将开放**. Ordered crops use the confirmed-record gallery with selectable thumbnails. **不是错题** and **确认错题** each open a consequence and a second action inside the pending card. Only **确定移除** or **确定收录** sends the write. Removal applies to a verified pending incorrect question and its exclusively owned crops. Confirmed cards remain available for inspection.
 
@@ -20,7 +20,7 @@ The student portal keeps unsubmitted photos in page order in memory while the sa
 
 When a student returns to the browser tab, the portal checks the open task if it still shows a pending or running status. In list view it refreshes pages with active tasks. The check also works after periodic polling has stopped and preserves the remaining polling budget.
 
-Completed results display the printed question number as plain text (`未知` when absent), preserving duplicate labels and authoritative question/part order. Inconclusive questions appear alongside incorrect questions in original-page order and count toward pending review. Their cards link to the original pages and label unavailable actions 即将开放. The detail header shows the recognized total and pending count. Correct answers contribute to the total and receive a card when explicitly collected. Mistake cards show fixed-size thumbnails that open the cropped image in the zoom viewer. Crops use authenticated byte requests and revocable blob URLs, never upstream object paths; opening an upload displays its ordered [original-image gallery](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities). The current review status and root cause are fetched for the question. Confirmed questions open for inspection of the original answer and analysis.
+Completed results display the printed question number as plain text (`未知` when absent), preserving duplicate labels and authoritative question/part order. The header displays **本次共处理 X 道题，其中 Y 道错题** from Emenda’s whole-upload summary. Only the reported mistakes have cards. A zero-mistake result retains **补充分析提示**. Mistake cards show fixed-size thumbnails that open the cropped image in the zoom viewer. Crops use authenticated byte requests and revocable blob URLs, never upstream object paths; opening an upload displays its ordered [original-image gallery](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities). The current review status and root cause are fetched for the question. Confirmed questions open for inspection of the original answer and analysis.
 
 Student/account/token changes, logout, close and unmount invalidate request generations, abort owned requests, stop polling and revoke image URLs. Late fetch, JSON, blob and finally results cannot update another context. Historical snapshots are read-only. Errors distinguish unavailable service, failed requests and conflicts; HTTP 202 is labeled as pending admission.
 
@@ -236,12 +236,12 @@ The upload tile opens a single system image picker for multiple photos and also 
 | pending | 等待处理 | Spinner with “排队中” for extractions or “识别中” for legacy uploads |
 | processing | AI 识别中 | — |
 | completed (Student UnderReview) | 待老师确认 | — |
-| recognized | 识别完成 | 去核对 › |
+| recognized | 识别完成 | 查看结果 › for extractions, 去核对 › for historical uploads |
 | unknown | 状态待确认 | 查看结果 › |
 | failed | 识别失败 | 重新拍摄 |
 | returned | 老师已退回 | 处理 |
 
-The photo picker shows the selected count and the submission receipt shows the submitted count. Resubmission asks for the complete set in page order. Task details show the current status, any failure code and available recovery actions. The student’s recognition summary shows the question count and labels the subject when a filter is selected.
+The photo picker shows the selected count and the submission receipt shows the submitted count. Resubmission asks for the complete set in page order. Task details show the current status, any failure code and available recovery actions. The detail shows the processed total and mistake count across all subjects.
 
 **RecordCard 布局（已确认错题 / 任务卡片）**：
 

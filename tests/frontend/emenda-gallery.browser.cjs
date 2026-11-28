@@ -47,7 +47,8 @@ async function main() {
         other.itemId = 'item-q13'
         other.images = other.images.slice(0, 1)
         other.question.regions = other.question.regions.slice(0, 1)
-        result.data.questions = [correct, view, other, unknown]
+        result.data.questions = [view, other]
+        result.data.summary = {total:4,incorrect:2}
         if (sourceCount === 0) result.data.sources = []
         if (sourceCount === 4) result.data.sources.push({ id: 'source-3' }, { id: 'source-4' })
         await route.fulfill({ json: result })
@@ -135,11 +136,11 @@ async function main() {
       }
       await capture(String(width))
       const summary = dialog.getByRole('region', { name: '识别结果概览' })
-      assert.match(await summary.innerText(), /共识别 4 道题/)
-      assert.deepEqual(await summary.locator('li').allTextContents(), ['待核对 3 题'])
-      assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13', 'q3'])
+      assert.match(await summary.innerText(), /本次共处理 4 道题，其中 2 道错题/)
+      assert.doesNotMatch(await summary.innerText(), /待核对|待审核/)
+      assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13'])
       assert.doesNotMatch(await dialog.textContent(), /Only in the correct question/)
-      await dialog.getByText('Only in the unknown question', {exact:true}).waitFor()
+      assert.doesNotMatch(await dialog.textContent(), /Only in the unknown question/)
       assert.equal(await dialog.locator('.record-photos').count(), 2)
       const card = dialog.locator('[data-question-id=q1]')
       await summary.getByRole('button', { name: '补充分析提示' }).waitFor()

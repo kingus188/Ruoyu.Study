@@ -44,7 +44,7 @@ async function run() {
       await page.getByLabel('账号',{exact:true}).fill('fixture-account')
       await page.getByLabel('密码',{exact:true}).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      await page.getByText('去核对 ›',{exact:true}).click()
+      await page.locator('.upload-card.status-recognized').first().click()
       const detail = page.getByRole('dialog',{name:'上传记录详情'})
       const card = detail.locator('[data-question-id=q1]')
       const adjust = card.getByRole('button',{name:'修改',exact:true})

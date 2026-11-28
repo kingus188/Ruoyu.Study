@@ -18,13 +18,8 @@
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <div>
-            <h3>共识别 <b>{{ questions.length }}</b> 道题</h3>
-          </div>
-          <ul v-if="pendingCount || removedCount" aria-label="核对进度">
-            <li v-if="pendingCount">待核对 <b>{{ pendingCount }}</b> 题</li>
-            <li v-if="removedCount">已移除 <b>{{ removedCount }}</b></li>
-          </ul>
+          <h3 v-if="selected.summary">本次共处理 <b>{{ selected.summary.total }}</b> 道题，其中 <b>{{ selected.summary.incorrect }}</b> 道错题</h3>
+          <h3 v-else>题目统计暂时无法读取</h3>
           <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">补充分析提示</button>
         </section>
@@ -32,16 +27,11 @@
           label="希望 AI 结合哪些信息重新分析这次上传？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="重新分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
-        <div class="record-layout" :class="{ 'with-originals': showOriginals }">
-          <EmendaOriginalGallery v-if="showOriginals" ref="originals" :key="selected.id + ':' + version"
-            :sources="selected.sources" :images="images" :load-source="loadSource" />
+        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary?.incorrect === 0 }">
           <div class="record-results">
             <p v-if="active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
             <p v-if="selected.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
             <p v-if="detailLoading" role="status">正在读取识题结果…</p>
-            <template v-if="version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
-              <p v-if="!reviewQuestions.length" class="muted">本次没有需要核对的题。</p>
-            </template>
             <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
@@ -57,7 +47,6 @@
                     <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
                     <span class="disclosure-arrow" aria-hidden="true"></span>
                   </button>
-                  <button v-else-if="unknownActionsPending(view)" class="adjust-trigger" type="button" disabled>修改</button>
                   <button v-else-if="view.question.outcome === 'incorrect' && items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
                     class="adjust-trigger" :disabled="writing || detailLoading" :data-trigger="'adjust-' + view.question.id"
                     :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
@@ -76,16 +65,16 @@
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
                 <div class="question-evidence">
                   <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
-                  <EmendaQuestionCrops v-if="view.images.length || view.question.outcome !== 'unknown'" :key="selected.id + ':' + version + ':' + view.question.id"
+                  <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
-                  <div v-if="view.question.outcome === 'unknown' && showOriginals" class="source-pages">
+                  <div v-if="!view.images.length && showOriginals" class="source-pages">
                     <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
                   </div>
                 </div>
-                <p v-if="!view.itemId && view.question.outcome !== 'unknown'" class="muted">此题尚未关联错题记录。</p>
+                <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
                 <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
                 <div v-if="view.question.evidence" class="evidence-note"><strong>作答情况</strong><p>{{ view.question.evidence }}</p></div>
-                <details v-if="view.question.outcome !== 'unknown' || view.question.studentAnswer || view.question.referenceAnswer || view.question.explanation || itemErrors[view.question.id]" class="analysis-details">
+                <details class="analysis-details">
                   <summary>{{ items[view.question.id]?.reviewStatus === 1 && view.question.outcome === 'incorrect' ? '作答、解析与错因' : '作答与解析' }}</summary>
                   <MistakeAnswerAnalysis :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
                     :explanation="view.question.explanation" />
@@ -110,11 +99,6 @@
                     </button>
                   </div>
                 </div>
-                <div v-else-if="!outsideReviewSubjects(view) && unknownActionsPending(view)" class="decision unavailable-actions">
-                  <small>本题操作即将开放</small>
-                  <button class="remove-mistake" type="button" disabled><span aria-hidden="true" class="remove-icon"></span>不是错题</button>
-                  <button class="primary" type="button" disabled>确认错题</button>
-                </div>
                 <div v-else-if="!outsideReviewSubjects(view) && items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
                   <button v-if="canRemoveMistake(view)" class="remove-mistake" type="button" :disabled="writing || detailLoading"
                     :data-trigger="'remove-' + view.question.id" @click="togglePanel('remove-' + view.question.id)">
@@ -129,6 +113,8 @@
               </div>
             </section>
           </div>
+          <EmendaOriginalGallery v-if="showOriginals" ref="originals" :key="selected.id + ':' + version"
+            :sources="selected.sources" :images="images" :load-source="loadSource" />
         </div>
       </article>
     </div>
@@ -142,7 +128,7 @@ import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
-import { isReviewQuestion, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
@@ -155,26 +141,10 @@ const sourcePages = computed(() => new Map(selected.value?.sources.map((source, 
 function firstPage(view: EmendaQuestionView) {
   return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
 }
-const reviewQuestions = computed(() => questions.value.filter(isReviewQuestion).sort((a, b) => firstPage(a) - firstPage(b)))
-const pendingCount = computed(() => {
-  let count = 0
-  for (const view of reviewQuestions.value) {
-    if (outsideReviewSubjects(view)) continue
-    if (view.question.outcome === 'unknown' && !view.itemId) { count++; continue }
-    const status = items.value[view.question.id]?.reviewStatus
-    if (!status || (status === 1 && itemErrors.value[view.question.id])) return null
-    if (status === 1) count++
-  }
-  return count
-})
-const removedCount = computed(() => questions.value.filter(view => view.itemDeleted && view.question.outcome === 'incorrect').length)
+const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstPage(a) - firstPage(b)))
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
 function questionPages(view: EmendaQuestionView) {
   return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
-}
-function unknownActionsPending(view: EmendaQuestionView) {
-  return view.question.outcome === 'unknown' && !view.includedByRequest &&
-    (!view.itemId || items.value[view.question.id]?.reviewStatus === 1)
 }
 const expandedConfirmed = ref(new Set<string>())
 const panel = ref('')
@@ -288,11 +258,15 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .with-originals { display: grid; gap: 16px; margin-top: 14px; }
 .record-results { min-width: 0; }
+.record-results:empty { display: none; }
 .with-originals .record-results > :first-child { margin-top: 0; }
 @media (min-width: 960px) {
   .extraction-dialog:has(.with-originals) { width: min(1180px, calc(100% - 48px)); }
   .with-originals { grid-template-columns: minmax(280px, .76fr) minmax(0, 1.24fr); align-items: start; }
-  .with-originals > .original-gallery { position: sticky; top: 0; }
+  .with-originals > .record-results { grid-area: 1 / 2; }
+  .with-originals > .original-gallery { grid-area: 1 / 1; position: sticky; top: 0; }
+  .extraction-dialog:has(.with-originals.without-mistakes) { width: min(660px, calc(100% - 48px)); }
+  .with-originals.without-mistakes { grid-template-columns: 1fr; }
 }
 summary { cursor: pointer; padding-block: 10px; }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
@@ -316,12 +290,8 @@ summary { cursor: pointer; padding-block: 10px; }
 .question-head h3 { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); font: 600 1rem/1.45 var(--font-sans); }
 .question-number, .question-statement, .root-cause { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 14px 18px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
-.recognition-summary small { color: #d5e3d8; }
 .recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
 .recognition-summary h3 b { font-size: 1.25rem; font-weight: 600; }
-.recognition-summary ul { display: flex; grid-column: 1 / -1; flex-wrap: wrap; list-style: none; gap: 8px 20px; border-top: 1px solid #ffffff36; padding-top: 11px; font-size: 14px; }
-.recognition-summary li { white-space: nowrap; color: #e1ebe3; }
-.recognition-summary li b { margin-inline-start: 3px; color: white; }
 .task-hint { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
 .evidence-note { margin-block: 14px 6px; padding: 10px 13px; background: #fbf1ea; border-radius: 8px; color: #83412d; font-size: 13px; }
 .evidence-note p { margin-top: 3px; font-size: 15px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -329,8 +299,6 @@ summary { cursor: pointer; padding-block: 10px; }
 .adjust-trigger { font-weight: 600; color: var(--color-brand); }
 .source-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .source-pages button { color: var(--color-brand); padding-inline: 0; background: none; border: none; text-decoration: underline; text-underline-offset: 3px; }
-.decision.unavailable-actions { display: grid; grid-template-columns: auto auto; gap: 6px 12px; }
-.unavailable-actions small { grid-column: 1 / -1; }
 .decision-check { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
 .decision-check strong { font-size: 15px; }
 .decision-check p { margin: 4px 0 8px; color: var(--ink-soft); font-size: 14px; }
@@ -356,17 +324,15 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
 @media (min-width: 960px) {
   .question { padding: 20px 22px; }
-  .recognition-summary { grid-template-columns: auto 1fr auto; gap: 24px; }
-  .recognition-summary ul { grid-column: 2; border: 0; border-inline-start: 1px solid #ffffff36; padding: 4px 0 4px 24px; }
-  .task-hint { grid-column: 3; }
+  .recognition-summary { gap: 24px; }
+  .task-hint { grid-column: 2; }
 }
 @media (max-width: 650px) {
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .detail-head { padding: max(6px, env(safe-area-inset-top)) 12px 6px 16px; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
-  .recognition-summary { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .recognition-summary ul { grid-row: 2; grid-column: 1 / -1; }
-  .task-hint { display: block; grid-area: 1 / 2; color: var(--color-brand); }
+  .recognition-summary { grid-template-columns: 1fr; gap: 8px; }
+  .task-hint { grid-area: auto; justify-self: start; color: var(--color-brand); }
   .action-form { padding: 12px; }
   .action-form > button { width: 100%; }
 }

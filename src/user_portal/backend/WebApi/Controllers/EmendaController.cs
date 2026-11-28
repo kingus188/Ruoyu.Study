@@ -50,7 +50,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
             var jobs = await EmendaClient.ListJobsAsync(student.Id, page, ct);
             if (jobs.Any(job => !string.Equals(job.StudentId, student.Id, StringComparison.OrdinalIgnoreCase)))
                 throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-            return Ok(new { success = true, data = await WithReviewProgressAsync(jobs, null, ct), hasMore = jobs.Count == 20 });
+            return Ok(new { success = true, data = jobs, hasMore = jobs.Count == 20 });
         }, ct);
 
     [HttpPost("extractions")]
@@ -78,7 +78,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
 
     [HttpGet("extractions/{id:guid}")]
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-        Ok(new { success = true, data = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct) }), ct);
+        Ok(new { success = true, data = await EmendaClient.WithResultSummaryAsync(await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct), ct) }), ct);
 
     [HttpPost("extractions/{id:guid}/retry")]
     public Task<IActionResult> RetryAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaRetryRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
