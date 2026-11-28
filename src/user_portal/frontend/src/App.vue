@@ -40,14 +40,15 @@
     </div>
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId"
+      <MistakeBook v-if="activeTab === 'mistakes' || worksheetSubmission" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
         <template #upload="{ files, busy, percent, admission, error, change, submit }">
-          <WorksheetPhotoUpload ref="capture" :files="files" :busy="busy" :percent="percent" :receipt="admission" :error="error" @change="change" @submit="submit" />
+          <WorksheetPhotoUpload ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
+            :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ jobs, openJob, listing, hasMore, loadMore }">
           <RecordList category="pending" embedded compact-empty
@@ -60,7 +61,7 @@
         </template>
       </MistakeBook>
 
-      <div v-else-if="activeTab === 'homework'" class="ip-page">
+      <div v-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline">
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
@@ -152,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, shallowRef, watch, nextTick } from 'vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
@@ -211,6 +212,22 @@ const landingMessage = computed(() => ({
 })[studentLanding.value])
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
+const worksheetDraft = shallowRef<File[]>([])
+const worksheetSubmission = shallowRef<Promise<void>>()
+watch([isLoggedIn, () => userInfo.value?.userId, () => selectedStudent.value?.id], () => {
+  worksheetDraft.value = []
+  worksheetSubmission.value = undefined
+}, { flush: 'sync' })
+
+async function submitWorksheet(submit: () => Promise<void>) {
+  if (worksheetSubmission.value) return
+  // Keep the workspace alive across tab navigation until it receives the admission result.
+  const submission = submit()
+  worksheetSubmission.value = submission
+  try { await submission }
+  finally { if (worksheetSubmission.value === submission) worksheetSubmission.value = undefined }
+}
+
 function startResubmission(status: string) {
   if (capture.value) capture.value.startResubmission(status)
   else showToast('错题分析服务暂不可用，请稍后再试。', 'warning')
