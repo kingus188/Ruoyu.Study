@@ -55,7 +55,7 @@ async function run() {
           canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true, canAnalyzeRegion:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
-          return ok({...result.data,version,questions,sources:[{id:'source-2',width:740,height:1080}]})
+          return ok({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]})
         }
         if (pathname.includes('/sources/')) return route.fulfill({contentType:'image/png',body:original})
         const id=pathname.match(/\/questions\/(q\d+)\//)?.[1], view=questions.find(v=>v.question.id===id)
@@ -133,6 +133,8 @@ async function run() {
       }
 
       await portal.open()
+      const countHeading = count => p.getByRole('heading',{name:'总共 3 道题，'+count+' 道错题',exact:true})
+      await countHeading(1).waitFor()
       const mobile = p.viewportSize()
       for (const [name, size] of [['phone', mobile], ['desktop', {width:1440,height:960}]]) {
         await p.setViewportSize(size)
@@ -196,6 +198,7 @@ async function run() {
       await addDialog.getByRole('button',{name:'重新分析'}).click()
       await card(13).waitFor()
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
+      await countHeading(2).waitFor()
       if (role === 'teacher') await card(13).getByText('主动收录 · 作答正确').waitFor()
       assert.equal(questions.length,2);assert.equal(reviews.get('q12'),2);assert.equal(reviewWrites,1)
       await capture('missing-return')

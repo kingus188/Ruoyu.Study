@@ -15,7 +15,7 @@ public abstract partial class EmendaControllerBase
         var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
         var target = RequireQuestion(job.Questions, question);
         if (!CanEditSubject(target.Question.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-        if (job.Status != "Succeeded" || target.Question.Outcome != "incorrect" || target.ItemDeleted ||
+        if (job.Status != "Succeeded" || !target.Question.IsJudgedMistake() || target.ItemDeleted ||
             target.ItemId == null || body.ExpectedVersion > job.Version) return Failure(409, "EMENDA_CONFLICT");
         var item = await RequireMistakeAsync(job, question, ct);
         // An older revision can replay a lost receipt. Emenda checks the key before inference

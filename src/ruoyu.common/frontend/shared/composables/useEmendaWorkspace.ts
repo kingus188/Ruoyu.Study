@@ -33,8 +33,15 @@ function requestKey() {
 /** Image-state key for one picture at one size; full keeps the historical unsuffixed key. */
 export function emendaImageKey(base: string, size: EmendaImageSize = 'full') { return size === 'full' ? base : `${base}@${size}` }
 export function normalizedEmendaId(id: string) { return id.replace(/-/g, '').toLowerCase() }
+/**
+ * A mistake by judgment: incorrect, or unknown when the AI could not judge it. Emenda collects both as ordinary pending
+ * mistakes that a person confirms or removes; there is no separate "needs checking" type.
+ */
+export function isJudgedMistake(view: EmendaQuestionView) {
+  return view.question.outcome === 'incorrect' || view.question.outcome === 'unknown'
+}
 export function isRecognizedMistake(view: EmendaQuestionView) {
-  return !view.itemDeleted && (view.question.outcome === 'incorrect' || (!!view.itemId && view.includedByRequest === true))
+  return !view.itemDeleted && (isJudgedMistake(view) || (!!view.itemId && view.includedByRequest === true))
 }
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
@@ -278,7 +285,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function canRemoveMistake(view: EmendaQuestionView) {
     const id = view.question.id, item = items.value[id]
     return options.value?.canRemoveMistake === true && !outsideReviewSubjects(view) && selected.value?.status === 'Succeeded' &&
-      view.question.outcome === 'incorrect' && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
+      isJudgedMistake(view) && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
   async function reloadAfterMutation(jobId: string, committedVersion: number, generation: number, detail: number) {
@@ -373,7 +380,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function adjustQuestion(view: EmendaQuestionView, text: string) {
     const job = selected.value, id = view.question.id, instruction = text.trim(), item = items.value[id]
     if (!options.value?.canAdjustQuestion || !job || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
-        outsideReviewSubjects(view) || view.itemDeleted || view.question.outcome !== 'incorrect' || !view.itemId ||
+        outsideReviewSubjects(view) || view.itemDeleted || !isJudgedMistake(view) || !view.itemId ||
         item?.reviewStatus !== 1 || normalizedEmendaId(item.id) !== normalizedEmendaId(view.itemId) || itemErrors.value[id] ||
         !instruction || instruction.length > 2000) return
     const generation = epoch, detail = detailEpoch, target = job.id + '/' + id
@@ -404,7 +411,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const generation = epoch, detail = detailEpoch, id = question.question.id
     const item = items.value[id]
     if (!isRecognizedMistake(question) || !options.value?.canReview || detailLoading.value || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
-    const rootCause = question.question.outcome === 'incorrect' ? roots.value[id] || null : null
+    const rootCause = isJudgedMistake(question) ? roots.value[id] || null : null
     const body = { expectedVersion: version.value, reviewStatus: 2, rootCause, returnReason: null }
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''

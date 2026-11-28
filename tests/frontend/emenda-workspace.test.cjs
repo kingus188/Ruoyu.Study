@@ -90,24 +90,41 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
 
-test('only mistakes are listed and the header uses the supplied summary', async () => {
+test('mistakes, including questions the AI could not judge, are listed and the header uses the supplied summary', async () => {
   const entries = ['incorrect', 'correct', 'unknown', 'incorrect'].map((outcome, i) => {
     const view = q('entry' + i, '12')
     Object.assign(view.question, { outcome, subject: i === 1 ? 2 : 3, statement: 'statement-' + i })
-    if (outcome === 'unknown') { view.itemId = null; view.images = [] }
     view.itemDeleted = i === 3
     return view
   })
-  const p = page((url, options) => routes(url, options, { job: job({questions:entries, summary:{total:20, incorrect:1}}) }))
+  const p = page((url, options) => routes(url, options, { job: job({questions:entries, summary:{total:20, incorrect:2}}) }))
   await flush()
   await p.ui.openJob('job1')
-  assert.deepEqual(Array.from(p.ui.reviewQuestions.value, view => view.question.id), ['entry0'])
-  assert(p.calls.every(call => !/questions\/entry[123]\//.test(call.url)))
+  // An uncertain question is an ordinary mistake: there is no separate "needs checking" group or count.
+  assert.deepEqual(Array.from(p.ui.reviewQuestions.value, view => view.question.id), ['entry0', 'entry2'])
+  assert(p.calls.every(call => !/questions\/entry[13]\//.test(call.url)))
   const html = await p.html()
   assert.match(html, /data-question-id="entry0"/)
-  assert.doesNotMatch(html, /statement-2|待核对|待审核/)
-  assert.match(html, /总共 <b>20<\/b> 道题，<b>1<\/b> 道错题/)
+  assert.match(html, /data-question-id="entry2"/)
+  assert.doesNotMatch(html, /待判定|待核对|待审核/)
+  assert.match(html, /总共 <b>20<\/b> 道题，<b>2<\/b> 道错题/)
   assert.doesNotMatch(html, /statement-[13]/)
+  p.dispose()
+})
+
+test('a question the AI could not judge offers the same removal, adjustment and confirmation as an incorrect one', async () => {
+  const uncertain = q()
+  Object.assign(uncertain.question, { outcome: 'unknown', studentAnswer: null, evidence: '' })
+  const p = page((url, options) => url.endsWith('/options')
+    ? ok({ enabled: true, canReview: true, canRemoveMistake: true, canAdjustQuestion: true })
+    : routes(url, options, { job: job({ questions: [uncertain] }) }))
+  await flush(); await p.ui.openJob('job1')
+  const html = await p.html()
+  assert.match(html, /class="remove-mistake"/)
+  assert.match(html, /class="adjust-trigger"/)
+  assert.match(html, />\s*确认错题\s*</)
+  assert.doesNotMatch(html, /确认收录/)
+  assert.match(html, /核对错因/)
   p.dispose()
 })
 

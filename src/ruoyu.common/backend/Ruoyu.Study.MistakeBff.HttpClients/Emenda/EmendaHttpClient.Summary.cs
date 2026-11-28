@@ -13,14 +13,14 @@ public sealed partial class EmendaHttpClient
         Valid(result.Id == job.Id && result.Status == job.Status);
         if (result.Version != job.Version) throw Failure(409, "EMENDA_VERSION_CONFLICT");
 
-        long total = 0, incorrect = 0;
+        long total = 0;
         var byId = job.Questions.ToDictionary(q => q.Question.Id);
         var ids = new HashSet<Guid>();
         foreach (var group in result.Groups)
         {
             var counts = group.Summary;
             Valid(counts.Total >= group.Mistakes.Count);
-            var groupIncorrect = 0;
+            int groupIncorrect = 0;
             foreach (var mistake in group.Mistakes)
             {
                 Valid(ids.Add(mistake.QuestionId));
@@ -30,10 +30,9 @@ public sealed partial class EmendaHttpClient
             }
             Valid(counts.Incorrect == groupIncorrect);
             total += counts.Total;
-            incorrect += counts.Incorrect;
         }
         Valid(total <= int.MaxValue);
-        var mistakes = job.Questions.Where(q => ids.Contains(q.Question.Id)).ToList();
-        return job with { Summary = new((int)total, (int)incorrect), Questions = mistakes };
+        var mistakes = job.Questions.Where(q => !q.ItemDeleted && ids.Contains(q.Question.Id)).ToList();
+        return job with { Summary = new((int)total, mistakes.Count), Questions = mistakes };
     }
 }
