@@ -136,7 +136,7 @@ async function main() {
       }
       await capture(String(width))
       const summary = dialog.getByRole('region', { name: '识别结果概览' })
-      assert.match(await summary.innerText(), /本次共处理 4 道题，其中 2 道错题/)
+      assert.match(await summary.innerText(), /总共 4 道题，2 道错题/)
       assert.doesNotMatch(await summary.innerText(), /待核对|待审核/)
       assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13'])
       assert.doesNotMatch(await dialog.textContent(), /Only in the correct question/)

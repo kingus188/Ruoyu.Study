@@ -18,7 +18,7 @@
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <h3 v-if="selected.summary">本次共处理 <b>{{ selected.summary.total }}</b> 道题，其中 <b>{{ selected.summary.incorrect }}</b> 道错题</h3>
+          <h3 v-if="selected.summary">总共 <b>{{ selected.summary.total }}</b> 道题，<b>{{ selected.summary.incorrect }}</b> 道错题</h3>
           <h3 v-else>题目统计暂时无法读取</h3>
           <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">补充分析提示</button>
