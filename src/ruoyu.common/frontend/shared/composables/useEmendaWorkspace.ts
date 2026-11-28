@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
-interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; target?: { job: string }; fetcher: EmendaFetcher }
+interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
 class RequestFailure extends Error {
   constructor(readonly status: number, readonly code = '') { super(code) }
@@ -102,7 +102,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       const result = await json<EmendaOptions>(`${base()}/options`)
       if (!isCurrent(generation)) return
       options.value = result.data
-      if (result.data.enabled && !props.target) await loadJobs(1)
+      if (result.data.enabled) await loadJobs(1)
     } catch (cause) { if (isCurrent(generation)) discoveryError.value = failureText(cause) }
   }
   function updateLearnerRows() {

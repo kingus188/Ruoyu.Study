@@ -12,9 +12,9 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
-    :student-name="allMistakes ? '全部学生' : selectedStudent?.name || ''"
-    :student-sub="allMistakes ? '待确认错题' : selectedStudent?.gradeName || selectedStudent?.grade || ''"
-    :can-switch="canViewAllMistakes || students.length > 1"
+    :student-name="selectedStudent?.name || ''"
+    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :can-switch="students.length > 1"
     :hide-student-switch="activeTab === 'vocabulary' || students.length === 0"
     @select="setTab"
     @students="openStudentSelector"
@@ -30,12 +30,9 @@
     />
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer :students="students"
-        :all-students="allMistakes" :student-id="allMistakes ? '' : selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
-        :fetcher="apiFetch" :subjects="teacherSubjects" @count="publishReviewTotal" @saved="refreshBadges({ review: true, homework: false })">
-        <template #legacy="{ itemId, close, saved }">
-          <ReviewDetail :visible="true" :item-id="itemId" @reviewed="saved" @close="close" />
-        </template>
+      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer
+        :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+        :fetcher="apiFetch">
         <template #archive="{ revision }">
           <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
         </template>
@@ -103,7 +100,7 @@
 
     <LoginDialog role="teacher" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
-    <StudentSelector :allow-all="canViewAllMistakes" :all-selected="allMistakes" @all="allRequested = true" @confirm="allRequested = false" />
+    <StudentSelector />
     <NudgeSheet />
     <ToastDisplay />
   </PortalShell>
@@ -122,7 +119,6 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
-import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
@@ -151,19 +147,10 @@ const {
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
-// Navigation counts: the whole review queue, and the current student's homework waiting to be graded.
-const { reviewBadge, homeworkBadge, publishReviewTotal, refreshBadges: readBadgeCounts } = useNavBadges()
+const { homeworkBadge, refreshBadges } = useNavBadges()
 
 const activeTab = ref<TabId>('mistakes')
-const allRequested = ref(false)
-const canViewAllMistakes = computed(() => activeTab.value === 'mistakes' && isLoggedIn.value)
-const allMistakes = computed(() => canViewAllMistakes.value && (allRequested.value || !selectedStudent.value))
-watch([activeTab, () => userInfo.value?.userId], () => { allRequested.value = false })
 
-// Pending responses include the global badge count even in a single-student view.
-const refreshBadges = (overrides: { review?: boolean; homework?: boolean } = {}) => {
-  void readBadgeCounts({ review: activeTab.value !== 'mistakes', homework: activeTab.value !== 'homework', ...overrides })
-}
 const canViewDaily = computed(() =>
   isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
 )
@@ -171,7 +158,7 @@ const tabs = computed(() => baseTabs
   .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
   .map(tab => ({
     ...tab,
-    badge: tab.id === 'mistakes' ? reviewBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+    badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
   })))
 watch(canViewDaily, allowed => {
   if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'
@@ -234,7 +221,7 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => { void refreshBadges() }, { immediate: true })
+watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)

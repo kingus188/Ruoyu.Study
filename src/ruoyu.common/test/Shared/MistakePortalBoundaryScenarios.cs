@@ -29,7 +29,7 @@ public abstract class MistakePortalBoundaryScenarios
     protected abstract BoundarySession Open(MistakeBoundaryWire wire);
     private IEnumerable<string> Actions => IsUser
         ? new[] { "list", "detail", "delete", "image" }
-        : new[] { "pending-items", "pending-reviews", "review-detail", "review-item", "add-item", "list", "detail", "reanalyze", "jobs", "active-jobs", "return", "image" };
+        : new[] { "review-detail", "review-item", "add-item", "list", "detail", "reanalyze", "jobs", "active-jobs", "return", "image" };
 
     [Fact]
     public async Task EveryActualActionUsesSafeFailureStatusAndStopsTheFlowAsync()
@@ -37,7 +37,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var fault in new[] { "transport", "schema", "media", "empty", "401", "403", "429", "500", "302", "400", "409", "problem", "timeout" })
-        foreach (var at in new[] { 1, 2, 3 }.Where(at => at == 1 || at == 2 && action is ("delete" or "pending-items" or "review-item" or "reanalyze" or "return") || at == 3 && action == "pending-items"))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "review-item" or "reanalyze" or "return")))
         {
             wire.Reset(fault, at); session.Student.Invocations.Clear(); session.Logs.Entries.Clear();
             using var response = await SendAsync(session.Client, action);
@@ -56,7 +56,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var phase in new[] { "cancel-send", "cancel-read" })
-        foreach (var at in new[] { 1, 2, 3 }.Where(at => at == 1 || at == 2 && action is ("delete" or "pending-items" or "review-item" or "reanalyze" or "return") || at == 3 && action == "pending-items"))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "review-item" or "reanalyze" or "return")))
         {
             wire.Reset(phase, at); session.Student.Invocations.Clear();
             using var caller = new CancellationTokenSource();

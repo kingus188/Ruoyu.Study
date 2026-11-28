@@ -147,7 +147,7 @@ const server = http.createServer(async (req, res) => {
     if (api.startsWith('/api/admin/vocabulary/catalog/books/')) { ok({ units: [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ id: `u${n}`, number: n, title: `Unit ${n}`, wordCount: 40, meaningCount: 42 })) }); return }
     if ((m = api.match(/^\/api\/admin\/textbook-audio\/students\/([^/]+)\/calendar$/))) { const month = url.searchParams.get('month') || '2026-10'; ok({ studentId: m[1], today: TODAY, trackingFrom: '2026-10-01', month, days: listeningDays(m[1], month) }); return }
     if ((m = api.match(/^\/api\/admin\/textbook-audio\/students\/([^/]+)\/days\/([^/]+)$/))) { ok({ studentId: m[1], today: TODAY, trackingFrom: '2026-10-01', date: m[2], listenedMs: 0, completed: false, page: 1, pageSize: 50, totalCount: 0, items: [] }); return }
-    if (api === '/api/mistake/pending-items' || api === '/api/mistake/list') { json({ success: true, data: [], total: 0, totalPages: 0 }); return }
+    if (api === '/api/mistake/list') { json({ success: true, data: [], total: 0, totalPages: 0 }); return }
     json({ success: true, data: { items: [], totalCount: 0, total: 0, plans: [] }, items: [], jobs: [] }); return
   }
   const route = pathname.replace(/^\/teacher\/?/, '')

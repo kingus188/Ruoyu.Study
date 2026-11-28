@@ -43,7 +43,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       // Session renewal (ADR-0020) is refused here, so expiry keeps the existing sign-out behavior.
       if (url.includes('api/auth/refresh')) return json({ success: false, code: 'SESSION_EXPIRED' }, 401)
       if (url.includes('check-teacher')) return json({ isTeacher: false })
-      if (/\/api\/(?:mistake\/(?:pending-items|list)|pending\/list)/.test(url)) return json({ success: true, data: [{ id: 'fixture-record', imageCount: 1, status: 'pending' }], total: 1, totalPages: 1 })
+      if (/\/api\/(?:mistake\/list|pending\/list)/.test(url)) return json({ success: true, data: [{ id: 'fixture-record', imageCount: 1, status: 'pending' }], total: 1, totalPages: 1 })
       return json(loginData(url.includes('/me') ? restored : 'Password'))
     },
   })
@@ -56,7 +56,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === '@/composables/useAuth' || name === './composables/useAuth') return load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
       if (name.endsWith('/useEnumOptions')) return { useEnumOptions: () => ({ enumOptions: vue.ref({ subjects: [] }), loadEnumOptions: async () => {} }) }
       // The Apps read navigation counts; this suite only covers the account entry.
-      if (name.endsWith('/useNavBadges')) return { useNavBadges: () => ({ reviewBadge: vue.ref(0), homeworkBadge: vue.ref(0), refreshBadges: async () => {}, publishReviewTotal: () => {}, publishHomeworkSubmittedCount: () => {} }) }
+      if (name.endsWith('/useNavBadges')) return { useNavBadges: () => ({ homeworkBadge: vue.ref(0), refreshBadges: async () => {}, publishHomeworkSubmittedCount: () => {} }) }
       if (name.endsWith('/useHomeworkBadge')) return { useHomeworkBadge: () => ({ pendingCount: vue.ref(0), refreshHomeworkBadge: async () => {}, publishPendingCount: () => {} }) }
       if (name.endsWith('/useHomework')) return { useHomework: () => ({ fetchTeacherTasks: async () => ({ success: false }) }) }
       if (name.endsWith('/useReanalyzePolling')) return { useReanalyzePolling: () => ({ onJobDone: () => () => {}, loadActiveOnMount: async () => {} }) }

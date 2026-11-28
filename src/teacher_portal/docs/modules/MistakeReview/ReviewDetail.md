@@ -4,7 +4,7 @@
 
 教师在待审核列表或错题本中点击一条错题，打开详情抽屉查看源图片、AI 生成的错误根因、科目和年级，编辑后逐条确认或退回，也可以从抽屉触发 AI 重新分析。端点由共享库 `MistakeReviewController` 提供，共享端点总览见 [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)。
 
-不在本能力范围内：批量审核（已移除）、待审核列表（见 [PendingReview](./PendingReview.md)）、手动补录（见 [AddMistakeItem](./AddMistakeItem.md)）和删除式退回（见 [ReturnMistake](./ReturnMistake.md)）。
+不在本能力范围内：批量审核（已移除）、手动补录（见 [AddMistakeItem](./AddMistakeItem.md)）和删除式退回（见 [ReturnMistake](./ReturnMistake.md)）。
 
 ## 当前契约
 

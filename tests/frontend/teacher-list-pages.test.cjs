@@ -1,10 +1,3 @@
-// Teacher list pages: 审核 leads with a queue summary, counted subject filters and queue cards
-// that put the student first; the 错题本 keeps compact cards under counted filters and a subject
-// heading; 作业 groups the student's tasks by status under counted status filters; its review dialog
-// uses compact context tags and submission thumbnails, and the check-in dialog shows per-student
-// progress rows over whole-month calendars. Executes the actual RecordList.vue, ReviewQueueCard.vue and
-// useAuth with real Vue refs; only network, storage, lifecycle registration and child
-// components are replaced.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -38,7 +31,7 @@ const homework = [
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
-function harness(counts = { all: 5, 2: 3, 3: 2 }) {
+function harness() {
   const storage = new Map(), cache = new Map(), requests = [], held = []
   let holdExtras = false, manage = true, calendar = null
   const scope = vue.effectScope()
@@ -51,14 +44,6 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async url => {
       url = String(url); requests.push(url)
-      if (url.includes('pending-items')) {
-        const params = new URL(url, 'http://fixture').searchParams
-        if (params.get('pageSize') === '1') {
-          if (counts === 'failure') return json({ success: false })
-          return json({ success: true, data: [], total: counts[params.get('subjects') ?? 'all'], totalPages: 1 })
-        }
-        return json({ success: true, data: items, total: items.length, totalPages: 1, ...(counts === 'failure' ? {} : { allSubjectsTotal: counts.all, subjectCounts: { 2: counts[2], 3: counts[3] } }) })
-      }
       if (/\/api\/homework\?/.test(url)) {
         const params = new URL(url, 'http://fixture').searchParams
         const status = params.get('status')
@@ -124,11 +109,9 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
     return { ui, render: () => rendered(() => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})) }
   }
   return { auth, requests, stop: () => scope.stop(),
-    queue: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'pending', embedded: true, viewMode: 'list' })),
     book: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'mistake', embedded: true, viewMode: 'list' })),
     app: () => component(path.join(frontend, 'src/App.vue'), vue.reactive({})),
     shell: props => component(path.join(shared, 'components/layout/PortalShell.vue'), vue.reactive(props)),
-    setCounts: value => { counts = value },
     board: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'homework', embedded: true, viewMode: 'list' })),
     homeworkCard: props => component(path.join(frontend, 'src/components/HomeworkCard.vue'), vue.reactive(props)),
     hold: () => { holdExtras = true }, held: () => held.length,
@@ -139,7 +122,6 @@ function harness(counts = { all: 5, 2: 3, 3: 2 }) {
     release: (count = held.length) => held.splice(0, count).forEach(resolve => resolve()),
     // App.vue loads the enum options on mount; the subject filter reads its names from them.
     enums: () => load(path.join(frontend, 'src/composables/useEnumOptions.ts')).useEnumOptions().loadEnumOptions(),
-    card: record => component(path.join(frontend, 'src/components/ReviewQueueCard.vue'), vue.reactive({ record })),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -161,70 +143,6 @@ function rendered(render) {
   return { nodes, named, classed, text: nodes.filter(x => typeof x === 'string').join(' ') }
 }
 const textOf = node => collect(node).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean).join(' ')
-
-test('the review queue shows the summary, counted subject filters and queue cards', async () => {
-  const h = harness()
-  try {
-    await h.login(); await h.enums()
-    const list = h.queue(); await list.ui.loadRecords(); await settle()
-    const view = list.render()
-    assert.match(textOf(view.classed('queue-summary')[0]), /^5 道待审核 逐条确认，不批量处理/)
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 5', '数学 3', '英语 2'])
-    assert.deepEqual(view.named('/ReviewQueueCard.vue').map(card => card.props.record.id), ['item-1', 'item-2'])
-    assert.equal(view.named('/RecordCard.vue').length, 0)
-    assert.equal(view.classed('list-stats').length, 0, 'no repeated 共 N 条记录 row')
-    // A student missing from the list response is named from the teacher's linked students.
-    assert.equal(view.named('/ReviewQueueCard.vue')[0].props.record.studentName, '陈若愚')
-
-    const counts = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1')
-    assert.equal(counts.length, 0, 'the list returns all authorized subject counts without extra requests')
-  } finally { h.stop() }
-})
-
-test('the summary keeps the whole queue total while a subject is selected', async () => {
-  const h = harness()
-  try {
-    await h.login(); await h.enums()
-    const list = h.queue(); await list.ui.loadRecords(); await settle()
-    h.auth.setSelectedSubject(3); await settle()
-    await list.ui.loadRecords(); await settle()
-    const view = list.render()
-    assert.match(textOf(view.classed('queue-summary')[0]), /^5 道待审核/)
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 5', '数学 3', '英语 2'])
-  } finally { h.stop() }
-})
-
-test('a failed count only hides the numbers and leaves the queue usable', async () => {
-  const h = harness('failure')
-  try {
-    await h.login(); await h.enums()
-    h.auth.setSelectedSubject(2); await settle()
-    const list = h.queue(); await list.ui.loadRecords(); await settle()
-    const view = list.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部', '数学', '英语'])
-    assert.match(textOf(view.classed('queue-summary')[0]), /^— 道待审核/, 'a filtered page total is not shown as the queue size')
-    assert.equal(view.named('/ReviewQueueCard.vue').length, 2)
-    assert.doesNotMatch(view.text, /列表暂不可用/)
-  } finally { h.stop() }
-})
-
-test('a queue card leads with the student, then the AI cause and the review entry', async () => {
-  const h = harness()
-  try {
-    const card = h.card({ ...items[0], studentName: '陈若愚', thumbnailUrl: '/thumb.png' }).render()
-    assert.equal(textOf(card.classed('queue-student-name')[0]), '陈若愚')
-    assert.equal(textOf(card.classed('subject-pill')[0]), '数学')
-    assert.equal(textOf(card.classed('queue-grade')[0]), '初二')
-    assert.equal(textOf(card.classed('queue-imgcount')[0]), '2')
-    assert.equal(textOf(card.classed('queue-cause')[0]), 'AI 移项时没有变号。')
-    assert.equal(textOf(card.classed('queue-time')[0]), '10月20日', 'older items show the date only')
-    assert.match(textOf(card.classed('queue-open')[0]), /^审核/)
-    assert.doesNotMatch(card.text, /待审核/, 'no repeated status label')
-
-    const bare = h.card({ ...items[1], description: '' }).render()
-    assert.equal(textOf(bare.classed('queue-cause')[0]), '逐条核对原图与 AI 错因')
-  } finally { h.stop() }
-})
 
 test('the 错题本 shows counted filters, a subject heading and the read-only note over compact cards', async () => {
   const h = harness()
@@ -462,22 +380,14 @@ test('navigation badges ride along with the page lists instead of duplicate coun
     const app = h.app()
     await h.login(); await settle()
     const badges = () => Object.fromEntries(app.ui.tabs.value.map(tab => [tab.id, tab.badge]))
-    // The mounted mistake book publishes the global total from its pending rows.
-    assert.deepEqual(badges(), { mistakes: 0, homework: 1, vocabulary: undefined, me: undefined })
+    assert.deepEqual(badges(), { mistakes: undefined, homework: 1, vocabulary: undefined, me: undefined })
     assert.equal(h.requests.some(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1'), false)
     const homeworkCount = h.requests.filter(url => /\/api\/homework\?/.test(url)).map(url => new URL(url, 'http://fixture').searchParams).at(-1)
     assert.equal(homeworkCount.get('status'), '2'); assert.equal(homeworkCount.get('studentId'), 'student-a')
 
-    const queue = h.queue(); await queue.ui.loadRecords(); await settle()
-    assert.equal(badges().mistakes, 5, 'the queue response allSubjectsTotal publishes the review badge')
     const board = h.board(); await board.ui.loadRecords(); await settle()
     assert.equal(badges().homework, 1, 'the task list statusCounts publishes the homework badge')
 
-    // A failed explicit read hides that badge instead of keeping a stale or invented number.
-    h.setCounts('failure')
-    await app.ui.refreshBadges({ review: true, homework: false }); await settle()
-    assert.equal(badges().mistakes, 0)
-    assert.equal(badges().homework, 1)
   } finally { h.stop() }
 })
 
@@ -486,17 +396,10 @@ test('student changes only query the badges of pages that are not mounted', asyn
   try {
     const app = h.app()
     await h.login(); await settle()
-    const queue = h.queue(); await queue.ui.loadRecords(); await settle()
-    assert.equal(app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge, 5)
-
-    // On the homework page a student switch re-reads the review total only; the mounted
-    // homework board reloads its list and publishes the homework badge itself.
-    const reviewQueriesBefore = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').length
     const homeworkQueriesBefore = h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length
     app.ui.activeTab.value = 'homework'
     h.auth.selectStudent(h.auth.students.value[1]); await settle()
-    const badgeQueries = h.requests.filter(url => url.includes('pending-items') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1')
-    assert.equal(badgeQueries.length, reviewQueriesBefore + 1, 'the unmounted review page queries its own count')
+    assert.equal(h.requests.some(url => url.includes('pending-items')), false)
     assert.equal(h.requests.filter(url => /\/api\/homework\?/.test(url) && new URL(url, 'http://fixture').searchParams.get('status') === '2').length, homeworkQueriesBefore,
       'the mounted homework page does not re-query its badge count')
   } finally { h.stop() }

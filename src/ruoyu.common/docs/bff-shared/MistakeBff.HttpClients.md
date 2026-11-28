@@ -12,7 +12,7 @@
 
 ### MistakeHttpClient (`IMistakeHttpClient`)
 
-- 14 个 HTTP 方法，对应错题服务（现为外部仓库 Emenda，ADR-0031）HTTP 端点
+- 13 个 HTTP 方法，对应错题服务（现为外部仓库 Emenda，ADR-0031）HTTP 端点
 - 包含所有 Mistake 相关 DTO（`MistakeItemDto`、`PendingReviewUploadDto`、`ReanalyzeJobDto` 等）
 - 使用 `HttpClient` + JSON 序列化调用错题服务
 - 调用方凭据：`AddMistakeHttpClient(baseAddress, apiKey)` 在 `apiKey` 非空时由 `MistakeApiKeyHandler` 为每个请求附加 `X-Emenda-Api-Key`——Emenda standalone 产品模式接受的唯一凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。配置键 `MistakeService:ApiKey`（Portal appsettings + 部署脚本 `MISTAKE_API_KEY`，默认空）；凭据值不写日志。历史上的调用方 JWT 透传（`MistakeBearerPassThroughHandler`）已随服务退役移除，Portal 不再向错题提供方转发用户 Authorization 头。
@@ -31,7 +31,7 @@
 
 ## 固定 HTTP 合同与实际消费验证
 
-14 个 Mistake 方法引用同一 embedded v3 artifact（本库 `Contracts/mistake-http-v3.json`）；机器合同由外部仓库 Emenda 发布并主责（ADR-0031），本库持有的是 consumer 快照副本与纯 schema 校验器 `Contracts/MistakeHttpContract.cs`（vendor 副本参与编译），不引用服务 DTO、Domain 或 Database。当前 producer v3 沿用 v2 的可信退回身份、持久 Capturing 与 Admin 安全状态读取，仅登记合法 LegacyReturns 开启后的恢复可用性；历史 v1/v2 bytes 原样保留供核对。默认认证开关没有改变，所有 Rejected 仍必须校验操作身份。
+13 个 Mistake 方法引用同一 embedded v3 artifact（本库 `Contracts/mistake-http-v3.json`）；机器合同由外部仓库 Emenda 发布并主责（ADR-0031），本库持有的是 consumer 快照副本与纯 schema 校验器 `Contracts/MistakeHttpContract.cs`（vendor 副本参与编译），不引用服务 DTO、Domain 或 Database。当前 producer v3 沿用 v2 的可信退回身份、持久 Capturing 与 Admin 安全状态读取，仅登记合法 LegacyReturns 开启后的恢复可用性；历史 v1/v2 bytes 原样保留供核对。默认认证开关没有改变，所有 Rejected 仍必须校验操作身份。
 
 ### Docker 构建输入
 
@@ -57,20 +57,20 @@
 
 `StudentUploadRecordLookupTests` 用实际 HttpMessageHandler 覆盖严格 Student 查询的合法状态、404、错误/载荷矩阵、路径转义、GUID 身份与取消；`BatchStatusLookupTests` 用真实共享控制器 HTTP 和实际客户端覆盖超过 100/500 条、重复顺序与整批失败。
 
-`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 14 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher 实际 Program 的 HTTP 测试通过 DI typed client 验证 15 个不同 action（User 3、共享 Review 11、共享图片 1），展开为 User 4 / Teacher 12 共 16 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
+`common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/` 对全部 13 个具体方法执行固定合同、合法结果、错误矩阵、合成敏感 canary、三阶段取消、并发隔离与真实 TCP 断响应不重发测试。User、Teacher 实际 Program 的 HTTP 测试通过 DI typed client 验证 13 个不同 action（User 3、共享 Review 9、共享图片 1），展开为 User 4 / Teacher 10 共 14 个实际入口。provider 实际 host 的 compatibility/strict/resource 代表测试与故障 wire 注入分别记录。
 
 旧版本共享客户端按当时规格保留列表 HTTP failure-to-empty 和原调用方异常路径；这是历史行为。完整 Portal binary 回退会恢复旧错误报告，不能宣称回退后仍满足这里的新负向断言。回退不得放松 producer 严格入口、managed 数据与永久来源 pins。协议发布/业务验证入口见上述权威合同。
 
 
 ## Conversation-aware consumer contract
 
-The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v9.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v9 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5/v7 artifacts remain immutable (v5 is no longer embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
+The current learner list uses the read-only filter `LearnerVisible=4`: confirmed items plus complete active automatic conversation snapshots. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v10.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v10 document, validator and `ConversationQuestionSnapshot` are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5/v7/v9 artifacts remain immutable (v5 is no longer embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
 
-### Unified mistake source (mistake-http-v9)
+### Unified mistake source (mistake-http-v10)
 
 v7 adds two required members to every `MistakeItemDto`: `sourceKind` (`extraction`, `conversation` or `legacy`) and `content`, the question in one shape for every source (`statement`, `studentAnswer`, `referenceAnswer`, `explanation`, `evidence`, `knowledgePoints`, and `images[i]` with `path`, `role` = `question`/`source` and `box`). `content.images[i]` describes `sourceRegions[i]`. Emenda withholds extraction text unless the item is pending review or confirmed, exactly as it did for the v6 `analysisSnapshot`. Portal reads them as follows:
 
-- Source checks use `MistakeSourceKind` (`IsManaged` routes extraction and conversation pictures through the per-mistake image route; `IsConversation` selects conversation-only behavior) instead of the `extract:` prefix or the presence of `conversationSource`. The upload-level review scope keeps the prefix, because pending-upload groups carry no source kind.
+- Source checks use `MistakeSourceKind` (`IsManaged` routes extraction and conversation pictures through the per-mistake image route; `IsConversation` selects conversation-only behavior) instead of the `extract:` prefix or the presence of `conversationSource`.
 - Question text comes from `content`. The learner detail shows it for every source; the learner list, the tutor source view and the tutor `read_mistake` detail keep showing it only for conversation mistakes, as before.
 - The tutor detail labels image `i` with `content.images[i].role`. Extraction crops and legacy pictures are therefore `question` (before v7 every non-conversation picture was reported as `source`). A response whose images do not match its regions is rejected.
 - The v6 `analysisSnapshot` is no longer read. `conversationSource` is still read for what only it holds: the attempts, the evidence hash and the saved analysis, plus the snapshot version gate for automatic items.

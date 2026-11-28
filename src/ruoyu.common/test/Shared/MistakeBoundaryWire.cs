@@ -57,7 +57,7 @@ public sealed class MistakeBoundaryWire : HttpMessageHandler
             var key = request.RequestUri!.AbsolutePath switch
             {
                 "/api/mistakes" => request.Method == HttpMethod.Get ? "page" : "item",
-                "/api/mistakes/pending-reviews" => "pending", "/api/mistakes/reanalyze/jobs" or "/api/mistakes/reanalyze/active" => "jobs",
+                "/api/mistakes/reanalyze/jobs" or "/api/mistakes/reanalyze/active" => "jobs",
                 "/api/mistakes/presigned-url" => "presigned", var path when path.Contains("by-upload") => "byUpload",
                 var path when path.EndsWith("/review") => "review", var path when path.EndsWith("/reanalyze") => "reanalyze",
                 _ => request.Method == HttpMethod.Delete ? "delete" : "item"
@@ -66,15 +66,6 @@ public sealed class MistakeBoundaryWire : HttpMessageHandler
             if (key == "presigned") fixture["url"] = fault == "empty-presign" ? "" : "https://oss.example.invalid/safe";
             if (key == "delete") fixture["success"] = fault != "false";
             if (key == "item") { if (fault == "confirmed") fixture["reviewStatus"] = 2; if (fault == "missing-source") fixture["sourceUploadId"] = ""; }
-            if (key == "pending")
-            {
-                var uploads = fixture["uploads"]!.AsArray();
-                foreach (var source in new[] { "second-source", "third-source" })
-                {
-                    var next = uploads[0]!.DeepClone(); next["sourceUploadId"] = source; uploads.Add(next);
-                }
-                fixture["pageMeta"]!["totalCount"] = 3;
-            }
             if (key == "byUpload")
             {
                 var item = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json")))!["item"]!.DeepClone();

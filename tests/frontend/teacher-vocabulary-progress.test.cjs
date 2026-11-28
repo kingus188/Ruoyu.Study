@@ -41,7 +41,7 @@ function harness({realEnums=false,realLogin=false}={}){
  function composable(name,args){return scope.run(()=>resolve('@/composables/'+name)[name](...args))}
  return {auth,requests,toasts,storage,component,composable,setHandler:fn=>handler=fn,basic:()=>handler,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
-for(const category of ['pending','mistake','homework'])test(`real auth logout ${category}: zero unhandled, no new fetch and cleared old rows`,async()=>{
+for(const category of ['mistake','homework'])test(`real auth logout ${category}: zero unhandled, no new fetch and cleared old rows`,async()=>{
  const h=harness(),state=h.component('RecordList');state.activeCategory.value=category;await state.loadRecords();const before=h.requests.length;
  const errors=[],listener=e=>errors.push(e);process.on('unhandledRejection',listener)
  try{h.auth.logout();await settle();assert.deepEqual(errors,[]);assert.equal(h.requests.length,before);assert.equal(state.recordList.value.length,0)}finally{process.off('unhandledRejection',listener);h.dispose()}
@@ -74,15 +74,15 @@ test('continuous plan status labels distinguish a learned scope from a historica
 test('category failure cannot reveal rows from the previous category',async()=>{const h=harness(),state=h.component('RecordList');state.setCategory('homework');await settle();await new Promise(r=>setTimeout(r,260));assert.equal(state.recordList.value.length,1);h.setHandler(()=>{throw new Error('Unknown failure')});state.setCategory('mistake');await settle();assert.equal(state.recordList.value.length,0);assert.equal(state.listError.value,'列表暂不可用，请重试');h.dispose()})
 test('retired vocabulary homework is rejected without parameter or statistics requests',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);assert.equal(state.recordList.value.length,0);assert.ok(state.listError.value);h.dispose()})
 
-for(const category of ['pending','mistake'])test(`cold login directly into ${category} loads actual authorized enum filters`,async()=>{
+for(const category of ['mistake'])test(`cold login directly into ${category} loads actual authorized enum filters`,async()=>{
  const h=harness({realEnums:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic()
  h.setHandler((url,init)=>url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,name:'English',displayName:'英语'},{value:1,name:'Chinese',displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
  assert.equal(h.requests.length,0);h.storage.setItem('teacherAuthToken','e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture');h.auth.teacherSubjects.value=[3,1];h.auth.selectedStudent.value={id:student};h.auth.isLoggedIn.value=true;await settle();assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.deepEqual(Array.from(state.filteredSubjectOptions.value,x=>x.displayName),['英语','语文']);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before);h.dispose()
 })
 
-for(const category of ['pending','mistake'])test(`real cold ${category} login initializes token before authenticated loading`,async()=>{
+for(const category of ['mistake'])test(`real cold ${category} login initializes token before authenticated loading`,async()=>{
  const h=harness({realEnums:true,realLogin:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic(),errors=[],listener=error=>errors.push(error);process.on('unhandledRejection',listener)
  h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
- try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes(category==='pending'?'pending-items':'mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
+ try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes('mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
 })
 
