@@ -107,7 +107,7 @@ Teacher Portal 和 Assistant Portal 的其余 BFF 代理能力不属于该上下
 
 ### 4.5 Homework
 
-- **代码位置**：`src/services/ruoyu.homework/`
+- **Current owner**: [Exercita](https://github.com/philfanzhou/Exercita) ([ADR-0035](../../docs/adr/0035-extract-exercita.md)).
 - **类型**：核心上下文
 - **拥有语言**：Homework、Submission、Review、Periodic Check-In、Daily Submission
 - **既有决策**：Periodic Check-In 是 Homework 的周期性类型，不是独立上下文
@@ -195,8 +195,6 @@ src/
     ruoyu.student/
       CONTEXT.md
     ruoyu.mistake/
-      CONTEXT.md
-    ruoyu.homework/
       CONTEXT.md
     ruoyu.questionBank/
       CONTEXT.md

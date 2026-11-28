@@ -13,7 +13,7 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/rebuild-and-test.sh"
 SECRET = "synthetic-emenda-caller-key"
 # Every script that starts a long-running container.
 STARTERS = [SCRIPT, *sorted((ROOT / "script/env-script").glob("*/start.sh")),
-            ROOT / "src/services/ruoyu.student/start.sh", ROOT / "src/services/ruoyu.homework/start.sh",
+            ROOT / "src/services/ruoyu.student/start.sh",
             ROOT / "src/user_portal/start-api.sh", ROOT / "src/user_portal/start-web.sh",
             ROOT / "src/teacher_portal/start-api.sh", ROOT / "src/teacher_portal/start-web.sh"]
 
@@ -46,6 +46,13 @@ class EmendaExternal(unittest.TestCase):
         self.assertNotIn("emenda", stopped.lower())
         # Emenda owns its database; the script does not create it.
         self.assertNotIn("ruoyu_study_mistake", self.section("# 0.5", "# 0.6"))
+
+    def test_rebuild_leaves_the_external_homework_service_and_database_alone(self):
+        containers = self.section("BUSINESS_CONTAINERS=(", ")").lower()
+        for name in ("exercita", "homework"):
+            self.assertNotIn(name, containers)
+        self.assertNotIn("ruoyu_study_homework", self.section("# 0.5", "# 0.6"))
+        self.assertNotRegex(self.source, r"(?:exercita|homework)/start\.sh")
 
     def test_a_missing_caller_key_stops_before_any_container_changes(self):
         preamble = "\n".join(line for line in self.source.splitlines() if line.startswith(("MISTAKE_API_KEY=", "EMENDA_READY_URL=")))

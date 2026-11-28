@@ -24,7 +24,8 @@ docs/
 │   ├── 0022-textbook-listening-records.md
 │   ├── 0029-student-scoped-ai-tutor-state.md
 │   ├── 0030-portal-hosted-administration.md
-│   └── 0031-retire-mistake-to-emenda.md
+│   ├── 0031-retire-mistake-to-emenda.md
+│   └── 0035-extract-exercita.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 上下文术语（跨部署单元或按平台级 ADR 划定的上下文）
 │   ├── teaching-staff/
@@ -68,6 +69,7 @@ docs/
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
 | [ADR-0031: Retire the in-repo Mistake service for the external Emenda product](./adr/0031-retire-mistake-to-emenda.md) | Accepted: the mistake service is deployed from the external repository Emenda (v0.1.1-rc.2, API-key caller auth); Mistake Learning is maintained there, the Portals' BFF contracts are unchanged |
+| [ADR-0035: Extract Homework into Exercita](./adr/0035-extract-exercita.md) | Homework provider and deployment ownership |
 | [`pending-decisions.md`](./pending-decisions.md) | Decisions that still need a user or architecture trade-off; they block only their declared scope |
 | `<context>/CONTEXT.md` | Domain terminology for a single context |
 | `<context>/docs/adr/` | Architecture decisions internal to a single context |
@@ -86,7 +88,7 @@ StorageReferences v1, the reference observation contract for the retired Storage
 | SignaCore (separate repository) | [github.com/philfanzhou/SignaCore](https://github.com/philfanzhou/SignaCore/blob/main/docs/README.md) |
 | Student | `src/services/ruoyu.student/docs/README.md` |
 | Emenda (moved out, formerly Mistake) | [github.com/philfanzhou/Emenda](https://github.com/philfanzhou/Emenda) |
-| Homework | `src/services/ruoyu.homework/docs/README.md` |
+| Homework (Exercita) | [Exercita documentation](https://github.com/philfanzhou/Exercita/blob/main/docs/README.md) |
 | Quaestura (moved out) | [github.com/philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura/blob/main/docs/README.md) |
 | Lexarbor (moved out) | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |
 | Doctheca (moved out) | [github.com/philfanzhou/Doctheca](https://github.com/philfanzhou/Doctheca/blob/main/docs/README.md) |

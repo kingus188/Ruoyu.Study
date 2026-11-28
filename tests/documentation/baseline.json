@@ -2,7 +2,6 @@
   "version": 1,
   "broken_links": [],
   "legacy_suite_masks": {
-    "src/services/ruoyu.student/docs/Integration/Homework/DispatchToHomework": 63,
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityAccountBinding": 63,
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityContextResolution": 63,
     "src/services/ruoyu.student/docs/Integration/Mistake/DeleteUploadRecordAfterReview": 63,

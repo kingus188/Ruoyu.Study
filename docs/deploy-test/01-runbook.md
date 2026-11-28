@@ -101,7 +101,6 @@ docker exec -i ruoyu-postgres psql -U postgres <<'SQL'
 CREATE DATABASE ruoyu_identity;
 CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
-CREATE DATABASE ruoyu_study_homework;
 CREATE DATABASE ruoyu_teacher;
 SQL
 ```
@@ -132,7 +131,6 @@ sudo bash script/build-script/00-all.build.sh
 
 **常见失败**：
 - NuGet 还原失败 → 检查网络/DNS
-- Dockerfile 缺少 Consul.Shared COPY → 不要回退已有修复（DocLibrary/Homework/Mistake 已含）
 - 前端 npm install 失败 → 检查 Node 版本 ≥ 20.19
 
 Identity 使用部署侧指定的、满足可编辑 bootstrap 契约的 SignaCore 镜像。部署脚本解析实际 image ID，不依赖同级旧仓库的 build/start 脚本；生产部署应固定版本或 digest。
@@ -158,12 +156,13 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh --environment test
 
 ### 3.2 启动其他微服务
 
+Deploy [Exercita](https://github.com/philfanzhou/Exercita/blob/main/docs/development/Deployment.md) independently and configure both Portals with its internal `HomeworkService:Url`. Keep the existing Homework database and verify an assignment list read before accepting the rollout.
+
 ```bash
 # 这些服务使用 Consul 配置，需要先 export CONSUL_TOKEN
 export CONSUL_TOKEN='<from-deployment-secret>'
 
 bash src/services/ruoyu.student/start.sh &
-bash src/services/ruoyu.homework/start.sh &
 ```
 
 > Mistake 服务已按 ADR-0031 退役并转接外部仓库 Emenda（standalone 模式，接管 :5007 与既有 `ruoyu_study_mistake` 库）：部署入口是 `rebuild-and-test.sh` 的 3.2c 节（GHCR 镜像 + `EMENDA_*` 环境变量），不再有仓内 start 脚本。

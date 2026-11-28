@@ -49,4 +49,4 @@
 
 发布顺序：User Portal API → Homework → User Portal Web。新 API 只转发转正后的路径，新旧 Homework 都能接受。Web 和 Homework 可以随时回滚；User Portal API 只能在 Homework 回滚之后回滚，因为旧 API 会转发新 Homework 拒绝的暂存路径。
 
-Homework 侧的路径规则见 [周期性打卡提交](../../../../services/ruoyu.homework/docs/modules/Homework/PeriodicCheckInSubmission.md)，Student 转正接口见 [Homework 图片转正](../../../../services/ruoyu.student/docs/Integration/Oss/HomeworkImagePromotion.md)。
+Homework 侧的路径规则见 [周期性打卡提交](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/PeriodicCheckInSubmission.md)，Student 转正接口见 [Homework 图片转正](../../../../services/ruoyu.student/docs/Integration/Oss/HomeworkImagePromotion.md)。

@@ -82,7 +82,7 @@
 
 - `src/services/ruoyu.doclibrary`（已迁出为外部仓库 Doctheca，ADR-0012；携带 vendored 副本 `Doctheca.Consul`）
 - `src/services/ruoyu.mistake`（已迁出为外部仓库 Emenda，ADR-0031）
-- `src/services/ruoyu.homework`
+- [Exercita](https://github.com/philfanzhou/Exercita) owns its Consul implementation and reads the same shared KV.
 
 这些服务改造后，`start.sh` 只保留：
 
@@ -93,13 +93,13 @@
 
 ## 全量接入状态
 
-除 `Identity` 保持独立实现外，所有服务均通过 `Ruoyu.Study.Consul.Shared` 接入共享配置：
+Student and both Portals use the shared Consul project. External services manage their own configuration clients.
 
 | 服务 | Consul 配置源 | BuildOrFallback DB | OSS 共享配置 | 服务间调用地址 | 备注 |
 |------|:---:|:---:|:---:|:---:|------|
 | mistake | ✅ | ✅ | ✅ | ✅ StudentService | 已迁出为外部仓库 Emenda（ADR-0031），表中为其迁出前的接入状态 |
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
-| homework | ✅ | ✅ | — | — | 无 OSS |
+| Exercita (external) | ✅ | ✅ | — | ✅ StudentService | Assignment-image cleanup |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |
 | UserPortal | ✅ | — | — | ✅ Student/Mistake/TeacherPortal/Homework | 无 DB |
 | **Identity** | — | — | — | — | **保持独立，不接入** |

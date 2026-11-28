@@ -27,7 +27,7 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 
 ## 清单接口
 
-`GET /api/homework` 的参数和服务端过滤规则以 Homework 的[作业清单查询](../../../../services/ruoyu.homework/docs/modules/Homework/ListQuery.md)为准。前端发送 `studentId`、`createdFrom`、`createdBefore`、`page`、`size`，选中特定状态时增加 `status`，不发送 `subject`。
+`GET /api/homework` 的参数和服务端过滤规则以 Homework 的[作业清单查询](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/ListQuery.md)为准。前端发送 `studentId`、`createdFrom`、`createdBefore`、`page`、`size`，选中特定状态时增加 `status`，不发送 `subject`。
 
 Date boundaries use local midnight and the midnight after the inclusive end,
 retaining each UTC offset across daylight saving changes. Filter by student and
@@ -69,7 +69,7 @@ grids under “附件”, a separate “相关链接” group, full-image previe
 Teacher attachments are read-only for students and do not count toward submission
 image limits. Submitted tasks cannot be deleted by their teacher; updated
 instructions and attachments are visible on the next detail load. The contract
-is owned by [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
+is owned by [Homework](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
 
 Presentation details, compact grading badges and fixed detail actions are defined
 in the [frontend spec](../../../frontend/docs/frontend-spec.md#homework-assignment-attachments).

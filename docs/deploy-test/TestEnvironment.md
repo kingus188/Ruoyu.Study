@@ -39,7 +39,7 @@
 │  ├─ signacore           (Identity API + bootstrap/admin SPA)│
 │  ├─ ruoyu-student       (ruoyu.study.student)              │
 │  ├─ emenda              (external, own start.sh)      │
-│  ├─ ruoyu-homework      (ruoyu.study.homework)             │
+│  ├─ exercita           (external GHCR image)               │
 │  └─ ruoyu-doclibrary    (ruoyu.doclibrary)                 │
 │                                                         │
 │  前端 / BFF 代理 (HTTP)                                   │
@@ -106,7 +106,7 @@ cd Ruoyu.Study/script/env-script
 cd Ruoyu.Study/script/build-script
 
 # 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序；DocLibrary 已迁出为外部 Doctheca，ADR-0012，不再由本仓库构建）：
-#     03-student → 05-homework
+#     03-student
 #     → 20/21-teacher-portal
 #     → 30/31-user-portal
 sudo bash 00-all.build.sh
@@ -146,7 +146,7 @@ curl -s http://localhost:8500/v1/catalog/services
 | signacore | TokenService, Authentication, JwtBearer |
 | ruoyu-student | GrpcService, ImageUpload, Fingerprint |
 | emenda | MistakeHttpEndpoints, ExtractionWorker, Request finished |
-| ruoyu-homework | HomeworkDomainService, Validation |
+| exercita (external) | HomeworkDomainService, Validation |
 | ruoyu-doclibrary | OssService, Mapster |
 
 ---

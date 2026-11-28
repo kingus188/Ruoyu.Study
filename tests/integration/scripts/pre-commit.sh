@@ -189,7 +189,6 @@ echo "=========================================="
 
 SOLUTIONS=(
     "src/services/ruoyu.student/src/Ruoyu.Study.Student.sln"
-    "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
     "tests/integration/Ruoyu.Study.IntegrationTests.sln"
@@ -297,8 +296,6 @@ else
         "src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj"
         "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
-        "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
-        "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
         "src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj"
     )
 
@@ -382,7 +379,6 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo ""
     for dockerfile in \
         "src/services/ruoyu.student/src/Host/Dockerfile" \
-        "src/services/ruoyu.homework/src/Host/Dockerfile" \
         "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
         "src/user_portal/backend/WebApi/Dockerfile" \
         "src/user_portal/frontend/Dockerfile" \
@@ -416,7 +412,6 @@ else
 
     DOCKER_BUILD_SCRIPTS=(
         "script/build-script/03-student.build.sh"
-        "script/build-script/05-homework.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"
     )
