@@ -33,6 +33,7 @@ internal static class EmendaWireValidation
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
+                || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
@@ -79,7 +80,7 @@ internal static class EmendaWireValidation
         foreach (var view in questions)
         {
             var q = view.Question;
-            Valid(q.Id != Guid.Empty && q.Subject is >= 1 and <= 9 && Text(q.Statement, 8000, true)
+            Valid(q.Id != Guid.Empty && q.Subject is >= 1 and <= 9 && (q.Grade is null or (>= 1 and <= 12)) && Text(q.Statement, 8000, true)
                 && (q.QuestionNumber == null || Text(q.QuestionNumber, 64, true) && q.QuestionNumber.Trim() == q.QuestionNumber && !q.QuestionNumber.Any(char.IsControl))
                 && (q.StudentAnswer == null || Text(q.StudentAnswer, 8000)) && Text(q.ReferenceAnswer, 16000)
                 && Text(q.Explanation, 16000) && Text(q.Evidence, 16000) && q.Outcome is "correct" or "incorrect" or "unknown"

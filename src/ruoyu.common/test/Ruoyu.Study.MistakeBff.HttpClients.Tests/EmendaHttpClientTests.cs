@@ -43,19 +43,20 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData("correct")]
-    [InlineData("unknown")]
-    public async Task CorrectedQuestion_PreservesRetainedMistakeReceipt(string outcome)
+    [InlineData("correct", 9)]
+    [InlineData("unknown", null)]
+    public async Task CorrectedQuestion_PreservesRetainedMistakeReceipt(string outcome, int? grade)
     {
         var original = Job();
         var view = original.Questions[0];
-        var corrected = original with { Questions = [view with { Question = view.Question with { Outcome = outcome, QuestionNumber = null } }] };
+        var corrected = original with { Questions = [view with { Question = view.Question with { Outcome = outcome, QuestionNumber = null, Grade = grade } }] };
         using var handler = new Handler(_ => Response(corrected));
         using var http = new HttpClient(handler);
         var result = await CreateClient(http, Options()).GetJobAsync(JobId);
         result.Questions[0].ItemId.Should().Be(ItemId);
         result.Questions[0].Question.Outcome.Should().Be(outcome);
         result.Questions[0].Question.QuestionNumber.Should().BeNull();
+        result.Questions[0].Question.Grade.Should().Be(grade);
     }
 
     [Fact]

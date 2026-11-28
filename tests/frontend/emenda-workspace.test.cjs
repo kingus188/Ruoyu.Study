@@ -131,6 +131,7 @@ test('a question the AI could not judge offers the same removal, adjustment and 
 test('teacher reads every crop in a matching upload and reviews only assigned subjects', async () => {
   const math = q('math'), english = q('english')
   math.question.subject = 2
+  math.question.grade = 7
   const mixed = job({questions: [math, english]})
   const p = page((url, options) => url.endsWith('/options')
     ? ok({enabled: true, canReview: true, canReadOriginals: true, canRemoveMistake: true, reviewSubjects: [2]})
@@ -139,9 +140,11 @@ test('teacher reads every crop in a matching upload and reviews only assigned su
   await p.ui.openJob('job1')
   const html = await p.html()
   assert.match(html, /aria-label="原图"/)
+  assert.match(html, /数学 · 初一/)
   assert.match(html, /确认错题/)
   const otherCard = html.split('data-question-id="english"')[1].split('</section>')[0]
   assert.match(otherCard, /仅查看/)
+  assert.match(otherCard, /英语 · 年级未识别/)
   assert.doesNotMatch(otherCard, /确认错题|不是错题|>修改</)
   assert(p.calls.some(call => call.url.includes('/english/images/')))
   assert(!p.calls.some(call => call.url.includes('/english/mistake?')))
@@ -588,7 +591,7 @@ test('task reanalysis retries the same instruction safely and includes a correct
     return routes(url, options, {job:data})
   })
   await flush(); await p.ui.openJob('job1')
-  assert.match(await p.html(), /补充分析提示/)
+  assert.match(await p.html(), /重新分析/)
   await p.ui.reanalyze('   '); assert.equal(requests.length, 0)
   const instruction = '虽然第6题做对了，但是我依然想加入错题本'
   await p.ui.reanalyze(instruction); assert.ok(p.ui.error.value)

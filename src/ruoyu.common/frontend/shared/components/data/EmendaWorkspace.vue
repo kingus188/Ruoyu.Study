@@ -21,12 +21,12 @@
           <h3 v-if="selected.summary">总共 <b>{{ selected.summary.total }}</b> 道题，<b>{{ selected.summary.incorrect }}</b> 道错题</h3>
           <h3 v-else>题目统计暂时无法读取</h3>
           <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
-            :aria-expanded="panel === 'task'" @click="togglePanel('task')">补充分析提示</button>
+            :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
           label="希望 AI 结合哪些信息重新分析这次上传？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
-          action="重新分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
+          action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary?.incorrect === 0 && !reviewQuestions.length }">
           <div class="record-results">
             <p v-if="active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
@@ -35,7 +35,7 @@
             <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
-                  <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
+                  <span class="subject">{{ subjects[view.question.subject] || '未知学科' }} · {{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>
                   <small v-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
@@ -222,6 +222,10 @@ function reupload(status: string) {
   emit('reupload', status)
 }
 const subjects: Record<number, string> = { 1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治' }
+const grades: Record<number, string> = {
+  1: '一年级', 2: '二年级', 3: '三年级', 4: '四年级', 5: '五年级', 6: '六年级',
+  7: '初一', 8: '初二', 9: '初三', 10: '高一', 11: '高二', 12: '高三',
+}
 function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
 function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
 </script>
