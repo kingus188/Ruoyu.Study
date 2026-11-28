@@ -2,6 +2,7 @@ export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
   canReanalyze?: boolean; canRemoveMistake?: boolean
   canReadOriginals?: boolean
+  reviewSubjects?: number[]
 }
 export interface EmendaJob {
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null

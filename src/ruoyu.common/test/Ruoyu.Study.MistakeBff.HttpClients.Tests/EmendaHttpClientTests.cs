@@ -643,7 +643,7 @@ public sealed class EmendaHttpClientTests
             return Response(new { jobId = JobId, studentId = Student, questionId = matchesTarget ? QuestionId : Guid.NewGuid(),
                 itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }, (HttpStatusCode)status);
         }));
-        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var remove = () => client.RemoveMistakeAsync(job, target, default);
         if (expected == 200) await remove();
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(remove)).StatusCode);
@@ -674,8 +674,7 @@ public sealed class EmendaHttpClientTests
             return Response(new { jobId = JobId, studentId = Student, requestKey = matchingKey ? key : Guid.NewGuid(),
                 version = job.Version + increment }, (HttpStatusCode)status);
         }));
-        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true,
-            TaskReanalysisEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var client = CreateClient(http, new() { Enabled = true, TaskReanalysisEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var run = () => client.ReanalyzeAsync(job, job.Version, key, instruction, [2], default);
         if (expected == 200) Assert.Equal(job.Version + increment, await run());
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(run)).StatusCode);
@@ -706,7 +705,7 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
             return Response(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, subject), (HttpStatusCode)upstream);
         }));
-        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var add = () => client.AddMistakeAsync(job, key, instruction, [2], default);
         if (expected == 200) Assert.Equal(ItemId, (await add()).ItemId);
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(add)).StatusCode);
@@ -743,7 +742,7 @@ public sealed class EmendaHttpClientTests
                     ? target with { Question = target.Question with { Id = Guid.NewGuid() } } : target
             });
         }));
-        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var update = client.UpdateQuestionAsync(job, key, "Update question crops", target.Question, default);
         if (status == 200) Assert.Equal(QuestionId, (await update).Question.Id);
         else Assert.Equal(status, (await Assert.ThrowsAsync<EmendaFailureException>(() => update)).StatusCode);
@@ -767,7 +766,7 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(SourceId, Assert.Single(image.GetProperty("regions").EnumerateArray()).GetProperty("sourceId").GetGuid());
             return Raw(JsonSerializer.Serialize(new { model = "fixture", questions }, Json));
         }));
-        var analyzer = new EmendaAnalysisClient(http, new() { CallerRevisionsEnabled = true, TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
+        var analyzer = new EmendaAnalysisClient(http, new() { TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
         var result = await analyzer.AnalyzeAsync(7, q.Regions[0], "data:image/jpeg;base64,/9j/test", 100, 140, default);
         Assert.Equal(questions.Select(question => question.Id), result.Select(question => question.Id));
     }

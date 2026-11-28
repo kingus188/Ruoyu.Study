@@ -17,10 +17,9 @@ public sealed class EmendaServiceOptions
         && value == value.Trim() && !value.Any(char.IsControl);
 
     public bool TaskReanalysisEnabled { get; set; }
-    public bool CallerRevisionsEnabled { get; set; }
     public string TutorBaseUrl { get; set; } = "";
     public string TutorAnalysisKey { get; set; } = "";
-    public bool RegionAnalysisEnabled => CallerRevisionsEnabled && !string.IsNullOrWhiteSpace(TutorAnalysisKey);
+    public bool RegionAnalysisEnabled => !string.IsNullOrWhiteSpace(TutorAnalysisKey);
 
     internal void Validate()
     {

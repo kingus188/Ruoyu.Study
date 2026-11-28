@@ -18,8 +18,8 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     public IActionResult Options() => Ok(new { success = true, data = new
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
-        canReadOriginals = EmendaEnabled, canReviseQuestion = RevisionsEnabled,
-        canReanalyze = ReanalysisEnabled, canAddMistake = RevisionsEnabled, canRemoveMistake = RevisionsEnabled, canAnalyzeRegion = AnalysisEnabled
+        canReadOriginals = EmendaEnabled, canReviseQuestion = EmendaEnabled,
+        canReanalyze = ReanalysisEnabled, canAddMistake = EmendaEnabled, canRemoveMistake = EmendaEnabled, canAnalyzeRegion = AnalysisEnabled
     } });
 
     private async Task<StudentInfo> StudentAsync(string? requested, CancellationToken ct)

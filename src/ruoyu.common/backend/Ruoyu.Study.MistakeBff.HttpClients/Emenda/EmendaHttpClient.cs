@@ -46,7 +46,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 
     public async Task<EmendaQuestionView> UpdateQuestionAsync(EmendaJob job, Guid key, string reason, EmendaQuestion question, CancellationToken ct)
     {
-        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
         var result = await ReadAsync<QuestionUpdateResult>(HttpMethod.Put, $"{Extractions}/{job.Id:D}/questions/{question.Id:D}",
             JsonContent.Create(new { requestKey = key, expectedVersion = job.Version, reason, question }), ct);
         Valid(result.Id == job.Id && result.StudentId == job.StudentId && result.Version == job.Version + 1);
@@ -62,7 +61,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 
     public async Task<EmendaAddedMistake> AddMistakeAsync(EmendaJob job, Guid key, string instruction, int[] allowedSubjects, CancellationToken ct)
     {
-        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
         var receipt = await ReadAsync<EmendaAddedMistake>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/add-mistake",
             JsonContent.Create(new { requestKey = key, instruction, allowedSubjects }), ct, checkResponse: response =>
             {
@@ -80,7 +78,7 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 
     public async Task<int> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct)
     {
-        if (!options.CallerRevisionsEnabled || !options.TaskReanalysisEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        if (!options.TaskReanalysisEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
         var receipt = await ReadAsync<ReanalysisReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/reanalyze",
             JsonContent.Create(new { expectedVersion, requestKey, instruction, allowedSubjects }), ct, checkResponse: response =>
             {
@@ -98,7 +96,6 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
 
     public async Task RemoveMistakeAsync(EmendaJob job, EmendaQuestionView target, CancellationToken ct)
     {
-        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
         if (target.ItemId is not Guid itemId) throw Failure(409, "EMENDA_REVIEW_REJECTED");
         var questionId = target.Question.Id;
         var receipt = await ReadAsync<RemovalReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/questions/{questionId:D}/remove-mistake",

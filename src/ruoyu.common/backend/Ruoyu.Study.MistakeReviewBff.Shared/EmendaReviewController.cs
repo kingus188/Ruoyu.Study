@@ -44,11 +44,10 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     protected override Task<string> RevisionStudentAsync(string? requested, CancellationToken ct) => StudentAsync(requested, ct);
     protected override bool CanEditSubject(int subject) => Subjects().Contains(subject);
 
-    protected override bool HasRevisionAccess(EmendaJob job)
-    {
-        var allowed = Subjects();
-        return allowed.Count > 0 && (job.Questions.Count == 0 || job.Questions.Any(q => allowed.Contains(q.Question.Subject)));
-    }
+    private static bool MatchesSubjects(EmendaJob job, HashSet<int> subjects) =>
+        job.Questions.Any(view => subjects.Contains(view.Question.Subject));
+
+    protected override bool HasRevisionAccess(EmendaJob job) => MatchesSubjects(job, Subjects());
 
     private HashSet<int> Subjects()
     {
@@ -61,12 +60,11 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         if (!Subjects().Contains(question.Question.Subject)) throw new EmendaResourceException(403, "EMENDA_SUBJECT_FORBIDDEN");
     }
 
-    private EmendaJob Project(EmendaJob job)
+    private async Task<EmendaJob> RequireVisibleJobAsync(Guid id, string? studentId, CancellationToken ct)
     {
-        var allowed = Subjects();
-        var questions = job.Questions.Where(view => allowed.Contains(view.Question.Subject)).ToList();
-        var sources = questions.SelectMany(view => view.Question.Regions).Select(region => region.SourceId).ToHashSet();
-        return job with { Questions = questions, Sources = RevisionsEnabled && allowed.Count > 0 && (questions.Count > 0 || job.Questions.Count == 0) ? job.Sources : job.Sources.Where(source => sources.Contains(source.Id)).ToList() };
+        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
+        if (!MatchesSubjects(job, Subjects())) throw new EmendaResourceException(403, "EMENDA_SUBJECT_FORBIDDEN");
+        return job;
     }
 
     [HttpGet("options")]
@@ -80,12 +78,12 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
             await StaffAsync(ct);
             var assigned = Subjects();
             var canReview = EmendaEnabled && assigned.Count > 0;
-            var canEdit = RevisionsEnabled && canReview;
             return Ok(new { success = true, data = new
             {
                 enabled = EmendaEnabled, canUpload = false, canReview, canLegacyReanalyze = false,
-                canReadOriginals = canEdit, canReviseQuestion = canEdit, canReanalyze = canEdit && ReanalysisEnabled, canAddMistake = canEdit, canRemoveMistake = canEdit,
-                canAnalyzeRegion = canEdit && AnalysisEnabled
+                reviewSubjects = assigned, canReadOriginals = canReview, canReviseQuestion = canReview,
+                canReanalyze = canReview && ReanalysisEnabled, canAddMistake = canReview, canRemoveMistake = canReview,
+                canAnalyzeRegion = canReview && AnalysisEnabled
             } });
         }
         catch (EmendaResourceException error) { return Failure(error.StatusCode, error.ErrorCode); }
@@ -99,23 +97,23 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         var jobs = await EmendaClient.ListJobsAsync(canonical, page, ct);
         if (jobs.Any(job => !string.Equals(job.StudentId, canonical, StringComparison.OrdinalIgnoreCase)))
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-        // Hidden subjects still contribute to upstream pagination, never to visible counts.
-        var visible = jobs.Select(Project).Where(job => job.Version == 0 || job.Questions.Count > 0 || (RevisionsEnabled && Subjects().Count > 0 && job.Sources.Count > 0)).ToList();
+        // Keep upstream pagination even when this page contains no visible uploads.
+        var assigned = Subjects();
+        var visible = jobs.Where(job => MatchesSubjects(job, assigned)).ToList();
         return Ok(new { success = true, data = visible, hasMore = jobs.Count == 20 });
     }, ct);
 
     [HttpGet("extractions/{id:guid}")]
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-        Ok(new { success = true, data = Project(await RequireJobAsync(id, await StudentAsync(studentId, ct), ct)) }), ct);
+        Ok(new { success = true, data = await RequireVisibleJobAsync(id, studentId, ct) }), ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
     public Task<IActionResult> CropAsync(Guid id, Guid question, int? version, int index, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
-        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
+        var job = await RequireVisibleJobAsync(id, studentId, ct);
         if (job.Version < 1 || (version.HasValue && version != job.Version)) return Failure(404, "EMENDA_NOT_FOUND");
         var group = RequireQuestion(job.Questions, question);
-        RequireSubject(group);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
         return await SizedImageAsync(size,
@@ -126,8 +124,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
     public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
-        var job = await RequireJobAsync(id, await StudentAsync(studentId, ct), ct);
-        if (!RevisionsEnabled || !HasRevisionAccess(job)) return Failure(403, "EMENDA_FORBIDDEN");
+        var job = await RequireVisibleJobAsync(id, studentId, ct);
         var image = job.Sources.SingleOrDefault(entry => entry.Id == source);
         if (image == null) return Failure(404, "EMENDA_NOT_FOUND");
         return await SizedImageAsync(size,

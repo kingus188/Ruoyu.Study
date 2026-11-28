@@ -8,7 +8,6 @@ public abstract partial class EmendaControllerBase
     public Task<IActionResult> AddMistakeAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaAddMistakeRequest body, CancellationToken ct) =>
         ExecuteEmendaAsync(async () =>
         {
-            if (!RevisionsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
             var instruction = body.Instruction?.Trim();
             if (body.RequestKey == Guid.Empty || string.IsNullOrEmpty(instruction) || instruction.Length > 2000)
                 return Failure(400, "EMENDA_INVALID_REQUEST");

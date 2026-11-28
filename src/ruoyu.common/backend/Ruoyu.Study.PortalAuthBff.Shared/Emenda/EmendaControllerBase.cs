@@ -29,9 +29,8 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         catch (InvalidDataException) { return Failure(400, "EMENDA_INVALID_REQUEST"); }
     }
 
-    protected bool RevisionsEnabled => EmendaEnabled && options.CallerRevisionsEnabled;
-    protected bool ReanalysisEnabled => RevisionsEnabled && options.TaskReanalysisEnabled;
-    protected bool AnalysisEnabled => RevisionsEnabled && options.RegionAnalysisEnabled;
+    protected bool ReanalysisEnabled => EmendaEnabled && options.TaskReanalysisEnabled;
+    protected bool AnalysisEnabled => EmendaEnabled && options.RegionAnalysisEnabled;
     protected abstract Task<string> RevisionStudentAsync(string? requested, CancellationToken ct);
     protected virtual bool HasRevisionAccess(EmendaJob job) => true;
     protected virtual bool CanEditSubject(int subject) => subject is >= 1 and <= 9;
