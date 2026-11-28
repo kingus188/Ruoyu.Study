@@ -113,7 +113,7 @@ async function run() {
       portals.push({role,p,open:async()=>{
         const dialog=p.locator('dialog.extraction-dialog[open]')
         if(await dialog.count()) await dialog.getByRole('button',{name:'关闭详情'}).click()
-        await p.getByText('去核对 ›',{exact:true}).click()
+        await p.locator('.upload-card.status-recognized').first().click()
         await p.locator('.question .decision, .question .confirmed-toggle').first().waitFor()
       }})
     }

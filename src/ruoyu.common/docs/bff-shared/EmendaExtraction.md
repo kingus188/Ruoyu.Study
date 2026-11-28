@@ -43,6 +43,8 @@ Pending mistakes open expanded. A confirmed mistake collapses to its subject, qu
 
 Once the review write succeeds, the question immediately shows its confirmed status. If the subsequent detail read fails, the collapsed card keeps that status and offers a retry beside the question. Retrying reads only that question and clears the message when the read succeeds.
 
+The **上传记录** list reports review progress for each authorized, successfully recognized upload. Its BFF joins the current question and item bindings with one Emenda by-upload read. The student count covers all pending reviewable items, including voluntarily collected answers. Staff counts cover assigned subjects. If only other subjects remain, staff see **其他学科待核对**. A completed review shows **已核对**, an upload that never required review shows **无需核对**, and an incomplete or failed progress read shows **核对进度暂不可用**. Closing the detail reloads the list after review, removal or reanalysis. The browser also refreshes completed rows when returning to the tab.
+
 Both portals' task lists preview the first original in upload order using its authenticated thumbnail. If the task has no original or the thumbnail cannot be loaded, the card shows the worksheet icon.
 
 Opening an authorized upload record displays its first original beside the recognized

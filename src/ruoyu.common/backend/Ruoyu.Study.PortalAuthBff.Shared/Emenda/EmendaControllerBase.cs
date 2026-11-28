@@ -50,6 +50,14 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         return Ok(new { success = true, data = result });
     }
 
+    protected async Task<List<EmendaJob>> WithReviewProgressAsync(List<EmendaJob> jobs, IReadOnlySet<int>? subjects, CancellationToken ct)
+    {
+        var rows = new List<EmendaJob>(jobs.Count);
+        foreach (var group in jobs.Chunk(4))
+            rows.AddRange(await Task.WhenAll(group.Select(job => EmendaClient.WithReviewProgressAsync(job, subjects, ct))));
+        return rows;
+    }
+
     protected async Task<EmendaJob> RequireJobAsync(Guid id, string studentId, CancellationToken ct)
     {
         var job = await client.GetJobAsync(id, ct);

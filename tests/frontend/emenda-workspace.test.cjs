@@ -312,7 +312,9 @@ for (const [role, view] of [['learner', 'list'], ['learner', 'detail'], ['teache
   assert.equal(p.ui.notice.value, '')
   changeVisibility('hidden')
   changeVisibility('visible')
-  assert.equal(p.calls.length, before + 1)
+  // Completed list rows recheck review progress on the next visit.
+  assert.equal(p.calls.length, before + (view === 'list' ? 2 : 1))
+  await flush()
   p.dispose()
   assert.equal(require('node:events').getEventListeners(p.document, 'visibilitychange').length, 0)
 })
