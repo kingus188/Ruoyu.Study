@@ -36,6 +36,9 @@ export function normalizedEmendaId(id: string) { return id.replace(/-/g, '').toL
 export function isRecognizedMistake(view: EmendaQuestionView) {
   return !view.itemDeleted && (view.question.outcome === 'incorrect' || (!!view.itemId && view.includedByRequest === true))
 }
+export function isReviewQuestion(view: EmendaQuestionView) {
+  return isRecognizedMistake(view) || (!view.itemDeleted && view.question.outcome === 'unknown')
+}
 
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
@@ -206,7 +209,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
     const id = question.question.id
-    if (!question.itemId || !isRecognizedMistake(question) || outsideReviewSubjects(question)) return
+    if (!question.itemId || !isReviewQuestion(question) || outsideReviewSubjects(question)) return
     const sequence = (itemReads.get(id) || 0) + 1
     itemReads.set(id, sequence)
     const current = () => isCurrent(generation, detail) && itemReads.get(id) === sequence
@@ -219,7 +222,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
   async function enrich(generation: number, detail: number) {
-    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
+    await Promise.all(questions.value.filter(isReviewQuestion).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
   }
   function chooseFiles(next: File[]) {
     if (uploading.value) return
@@ -404,7 +407,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function review(question: EmendaQuestionView) {
     const generation = epoch, detail = detailEpoch, id = question.question.id
     const item = items.value[id]
-    if (!options.value?.canReview || detailLoading.value || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
+    if (!isRecognizedMistake(question) || !options.value?.canReview || detailLoading.value || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
     const rootCause = question.question.outcome === 'incorrect' ? roots.value[id] || null : null
     const body = { expectedVersion: version.value, reviewStatus: 2, rootCause, returnReason: null }
     itemReads.set(id, (itemReads.get(id) || 0) + 1)

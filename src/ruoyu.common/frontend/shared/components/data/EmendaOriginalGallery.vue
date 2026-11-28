@@ -1,5 +1,5 @@
 <template>
-  <section class="original-gallery" aria-label="原图">
+  <section ref="gallery" class="original-gallery" aria-label="原图" tabindex="-1">
     <header>
       <h3>原图</h3>
       <span class="counter" aria-live="polite">{{ index + 1 }} / {{ sources.length }}</span>
@@ -50,6 +50,14 @@ const props = defineProps<{
   loadSource: (id: string, size?: EmendaImageSize) => Promise<void>
 }>()
 const index = ref(0)
+const gallery = ref<HTMLElement>()
+function showPage(page: number) {
+  if (!props.sources[page - 1]) return
+  index.value = page - 1
+  gallery.value?.focus({ preventScroll: true })
+  gallery.value?.scrollIntoView({ block: 'nearest' })
+}
+defineExpose({ showPage })
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
 // The page shows the medium variant and 200px strip thumbnails; only the enlarged viewer reads originals.
