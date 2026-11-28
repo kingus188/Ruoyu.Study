@@ -106,7 +106,7 @@ test('only mistakes are listed and the header uses the supplied summary', async 
   const html = await p.html()
   assert.match(html, /data-question-id="entry0"/)
   assert.doesNotMatch(html, /statement-2|待核对|待审核/)
-  assert.match(html, /本次共处理 <b>20<\/b> 道题，其中 <b>1<\/b> 道错题/)
+  assert.match(html, /总共 <b>20<\/b> 道题，<b>1<\/b> 道错题/)
   assert.doesNotMatch(html, /statement-[13]/)
   p.dispose()
 })
