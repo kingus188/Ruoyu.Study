@@ -49,10 +49,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const props = defineProps<{ files: File[]; busy: boolean; percent: number; receipt: { id: string; count: number } | null; error: string }>()
+const draft = defineModel<File[]>('draft', { required: true })
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
 const mode = ref(''), localError = ref('')
@@ -74,12 +75,19 @@ watch(() => props.files, files => {
   if (!files.length) previewOpen.value = false
 }, { immediate: true, flush: 'sync' })
 watch(() => props.receipt, receipt => {
-  if (receipt) mode.value = ''
+  if (receipt) {
+    mode.value = ''
+    draft.value = []
+  }
+})
+onMounted(() => {
+  if (draft.value.length) emit('change', draft.value)
 })
 onBeforeUnmount(() => urls.forEach(url => URL.revokeObjectURL(url)))
 
 function change(files: File[]) {
   localError.value = ''
+  draft.value = files
   emit('change', files)
 }
 function addPhotos(added: File[]) {
