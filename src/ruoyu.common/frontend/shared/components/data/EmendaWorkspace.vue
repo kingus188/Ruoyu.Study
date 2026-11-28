@@ -1,22 +1,18 @@
 <template>
-  <div v-if="!target && discoveryError" class="emenda-discovery" role="status">
+  <div v-if="discoveryError" class="emenda-discovery" role="status">
     {{ discoveryError }} <button type="button" @click="discover">重新检查识题功能</button>
   </div>
-  <div v-else-if="!target && !reviewer && options && !options.enabled" class="emenda-discovery" role="status">
+  <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题分析服务暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
   <slot name="records" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
-  <dialog v-if="visible || target" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
+  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
     <header class="detail-head">
-      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected"><template v-if="target">{{ target.studentName }} · </template>{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
+      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
       <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
     </header>
     <div class="detail-body">
-      <p v-if="target && !visible" class="feedback" role="status">
-        {{ discoveryError || (options ? '识题功能暂不可用。' : '正在读取错题…') }}
-        <button v-if="discoveryError || options" @click="discover">重试</button>
-      </p>
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
@@ -134,10 +130,10 @@ import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
-import { isRecognizedMistake, normalizedEmendaId, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
-const emit = defineEmits<{ reupload: [status: string]; closed: []; saved: [] }>()
-const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean; target?: { job: string; question: string; studentName: string } }>()
+const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
+const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
 const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
@@ -197,20 +193,10 @@ function showDetail(id: string) {
   container.value?.showModal()
   void openJob(id)
 }
-watch([container, visible], async ([dialog, enabled]) => {
-  const target = props.target
-  if (!target || !dialog) return
-  if (!dialog.open) dialog.showModal()
-  if (enabled) {
-    await openJob(target.job)
-    const question = questions.value.find(view => normalizedEmendaId(view.question.id) === normalizedEmendaId(target.question))
-    if (dialog.open && question) await focusSavedQuestion(question.question.id)
-  }
-}, { flush: 'post' })
 function dismiss() { container.value?.close() }
 function onDialogClose() {
   // A queued native close event may arrive after the next record has opened.
-  if (!container.value?.open) { close(); emit('closed') }
+  if (!container.value?.open) { close() }
 }
 function reupload(status: string) {
   dismiss()

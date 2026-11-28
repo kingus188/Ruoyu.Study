@@ -13,8 +13,8 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
-    :student-name="allMistakes ? '全部学生' : selectedStudent?.name || ''"
-    :student-sub="allMistakes ? '待确认错题' : selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :student-name="selectedStudent?.name || ''"
+    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
     :immersive="isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
     @select="setTab"
@@ -40,8 +40,8 @@
     </div>
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" :students="students"
-        :all-students="allMistakes" :student-id="allMistakes ? '' : selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
+      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId"
+        :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
@@ -146,7 +146,7 @@
 
     <LoginDialog role="student" :stay-on-site="!!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
-    <StudentSelector :allow-all="canViewAllMistakes" :all-selected="allMistakes" @all="allRequested = true" @confirm="allRequested = false" />
+    <StudentSelector />
     <ToastDisplay />
   </PortalShell>
 </template>
@@ -222,10 +222,6 @@ const desktop = useMediaQuery(DESKTOP_QUERY)
 const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
-const allRequested = ref(false)
-const canViewAllMistakes = computed(() => activeTab.value === 'mistakes' && students.value.length > 1)
-const allMistakes = computed(() => canViewAllMistakes.value && (allRequested.value))
-watch([activeTab, () => userInfo.value?.userId], () => { allRequested.value = false })
 
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,

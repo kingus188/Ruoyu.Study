@@ -133,23 +133,6 @@ public class MistakeItemsByUploadResult
     public List<MistakeItemDto> Items { get; set; } = new();
 }
 
-public class PendingReviewUploadDto
-{
-    public string SourceUploadId { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public int Subject { get; set; }
-    public int Grade { get; set; }
-    public int PendingCount { get; set; }
-    public int TotalCount { get; set; }
-    public string EarliestCreatedAt { get; set; } = string.Empty;
-}
-
-public class PendingReviewUploadListResult
-{
-    public List<PendingReviewUploadDto> Uploads { get; set; } = new();
-    public MistakePageMetaDto PageMeta { get; set; } = new();
-}
-
 public class ReviewMistakeItemResult
 {
     public string? OperationId { get; set; }
@@ -246,7 +229,6 @@ public interface IMistakeHttpClient
     Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeItemAsync(string id, CancellationToken ct = default);
     Task<MistakeItemsByUploadResult> GetMistakeItemsByUploadAsync(string sourceUploadId, CancellationToken ct = default);
-    Task<PendingReviewUploadListResult> GetPendingReviewUploadsAsync(int page, int size, IReadOnlyList<int>? subjects, CancellationToken ct = default);
     Task<ReviewMistakeItemResult> ReviewMistakeItemAsync(string id, MistakeReviewStatus reviewStatus, string reviewerId, string? rootCause, int grade, int subject, string? returnReason, CancellationToken ct = default);
     Task<AddMistakeItemResult> AddMistakeItemAsync(string studentId, int subject, int grade, string sourceUploadId, string? rootCause, IReadOnlyList<MistakeSourceRegionDto> sourceRegions, CancellationToken ct = default);
     Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default);
@@ -303,18 +285,6 @@ public class MistakeHttpClient : IMistakeHttpClient
     public async Task<MistakeItemsByUploadResult> GetMistakeItemsByUploadAsync(string sourceUploadId, CancellationToken ct = default)
     {
         var data = await SendAsync<MistakeItemsByUploadResult>(HttpMethod.Get, $"/api/mistakes/by-upload/{Uri.EscapeDataString(sourceUploadId)}", null, ct);
-
-        return data!;
-    }
-
-    // 4. GET /api/mistakes/pending-reviews
-    public async Task<PendingReviewUploadListResult> GetPendingReviewUploadsAsync(int page, int size, IReadOnlyList<int>? subjects, CancellationToken ct = default)
-    {
-        var query = $"?page={page}&size={size}";
-        if (subjects != null && subjects.Count > 0)
-            query += $"&subjects={Uri.EscapeDataString(string.Join(",", subjects))}";
-
-        var data = await SendAsync<PendingReviewUploadListResult>(HttpMethod.Get, $"/api/mistakes/pending-reviews{query}", null, ct);
 
         return data!;
     }

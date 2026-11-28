@@ -1,42 +1,35 @@
 <template>
   <div class="ip-page">
     <div class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
-    <slot v-if="!allStudents" name="select-student" />
+    <slot name="select-student" />
     <EmendaWorkspace :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
-      :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++; emit('saved')" @reupload="emit('reupload', $event)">
+      :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++" @reupload="emit('reupload', $event)">
       <template #upload="upload"><slot name="upload" v-bind="upload" /></template>
       <template #records="records">
         <section class="workspace-section" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
-            <h2 id="processing-heading">{{ allStudents ? '待确认错题' : '处理中' }}</h2>
+            <h2 id="processing-heading">处理中</h2>
           </div>
-          <template v-if="!allStudents">
-            <p v-if="records.listError" class="compact-empty" role="alert">
-              {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
-            </p>
-            <slot name="processing" v-bind="records">
-              <div v-if="records.jobs.length" class="upload-grid">
-                <UploadRecordCard v-for="job in records.jobs" :key="job.id" reviewer
-                  :record="extractionCard(job, records.options?.canReadOriginals ? studentId : undefined)"
-                  @view-images="records.openJob(job.id)" @view-detail="records.openJob(job.id)" />
-              </div>
-              <p v-else-if="!records.listError" class="compact-empty">{{ records.listing ? '正在读取处理进度…' : '暂无上传记录。' }}</p>
-              <nav v-if="records.page > 1 || records.hasMore" class="paging" aria-label="上传记录分页">
-                <button :disabled="records.listing || records.page === 1" @click="records.previousPage()">上一页</button>
-                <span>第 {{ records.page }} 页</span>
-                <button :disabled="records.listing || !records.hasMore" @click="records.loadMore()">下一页</button>
-              </nav>
-            </slot>
-          </template>
-          <PendingMistakes v-if="allStudents || reviewer || students.length > 1" :students="students"
-            :student-id="studentId" :covered-jobs="allStudents ? undefined : records.jobs" :subjects="allStudents ? subjects : undefined"
-            :reviewer="reviewer" :fetcher="fetcher" :session-key="sessionKey" @count="emit('count', $event)" @reviewed="archiveRevision++">
-            <template #legacy="detail"><slot name="legacy" v-bind="detail" /></template>
-          </PendingMistakes>
+          <p v-if="records.listError" class="compact-empty" role="alert">
+            {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
+          </p>
+          <slot name="processing" v-bind="records">
+            <div v-if="records.jobs.length" class="upload-grid">
+              <UploadRecordCard v-for="job in records.jobs" :key="job.id" reviewer
+                :record="extractionCard(job, records.options?.canReadOriginals ? studentId : undefined)"
+                @view-images="records.openJob(job.id)" @view-detail="records.openJob(job.id)" />
+            </div>
+            <p v-else-if="!records.listError" class="compact-empty">{{ records.listing ? '正在读取处理进度…' : '暂无上传记录。' }}</p>
+            <nav v-if="records.page > 1 || records.hasMore" class="paging" aria-label="上传记录分页">
+              <button :disabled="records.listing || records.page === 1" @click="records.previousPage()">上一页</button>
+              <span>第 {{ records.page }} 页</span>
+              <button :disabled="records.listing || !records.hasMore" @click="records.loadMore()">下一页</button>
+            </nav>
+          </slot>
         </section>
       </template>
     </EmendaWorkspace>
-    <section v-if="!allStudents" class="workspace-section" aria-labelledby="confirmed-heading">
+    <section class="workspace-section" aria-labelledby="confirmed-heading">
       <div class="workspace-section-head"><div><h2 id="confirmed-heading">已确认错题</h2></div></div>
       <slot name="archive" :revision="archiveRevision" />
     </section>
@@ -46,20 +39,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import EmendaWorkspace from './EmendaWorkspace.vue'
-import PendingMistakes from './PendingMistakes.vue'
 import UploadRecordCard from './UploadRecordCard.vue'
 import { extractionCard } from '../../utils/extractionCard'
 import type { EmendaFetcher } from '../../types/emenda'
 defineProps<{
-  students: { id: string; name: string }[]; studentId: string; sessionKey: string
-  fetcher: EmendaFetcher; reviewer?: boolean; allStudents?: boolean; subjects?: number[]
+  studentId: string; sessionKey: string; fetcher: EmendaFetcher; reviewer?: boolean
 }>()
-const emit = defineEmits<{ reupload: [status: string]; count: [value: number]; saved: [] }>()
+const emit = defineEmits<{ reupload: [status: string] }>()
 const archiveRevision = ref(0)
 </script>
 
 <style scoped>
-.workspace-section:has(.pending-list .pending-question) :deep(.compact-empty:not([role="alert"])) { display: none; }
 .upload-grid { display:grid; gap:12px; }
 .paging { display:flex; justify-content:center; gap:12px; align-items:center; }
 .paging button { padding:6px 10px; }

@@ -8,7 +8,7 @@
 
 | 能力 | 共享库来源 | 教师侧差异 |
 |------|-----------|-----------|
-| 错题审核（pending-items / review-item / return） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 通过 `TeacherSubjectResolver` 查 `teacher_subjects` 表返回教师授权科目 |
+| 错题审核（review-item / return） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 通过 `TeacherSubjectResolver` 查 `teacher_subjects` 表返回教师授权科目 |
 | 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按教师授权科目过滤；前端科目选择器为单选 |
 | 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `selectedStudent.value?.id`（学生选择器） |
 | 手动补录（add-item） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 教师为指定学生补录错题 |
@@ -46,11 +46,11 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 ## 前端结构
 
-教师端 `RecordList.vue` 包含 2 个 tab：
+The selected student’s Mistakes page has two sections.
 
 | Tab | 用途 | 调用端点 |
 |-----|------|---------|
-| 待审核 | 教师审核错题（ReviewDetail 抽屉） | `/api/mistake/pending-items` + 11 个审核端点 |
+| Processing | Open the selected upload to review questions | `/api/emenda/extractions/{id}` |
 | 错题本 | 查看已审核错题（RecordDetail + AI 重新分析） | `/api/mistake/list` + `/api/mistake/{id}` + reanalyze |
 
 前端关键 composable：
@@ -64,7 +64,6 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 - [AddMistakeItem](../MistakeReview/AddMistakeItem.md) — 手动补录错题
 - [MistakeList](../MistakeReview/MistakeList/01-FEATURE.md) — 错题列表
-- [PendingReview](../MistakeReview/PendingReview.md) — 待审核列表
 - [ReturnMistake](../MistakeReview/ReturnMistake.md) — 退回错题
 - [ReviewAction](../MistakeReview/ReviewAction/01-FEATURE.md) — 审核操作
 - [ReviewDetail](../MistakeReview/ReviewDetail.md) — 审核详情

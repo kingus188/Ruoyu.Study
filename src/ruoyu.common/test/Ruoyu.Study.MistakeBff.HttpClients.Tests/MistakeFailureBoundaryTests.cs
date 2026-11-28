@@ -12,7 +12,7 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Tests;
 public sealed class MistakeFailureBoundaryTests
 {
     private const string Canary = "synthetic-secret-cookie-signed-url-canary";
-    public static IEnumerable<object[]> Methods => Enumerable.Range(0, 14).Select(i => new object[] { i });
+    public static IEnumerable<object[]> Methods => MistakeHttpContractConsumerTests.Methods;
 
     [Theory]
     [MemberData(nameof(Methods))]
@@ -129,22 +129,22 @@ public sealed class MistakeFailureBoundaryTests
     [Fact]
     public async Task BusinessFalseAndManagedPendingHaveFixedSafeMessagesAsync()
     {
-        foreach (var index in new[] { 4, 6, 7, 8, 9, 11, 12 })
+        foreach (var index in new[] { 3, 5, 6, 7, 8, 10, 11 })
         {
             var data = MistakeHttpContractConsumerTests.Fixture(index);
             data["success"] = false;
-            if (index != 6) data["errorMessage"] = Canary;
+            if (index != 5) data["errorMessage"] = Canary;
             using var handler = new Handler((_, _) => Task.FromResult(Response(200, new JsonObject { ["success"] = true, ["data"] = data.DeepClone() }.ToJsonString())));
             using var http = new HttpClient(handler) { BaseAddress = new Uri("https://fixture.invalid") };
             var client = new MistakeHttpClient(http, new CaptureLogger());
             object result = index switch
             {
-                4 => await client.ReviewMistakeItemAsync("item", MistakeReviewStatus.Rejected, "actor", null, 0, 0, "reason"),
-                6 => await client.DeleteMistakeItemAsync("item"),
-                7 => await client.ReanalyzeMistakeItemAsync("item", "actor", "student", null),
-                8 => await client.GetReanalyzeJobsAsync("actor", ["job"]),
-                9 => await client.GetActiveReanalyzeJobsAsync("actor"),
-                11 => await client.SubmitMistakeUploadAsync("student", 1, 7, ["mistakes/image"], null, "source"),
+                3 => await client.ReviewMistakeItemAsync("item", MistakeReviewStatus.Rejected, "actor", null, 0, 0, "reason"),
+                5 => await client.DeleteMistakeItemAsync("item"),
+                6 => await client.ReanalyzeMistakeItemAsync("item", "actor", "student", null),
+                7 => await client.GetReanalyzeJobsAsync("actor", ["job"]),
+                8 => await client.GetActiveReanalyzeJobsAsync("actor"),
+                10 => await client.SubmitMistakeUploadAsync("student", 1, 7, ["mistakes/image"], null, "source"),
                 _ => await client.CompleteUploadReviewAsync("source", "actor")
             };
             var safe = System.Text.Json.JsonSerializer.Serialize(result);
@@ -152,7 +152,7 @@ public sealed class MistakeFailureBoundaryTests
         }
         foreach (var variant in new[] { "missing", "completed", "kind", "receipt" })
         {
-            var data = MistakeHttpContractConsumerTests.Fixture(4);
+            var data = MistakeHttpContractConsumerTests.Fixture(3);
             data["success"] = false; data["errorMessage"] = Canary;
             data["operationId"] = variant == "missing" ? null : "operation";
             data["returnState"] = variant == "completed" ? "Completed" : "Sending";
@@ -160,7 +160,7 @@ public sealed class MistakeFailureBoundaryTests
             if (variant == "receipt") data["confirmedRecordId"] = "10000000-0000-0000-0000-000000000001";
             using var handler = new Handler((_, _) => Task.FromResult(Response(202, new JsonObject { ["success"] = true, ["data"] = data.DeepClone() }.ToJsonString())));
             using var http = new HttpClient(handler) { BaseAddress = new Uri("https://fixture.invalid") };
-            Func<Task> action = () => MistakeHttpContractConsumerTests.Call(new MistakeHttpClient(http, new CaptureLogger()), 4);
+            Func<Task> action = () => MistakeHttpContractConsumerTests.Call(new MistakeHttpClient(http, new CaptureLogger()), 3);
             await action.Should().ThrowAsync<MistakeFailureException>();
         }
     }
@@ -186,8 +186,8 @@ public sealed class MistakeFailureBoundaryTests
     }
 
     [Theory]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
-    [InlineData(8)] [InlineData(10)] [InlineData(11)] [InlineData(12)] [InlineData(13)]
+    [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
+    [InlineData(7)] [InlineData(9)] [InlineData(10)] [InlineData(11)] [InlineData(12)]
     public async Task ActualWireWriteAcceptedThenDisconnectedIsSentOnceAsync(int index)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
@@ -205,7 +205,7 @@ public sealed class MistakeFailureBoundaryTests
                     var count = await stream.ReadAsync(buffer); if (count == 0) break;
                     received += Encoding.ASCII.GetString(buffer, 0, count);
                 }
-                received.Should().StartWith(index == 6 ? "DELETE " : index == 10 ? "PUT " : "POST ");
+                received.Should().StartWith(index == 5 ? "DELETE " : index == 9 ? "PUT " : "POST ");
                 // Consume the complete request body before losing the response.
                 var split = received.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
                 var lengthHeader = received[..split].Split("\r\n").FirstOrDefault(h => h.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
@@ -218,7 +218,7 @@ public sealed class MistakeFailureBoundaryTests
                         read.Should().BeGreaterThan(0); remaining -= read;
                     }
                 }
-                else if (index == 6)
+                else if (index == 5)
                 {
                     // A bodyless DELETE need not carry Content-Length or chunk framing.
                     received[split..].Should().BeEmpty();

@@ -65,7 +65,7 @@ function createFixture() {
           if (route.endsWith('/retry')) { state.admission = true; ok(job(studentId)); return }
           ok(job(studentId, route.endsWith('failed-job'))); return
         }
-        if (route === '/api/mistake/pending-items' || route === '/api/mistake/list' || route === '/api/pending/list') { json({ success: true, data: [], items: [], total: 0, totalCount: 0, totalPages: 0 }); return }
+        if (route === '/api/mistake/list' || route === '/api/pending/list') { json({ success: true, data: [], items: [], total: 0, totalCount: 0, totalPages: 0 }); return }
         json({ success: true, data: [], items: [], jobs: [], total: 0, totalCount: 0 }); return
       }
       const dist = path.join(root, `src/${role === 'user' ? 'user' : role}_portal/frontend/dist`), file = path.resolve(dist, route.replace(/^\//, '') || 'index.html')

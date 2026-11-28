@@ -33,8 +33,6 @@ public sealed class SharedMistakeStaffAuthorizationTests
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
         // MistakeReviewBff.Shared (12 actions)
-        ("GET", "/api/mistake/pending-items"),
-        ("GET", "/api/mistake/pending-reviews"),
         ("GET", "/api/mistake/review-detail/source-1"),
         ("POST", "/api/mistake/review-item"),
         ("POST", "/api/mistake/add-item"),
@@ -195,28 +193,10 @@ public sealed class SharedMistakeStaffAuthorizationTests
         factory.Services.GetRequiredService<TeacherDbService>().AddTeacher("13800000000", new List<int> { 1 });
         using var client = factory.CreateClient(Token("teacher-not-linked", "teacher"));
 
-        using var response = await client.GetAsync("/api/mistake/pending-reviews");
+        using var response = await client.GetAsync("/api/mistake/list?studentId=sample");
 
         await AssertStaffForbiddenAsync(response);
         factory.AssertNoDownstreamCalls();
-    }
-
-    [Fact]
-    public async Task VerifiedTeacher_KeepsTheExistingPendingReviewsResponse()
-    {
-        using var factory = new StaffFactory();
-        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId("teacher-1", new List<int> { 1 });
-        factory.Mistake
-            .Setup(c => c.GetPendingReviewUploadsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IReadOnlyList<int>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PendingReviewUploadListResult());
-        using var client = factory.CreateClient(Token("teacher-1", "teacher"));
-
-        using var response = await client.GetAsync("/api/mistake/pending-reviews");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("\"success\":true");
-        factory.Mistake.Verify(c => c.GetPendingReviewUploadsAsync(
-            It.IsAny<int>(), It.IsAny<int>(), It.Is<IReadOnlyList<int>?>(s => s != null && s.SequenceEqual(new[] { 1 })), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

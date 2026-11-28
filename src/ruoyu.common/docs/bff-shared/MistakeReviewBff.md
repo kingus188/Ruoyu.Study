@@ -4,23 +4,22 @@
 
 引用方：teacher_portal
 
-提供错题审核、查看、重新分析等 11 个端点，通过 `ISubjectResolver` 接口解耦科目权限；宿主 Portal 负责教职身份校验（见[授权模型](#授权模型)）。
+提供错题审核、查看、重新分析等 10 个端点，通过 `ISubjectResolver` 接口解耦科目权限；宿主 Portal 负责教职身份校验（见[授权模型](#授权模型)）。
 
-## 端点清单（11 个）
+## 端点清单（10 个）
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
-| GET | `/api/mistake/pending-items` | 待审核错题条目分页 | `MistakeReviewController.cs:47` |
-| GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:226` |
-| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:315` |
-| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:383` |
-| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:469` |
-| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:518` |
-| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:631` |
-| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:714` |
-| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:813` |
-| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:876` |
-| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:931` |
+| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:50` |
+| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:118` |
+| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:204` |
+| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:253` |
+| GET | `/api/mistake/{id}/images/{index}` | Read a question image within student and subject scope | `MistakeReviewController.cs:367` |
+| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:396` |
+| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:479` |
+| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:578` |
+| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:641` |
+| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:696` |
 
 ## ISubjectResolver 接口
 
@@ -41,14 +40,14 @@ public interface ISubjectResolver
 
 ## 授权模型
 
-本节是 Teacher Portal 上这 11 个端点的授权规则（IKMFVO）。
+本节是 Teacher Portal 上这 10 个端点的授权规则（IKMFVO）。
 
 1. **教职身份**：宿主 Portal 注册的 `StaffPortalAuthorizationFilter` 要求本 Portal 登记的教职人员（Teacher Portal 为教师），在模型绑定前执行；否则返回 403 `STAFF_FORBIDDEN`，校验不可用时返回 503 `STAFF_CHECK_UNAVAILABLE`，均不调用 Mistake 或 Student。规则见 [教职 Portal 的共享错题端点授权](../authentication.md#教职-portal-的共享错题端点授权)。
 2. **科目**：通过教职身份校验后，按 `ISubjectResolver` 返回的授权科目执行：
 
 | 端点 | 科目规则 |
 |---|---|
-| `pending-items`、`pending-reviews`、`list` | 只返回授权科目内的数据；只把授权科目（或其与请求科目的交集）传给 Mistake。未分配科目时 `pending-items`/`pending-reviews` 返回空结果且不调用 Mistake，`list` 返回 200 `success=false` "未分配科目，请联系管理员" |
+| `list` | Results are limited to the reviewer’s authorized subjects. |
 | `GET /api/mistake/{id}` | 读取错题后，科目不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN` |
 | `review-detail/{sourceUploadId}` | 只返回授权科目内的条目（同一上传可能混有多个科目） |
 | `add-item` | 请求的 `subject` 不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN`，不调用 Mistake |
@@ -91,23 +90,10 @@ public interface ISubjectResolver
 
 ## Mistake 结果与后续操作边界
 
-11 个 action 共用 [Mistake HTTP 失败/取消合同](./MistakeBff.HttpClients.md)。合法列表为空和详情 404 保持原响应；普通内层 false 保持业务失败。应用 400/409 返回对应状态码及固定安全提示，其余未知/认证拒绝/合同或传输失败返回安全 502，不公开远端 message、body、异常、URI 或 signed URL。
+10 个 action 共用 [Mistake HTTP 失败/取消合同](./MistakeBff.HttpClients.md)。合法列表为空和详情 404 保持原响应；普通内层 false 保持业务失败。应用 400/409 返回对应状态码及固定安全提示，其余未知/认证拒绝/合同或传输失败返回安全 502，不公开远端 message、body、异常、URI 或 signed URL。
 
-pending-items 任一来源取数失败，立即终止当前完整页的成功响应及后续来源读取，不能把已收集条目当作完整结果。review/reanalyze/return 的前置读取失败立即终止后续 Mistake/Student 写入；Return 删除返回 false 时不调用 Student Mark。legacy 删除成功后 Student Mark 失败的旧一致性边界仍存在，本合同不新增补偿或事务。调用方取消透传，并停止后续 I/O；响应未知不能宣称未提交或取消已回滚。
+review/reanalyze/return 的前置读取失败立即终止后续 Mistake/Student 写入；Return 删除返回 false 时不调用 Student Mark。legacy 删除成功后 Student Mark 失败的旧一致性边界仍存在，本合同不新增补偿或事务。调用方取消透传，并停止后续 I/O；响应未知不能宣称未提交或取消已回滚。
 
 实际 HTTP 客户端按固定机器合同（Emenda 发布的 mistake-http-v3；本仓库消费方快照与校验器见 [MistakeBff.HttpClients](./MistakeBff.HttpClients.md)，ADR-0031）检查受管 review：202 内层 false 保留 operationId/returnState/errorKind 并显示“退回处理中，请稍后重试”，只有 durable Completed 的 200/内层 true 显示成功。不得以外层 success 或 HTTP 成功码代替终态；未知/缺失/矛盾字段进入安全 502。身份、reviewer 绑定、来源交接与永久 pins 沿原 producer guards。
 
 共享 controller 测试及 Teacher 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 TCP DELETE 断响应。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
-
-## Pending queue counts
-
-`GET /api/mistake/pending-items` additionally returns `allSubjectsTotal` and `subjectCounts`
-(keyed by the teacher's authorized subject IDs, including zero counts). The BFF derives them
-from the same authorized upload-summary traversal, then applies the requested subject filter
-to the existing list/total/page. It never counts or fetches details outside authorized subjects.
-Teacher Portal uses these aggregates instead of one extra list request per subject. Mistake
-performs upload grouping, count and paging in PostgreSQL and propagates request cancellation
-to database queries. The existing item ordering and pagination contract remains unchanged.
-
-Pending-upload offsets use 64-bit arithmetic. A page beyond the grouped total returns an empty
-list with the same total and skips the page query, including very large positive page numbers.

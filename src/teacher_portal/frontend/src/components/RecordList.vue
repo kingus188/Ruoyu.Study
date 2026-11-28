@@ -17,18 +17,6 @@
       </div>
     </div>
 
-    <!-- Review queue summary: the whole queue across subjects and students. -->
-    <div v-if="isLoggedIn && isPendingQueue" class="queue-summary">
-      <div class="queue-summary-count">
-        <b>{{ queueTotal ?? '—' }}</b>
-        <span>道待审核</span>
-      </div>
-      <div class="queue-summary-text">
-        <b>逐条确认，不批量处理</b>
-        <p>核对科目、年级与错因后入库；退回会通知学生补拍。</p>
-      </div>
-    </div>
-
     <!-- Subject filter tags (teacher-specific) -->
     <div v-if="!isHomeworkBoard && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
@@ -53,7 +41,7 @@
       </div>
     </div>
 
-    <!-- Login prompt (when not logged in, pending tab) -->
+    <!-- Login prompt -->
     <div v-if="!isLoggedIn" class="login-prompt-zone">
       <div class="login-prompt-card" @click="showLogin()">
         <svg class="login-prompt-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
@@ -62,7 +50,7 @@
         </svg>
         <div class="login-prompt-text">
           点击查看
-          <span class="login-prompt-hint">登录后查看待审核记录</span>
+          <span class="login-prompt-hint">登录后查看记录</span>
         </div>
       </div>
     </div>
@@ -136,26 +124,14 @@
           tag="div"
           class="list-items-wrapper"
         >
-          <template v-if="isPendingQueue">
-            <ReviewQueueCard
-              v-for="(item, index) in recordList"
-              :key="item.id"
-              :record="item"
-              :style="{ '--stagger-index': index }"
-              @view-detail="handleCardClick"
-              @view-images="openImageViewer"
-            />
-          </template>
-          <template v-else>
-            <RecordCard
-              v-for="(item, index) in recordList"
-              :key="item.id"
-              :record="item"
-              :style="{ '--stagger-index': index }"
-              @view-detail="handleCardClick"
-              @view-images="openImageViewer"
-            />
-          </template>
+          <RecordCard
+            v-for="(item, index) in recordList"
+            :key="item.id"
+            :record="item"
+            :style="{ '--stagger-index': index }"
+            @view-detail="handleCardClick"
+            @view-images="openImageViewer"
+          />
         </TransitionGroup>
       </Transition>
     </div>
@@ -216,14 +192,6 @@
       @reanalyzed="handleReanalyzed"
     />
 
-    <ReviewDetail
-      :visible="showReviewDetail"
-      :item-id="reviewDetailItemId"
-      @close="showReviewDetail = false"
-      @reviewed="handleReviewed"
-      @reanalyzed="handleReanalyzed"
-    />
-
     <CreateTaskModal
       :visible="showCreateTask"
       :initial-task-type="createTaskInitialType"
@@ -260,7 +228,6 @@ import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
-import ReviewQueueCard from './ReviewQueueCard.vue'
 import HomeworkCard from './HomeworkCard.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
@@ -269,7 +236,6 @@ import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
-import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import { resolveImageUrl } from '@shared/utils/url'
@@ -284,14 +250,14 @@ const props = withDefaults(defineProps<{
   category?: string
   embedded?: boolean
 }>(), {
-  category: 'pending',
+  category: 'mistake',
   embedded: false,
 })
 
-const { isLoggedIn, students, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
+const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks, fetchHomeworkDetail, getStudentsProgress } = useHomework()
-const { publishReviewTotal, publishHomeworkSubmittedCount } = useNavBadges()
+const { publishHomeworkSubmittedCount } = useNavBadges()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -313,7 +279,6 @@ const pageSize = ref(20)
 const totalPages = ref(0)
 
 const activeCategory = ref(props.category)
-const isPendingQueue = computed(() => activeCategory.value === 'pending')
 
 const isMistakeBook = computed(() => activeCategory.value === 'mistake')
 const isHomeworkBoard = computed(() => activeCategory.value === 'homework')
@@ -343,9 +308,8 @@ const homeworkGroups = computed(() => (Object.keys(HOMEWORK_GROUP_LABELS) as Hom
 const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
 const homeworkProgress = ref<Record<string, StudentProgress>>({})
 
-// Pending queue or 错题本 size per authorized subject, read as page totals; null until known.
+// Mistake archive size per authorized subject, read as page totals; null until known.
 const subjectCounts = ref<{ all: number; bySubject: Record<number, number> } | null>(null)
-const queueTotal = computed(() => subjectCounts.value?.all ?? (selectedSubject.value == null ? totalCount.value : null))
 const sectionSubjectName = computed(() => selectedSubject.value == null
   ? '全部学科'
   : enumOptions.value.subjects.find(option => option.value === selectedSubject.value)?.displayName ?? '错题')
@@ -359,8 +323,6 @@ const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
 
-const showReviewDetail = ref(false)
-const reviewDetailItemId = ref<string | null>(null)
 
 const showCreateTask = ref(false)
 const createTaskInitialType = ref<TaskType | undefined>(undefined)
@@ -380,7 +342,6 @@ const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
-  { value: 'pending', label: '待审核', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
   { value: 'mistake', label: '错题本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' },
   { value: 'homework', label: '作业本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
 ]
@@ -451,7 +412,6 @@ const visiblePages = computed(() => {
 
 const emptyStateIcon = computed(() => {
   const map: Record<string, 'inbox' | 'search'> = {
-    pending: 'inbox',
     mistake: 'search',
     homework: 'inbox',
   }
@@ -460,7 +420,6 @@ const emptyStateIcon = computed(() => {
 
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
-    pending: '暂无待审核记录',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
   }
@@ -469,7 +428,6 @@ const emptyStateTitle = computed(() => {
 
 const emptyStateDesc = computed(() => {
   const map: Record<string, string> = {
-    pending: '学生上传的错题将通过审核后进入错题本',
     mistake: '审核通过的错题将显示在这里',
     homework: '作业记录将显示在这里',
   }
@@ -515,7 +473,7 @@ const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
   invalidateList()
-  if (!isLoggedIn.value || disposed) { clearStudentData(); return }
+  if (!isLoggedIn.value || !selectedStudent.value || disposed) { clearStudentData(); return }
   const controller = new AbortController()
   listController = controller
   const generation = listGeneration
@@ -530,8 +488,7 @@ const loadRecords = async () => {
   isLoading.value = true
   listError.value = ''
   try {
-    if (category === 'pending') await loadPendingItems(context)
-    else if (category === 'mistake') await Promise.all([loadMistakeRecords(context), loadSubjectCounts(context, 'mistake')])
+    if (category === 'mistake') await Promise.all([loadMistakeRecords(context), loadSubjectCounts(context)])
     else if (category === 'homework') await loadHomeworkRecords(context)
     if (!context.current()) return
     const elapsed = Date.now() - startTime
@@ -543,53 +500,15 @@ const loadRecords = async () => {
 
 defineExpose({ refresh: loadRecords, openCreateTask })
 
-const loadPendingItems = async (context: ListRequest) => {
-  const params = new URLSearchParams({
-    page: context.page.toString(),
-    pageSize: pageSize.value.toString(),
-  })
-  if (context.subject != null) {
-    params.append('subjects', context.subject.toString())
-  }
-
-  const response = await apiFetch(`/api/mistake/pending-items?${params}`, { signal: context.signal })
-  const result = await response.json()
-  if (!context.current()) return
-
-  if (result.success) {
-    recordList.value = (result.data || []).map((item: RecordItem) => ({
-      ...item,
-      thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
-      imageUrl: resolveImageUrl(item.imageUrl),
-      imageUrls: item.imageUrls ? item.imageUrls.map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[] : [],
-      imageCount: item.imageCount || 1,
-      subject: item.subjectName || item.subject,
-      studentName: item.studentName || students.value.find(student => student.id === item.studentId)?.name || '学生',
-      type: 'pending',
-      status: 'pending',
-    }))
-    subjectCounts.value = result.subjectCounts && typeof result.allSubjectsTotal === 'number'
-      ? { all: result.allSubjectsTotal, bySubject: result.subjectCounts }
-      : null
-    totalCount.value = result.total || 0
-    totalPages.value = result.totalPages || 0
-    // The page response already knows the whole queue size, so the review badge rides along
-    // instead of a separate pending-items?page=1&pageSize=1 round trip.
-    publishReviewTotal(typeof result.allSubjectsTotal === 'number'
-      ? result.allSubjectsTotal
-      : context.subject == null ? Number(result.total) || 0 : null)
-  } else { throw new Error('List unavailable.') }
-}
-
 /** Read the total for all subjects and each authorized subject; a failure only hides the numbers. */
-const loadSubjectCounts = async (context: ListRequest, category: 'pending' | 'mistake') => {
-  if (category === 'mistake' && !context.student) return
+const loadSubjectCounts = async (context: ListRequest) => {
+  const studentId = context.student
+  if (!studentId) return
   const pageTotal = async (subject?: number) => {
     const params = new URLSearchParams({ page: '1', pageSize: '1' })
-    if (category === 'mistake') params.append('studentId', context.student as string)
-    if (subject != null) params.append(category === 'pending' ? 'subjects' : 'subject', subject.toString())
-    const path = category === 'pending' ? '/api/mistake/pending-items' : '/api/mistake/list'
-    const response = await apiFetch(`${path}?${params}`, { signal: context.signal })
+    params.append('studentId', studentId)
+    if (subject != null) params.append('subject', subject.toString())
+    const response = await apiFetch(`/api/mistake/list?${params}`, { signal: context.signal })
     const result = await response.json()
     if (!result.success) throw new Error('Count unavailable.')
     return Number(result.total) || 0
@@ -719,10 +638,7 @@ const homeworkNudgeRequest = (item: RecordItem): NudgeRequest | null => {
 }
 
 const handleCardClick = (item: RecordItem) => {
-  if (activeCategory.value === 'pending') {
-    reviewDetailItemId.value = item.id
-    showReviewDetail.value = true
-  } else if (activeCategory.value === 'mistake') {
+  if (activeCategory.value === 'mistake') {
     openDetail(item)
   } else if (activeCategory.value === 'homework') {
     // 点击打卡任务卡片应打开学生进度查看面板。
@@ -768,13 +684,6 @@ const openDetailPreview = (urls: string[], index: number) => {
   previewImageUrls.value = urls
   previewImageIndex.value = index
   showImagePreview.value = true
-}
-
-const handleReviewed = () => {
-  showReviewDetail.value = false
-  reviewDetailItemId.value = null
-  // The reloaded pending list publishes the fresh review-queue badge (useNavBadges).
-  loadRecords()
 }
 
 const handleHomeworkReviewed = () => {
@@ -826,21 +735,18 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
 
 // List-level job-done listener: directly patches recordList for any completed job,
 // not relying on detail drawer being open to the matching item.
-// Handles both 'done' and 'failed' statuses. When a detail drawer (ReviewDetail or
-// RecordDetail) is open for the same item, the detail's own onJobDone callback shows
+// Handles both 'done' and 'failed' statuses. When a detail drawer (RecordDetail) is open for the same item, the detail's own onJobDone callback shows
 // the toast — here we skip the toast to avoid duplicates, but still patch recordList.
 const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause, errorMessage }) => {
   if (status === 'done') {
     handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
     // Show toast only if no detail drawer is open for this item (avoid duplicate toast)
-    const detailOpen = (showReviewDetail.value && reviewDetailItemId.value === itemId)
-      || (showDetail.value && selectedRecord.value?.id === itemId)
+    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
     if (!detailOpen) {
       showToast('AI 重新分析成功', 'success')
     }
   } else if (status === 'failed') {
-    const detailOpen = (showReviewDetail.value && reviewDetailItemId.value === itemId)
-      || (showDetail.value && selectedRecord.value?.id === itemId)
+    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
     if (!detailOpen) {
       showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')
     }
@@ -1106,73 +1012,6 @@ const openImageViewer = (item: RecordItem) => {
 .list-note svg {
   flex: none;
   margin-top: 3px;
-}
-
-.queue-summary {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(100% 140% at 100% 0%, rgba(218, 189, 137, 0.11), transparent 45%),
-    var(--ink);
-  color: var(--paper-high);
-}
-
-.queue-summary::after {
-  content: "审";
-  position: absolute;
-  right: 14px;
-  bottom: -16px;
-  font-family: var(--font-display);
-  font-size: 74px;
-  line-height: 1;
-  color: rgba(243, 239, 230, 0.05);
-  pointer-events: none;
-}
-
-.queue-summary-count {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.queue-summary-count b {
-  font-family: var(--font-display);
-  font-size: 36px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.queue-summary-count span {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: rgba(243, 239, 230, 0.55);
-  white-space: nowrap;
-}
-
-.queue-summary-text {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-
-.queue-summary-text b {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(243, 239, 230, 0.86);
-}
-
-.queue-summary-text p {
-  margin: 3px 0 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: rgba(243, 239, 230, 0.5);
 }
 
 .record-list-container {

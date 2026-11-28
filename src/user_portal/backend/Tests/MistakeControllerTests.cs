@@ -18,46 +18,6 @@ public class MistakeControllerTests : TestBase
         Factory.MockMistakeClient.Invocations.Clear();
     }
 
-    [Theory]
-    [InlineData("", 1, "a-1,b-1", 3)]
-    [InlineData("", 2, "b-2", 3)]
-    [InlineData("b", 1, "b-1,b-2", 2)]
-    public async Task PendingItemsPagesAcrossLinkedStudents(string student, int page, string expectedIds, int total)
-    {
-        SetupAuthenticatedClient();
-        Factory.MockStudentClient.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(
-            "test-user-id", It.IsAny<CancellationToken>())).ReturnsAsync(new StudentsByAccountResult
-            { Students = [new() { Id = "b" }, new() { Id = "a" }] });
-        foreach (var id in new[] { "a", "b" })
-        {
-            int count = id == "a" ? 1 : 2;
-            var result = new MistakeItemPageResult { PageMeta = new MistakePageMetaDto { TotalCount = count } };
-            for (int n = 1; n <= count; n++)
-                result.Items.Add(new MistakeItemDto { Id = $"{id}-{n}", StudentId = id, ReviewStatus = MistakeReviewStatus.PendingReview });
-            Factory.MockMistakeClient.Setup(c => c.GetMistakeItemListAsync(id, 0, 0, MistakeReviewStatus.PendingReview,
-                1, 2, It.IsAny<CancellationToken>())).ReturnsAsync(result);
-        }
-
-        var response = await Client.GetAsync($"/api/mistake/pending-items?studentId={student}&page={page}&pageSize=2");
-        response.EnsureSuccessStatusCode();
-        using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        body.RootElement.GetProperty("total").GetInt32().Should().Be(total);
-        body.RootElement.GetProperty("data").EnumerateArray().Select(item => item.GetProperty("id").GetString())
-            .Should().Equal(expectedIds.Split(','));
-    }
-
-    [Fact]
-    public async Task PendingItemsRejectsUnlinkedStudentBeforeQueryingMistakes()
-    {
-        SetupAuthenticatedClient();
-        Factory.MockStudentClient.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(
-            "test-user-id", It.IsAny<CancellationToken>())).ReturnsAsync(new StudentsByAccountResult
-            { Students = [new() { Id = OwnStudentId }] });
-        var response = await Client.GetAsync("/api/mistake/pending-items?studentId=unlinked");
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
-        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
-    }
-
     [Fact]
     public async Task MistakeList_WithValidStudentId_ReturnsList()
     {

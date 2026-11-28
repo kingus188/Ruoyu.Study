@@ -10,7 +10,7 @@
 | REQ-04 | 管理员管理教师账号 | [管理端 · Teachers](../modules/AdminConsole.md#teachers) |
 | REQ-04b | 管理员管理教师科目 | [管理端 · Teachers](../modules/AdminConsole.md#teachers) |
 | REQ-05 | 管理员搜索 Identity 用户并授权/撤销教师角色 | [管理端 · Teachers](../modules/AdminConsole.md#teachers) |
-| REQ-06 | 教师查看待审核错题列表 | [待审核列表](../modules/MistakeReview/PendingReview.md) |
+| REQ-06 | Review questions in the selected student’s upload | [Extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) |
 | REQ-07 | 教师审核（确认/退回）错题条目 | [modules/MistakeReview/ReviewAction/01-FEATURE.md](../modules/MistakeReview/ReviewAction/01-FEATURE.md) |
 | REQ-09 | 教师查看学生已确认错题列表 | [modules/MistakeReview/MistakeList/01-FEATURE.md](../modules/MistakeReview/MistakeList/01-FEATURE.md) |
 | REQ-10 | 教师退回错题给学生 | [modules/MistakeReview/ReturnMistake.md](../modules/MistakeReview/ReturnMistake.md) |

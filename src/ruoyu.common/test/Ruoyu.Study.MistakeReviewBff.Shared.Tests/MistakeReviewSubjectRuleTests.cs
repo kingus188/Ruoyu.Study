@@ -28,37 +28,6 @@ public class MistakeReviewSubjectRuleTests : TestBase
         UseSubjects(1, 2);
     }
 
-    // ========== GET /api/mistake/pending-reviews ==========
-
-    [Fact]
-    public async Task PendingReviews_ReviewerWithoutSubjects_ReturnsEmptyWithoutMistakeCall()
-    {
-        UseSubjects();
-
-        using var response = await Client.GetAsync("/api/mistake/pending-reviews");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        json.RootElement.GetProperty("success").GetBoolean().Should().BeTrue();
-        json.RootElement.GetProperty("total").GetInt32().Should().Be(0);
-        json.RootElement.GetProperty("data").GetArrayLength().Should().Be(0);
-        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task PendingReviews_PassesOnlyTheReviewerSubjectsToMistake()
-    {
-        Factory.MockMistakeClient
-            .Setup(c => c.GetPendingReviewUploadsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IReadOnlyList<int>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PendingReviewUploadListResult());
-
-        using var response = await Client.GetAsync("/api/mistake/pending-reviews");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        Factory.MockMistakeClient.Verify(c => c.GetPendingReviewUploadsAsync(
-            It.IsAny<int>(), It.IsAny<int>(), It.Is<IReadOnlyList<int>?>(s => s != null && s.SequenceEqual(new[] { 1, 2 })), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
     // ========== GET /api/mistake/{id} ==========
 
     [Fact]

@@ -154,7 +154,7 @@ PortalShell（共享布局）
 
 `RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 只用于错题页“处理中”区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
-Both portals render the shared `MistakeBook`. The header student switcher offers 全部学生 for accounts with multiple linked students. That choice shows pending questions across linked students. Selecting a student restores their upload panel, records and confirmed archive. Active upload records refresh automatically. The upload panel, upload history and confirmed archive retain the existing student layout and palette.
+The student switcher selects a linked student. The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
 学生端没有单独的“记录”页：图片上传只服务错题（作业在作业页按任务提交，见 [ADR-0005](../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)），所以上传区、处理中的上传记录和已确认错题都放在错题页。
 

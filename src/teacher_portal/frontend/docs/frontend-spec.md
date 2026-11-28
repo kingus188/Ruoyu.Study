@@ -8,7 +8,7 @@ See the [shared question-editing and confirmation capabilities](../../../ruoyu.c
 
 On a completed upload with original images, **补充分析提示** opens a text field beneath the result summary. A hint applies to the original pages and current results of the whole upload. **调整** opens a separate field beneath the selected pending question's heading. Unavailable AI operations display **即将开放**. Ordered crops use the confirmed-record gallery with selectable thumbnails. **不是错题** and **确认错题** each open a consequence and a second action inside the pending card. Only **确定移除** or **确定收录** sends the write. Removal applies to a verified pending incorrect question and its exclusively owned crops. Confirmed cards remain available for inspection.
 
-The existing Review page retains the original cross-student Mistake queue and adds a separate shared `EmendaWorkspace` for the selected linked student. This is an additive data source, not a replacement queue/archive or a navigation change. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
+The Mistakes page opens the selected student’s uploads in the shared `EmendaWorkspace`. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
 
 The BFF filters current questions by authorized subject and linked student. The workspace displays ordered authenticated crops, printed question numbers as safe text (including duplicates and HTML-looking labels), result evidence, and separately fetched current item status and root cause. Current-version confirmation is an explicit per-question write; refresh the item after success. Do not return the whole upload.
 
@@ -61,7 +61,6 @@ src/teacher_portal/frontend/src/
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有：依赖 useReanalyzePolling）
 │   ├── HomeworkCard.vue             # 作业页任务卡片（通用作业、打卡任务）
-│   ├── ReviewQueueCard.vue          # 待审核队列卡片（学生、学科、年级、AI 错因、“审核”入口）
 │   └── RecordList.vue               # 审核/错题/作业/日常页共用列表（嵌入时隐藏内部分类条，teacher_portal 独有逻辑）
 ├── composables/
 │   ├── useAuth.ts                   # 认证与用户状态（provide StudentContext）
@@ -157,12 +156,12 @@ The shared mistake book uses the teacher palette. The confirmed archive and home
 
 | 一级页 | 说明 |
 |-------|------|
-| 错题 | Upload history and confirmed mistakes for the selected student. Select 全部学生 in the header switcher to see all authorized pending questions and optionally filter by subject. |
+| 错题 | Upload history and confirmed mistakes for the selected student. Open an upload to review its questions. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
-The Mistakes badge counts all authorized pending questions across students and subjects. Signing in and changing the selected student refresh it. Queue responses publish `allSubjectsTotal` even when filtered. The Homework badge uses `statusCounts[2]` for the selected student.
+The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 2.1 作业批改入口（2026-10 UI 调整）
 
@@ -172,53 +171,16 @@ The Mistakes badge counts all authorized pending questions across students and s
 
 批注的批次/图形 ID 统一由 `newAnnotationId()` 生成；非 HTTPS/localhost 等没有 `crypto.randomUUID` 的测试环境会回退到 `crypto.getRandomValues`（再回退到时间随机数），避免进入批改界面时在 setup 阶段抛错。
 
-### 3. 单条错题审核（核心流程）
+### 3. Reviewing questions in an upload
 
-| 功能 | 说明 |
-|------|------|
-| Queue count | The inline list shows the filtered total. The navigation badge keeps the global total. |
-| Pending questions | Each row identifies the student, subject and question. Choose 全部学生 or an individual student in the portal header. |
-| Open a question | An extraction opens its versioned question in the shared workspace. A historical item opens ReviewDetail. The following legacy detail actions apply to historical items. |
-| 查看完整图片 | 详情页显示大图，支持缩放/拖拽/多图切换 |
-| 查看根因分析 | 显示 AI 生成的错误根因（纯文本），教师可编辑 |
-| 编辑学科/年级 | 详情页可修改学科和年级 |
-| 确认错题 | 点击"确认"按钮，调用 `POST /api/mistake/review-item` |
-| 退回错题 | 点击"退回"按钮，弹出退回原因模态框，填写后调用 `POST /api/mistake/review-item`（status=3，含 returnReason） |
-| Subject filter | Teachers with multiple assigned subjects can narrow the queue within their authorized subjects. |
-
-**审核详情页布局（ReviewDetail）**：
-```
-┌─────────────────────────────────────────────────────────┐
-│  [关闭按钮]                                              │
-│                                                          │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  [大图区域]                                        │   │
-│  │  ← 上一张 / 下一张 →                               │   │
-│  │  [缩略图条]                                        │   │
-│  └──────────────────────────────────────────────────┘   │
-│                                                          │
-│  学科: [▼ 语文 ▼]    年级: [▼ 七年级 ▼]                │
-│                                                          │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  错误根因（AI 分析）                               │   │
-│  │  ┌────────────────────────────────────────────┐  │   │
-│  │  │  [可编辑文本框]                              │  │   │
-│  │  │  概念混淆：混淆了通分和约分规则...            │  │   │
-│  │  └────────────────────────────────────────────┘  │   │
-│  └──────────────────────────────────────────────────┘   │
-│                                                          │
-│  ┌──────────────┐  ┌──────────────┐                     │
-│  │  [退回]       │  │  [确认]       │                     │
-│  └──────────────┘  └──────────────┘                     │
-└─────────────────────────────────────────────────────────┘
-```
+Open an upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
 
 ### 4. 错题本
 
 | 功能 | 说明 |
 |------|------|
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
-| Subject filter | Teachers with multiple assigned subjects can narrow the queue within their authorized subjects. |
+| Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
 | 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除，可在详情中“AI 重新分析根因”且不改变审核状态 |
@@ -400,7 +362,6 @@ The 学习计划 tab includes 补充生词 (`VocabularyNotebook`, teacher mode) 
 | 登录与发送验证码 | — | 合同见[后端认证能力](../../docs/modules/Auth/Login.md) |
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
-| `/api/mistake/pending-items` | GET | 获取待审核错题条目列表 |
 | `/api/mistake/review-item` | POST | 单条审核（确认/退回，含 root_cause；退回时必填 returnReason） |
 | `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
