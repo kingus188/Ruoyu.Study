@@ -95,7 +95,7 @@
               <span class="detail-meta-label">我的作答</span><span class="detail-meta-value">{{ displayRecord.studentAnswer }}</span>
             </div>
             <div v-if="displayRecord.evidence" class="detail-meta-item">
-              <span class="detail-meta-label">判错依据</span><span class="detail-meta-value">{{ displayRecord.evidence }}</span>
+              <span class="detail-meta-label">作答情况</span><span class="detail-meta-value">{{ displayRecord.evidence }}</span>
             </div>
             <div v-if="displayRecord.referenceAnswer" class="detail-meta-item">
               <span class="detail-meta-label">参考讲解</span><span class="detail-meta-value">{{ displayRecord.referenceAnswer }}</span>
