@@ -84,7 +84,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
             return Ok(new { success = true, data = new
             {
                 enabled = EmendaEnabled, canUpload = false, canReview, canLegacyReanalyze = false,
-                canReadOriginals = canEdit, canReviseQuestion = canEdit, canAddMistake = canEdit,
+                canReadOriginals = canEdit, canReviseQuestion = canEdit, canReanalyze = canEdit && ReanalysisEnabled, canAddMistake = canEdit, canRemoveMistake = canEdit,
                 canAnalyzeRegion = canEdit && AnalysisEnabled
             } });
         }

@@ -126,6 +126,7 @@ async function run() {
             await queue.locator('.pending-question').filter({hasText:names[1]}).click()
             const dialog = page.getByRole('dialog', {name:'上传记录详情'})
             await dialog.getByRole('button', {name:'确认错题',exact:true}).click()
+            await dialog.getByRole('button', {name:'确定收录',exact:true}).click()
             await dialog.locator('.confirmed-toggle').waitFor()
             await dialog.getByRole('button', {name:'关闭详情'}).click()
             await queue.waitFor({state:'hidden'})

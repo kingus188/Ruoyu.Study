@@ -49,7 +49,7 @@ async function run() {
         const pathname=new URL(route.request().url()).pathname
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
         if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:role==='user', canReview:true, canReadOriginals:true,
-          canReviseQuestion:true, canAddMistake:true, canAnalyzeRegion:true })
+          canReviseQuestion:true, canReanalyze:true, canRemoveMistake:true, canAnalyzeRegion:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
           return ok({...result.data,version,questions,sources:[{id:'source-2',width:740,height:1080}]})
@@ -60,9 +60,10 @@ async function run() {
         if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:view.question.evidence})
         if (request.method()!=='POST') return route.continue()
         const body=request.postDataJSON()
-        if (pathname.endsWith('/add-mistake')) {
-          assert.deepEqual(Object.keys(body).sort(), ['instruction','requestKey'])
+        if (pathname.endsWith('/reanalyze')) {
+          assert.deepEqual(Object.keys(body).sort(), ['expectedVersion','instruction','requestKey'])
           assert.equal(body.instruction, role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
+          assert.equal(body.expectedVersion,version)
           const correct = role === 'teacher'
           const added = question(13, '解方程：2x + 5 = 17。', correct ? 'x = 6' : 'x = 11',
             correct ? '原作答与参考答案相同。' : '移项时符号出错。', q13)
@@ -70,16 +71,16 @@ async function run() {
           if (correct) added.question.outcome = 'correct'
           questions.push(added); crops.set('q13', missingCrop); reviews.set('q13', 1)
           version++; savedBy.push(role)
-          return ok({questionId:'q13', itemId:'item-13'})
+          return ok({jobId:'sample-job',version})
         }
         assert.equal(body.expectedVersion,version)
-        if (pathname.endsWith('/analyze-region')) {
-          assert.match(body.preview,/^data:image\/jpeg;base64,/)
-          assert.equal(body.questionId, 'q12')
-          return ok({question:questions[0].question,region:q12})
-        }
-        if (pathname.endsWith('/recrop')) {
-          crops.set(id, await renderedCrop(body.regions[0])); view.question.regions=body.regions; version++; savedBy.push(role); return ok({success:true,questionId:id})
+        if (pathname.endsWith('/remove-mistake')) {
+          if (reviews.get(id) !== 1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
+          assert.equal(view.question.outcome, 'incorrect')
+          assert.deepEqual(Object.keys(body), ['expectedVersion'])
+          questions = questions.filter(row => row !== view)
+          crops.delete(id); reviews.delete(id); version++
+          return ok({questionId:id, version})
         }
         if (pathname.endsWith('/review')) {
           if (reviews.get(id)!==1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
@@ -109,55 +110,87 @@ async function run() {
       }
       const card=n=>p.locator('[data-question-id="q'+n+'"]')
       const confirm=target=>target.getByRole('button',{name:/^(确认错题|确认收录)$/})
-      const editor=p.locator('dialog.editor[open]')
       async function capture(name) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
         if(output){await p.evaluate(()=>document.fonts.ready);await p.screenshot({animations:'disabled',path:path.join(output,role+'-'+name+'.png')})}
       }
-      async function assertReturned(n) {
-        await p.waitForFunction(id=>document.activeElement?.getAttribute('data-question-id')===id,'q'+n)
-        assert.equal(await p.locator('dialog[open]').count(),1);assert(await confirm(card(n)).isEnabled())
-      }
-      async function drag(box) {
-        const area=p.locator('dialog[open] .fullscreen .stage').last()
-        await area.locator('img').evaluate(im=>im.decode());const b=await area.boundingBox()
-        const start={x:b.x+box.x0*b.width,y:b.y+box.y0*b.height},end={x:b.x+box.x1*b.width,y:b.y+box.y1*b.height}
-        const session=await p.context().newCDPSession(p)
-        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]})
-        await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[end]})
-        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach()
-      }
+
       await portal.open()
-      await card(12).getByRole('button',{name:'修改第 1 张裁图'}).click()
-      await drag({...q12,x0:.01,y0:q12.y0-.012,y1:q12.y1-.022})
-      await capture('manual');await p.getByRole('button',{name:'保存裁切',exact:true}).click()
-      await assertReturned(12);await capture('manual-return')
-      await card(12).getByRole('button',{name:'调整这道题'}).click()
-      await editor.getByRole('button',{name:'AI 重提'}).click()
-      await editor.getByRole('button',{name:'AI 调整这张裁图'}).click()
-      await editor.getByText('AI 建议已显示，请核对后保存。').waitFor()
-      const save=editor.getByRole('button',{name:'保存并返回'})
-      await capture('ai');await save.click();await assertReturned(12);await capture('ai-return')
-      await confirm(card(12)).click();await card(12).getByRole('button', { name: /已确认.*展开/ }).waitFor()
-      await p.getByRole('button',{name:'增加错题'}).click()
-      const addDialog = p.getByRole('dialog',{name:'增加错题',exact:true})
+      const mobile = p.viewportSize()
+      for (const [name, size] of [['phone', mobile], ['desktop', {width:1440,height:960}]]) {
+        await p.setViewportSize(size)
+        await card(12).locator('.question-head').scrollIntoViewIfNeeded()
+        const head = card(12).locator('.question-head')
+        if (name === 'phone') await head.evaluate(node => node.closest('.detail-body').scrollTo(0, node.offsetTop - node.closest('.detail-body').offsetTop - 14))
+        else await head.evaluate(node => node.closest('.detail-body').scrollTo(0, 0))
+        const remove = card(12).locator('.decision').getByRole('button',{name:'不是错题',exact:true})
+        const bounds = await remove.boundingBox()
+        assert(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= size.width)
+        await capture('remove-'+name)
+      }
+      await p.setViewportSize(mobile)
+      await card(12).getByRole('button',{name:'调整',exact:true}).click()
+      const adjustment = card(12).getByRole('form')
+      await adjustment.getByRole('textbox').fill('请把解答的最后一行也裁进来。')
+      assert(await adjustment.getByRole('button',{name:/调整题目.*即将开放/}).isDisabled())
+      await adjustment.getByRole('button',{name:'收起',exact:true}).click()
+      const peers = portals.filter(x => x !== portal)
+      await peers[0].open()
+      await confirm(card(12)).click()
+      assert.equal(reviewWrites,0)
+      await card(12).getByRole('button',{name:'确定收录'}).click()
+      await card(12).getByRole('button', { name: /已确认.*展开/ }).waitFor()
+      const remove = target => target.getByRole('button',{name:'不是错题',exact:true})
+      assert.equal(await remove(card(12)).count(),0)
+      await card(12).getByRole('button',{name:/已确认.*展开/}).click()
+      assert.equal(await remove(card(12)).count(),0)
+      await card(12).getByRole('button',{name:/已确认.*收起/}).click()
+      const peerCard = peers[0].p.locator('[data-question-id=q12]')
+      await remove(peerCard).click()
+      await peerCard.getByRole('button',{name:'确定移除'}).click()
+      await peerCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
+      assert.equal(await remove(peerCard).count(),0)
+      assert(crops.has('q12')); assert.equal(reviews.get('q12'),2)
+      await p.getByRole('button',{name:'补充分析提示'}).click()
+      const addDialog = p.locator('.task-editor')
       await addDialog.getByRole('textbox').fill(role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
       await capture('add-instruction')
-      await addDialog.getByRole('button',{name:'加入错题本'}).click()
-      await assertReturned(13)
+      await addDialog.getByRole('button',{name:'重新分析'}).click()
+      await card(13).waitFor()
+      await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       if (role === 'teacher') await card(13).getByText('主动收录 · 作答正确').waitFor()
       assert.equal(questions.length,2);assert.equal(reviews.get('q12'),2);assert.equal(reviewWrites,1)
       await capture('missing-return')
-      const peers=portals.filter(x=>x!==portal)
+      if (role === 'user') {
+        for (const [name,size] of [['phone',mobile],['desktop',{width:1440,height:960}]]) {
+          await p.setViewportSize(size)
+          await card(12).evaluate(el => el.scrollIntoView({block:'start'}))
+          await capture('pending-only-'+name)
+        }
+        await p.setViewportSize(mobile)
+      }
       // Leave one peer looking at the old pending state to exercise the conflict refresh.
       await peers[0].open()
-      await confirm(card(13)).click();await card(13).getByRole('button', { name: /已确认.*展开/ }).waitFor()
+      await confirm(card(13)).click()
+      await card(13).getByRole('button',{name:'确定收录'}).click()
+      await card(13).getByRole('button', { name: /已确认.*展开/ }).waitFor()
       await capture('confirmed')
       await confirm(peers[0].p.locator('[data-question-id=q13]')).click()
+      await peers[0].p.locator('[data-question-id=q13]').getByRole('button',{name:'确定收录'}).click()
       await peers[0].p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()
       for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()}
-      assert.deepEqual(savedBy,[role,role,role]);assert.equal(reviewWrites,2)
-      console.log(role+': recrop, AI adjustment, add from text and shared confirmation passed')
+      assert.deepEqual(savedBy,[role]);assert.equal(reviewWrites,2)
+      if (role === 'teacher') assert.equal(await card(13).getByRole('button',{name:'不是错题'}).count(),0)
+      assert.equal(await remove(card(12)).count(),0)
+      assert.equal(await remove(card(13)).count(),0)
+      reset()
+      await portal.open()
+      await remove(card(12)).click()
+      await card(12).getByRole('button',{name:'确定移除'}).click()
+      await p.getByText('已移除这道错题，并清理了关联题图。').waitFor()
+      await card(12).waitFor({state:'detached'})
+      assert(!crops.has('q12')); assert.equal(questions.length,0)
+      console.log(role+': inline prompts, pending-only removal, task reanalysis and shared confirmation passed')
     }
     for (const {p} of portals) await p.unrouteAll({behavior:'wait'})
     assert.deepEqual(errors,[])

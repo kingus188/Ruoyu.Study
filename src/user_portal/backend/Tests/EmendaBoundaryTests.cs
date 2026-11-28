@@ -80,6 +80,29 @@ public sealed class EmendaBoundaryTests : IDisposable
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     [Fact]
+    public async Task RemoveMistakeRequiresTheOwnedPendingItem()
+    {
+        var controller = Controller(revisions: true);
+        var job = Job();
+        var target = job.Questions.Single();
+        JobResponse(job with { StudentId = "another-student" });
+        Assert.Equal(403, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        JobResponse(job with { Questions = [target with { ItemId = null }] });
+        Assert.Equal(409, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        JobResponse(job);
+        foreach (var status in new[] { MistakeReviewStatus.Confirmed, MistakeReviewStatus.Rejected })
+        {
+            ItemResponse(status);
+            Assert.Equal(409, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        }
+        ItemResponse(MistakeReviewStatus.PendingReview);
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        Assert.Equal(200, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        Assert.Equal(503, Code(await Controller(revisions: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task AddFromOriginalsRequiresMappedStudentAndCompletedOwnedUploadWithImages()
     {
         var key = Guid.NewGuid();

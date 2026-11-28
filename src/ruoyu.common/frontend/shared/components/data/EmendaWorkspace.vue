@@ -32,8 +32,12 @@
             <li>待判定 <b>{{ unknownCount }}</b></li>
             <li v-if="removedCount">已移除 <b>{{ removedCount }}</b></li>
           </ul>
-          <button v-if="mistakes.length" class="jump-to-mistakes" type="button" @click="focusSavedQuestion(mistakes[0]!.question.id)">查看错题 ↓</button>
+          <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
+            :aria-expanded="panel === 'task'" @click="togglePanel('task')">补充分析提示</button>
         </section>
+        <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
+          label="希望 AI 结合哪些信息重新分析这次上传？" placeholder="例如：第二页是第一页的续答，请结合两页的演算过程核对。"
+          action="重新分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
           <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
@@ -43,7 +47,6 @@
             <p v-if="detailLoading" role="status">正在读取识题结果…</p>
             <template v-if="version > 0 && selected.status === 'Succeeded' && options && !detailLoading">
               <p v-if="!mistakes.length" class="muted">本次没有可展示的错题。</p>
-              <EmendaAddMistake v-if="options.canAddMistake && selected.sources.length" :key="selected.id" :busy="writing" :error="error" :submit="addMistake" />
             </template>
             <section v-for="view in mistakes" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
@@ -52,25 +55,27 @@
                   <small v-if="view.includedByRequest && view.question.outcome === 'correct'">主动收录 · 作答正确</small>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
-                <button v-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
-                  :aria-expanded="expandedConfirmed.has(view.question.id)" :aria-controls="expandedConfirmed.has(view.question.id) ? 'question-body-' + view.question.id : undefined"
-                  @click="toggleConfirmed(view.question.id)">
-                  <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
-                  <span class="disclosure-arrow" aria-hidden="true"></span>
-                </button>
-                <EmendaAdjustments v-else-if="options && canAdjustQuestion(view)"
-                  :key="selected.id + ':' + version + ':' + view.question.id" :view="view" :item="items[view.question.id]"
-                  :version="version" :error="error" :subject="subjects[view.question.subject]" :questions="questions"
-                  :sources="selected.sources" :images="images" :options="options" :reviewer="reviewer" :busy="writing"
-                  :adjust="adjust" :analyze-region="analyzeRegion" @load="loadSource" />
+                <div class="question-tools">
+                  <button v-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
+                    :aria-expanded="expandedConfirmed.has(view.question.id)" :aria-controls="expandedConfirmed.has(view.question.id) ? 'question-body-' + view.question.id : undefined"
+                    @click="toggleConfirmed(view.question.id)">
+                    <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
+                    <span class="disclosure-arrow" aria-hidden="true"></span>
+                  </button>
+                  <button v-else-if="items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
+                    class="adjust-trigger" :disabled="writing" :data-trigger="'adjust-' + view.question.id"
+                    :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">调整</button>
+                </div>
               </div>
+              <EmendaHintEditor v-if="panel === 'adjust-' + view.question.id && items[view.question.id]?.reviewStatus === 1"
+                v-model="drafts[view.question.id]" class="question-editor" :label="'希望 AI 怎样调整' + questionName(view) + '？'"
+                placeholder="例如：请把题干上方的图形也裁进来，去掉下一题的内容。" action="调整题目" :busy="writing" @close="cancelPanel" />
+              <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
                 <div class="question-evidence">
                   <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
                   <EmendaQuestionCrops :key="selected.id + ':' + version + ':' + view.question.id"
-                    :view="view" :sources="selected.sources" :images="images" :crop-key="cropKey" :load-crop="loadCrop"
-                    :editable="canAdjustQuestion(view) && !!view.itemId && !!options?.canReviseQuestion && (!reviewer || !!options.canReadOriginals) && selected.sources.length > 0"
-                    :busy="writing" :error="error" :adjust="adjust" @load="loadSource" @retry="loadCrop(view.question.id, $event)" />
+                    :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                 </div>
                 <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
                 <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
@@ -82,16 +87,34 @@
                   <p v-if="itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
                   <template v-if="items[view.question.id]">
                     <p v-if="view.question.outcome === 'incorrect' && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
-                    <form v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" :id="'emenda-review-' + view.question.id" class="action-form" @submit.prevent="review(view)">
+                    <div v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form">
                       <label v-if="options?.canReview && view.question.outcome === 'incorrect'">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
                       <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
-                    </form>
+                    </div>
                   </template>
                 </details>
-                <div v-if="items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
-                  <strong>{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
-                  <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="submit"
-                    :form="'emenda-review-' + view.question.id" :disabled="writing || !options?.canReview">{{ view.question.outcome === 'incorrect' ? '确认错题' : '确认收录' }}</button>
+                <div v-if="items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
+                  class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
+                  @keydown.esc.stop.prevent="cancelPanel">
+                  <strong>{{ panel === 'remove-' + view.question.id ? '移除' + questionName(view) + '？' : '将' + questionName(view) + '收录到错题本？' }}</strong>
+                  <p>{{ panel === 'remove-' + view.question.id ? '这道题及其裁图将从本次上传中移除，上传原图会保留。' : '确认后将进入已确认错题，无法再从本次上传中移除。' }}</p>
+                  <div class="check-actions">
+                    <button type="button" data-panel-focus @click="cancelPanel">取消</button>
+                    <button class="commit" type="button" :disabled="writing" @click="commitDecision(view)">
+                      {{ panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
+                    </button>
+                  </div>
+                </div>
+                <div v-else-if="items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
+                  <button v-if="canRemoveMistake(view)" class="remove-mistake" type="button" :disabled="writing || detailLoading"
+                    :data-trigger="'remove-' + view.question.id" @click="togglePanel('remove-' + view.question.id)">
+                    <span aria-hidden="true" class="remove-icon"></span>{{ removingId === view.question.id ? '正在移除…' : '不是错题' }}
+                  </button>
+                  <strong v-else-if="items[view.question.id]!.reviewStatus !== 1">{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
+                  <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="button"
+                    :data-trigger="'confirm-' + view.question.id" :disabled="writing || !options?.canReview" @click="togglePanel('confirm-' + view.question.id)">
+                    {{ view.question.outcome === 'incorrect' ? '确认错题' : '确认收录' }}
+                  </button>
                 </div>
               </div>
             </section>
@@ -108,13 +131,12 @@ import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
 import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
-import EmendaAddMistake from './EmendaAddMistake.vue'
-import EmendaAdjustments from './EmendaAdjustments.vue'
-import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import EmendaHintEditor from './EmendaHintEditor.vue'
+import { isRecognizedMistake, normalizedEmendaId, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; closed: []; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean; target?: { job: string; question: string; studentName: string } }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addMistake, adjust, analyzeRegion } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
@@ -124,14 +146,32 @@ const correctCount = computed(() => questions.value.filter(view => view.question
 const removedCount = computed(() => questions.value.filter(view => view.itemDeleted && view.question.outcome === 'incorrect').length)
 const unknownCount = computed(() => questions.value.length - incorrectCount.value - correctCount.value - removedCount.value)
 const expandedConfirmed = ref(new Set<string>())
+const panel = ref('')
+const drafts = ref<Record<string, string>>({ task: '' })
+function questionName(view: EmendaQuestionView) { return view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '这道题' }
+async function cancelPanel() {
+  const key = panel.value
+  panel.value = ''
+  await nextTick()
+  container.value?.querySelector<HTMLButtonElement>(`[data-trigger="${CSS.escape(key)}"]`)?.focus({ preventScroll:true })
+}
+async function togglePanel(key: string) {
+  if (key === panel.value) return cancelPanel()
+  panel.value = key
+  if (key.startsWith('adjust-')) drafts.value[key.slice(7)] ??= ''
+  await nextTick()
+  container.value?.querySelector<HTMLElement>('[data-panel-focus]')?.focus({ preventScroll:true })
+}
+async function commitDecision(view: EmendaQuestionView) {
+  const key = panel.value
+  if (writing.value || items.value[view.question.id]?.reviewStatus !== 1) return
+  panel.value = ''
+  if (key === 'remove-' + view.question.id) await removeMistake(view.question.id)
+  if (key === 'confirm-' + view.question.id && !itemErrors.value[view.question.id]) await review(view)
+}
 function toggleConfirmed(id: string) {
   if (expandedConfirmed.value.has(id)) expandedConfirmed.value.delete(id)
   else expandedConfirmed.value.add(id)
-}
-function canAdjustQuestion(view: EmendaQuestionView) {
-  const item = items.value[view.question.id]
-  return version.value > 0 && selected.value?.status === 'Succeeded' && !detailLoading.value &&
-    !view.itemDeleted && (!view.itemId || (!!item && item.reviewStatus !== 2))
 }
 function showQuestionBody(view: EmendaQuestionView) {
   const id = view.question.id
@@ -139,6 +179,7 @@ function showQuestionBody(view: EmendaQuestionView) {
   return !view.itemId || !!items.value[id] || !!itemErrors.value[id]
 }
 watch([() => selected.value?.id, version], () => {
+  panel.value = ''; drafts.value = { task: '' }
   expandedConfirmed.value.clear()
 })
 const container = ref<HTMLDialogElement>()
@@ -160,8 +201,7 @@ watch([container, visible], async ([dialog, enabled]) => {
   if (!dialog.open) dialog.showModal()
   if (enabled) {
     await openJob(target.job)
-    const normalized = (id: string) => id.replace(/-/g, '').toLowerCase()
-    const question = questions.value.find(view => normalized(view.question.id) === normalized(target.question))
+    const question = questions.value.find(view => normalizedEmendaId(view.question.id) === normalizedEmendaId(target.question))
     if (dialog.open && question) await focusSavedQuestion(question.question.id)
   }
 }, { flush: 'post' })
@@ -234,13 +274,16 @@ summary { cursor: pointer; padding-block: 10px; }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
 .question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.question-head { margin-bottom: 12px; flex-wrap: wrap; }
+.question-head { margin-bottom: 12px; }
 .question:has(.confirmed-toggle[aria-expanded=false]) .question-head { margin-bottom: 0; }
 .confirmed-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; background: transparent; color: var(--color-brand); }
 .confirmed-toggle > span:first-child { padding: 2px 8px; border-radius: 4px; background: var(--paper); color: var(--ink-muted); font-size: 13px; }
 .disclosure-arrow { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .confirmed-toggle[aria-expanded=true] .disclosure-arrow { transform: translateY(2px) rotate(225deg); }
-.question-head > .adjustments { margin: 0; }
+.question-tools { display: flex; flex: none; align-items: center; margin-inline-start: auto; }
+.remove-mistake { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #844133; border-color: #dbc8c0; background: var(--paper-high); }
+.remove-icon { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 50%; }
+.remove-icon::before { content: ''; width: 7px; height: 1.5px; background: currentColor; }
 .question-title { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .question-title .subject { color: var(--color-text-secondary); }
 .question-head h3 { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); font: 600 1rem/1.45 var(--font-sans); }
@@ -253,12 +296,21 @@ summary { cursor: pointer; padding-block: 10px; }
 .recognition-summary li { white-space: nowrap; color: #e1ebe3; }
 .recognition-summary li b { margin-inline-start: 3px; color: white; }
 .recognition-summary .mistake-count { color: #ffd6b9; }
-.jump-to-mistakes { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
+.task-hint { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
 .evidence-note { margin-block: 14px 6px; padding: 10px 13px; background: #fbf1ea; border-radius: 8px; color: #83412d; font-size: 13px; }
 .evidence-note p { margin-top: 3px; font-size: 15px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-editor, .question-editor { margin: 8px 0 12px; }
+.adjust-trigger { font-weight: 600; color: var(--color-brand); }
+.decision-check { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
+.decision-check strong { font-size: 15px; }
+.decision-check p { margin: 4px 0 8px; color: var(--ink-soft); font-size: 14px; }
+.check-actions { display:flex; justify-content: space-between; gap: 12px; }
+.decision-check:not(.removing) .check-actions { flex-direction: row-reverse; }
+.commit { background: var(--color-brand); border-color: transparent; color: white; font-weight: 600; }
+.removing .commit { background: #864134; }
 .decision strong { font: 400 .875rem/1.5 var(--font-sans); }
 .decision { border-top: 1px solid var(--line); margin-top: 12px; padding: 12px 0 0; }
-.decision .primary { min-width: 112px; }
+.decision .primary { margin-inline-start: auto; min-width: 112px; }
 .question-evidence { display: grid; gap: 10px; }
 .question-statement { font: 400 1.0625rem/1.65 var(--font-display); white-space: pre-wrap; }
 .analysis-details { margin-top: 8px; border-block-start: 1px solid var(--line); }
@@ -276,7 +328,7 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .question { padding: 20px 22px; }
   .recognition-summary { grid-template-columns: auto 1fr auto; gap: 24px; }
   .recognition-summary ul { grid-column: 2; border: 0; border-inline-start: 1px solid #ffffff36; padding: 4px 0 4px 24px; }
-  .jump-to-mistakes { grid-column: 3; }
+  .task-hint { grid-column: 3; }
 }
 @media (max-width: 650px) {
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
@@ -284,7 +336,7 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
   .recognition-summary { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .recognition-summary ul { grid-row: 2; grid-column: 1 / -1; }
-  .jump-to-mistakes { display: block; grid-area: 1 / 2; color: var(--color-brand); }
+  .task-hint { display: block; grid-area: 1 / 2; color: var(--color-brand); }
   .action-form { padding: 12px; }
   .action-form > button { width: 100%; }
 }

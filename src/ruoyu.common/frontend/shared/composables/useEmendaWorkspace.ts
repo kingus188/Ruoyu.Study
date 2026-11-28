@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaRegionResult, EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView, EmendaRegion, EmendaSuggestion } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; target?: { job: string }; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -8,7 +8,9 @@ class RequestFailure extends Error {
 }
 const failureText = (error: unknown) => {
   if (error instanceof RequestFailure) {
-    if (error.code === 'EMENDA_ADD_UNAVAILABLE') return '识题服务暂未开放按说明增加错题。'
+    if (error.code === 'EMENDA_REMOVE_UNAVAILABLE') return '识题服务暂未开放移除错题，请稍后再试。'
+    if (error.code === 'EMENDA_REANALYSIS_UNAVAILABLE') return '按提示重新分析即将开放。'
+    if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
     if (error.code === 'EMENDA_CLARIFY_INSTRUCTION') return '未能确定是哪道题，请补充页码、题号或题干再试。'
     if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
@@ -28,6 +30,7 @@ function requestKey() {
 }
 /** Image-state key for one picture at one size; full keeps the historical unsuffixed key. */
 export function emendaImageKey(base: string, size: EmendaImageSize = 'full') { return size === 'full' ? base : `${base}@${size}` }
+export function normalizedEmendaId(id: string) { return id.replace(/-/g, '').toLowerCase() }
 export function isRecognizedMistake(view: EmendaQuestionView) {
   return !view.itemDeleted && (view.question.outcome === 'incorrect' || (!!view.itemId && view.includedByRequest === true))
 }
@@ -44,6 +47,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false)
   const items = ref<Record<string, Item>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
+  const removingId = ref(''), removalError = ref<{ id: string; text: string } | null>(null)
   const roots = ref<Record<string, string>>({})
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
@@ -55,7 +59,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const unlisted = new Map<string, EmendaJob>()
   const listError = ref('')
   const urls = new Set<string>(), retryKeys = new Map<string, string>()
-  const additionKeys = new Map<string, { instruction: string; key: string }>()
+  const reanalysisKeys = new Map<string, { instruction: string; key: string; version: number }>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
   const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
@@ -78,6 +82,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
     clearTimeout(poll); releaseImages(); selected.value = null
     items.value = {}; itemErrors.value = {}; roots.value = {}
+    removingId.value = ''; removalError.value = null
     detailLoading.value = false; writing.value = false
     pollsRemaining = 30
   }
@@ -87,7 +92,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
-    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); additionKeys.clear(); uploadError.value = ''
+    page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); uploadError.value = ''
   }
   async function discover() {
     reset()
@@ -268,103 +273,69 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (!options.value?.canReview || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
     await writeReview(question, { expectedVersion: version.value, reviewStatus: 2, rootCause: question.question.outcome === 'incorrect' ? roots.value[id] || null : null, returnReason: null })
   }
-  async function analyzeRegion(questionId: string, region: EmendaRegion) {
-    const job = selected.value, imageUrl = images.value['source:' + region.sourceId]?.url
-    if (!job || !imageUrl || !options.value?.canAnalyzeRegion || writing.value) return
-    const generation = epoch, detail = detailEpoch, signal = detailController.signal
-    writing.value = true; error.value = ''
-    try {
-      const image = new Image()
-      image.src = imageUrl
-      await image.decode()
-      const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('Canvas unavailable')
-      context.fillStyle = 'white'; context.fillRect(0, 0, canvas.width, canvas.height)
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      const result = await json<EmendaRegionResult>(jobUrl(job.id) + '/analyze-region?' + studentQuery(), {
-        method: 'POST', body: JSON.stringify({ questionId, expectedVersion: job.version, region,
-          preview: canvas.toDataURL('image/jpeg', .78), width: canvas.width, height: canvas.height })
-      }, signal)
-      if (isCurrent(generation, detail)) return result.data
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) writing.value = false }
+  function canRemoveMistake(view: EmendaQuestionView) {
+    const id = view.question.id, item = items.value[id]
+    return options.value?.canRemoveMistake === true && selected.value?.status === 'Succeeded' &&
+      view.question.outcome === 'incorrect' && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
+      item.reviewStatus === 1 && !itemErrors.value[id]
   }
-  async function addMistake(text: string) {
-    const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || !job.sources.length || !options.value?.canAddMistake || writing.value || !instruction || instruction.length > 2000) return
+  async function removeMistake(id: string) {
+    const job = selected.value
+    const target = job?.questions.find(view => view.question.id === id)
+    if (!job || !target || writing.value || detailLoading.value || !canRemoveMistake(target)) return
     const generation = epoch, detail = detailEpoch
-    const prior = additionKeys.get(job.id)
-    const key = prior?.instruction === instruction ? prior.key : requestKey()
-    additionKeys.set(job.id, { instruction, key })
-    writing.value = true; error.value = ''; notice.value = ''
+    const cards = job.questions.filter(isRecognizedMistake)
+    const index = cards.indexOf(target)
+    const nextId = (cards[index + 1] ?? cards[index - 1])?.question.id ?? ''
+    writing.value = true; removingId.value = id; removalError.value = null; notice.value = ''; error.value = ''
     try {
-      const result = await json<{ questionId: string; itemId: string }>(`${jobUrl(job.id)}/add-mistake?${studentQuery()}`, {
-        method: 'POST', body: JSON.stringify({ instruction, requestKey: key })
+      const result = await json<{ questionId: string; version: number }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
+        method: 'POST', body: JSON.stringify({ expectedVersion: job.version })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      if (!result.data?.questionId || !result.data.itemId) throw new RequestFailure(502)
-      additionKeys.delete(job.id)
+      if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
       await openJob(job.id)
       if (!isCurrent(generation, detail + 1)) return
-      const saved = selected.value?.questions.find(view => view.question.id === result.data.questionId && view.itemId === result.data.itemId && isRecognizedMistake(view))
-      if (saved) {
-        notice.value = '已加入本次上传的错题本。'
-        afterSave?.(saved.question.id)
-      } else {
-        notice.value = '收录已保存，请重新打开本次上传查看题目。'
+      if (selected.value?.questions.some(view => view.question.id === id && isRecognizedMistake(view))) {
+        removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
+        return
       }
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) writing.value = false }
-  }
-  async function adjust(questionId: string, command: Adjustment) {
-    const job = selected.value
-    const flag = command.kind === 'suggest' || command.kind === 'apply' ? 'canSuggest'
-      : command.kind === 'request-images' || command.kind === 'append-images' ? 'canSupplement' : 'canReviseQuestion'
-    if (!job || options.value?.[flag] !== true || writing.value || version.value < 1 ||
-        job.status !== 'Succeeded' || !questions.value.some(view => view.question.id === questionId && !view.itemDeleted) ||
-        items.value[questionId]?.reviewStatus === 2 ||
-        ((flag === 'canSupplement' || command.kind === 'not-mistake') && items.value[questionId]?.reviewStatus !== 1)) return
-    const generation = epoch, detail = detailEpoch
-    const route = questionUrl(questionId) + '/' + command.kind + '?' + studentQuery()
-    const expectedVersion = version.value
-    let body: FormData | string
-    if (command.kind === 'append-images') {
-      const form = new FormData()
-      form.append('expectedVersion', String(expectedVersion))
-      for (const file of command.files) form.append('images', file, file.name)
-      body = form
-    } else {
-      body = JSON.stringify({ ...command, expectedVersion, requestKey: requestKey() })
+      notice.value = '已移除这道错题，并清理了关联题图。'
+      afterSave?.(nextId)
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
+        await openJob(job.id)
+        if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
+          notice.value = '题目状态已变化，已重新读取本次上传。'
+          afterSave?.(selected.value?.questions.some(view => view.question.id === id) ? id : nextId)
+        }
+      } else {
+        removalError.value = { id, text: failureText(cause) }
+      }
+    } finally {
+      if (isCurrent(generation, detail)) { writing.value = false; removingId.value = '' }
     }
+  }
+  async function reanalyze(text: string) {
+    const job = selected.value, instruction = text.trim()
+    if (!job || job.status !== 'Succeeded' || !job.sources.length || !options.value?.canReanalyze || writing.value || !instruction || instruction.length > 2000) return
+    const generation = epoch, detail = detailEpoch
+    const prior = reanalysisKeys.get(job.id)
+    const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()
+    reanalysisKeys.set(job.id, { instruction, key, version: job.version })
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      if (command.kind === 'suggest') {
-        const result = await json<EmendaSuggestion>(route, { method: 'POST', body }, detailController.signal)
-        if (!isCurrent(generation, detail)) return
-        const sourceIds = new Set(job.sources.map(source => source.id))
-        if (!result.data?.id || result.data.expectedVersion !== expectedVersion || !Array.isArray(result.data.changes) ||
-            !result.data.changes.every(change => change && (!change.questionId || change.questionId === questionId) &&
-              typeof change.summary === 'string' && Array.isArray(change.regions) &&
-              change.regions.every(box => box && sourceIds.has(box.sourceId) &&
-                [box.x0, box.y0, box.x1, box.y1].every(Number.isFinite) && box.x0 >= 0 && box.y0 >= 0 &&
-                box.x1 <= 1 && box.y1 <= 1 && box.x0 < box.x1 && box.y0 < box.y1)))
-          throw new RequestFailure(502)
-        return result.data
-      }
-      const result = await json<{ success: boolean; questionId?: string }>(route, { method: 'POST', body }, detailController.signal)
+      const result = await json<{ jobId: string; version: number }>(`${jobUrl(job.id)}/reanalyze?${studentQuery()}`, {
+        method: 'POST', body: JSON.stringify({ expectedVersion: job.version, instruction, requestKey: key })
+      }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      if (result.data?.success !== true) throw new RequestFailure(502)
-      const targetId = result.data.questionId || questionId
+      if (result.data?.jobId !== job.id || ![job.version, job.version + 1].includes(result.data.version)) throw new RequestFailure(502)
+      reanalysisKeys.delete(job.id)
       await openJob(job.id)
-      if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
-        notice.value = command.kind === 'request-images' ? '已记录此题的补图提示。'
-          : command.kind === 'append-images' ? '补图已追加到原题，仍待审核。' : '调整已保存，没有自动确认错题。'
-        if (targetId) afterSave?.(targetId)
-      }
+      if (!isCurrent(generation, detail + 1)) return
+      notice.value = '已按补充提示重新分析本次上传。'
+      afterSave?.('')
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
@@ -412,13 +383,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, addMistake, adjust, analyzeRegion }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError }
 }
-
-export type Adjustment =
-  | { kind: 'suggest'; instruction: string; scope: 'question'; previousId?: string }
-  | { kind: 'apply'; suggestionId: string; regions: EmendaRegion[][] }
-  | { kind: 'recrop'; regions: EmendaRegion[] }
-  | { kind: 'not-mistake'; reason: string }
-  | { kind: 'request-images'; reason: string }
-  | { kind: 'append-images'; files: File[] }

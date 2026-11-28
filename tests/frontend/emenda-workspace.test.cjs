@@ -28,6 +28,7 @@ function page(handler, extra = {}) {
   const scope = vue.effectScope()
   function child(name) {
     // The native lightbox and zoom gestures run in emenda-gallery.browser.cjs.
+    if (name === '../common/MistakeImage.vue') return { __esModule:true, default:{ inheritAttrs:false, setup:(_, {attrs}) => () => vue.h('img', attrs) } }
     if (name === './ImagePreview.vue') return { __esModule: true, default: { render: () => null } }
     const childFile = path.resolve(path.dirname(filename), name)
     if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
@@ -362,95 +363,92 @@ for (const reviewer of [true, false]) test(`authorized portal confirms once (sta
 test('legacy options never submit unimplemented adjustment APIs or learner confirmation', async () => {
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canUpload:true, canReview:false }) : routes(url, options))
   await flush(); await p.ui.openJob('job1')
-  for (const kind of ['suggest', 'apply', 'recrop', 'not-mistake', 'request-images', 'append-images']) await p.ui.adjust('q1', { kind })
+  assert.doesNotMatch(await p.html(), /修改裁图|添加裁图|>调整这道题</)
   await p.ui.review(p.ui.questions.value[0])
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
   assert.match(await p.html(), /当前门户尚未开放确认操作/); p.dispose()
 })
 
-test('staff crop entries require original access and revision capability, with at most 32 saved parts', async () => {
-  const view = q()
-  view.question.regions = Array.from({ length:32 }, () => ({sourceId:'s2',x0:0,y0:0,x1:1,y1:1}))
-  view.images = view.question.regions.map(() => ({sourceId:'s2'}))
-  const data = job({ questions:[view] })
-  const p = page((url, options) => url.endsWith('/options')
-    ? ok({enabled:true,canReadOriginals:false,canReviseQuestion:true})
-    : routes(url, options, {job:data}), {reviewer:true})
+test('pending questions show an inline adjustment form and a multi-image selector', async () => {
+  const p = page(routes)
   await flush(); await p.ui.openJob('job1')
-  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
-  p.ui.options.value.canReadOriginals = true
-  p.ui.options.value.canReviseQuestion = false
-  assert.doesNotMatch(await p.html(), /class="crop-link"|class="add-crop"/)
-  p.ui.options.value.canReviseQuestion = true
   const html = await p.html()
-  assert.match(html, /修改第 32 张裁图/)
-  assert.match(html, /class="add-crop" disabled[^>]*>已达 32 张裁图上限/)
+  assert.doesNotMatch(html, /希望 AI 怎样调整/)
+  await p.ui.togglePanel('adjust-q1')
+  assert.match(await p.html(), /希望 AI 怎样调整第 12 题/)
+  assert.match(await p.html(), /调整题目.*?即将开放/s)
+  assert.match(html, /显示第 2 张题图/)
+  assert.doesNotMatch(html, /修改裁图|添加裁图|>调整这道题<|>待确认</)
   p.dispose()
 })
 
-test('add from originals retries the same instruction safely and includes a correct answer without changing its outcome', async () => {
+test('removal requires a known pending status even when called directly', async () => {
+  const p = page((url, options) => url.endsWith('/options') ? ok({enabled:true, canRemoveMistake:true}) : routes(url, options))
+  await flush(); await p.ui.openJob('job1')
+  assert.match(await p.html(), /class="remove-mistake"/)
+  for (const item of [undefined, {id:'item-q1',reviewStatus:2}, {id:'item-q1',reviewStatus:3}, {id:'another',reviewStatus:1}]) {
+    p.ui.items.value = item ? {q1:item} : {}
+    assert.doesNotMatch(await p.html(), /class="remove-mistake"/)
+    await p.ui.removeMistake('q1')
+  }
+  p.ui.items.value = {q1:{id:'item-q1',reviewStatus:1}}
+  p.ui.itemErrors.value = {q1:'Status unavailable'}
+  assert.doesNotMatch(await p.html(), /class="remove-mistake"/)
+  await p.ui.removeMistake('q1')
+  assert.equal(p.calls.filter(call => call.url.includes('/remove-mistake?')).length,0)
+  p.dispose()
+})
+
+test('removal preserves the card on failure and releases crop URLs only after successful removal', async () => {
+  const data = job(), writes = []
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled:true, canRemoveMistake:true })
+    if (url.includes('/remove-mistake?')) {
+      writes.push(JSON.parse(options.body))
+      if (writes.length === 1) return fail(503, 'EMENDA_REMOVE_UNAVAILABLE')
+      data.questions = []; data.version++
+      return ok({ questionId:'q1', version:data.version })
+    }
+    return routes(url, options, { job:data })
+  })
+  await flush(); await p.ui.openJob('job1')
+  assert.match(await p.html(), /不是错题/)
+  await p.ui.removeMistake('q1')
+  assert.match(await p.html(), /识题服务暂未开放移除错题/); assert.equal(p.ui.mistakes.value.length, 1)
+  const cropUrls = p.created.map(image => image.url)
+  await p.ui.removeMistake('q1')
+  assert.deepEqual(writes, [{expectedVersion:2},{expectedVersion:2}])
+  assert.equal(p.ui.mistakes.value.length, 0); assert.equal(p.ui.selected.value.sources.length, 2)
+  assert.ok(cropUrls.length && cropUrls.every(url => p.revoked.includes(url)))
+  assert.doesNotMatch(await p.html(), /不是错题/); p.dispose()
+})
+
+test('task reanalysis retries the same instruction safely and includes a correct answer without changing its outcome', async () => {
   const data = job({ questions: [] }), requests = []
   const p = page((url, options) => {
-    if (url.endsWith('/options')) return ok({enabled:true, canAddMistake:true})
-    if (url.includes('/add-mistake?')) {
+    if (url.endsWith('/options')) return ok({enabled:true, canReanalyze:true})
+    if (url.includes('/reanalyze?')) {
       requests.push(JSON.parse(options.body))
       if (requests.length === 1) return fail(503, 'EMENDA_ADD_UNAVAILABLE')
       const included = q('q1', '6', {includedByRequest:true})
       included.question.outcome = 'correct'
       data.questions.push(included)
-      return ok({questionId:'q1', itemId:'item-q1'})
+      return ok({jobId:data.id, version:++data.version})
     }
     return routes(url, options, {job:data})
   })
   await flush(); await p.ui.openJob('job1')
-  assert.match(await p.html(), /增加错题/)
-  await p.ui.addMistake('   '); assert.equal(requests.length, 0)
+  assert.match(await p.html(), /补充分析提示/)
+  await p.ui.reanalyze('   '); assert.equal(requests.length, 0)
   const instruction = '虽然第6题做对了，但是我依然想加入错题本'
-  await p.ui.addMistake(instruction); assert.ok(p.ui.error.value)
-  await p.ui.addMistake(instruction)
+  await p.ui.reanalyze(instruction); assert.ok(p.ui.error.value)
+  await p.ui.reanalyze(instruction)
   assert.equal(requests.length, 2)
   assert.deepEqual(requests[0], requests[1])
-  assert.deepEqual(Object.keys(requests[0]).sort(), ['instruction','requestKey'])
+  assert.deepEqual(Object.keys(requests[0]).sort(), ['expectedVersion','instruction','requestKey'])
   assert.equal(requests[0].instruction, instruction)
   assert.equal(p.ui.incorrectCount.value, 0); assert.equal(p.ui.correctCount.value, 1)
   assert.match(await p.html(), /主动收录 · 作答正确/); p.dispose()
-})
-
-test('single-question proposal cannot include an edit to another question', async () => {
-  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSuggest:true })
-    : options.method === 'POST' ? ok({ id:'draft', expectedVersion:2, changes:[{ questionId:'other', summary:'unrelated change', regions:[] }] })
-      : routes(url, options))
-  await flush(); await p.ui.openJob('job1')
-  assert.equal(await p.ui.adjust('q1', { kind:'suggest', scope:'question', instruction:'Adjust the first crop' }), undefined)
-  assert.ok(p.ui.error.value); assert.equal(p.ui.selected.value.version, 2); p.dispose()
-})
-
-test('supplement attaches files to the selected question and version, not to a new extraction', async () => {
-  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canSupplement:true })
-    : options.method === 'POST' ? ok({ success:true }) : routes(url, options))
-  await flush(); await p.ui.openJob('job1')
-  await p.ui.adjust('q1', { kind:'append-images', files:[new File(['x'], 'extra.png', { type:'image/png' })] })
-  const writes = p.calls.filter(call => call.options.method === 'POST')
-  assert.equal(writes.length, 1); assert.match(writes[0].url, /questions\/q1\/append-images\?studentId=student-a/)
-  assert.equal(writes[0].options.body.get('expectedVersion'), '2'); assert.equal(writes[0].options.body.get('images').name, 'extra.png')
-  assert.equal(p.ui.items.value.q1.reviewStatus, 1); p.dispose()
-})
-
-test('mixed-subject job sends only the selected question crop; stale save does not confirm or replace the upload', async () => {
-  const mixed = job({ questions: [q(), { ...q('q2'), question: { ...q('q2').question, subject: 2 } }] })
-  const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canReviseQuestion:true })
-    : options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options, { job:mixed }))
-  await flush(); await p.ui.openJob('job1')
-  assert.equal(p.ui.questions.value.length, 2)
-  const regions = [{sourceId:'s2', x0:.1, y0:0, x1:1, y1:.9}]
-  await p.ui.adjust('q2', { kind:'recrop', regions })
-  const writes = p.calls.filter(call => call.options.method === 'POST')
-  assert.equal(writes.length, 1); assert.ok(writes[0].url.includes('/job1/questions/q2/recrop?'))
-  const { requestKey, ...change } = JSON.parse(writes[0].options.body)
-  assert.match(requestKey, /^[0-9a-f-]{36}$/)
-  assert.deepEqual(change, { kind:'recrop', regions, expectedVersion:2 })
-  assert.match(p.ui.error.value, /冲突/); assert.equal(p.ui.items.value.q1.reviewStatus, 1)
-  assert.equal(p.ui.selected.value.questions.length, 2); p.dispose()
 })
 
 test('review requires a positive current revision and sends it without refreshing', async () => {
