@@ -27,6 +27,8 @@ internal static class EmendaWireValidation
         foreach (var property in value.EnumerateObject()) Valid(seen.Add(property.Name));
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
+            // Progress is produced by the portal after authorization, never supplied by Emenda.
+            if (type == typeof(EmendaJob) && property.Name == nameof(EmendaJob.ReviewProgress)) continue;
             if (type == typeof(EmendaQuestionView) && property.Name == "IncludedByRequest" && !value.TryGetProperty("includedByRequest", out _))
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.

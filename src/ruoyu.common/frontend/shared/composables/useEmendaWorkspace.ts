@@ -436,8 +436,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       clearTimeout(poll)
       error.value = ''; notice.value = ''
       void openJob(job.id, true)
-    } else if (!listing.value && jobs.value.some(active)) {
-      void loadJobs(page.value, true)
+    } else if (!listing.value && jobs.value.some(row => active(row) || row.status === 'Succeeded')) {
+      // Confirmations from another portal do not change the extraction version.
+      void loadJobs(page.value, !jobs.value.some(row => row.status === 'Succeeded'))
     }
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })

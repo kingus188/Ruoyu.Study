@@ -203,7 +203,10 @@ function showDetail(id: string) {
 function dismiss() { container.value?.close() }
 function onDialogClose() {
   // A queued native close event may arrive after the next record has opened.
-  if (!container.value?.open) { close() }
+  if (!container.value?.open) {
+    close()
+    void loadJobs()
+  }
 }
 function reupload(status: string) {
   dismiss()

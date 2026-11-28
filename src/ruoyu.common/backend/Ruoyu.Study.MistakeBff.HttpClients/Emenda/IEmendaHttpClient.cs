@@ -5,6 +5,7 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 public interface IEmendaHttpClient
 {
     Task<List<EmendaJob>> ListJobsAsync(string studentId, int page, CancellationToken ct = default);
+    Task<EmendaJob> WithReviewProgressAsync(EmendaJob job, IReadOnlySet<int>? subjects, CancellationToken ct);
     Task<EmendaJob> GetJobAsync(Guid id, CancellationToken ct = default);
     Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default);
     Task<int> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct);

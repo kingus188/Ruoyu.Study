@@ -114,7 +114,7 @@ async function main() {
       await page.locator('button[type=submit]').click()
       await page.locator('.upload-card.status-recognized img').evaluate(img => img.decode())
       reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
-      await page.getByText('去核对 ›', { exact: true }).click()
+      await page.locator('.upload-card.status-recognized').first().click()
       const dialog = page.locator('.extraction-dialog[open]')
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
       const gallery = dialog.getByRole('region', { name: '原图', exact: true })
@@ -194,7 +194,7 @@ async function main() {
       await dialog.getByRole('button', { name: '关闭详情' }).click()
       firstConfirmed = true
       reads.length = 0
-      await page.getByText('去核对 ›', { exact: true }).click()
+      await page.locator('.upload-card.status-recognized').first().click()
       const disclosure = card.getByRole('button', { name: /已确认.*展开/ })
       await disclosure.waitFor()
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false')
@@ -222,7 +222,7 @@ async function main() {
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         reads.length = 0
         sourceCount = 4
-        await page.getByText('去核对 ›', { exact: true }).click()
+        await page.locator('.upload-card.status-recognized').first().click()
         await gallery.locator('.thumb img').nth(2).waitFor()
         assert.deepEqual(reads, ['source-2:medium', 'source-2:thumbnail', 'source-1:thumbnail', 'source-3:thumbnail'])
         await gallery.getByRole('button', { name: '第 3 张原图', exact: true }).click()
@@ -232,7 +232,7 @@ async function main() {
         assert.equal(reads.filter(read => read === 'source-4:medium').length, 2)
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         sourceCount = 0
-        await page.getByText('去核对 ›', { exact: true }).click()
+        await page.locator('.upload-card.status-recognized').first().click()
         await dialog.locator('.question').first().waitFor()
         assert.equal(await gallery.count(), 0)
       }

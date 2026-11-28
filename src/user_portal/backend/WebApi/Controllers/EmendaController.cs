@@ -50,7 +50,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
             var jobs = await EmendaClient.ListJobsAsync(student.Id, page, ct);
             if (jobs.Any(job => !string.Equals(job.StudentId, student.Id, StringComparison.OrdinalIgnoreCase)))
                 throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
-            return Ok(new { success = true, data = jobs, hasMore = jobs.Count == 20 });
+            return Ok(new { success = true, data = await WithReviewProgressAsync(jobs, null, ct), hasMore = jobs.Count == 20 });
         }, ct);
 
     [HttpPost("extractions")]

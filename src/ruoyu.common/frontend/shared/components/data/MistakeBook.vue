@@ -8,7 +8,7 @@
       <template #records="records">
         <section class="workspace-section" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
-            <h2 id="processing-heading">处理中</h2>
+            <h2 id="processing-heading">上传记录</h2>
           </div>
           <p v-if="records.listError" class="compact-empty" role="alert">
             {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
