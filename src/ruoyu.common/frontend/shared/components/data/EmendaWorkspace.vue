@@ -36,7 +36,7 @@
               <div class="question-head">
                 <div class="question-title">
                   <span class="subject">{{ subjects[view.question.subject] || '未知学科' }}</span>
-                  <small v-if="view.includedByRequest && view.question.outcome === 'correct'">主动收录 · 作答正确</small>
+                  <small v-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
                 <div class="question-tools">
@@ -90,19 +90,25 @@
                 <div v-if="!outsideReviewSubjects(view) && items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
-                  <strong>{{ panel === 'remove-' + view.question.id ? '移除' + questionName(view) + '？' : '将' + questionName(view) + '收录到错题本？' }}</strong>
-                  <p>{{ panel === 'remove-' + view.question.id ? '这道题及其裁图将从本次上传中移除，上传原图会保留。' : '确认后将进入已确认错题，无法再从本次上传中移除。' }}</p>
+                  <template v-if="panel === 'remove-' + view.question.id">
+                    <strong>{{ isRequestedCorrect(view) ? '取消收录' : '移除' }}{{ questionName(view) }}？</strong>
+                    <p>{{ isRequestedCorrect(view) ? '这道题会从错题清单移除，原题和作答会保留。' : '这道题及其裁图将从本次上传中移除，上传原图会保留。' }}</p>
+                  </template>
+                  <template v-else>
+                    <strong>将{{ questionName(view) }}收录到错题本？</strong>
+                    <p>确认后将进入已确认错题，无法再从本次上传中移除。</p>
+                  </template>
                   <div class="check-actions">
-                    <button type="button" data-panel-focus @click="cancelPanel">取消</button>
+                    <button type="button" data-panel-focus @click="cancelPanel">{{ withdrawing(view) ? '保留收录' : '取消' }}</button>
                     <button class="commit" type="button" :disabled="writing || detailLoading" @click="commitDecision(view)">
-                      {{ panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
+                      {{ withdrawing(view) ? '确定取消收录' : panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
                     </button>
                   </div>
                 </div>
                 <div v-else-if="!outsideReviewSubjects(view) && items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
                   <button v-if="canRemoveMistake(view)" class="remove-mistake" type="button" :disabled="writing || detailLoading"
                     :data-trigger="'remove-' + view.question.id" @click="togglePanel('remove-' + view.question.id)">
-                    <span aria-hidden="true" class="remove-icon"></span>{{ removingId === view.question.id ? '正在移除…' : '不是错题' }}
+                    <span aria-hidden="true" class="remove-icon"></span>{{ removalLabel(view) }}
                   </button>
                   <strong v-else-if="items[view.question.id]!.reviewStatus !== 1">{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
                   <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="button"
@@ -128,7 +134,7 @@ import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
-import { isJudgedMistake, isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
@@ -150,6 +156,12 @@ const expandedConfirmed = ref(new Set<string>())
 const panel = ref('')
 const drafts = ref<Record<string, string>>({ task: '' })
 function questionName(view: EmendaQuestionView) { return view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '这道题' }
+function withdrawing(view: EmendaQuestionView) { return panel.value === 'remove-' + view.question.id && isRequestedCorrect(view) }
+function removalLabel(view: EmendaQuestionView) {
+  const busy = removingId.value === view.question.id
+  if (isRequestedCorrect(view)) return busy ? '正在取消…' : '取消收录'
+  return busy ? '正在移除…' : '不是错题'
+}
 async function cancelPanel() {
   const key = panel.value
   panel.value = ''

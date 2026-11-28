@@ -41,7 +41,10 @@ export function isJudgedMistake(view: EmendaQuestionView) {
   return view.question.outcome === 'incorrect' || view.question.outcome === 'unknown'
 }
 export function isRecognizedMistake(view: EmendaQuestionView) {
-  return !view.itemDeleted && (isJudgedMistake(view) || (!!view.itemId && view.includedByRequest === true))
+  return !view.itemDeleted && (isJudgedMistake(view) || (!!view.itemId && isRequestedCorrect(view)))
+}
+export function isRequestedCorrect(view: EmendaQuestionView) {
+  return view.question.outcome === 'correct' && view.includedByRequest === true
 }
 export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
@@ -285,7 +288,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function canRemoveMistake(view: EmendaQuestionView) {
     const id = view.question.id, item = items.value[id]
     return options.value?.canRemoveMistake === true && !outsideReviewSubjects(view) && selected.value?.status === 'Succeeded' &&
-      isJudgedMistake(view) && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
+      isRecognizedMistake(view) && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
   async function reloadAfterMutation(jobId: string, committedVersion: number, generation: number, detail: number) {
@@ -317,14 +320,15 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
       }
-      notice.value = '已移除这道错题，并清理了关联题图。'
+      notice.value = isRequestedCorrect(target) ? '已取消收录，原题和作答已保留。' : '已移除这道错题，并清理了关联题图。'
       afterSave?.(nextId)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
         await openJob(job.id)
         if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
-          notice.value = '题目状态已变化，已重新读取本次上传。'
+          notice.value = isRequestedCorrect(target) && items.value[id]?.reviewStatus === 2
+            ? '这道题已确认收录。' : '题目状态已变化，已重新读取本次上传。'
           afterSave?.(selected.value?.questions.some(view => view.question.id === id) ? id : nextId)
         }
       } else {

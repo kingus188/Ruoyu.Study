@@ -54,20 +54,23 @@ public sealed class EmendaReviewBoundaryTests
         return (T)payload.GetType().GetProperty("data")!.GetValue(payload)!;
     }
 
-    [Fact]
-    public async Task RemovalChecksTheJobSubjectOutcomeAndVersionBeforeCallingEmenda()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemovalChecksTheJobSubjectOutcomeAndVersionBeforeCallingEmenda(bool requestedCorrect)
     {
         var controller = Controller(true, true, 2);
         var target = Question(_question, 2);
+        if (requestedCorrect) target = target with { Question = target.Question with { Outcome = "correct", IncludedByRequest = true } };
         var foreign = Question(Guid.NewGuid(), 3);
-        var voluntary = Question(Guid.NewGuid(), 2);
-        voluntary = voluntary with { IncludedByRequest = true, Question = voluntary.Question with { Outcome = "correct" } };
-        var job = Job(target, foreign, voluntary);
+        var correct = Question(Guid.NewGuid(), 2);
+        correct = correct with { Question = correct.Question with { Outcome = "correct" } };
+        var job = Job(target, foreign, correct);
         _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
         SetupItem();
         _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Assert.Equal(403, Code(await controller.RemoveMistakeAsync(_job, foreign.Question.Id, Student, new(1), default)));
-        Assert.Equal(409, Code(await controller.RemoveMistakeAsync(_job, voluntary.Question.Id, Student, new(1), default)));
+        Assert.Equal(409, Code(await controller.RemoveMistakeAsync(_job, correct.Question.Id, Student, new(1), default)));
         Assert.Equal(409, Code(await controller.RemoveMistakeAsync(_job, _question, Student, new(2), default)));
         Assert.Equal(404, Code(await controller.RemoveMistakeAsync(_job, Guid.NewGuid(), Student, new(1), default)));
         Assert.Equal(200, Code(await controller.RemoveMistakeAsync(_job, _question, Student, new(1), default)));

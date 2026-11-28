@@ -199,7 +199,17 @@ async function run() {
       await card(13).waitFor()
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
-      if (role === 'teacher') await card(13).getByText('主动收录 · 作答正确').waitFor()
+      if (role === 'teacher') {
+        await card(13).getByText('主动收录 · 作答正确').waitFor()
+        for (const peer of portals) {
+          await peer.open()
+          const collected = peer.p.locator('[data-question-id=q13]')
+          await collected.getByRole('button', {name:'取消收录', exact:true}).click()
+          await collected.getByRole('button', {name:'确定取消收录', exact:true}).waitFor()
+          await collected.getByRole('button', {name:'保留收录', exact:true}).click()
+          assert.equal(await collected.getByRole('button', {name:'不是错题'}).count(),0)
+        }
+      }
       assert.equal(questions.length,2);assert.equal(reviews.get('q12'),2);assert.equal(reviewWrites,1)
       await capture('missing-return')
       if (role === 'user') {
@@ -221,7 +231,7 @@ async function run() {
       await peers[0].p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()
       for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()}
       assert.deepEqual(savedBy,[role]);assert.equal(reviewWrites,2)
-      if (role === 'teacher') assert.equal(await card(13).getByRole('button',{name:'不是错题'}).count(),0)
+      for (const peer of portals) assert.equal(await peer.p.locator('[data-question-id=q13]').getByRole('button',{name:'取消收录',exact:true}).count(),0)
       assert.equal(await remove(card(12)).count(),0)
       assert.equal(await remove(card(13)).count(),0)
       reset()
