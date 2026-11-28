@@ -16,6 +16,7 @@ public sealed class EmendaServiceOptions
     private static bool AssertionValue(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 2048
         && value == value.Trim() && !value.Any(char.IsControl);
 
+    public bool TaskReanalysisEnabled { get; set; }
     public bool CallerRevisionsEnabled { get; set; }
     public string TutorBaseUrl { get; set; } = "";
     public string TutorAnalysisKey { get; set; } = "";

@@ -19,13 +19,13 @@ public sealed class EmendaReviewBoundaryTests
     private readonly Mock<IStudentInfoFetcher> _students = new();
     private readonly Mock<ISubjectResolver> _subjects = new();
     private readonly Mock<IRoleStore> _staff = new();
-    private bool _revisionsEnabled;
+    private bool _revisionsEnabled, _reanalysisEnabled;
     private EmendaReviewController Controller(bool enrolled = true, bool linked = true, params int[] subjects)
     {
         _staff.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(enrolled);
         _students.Setup(s => s.FetchAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(linked ? [new StudentInfo { Id = Student, Grade = 7 }] : []);
         _subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects.ToList());
-        return new(_client.Object, new() { Enabled = true, CallerRevisionsEnabled = _revisionsEnabled }, _students.Object, _subjects.Object, _staff.Object)
+        return new(_client.Object, new() { Enabled = true, CallerRevisionsEnabled = _revisionsEnabled, TaskReanalysisEnabled = _reanalysisEnabled }, _students.Object, _subjects.Object, _staff.Object)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "teacher-account"), new Claim(ClaimTypes.Role, "teacher")], "Test")) } }
@@ -52,6 +52,28 @@ public sealed class EmendaReviewBoundaryTests
     {
         var payload = Assert.IsType<OkObjectResult>(value).Value!;
         return (T)payload.GetType().GetProperty("data")!.GetValue(payload)!;
+    }
+
+    [Fact]
+    public async Task RemovalChecksTheJobSubjectOutcomeAndVersionBeforeCallingEmenda()
+    {
+        _revisionsEnabled = true;
+        var controller = Controller(true, true, 2);
+        var target = Question(_question, 2);
+        var foreign = Question(Guid.NewGuid(), 3);
+        var voluntary = Question(Guid.NewGuid(), 2);
+        voluntary = voluntary with { IncludedByRequest = true, Question = voluntary.Question with { Outcome = "correct" } };
+        var job = Job(target, foreign, voluntary);
+        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        SetupItem();
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        Assert.Equal(403, Code(await controller.RemoveMistakeAsync(_job, foreign.Question.Id, Student, new(1), default)));
+        Assert.Equal(409, Code(await controller.RemoveMistakeAsync(_job, voluntary.Question.Id, Student, new(1), default)));
+        Assert.Equal(409, Code(await controller.RemoveMistakeAsync(_job, _question, Student, new(2), default)));
+        Assert.Equal(404, Code(await controller.RemoveMistakeAsync(_job, Guid.NewGuid(), Student, new(1), default)));
+        Assert.Equal(200, Code(await controller.RemoveMistakeAsync(_job, _question, Student, new(1), default)));
+        Assert.Equal(403, Code(await Controller(true, false, 2).RemoveMistakeAsync(_job, _question, Student, new(1), default)));
+        _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -90,6 +112,25 @@ public sealed class EmendaReviewBoundaryTests
         Assert.Equal(403, Code(await controller.RecropAsync(_job, other.Question.Id, Student, body, default)));
         Assert.Equal(409, Code(await controller.RecropAsync(_job, _question, Student, body with { ExpectedVersion = 2 }, default)));
         Assert.Equal(200, Code(await controller.RecropAsync(_job, _question, Student, body, default)));
+    }
+
+    [Fact]
+    public async Task ReanalysisRequiresAnEnabledLinkedJobAndServerDerivedSubjects()
+    {
+        _revisionsEnabled = true;
+        var key = Guid.NewGuid();
+        var body = new EmendaReanalysisRequest(1, key, " Read both pages together. ");
+        Assert.Equal(503, Code(await Controller(true, true, 2).ReanalyzeAsync(_job, Student, body, default)));
+        _reanalysisEnabled = true;
+        var controller = Controller(true, true, 2);
+        var job = Job(Question(_question, 2), Question(Guid.NewGuid(), 3));
+        _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
+        _client.Setup(c => c.ReanalyzeAsync(job, 1, key, "Read both pages together.",
+            It.Is<int[]>(s => s.SequenceEqual(new[] { 2 })), default)).ReturnsAsync(2);
+        Assert.Equal(400, Code(await controller.ReanalyzeAsync(_job, Student, body with { Instruction = " " }, default)));
+        Assert.Equal(409, Code(await controller.ReanalyzeAsync(_job, Student, body with { ExpectedVersion = 2 }, default)));
+        Assert.Equal(200, Code(await controller.ReanalyzeAsync(_job, Student, body, default)));
+        Assert.Equal(403, Code(await Controller(true, false, 2).ReanalyzeAsync(_job, Student, body, default)));
     }
 
     [Fact]

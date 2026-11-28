@@ -622,6 +622,66 @@ public sealed class EmendaHttpClientTests
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
     private static EmendaHttpClient CreateClient(HttpClient http, EmendaServiceOptions options) => new(http, options, new EmendaStudentAssertionSigner(options));
     [Theory]
+    [InlineData(200, true, true, 200)]
+    [InlineData(200, false, true, 502)]
+    [InlineData(200, true, false, 502)]
+    [InlineData(202, true, true, 502)]
+    [InlineData(405, true, true, 503)]
+    [InlineData(409, false, true, 409)]
+    public async Task RemoveMistakeRequiresBoundReceiptAndCompletedCleanup(int status, bool cleaned, bool matchesTarget, int expected)
+    {
+        var job = Job();
+        var target = job.Questions.Single();
+        using var http = new HttpClient(new AsyncHandler(async request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/remove-mistake", request.RequestUri!.AbsolutePath);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            Assert.Equal(job.Version, json.RootElement.GetProperty("expectedVersion").GetInt32());
+            Assert.Equal(target.ItemId, json.RootElement.GetProperty("itemId").GetGuid());
+            Assert.Equal((int)MistakeReviewStatus.PendingReview, json.RootElement.GetProperty("expectedReviewStatus").GetInt32());
+            return Response(new { jobId = JobId, studentId = Student, questionId = matchesTarget ? QuestionId : Guid.NewGuid(),
+                itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }, (HttpStatusCode)status);
+        }));
+        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var remove = () => client.RemoveMistakeAsync(job, target, default);
+        if (expected == 200) await remove();
+        else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(remove)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(200, 0, true, 200)]
+    [InlineData(200, 1, true, 200)]
+    [InlineData(200, 2, true, 502)]
+    [InlineData(200, 1, false, 502)]
+    [InlineData(405, 1, true, 503)]
+    [InlineData(409, 1, true, 409)]
+    public async Task ReanalysisValidatesTaskReceiptAndCurrentVersion(int status, int increment, bool matchingKey, int expected)
+    {
+        var job = Job();
+        var key = Guid.NewGuid();
+        const string instruction = "Read both pages together.";
+        using var http = new HttpClient(new AsyncHandler(async request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/reanalyze", request.RequestUri!.AbsolutePath);
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
+            var body = json.RootElement;
+            Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
+            Assert.Equal(job.Version, body.GetProperty("expectedVersion").GetInt32());
+            Assert.Equal(instruction, body.GetProperty("instruction").GetString());
+            Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
+            return Response(new { jobId = JobId, studentId = Student, requestKey = matchingKey ? key : Guid.NewGuid(),
+                version = job.Version + increment }, (HttpStatusCode)status);
+        }));
+        var client = CreateClient(http, new() { Enabled = true, CallerRevisionsEnabled = true,
+            TaskReanalysisEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
+        var run = () => client.ReanalyzeAsync(job, job.Version, key, instruction, [2], default);
+        if (expected == 200) Assert.Equal(job.Version + increment, await run());
+        else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(run)).StatusCode);
+    }
+
+    [Theory]
     [InlineData(200, 2, 200)]
     [InlineData(200, 3, 502)]
     [InlineData(202, 2, 502)]

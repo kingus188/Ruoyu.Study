@@ -1,11 +1,7 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
-  canAddMistake?: boolean; canAnalyzeRegion?: boolean
-  canReadOriginals?: boolean; canReviseQuestion?: boolean; canSuggest?: boolean; canSupplement?: boolean
-}
-export interface EmendaSuggestion {
-  id: string; expectedVersion: number
-  changes: { questionId?: string; summary: string; regions: EmendaRegion[] }[]
+  canReanalyze?: boolean; canRemoveMistake?: boolean
+  canReadOriginals?: boolean
 }
 export interface EmendaJob {
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null
@@ -22,13 +18,10 @@ export interface EmendaQuestionView {
 }
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
-/** Emenda display sizes: lists and cards use variants; viewers and the box editor use full. */
+/** Emenda display sizes: lists and cards use variants; viewers use full. */
 export type EmendaImageSize = 'full' | 'medium' | 'small' | 'thumbnail'
 export interface EmendaRequestInit extends RequestInit { onUploadProgress?: (percent: number) => void }
 export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promise<Response>
-
-export interface EmendaRegionResult { question: EmendaQuestionView['question'] | null; region: EmendaRegion | null }
-export type AnalyzeRegion = (questionId: string, region: EmendaRegion) => Promise<EmendaRegionResult | undefined>
 
 export interface UploadCardRecord {
   [key: string]: unknown

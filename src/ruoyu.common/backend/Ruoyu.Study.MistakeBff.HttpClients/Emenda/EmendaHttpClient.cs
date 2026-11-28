@@ -76,6 +76,41 @@ public sealed class EmendaHttpClient : IEmendaHttpClient
         return receipt;
     }
 
+    private sealed record ReanalysisReceipt(Guid JobId, string StudentId, Guid RequestKey, int Version);
+
+    public async Task<int> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct)
+    {
+        if (!options.CallerRevisionsEnabled || !options.TaskReanalysisEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        var receipt = await ReadAsync<ReanalysisReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/reanalyze",
+            JsonContent.Create(new { expectedVersion, requestKey, instruction, allowedSubjects }), ct, checkResponse: response =>
+            {
+                if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_REANALYSIS_UNAVAILABLE");
+                if ((int)response.StatusCode == 403) throw Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
+                if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_INVALID_HINT");
+                if (response.IsSuccessStatusCode) Valid(response.StatusCode == System.Net.HttpStatusCode.OK);
+            });
+        Valid(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.RequestKey == requestKey &&
+            (receipt.Version == expectedVersion || (long)receipt.Version == (long)expectedVersion + 1));
+        return receipt.Version;
+    }
+
+    internal sealed record RemovalReceipt(Guid JobId, string StudentId, Guid QuestionId, Guid ItemId, int Version, bool CleanupComplete);
+
+    public async Task RemoveMistakeAsync(EmendaJob job, EmendaQuestionView target, CancellationToken ct)
+    {
+        if (!options.CallerRevisionsEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
+        if (target.ItemId is not Guid itemId) throw Failure(409, "EMENDA_REVIEW_REJECTED");
+        var questionId = target.Question.Id;
+        var receipt = await ReadAsync<RemovalReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/questions/{questionId:D}/remove-mistake",
+            JsonContent.Create(new { expectedVersion = job.Version, itemId, expectedReviewStatus = (int)MistakeReviewStatus.PendingReview }), ct, checkResponse: response =>
+            {
+                if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_REMOVE_UNAVAILABLE");
+                if (response.IsSuccessStatusCode) Valid(response.StatusCode == System.Net.HttpStatusCode.OK);
+            });
+        Valid(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.QuestionId == questionId &&
+            receipt.ItemId == target.ItemId && receipt.Version == job.Version + 1 && receipt.CleanupComplete);
+    }
+
     public async Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested(); Student(studentId); EnsureEnabled();

@@ -1,11 +1,14 @@
 <template>
   <section class="record-photos" aria-label="题目图片">
     <div class="detail-image-wrapper">
-      <MistakeImage :src="images[index]" :alt="`第 ${index + 1} 张题图`" @click="emit('preview', index)" />
-      <button type="button" class="record-photo-zoom record-detail-zoom" :aria-label="`放大第 ${index + 1} 张图片`"
-        title="查看大图" @click="emit('preview', index)">
-        <PhotoZoomIcon />
-      </button>
+      <template v-if="images[index]">
+        <MistakeImage :src="images[index]" :alt="`第 ${index + 1} 张题图`" @click="emit('preview', index)" />
+        <button type="button" class="record-photo-zoom record-detail-zoom" :aria-label="`放大第 ${index + 1} 张图片`"
+          title="查看大图" @click="emit('preview', index)">
+          <PhotoZoomIcon />
+        </button>
+      </template>
+      <slot v-else name="unavailable" :index="index" />
       <button v-if="canDelete" type="button" class="delete-photo" aria-label="删除当前图片" @click="emit('delete', index)">×</button>
     </div>
     <div v-if="images.length > 1" class="gallery-controls">
@@ -13,7 +16,8 @@
         <div v-for="(url, i) in images" :key="i" class="thumb-cell">
           <button type="button" class="thumbnail-item" :class="{ active: i === index }"
             :aria-label="`显示第 ${i + 1} 张题图`" :aria-pressed="i === index" @click="index = i">
-            <MistakeImage :src="thumbnails[i] || url" alt="" loading="lazy" />
+            <MistakeImage v-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
+            <span v-else>{{ i + 1 }}</span>
           </button>
           <button v-if="canDelete" type="button" class="delete-thumb" :aria-label="`删除第 ${i + 1} 张图片`"
             @click="emit('delete', i)">×</button>
@@ -38,7 +42,7 @@ import MistakeImage from '../common/MistakeImage.vue'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 
 const props = defineProps<{ images: string[]; thumbnails: string[]; canDelete?: boolean }>()
-const emit = defineEmits<{ preview: [index: number]; delete: [index: number] }>()
+const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number] }>()
 const index = ref(0)
 const strip = ref<HTMLElement | null>(null)
 
@@ -51,6 +55,7 @@ watch(() => props.images.length, length => {
 })
 
 watch(index, () => {
+  emit('select', index.value)
   const track = strip.value
   const cell = track?.children[index.value]
   if (!track || !cell) return
