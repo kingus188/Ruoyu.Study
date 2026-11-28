@@ -98,8 +98,8 @@ public class MistakeController : ControllerBase
                         .Select(p => ConversationMistakeImages.Url(item, p, "small"))
                         .ToList(),
                     Description = item.RootCause,
-                    // List cards carry text only for conversation mistakes, as before the unified content.
-                    QuestionText = conversation ? item.Content.Statement : null, StudentAnswer = conversation ? item.Content.StudentAnswer : null,
+                    QuestionText = MistakeSourceKind.IsManaged(item) ? item.Content.Statement : null,
+                    StudentAnswer = conversation ? item.Content.StudentAnswer : null,
                     Evidence = conversation ? item.Content.Evidence : null, ReferenceAnswer = conversation ? item.Content.ReferenceAnswer : null,
                     AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 };

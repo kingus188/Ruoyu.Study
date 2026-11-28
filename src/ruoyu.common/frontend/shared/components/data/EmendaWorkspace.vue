@@ -27,7 +27,7 @@
           label="希望 AI 结合哪些信息重新分析这次上传？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="重新分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
-        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary?.incorrect === 0 }">
+        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary?.incorrect === 0 && !reviewQuestions.length }">
           <div class="record-results">
             <p v-if="active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
             <p v-if="selected.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>

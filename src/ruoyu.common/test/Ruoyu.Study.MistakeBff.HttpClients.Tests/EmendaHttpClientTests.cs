@@ -803,6 +803,34 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RequestedCorrectAnswerRemainsVisibleWithoutIncreasingIncorrectCount(bool hasIncorrect)
+    {
+        var job = Job();
+        var correct = job.Questions.Single() with {
+            Question = job.Questions[0].Question with {
+                Id = Guid.NewGuid(), Outcome = "correct", QuestionNumber = "6", IncludedByRequest = true }
+        };
+        if (!hasIncorrect) job.Questions.Clear();
+        job.Questions.Add(correct);
+        var wire = JsonSerializer.SerializeToNode(job, Json)!;
+        // Emenda sends includedByRequest on the nested question.
+        foreach (var row in wire["questions"]!.AsArray()) row!.AsObject().Remove("includedByRequest");
+        using var http = new HttpClient(new Handler(req => req.RequestUri!.AbsolutePath.EndsWith("/summary")
+            ? Response(new { job.Id, job.Status, job.Version, groups = new[] { new {
+                summary = new { total = 6, incorrect = hasIncorrect ? 1 : 0 },
+                mistakes = job.Questions.Select(q => new { questionId = q.Question.Id, includedByRequest = q.IncludedByRequest }) } } })
+            : Response(wire)));
+        var client = CreateClient(http, Options());
+        var result = await client.WithResultSummaryAsync(await client.GetJobAsync(JobId), default);
+        Assert.Equal(new EmendaResultCounts(6, hasIncorrect ? 1 : 0), result.Summary);
+        var requested = Assert.Single(result.Questions, q => q.IncludedByRequest);
+        Assert.Equal("6", requested.Question.QuestionNumber);
+        Assert.Equal("correct", requested.Question.Outcome);
+    }
+
+    [Theory]
     [InlineData("stale")]
     [InlineData("foreign")]
     [InlineData("invalid count")]

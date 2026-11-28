@@ -29,7 +29,7 @@ internal static class EmendaWireValidation
         {
             // The adapter adds summary counts after reading the authorized summary endpoint.
             if (type == typeof(EmendaJob) && property.Name == nameof(EmendaJob.Summary)) continue;
-            if (type == typeof(EmendaQuestionView) && property.Name == "IncludedByRequest" && !value.TryGetProperty("includedByRequest", out _))
+            if ((type == typeof(EmendaQuestion) || type == typeof(EmendaQuestionView)) && property.Name == nameof(EmendaQuestion.IncludedByRequest) && !value.TryGetProperty("includedByRequest", out _))
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"

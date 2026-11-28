@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using FluentAssertions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -29,6 +30,8 @@ public class MistakeControllerTests : TestBase
         };
         mockResponse.Items.Add(new MistakeItemDto
         {
+            SourceKind = MistakeSourceKind.Extraction,
+            Content = new() { Statement = "36 ÷ 6 = ?" },
             Id = "mistake-1",
             StudentId = OwnStudentId,
             ReviewStatus = MistakeReviewStatus.Confirmed,
@@ -53,6 +56,8 @@ public class MistakeControllerTests : TestBase
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        var page = await response.Content.ReadFromJsonAsync<WebApi.Models.MistakeListResponse>();
+        page!.Data.Should().ContainSingle().Which.QuestionText.Should().Be("36 ÷ 6 = ?");
     }
 
     [Fact]
