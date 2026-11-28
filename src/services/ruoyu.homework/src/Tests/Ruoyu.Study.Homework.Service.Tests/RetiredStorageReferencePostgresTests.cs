@@ -1,22 +1,53 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Homework.Database;
-using DatabaseInitializer = Ruoyu.Study.Homework.Database.DatabaseInitializer;
 
 namespace Ruoyu.Study.Homework.Service.Tests;
 
 /// <summary>StorageReferences is retired (ADR-0030 step 4): startup drops an earlier release's snapshot table.</summary>
 public sealed class RetiredStorageReferencePostgresTests
 {
+    private const string GuardBody = """
+        BEGIN
+          IF TG_OP='DELETE' AND OLD.expires_at <= clock_timestamp() THEN RETURN OLD; END IF;
+          RAISE EXCEPTION 'reference_snapshot_immutable';
+        END
+        """;
+    private static readonly string LegacySnapshotSql = """
+        CREATE TABLE IF NOT EXISTS storage_reference_snapshot (
+          snapshot_id uuid NOT NULL,
+          requester text NOT NULL,
+          provider text NOT NULL,
+          version text NOT NULL,
+          created_at timestamp with time zone NOT NULL,
+          expires_at timestamp with time zone NOT NULL,
+          coverage text NOT NULL,
+          keys jsonb NOT NULL,
+          entry_count integer NOT NULL,
+          sha256 text NOT NULL,
+          CONSTRAINT "PK_storage_reference_snapshot" PRIMARY KEY(snapshot_id)
+        );
+        CREATE INDEX IF NOT EXISTS "IX_storage_reference_snapshot_expiry" ON storage_reference_snapshot(expires_at);
+        """ + $"""
+        CREATE OR REPLACE FUNCTION guard_storage_reference_snapshot() RETURNS trigger LANGUAGE plpgsql AS $body$
+        {GuardBody}
+        $body$;
+        DROP TRIGGER IF EXISTS trg_reference_snapshot ON storage_reference_snapshot;
+        CREATE TRIGGER trg_reference_snapshot BEFORE UPDATE OR DELETE ON storage_reference_snapshot
+          FOR EACH ROW EXECUTE FUNCTION guard_storage_reference_snapshot();
+        DROP TRIGGER IF EXISTS trg_reference_snapshot_truncate ON storage_reference_snapshot;
+        CREATE TRIGGER trg_reference_snapshot_truncate BEFORE TRUNCATE ON storage_reference_snapshot
+          FOR EACH STATEMENT EXECUTE FUNCTION guard_storage_reference_snapshot();
+        """;
+
     [HomeworkPostgresFact]
     public async Task Startup_DropsTheSnapshotTable_AndStaysIdempotentAsync()
     {
         await using var fixture = await Fixture.CreateAsync();
         await using var context = fixture.Context();
         await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
-        await fixture.SqlAsync(RetiredStorageReferenceSchema.Sql);
+        await fixture.SqlAsync(LegacySnapshotSql);
         await fixture.SqlAsync("""
             INSERT INTO storage_reference_snapshot (snapshot_id,requester,provider,version,created_at,expires_at,coverage,keys,entry_count,sha256)
             VALUES (gen_random_uuid(),'ruoyu.admin.storage-audit','homework','storage-references-v1',now(),now()+interval '1 hour','detail','[]'::jsonb,0,'x');
