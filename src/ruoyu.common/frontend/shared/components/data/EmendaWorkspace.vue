@@ -36,7 +36,8 @@
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">补充分析提示</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
-          label="希望 AI 结合哪些信息重新分析这次上传？" placeholder="例如：第二页是第一页的续答，请结合两页的演算过程核对。"
+          label="希望 AI 结合哪些信息重新分析这次上传？"
+          placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="重新分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': !reviewer && selected.sources.length }">
           <EmendaOriginalGallery v-if="!reviewer && selected.sources.length" :key="selected.id + ':' + version"
@@ -69,7 +70,8 @@
               </div>
               <EmendaHintEditor v-if="panel === 'adjust-' + view.question.id && items[view.question.id]?.reviewStatus === 1"
                 v-model="drafts[view.question.id]" class="question-editor" :label="'希望 AI 怎样调整' + questionName(view) + '？'"
-                placeholder="例如：请把题干上方的图形也裁进来，去掉下一题的内容。" action="调整题目" :busy="writing" @close="cancelPanel" />
+                placeholder="例如：请补上第二页最后一行验算。&#10;或者：我写的是 6，请重新核对。"
+                action="调整题目" :busy="writing" @close="cancelPanel" />
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
                 <div class="question-evidence">
