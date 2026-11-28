@@ -15,7 +15,7 @@ public abstract partial class EmendaControllerBase
         var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
         var target = RequireQuestion(job.Questions, question);
         if (!CanEditSubject(target.Question.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-        if (job.Status != "Succeeded" || body.ExpectedVersion != job.Version || target.ItemDeleted || target.Question.Outcome != "incorrect")
+        if (job.Status != "Succeeded" || body.ExpectedVersion != job.Version || target.ItemDeleted || !target.Question.IsJudgedMistake())
             return Failure(409, "EMENDA_CONFLICT");
         if (target.ItemId == null || (await RequireMistakeAsync(job, question, ct)).ReviewStatus != MistakeReviewStatus.PendingReview)
             return Failure(409, "EMENDA_REVIEW_REJECTED");

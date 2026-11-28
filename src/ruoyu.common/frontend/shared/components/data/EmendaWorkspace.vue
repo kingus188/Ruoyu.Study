@@ -47,7 +47,7 @@
                     <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
                     <span class="disclosure-arrow" aria-hidden="true"></span>
                   </button>
-                  <button v-else-if="view.question.outcome === 'incorrect' && items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
+                  <button v-else-if="isJudgedMistake(view) && items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
                     class="adjust-trigger" :disabled="writing || detailLoading" :data-trigger="'adjust-' + view.question.id"
                     :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
                 </div>
@@ -75,14 +75,14 @@
                 <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
                 <div v-if="view.question.evidence" class="evidence-note"><strong>作答情况</strong><p>{{ view.question.evidence }}</p></div>
                 <details class="analysis-details">
-                  <summary>{{ items[view.question.id]?.reviewStatus === 1 && view.question.outcome === 'incorrect' ? '作答、解析与错因' : '作答与解析' }}</summary>
+                  <summary>{{ items[view.question.id]?.reviewStatus === 1 && isJudgedMistake(view) ? '作答、解析与错因' : '作答与解析' }}</summary>
                   <MistakeAnswerAnalysis :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
                     :explanation="view.question.explanation" />
                   <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
                   <template v-if="!outsideReviewSubjects(view) && items[view.question.id]">
-                    <p v-if="view.question.outcome === 'incorrect' && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
+                    <p v-if="isJudgedMistake(view) && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
                     <div v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form">
-                      <label v-if="options?.canReview && view.question.outcome === 'incorrect'">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
+                      <label v-if="options?.canReview && isJudgedMistake(view)">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
                       <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
                     </div>
                   </template>
@@ -107,7 +107,7 @@
                   <strong v-else-if="items[view.question.id]!.reviewStatus !== 1">{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
                   <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="button"
                     :data-trigger="'confirm-' + view.question.id" :disabled="writing || detailLoading || !options?.canReview" @click="togglePanel('confirm-' + view.question.id)">
-                    {{ view.question.outcome === 'incorrect' ? '确认错题' : '确认收录' }}
+                    {{ isJudgedMistake(view) ? '确认错题' : '确认收录' }}
                   </button>
                 </div>
               </div>
@@ -128,7 +128,7 @@ import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
-import { isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isJudgedMistake, isRecognizedMistake, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()

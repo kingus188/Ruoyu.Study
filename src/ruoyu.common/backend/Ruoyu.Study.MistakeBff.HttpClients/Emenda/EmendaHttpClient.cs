@@ -59,7 +59,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         var saved = result.Question ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
         EmendaWireValidation.Questions([saved]);
         Valid(saved.Question.Id == question.Id && saved.Question.Subject == question.Subject &&
-            saved.Question.Outcome == "incorrect" && !saved.ItemDeleted && saved.ItemId == target.ItemId);
+            saved.Question.Outcome == question.Outcome && saved.Question.IsJudgedMistake() && !saved.ItemDeleted && saved.ItemId == target.ItemId);
         return result.Version;
     }
 

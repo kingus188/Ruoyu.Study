@@ -97,6 +97,24 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
+    public async Task UncertainQuestionIsRemovedAndAdjustedLikeAnyPendingMistake()
+    {
+        var controller = Controller(true, true, 2);
+        var target = Question(_question, 2);
+        target = target with { Question = target.Question with { Outcome = "unknown", StudentAnswer = null, Evidence = "" } };
+        var job = Job(target);
+        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        SetupItem();
+        var key = Guid.NewGuid();
+        _client.Setup(c => c.AdjustQuestionAsync(job, target, 1, key, "Include the last line.", It.IsAny<CancellationToken>())).ReturnsAsync(2);
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        Assert.Equal(200, Code(await controller.AdjustQuestionAsync(_job, _question, Student, new(1, key, "Include the last line."), default)));
+        Assert.Equal(200, Code(await controller.RemoveMistakeAsync(_job, _question, Student, new(1), default)));
+        _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task AdjustmentReturnsPublicationConflictWithoutRetrying()
     {
         var controller = Controller(true, true, 2);

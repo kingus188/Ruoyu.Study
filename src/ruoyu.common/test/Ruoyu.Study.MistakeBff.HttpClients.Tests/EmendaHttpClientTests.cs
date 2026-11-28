@@ -721,9 +721,13 @@ public sealed class EmendaHttpClientTests
     [InlineData("confirmed concurrently", 409)]
     [InlineData("cross question", 422)]
     [InlineData("wrong revision", 502)]
+    [InlineData("uncertain", 200)]
+    [InlineData("changed judgment", 502)]
     public async Task EditingQuestionSendsOnlyTheTargetAndValidatesTheReceipt(string scenario, int status)
     {
         var job = Job();
+        // A question the AI could not judge is a pending mistake and can be adjusted; its judgment must not change.
+        if (scenario == "uncertain") job.Questions[0] = job.Questions[0] with { Question = job.Questions[0].Question with { Outcome = "unknown" } };
         var target = job.Questions.Single();
         var key = Guid.NewGuid();
         using var http = new HttpClient(new AsyncHandler(async request =>
@@ -745,7 +749,8 @@ public sealed class EmendaHttpClientTests
                 studentId = scenario == "wrong student" ? "another" : Student,
                 version = scenario == "wrong revision" ? 3 : 2,
                 superseded = scenario == "superseded",
-                question = scenario == "superseded" ? null : scenario == "wrong item" ? target with { ItemId = Guid.NewGuid() } : scenario == "wrong question"
+                question = scenario == "superseded" ? null : scenario == "wrong item" ? target with { ItemId = Guid.NewGuid() }
+                    : scenario == "changed judgment" ? target with { Question = target.Question with { Outcome = "unknown" } } : scenario == "wrong question"
                     ? target with { Question = target.Question with { Id = Guid.NewGuid() } } : target
             });
         }));
@@ -806,7 +811,7 @@ public sealed class EmendaHttpClientTests
     [InlineData(true, false)]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    public async Task RequestedCorrectAnswerRemainsVisibleWithoutIncreasingIncorrectCount(bool hasIncorrect, bool hasUnknown)
+    public async Task RequestedCorrectAnswerStaysCorrect_AndAnUncertainQuestionCountsAsAMistake(bool hasIncorrect, bool hasUnknown)
     {
         var job = Job();
         var correct = job.Questions.Single() with {
@@ -833,7 +838,9 @@ public sealed class EmendaHttpClientTests
             : Response(wire)));
         var client = CreateClient(http, Options());
         var result = await client.WithResultSummaryAsync(await client.GetJobAsync(JobId), default);
-        Assert.Equal(new EmendaResultCounts(6, hasIncorrect ? 1 : 0), result.Summary);
+        // Emenda's incorrect count excludes the uncertain question; the displayed mistake count includes it.
+        Assert.Equal(new EmendaResultCounts(6, (hasIncorrect ? 1 : 0) + (hasUnknown ? 1 : 0)), result.Summary);
+        Assert.Equal(hasUnknown, result.Questions.Any(q => q.Question.Outcome == "unknown"));
         var requested = Assert.Single(result.Questions, q => q.IncludedByRequest);
         Assert.Equal("6", requested.Question.QuestionNumber);
         Assert.Equal("correct", requested.Question.Outcome);
