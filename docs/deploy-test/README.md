@@ -1,5 +1,7 @@
 # 远程部署与测试入口
 
+Exercita serves the internal Homework API on port 5009. Deploy its [signed release](https://github.com/philfanzhou/Exercita/releases) separately and set `HomeworkService:Url` for both Portals. The platform rebuild leaves its container and database under the provider operator’s control. See [ADR-0035](../adr/0035-extract-exercita.md).
+
 Follow the [release and deployment policy](../release-and-deployment.md). The full rebuild below is test-only, interrupts the business stack, and is not a production release procedure.
 
 Use the [designated test server](../release-and-deployment.md#test-environment-destination). Older host addresses, deployment paths and callback examples below must be checked against that server's actual configuration before use; they are not a current environment inventory.

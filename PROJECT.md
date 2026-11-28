@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 2 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、2 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由两个 Portal 自带的管理端提供（ADR-0030，原独立仓库 `Ruoyu.Admin` 已停用），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011），文档库与检索由独立仓库 `Doctheca` 提供（ADR-0012），错题服务由独立仓库 `Emenda` 提供（ADR-0031，原 `src/services/ruoyu.mistake` 已迁出）。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 1 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、2 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由两个 Portal 自带的管理端提供（ADR-0030，原独立仓库 `Ruoyu.Admin` 已停用），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011），文档库与检索由独立仓库 `Doctheca` 提供（ADR-0012），错题服务由独立仓库 `Emenda` 提供（ADR-0031，原 `src/services/ruoyu.mistake` 已迁出）。
 
 ## 子项目清单
 
@@ -13,7 +13,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
-| Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -28,8 +27,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 被依赖方 |
 |--------|------|------|----------|
-| ruoyu.common | `src/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具；同时承载前端共享组件（`frontend/shared/`） | Student、Homework、所有 Portal |
-| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并 | Student、Homework、所有 Portal |
+| ruoyu.common | `src/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具；同时承载前端共享组件（`frontend/shared/`） | Student、所有 Portal |
+| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并 | Student、所有 Portal |
 | Ruoyu.Study.MistakeBff.HttpClients | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复）；Mistake 端点现由外部仓库 Emenda 提供且 门户保留错题识别、查看及审核接口（ADR-0031），本库只服务 Portal 面，机器合同以库内 vendored 副本为消费方快照 | PortalAuthBff.Shared、MistakeReviewBff.Shared、MistakeUploadBff.Shared |
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO | teacher_portal |
 | Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal |
@@ -43,6 +42,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
+| Exercita | [Exercita](https://github.com/philfanzhou/Exercita) | Homework assignments, submissions, grading and periodic check-ins. Both Portals call its internal API through `HomeworkService:Url`. | HTTP :5009 | Owns the existing Homework PostgreSQL database. |
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。Emenda（原 Mistake，ADR-0031）另以可选能力直接消费其专用非归档版面检测端点（`POST /api/v1/layout/detect`，scoped key + `Mistake:Layout:Enabled` 默认关闭，ADR-0023；配置键与 scoped key 不变，消费方随服务迁至 Emenda），该路由 StructaDoc 不归档任何内容；版面作业的受管 start/status 操作发布于 Emenda 的版本化机器合同 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
 | AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | 识题、解题与按学生归属的答疑会话、执行恢复和辅导记忆；[接入合同](src/user_portal/docs/Integration/AiTutorAgent.md#9-当前实现合同) | HTTP(S) 私有后端或来源受限入口；地址由部署配置 | AI Tutor 保存自身会话、原图、执行检查点及有来源的辅导记忆；Portal 无数据库；部署须两端配套 |
@@ -58,6 +58,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 项目 | 仓库 | 说明 |
 |------|------|------|
+| Exercita | [philfanzhou/Exercita](https://github.com/philfanzhou/Exercita) | Owns Homework source, tests, database and release images ([ADR-0035](docs/adr/0035-extract-exercita.md)). |
 | Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品并作为外部依赖重新部署（见「外部依赖服务」）。本仓库不再构建或拥有其数据；测试环境部署其 GHCR 官方镜像并由本仓库脚本注册 SignaCore 应用 |
 | Ruoyu.Admin | [philfanzhou/Ruoyu.Admin](https://github.com/philfanzhou/Ruoyu.Admin) | 原 Admin Portal（`src/admin_portal`，ADR-0010 迁出）；已按 ADR-0030 停用，Storage Audit 上下文随之退役。本仓库不再构建、部署或为它保留专用端点 |
 | Quaestura | [philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura) | 原 QuestionBank 服务（`src/services/ruoyu.questionBank`）；MIT 开源，主责 Question Catalog 上下文与题库数据。迁出前未在任何环境部署、无本仓库消费方；本仓库不再构建或部署它（ADR-0011） |
@@ -83,8 +84,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                             |                         |
                             +--- downstream services -+
    ┌─────────────┐ ┌──────────┐ ┌─────────────┐ ┌──────────────┐
-   │  Identity   │ │ Student  │ │   Emenda    │ │  Homework    │
-   │  (外部仓库) │ │  :5005   │ │  (外部仓库) │ │  :5009       │
+   │  Identity   │ │ Student  │ │   Emenda    │ │  Exercita    │
+   │  (外部仓库) │ │  :5005   │ │  (外部仓库) │ │  ext :5009   │
    │  :5002      │ └────┬─────┘ │    :5007    │ └──────────────┘
    └─────────────┘      │       └───┬─────┬───┘
                         │           │     │
@@ -116,7 +117,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - User Portal 管理端 → Identity gateway：`GET /api/gateway/users/search` 与 `POST /api/gateway/users/batch`（`X-Admin-AppId` / `X-Admin-AppSecret`，PD-004）
 - User Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`，ADR-0031）：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student HTTP: presigned image URLs and teacher assignment image promotion.
-- Homework → Student HTTP: durable cleanup of removed teacher assignment images, thumbnails and retained staging copies via `StudentService:Url`; student submission images remain separate.
+- Exercita → Student HTTP: durable cleanup of removed teacher assignment images, thumbnails and retained staging copies via `StudentService:Url`; student submission images remain separate.
 - Teacher Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`）：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
 
 ## 基础设施
@@ -140,7 +141,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5007 | Emenda（外部仓库，原 Mistake，ADR-0031） | HTTP | 内部（host 映射，地址由 Consul `MistakeService:Url` 下发） |
 | 5008 | Lexarbor（外部仓库） | HTTP | Internal business API and administration |
-| 5009 | Homework | HTTP | 内部 |
+| 5009 | Exercita | HTTP | 内部 |
 | 5012 | Doctheca API / Admin（外部仓库） | HTTP | 内部 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
 | 5174 | 教师门户前端 | HTTP | 对外 |
@@ -167,7 +168,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；已掌握词与待复习词列表 GET .../words；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；日常全班名单在 BFF 内逐人编排上述只读接口（最多 4 名学生并发）；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
-| Teacher Portal API | Homework | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
+| User Portal API / Teacher Portal API | Exercita | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
 | Student | Lexarbor | HTTP | 5008 | Forwards learner-bound vocabulary requests with the learning key. Book and unit browsing use the catalog key. Notebook search uses the integration key. |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
@@ -187,13 +188,13 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_identity` | PostgreSQL | 用户认证数据 | Identity |
 | `ruoyu_study_student` | PostgreSQL | 学生档案与上传记录 | Student |
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Emenda（外部仓库；ADR-0031 迁出，接管原 Mistake 数据库，迁移链一致） |
-| `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
+| `ruoyu_study_homework` | PostgreSQL | 作业数据 | Exercita |
 | `doctheca`（原 `ruoyu_study_doclibrary`） | PostgreSQL | 文档检索数据 | Doctheca（外部仓库；ADR-0012 迁出，数据库随产品更名 `doctheca`，数据主责归该仓库） |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 
 ## 部署概览
 
-服务均通过 Docker 容器部署。Student、Identity、Homework、Teacher Portal API、Teacher Web、User Portal API 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV、外挂 Nginx 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。User Web 可保留在公网入口侧作为统一边缘代理，将 `/teacher/` 转发到对应的局域网 Web 服务，公网 Nginx 只需访问 User Web 的 8001 端口。
+服务均通过 Docker 容器部署。Student、Identity、Exercita、Teacher Portal API、Teacher Web、User Portal API 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV、外挂 Nginx 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。User Web 可保留在公网入口侧作为统一边缘代理，将 `/teacher/` 转发到对应的局域网 Web 服务，公网 Nginx 只需访问 User Web 的 8001 端口。
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`

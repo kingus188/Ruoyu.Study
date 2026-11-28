@@ -24,7 +24,6 @@ WARNING_COUNT=0
 DOCKERFILES=(
     "scripts/2.identity/1.build/Dockerfile"
     "scripts/3.student/1.build/Dockerfile"
-    "scripts/4.homework/1.build/Dockerfile"
     "scripts/8.teacher-portal/1.build.api/Dockerfile"
     "scripts/8.teacher-portal/2.build.web/Dockerfile"
     "scripts/10.user-portal/1.build.api/Dockerfile"

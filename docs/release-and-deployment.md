@@ -1,6 +1,6 @@
 # Release and Deployment Policy
 
-This is the operational contract for Ruoyu.Study and the companion services deployed with it: SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda and AI Tutor. Quaestura joins a deployment only when explicitly included; it is not a current platform dependency. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
+This is the operational contract for Ruoyu.Study and the companion services deployed with it: SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda, Exercita and AI Tutor. Quaestura joins a deployment only when explicitly included; it is not a current platform dependency. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
 
 ## Release boundaries
 
@@ -81,7 +81,8 @@ Do not populate unknown versions, hosts or acceptance results with guesses. A mi
 | AI tutoring | AI Tutor before User Portal; verify trusted student ownership, streaming, saved history and recovery |
 | Vocabulary | Compatible Lexarbor database/image/authentication before Student; verify lookup and the changed learning flow |
 | Textbook audio | StructaDoc when parsing changes, then Doctheca before Student and Portal; verify playback and student authorization |
-| Platform services | Student/Homework and changed shared contracts before dependent BFFs, then frontend assets |
+| Homework | Deploy the signed Exercita image against its existing database. Verify the root response and a read through each Portal network before accepting the change. |
+| Platform services | Student and changed shared contracts before dependent BFFs, then frontend assets |
 
 Apply only rows affected by the change. Deploy compatible additive contracts first; remove old contracts only after consumers have migrated. When backward compatibility is impossible, record the coordinated interruption and rollback combination in advance.
 

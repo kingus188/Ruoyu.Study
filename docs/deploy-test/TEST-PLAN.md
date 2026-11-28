@@ -11,7 +11,7 @@
 |------|---------|-------------|---------|
 | **ruoyu.common** | 共享库 | S3OssService / DatabaseInitializer 基础能力 | `src/ruoyu.common/docs/` |
 | **ruoyu.student** | 微服务 | gRPC 接口、去重/哈希、上传下载 | `src/services/ruoyu.student/docs/modules/` |
-| **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |
+| **Exercita** | External HTTP service | Portal assignment, submission and check-in integration | [Homework contract](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/Homework.md) |
 | **SignaCore** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/SignaCore/tree/main/docs) |
 | **门户 BFF** (2) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/` |
 
@@ -46,7 +46,7 @@
 - ⚠️ 临时测试限制：测试不使用大文件（> 50MB），当前 fallback 哈希读取使用单次 `ReadAsync`
 - ⚠️ 已知行为：创建退回记录时 OSS 下载失败会写入随机占位哈希；该场景必须标记为 KNOWN，不能据此声称文件存在
 
-**ruoyu.homework**
+**Exercita (Portal integration)**
 - 作业创建、更新、提交和周期性打卡按 Homework 正式规格断言，不设置历史人工审核豁免
 
 ---

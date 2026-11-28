@@ -136,7 +136,6 @@ docker logs <container> 2>&1 | grep "does not exist" | head -3
 | 服务 | 缺失表 | 修复 |
 |------|--------|------|
 | SignaCore | `security_keys` 等 | 检查实际镜像 ID、bootstrap 文件中的数据库目标、数据库权限和 migration 失败原因；不要注入旧 Identity 的 AutoMigrate 开关 |
-| Homework | `homework` 等 4 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
 | DocLibrary | `document_parses` 等 5 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
 
 > 所有缺失表问题已通过代码修复解决，服务启动时会自动按 FK 依赖顺序创建表，不再需要手动建表脚本。
@@ -329,19 +328,6 @@ ping nuget.org
 
 # 用国内镜像（如需）
 export NUGET_SOURCE=https://nuget.cdn.azure.cn/v3/index.json
-```
-
-### 7.2 缺少 Consul.Shared COPY
-
-**现象**：构建 DocLibrary/Homework/Mistake 时报 `CS0234: The type or namespace name 'Consul' does not exist`。
-
-**根因**：Dockerfile 缺少 `COPY` Consul.Shared 项目。
-
-**修复**：不要回退已有修复。检查 Dockerfile 应包含：
-```dockerfile
-COPY src/services/ruoyu.consul.shared/*.csproj ./src/services/ruoyu.consul.shared/
-# ... dotnet restore ...
-COPY src/services/ruoyu.consul.shared/ ./src/services/ruoyu.consul.shared/
 ```
 
 ### 7.3 前端 npm install 失败

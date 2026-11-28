@@ -34,7 +34,7 @@ visual rules are in the [frontend specification](../../../frontend/docs/frontend
 - Normal requires a title, supports optional instructions and deadline, and lets
   the teacher choose the grading scheme. Check-in requires a title, duration and
   start date, with optional instructions. Field contracts are defined in
-  [Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md).
+  [Homework](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/Homework.md).
 - Each submit sends exactly one API request. There is no multi-student loop or
   partial-success retry for homework. Pending requests disable dismissal and the
   submit action, and the handler rejects repeat submits. Changing the page student
@@ -109,7 +109,7 @@ is shown separately from successful physical cleanup. Switching tasks or closing
 the view prevents a late response from closing another detail.
 
 API, ownership, migration and cleanup contracts are authoritative in
-[Homework](../../../../services/ruoyu.homework/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
+[Homework](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/Homework.md#assignment-attachments-editing-and-deletion).
 These controls are exposed in Teacher Portal and consumed read-only in the student portal.
 
 ## Historical assignments and progress

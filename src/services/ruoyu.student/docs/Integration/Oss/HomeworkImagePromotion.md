@@ -34,4 +34,4 @@ promotion. The BFF registers durable cleanup with Homework before promotion;
 successful assignment saves cancel those reservations. Failed or interrupted
 saves are cleaned after a one-hour grace period. Deletion is driven by Homework
 after its database transaction commits.
-See [attachment lifecycle](../../../../ruoyu.homework/docs/database/tables/homework_attachment.md).
+See [attachment lifecycle](https://github.com/philfanzhou/Exercita/blob/main/docs/database/tables/homework_attachment.md).

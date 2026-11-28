@@ -1,11 +1,5 @@
-# Homework
+# Homework integration
 
-本功能块描述 `ruoyu.student` 与 `ruoyu.homework` 之间的交互点。
+Exercita owns homework assignments, submissions and grading. The Portals call Student to promote staged assignment and submission images. Exercita calls Student to clean up removed assignment images through `StudentService:Url`.
 
-当前功能点：
-
-- [DispatchToHomework](./DispatchToHomework/01-FEATURE.md)
-
-边界说明：
-
-- `student -> homework`：把上传分析后的图片分组分发到作业服务创建作业条目
+See the [Student image API](../Oss/HomeworkImagePromotion.md) and the [Exercita attachment lifecycle](https://github.com/philfanzhou/Exercita/blob/main/docs/database/tables/homework_attachment.md).

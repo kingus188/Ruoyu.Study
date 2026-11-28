@@ -9,7 +9,7 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 - [Learner](./src/services/ruoyu.student/CONTEXT.md) — defines student profiles, account mappings, open subjects and learning image capture.
 - [Vocabulary Learning](./docs/contexts/vocabulary-learning/CONTEXT.md) — defines vocabulary learning plans, memory cards, review scheduling and vocabulary statistics; Student forwards requests to Lexarbor following the [Lexarbor handoff](./docs/adr/0033-lexarbor-learner-handoff.md).
 - [Mistake Learning](https://github.com/philfanzhou/Emenda/blob/main/CONTEXT.md) — maintained in the separate repository Emenda (formerly `src/services/ruoyu.mistake`, ADR-0031); defines learner mistakes, original answers, review and root causes.
-- [Homework](./src/services/ruoyu.homework/CONTEXT.md) — defines homework assignment, submission, review and periodic check-ins.
+- [Homework](https://github.com/philfanzhou/Exercita/blob/main/CONTEXT.md) — maintained by Exercita ([ADR-0035](docs/adr/0035-extract-exercita.md)). It defines homework assignment, submission, review and periodic check-ins.
 - [Question Catalog](https://github.com/philfanzhou/Quaestura/blob/main/CONTEXT.md) — maintained in the separate repository Quaestura (formerly `src/services/ruoyu.questionBank`, ADR-0011); defines reusable questions, question content, knowledge points and tags.
 - [Document Library](https://github.com/philfanzhou/Doctheca/blob/main/CONTEXT.md) — maintained in the separate repository Doctheca (formerly `src/services/ruoyu.doclibrary`, earlier named `ruoyu.docretrieval`, ADR-0012); defines document files, parse results, content blocks and parse images.
 

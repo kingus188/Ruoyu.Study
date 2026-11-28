@@ -20,7 +20,6 @@ model: inherit
 src/
 ├── services/
 │   ├── ruoyu.student/     # 学生端服务（上传、VL 分析、错题提交）
-│   ├── ruoyu.homework/    # 作业服务（作业、打卡）
 │   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）
 │   └── SignaCore/            # 身份认证服务（独立仓库）
 ├── teacher_portal/  # 教师 Web API（审核界面、错题管理）

@@ -118,7 +118,6 @@ The quick pre-commit also checks private session and textbook fixtures. On Windo
 | 序号 | 解决方案 / 项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
-| 2 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
 | 3 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
 | 4 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
 | 6 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试基础设施（Mistake provider 套件已随服务退役删除，ADR-0031） |
@@ -187,14 +186,13 @@ With the student frontend dependencies installed, this stage checks native dialo
 |------|-------------|------|
 | 1 | `src/ruoyu.common/test/` | 公共库测试 |
 | 2 | `src/services/ruoyu.student/test/` | 学生服务测试 |
-| 3 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
 | 4 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### Student verification
 
 The runner executes the complete Student test project once and verifies that its TRX contains passed tests. Lexarbor owns the scheduling, grading and vocabulary report implementations. Student covers its gateway and portal compatibility.
 
-Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance and `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` for that same container. The snapshot tests use the Docker CLI to run `pg_dump` and restore into their own database. Set `HOMEWORK_REFERENCE_TEST_CONNECTION` to enable the Homework database cases. These fixtures create and drop databases, so use a test-owned instance.
+Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance and `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` for that same container. The snapshot tests use the Docker CLI to run `pg_dump` and restore into their own database. These fixtures create and drop databases, so use a test-owned instance.
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -256,7 +254,6 @@ frontend bundles, administrator sign-in or a deployed proxy chain.
 |------|---------|----------------|
 | 1 | quantumzhou.identity | `scripts/2.identity/1.build/Dockerfile` |
 | 2 | ruoyu.study.student | `scripts/3.student/1.build/Dockerfile` |
-| 3 | ruoyu.homework | `scripts/4.homework/1.build/Dockerfile` |
 | 4 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
 | 6 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 

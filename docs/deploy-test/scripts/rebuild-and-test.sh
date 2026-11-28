@@ -128,7 +128,7 @@ fi
 # 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
 # Emenda 的数据库归 Emenda 自己管理，不在这里创建。
-for db in ruoyu_identity ruoyu_study_student ruoyu_study_homework \
+for db in ruoyu_identity ruoyu_study_student \
           ruoyu_teacher; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
@@ -155,7 +155,7 @@ echo ""
 BUSINESS_CONTAINERS=(
     ruoyu-user-web ruoyu-teacher-web
     ruoyu-user-api ruoyu-teacher-api
-    ruoyu-homework ruoyu-student "$SIGNACORE_CONTAINER_NAME"
+    ruoyu-student "$SIGNACORE_CONTAINER_NAME"
     structadoc "$LEXARBOR_CONTAINER_NAME"
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
@@ -394,11 +394,10 @@ else
 fi
 echo ""
 
-# 3.3 Student/Homework
+# 3.3 Student
 echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
     "src/services/ruoyu.student/start.sh"
-    "src/services/ruoyu.homework/start.sh"
 )
 for script in "${MICROSERVICES[@]}"; do
     name=$(basename "$(dirname "$script")")

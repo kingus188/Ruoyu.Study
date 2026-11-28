@@ -15,7 +15,6 @@
 |---|------|------|------|
 | D1 | 构建脚本 vs 启动脚本区分 | ✅ 已遵循 | build 脚本只构建镜像，start.sh 启动容器 |
 | D2 | Consul KV 初始化策略 | ✅ 已修复 | start.sh 使用 `cas=0`，只初始化缺失键，不覆盖人工修改 |
-| D3 | DocLibrary/Homework/Mistake 的 Consul.Shared COPY | ✅ 确认 | Dockerfile 已含 COPY 语句，不要回退 |
 | D4 | SignaCore bootstrap 状态机 | ✅ 已适配 | 可写持久化 config；live/ready 分离；管理员密码与一次性 bootstrap code 分离 |
 | D5 | Student/Mistake/Homework gRPC→HTTP 迁移 | ✅ 确认 | 三服务 HTTP 均响应 |
 | D6 | BFF start.sh 残留 gRPC 地址引用 | ✅ 已消解 | 曾触发 Admin Portal 的 N2；该服务已按 ADR-0030 停用，相关条目已清理 |
@@ -49,17 +48,9 @@
 | **代码修复方案** | Ruoyu 部署脚本解析指定 SignaCore 镜像，挂载可写持久化 bootstrap config，先等待 `/health/live` 再等待 `/health/ready`；不再设置旧产品的 `Database__AutoMigrate` |
 | **修复后验证** | 重建镜像 + 重启容器后，`docker logs signacore \| grep "security_keys"` 应无错误 |
 
-### N6：Homework / DocLibrary 表未自动创建
+### N6: Historical provider schema initialization
 
-| 项 | 内容 |
-|----|------|
-| **现象** | 服务启动后日志报 `relation "homework" does not exist` 或 `relation "document_parses" does not exist` |
-| **根因** | `DatabaseInitializer.EnsureSchemaIntegrityAsync` 在 `ruoyu.common/Database/DatabaseInitializer.cs` 中按实体类型任意顺序建表，FK 依赖顺序错误导致失败 |
-| **识别命令** | `docker logs ruoyu-homework 2>&1 \| grep "does not exist"` |
-| **影响** | 服务启动后无可用业务表 |
-| **状态** | ✅ **已代码修复** |
-| **代码修复方案** | 在 `EnsureSchemaIntegrityAsync` 中对 missing 表按外键依赖做拓扑排序后再建表，被依赖的父表先创建 |
-| **修复后验证** | 重建镜像 + 重启容器后，服务日志应显示"已创建缺失的表：homework, homework_detail, ..."且无 FK 错误 |
+Provider startup and schema diagnostics are maintained by [Exercita](https://github.com/philfanzhou/Exercita/blob/main/docs/development/Deployment.md) and [Doctheca](https://github.com/philfanzhou/Doctheca).
 
 ---
 
