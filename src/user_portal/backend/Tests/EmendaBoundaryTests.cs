@@ -79,12 +79,19 @@ public sealed class EmendaBoundaryTests : IDisposable
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    [Fact]
-    public async Task RemoveMistakeRequiresTheOwnedPendingItem()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemoveMistakeRequiresTheOwnedPendingItem(bool requestedCorrect)
     {
         var controller = Controller();
         var job = Job();
         var target = job.Questions.Single();
+        if (requestedCorrect)
+        {
+            target = target with { Question = target.Question with { Outcome = "correct", IncludedByRequest = true } };
+            job = job with { Questions = [target] };
+        }
         JobResponse(job with { StudentId = "another-student" });
         Assert.Equal(403, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         JobResponse(job with { Questions = [target with { ItemId = null }] });

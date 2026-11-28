@@ -500,6 +500,30 @@ test('removal requires a known pending status even when called directly', async 
   p.dispose()
 })
 
+test('withdrawal refreshes a requested correct answer when another reviewer confirms first', async () => {
+  const data = job()
+  data.questions[0].question.outcome = 'correct'
+  data.questions[0].includedByRequest = true
+  let reviewStatus = 1
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled:true, canRemoveMistake:true, canReview:true })
+    if (url.includes('/remove-mistake?')) {
+      reviewStatus = 2
+      return fail(409, 'EMENDA_REVIEW_REJECTED')
+    }
+    return routes(url, options, { job:data, reviewStatus })
+  })
+  await flush(); await p.ui.openJob('job1')
+  assert.match(await p.html(), /取消收录/)
+  await p.ui.removeMistake('q1')
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  assert.match(await p.html(), /这道题已确认收录。/)
+  assert.doesNotMatch(await p.html(), /取消收录/)
+  await p.ui.removeMistake('q1')
+  assert.equal(p.calls.filter(call => call.url.includes('/remove-mistake?')).length, 1)
+  p.dispose()
+})
+
 test('removal preserves the card on failure and releases crop URLs only after successful removal', async () => {
   const data = job(), writes = []
   const p = page((url, options) => {
