@@ -100,12 +100,12 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         // Keep upstream pagination even when this page contains no visible uploads.
         var assigned = Subjects();
         var visible = jobs.Where(job => MatchesSubjects(job, assigned)).ToList();
-        return Ok(new { success = true, data = await WithReviewProgressAsync(visible, assigned, ct), hasMore = jobs.Count == 20 });
+        return Ok(new { success = true, data = visible, hasMore = jobs.Count == 20 });
     }, ct);
 
     [HttpGet("extractions/{id:guid}")]
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-        Ok(new { success = true, data = await RequireVisibleJobAsync(id, studentId, ct) }), ct);
+        Ok(new { success = true, data = await EmendaClient.WithResultSummaryAsync(await RequireVisibleJobAsync(id, studentId, ct), ct) }), ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]

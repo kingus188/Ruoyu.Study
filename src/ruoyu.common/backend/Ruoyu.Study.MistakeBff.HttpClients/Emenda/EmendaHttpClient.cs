@@ -31,19 +31,9 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
     public async Task<List<EmendaJob>> ListJobsAsync(string studentId, int page, CancellationToken ct = default)
     {
         Student(studentId); Input(page is >= 1 and <= 100000);
-        var data = await ReadAsync<JsonElement>(HttpMethod.Get, $"{Extractions}?studentId={Uri.EscapeDataString(studentId)}&page={page}", null, ct);
-        var jobs = Deserialize<List<EmendaJob>>(data);
+        var jobs = await ReadAsync<List<EmendaJob>>(HttpMethod.Get, $"{Extractions}?studentId={Uri.EscapeDataString(studentId)}&page={page}", null, ct);
         Valid(jobs.Count <= 20 && jobs.Select(j => j.Id).Distinct().Count() == jobs.Count);
-        for (var i = 0; i < jobs.Count; i++)
-        {
-            var job = jobs[i];
-            EmendaWireValidation.Job(job);
-            Valid(job.StudentId == studentId);
-            // A removal deletes its last question entirely. Keep only the removal marker.
-            job.HadRemoval = data[i].TryGetProperty("versions", out var versions) && versions.ValueKind == JsonValueKind.Array &&
-                versions.EnumerateArray().Any(v => v.ValueKind == JsonValueKind.Object &&
-                    v.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.String && model.GetString() == "mistake_removal");
-        }
+        foreach (var job in jobs) { EmendaWireValidation.Job(job); Valid(job.StudentId == studentId); }
         return jobs;
     }
 

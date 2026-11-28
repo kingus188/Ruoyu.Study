@@ -330,16 +330,8 @@ test('upload cards show status, image count, time and the applicable action or r
       { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', action: '处理', event: 'view-detail' },
       { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '识别失败', title: '1 张图片', time: '10月3日 08:05', action: '重新拍摄', event: 'reupload' },
     ]
-    for (const [reviewProgress, status, activity] of [
-      [{state:'pending', pendingCount:3}, '待核对 3 题', '去核对 ›'],
-      [{state:'reviewed', pendingCount:0}, '已核对', '查看结果 ›'],
-      [{state:'otherSubjects', pendingCount:0}, '其他学科待核对', '查看结果 ›'],
-      [{state:'notRequired', pendingCount:0}, '无需核对', '查看结果 ›'],
-      [null, '核对进度暂不可用', '查看详情 ›']
-    ]) {
-      cases.push({record:{id:'worksheet', type:'extraction', status:'recognized', imageCount:1, createdAt:today.toISOString(), reviewProgress},
-        status, title:'1 张图片', time:'今天 10:24', activity})
-    }
+    cases.push({record:{id:'worksheet', type:'extraction', status:'recognized', imageCount:1, createdAt:today.toISOString()},
+      status:'识别完成', title:'1 张图片', time:'今天 10:24', activity:'查看结果 ›'})
     for (const c of cases) {
       const events = []
       const card = h.card(c.record, (name, payload) => events.push([name, payload.id]))

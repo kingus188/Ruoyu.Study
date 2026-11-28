@@ -53,7 +53,7 @@
           重新拍摄
         </button>
         <span v-else-if="reviewer && record.status === 'failed'" class="upload-activity">查看详情 ›</span>
-        <span v-else-if="record.status === 'recognized'" class="upload-activity">{{ reviewDisplay?.action || '去核对' }} ›</span>
+        <span v-else-if="record.status === 'recognized'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
         <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
           <span class="upload-spinner" aria-hidden="true"></span>
@@ -112,19 +112,7 @@ const STATUS_LABELS: Record<string, string> = {
   returned: '老师已退回',
 }
 
-const reviewDisplay = computed(() => {
-  if (props.record.type !== 'extraction' || props.record.status !== 'recognized') return null
-  const progress = props.record.reviewProgress
-  if (progress?.state === 'pending' && Number.isInteger(progress.pendingCount) && progress.pendingCount > 0)
-    return { label: `待核对 ${progress.pendingCount} 题`, action: '去核对' }
-  if (progress?.pendingCount === 0) {
-    if (progress.state === 'otherSubjects') return { label: '其他学科待核对', action: '查看结果' }
-    if (progress.state === 'reviewed') return { label: '已核对', action: '查看结果' }
-    if (progress.state === 'notRequired') return { label: '无需核对', action: '查看结果' }
-  }
-  return { label: '核对进度暂不可用', action: '查看详情' }
-})
-const statusLabel = computed(() => reviewDisplay.value?.label || STATUS_LABELS[props.record.status] || props.record.status)
+const statusLabel = computed(() => STATUS_LABELS[props.record.status] || props.record.status)
 
 const timeLabel = computed(() => {
   if (!props.record.createdAt) return ''

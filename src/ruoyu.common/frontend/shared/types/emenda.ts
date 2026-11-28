@@ -4,12 +4,8 @@ export interface EmendaOptions {
   canReadOriginals?: boolean
   reviewSubjects?: number[]
 }
-export interface EmendaReviewProgress {
-  state: 'pending' | 'otherSubjects' | 'reviewed' | 'notRequired'
-  pendingCount: number
-}
 export interface EmendaJob {
-  reviewProgress?: EmendaReviewProgress | null
+  summary?: {total: number; incorrect: number} | null
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null
   createdAt: string; updatedAt: string; sources: EmendaSource[]; questions: EmendaQuestionView[]
 }
@@ -32,5 +28,5 @@ export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promis
 export interface UploadCardRecord {
   [key: string]: unknown
   id: string; type?: string; status: string; createdAt: string; imageCount: number
-  thumbnailUrl?: string; returnReason?: string; reviewProgress?: EmendaReviewProgress | null
+  thumbnailUrl?: string; returnReason?: string
 }

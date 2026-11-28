@@ -342,6 +342,7 @@ public sealed class EmendaBoundaryTests : IDisposable
         Assert.Equal(503, Code(await controller.UploadAsync(default)));
         _client.VerifyNoOtherCalls();
         JobResponse();
+        _client.Setup(c => c.WithResultSummaryAsync(It.IsAny<EmendaJob>(), default)).ReturnsAsync(Job());
         Assert.Equal(200, Code(await controller.GetAsync(JobId, Student, default)));
     }
 

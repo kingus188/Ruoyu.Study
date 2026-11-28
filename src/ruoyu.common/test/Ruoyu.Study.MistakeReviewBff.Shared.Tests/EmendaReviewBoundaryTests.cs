@@ -178,7 +178,7 @@ public sealed class EmendaReviewBoundaryTests
         job = job with { Sources = [firstPage, .. job.Sources] };
         _client.Setup(c => c.ListJobsAsync(Student, 1, default)).ReturnsAsync([Job(), Job(Question(foreign, 3)), job]);
         _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
-        _client.Setup(c => c.WithReviewProgressAsync(job, It.Is<IReadOnlySet<int>>(s => s.SetEquals(new[] { 2 })), default)).ReturnsAsync(job);
+        _client.Setup(c => c.WithResultSummaryAsync(job, default)).ReturnsAsync(job);
         Assert.Equal(job, Assert.Single(Data<List<EmendaJob>>(await controller.ListAsync(Student))));
         Assert.Equal(job, Data<EmendaJob>(await controller.GetAsync(_job, Student, default)));
         _client.Setup(c => c.ReadSourceVariantAsync(_job, firstPage.Id, "thumbnail", default)).ReturnsAsync(new EmendaImage([1], "image/jpeg"));
