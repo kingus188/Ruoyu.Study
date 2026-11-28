@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Common.Database;
 
 namespace Ruoyu.Study.Homework.Database;
 
@@ -10,10 +9,13 @@ public static class DatabaseInitializer
 {
     public static async Task InitializeAsync(HomeworkDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
-        await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
+        await HomeworkSchemaInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
         await EnsureHomeworkColumnsAsync(context, loggerFactory);
         // StorageReferences is retired (ADR-0030 step 4): drop the snapshot table if an earlier release created it.
-        await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql);
+        await context.Database.ExecuteSqlRawAsync("""
+            DROP TABLE IF EXISTS storage_reference_snapshot;
+            DROP FUNCTION IF EXISTS guard_storage_reference_snapshot();
+            """);
     }
 
     private static async Task EnsureHomeworkColumnsAsync(
