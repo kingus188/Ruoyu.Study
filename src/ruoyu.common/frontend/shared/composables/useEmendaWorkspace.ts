@@ -279,6 +279,15 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       view.question.outcome === 'incorrect' && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
+  async function reloadAfterMutation(jobId: string, committedVersion: number, generation: number, detail: number) {
+    await openJob(jobId)
+    if (!isCurrent(generation, detail + 1) || selected.value?.id !== jobId) return false
+    if (selected.value.version < committedVersion) {
+      error.value = '最新结果尚未同步，请重新打开本次上传核对。'
+      return false
+    }
+    return true
+  }
   async function removeMistake(id: string) {
     const job = selected.value
     const target = job?.questions.find(view => view.question.id === id)
@@ -294,8 +303,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
       if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
-      await openJob(job.id)
-      if (!isCurrent(generation, detail + 1)) return
+      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
       if (selected.value?.questions.some(view => view.question.id === id && isRecognizedMistake(view))) {
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
@@ -332,8 +340,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (!isCurrent(generation, detail)) return
       if (result.data?.jobId !== job.id || ![job.version, job.version + 1].includes(result.data.version)) throw new RequestFailure(502)
       reanalysisKeys.delete(job.id)
-      await openJob(job.id)
-      if (!isCurrent(generation, detail + 1)) return
+      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
       notice.value = '已按补充提示重新分析本次上传。'
       afterSave?.('')
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }

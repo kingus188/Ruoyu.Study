@@ -423,13 +423,38 @@ test('removal preserves the card on failure and releases crop URLs only after su
   assert.doesNotMatch(await p.html(), /不是错题/); p.dispose()
 })
 
+for (const command of ['remove-mistake', 'reanalyze']) {
+  test(command + ' shows a refresh error when the updated result cannot be read', async () => {
+    for (const refresh of ['unavailable', 'stale']) {
+      let committed = false
+      const p = page((url, options) => {
+        if (url.endsWith('/options')) return ok({enabled:true, canRemoveMistake:true, canReanalyze:true})
+        if (options.method === 'POST') {
+          committed = true
+          return ok({jobId:'job1', questionId:'q1', version:3})
+        }
+        if (committed && url.includes('/job1?') && refresh === 'unavailable') return fail()
+        return routes(url, options)
+      })
+      await flush()
+      await p.ui.openJob('job1')
+      if (command === 'remove-mistake') await p.ui.removeMistake('q1')
+      else await p.ui.reanalyze('Read the continuation on page two.')
+      assert.ok(committed)
+      assert.ok(p.ui.error.value)
+      assert.equal(p.ui.notice.value, '')
+      p.dispose()
+    }
+  })
+}
+
 test('task reanalysis retries the same instruction safely and includes a correct answer without changing its outcome', async () => {
   const data = job({ questions: [] }), requests = []
   const p = page((url, options) => {
     if (url.endsWith('/options')) return ok({enabled:true, canReanalyze:true})
     if (url.includes('/reanalyze?')) {
       requests.push(JSON.parse(options.body))
-      if (requests.length === 1) return fail(503, 'EMENDA_ADD_UNAVAILABLE')
+      if (requests.length === 1) return fail(503, 'EMENDA_REANALYSIS_UNAVAILABLE')
       const included = q('q1', '6', {includedByRequest:true})
       included.question.outcome = 'correct'
       data.questions.push(included)
