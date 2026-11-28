@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\ruoyu.common\backend\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
     <ProjectReference Include="..\..\Database\Ruoyu.Study.Homework.Database.csproj" />
     <ProjectReference Include="..\..\Service\Ruoyu.Study.Homework.Service.csproj" />
   </ItemGroup>
