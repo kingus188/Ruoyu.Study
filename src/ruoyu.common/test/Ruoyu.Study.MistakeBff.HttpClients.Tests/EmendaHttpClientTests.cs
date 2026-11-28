@@ -808,13 +808,16 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task RequestedCorrectAnswerStaysCorrect_AndAnUncertainQuestionCountsAsAMistake(bool hasIncorrect, bool hasUnknown)
+    [InlineData(true, false, false, 2)]
+    [InlineData(false, false, false, 1)]
+    [InlineData(false, true, false, 2)]
+    [InlineData(true, true, false, 3)]
+    [InlineData(true, true, true, 2)]
+    public async Task EachListedMistakeCountsOnce(bool hasIncorrect, bool hasUnknown, bool requestedRemoved, int expectedCount)
     {
         var job = Job();
         var correct = job.Questions.Single() with {
+            ItemDeleted = requestedRemoved,
             Question = job.Questions[0].Question with {
                 Id = Guid.NewGuid(), Outcome = "correct", QuestionNumber = "6", IncludedByRequest = true }
         };
@@ -838,12 +841,20 @@ public sealed class EmendaHttpClientTests
             : Response(wire)));
         var client = CreateClient(http, Options());
         var result = await client.WithResultSummaryAsync(await client.GetJobAsync(JobId), default);
-        // Emenda's incorrect count excludes the uncertain question; the displayed mistake count includes it.
-        Assert.Equal(new EmendaResultCounts(6, (hasIncorrect ? 1 : 0) + (hasUnknown ? 1 : 0)), result.Summary);
+        Assert.Equal(new EmendaResultCounts(6, expectedCount), result.Summary);
+        Assert.Equal(expectedCount, result.Questions.Count);
+        Assert.DoesNotContain(result.Questions, q => q.ItemDeleted);
         Assert.Equal(hasUnknown, result.Questions.Any(q => q.Question.Outcome == "unknown"));
-        var requested = Assert.Single(result.Questions, q => q.IncludedByRequest);
-        Assert.Equal("6", requested.Question.QuestionNumber);
-        Assert.Equal("correct", requested.Question.Outcome);
+        if (requestedRemoved)
+        {
+            Assert.DoesNotContain(result.Questions, q => q.IncludedByRequest);
+        }
+        else
+        {
+            var requested = Assert.Single(result.Questions, q => q.IncludedByRequest);
+            Assert.Equal("6", requested.Question.QuestionNumber);
+            Assert.Equal("correct", requested.Question.Outcome);
+        }
     }
 
     [Theory]
