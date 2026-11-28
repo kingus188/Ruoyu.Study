@@ -19,13 +19,13 @@ public sealed class EmendaReviewBoundaryTests
     private readonly Mock<IStudentInfoFetcher> _students = new();
     private readonly Mock<ISubjectResolver> _subjects = new();
     private readonly Mock<IRoleStore> _staff = new();
-    private bool _revisionsEnabled, _reanalysisEnabled;
+    private bool _reanalysisEnabled;
     private EmendaReviewController Controller(bool enrolled = true, bool linked = true, params int[] subjects)
     {
         _staff.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(enrolled);
         _students.Setup(s => s.FetchAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(linked ? [new StudentInfo { Id = Student, Grade = 7 }] : []);
         _subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects.ToList());
-        return new(_client.Object, new() { Enabled = true, CallerRevisionsEnabled = _revisionsEnabled, TaskReanalysisEnabled = _reanalysisEnabled }, _students.Object, _subjects.Object, _staff.Object)
+        return new(_client.Object, new() { Enabled = true, TaskReanalysisEnabled = _reanalysisEnabled }, _students.Object, _subjects.Object, _staff.Object)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "teacher-account"), new Claim(ClaimTypes.Role, "teacher")], "Test")) } }
@@ -57,7 +57,6 @@ public sealed class EmendaReviewBoundaryTests
     [Fact]
     public async Task RemovalChecksTheJobSubjectOutcomeAndVersionBeforeCallingEmenda()
     {
-        _revisionsEnabled = true;
         var controller = Controller(true, true, 2);
         var target = Question(_question, 2);
         var foreign = Question(Guid.NewGuid(), 3);
@@ -79,7 +78,6 @@ public sealed class EmendaReviewBoundaryTests
     [Fact]
     public async Task CorrectingJudgmentWritesOnlyTheAuthorizedPendingQuestion()
     {
-        _revisionsEnabled = true;
         var controller = Controller(true, true, 2);
         var target = Question(_question, 2);
         var job = Job(target, Question(Guid.NewGuid(), 3));
@@ -97,7 +95,6 @@ public sealed class EmendaReviewBoundaryTests
     [Fact]
     public async Task RecropUpdatesOnlyTheAuthorizedQuestion()
     {
-        _revisionsEnabled = true;
         var controller = Controller(true, true, 2);
         var target = Question(_question, 2);
         var other = Question(Guid.NewGuid(), 3);
@@ -117,7 +114,6 @@ public sealed class EmendaReviewBoundaryTests
     [Fact]
     public async Task ReanalysisRequiresAnEnabledLinkedJobAndServerDerivedSubjects()
     {
-        _revisionsEnabled = true;
         var key = Guid.NewGuid();
         var body = new EmendaReanalysisRequest(1, key, " Read both pages together. ");
         Assert.Equal(503, Code(await Controller(true, true, 2).ReanalyzeAsync(_job, Student, body, default)));
@@ -134,11 +130,10 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
-    public async Task AddMistakeUsesOriginalJobAndStaffSubjectScopeEvenWhenNoQuestionsWereRecognized()
+    public async Task AddMistakeRequiresAMatchingRecognizedSubject()
     {
-        _revisionsEnabled = true;
         var controller = Controller(true, true, 2);
-        var job = Job();
+        var job = Job(Question(_question, 2));
         var key = Guid.NewGuid();
         _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
         _client.Setup(c => c.AddMistakeAsync(job, key, "Include question 6 even though it was correct.",
@@ -148,6 +143,8 @@ public sealed class EmendaReviewBoundaryTests
         Assert.Equal(200, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
         Assert.Equal(400, Code(await controller.AddMistakeAsync(_job, Student, body with { Instruction = "  " }, default)));
         Assert.Equal(400, Code(await controller.AddMistakeAsync(_job, Student, body with { RequestKey = Guid.Empty }, default)));
+        SetupJob();
+        Assert.Equal(403, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
         SetupJob(Question(_question, 3));
         Assert.Equal(403, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
         Assert.Equal(403, Code(await Controller(true, false, 2).AddMistakeAsync(_job, Student, body, default)));
@@ -172,16 +169,35 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
-    public async Task JobAndCropReadsEnforceCurrentSubject()
+    public async Task MixedSubjectUploadExposesAllPagesAndCropsButOnlyAssignedQuestionsCanBeReviewed()
     {
         var controller = Controller(true, true, 2);
-        var hidden = Guid.NewGuid();
-        SetupJob(Question(_question, 2), Question(hidden, 3, "12"));
-        var job = Data<EmendaJob>(await controller.GetAsync(_job, Student, default));
-        Assert.Equal(_question, Assert.Single(job.Questions).Question.Id);
-        Assert.Equal(403, Code(await controller.CropAsync(_job, hidden, 1, 0, Student, default)));
-        Assert.Equal(403, Code(await controller.CropAsync(_job, hidden, null, 0, Student, default)));
-        _client.Verify(c => c.ReadCropAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        var foreign = Guid.NewGuid();
+        var job = Job(Question(_question, 2), Question(foreign, 3));
+        var firstPage = job.Sources[0] with { Id = Guid.NewGuid() };
+        job = job with { Sources = [firstPage, .. job.Sources] };
+        _client.Setup(c => c.ListJobsAsync(Student, 1, default)).ReturnsAsync([Job(), Job(Question(foreign, 3)), job]);
+        _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
+        Assert.Equal(job, Assert.Single(Data<List<EmendaJob>>(await controller.ListAsync(Student))));
+        Assert.Equal(job, Data<EmendaJob>(await controller.GetAsync(_job, Student, default)));
+        _client.Setup(c => c.ReadSourceVariantAsync(_job, firstPage.Id, "thumbnail", default)).ReturnsAsync(new EmendaImage([1], "image/jpeg"));
+        Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, firstPage.Id, Student, default, "thumbnail"));
+        _client.Setup(c => c.ReadCropVariantAsync(_job, foreign, 1, 0, "small", default)).ReturnsAsync(new EmendaImage([2], "image/jpeg"));
+        Assert.IsType<FileContentResult>(await controller.CropAsync(_job, foreign, 1, 0, Student, default, "small"));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, foreign, Student, new(1, 2, null, null), default)));
+        Assert.Equal(403, Code(await controller.MistakeAsync(_job, foreign, Student, default)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NoMatchingRecognizedSubjectDeniesDirectTaskAndImageReads(bool empty)
+    {
+        var controller = Controller(true, true, 2);
+        SetupJob(empty ? [] : [Question(_question, 3)]);
+        Assert.Equal(403, Code(await controller.GetAsync(_job, Student, default)));
+        Assert.Equal(403, Code(await controller.SourceAsync(_job, _source, Student, default, "thumbnail")));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, _question, 1, 0, Student, default)));
     }
 
     [Fact]

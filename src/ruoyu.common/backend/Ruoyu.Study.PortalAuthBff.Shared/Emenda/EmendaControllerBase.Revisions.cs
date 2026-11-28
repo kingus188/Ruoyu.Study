@@ -16,7 +16,6 @@ public abstract partial class EmendaControllerBase
     private Task<IActionResult> SaveQuestionAsync(Guid id, Guid questionId, string? studentId, EmendaQuestionEdit body, bool correct, CancellationToken ct) =>
         ExecuteEmendaAsync(async () =>
         {
-            if (!RevisionsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
             var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
             if (!HasRevisionAccess(job)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
             if (body.ExpectedVersion < 1 || body.RequestKey == Guid.Empty) return Failure(400, "EMENDA_INVALID_REQUEST");

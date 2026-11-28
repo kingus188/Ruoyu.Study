@@ -11,7 +11,6 @@ public abstract partial class EmendaControllerBase
     public Task<IActionResult> RemoveMistakeAsync(Guid id, Guid question, [FromQuery] string? studentId,
         [FromBody] EmendaRemoveMistakeRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {
-        if (!RevisionsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
         if (body.ExpectedVersion < 1) return Failure(400, "EMENDA_INVALID_REQUEST");
         var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
         var target = RequireQuestion(job.Questions, question);

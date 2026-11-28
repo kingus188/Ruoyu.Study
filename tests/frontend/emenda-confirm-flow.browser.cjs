@@ -138,8 +138,29 @@ async function run() {
       await peers[0].open()
       await confirm(card(12)).click()
       assert.equal(reviewWrites,0)
+      await p.route('**/questions/q12/mistake?*', route => route.fulfill({
+        status: 503, json: { success: false, errorCode: 'DEPENDENCY_ERROR' }
+      }), { times: 1 })
       await card(12).getByRole('button',{name:'确定收录'}).click()
       await card(12).getByRole('button', { name: /已确认.*展开/ }).waitFor()
+      const retryRead = card(12).getByRole('button', { name: '重新读取', exact: true })
+      await retryRead.waitFor()
+      assert.equal(await confirm(card(12)).count(), 0)
+      if (output) {
+        await p.setViewportSize(role === 'teacher' ? { width: 1280, height: 900 } : mobile)
+        await retryRead.scrollIntoViewIfNeeded()
+        await p.locator('dialog.extraction-dialog[open]').screenshot({
+          path: path.join(output, role + '-confirmed-read-failure.png'), animations: 'disabled'
+        })
+        await p.setViewportSize(mobile)
+      }
+      const refreshed = p.waitForResponse(response => response.url().includes('/questions/q12/mistake?') &&
+        response.request().method() === 'GET' && response.ok())
+      await retryRead.click()
+      await refreshed
+      await retryRead.waitFor({ state: 'detached' })
+      assert(await card(12).getByRole('button', { name: /已确认.*展开/ }).isVisible())
+      assert.equal(reviewWrites, 1)
       const remove = target => target.getByRole('button',{name:'不是错题',exact:true})
       assert.equal(await remove(card(12)).count(),0)
       await card(12).getByRole('button',{name:/已确认.*展开/}).click()

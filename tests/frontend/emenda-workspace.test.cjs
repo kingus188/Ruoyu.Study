@@ -109,6 +109,29 @@ test('summary counts all authorized subjects and only live incorrect questions f
   p.dispose()
 })
 
+test('teacher reads every crop in a matching upload and reviews only assigned subjects', async () => {
+  const math = q('math'), english = q('english')
+  math.question.subject = 2
+  const mixed = job({questions: [math, english]})
+  const p = page((url, options) => url.endsWith('/options')
+    ? ok({enabled: true, canReview: true, canReadOriginals: true, canRemoveMistake: true, reviewSubjects: [2]})
+    : routes(url, options, {job: mixed}), {reviewer: true})
+  await flush()
+  await p.ui.openJob('job1')
+  const html = await p.html()
+  assert.match(html, /aria-label="原图"/)
+  assert.match(html, /确认错题/)
+  const otherCard = html.split('data-question-id="english"')[1].split('</section>')[0]
+  assert.match(otherCard, /仅查看/)
+  assert.doesNotMatch(otherCard, /确认错题|不是错题|>调整</)
+  assert(p.calls.some(call => call.url.includes('/english/images/')))
+  assert(!p.calls.some(call => call.url.includes('/english/mistake?')))
+  await p.ui.review(english)
+  await p.ui.removeMistake('english')
+  assert(!p.calls.some(call => call.options.method === 'POST'))
+  p.dispose()
+})
+
 test('source and crop retries stay keyed to the requested source/version/index', async () => {
   const failed = new Set(['/sources/s2?', '/q1/images/2/0?'])
   const p = page((url, options) => { for (const key of failed) if (url.includes(key)) { failed.delete(key); return fail() } return routes(url, options) })
@@ -360,6 +383,35 @@ for (const reviewer of [true, false]) test(`authorized portal confirms once (sta
   assert.doesNotMatch(await p.html(), />确认错题<|退回此题/); p.dispose()
 })
 
+test('a successful confirmation collapses the card before the detail read finishes', async () => {
+  const readback = deferred()
+  let saved = false
+  const p = page((url, options) => {
+    if (options.method === 'POST') {
+      saved = true
+      return ok({success: true})
+    }
+    if (saved && url.includes('/mistake?')) return readback.promise
+    return routes(url, options)
+  })
+  await flush()
+  await p.ui.openJob('job1')
+  p.ui.roots.value.q1 = 'Updated cause'
+  const review = p.ui.review(p.ui.questions.value[0])
+  await flush()
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  assert.equal(p.ui.items.value.q1.rootCause, 'Updated cause')
+  assert.doesNotMatch(await p.html(), />确认错题</)
+  readback.resolve(fail(503))
+  await review
+  assert.match(await p.html(), /已收录到错题本，题目详情暂未刷新/)
+  p.props.fetcher = async () => ok(null)
+  await p.ui.loadItem(p.ui.questions.value[0])
+  assert.equal(p.ui.items.value.q1.reviewStatus, 2)
+  assert.match(await p.html(), /已收录到错题本，题目详情暂未刷新/)
+  p.dispose()
+})
+
 test('legacy options never submit unimplemented adjustment APIs or learner confirmation', async () => {
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canUpload:true, canReview:false }) : routes(url, options))
   await flush(); await p.ui.openJob('job1')
@@ -527,9 +579,10 @@ test('confirmed question opens for inspection without a practice request or form
   p.dispose()
 })
 
-test('inner review failure is not reported as saved and writes are not automatically replayed', async () => {
-  const p = page((url, options) => options.method === 'POST' ? ok({ success: false }) : routes(url, options), { reviewer: true })
+for (const receipt of [{success:false}, {}]) test(`review requires explicit success in receipt ${JSON.stringify(receipt)}`, async () => {
+  const p = page((url, options) => options.method === 'POST' ? ok(receipt) : routes(url, options), { reviewer: true })
   await flush(); await p.ui.openJob('job1'); await p.ui.review(p.ui.questions.value[0], 2)
+  assert.equal(p.ui.items.value.q1.reviewStatus, 1)
   assert.equal(p.ui.notice.value, ''); assert.match(p.ui.error.value, /暂不可用/); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
 })
 

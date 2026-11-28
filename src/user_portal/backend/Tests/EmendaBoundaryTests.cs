@@ -53,12 +53,12 @@ public sealed class EmendaBoundaryTests : IDisposable
 
     public void Dispose() => _signing?.Dispose();
 
-    private EmendaController Controller(bool enabled = true, bool mapped = true, int grade = 7, bool signing = false, bool revisions = false)
+    private EmendaController Controller(bool enabled = true, bool mapped = true, int grade = 7, bool signing = false)
     {
         _students.Setup(s => s.FetchAsync("account", It.IsAny<CancellationToken>())).ReturnsAsync(mapped
             ? [new StudentInfo { Id = Student, Grade = grade, Name = "Student" }] : []);
         var authorization = new StudentAuthorizationService(_students.Object, NullLogger<StudentAuthorizationService>.Instance);
-        var configuration = signing ? (_signing ??= new()).Options : new EmendaServiceOptions { Enabled = enabled, CallerRevisionsEnabled = revisions };
+        var configuration = signing ? (_signing ??= new()).Options : new EmendaServiceOptions { Enabled = enabled };
         return new(_client.Object, configuration, authorization)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext
@@ -82,7 +82,7 @@ public sealed class EmendaBoundaryTests : IDisposable
     [Fact]
     public async Task RemoveMistakeRequiresTheOwnedPendingItem()
     {
-        var controller = Controller(revisions: true);
+        var controller = Controller();
         var job = Job();
         var target = job.Questions.Single();
         JobResponse(job with { StudentId = "another-student" });
@@ -98,7 +98,7 @@ public sealed class EmendaBoundaryTests : IDisposable
         ItemResponse(MistakeReviewStatus.PendingReview);
         _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Assert.Equal(200, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
-        Assert.Equal(503, Code(await Controller(revisions: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        Assert.Equal(503, Code(await Controller(enabled: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -107,7 +107,7 @@ public sealed class EmendaBoundaryTests : IDisposable
     {
         var key = Guid.NewGuid();
         var body = new EmendaAddMistakeRequest(key, "Question 15 was also wrong.");
-        var controller = Controller(revisions: true);
+        var controller = Controller();
         JobResponse(Job("another-student"));
         Assert.Equal(403, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
         JobResponse(Job() with { Status = "Running" });
@@ -120,7 +120,7 @@ public sealed class EmendaBoundaryTests : IDisposable
             It.Is<int[]>(subjects => subjects.SequenceEqual(Enumerable.Range(1, 9))), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, 2));
         Assert.Equal(200, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        Assert.Equal(403, Code(await Controller(mapped: false, revisions: true).AddMistakeAsync(JobId, Student, body, default)));
+        Assert.Equal(403, Code(await Controller(mapped: false).AddMistakeAsync(JobId, Student, body, default)));
     }
 
     [Fact]

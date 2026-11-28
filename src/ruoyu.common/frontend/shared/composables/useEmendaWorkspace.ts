@@ -197,15 +197,19 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if ((props.reviewer && !options.value?.canReadOriginals) || !selected.value?.sources.some(source => source.id === id)) return
     await loadImage(emendaImageKey(`source:${id}`, size), sized(`${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`, size))
   }
+  function outsideReviewSubjects(view: EmendaQuestionView) {
+    return props.reviewer && options.value?.reviewSubjects?.includes(view.question.subject) === false
+  }
   async function loadItem(question: EmendaQuestionView, generation = epoch, detail = detailEpoch) {
     const id = question.question.id
-    if (!question.itemId || !isRecognizedMistake(question)) return
+    if (!question.itemId || !isRecognizedMistake(question) || outsideReviewSubjects(question)) return
     const sequence = (itemReads.get(id) || 0) + 1
     itemReads.set(id, sequence)
     const current = () => isCurrent(generation, detail) && itemReads.get(id) === sequence
     try {
       const result = await json<Item>(`${questionUrl(id)}/mistake?${studentQuery()}`, {}, detailController.signal)
       if (!current()) return
+      if (!Number.isInteger(result.data?.reviewStatus)) throw new RequestFailure(502)
       items.value = { ...items.value, [id]: result.data }; roots.value = { ...roots.value, [id]: result.data.rootCause }
       itemErrors.value = { ...itemErrors.value, [id]: '' }
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
@@ -268,14 +272,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
-  async function review(question: EmendaQuestionView) {
-    const id = question.question.id
-    if (!options.value?.canReview || !Number.isInteger(version.value) || version.value < 1 || items.value[id]?.reviewStatus !== 1 || writing.value) return
-    await writeReview(question, { expectedVersion: version.value, reviewStatus: 2, rootCause: question.question.outcome === 'incorrect' ? roots.value[id] || null : null, returnReason: null })
-  }
   function canRemoveMistake(view: EmendaQuestionView) {
     const id = view.question.id, item = items.value[id]
-    return options.value?.canRemoveMistake === true && selected.value?.status === 'Succeeded' &&
+    return options.value?.canRemoveMistake === true && !outsideReviewSubjects(view) && selected.value?.status === 'Succeeded' &&
       view.question.outcome === 'incorrect' && !view.itemDeleted && !!view.itemId && !!item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) &&
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
@@ -346,17 +345,22 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
-  async function writeReview(question: EmendaQuestionView, body: object) {
+  async function review(question: EmendaQuestionView) {
     const generation = epoch, detail = detailEpoch, id = question.question.id
+    const item = items.value[id]
+    if (!options.value?.canReview || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
+    const rootCause = question.question.outcome === 'incorrect' ? roots.value[id] || null : null
+    const body = { expectedVersion: version.value, reviewStatus: 2, rootCause, returnReason: null }
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
       const result = await json<{ success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
-      if (result.data?.success === false) throw new RequestFailure(502)
+      if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
+      items.value = { ...items.value, [id]: { ...item, reviewStatus: 2, rootCause: rootCause ?? '' } }
       notice.value = '审核已保存。'
+      afterSave?.(id)
       await loadItem(question, generation, detail)
-      if (isCurrent(generation, detail) && items.value[id]?.reviewStatus === 2) afterSave?.(id)
     } catch (cause) {
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)
@@ -390,5 +394,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, canRemoveMistake, removeMistake, removingId, removalError }
 }
