@@ -803,9 +803,10 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RequestedCorrectAnswerRemainsVisibleWithoutIncreasingIncorrectCount(bool hasIncorrect)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task RequestedCorrectAnswerRemainsVisibleWithoutIncreasingIncorrectCount(bool hasIncorrect, bool hasUnknown)
     {
         var job = Job();
         var correct = job.Questions.Single() with {
@@ -814,6 +815,14 @@ public sealed class EmendaHttpClientTests
         };
         if (!hasIncorrect) job.Questions.Clear();
         job.Questions.Add(correct);
+        if (hasUnknown)
+        {
+            var source = Job().Questions.Single();
+            job.Questions.Add(source with {
+                ItemId = Guid.NewGuid(),
+                Question = source.Question with { Id = Guid.NewGuid(), Outcome = "unknown", StudentAnswer = null, Evidence = "" }
+            });
+        }
         var wire = JsonSerializer.SerializeToNode(job, Json)!;
         // Emenda sends includedByRequest on the nested question.
         foreach (var row in wire["questions"]!.AsArray()) row!.AsObject().Remove("includedByRequest");

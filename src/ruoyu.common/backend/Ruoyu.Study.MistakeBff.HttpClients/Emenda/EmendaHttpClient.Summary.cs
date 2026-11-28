@@ -26,7 +26,7 @@ public sealed partial class EmendaHttpClient
                 Valid(ids.Add(mistake.QuestionId));
                 if (!byId.TryGetValue(mistake.QuestionId, out var view)) throw Failure(502, "EMENDA_INVALID_RESPONSE");
                 if (view.Question.Outcome == "incorrect") groupIncorrect++;
-                else Valid(view.Question.Outcome == "correct" && view.IncludedByRequest);
+                else if (view.Question.Outcome == "correct") Valid(view.IncludedByRequest);
             }
             Valid(counts.Incorrect == groupIncorrect);
             total += counts.Total;
