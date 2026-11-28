@@ -90,22 +90,26 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   p.ui.close(); assert.equal(p.revoked.length, p.created.length); p.dispose()
 })
 
-test('summary counts all authorized subjects and only live incorrect questions fetch evidence', async () => {
+test('inconclusive questions share the review list without fetching a missing item or crop', async () => {
   const entries = ['incorrect', 'correct', 'unknown', 'incorrect'].map((outcome, i) => {
     const view = q('entry' + i, '12')
     Object.assign(view.question, { outcome, subject: i === 1 ? 2 : 3, statement: 'statement-' + i })
+    if (outcome === 'unknown') { view.itemId = null; view.images = [] }
     view.itemDeleted = i === 3
     return view
   })
   const p = page((url, options) => routes(url, options, { job: job({questions:entries}) }))
   await flush()
   await p.ui.openJob('job1')
-  assert.deepEqual(Array.from(p.ui.mistakes.value, view => view.question.id), ['entry0'])
-  assert.deepEqual([p.ui.correctCount.value, p.ui.unknownCount.value, p.ui.removedCount.value], [1, 1, 1])
+  assert.deepEqual(Array.from(p.ui.reviewQuestions.value, view => view.question.id), ['entry0', 'entry2'])
+  assert.equal(p.ui.pendingCount.value, 2)
+  assert.equal(p.ui.removedCount.value, 1)
   assert(p.calls.every(call => !/questions\/entry[123]\//.test(call.url)))
   const html = await p.html()
   assert.match(html, /data-question-id="entry0"/)
-  assert.doesNotMatch(html, /statement-[123]/)
+  assert.match(html, /statement-2/)
+  assert.match(html, /即将开放/)
+  assert.doesNotMatch(html, /statement-[13]/)
   p.dispose()
 })
 
@@ -496,11 +500,11 @@ test('removal preserves the card on failure and releases crop URLs only after su
   await flush(); await p.ui.openJob('job1')
   assert.match(await p.html(), /不是错题/)
   await p.ui.removeMistake('q1')
-  assert.match(await p.html(), /识题服务暂未开放移除错题/); assert.equal(p.ui.mistakes.value.length, 1)
+  assert.match(await p.html(), /识题服务暂未开放移除错题/); assert.equal(p.ui.reviewQuestions.value.length, 1)
   const cropUrls = p.created.map(image => image.url)
   await p.ui.removeMistake('q1')
   assert.deepEqual(writes, [{expectedVersion:2},{expectedVersion:2}])
-  assert.equal(p.ui.mistakes.value.length, 0); assert.equal(p.ui.selected.value.sources.length, 2)
+  assert.equal(p.ui.reviewQuestions.value.length, 0); assert.equal(p.ui.selected.value.sources.length, 2)
   assert.ok(cropUrls.length && cropUrls.every(url => p.revoked.includes(url)))
   assert.doesNotMatch(await p.html(), /不是错题/); p.dispose()
 })
@@ -554,7 +558,7 @@ test('task reanalysis retries the same instruction safely and includes a correct
   assert.deepEqual(requests[0], requests[1])
   assert.deepEqual(Object.keys(requests[0]).sort(), ['expectedVersion','instruction','requestKey'])
   assert.equal(requests[0].instruction, instruction)
-  assert.equal(p.ui.incorrectCount.value, 0); assert.equal(p.ui.correctCount.value, 1)
+  assert.equal(p.ui.pendingCount.value, 1)
   assert.match(await p.html(), /主动收录 · 作答正确/); p.dispose()
 })
 

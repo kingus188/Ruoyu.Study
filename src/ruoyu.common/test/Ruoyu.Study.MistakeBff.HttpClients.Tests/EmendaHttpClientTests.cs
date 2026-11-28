@@ -784,12 +784,17 @@ public sealed class EmendaHttpClientTests
     [InlineData(2, 1, true, "otherSubjects", 0)]
     [InlineData(2, 1, false, "pending", 1)]
     [InlineData(2, 2, true, "reviewed", 0)]
-    public async Task ReviewProgressUsesLiveBoundItemsAndReviewerSubjects(int firstStatus, int secondStatus, bool staff, string state, int count)
+    [InlineData(1, 2, false, "pending", 2, true)]
+    [InlineData(1, 2, true, "pending", 1, true)]
+    [InlineData(2, 2, true, "otherSubjects", 0, true)]
+    public async Task ReviewProgressUsesLiveBoundItemsAndReviewerSubjects(int firstStatus, int secondStatus, bool staff, string state, int count, bool hasUnlinkedQuestion = false)
     {
         var first = Job().Questions.Single();
         var second = first with { ItemId = Guid.NewGuid(), IncludedByRequest = true,
             Question = first.Question with { Id = Guid.NewGuid(), Subject = 3, Outcome = "correct" } };
         var job = Job() with { Questions = [first, second] };
+        if (hasUnlinkedQuestion)
+            job.Questions.Add(first with { ItemId = null, Images = [], Question = first.Question with { Id = Guid.NewGuid(), Subject = 3, Outcome = "unknown" } });
         var source = $"extract:{job.Id:N}";
         object Row(EmendaQuestionView q, int status) => new { id = q.ItemId, sourceUploadId = source,
             studentId = Student, q.Question.Subject, sourceKind = "extraction", questionId = q.Question.Id, reviewStatus = status };
@@ -799,6 +804,21 @@ public sealed class EmendaHttpClientTests
             Assert.Equal("/prefix/api/mistakes/by-upload/" + source, Uri.UnescapeDataString(request.RequestUri!.AbsolutePath));
             return Response(new { items = new[] { Row(first, firstStatus), Row(second, secondStatus) } });
         }));
+        var result = await CreateClient(http, Options()).WithReviewProgressAsync(job, staff ? new HashSet<int> { 1 } : null, default);
+        Assert.Equal(new EmendaReviewProgress(state, count), result.ReviewProgress);
+    }
+
+    [Theory]
+    [InlineData(false, false, "pending", 2)]
+    [InlineData(true, false, "pending", 1)]
+    [InlineData(true, true, "otherSubjects", 0)]
+    public async Task UnlinkedInconclusiveQuestionsUseTheirOwnSubjectAndRequireNoItemRead(bool staff, bool removeFirst, string state, int count)
+    {
+        var first = Job().Questions.Single();
+        first = first with { ItemId = null, ItemDeleted = removeFirst, Question = first.Question with { Outcome = "unknown" }, Images = [] };
+        var second = first with { ItemDeleted = false, Question = first.Question with { Id = Guid.NewGuid(), Subject = 3 } };
+        using var http = new HttpClient(new Handler(_ => throw new InvalidOperationException("Unexpected item lookup")));
+        var job = Job() with { Questions = [first, second] };
         var result = await CreateClient(http, Options()).WithReviewProgressAsync(job, staff ? new HashSet<int> { 1 } : null, default);
         Assert.Equal(new EmendaReviewProgress(state, count), result.ReviewProgress);
     }
