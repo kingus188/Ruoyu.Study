@@ -12,7 +12,7 @@ export interface EmendaJob {
 export interface EmendaRegion { sourceId: string; x0: number; y0: number; x1: number; y1: number }
 export interface EmendaSource { id: string; contentType: string; width: number; height: number }
 export interface EmendaQuestionView {
-  question: { id: string; questionNumber?: string | null; subject: number; statement: string; studentAnswer?: string | null; referenceAnswer: string; explanation: string; outcome: string; evidence: string; regions: EmendaRegion[] }
+  question: { id: string; questionNumber?: string | null; subject: number; grade?: number | null; statement: string; studentAnswer?: string | null; referenceAnswer: string; explanation: string; outcome: string; evidence: string; regions: EmendaRegion[] }
   itemId: string | null
   includedByRequest?: boolean
   itemDeleted: boolean

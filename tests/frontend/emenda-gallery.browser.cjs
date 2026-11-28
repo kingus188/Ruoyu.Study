@@ -143,7 +143,7 @@ async function main() {
       assert.doesNotMatch(await dialog.textContent(), /Only in the unknown question/)
       assert.equal(await dialog.locator('.record-photos').count(), 2)
       const card = dialog.locator('[data-question-id=q1]')
-      await summary.getByRole('button', { name: '补充分析提示' }).waitFor()
+      await summary.getByRole('button', { name: '重新分析' }).waitFor()
       await card.scrollIntoViewIfNeeded()
       await capture(width + '-mistakes')
       await card.locator('.analysis-details summary').click()

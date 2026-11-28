@@ -91,7 +91,7 @@ async function run() {
       }
       async function inspect(count) {
         await dialog.getByRole('heading', {name: '总共 6 道题，' + count + ' 道错题'}).waitFor()
-        await dialog.getByRole('button', {name: '补充分析提示'}).waitFor()
+        await dialog.getByRole('button', {name: '重新分析'}).waitFor()
         assert.doesNotMatch(await dialog.innerText(), /待核对|待审核|待判定/)
         assert.deepEqual(await dialog.locator('.question').evaluateAll(nodes => nodes.map(n => n.dataset.questionId)), count ? ['q12', 'q15'] : [])
         if (count) {
@@ -118,9 +118,9 @@ async function run() {
     const [student, teacher] = await Promise.all([portal('student'), portal('teacher')])
     await Promise.all([student.open(), teacher.open()])
     await Promise.all([student.inspect(0), teacher.inspect(0)])
-    await student.dialog.getByRole('button', {name:'补充分析提示'}).click()
-    await student.dialog.locator('.task-editor textarea').fill(hint)
     await student.dialog.getByRole('button', {name:'重新分析'}).click()
+    await student.dialog.locator('.task-editor textarea').fill(hint)
+    await student.dialog.getByRole('button', {name:'开始分析'}).click()
     await student.dialog.getByRole('heading', {name:'总共 6 道题，2 道错题'}).waitFor()
     for (const session of [student, teacher]) {
       await session.dialog.getByRole('button', {name:'关闭详情'}).click()

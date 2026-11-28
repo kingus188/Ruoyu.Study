@@ -35,7 +35,7 @@ async function run() {
     let missingCrop = await renderedCrop(q13)
     let version, questions, reviews, savedBy, reviewWrites, crops
     function question(n, statement, answer, evidence, r) {
-      return { question:{ id:'q'+n, questionNumber:String(n), subject:2, statement, studentAnswer:answer,
+      return { question:{ id:'q'+n, questionNumber:String(n), subject:2, grade:7, statement, studentAnswer:answer,
         referenceAnswer:'x = 6', evidence, explanation:evidence, outcome:'incorrect', regions:[r] },
         itemId:'item-'+n, itemDeleted:false, images:[{sourceId:r.sourceId,width:650,height:150}] }
     }
@@ -133,6 +133,7 @@ async function run() {
       }
 
       await portal.open()
+      await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
       const countHeading = count => p.getByRole('heading',{name:'总共 3 道题，'+count+' 道错题',exact:true})
       await countHeading(1).waitFor()
       const mobile = p.viewportSize()
@@ -191,11 +192,11 @@ async function run() {
       await peerCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
       assert.equal(await remove(peerCard).count(),0)
       assert(crops.has('q12')); assert.equal(reviews.get('q12'),2)
-      await p.getByRole('button',{name:'补充分析提示'}).click()
+      await p.getByRole('button',{name:'重新分析'}).click()
       const addDialog = p.locator('.task-editor')
       await addDialog.getByRole('textbox').fill(role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
       await capture('add-instruction')
-      await addDialog.getByRole('button',{name:'重新分析'}).click()
+      await addDialog.getByRole('button',{name:'开始分析'}).click()
       await card(13).waitFor()
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
