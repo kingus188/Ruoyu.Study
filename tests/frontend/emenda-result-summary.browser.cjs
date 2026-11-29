@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
-const { createFixture } = require('./emenda-fixture.cjs')
+const { createFixture, withImageLinks } = require('./emenda-fixture.cjs')
 
 async function run() {
   const { server } = createFixture()
@@ -67,6 +67,7 @@ async function run() {
             createdAt: '2026-11-28T02:30:00Z', updatedAt: '2026-11-28T02:31:00Z', version: found ? 2 : 1,
             questions: list ? visibleRecognized.map(view => candidates.find(q => q.question.id === view.question.id) ?? view) : candidates,
             sources: [12, 15].map(n => ({ id: 'source-' + n, width: 740, height: 1080 })) }
+          withImageLinks(job)
           return list ? route.fulfill({ json: { success: true, data: [job], hasMore: false } }) : ok({ ...job, summary: { total, incorrect: found ? visibleQuestions.length : 0 } })
         }
         if (endpoint.endsWith('/reanalyze')) {
