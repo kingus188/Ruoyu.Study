@@ -14,6 +14,4 @@ public interface IRoleStore
     /// <summary>True if the user identified by <paramref name="phone"/> has the portal role.</summary>
     Task<bool> IsRoleByPhoneAsync(string phone, CancellationToken ct = default);
 
-    /// <summary>Associates <paramref name="userId"/> with <paramref name="phone"/> in the role store.</summary>
-    Task UpdateUserIdAsync(string phone, string userId, CancellationToken ct = default);
 }

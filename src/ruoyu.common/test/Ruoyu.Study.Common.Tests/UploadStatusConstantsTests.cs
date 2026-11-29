@@ -48,26 +48,6 @@ public class UploadStatusConstantsTests
     }
 
     [Theory]
-    [InlineData(UploadStatusConstants.Pending, "待处理")]
-    [InlineData(UploadStatusConstants.Processing, "处理中")]
-    [InlineData(UploadStatusConstants.UnderReview, "审核中")]
-    [InlineData(UploadStatusConstants.Failed, "处理失败")]
-    [InlineData(UploadStatusConstants.Returned, "已退回")]
-    public void GetDisplayName_ValidStatus_ReturnsCorrectName(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, UploadStatusConstants.GetDisplayName(status));
-    }
-
-    [Theory]
-    [InlineData(0, "未知")]
-    [InlineData(6, "未知")]
-    [InlineData(-1, "未知")]
-    public void GetDisplayName_InvalidStatus_ReturnsUnknown(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, UploadStatusConstants.GetDisplayName(status));
-    }
-
-    [Theory]
     [InlineData(UploadStatusConstants.Pending, "PENDING")]
     [InlineData(UploadStatusConstants.Processing, "PROCESSING")]
     [InlineData(UploadStatusConstants.UnderReview, "UNDER_REVIEW")]

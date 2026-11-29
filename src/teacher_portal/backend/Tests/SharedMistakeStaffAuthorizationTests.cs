@@ -286,8 +286,6 @@ public sealed class SharedMistakeStaffAuthorizationTests
         public Task<bool> IsRoleByPhoneAsync(string phone, CancellationToken ct = default)
             => throw new InvalidOperationException("staff table unavailable");
 
-        public Task UpdateUserIdAsync(string phone, string userId, CancellationToken ct = default)
-            => throw new InvalidOperationException("staff table unavailable");
     }
 
     private sealed class StaffFactory : WebApplicationFactory<Program>

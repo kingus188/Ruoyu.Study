@@ -309,9 +309,6 @@ builder.Configuration
 // 当前阶段：通过 ruoyu.common 下的共享项目使用自研 HTTP KV Loader，把 config/ruoyu 下的共享配置快照合并到 IConfiguration。
 builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
 
-// ==================== 服务注册 ====================
-builder.Services.AddRuoyuConsulDiscovery(builder.Configuration);
-
 var app = builder.Build();
 app.MapHealthChecks("/health");
 app.Run();

@@ -149,22 +149,6 @@ internal static class VocabularyStatisticsProjection
         result["items"] = projected;
         return result;
     }
-    public static JsonNode BatchOwners(JsonNode? node, IReadOnlySet<Guid> requested)
-    {
-        var data = Object(node);
-        if (data["plans"] is not JsonArray plans) throw Invalid();
-        var found = new HashSet<Guid>();
-        var result = new JsonArray();
-        foreach (var nodePlan in plans)
-        {
-            var plan = Object(nodePlan);
-            if (!TryId(plan["id"], out var id) || !requested.Contains(id) || !found.Add(id)) throw Invalid();
-            result.Add(Fields(plan, "id:g studentId:g"));
-        }
-        return result;
-    }
-    public static JsonNode PlanStats(JsonNode? node, IReadOnlySet<Guid> requested, IReadOnlySet<Guid> authorized, Guid student) =>
-        PlanStats(node, requested.ToDictionary(id => id, _ => student), authorized);
     /// <summary>Plan statistics for plans of several students; each plan must still belong to its expected owner.</summary>
     public static JsonNode PlanStats(JsonNode? node, IReadOnlyDictionary<Guid, Guid> owners, IReadOnlySet<Guid> authorized)
     {

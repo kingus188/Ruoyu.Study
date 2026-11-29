@@ -37,23 +37,8 @@ public static class GradeConstants
         ["高一"] = 10, ["高二"] = 11, ["高三"] = 12,
     };
 
-    public static string GetDisplayName(int grade) =>
-        DisplayNames.TryGetValue(grade, out var name) ? name : "未知";
-
     public static string GetFullDisplayName(int grade) =>
         FullDisplayNames.TryGetValue(grade, out var name) ? name : "未知";
-
-    public static string GetEnglishName(int grade) =>
-        EnglishNames.TryGetValue(grade, out var name) ? name : "UNKNOWN";
-
-    public static int FromDisplayName(string? name)
-    {
-        if (name is null) return 0;
-        if (ReverseDisplayNames.TryGetValue(name, out var v)) return v;
-        var match = FullDisplayNames.FirstOrDefault(kv =>
-            string.Equals(kv.Value, name.Trim(), StringComparison.OrdinalIgnoreCase));
-        return match.Key;
-    }
 
     public static bool IsValid(int grade) =>
         grade >= MinValue && grade <= MaxValue;

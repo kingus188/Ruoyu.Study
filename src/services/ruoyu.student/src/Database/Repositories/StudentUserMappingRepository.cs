@@ -119,18 +119,4 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
         }
     }
 
-    public async Task<StudentUserMappingModel?> GetDefaultByUserIdAsync(string userId)
-    {
-        var entity = await _dbContext.StudentUserMappings
-            .FirstOrDefaultAsync(m => m.UserId == userId && m.IsDefault).ConfigureAwait(false);
-
-        if (entity == null) return null;
-
-        return new StudentUserMappingModel
-        {
-            StudentId = entity.StudentId,
-            UserId = entity.UserId,
-            IsDefault = entity.IsDefault
-        };
-    }
 }

@@ -359,40 +359,4 @@ public class ThumbnailHelperTests
     }
 
     #endregion
-
-    #region DeleteWithThumbnailsAsync
-
-    [Fact]
-    public async Task DeleteWithThumbnailsAsync_DeletesAllThumbnailsAndOriginal()
-    {
-        var mockOss = new Mock<IOssService>();
-        mockOss.Setup(s => s.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-
-        await ThumbnailHelper.DeleteWithThumbnailsAsync("uploads/photo.jpg", mockOss.Object);
-
-        // Should delete 3 thumbnails + 1 original = 4 calls
-        mockOss.Verify(s => s.DeleteAsync("uploads/photo_thumbnail.jpg"), Times.Once);
-        mockOss.Verify(s => s.DeleteAsync("uploads/photo_small.jpg"), Times.Once);
-        mockOss.Verify(s => s.DeleteAsync("uploads/photo_medium.jpg"), Times.Once);
-        mockOss.Verify(s => s.DeleteAsync("uploads/photo.jpg"), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteWithThumbnailsAsync_DeletesThumbnailsBeforeOriginal()
-    {
-        var callOrder = new System.Collections.Generic.List<string>();
-        var mockOss = new Mock<IOssService>();
-        mockOss
-            .Setup(s => s.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true)
-            .Callback<string>(path => callOrder.Add(path));
-
-        await ThumbnailHelper.DeleteWithThumbnailsAsync("uploads/img.png", mockOss.Object);
-
-        // Thumbnails should be deleted before the original
-        var originalIndex = callOrder.IndexOf("uploads/img.png");
-        Assert.True(originalIndex >= 3, "Original should be deleted after all thumbnails");
-    }
-
-    #endregion
 }

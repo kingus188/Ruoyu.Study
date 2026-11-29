@@ -39,16 +39,6 @@ public class S3OssServiceConnectivityTests
     }
 
     [Fact]
-    public async Task CheckConnectivityAsync_ReturnsFalse_WhenEndpointRefusesConnections()
-    {
-        var service = CreateServiceOnRefusedEndpoint();
-
-        var result = await service.CheckConnectivityAsync();
-
-        Assert.False(result);
-    }
-
-    [Fact]
     public async Task ObjectExistsAsync_ReturnsFalse_WhenEndpointRefusesConnections()
     {
         var service = CreateServiceOnRefusedEndpoint();

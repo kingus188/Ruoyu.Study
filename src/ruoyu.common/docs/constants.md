@@ -130,16 +130,15 @@ JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` �
 
 | 测试文件 | 覆盖范围 |
 |----------|----------|
-| `SubjectConstantsTests.cs` | MinValue/MaxValue、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效）、FromDisplayName（null/有效/无效）、IsValid、DateFormat |
-| `GradeConstantsTests.cs` | MinValue/MaxValue、DisplayNames/FullDisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetFullDisplayName（有效/无效）、GetEnglishName（有效/无效）、FromDisplayName（null/简称/全称/大小写/无效）、IsValid |
-| `ClassificationConstantsTests.cs` | Mistake/Homework 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
-| `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
-| `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
+| `SubjectConstantsTests.cs` | MinValue/MaxValue、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效） |
+| `GradeConstantsTests.cs` | MinValue/MaxValue、DisplayNames/FullDisplayNames/EnglishNames 计数、GetFullDisplayName（有效/无效） |
+| `ClassificationConstantsTests.cs` | Mistake/Homework 常量、DisplayNames/EnglishNames 计数 |
+| `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetEnglishName（有效/无效） |
+| `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效） |
 | `OssPathPrefixConstantsTests.cs` | Uploads/Mistakes/Homework 常量值、`All` 列表计数与顺序、所有常量以 `/` 结尾、`All` 包含全部已知前缀 |
 | `RoleConstantsTests.cs` | Student/Teacher/Admin 常量值、`StaffRoles` 包含 Teacher/Admin 但不含 Student |
 
 ### 测试设计要点
 
-- 每个常量类的 `GetDisplayName`/`GetEnglishName` 必须覆盖**有效值**和**无效值**（0、负数、超出 MaxValue）两类场景
-- `FromDisplayName`（仅 Subject/Grade）需覆盖 null、有效简称、无效字符串三条分支
-- `GradeConstants.FromDisplayName` 额外覆盖全称匹配（含大小写不敏感）分支，因其实现包含 `FullDisplayNames` 回退逻辑
+- 保留的名称辅助方法（`SubjectConstants.GetDisplayName`、`GradeConstants.GetFullDisplayName`、`ReviewStatusConstants.GetDisplayName`、`UploadStatusConstants.GetEnglishName`）必须覆盖**有效值**和**无效值**（0、负数、超出 MaxValue）两类场景
+- `GetEnglishName`/`FromDisplayName` 等仅被测试使用的辅助方法已移除（2026-11-29），不再有对应用例

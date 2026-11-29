@@ -41,7 +41,6 @@
 - `RuoyuConsulRuntimeState`
 - `StartupDiagnosticsFormatter`
 - `IConfigurationBuilder.AddRuoyuConsulConfiguration(IConfiguration config)`
-- `IServiceCollection.AddRuoyuConsulDiscovery(IConfiguration config)`
 
 ## 配置约定
 

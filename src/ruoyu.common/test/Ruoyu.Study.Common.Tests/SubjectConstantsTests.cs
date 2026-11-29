@@ -44,35 +44,12 @@ public class SubjectConstantsTests
         Assert.Equal(expectedName, SubjectConstants.GetDisplayName(subject));
     }
 
-    [Theory]
-    [InlineData(1, "CHINESE")]
-    [InlineData(2, "MATHEMATICS")]
-    [InlineData(3, "ENGLISH")]
-    [InlineData(4, "PHYSICS")]
-    [InlineData(5, "CHEMISTRY")]
-    [InlineData(6, "BIOLOGY")]
-    [InlineData(7, "HISTORY")]
-    [InlineData(8, "GEOGRAPHY")]
-    [InlineData(9, "POLITICS")]
-    public void GetEnglishName_ValidSubject_ReturnsCorrectName(int subject, string expectedName)
-    {
-        Assert.Equal(expectedName, SubjectConstants.GetEnglishName(subject));
-    }
-
     [Fact]
     public void GetDisplayName_InvalidSubject_ReturnsUnknown()
     {
         Assert.Equal("未知", SubjectConstants.GetDisplayName(0));
         Assert.Equal("未知", SubjectConstants.GetDisplayName(10));
         Assert.Equal("未知", SubjectConstants.GetDisplayName(-1));
-    }
-
-    [Fact]
-    public void GetEnglishName_InvalidSubject_ReturnsUnknown()
-    {
-        Assert.Equal("UNKNOWN", SubjectConstants.GetEnglishName(0));
-        Assert.Equal("UNKNOWN", SubjectConstants.GetEnglishName(10));
-        Assert.Equal("UNKNOWN", SubjectConstants.GetEnglishName(-1));
     }
 
     [Theory]
@@ -91,36 +68,6 @@ public class SubjectConstantsTests
     public void DateFormat_ShouldBeExpected()
     {
         Assert.Equal("yyyy-MM-dd", SubjectConstants.DateFormat);
-    }
-
-    [Theory]
-    [InlineData("语文", 1)]
-    [InlineData("数学", 2)]
-    [InlineData("英语", 3)]
-    [InlineData("物理", 4)]
-    [InlineData("化学", 5)]
-    [InlineData("生物", 6)]
-    [InlineData("历史", 7)]
-    [InlineData("地理", 8)]
-    [InlineData("政治", 9)]
-    public void FromDisplayName_ValidName_ReturnsCorrectSubject(string name, int expected)
-    {
-        Assert.Equal(expected, SubjectConstants.FromDisplayName(name));
-    }
-
-    [Fact]
-    public void FromDisplayName_NullName_ReturnsZero()
-    {
-        Assert.Equal(0, SubjectConstants.FromDisplayName(null));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("未知学科")]
-    [InlineData("english")]
-    public void FromDisplayName_InvalidName_ReturnsZero(string name)
-    {
-        Assert.Equal(0, SubjectConstants.FromDisplayName(name));
     }
 
     [Fact]

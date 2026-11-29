@@ -14,9 +14,6 @@ public class StudentProfileRepository : IStudentProfileRepository
         _dbContext = dbContext;
     }
 
-    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _dbContext.StudentProfiles.AsNoTracking().AnyAsync(student => student.Id == id, cancellationToken);
-
     public async Task AddAsync(StudentProfileModel model)
     {
         var entity = new StudentProfileEntity

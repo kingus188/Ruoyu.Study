@@ -30,12 +30,6 @@ public static class SubjectConstants
     public static string GetDisplayName(int subject) =>
         DisplayNames.TryGetValue(subject, out var name) ? name : "未知";
 
-    public static string GetEnglishName(int subject) =>
-        EnglishNames.TryGetValue(subject, out var name) ? name : "UNKNOWN";
-
-    public static int FromDisplayName(string? name) =>
-        name is not null && ReverseDisplayNames.TryGetValue(name, out var v) ? v : 0;
-
     public static bool IsValid(int subject) =>
         subject >= MinValue && subject <= MaxValue;
 }

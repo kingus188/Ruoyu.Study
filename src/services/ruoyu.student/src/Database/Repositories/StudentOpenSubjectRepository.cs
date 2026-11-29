@@ -14,12 +14,6 @@ public class StudentOpenSubjectRepository : IStudentOpenSubjectRepository
         _dbContext = dbContext;
     }
 
-    public async Task<StudentOpenSubjectModel?> GetByIdAsync(Guid id)
-    {
-        var entity = await _dbContext.StudentOpenSubjects.FindAsync(id).ConfigureAwait(false);
-        return entity == null ? null : ToModel(entity);
-    }
-
     public async Task<List<StudentOpenSubjectModel>> GetByStudentIdAsync(Guid studentId)
     {
         var entities = await _dbContext.StudentOpenSubjects
@@ -71,15 +65,6 @@ public class StudentOpenSubjectRepository : IStudentOpenSubjectRepository
             .Where(e => e.StudentId == studentId)
             .ToListAsync().ConfigureAwait(false);
         _dbContext.StudentOpenSubjects.RemoveRange(entities);
-    }
-
-    public async Task DeleteAsync(Guid id)
-    {
-        var entity = await _dbContext.StudentOpenSubjects.FindAsync(id).ConfigureAwait(false);
-        if (entity != null)
-        {
-            _dbContext.StudentOpenSubjects.Remove(entity);
-        }
     }
 
     private static StudentOpenSubjectModel ToModel(StudentOpenSubjectEntity entity) => new()

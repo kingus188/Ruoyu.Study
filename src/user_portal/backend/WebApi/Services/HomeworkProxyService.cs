@@ -55,35 +55,6 @@ public sealed class HomeworkProxyService
     }
 
     /// <summary>
-    /// Reads the raw request body as HttpContent for POST and PUT forwarding.
-    /// </summary>
-    public async Task<HttpContent?> ReadBodyAsContentAsync(CancellationToken cancellationToken)
-    {
-        var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext == null)
-            return null;
-
-        if (!HttpMethods.IsPost(httpContext.Request.Method)
-            && !HttpMethods.IsPut(httpContext.Request.Method))
-            return null;
-
-        httpContext.Request.EnableBuffering();
-        httpContext.Request.Body.Position = 0;
-        using var reader = new StreamReader(httpContext.Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(cancellationToken);
-
-        if (string.IsNullOrEmpty(body))
-            return null;
-
-        var content = new StringContent(body, Encoding.UTF8);
-        if (httpContext.Request.ContentType != null)
-        {
-            content.Headers.ContentType = MediaTypeHeaderValue.Parse(httpContext.Request.ContentType);
-        }
-        return content;
-    }
-
-    /// <summary>
     /// Converts an upstream response to an IActionResult while preserving body and status.
     /// </summary>
     public static async Task<IActionResult> ToActionResultAsync(HttpResponseMessage response)
