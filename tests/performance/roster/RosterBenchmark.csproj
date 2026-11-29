@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LexarborRoot Condition="'$(LexarborRoot)' == ''">../../../../Lexarbor</LexarborRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/teacher_portal/backend/TeacherWebApi/TeacherWebApi.csproj" />
+    <ProjectReference Include="../../../src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj" />
+    <ProjectReference Include="$(LexarborRoot)/src/Lexarbor.Service/Lexarbor.Service.csproj" />
+  </ItemGroup>
+</Project>

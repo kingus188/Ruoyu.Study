@@ -18,6 +18,43 @@ internal static class VocabularyStatisticsProjection
         if (offset != 480) throw Invalid();
         return result;
     }
+    public static JsonNode Roster(JsonNode? node, IReadOnlyList<Guid> students)
+    {
+        if (node is not JsonArray rows || rows.Count != students.Count) throw Invalid();
+        var result = new JsonArray();
+        for (var index = 0; index < students.Count; index++)
+        {
+            var student = students[index];
+            var row = Object(rows[index]);
+            RequireOwner(row, student);
+            var output = Fields(row, "studentId:g localDate:d vocabularySize:n dueReviews:n");
+            if (row["tzOffsetMinutes"]?.GetValue<int>() != 480 || !row.ContainsKey("plan") || !row.ContainsKey("progress")) throw Invalid();
+            var date = DateOnly.ParseExact(output["localDate"]!.GetValue<string>(), "yyyy-MM-dd");
+            var calendar = CheckIns(row["checkIns"], student, date.AddDays(-7), date);
+            if (calendar["today"]!.GetValue<string>() != row["localDate"]!.GetValue<string>()) throw Invalid();
+            var errorCount = Fields(row, "errorProneTotal:n");
+            output["available"] = true;
+            output["checkIns"] = calendar;
+            output["errorProne"] = new JsonObject { ["total"] = errorCount["errorProneTotal"]!.DeepClone() };
+            output["plan"] = null;
+            output["progress"] = null;
+            if (row["plan"] is JsonObject plan)
+            {
+                var projected = Plan(plan, student);
+                if (projected["status"]!.GetValue<string>() != "Active" || !TryId(projected["id"], out var id)) throw Invalid();
+                var stats = Object(row["progress"]);
+                RequireOwner(stats, student);
+                if (!TryId(stats["planId"], out var planId) || planId != id || stats["missing"]?.GetValue<bool>() != false ||
+                    stats["status"]?.GetValue<string>() != "Active" || stats["totalWords"]?.GetValue<int>() != projected["totalWords"]!.GetValue<int>()) throw Invalid();
+                output["plan"] = projected;
+                output["progress"] = Fields(stats, "totalWords:n learnedWords:n learningProgress:r");
+            }
+            else if (row["plan"] is not null || row["progress"] is not null) throw Invalid();
+            result.Add(output);
+        }
+        return result;
+    }
+
     public static JsonNode PlanPair(JsonNode? node, Guid student)
     {
         var data = Object(node);

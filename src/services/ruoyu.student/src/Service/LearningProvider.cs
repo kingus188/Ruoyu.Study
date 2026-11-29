@@ -44,12 +44,11 @@ internal sealed class LearningProvider(IHttpClientFactory clients, IConfiguratio
         return response;
     }
 
-    internal async Task ForwardAsync(HttpContext context, LearningDestination destination)
+    internal async Task ForwardAsync(HttpContext context, LearningDestination destination, HttpContent? content = null)
     {
         var req = context.Request;
-        HttpContent? content = null;
-        if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody
-            ?? (req.ContentLength > 0 || req.Headers.ContainsKey("Transfer-Encoding")))
+        if (content is null && (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody
+            ?? (req.ContentLength > 0 || req.Headers.ContainsKey("Transfer-Encoding"))))
         {
             // Student owns the request stream. This HttpContent copies it without taking ownership.
             content = new RequestContent(req.Body, req.ContentLength);

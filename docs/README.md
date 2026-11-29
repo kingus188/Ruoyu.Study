@@ -3,6 +3,8 @@
 > The repository root `docs/` directory holds formal **cross-service, project-level** documentation.
 > Internal documentation for each service/portal lives in its own `<service>/docs/`.
 
+[Vocabulary roster API benchmark](overview/vocabulary-roster-benchmark.md)
+
 ## Directory Structure
 
 ```

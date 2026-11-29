@@ -5,11 +5,11 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 namespace TeacherWebApi.Services;
 
 /// <summary>
-/// Class-wide daily summaries assembled from the existing per-student Student reads, so the browser
-/// makes one request instead of one per student. A failed read marks that part unavailable (null)
-/// rather than reporting zeros; Student still owns every count and calendar state.
+/// Class-wide summaries for the Daily page. Vocabulary reads support both the Lexarbor batch
+/// and the individual reports that preserve partial results when a batch fails.
 /// </summary>
-public sealed class DailyRosterService(VocabularyStatisticsProxyService statistics, ListeningCalendarProxy listening, TimeProvider? clock = null)
+public sealed class DailyRosterService(VocabularyStatisticsProxyService statistics, ListeningCalendarProxy listening, TimeProvider? clock = null,
+    IConfiguration? configuration = null, ILogger<DailyRosterService>? logger = null)
 {
     /// <summary>Concurrent students; each student issues up to three reads.</summary>
     private const int Concurrency = 4;
@@ -20,6 +20,30 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
     private const int StatsBatch = 100;
 
     public async Task<JsonObject> VocabularyAsync(IReadOnlyList<Guid> students, CancellationToken ct)
+    {
+        JsonObject[] rows;
+        if (configuration?.GetValue<bool>("Teacher:Statistics:BatchVocabularyRoster") == true)
+        {
+            var collected = new List<JsonObject>(students.Count);
+            foreach (var chunk in students.Chunk(StatsBatch))
+            {
+                var data = await statistics.TryReadDataAsync(HttpMethod.Post, "roster/summary", new { studentIds = chunk },
+                    node => VocabularyStatisticsProjection.Roster(node, chunk), ct);
+                if (data is JsonArray batch)
+                    collected.AddRange(batch.Select(row => row!.DeepClone().AsObject()));
+                else
+                {
+                    logger?.LogWarning("Vocabulary roster batch fell back to individual reads for {StudentCount} students", chunk.Length);
+                    collected.AddRange(await ReadIndividualAsync(chunk, ct));
+                }
+            }
+            rows = collected.ToArray();
+        }
+        else rows = await ReadIndividualAsync(students, ct);
+        return new JsonObject { ["students"] = new JsonArray(rows.Cast<JsonNode?>().ToArray()), ["unavailableCount"] = rows.Count(row => !row["available"]!.GetValue<bool>()) };
+    }
+
+    private async Task<JsonObject[]> ReadIndividualAsync(IReadOnlyList<Guid> students, CancellationToken ct)
     {
         var rows = await ForEachAsync(students, VocabularyRowAsync, ct);
         var owners = rows.Where(row => row["plan"] is JsonObject)
@@ -42,7 +66,7 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
         }
         foreach (var row in rows.Where(row => row["available"]!.GetValue<bool>()))
             row["progress"] = row["plan"] is JsonObject plan && progress.TryGetValue(Guid.Parse(plan["id"]!.GetValue<string>()), out var value) ? value : null;
-        return new JsonObject { ["students"] = new JsonArray(rows.Cast<JsonNode?>().ToArray()), ["unavailableCount"] = rows.Count(row => !row["available"]!.GetValue<bool>()) };
+        return rows;
     }
 
     public async Task<JsonObject> ListeningAsync(IReadOnlyList<Guid> students, CancellationToken ct) =>

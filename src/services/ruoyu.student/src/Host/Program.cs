@@ -77,7 +77,7 @@ builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddLexarborClients(builder.Configuration);
-LearningProvider.Register(builder.Services, connectionString);
+builder.Services.AddLearningGateway(connectionString);
 builder.Services.AddHostedService<LearningDeletionWorker>();
 // Doctheca 教材录音只读适配（ADR-0021）：内网匿名调用，不带凭据、Cookie 或重定向；
 // 基地址来自 Consul/环境变量/appsettings 的 Doctheca:BaseUrl（空默认值 = 未配置，路由返回 503）。
