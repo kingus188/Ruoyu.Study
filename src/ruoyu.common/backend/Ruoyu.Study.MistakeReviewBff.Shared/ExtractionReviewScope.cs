@@ -7,7 +7,7 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared;
 internal static class ExtractionReviewScope
 {
     internal static async Task<bool> AllowsItemAsync(MistakeItemDto item, ClaimsPrincipal user, IStudentHttpClient students, CancellationToken ct) =>
-        item.SourceUploadId?.StartsWith("extract:", StringComparison.Ordinal) != true
+        (item.SourceKind != MistakeSourceKind.Extraction && item.SourceUploadId?.StartsWith("extract:", StringComparison.Ordinal) != true)
             || (await LinkedStudentsAsync(user, students, ct)).Contains(item.StudentId);
 
     private static async Task<HashSet<string>> LinkedStudentsAsync(ClaimsPrincipal user, IStudentHttpClient students, CancellationToken ct)

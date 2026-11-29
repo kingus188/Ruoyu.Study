@@ -76,6 +76,23 @@ public sealed class EmendaHttpClientTests
         Assert.False((await client.GetJobAsync(JobId)).Questions[0].IncludedByRequest);
     }
 
+    [Theory]
+    [InlineData(true, false, "correct")]
+    [InlineData(false, false, null)]
+    [InlineData(true, true, null)]
+    public async Task ArchiveOutcomeRequiresMatchingRetainedWorksheet(bool sameStudent, bool deleted, string? expected)
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        job.Questions[0] = view with { Question = view.Question with { Outcome = "correct", IncludedByRequest = true } };
+        using var http = new HttpClient(new Handler(_ => deleted ? new HttpResponseMessage(HttpStatusCode.NotFound) : Response(job)));
+        var reader = new WorksheetOutcomeReader(CreateClient(http, Options()), Options());
+        var item = new MistakeItemDto { SourceKind = MistakeSourceKind.Extraction, Id = view.ItemId.ToString()!,
+            StudentId = sameStudent ? job.StudentId : "another-student", SourceUploadId = $"extract:{job.Id:N}",
+            QuestionId = view.Question.Id.ToString(), Subject = view.Question.Subject };
+        Assert.Equal(expected, await reader.ReadAsync(item, default));
+    }
+
     [Fact]
     public async Task ReadWorksheetPreservesAllFortyQuestionsFromOneSource()
     {
@@ -804,7 +821,7 @@ public sealed class EmendaHttpClientTests
                 new { summary = new { total = 2, incorrect = count }, mistakes = found ? new[] { new { questionId = english.Question.Id } } : [] } } });
         }));
         var result = await CreateClient(http, Options()).WithResultSummaryAsync(job, default);
-        Assert.Equal(new EmendaResultCounts(6, found ? 2 : 0), result.Summary);
+        Assert.Equal(new EmendaResultCounts(6, found ? 2 : 0, 0, 0, found ? 2 : 0), result.Summary);
         Assert.Equal(found ? new[] { math.Question.Id, english.Question.Id } : [], result.Questions.Select(q => q.Question.Id).ToArray());
     }
 
@@ -842,7 +859,7 @@ public sealed class EmendaHttpClientTests
             : Response(wire)));
         var client = CreateClient(http, Options());
         var result = await client.WithResultSummaryAsync(await client.GetJobAsync(JobId), default);
-        Assert.Equal(new EmendaResultCounts(6, expectedCount), result.Summary);
+        Assert.Equal(new EmendaResultCounts(6, hasIncorrect ? 1 : 0, hasUnknown ? 1 : 0, requestedRemoved ? 0 : 1, expectedCount), result.Summary);
         Assert.Equal(expectedCount, result.Questions.Count);
         Assert.DoesNotContain(result.Questions, q => q.ItemDeleted);
         Assert.Equal(hasUnknown, result.Questions.Any(q => q.Question.Outcome == "unknown"));

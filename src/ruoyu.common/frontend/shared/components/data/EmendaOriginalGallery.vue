@@ -31,9 +31,9 @@
       <button type="button" class="arrow" aria-label="下一张原图" :disabled="index === sources.length - 1" @click="index++">›</button>
     </nav>
 
-    <dialog ref="viewer" class="viewer" aria-label="原图大图" @close="viewing = false">
+    <dialog ref="viewer" class="viewer" aria-label="原图大图" @cancel.prevent="closeViewer" @close="onViewerClose">
       <ImagePreview inline :visible="viewing" :initial-index="index" :image-urls="urls" :thumbnail-urls="previews"
-        @update:index="index = $event" @update:visible="viewer?.close()" />
+        @update:index="index = $event" @update:visible="closeViewer" />
     </dialog>
   </section>
 </template>
@@ -76,6 +76,14 @@ function openViewer() {
   viewer.value?.showModal()
   viewing.value = true
 }
+function closeViewer() {
+  viewing.value = false
+  viewer.value?.close()
+}
+function onViewerClose() {
+  // A delayed native close event may arrive after the user has retried.
+  if (!viewer.value?.open) viewing.value = false
+}
 watch([currentId, viewing], ([id, open]) => {
   if (id && open) void props.loadSource(id)
 })
@@ -92,7 +100,7 @@ watch([() => currentImage.value?.url, () => strip.value.map(source => source.id)
     if (!props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
   }
 }, { immediate: true })
-watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) viewer.value.close() })
+watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) closeViewer() })
 </script>
 
 <style scoped>

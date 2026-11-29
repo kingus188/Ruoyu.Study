@@ -18,7 +18,13 @@
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <h3 v-if="selected.summary">总共 <b>{{ selected.summary.total }}</b> 道题，<b>{{ selected.summary.incorrect }}</b> 道错题</h3>
+          <div v-if="selected.summary">
+            <h3>识别 <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
+            <p v-if="reviewQuestions.length" class="summary-counts">
+              <span>判错 {{ outcomes.incorrect }}</span><span v-if="outcomes.unknown">待核实 {{ outcomes.unknown }}</span><span v-if="outcomes.correct">主动收录 {{ outcomes.correct }}</span>
+              <span v-if="reviewer && pendingCount !== null">任教学科待确认 {{ pendingCount }}</span>
+            </p>
+          </div>
           <h3 v-else>题目统计暂时无法读取</h3>
           <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
@@ -27,7 +33,7 @@
           label="希望 AI 结合哪些信息重新分析这次上传？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
-        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary?.incorrect === 0 && !reviewQuestions.length }">
+        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary && !reviewQuestions.length }">
           <div class="record-results">
             <p v-if="active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
             <p v-if="selected.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
@@ -36,7 +42,8 @@
               <div class="question-head">
                 <div class="question-title">
                   <span class="subject">{{ subjects[view.question.subject] || '未知学科' }} · {{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>
-                  <small v-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
+                  <small v-if="view.question.outcome === 'unknown'">待核实 · AI 未能判定</small>
+                  <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
                 <div class="question-tools">
@@ -52,6 +59,7 @@
                     :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
                 </div>
               </div>
+              <p v-if="items[view.question.id]?.reviewStatus === 2 && !showQuestionBody(view) && view.question.statement" class="collapsed-statement">{{ view.question.statement }}</p>
               <div v-if="items[view.question.id]?.reviewStatus === 2 && itemErrors[view.question.id]" class="readback-warning">
                 <span role="status">已收录到错题本，题目详情暂未刷新。</span>
                 <button type="button" @click="loadItem(view)">重新读取</button>
@@ -73,12 +81,13 @@
                 </div>
                 <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
                 <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
-                <div v-if="view.question.evidence" class="evidence-note"><strong>作答情况</strong><p>{{ view.question.evidence }}</p></div>
-                <details class="analysis-details">
-                  <summary>{{ items[view.question.id]?.reviewStatus === 1 && isJudgedMistake(view) ? '作答、解析与错因' : '作答与解析' }}</summary>
-                  <MistakeAnswerAnalysis :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
-                    :explanation="view.question.explanation" />
-                  <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
+                <MistakeAnswerAnalysis class="judgment" :outcome="view.question.outcome" :answer-label="reviewer ? '学生作答' : '我的作答'"
+                  :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
+                  :evidence="view.question.evidence" :explanation="items[view.question.id]?.reviewStatus === 2 ? view.question.explanation : undefined" />
+                <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
+                <details v-if="items[view.question.id]?.reviewStatus !== 2 && (view.question.explanation || hasCausePanel(view))" class="analysis-details">
+                  <summary>{{ isJudgedMistake(view) && !outsideReviewSubjects(view) ? '解题过程与错因' : '查看解题过程' }}</summary>
+                  <MistakeAnswerAnalysis v-if="view.question.explanation" :explanation="view.question.explanation" />
                   <template v-if="!outsideReviewSubjects(view) && items[view.question.id]">
                     <p v-if="isJudgedMistake(view) && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
                     <div v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form">
@@ -87,6 +96,7 @@
                     </div>
                   </template>
                 </details>
+                <p v-if="items[view.question.id]?.reviewStatus === 2 && items[view.question.id]?.rootCause" class="root-cause">核对后的错因：{{ items[view.question.id]?.rootCause }}</p>
                 <div v-if="!outsideReviewSubjects(view) && items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
@@ -148,7 +158,28 @@ function firstPage(view: EmendaQuestionView) {
   return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
 }
 const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstPage(a) - firstPage(b)))
+const outcomes = computed(() => {
+  const summary = selected.value?.summary
+  if (summary?.uncertain !== undefined && summary.requested !== undefined) {
+    return { correct: summary.requested, incorrect: summary.incorrect, unknown: summary.uncertain }
+  }
+  // Older portal responses include only the combined count; their current questions retain each outcome.
+  const counts = { correct: 0, incorrect: 0, unknown: 0 }
+  for (const { question } of reviewQuestions.value) {
+    if (question.outcome === 'correct' || question.outcome === 'incorrect' || question.outcome === 'unknown') counts[question.outcome]++
+  }
+  return counts
+})
+const pendingCount = computed(() => {
+  const scoped = reviewQuestions.value.filter(view => view.itemId && !outsideReviewSubjects(view))
+  if (scoped.some(view => !items.value[view.question.id] || itemErrors.value[view.question.id])) return null
+  return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
+})
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
+function hasCausePanel(view: EmendaQuestionView) {
+  const item = items.value[view.question.id]
+  return !outsideReviewSubjects(view) && isJudgedMistake(view) && !!item && (item.reviewStatus === 1 || !!item.rootCause)
+}
 function questionPages(view: EmendaQuestionView) {
   return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
 }
@@ -309,8 +340,9 @@ summary { cursor: pointer; padding-block: 10px; }
 .recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
 .recognition-summary h3 b { font-size: 1.25rem; font-weight: 600; }
 .task-hint { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
-.evidence-note { margin-block: 14px 6px; padding: 10px 13px; background: #fbf1ea; border-radius: 8px; color: #83412d; font-size: 13px; }
-.evidence-note p { margin-top: 3px; font-size: 15px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.summary-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; font-size: .8125rem; color: #e5eee4; }
+.collapsed-statement { margin: 7px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); font-size: .9375rem; }
+.judgment:not(:empty) { margin-top: 14px; }
 .task-editor, .question-editor { margin: 8px 0 12px; }
 .adjust-trigger { font-weight: 600; color: var(--color-brand); }
 .source-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -347,8 +379,8 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .detail-head { padding: max(6px, env(safe-area-inset-top)) 12px 6px 16px; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
-  .recognition-summary { grid-template-columns: 1fr; gap: 8px; }
-  .task-hint { grid-area: auto; justify-self: start; color: var(--color-brand); }
+  .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; }
+  .task-hint { grid-area: 1 / 2; justify-self: end; color: var(--color-brand); }
   .action-form { padding: 12px; }
   .action-form > button { width: 100%; }
 }

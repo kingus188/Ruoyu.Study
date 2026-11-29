@@ -186,8 +186,8 @@
       :visible="showDetail"
       :record="selectedRecord"
       :detail-data="detailData"
-      :loading="detailLoading"
-      @close="showImagePreview ? showImagePreview = false : showDetail = false"
+      :loading="detailLoading" :error="detailError" @retry="selectedRecord && openDetail(selectedRecord)"
+      @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @open-preview="openDetailPreview"
       @reanalyzed="handleReanalyzed"
     />
@@ -269,6 +269,7 @@ let disposed = false
 interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; page: number }
 const invalidateList = () => { listGeneration++; listController?.abort(); listController = null; isLoading.value = false }
 const clearStudentData = () => {
+  closeDetail()
   recordList.value = []; totalCount.value = 0; totalPages.value = 0; listError.value = ''; subjectCounts.value = null
   homeworkDetails.value = {}; homeworkProgress.value = {}; homeworkFilter.value = 'all'
 }
@@ -321,6 +322,8 @@ const previewImageIndex = ref(0)
 const showDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
+const detailError = ref('')
+let detailRequest: AbortController | null = null
 const detailData = ref<RecordItem | null>(null)
 
 
@@ -390,6 +393,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   disposed = true
+  detailRequest?.abort()
   invalidateList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
@@ -651,32 +655,41 @@ const handleCardClick = (item: RecordItem) => {
   }
 }
 
+function closeDetail() {
+  detailRequest?.abort()
+  detailRequest = null
+  showDetail.value = false
+  detailData.value = null
+  selectedRecord.value = null
+}
+
 const openDetail = async (item: RecordItem) => {
+  detailRequest?.abort()
+  const request = new AbortController()
+  detailRequest = request
+  detailError.value = ''
   selectedRecord.value = item
   showDetail.value = true
   detailLoading.value = true
   detailData.value = null
 
   try {
-    const response = await apiFetch(`/api/mistake/${item.id}`)
+    const response = await apiFetch(`/api/mistake/${item.id}`, { signal: request.signal })
     const result = await response.json()
-    if (result.success && result.data) {
-      const firstRegion = result.data.sourceRegions?.[0]
-      detailData.value = {
-        ...result.data,
-        subject: result.data.subjectName || result.data.subject,
-        subjectName: result.data.subjectName || result.data.subject,
-        grade: result.data.gradeName || result.data.grade,
-        gradeName: result.data.gradeName || result.data.grade,
-        type: 'mistake',
-        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
-        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
-      }
+    if (request.signal.aborted) return
+    if (!response.ok || !result.success || !result.data) throw new Error('Mistake detail unavailable')
+    detailData.value = {
+      ...result.data,
+      subjectName: result.data.subjectName || result.data.subject,
+      gradeName: result.data.gradeName || result.data.grade,
+      type: 'mistake',
+      imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
+      thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
     }
-  } catch (error) {
-    // ignore
+  } catch {
+    if (!request.signal.aborted) detailError.value = '暂时无法读取这道错题。'
   } finally {
-    detailLoading.value = false
+    if (!request.signal.aborted) detailLoading.value = false
   }
 }
 

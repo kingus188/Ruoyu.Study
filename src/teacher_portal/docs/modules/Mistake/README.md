@@ -13,6 +13,8 @@
 | 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `selectedStudent.value?.id`（学生选择器） |
 | 手动补录（add-item） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 教师为指定学生补录错题 |
 
+The archive uses the same recap as the learner portal. Teachers see the statement, student and reference answers, evidence, full solution and reviewed cause when present. Worksheet recaps require the linked student and assigned subject. The upload summary separates incorrect judgments, uncertain answers and voluntarily collected correct answers. Its pending count includes only questions in the teacher's subjects with a verified review status.
+
 ## 教师侧关键差异
 
 1. **TeacherSubjectResolver**：实现 `ISubjectResolver` 接口，查询 `teacher_subjects` 表返回当前教师授权的科目列表。

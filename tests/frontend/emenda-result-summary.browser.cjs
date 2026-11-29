@@ -90,7 +90,7 @@ async function run() {
         await card.click()
       }
       async function inspect(count) {
-        await dialog.getByRole('heading', {name: '总共 6 道题，' + count + ' 道错题'}).waitFor()
+        await dialog.getByRole('heading', {name: '识别 6 题 · 收录 ' + count + ' 题'}).waitFor()
         await dialog.getByRole('button', {name: '重新分析'}).waitFor()
         assert.doesNotMatch(await dialog.innerText(), /待核对|待审核|待判定/)
         assert.deepEqual(await dialog.locator('.question').evaluateAll(nodes => nodes.map(n => n.dataset.questionId)), count ? ['q12', 'q15'] : [])
@@ -121,7 +121,7 @@ async function run() {
     await student.dialog.getByRole('button', {name:'重新分析'}).click()
     await student.dialog.locator('.task-editor textarea').fill(hint)
     await student.dialog.getByRole('button', {name:'开始分析'}).click()
-    await student.dialog.getByRole('heading', {name:'总共 6 道题，2 道错题'}).waitFor()
+    await student.dialog.getByRole('heading', {name:'识别 6 题 · 收录 2 题'}).waitFor()
     for (const session of [student, teacher]) {
       await session.dialog.getByRole('button', {name:'关闭详情'}).click()
       await session.open()

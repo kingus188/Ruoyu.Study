@@ -265,6 +265,8 @@ public class MistakeReviewControllerTests : TestBase
                 SourceUploadId = "upload-1",
                 ReviewStatus = MistakeReviewStatus.Confirmed,
                 RootCause = "test cause",
+                Content = new() { Statement = "question", StudentAnswer = "attempt", ReferenceAnswer = "answer",
+                    Explanation = "solution", Evidence = "judgment", KnowledgePoints = ["algebra"] },
                 CreatedAt = "2024-01-01",
             });
 
@@ -274,7 +276,13 @@ public class MistakeReviewControllerTests : TestBase
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("item-1");
+        var data = System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("data");
+        data.GetProperty("questionText").GetString().Should().Be("question");
+        data.GetProperty("studentAnswer").GetString().Should().Be("attempt");
+        data.GetProperty("referenceAnswer").GetString().Should().Be("answer");
+        data.GetProperty("evidence").GetString().Should().Be("judgment");
+        data.GetProperty("explanation").GetString().Should().Be("solution");
+        data.GetProperty("knowledgePoints")[0].GetString().Should().Be("algebra");
         body.Should().Contain("\"success\":true");
     }
 

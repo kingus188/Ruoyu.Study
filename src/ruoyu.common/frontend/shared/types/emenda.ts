@@ -5,7 +5,7 @@ export interface EmendaOptions {
   reviewSubjects?: number[]
 }
 export interface EmendaJob {
-  summary?: {total: number; incorrect: number} | null
+  summary?: {total: number; incorrect: number; collected?: number; uncertain?: number; requested?: number} | null
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null
   createdAt: string; updatedAt: string; sources: EmendaSource[]; questions: EmendaQuestionView[]
 }

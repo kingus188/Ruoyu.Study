@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 using WebApi.Models;
@@ -14,16 +15,18 @@ public class MistakeController : ControllerBase
     private readonly StudentAuthorizationService _studentAuthorization;
     private readonly ILogger<MistakeController> _logger;
     private readonly IHttpClientFactory _images;
+    private readonly WorksheetOutcomeReader? worksheetOutcomes;
 
     public MistakeController(
         IMistakeHttpClient mistakeClient,
         StudentAuthorizationService studentAuthorization,
-        ILogger<MistakeController> logger, IHttpClientFactory images)
+        ILogger<MistakeController> logger, IHttpClientFactory images, WorksheetOutcomeReader? worksheetOutcomes = null)
     {
         _mistakeClient = mistakeClient;
         _studentAuthorization = studentAuthorization;
         _logger = logger;
         _images = images;
+        this.worksheetOutcomes = worksheetOutcomes;
     }
 
     [HttpGet("list")]
@@ -183,6 +186,9 @@ public class MistakeController : ControllerBase
                     StudentAnswer = item.Content.StudentAnswer,
                     ReferenceAnswer = item.Content.ReferenceAnswer,
                     Explanation = item.Content.Explanation,
+                    KnowledgePoints = item.Content.KnowledgePoints,
+                    ConversationReview = ConversationReview.From(item),
+                    WorksheetOutcome = worksheetOutcomes == null ? null : await worksheetOutcomes.ReadAsync(item, cancellationToken),
                     Evidence = item.Content.Evidence,
                     AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 }

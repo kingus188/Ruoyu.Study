@@ -100,6 +100,7 @@
           </p>
           <p v-if="record.description" class="record-comments pending-summary">{{ record.description }}</p>
         </template>
+        <p v-else-if="record.questionText" class="record-comments">{{ record.questionText }}</p>
         <p v-else-if="record.description" class="record-comments">{{ record.description }}</p>
         <p v-else class="record-comments"></p>
       </div>

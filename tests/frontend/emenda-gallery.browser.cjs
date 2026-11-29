@@ -136,7 +136,7 @@ async function main() {
       }
       await capture(String(width))
       const summary = dialog.getByRole('region', { name: '识别结果概览' })
-      assert.match(await summary.innerText(), /总共 4 道题，2 道错题/)
+      assert.match(await summary.innerText(), /识别 4 题 · 收录 2 题/)
       assert.doesNotMatch(await summary.innerText(), /待核对|待审核/)
       assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13'])
       assert.doesNotMatch(await dialog.textContent(), /Only in the correct question/)
@@ -177,6 +177,8 @@ async function main() {
       await gallery.locator('dialog').waitFor({ state: 'hidden' })
       await secondPhoto.press('Enter')
       const viewer = gallery.getByRole('dialog', { name: '原图大图' })
+      // The failed attempt's queued native close can arrive after the retry has opened.
+      await viewer.dispatchEvent('close')
       await viewer.locator('.preview-image-highres.highres-loaded').waitFor()
       await page.waitForFunction(() => document.querySelector('.original-gallery dialog .preview-image-highres')?.getAttribute('src')
         !== document.querySelector('.original-gallery .photo img')?.getAttribute('src'))
@@ -217,7 +219,7 @@ async function main() {
       await disclosure.click()
       await card.getByRole('button', { name: '放大第 1 张图片' }).waitFor()
       assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|确认错题/ }).count(), 0)
-      await card.locator('.analysis-details summary').click()
+      await card.getByText('解题过程', { exact: true }).waitFor()
       assert.equal(await card.getByLabel('本次文字订正').count(), 0)
       await card.getByRole('button', { name: /已确认.*收起/ }).click()
       if (width === 390) {

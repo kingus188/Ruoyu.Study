@@ -134,7 +134,7 @@ async function run() {
 
       await portal.open()
       await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
-      const countHeading = count => p.getByRole('heading',{name:'总共 3 道题，'+count+' 道错题',exact:true})
+      const countHeading = count => p.getByRole('heading',{name:'识别 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
       const mobile = p.viewportSize()
       for (const [name, size] of [['phone', mobile], ['desktop', {width:1440,height:960}]]) {
@@ -201,6 +201,9 @@ async function run() {
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
       if (role === 'teacher') {
+        const summary = p.getByRole('region', { name: '识别结果概览' })
+        await summary.getByText('判错 1', { exact: true }).waitFor()
+        await summary.getByText('主动收录 1', { exact: true }).waitFor()
         await card(13).getByText('主动收录 · 作答正确').waitFor()
         for (const peer of portals) {
           await peer.open()

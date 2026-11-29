@@ -13,6 +13,7 @@ public static class EmendaHttpClientExtensions
         var signer = new EmendaStudentAssertionSigner(options);
         services.AddSingleton<EmendaStudentAssertionSigner>(_ => signer);
         services.AddSingleton(options);
+        services.AddTransient<WorksheetOutcomeReader>();
         services.AddHttpClient<EmendaAnalysisClient>(client => { client.MaxResponseContentBufferSize = 2 * 1024 * 1024; client.Timeout = TimeSpan.FromSeconds(120); })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpClient<IEmendaHttpClient, EmendaHttpClient>(client =>
