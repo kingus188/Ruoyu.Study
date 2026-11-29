@@ -29,6 +29,9 @@ The mode walkthrough starts Unit 2 again with the default mode, then with 混合
 | 2 | [Choose the English word for a Chinese prompt](mode-choice.png) |
 | 3 | [Compare the chosen option with the correct one](mode-choice-feedback.png) |
 | 4 | [Fill in the missing letters in a mixed session](mode-fill.png) |
-| 5 | [Review the graded letters](mode-fill-feedback.png) |
+| 5 | [Choose unknown and see the correct spelling with neutral blanks](mode-fill-unknown.png) |
+| 6 | [Correct the letters during retry](mode-fill-feedback.png) |
+
+The [withdrawn meaning](retired-meaning.png) shows the explanation and disabled notebook action. The retry round remains available.
 
 To reproduce the captures, follow the [browser regression instructions](../../UnitPractice.md#mobile-walkthrough).

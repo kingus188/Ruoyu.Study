@@ -40,7 +40,10 @@
           <div v-for="m in p.session.mistakes" :key="m.target.meaningId" class="miss">
             <div><b lang="en">{{ m.target.word }}</b><small>{{ m.target.partOfSpeech }} {{ m.target.meaning }}
               {{ m.corrected ? ' · 已订正' : '' }}</small></div>
-            <button :disabled="p.busy || p.added.has(m.target.meaningId)" @click="p.add(m.target)">{{ p.added.has(m.target.meaningId) ? '已加入' : '+ 生词本' }}</button>
+            <button
+              :disabled="p.busy || !p.membershipReady || p.added.has(m.target.meaningId) || p.unavailable.has(m.target.meaningId)" @click="p.add(m.target)">
+              {{ p.added.has(m.target.meaningId) ? '已加入' : p.unavailable.has(m.target.meaningId) ? '释义已下架' : '+ 生词本' }}
+            </button>
           </div>
         </div>
       </template>
@@ -55,13 +58,13 @@
         <fieldset v-if="!p.confirming" class="modes" :disabled="p.busy">
           <legend>出题方式</legend>
           <label v-for="m in practiceModes" :key="m.value" :class="{selected:p.mode === m.value}">
-            <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.mode = m.value" />
+            <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.selectMode(m.value)" />
             <b>{{ m.label }} · {{ m.level }}</b><small>{{ m.detail }}</small>
           </label>
         </fieldset>
         <div v-if="!p.confirming" class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
             <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
-          <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
+          <button class="primary" :disabled="p.busy || !!p.retryAction || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
         </div>
       </template>
       <div v-else class="actions"><button v-if="p.outstanding" class="primary" :disabled="p.busy" @click="p.retryMisses">重练 {{ p.outstanding }} 道错题</button>

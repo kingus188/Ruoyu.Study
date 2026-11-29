@@ -106,6 +106,7 @@ async function exercise(base, width) {
     grades.clear()
     return reply(route,session)
   })
+  await page.route('**/notebook/membership?*', route => reply(route,{included: added ? [{wordKey:'library',meaningKey:'图书馆'}] : []}))
   await page.route('**/notebook/items?*', route => { added = route.request().postDataJSON(); return reply(route,{}) })
   const button = name => page.getByRole('button',{name,exact:true})
   const input = page.getByRole('textbox',{name:'英文拼写'})
@@ -158,6 +159,7 @@ async function exercise(base, width) {
   await resume.waitFor()
   await capture(page, width, 'branch-resume')
   await resume.click()
+  await input.waitFor()
   if (mobile) {
     assert.equal(await page.locator('.portal-shell').evaluate(e => e.inert),true)
     await page.evaluate(() => {
@@ -183,6 +185,9 @@ async function exercise(base, width) {
   await button('+ 生词本').click()
   await button('已加入').waitFor()
   assert.deepEqual(added,{word:'library',meaningId:'meaning-1'})
+  await button('返回选单元').click()
+  await page.getByRole('button',{name:/查看最近小结/}).click()
+  assert(await button('已加入').isDisabled())
   await capture(page, width, '09-notebook')
   await button('重练 1 道错题').click()
   await input.fill('library')
@@ -248,6 +253,28 @@ async function exerciseModes(base, width) {
   const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
   const words = ['library','classroom','teacher','student']
   let session = null, issued = new Map(), serial = 0
+  let failedStarts = 0
+  const audioRequests = []
+  await page.addInitScript(() => {
+    window.practicePlayback = []
+    window.Audio = class extends Audio {
+      constructor(url) {
+        super(url)
+        this.addEventListener('playing', () => window.practicePlayback.push(this.currentSrc))
+      }
+    }
+  })
+  await page.route('**/questions/*/audio?*', route => {
+    const url = new URL(route.request().url())
+    const questionId = url.pathname.split('/').at(-2), locale = url.searchParams.get('locale')
+    assert.equal(url.searchParams.get('studentId'), studentId)
+    audioRequests.push({questionId, locale})
+    return reply(route, {locale,status:'ready',url:base + '/fixture-audio/' + questionId + '/' + locale + '.mp3',expiresAt:'2030-01-01T00:00:00Z'})
+  })
+  await page.route('**/fixture-audio/**', route => route.fulfill({contentType:'audio/mpeg',path:path.join(__dirname,'fixtures/textbook-audio/tone.mp3')}))
+  const played = (id, locale = 'en-US') => page.waitForFunction(
+    suffix => window.practicePlayback.some(url => url.endsWith(suffix)), '/' + id + '/' + locale + '.mp3')
+  await page.route('**/notebook/items?*', route => route.fulfill({status:404,json:{success:false,errorCode:'VOCAB_NOTEBOOK_MEANING_NOT_FOUND'}}))
   // Each question remembers how to grade itself; options carry no correctness for the browser.
   function generate(mode, index, round) {
     const target = school[index], questionId = id(++serial)
@@ -297,6 +324,10 @@ async function exerciseModes(base, width) {
       return reply(route,session)
     }
     starts.push(body)
+    if (failedStarts < 2) {
+      failedStarts++
+      return route.fulfill({status:503,json:{success:false,errorCode:'VOCAB_CATALOG_UNAVAILABLE'}})
+    }
     session = {sessionId:body.sessionId,bookId:body.bookId,unitId:body.unitId,mode:body.mode,total:2,answered:0,firstPassCorrect:0,
       round:1,roundTotal:2,roundAnswered:0,mistakes:[],nextQuestion:null}
     session.nextQuestion = generate(body.mode,0,1)
@@ -311,27 +342,58 @@ async function exerciseModes(base, width) {
   await page.locator('input[name=practice-unit]').nth(1).check()
   assert.equal(await page.getByRole('radio',{name:/^选择/}).isChecked(),true)
   await capture(page, width, 'mode-pick')
+  await page.getByRole('radio',{name:/^混合/}).check()
+  await start.click()
+  await button('重试').click()
+  await button('重试').waitFor()
+  assert(await start.isDisabled())
+  assert.equal(starts[0].sessionId, starts[1].sessionId)
+  await page.getByRole('radio',{name:/^选择/}).check()
+  assert.equal(await button('重试').count(),0)
+  await capture(page, width, 'changed-mode-after-failure')
   await start.click()
   await page.getByRole('heading',{name:'图书馆'}).waitFor()
   assert.equal(starts.at(-1).mode,'choice')
   assert.equal(await options.count(),4)
   assert.equal(await page.locator('.practice-input').count(),0)
   if (!mobile) await assertDesktopFit(page, ['.portal-view', '.study-main'])
+  assert.equal(audioRequests.length,0)
   await capture(page, width, 'mode-choice')
   await options.filter({hasText:'classroom'}).click()
   await page.locator('.options button.correct').filter({hasText:'library'}).waitFor()
   assert.equal(await page.locator('.options button.wrong').count(),1)
+  const firstId = submissions.at(-1).questionId
+  await played(firstId)
+  assert.deepEqual(audioRequests,[{questionId:firstId,locale:'en-US'}])
+  await button('播放英音').click()
+  await played(firstId,'en-GB')
   await capture(page, width, 'mode-choice-feedback')
+  await button('下一题').focus()
   await page.keyboard.press('Enter')
   await page.getByRole('heading',{name:'教室'}).waitFor()
   await page.keyboard.press('2')
   await page.locator('.options button.correct').waitFor()
+  await played(submissions.at(-1).questionId)
   assert.equal(submissions.at(-1).optionId, issued.get(submissions.at(-1).questionId).correctOptionId)
   await button('查看小结').click()
   await page.getByRole('heading',{name:'本次复习小结'}).waitFor()
   await page.getByText(/· 选择$/).waitFor()
-  await button('重练 1 道错题').click()
+  await button('+ 生词本').click()
+  await page.getByRole('alert').filter({hasText:'这条释义已不在词库中'}).waitFor()
+  assert(await button('释义已下架').isDisabled())
+  assert.equal(await button('重试').count(),0)
+  await capture(page, width, 'retired-meaning')
+  await button('返回选单元').click()
+  const resume = page.getByRole('button',{name:/查看最近小结/})
+  await resume.waitFor()
+  // Another device starts correction while this device still offers the previous summary.
+  Object.assign(session,{round:2,roundAnswered:0,roundTotal:1,nextQuestion:generate(session.mode,0,2)})
+  await resume.click()
+  await page.getByText(/错词重练 · Unit 2/).waitFor()
+  await capture(page, width, 'resumed-latest-round')
   await options.filter({hasText:'library'}).click()
+  await button('查看小结').waitFor()
+  await played(submissions.at(-1).questionId)
   await button('查看小结').click()
   await page.getByRole('heading',{name:'订正小结'}).waitFor()
 
@@ -350,16 +412,27 @@ async function exerciseModes(base, width) {
   await page.keyboard.type('i')
   await page.keyboard.type('a')
   await capture(page, width, 'mode-fill')
+  await button('不认识').click()
+  await page.locator('.correct-word strong').getByText('library').waitFor()
+  assert.equal(await page.locator('.letter-input.correct').count(),0)
+  assert.equal(await blanks.first().inputValue(),'')
+  assert.equal(submissions.at(-1).unknown,true)
+  await played(submissions.at(-1).questionId)
+  await capture(page, width, 'mode-fill-unknown')
+  await button('下一题').click()
+  await page.getByRole('heading',{name:'classroom'}).waitFor()
+  await played(session.nextQuestion.questionId)
+  await options.filter({hasText:'教室'}).click()
+  await button('查看小结').click()
+  await page.getByText(/· 混合$/).waitFor()
+  await button('重练 1 道错题').click()
+  await blanks.first().waitFor()
+  await page.keyboard.type('ia')
   await page.keyboard.press('Enter')
   await page.locator('.letter-input.correct').first().waitFor()
   assert.deepEqual(submissions.at(-1).letters,['i','a'])
   await capture(page, width, 'mode-fill-feedback')
-  await button('下一题').click()
-  await page.getByRole('heading',{name:'classroom'}).waitFor()
-  assert.equal(await page.locator('.study .audio-row:not(.reserved)').count(),0)
-  await options.filter({hasText:'图书馆'}).click()
   await button('查看小结').click()
-  await page.getByText(/· 混合$/).waitFor()
   // A mode this portal does not know is an invalid snapshot, not a rendering failure.
   session.mode = 'dictation'
   await button('返回选单元').click()

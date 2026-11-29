@@ -77,23 +77,17 @@
               </div>
             </div>
           </header>
-          <div v-if="practicing && practice.session?.nextQuestion && !practiceQuestion" class="study-main fill practice-spelling">
-            <div class="study-prompt">
-              <p class="practice-meta">{{ practice.unitLabel(practice.session.unitId, practice.session.bookId) }} · {{ practice.session.nextQuestion.partOfSpeech || '英文拼写' }}</p>
-              <h3 lang="zh">{{ practice.session.nextQuestion.meaning }}</h3>
-              <p v-if="practice.session.nextQuestion.spellingHint" class="practice-hint">拼写提示 <code>{{ practice.session.nextQuestion.spellingHint }}</code></p>
-            </div>
-            <input ref="practiceInput" v-model="practice.draft" class="practice-input" :class="{ wrong:practice.feedback?.correct === false, correct:practice.feedback?.correct }"
-              :disabled="!!practice.feedback || practice.busy || !!practice.retryAction" aria-label="英文拼写" lang="en" :placeholder="practice.feedback ? '不认识' : '输入完整英文'"
-              autocapitalize="none" autocomplete="off" autocorrect="off" :spellcheck="false" enterkeyhint="done"
-              @keydown.enter="submitPracticeKey" />
-            <p v-if="practice.feedback" class="practice-scored" role="status">{{ practice.feedback.correct ? '拼写正确' : '正确拼写' }} <b lang="en">{{ practice.feedback.target.word }}</b></p>
-          </div>
-          <div v-else-if="q && qVisible" :key="q.id" ref="questionArea" class="study-main" :class="{ fill: qSpelling, choice: !qSpelling, linked: !!link }">
+          <div v-if="fullSpelling || (q && qVisible)" :key="fullSpelling?.questionId ?? q?.id" ref="questionArea" class="study-main"
+            :class="{ fill: fullSpelling || qSpelling, choice: !fullSpelling && !qSpelling, linked: !!link, 'practice-spelling': !!fullSpelling }">
             <div ref="promptBlock" class="study-prompt" :class="{ linked: link }">
+              <template v-if="fullSpelling">
+                <p class="practice-meta">{{ practice.unitLabel(practice.session!.unitId, practice.session!.bookId) }} · {{ fullSpelling.partOfSpeech || '英文拼写' }}</p>
+                <h3 lang="zh">{{ fullSpelling.meaning }}</h3>
+                <p v-if="fullSpelling.spellingHint" class="practice-hint">拼写提示 <code>{{ fullSpelling.spellingHint }}</code></p>
+              </template>
               <!-- Word-family questions draw the relationship: source word → relation → target.
                    Labels stay English until the answer is scored, then gain their Chinese names. -->
-              <div v-if="link" class="link" role="group" :aria-label="link.ask" :data-answered="qResult ? '' : undefined">
+              <div v-else-if="q && link" class="link" role="group" :aria-label="link.ask" :data-answered="qResult ? '' : undefined">
                 <span class="link-word" lang="en">{{ link.source }}</span>
                 <div class="link-edge">
                   <span v-if="link.tag" class="link-tag"><span lang="en">{{ link.tag.en }}</span><small v-if="qResult && link.tag.zh">{{ link.tag.zh }}</small></span>
@@ -109,17 +103,16 @@
                   <span v-else role="img" aria-label="待选择的词">?</span>
                 </span>
               </div>
-              <template v-else>
+              <template v-else-if="q">
                 <h3 :lang="qShowsTarget ? 'en' : 'zh'">{{ q.prompt }}</h3>
                 <p v-if="q.familySource" class="study-dir">来自 <span lang="en">{{ q.familySource.word }}</span> · {{ familyRelationLabel(q.familySource.relationType, q.familySource.direction) }}</p>
               </template>
-              <!-- Unit practice has no question audio route. -->
-              <div v-if="!practiceQuestion && (showsTargetWord || result)" class="audio-row">
+              <div v-if="qShowsTarget || qResult" class="audio-row">
                 <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
                 <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
                 <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
               </div>
-              <div v-else class="audio-row reserved" aria-hidden="true"></div>
+              <div v-else-if="!fullSpelling" class="audio-row reserved" aria-hidden="true"></div>
               <template v-if="qSpelling">
                 <div ref="letterRow" class="letter-word" :class="{ phrase: letterGroups.length > 1, stacked: wordsStacked }" lang="en" aria-label="填写缺少的字母">
                   <span v-for="(group, wordIndex) in letterGroups" :key="group[0]?.position" class="letter-group" role="group" :aria-label="`第 ${wordIndex + 1} 个词`">
@@ -138,7 +131,14 @@
                 <p v-else class="correct-word reserved" aria-hidden="true">&nbsp;</p>
               </template>
             </div>
-            <div v-if="!qSpelling" class="options">
+            <template v-if="fullSpelling">
+              <input ref="practiceInput" v-model="practice.draft" class="practice-input" :class="{ wrong:practice.feedback?.correct === false, correct:practice.feedback?.correct }"
+                :disabled="!!practice.feedback || practice.busy || !!practice.retryAction" aria-label="英文拼写" lang="en" :placeholder="practice.feedback ? '不认识' : '输入完整英文'"
+                autocapitalize="none" autocomplete="off" autocorrect="off" :spellcheck="false" enterkeyhint="done"
+                @keydown.enter="submitPracticeKey" />
+              <p v-if="practice.feedback" class="practice-scored" role="status">{{ practice.feedback.correct ? '拼写正确' : '正确拼写' }} <b lang="en">{{ practice.feedback.target.word }}</b></p>
+            </template>
+            <div v-else-if="q && !qSpelling" class="options">
               <button v-for="(option, index) in q.options" :key="option.optionId" :disabled="qBusy || !!qResult || qLocked"
                 :lang="q.direction === 'EnglishToChinese' ? undefined : 'en'" :class="optionMark(option.optionId)"
                 @click="choose(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span v-if="q.direction === 'RelationChoice'" class="text">{{ familyRelationEnglish(option.text) }}<small v-if="qResult" class="text-zh" lang="zh">{{ familyRelationLabel(option.text) }}</small></span><span v-else class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
@@ -218,7 +218,7 @@ const linkAsks: Record<string, string> = {
   FormFill: '拼出对应的词形',
   PartOfSpeechChoice: '选出同一词族中对应的词',
 }
-const { extraBatch, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning()
+const { extraBatch, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning()
 const practice = reactive(useUnitPractice(studentId))
 const practiceEntry = ref<HTMLButtonElement | null>(null)
 watch(() => practice.page, async page => {
@@ -227,6 +227,11 @@ watch(() => practice.page, async page => {
   if (page === 'pick' || page === 'summary') layer.value?.focus({ preventScroll: true })
 })
 const practicing = computed(() => practice.page === 'answer')
+const audioMessage = computed(() => practicing.value ? practice.audio.audioMessage : dailyAudioMessage.value)
+const audioLoading = computed(() => practicing.value ? practice.audio.audioLoading : dailyAudioLoading.value)
+function playAudio(locale: 'en-US' | 'en-GB') {
+  return practicing.value ? practice.audio.playAudio(locale) : playDailyAudio(locale)
+}
 const focusOpen = computed(() => studying.value || practice.page !== 'closed')
 const focusProgress = computed(() => {
   const s = practice.session
@@ -242,14 +247,16 @@ const practiceQuestion = computed<VocabularyQuestion | null>(() => {
   return { id: value.questionId, kind: 'Review', direction: value.type, prompt: value.prompt ?? '', options: value.options,
     pattern: value.pattern, anchorWord: value.anchorWord, partOfSpeech: value.partOfSpeech ?? undefined, expiresAt: '' }
 })
-const practiceResult = computed<VocabularyAnswer | null>(() => {
+const fullSpelling = computed(() => practicing.value && !practiceQuestion.value ? practice.session?.nextQuestion : null)
+type ScoredAnswer = Pick<VocabularyAnswer, 'questionId' | 'result' | 'correctOptionId' | 'correctWord'>
+const practiceResult = computed<ScoredAnswer | null>(() => {
   const scored = practice.feedback
-  return scored ? { questionId: scored.questionId, result: scored.correct ? 'Correct' : 'Wrong', correctOptionId: scored.correctOptionId ?? null,
-    correctWord: scored.target.word, rating: '', dueAt: '' } : null
+  return scored ? { questionId: scored.questionId, result: scored.correct ? 'Correct' : practice.answeredUnknown ? 'Unknown' : 'Wrong', correctOptionId: scored.correctOptionId ?? null,
+    correctWord: scored.target.word } : null
 })
 // The question view reads whichever question is active: a generated practice question or the daily one.
-const q = computed(() => practiceQuestion.value ?? question.value)
-const qResult = computed(() => practiceQuestion.value ? practiceResult.value : result.value)
+const q = computed(() => practicing.value ? practiceQuestion.value : question.value)
+const qResult = computed(() => practicing.value ? practiceResult.value : result.value)
 const qVisible = computed(() => !!practiceQuestion.value || questionVisible.value)
 const qBusy = computed(() => practiceQuestion.value ? practice.busy : loading.value)
 const qLocked = computed(() => practiceQuestion.value ? !!practice.retryAction : expired.value || answerLocked.value)
@@ -484,7 +491,7 @@ function upperLetter(value: string) {
   return Array.from(upper).length === 1 ? upper : value
 }
 function letterMark(blank: number, position: number) {
-  if (!qResult.value) return ''
+  if (!qResult.value || qResult.value.result === 'Unknown') return ''
   const expected = Array.from(qResult.value.correctWord ?? '')[position], value = qLetters.value[blank]
   return expected && value && upperLetter(value) === upperLetter(expected) ? 'correct' : 'wrong'
 }

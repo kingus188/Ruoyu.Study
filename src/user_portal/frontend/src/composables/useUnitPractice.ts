@@ -1,4 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import type { VocabularyAudio } from '../types/vocabularyLearning'
+import { useQuestionAudio } from './useQuestionAudio'
 import { useAuth } from './useAuth'
 import { newId } from '../utils/uuid'
 import type { VocabularyBook, VocabularyUnit } from '../types/vocabulary'
@@ -46,6 +48,15 @@ export function useUnitPractice(student: Ref<string>) {
   const bookId = ref(''), selectedUnitId = ref(''), session = ref<Session | null>(null)
   const catalog = new Map<string, VocabularyUnit[]>()
   const draft = ref(''), feedback = ref<Feedback | null>(null), added = ref(new Set<string>())
+  const unavailable = ref(new Set<string>())
+  const membershipReady = ref(false)
+  const answeredUnknown = ref(false)
+  const issued = computed(() => page.value === 'answer' && session.value?.nextQuestion
+    ? { id: session.value.nextQuestion.questionId } : null)
+  const audio = useQuestionAudio(student, issued, computed(() => !!issued.value),
+    computed(() => session.value?.nextQuestion?.type === 'EnglishToChinese'), computed(() => !!feedback.value),
+    (path, controller) => request<VocabularyAudio>(path, controller.signal))
+  watch([issued, feedback], audio.automaticAudio, { flush: 'post' })
   // A new session starts in the easiest mode; retries keep the session's own mode.
   const mode = ref<PracticeMode>('choice')
   const letters = ref<string[]>([]), selected = ref<string | null>(null)
@@ -107,6 +118,7 @@ export function useUnitPractice(student: Ref<string>) {
     active?.abort(); active = null; busy.value = false; page.value = 'closed'; session.value = null
     ready.value = false; books.value = []; units.value = []; selectedUnitId.value = ''; bookId.value = ''; catalog.clear()
     draft.value = ''; feedback.value = null; error.value = ''; confirming.value = false; retryAction.value = null
+    unavailable.value = new Set(); membershipReady.value = false; answeredUnknown.value = false
     added.value = new Set(); mode.value = 'choice'; letters.value = []; selected.value = null
   }
   async function loadUnits(id: string, signal: AbortSignal) {
@@ -126,6 +138,12 @@ export function useUnitPractice(student: Ref<string>) {
     error.value = ''
     selectedUnitId.value = id
   }
+  function selectMode(value: PracticeMode) {
+    if (busy.value || confirming.value || mode.value === value) return
+    mode.value = value
+    // A changed start selection is a new intent. A retry with the old ID may already have committed.
+    if (selectedUnitId.value) { retryAction.value = null; error.value = '' }
+  }
   function open() {
     close(); page.value = 'pick'
     run(async signal => {
@@ -138,15 +156,37 @@ export function useUnitPractice(student: Ref<string>) {
       if (bookId.value) await loadUnits(bookId.value, signal)
     })
   }
+  async function showSession(next: Session, signal: AbortSignal) {
+    session.value = next
+    confirming.value = false
+    feedback.value = null; draft.value = ''; selected.value = null; answeredUnknown.value = false
+    letters.value = (next.nextQuestion?.pattern ?? []).filter(c => c === null).map(() => '')
+    page.value = next.nextQuestion ? 'answer' : 'summary'
+    if (next.nextQuestion) return
+
+    membershipReady.value = false
+    added.value = new Set()
+    // Lexarbor catalog keys trim spaces and fold ASCII uppercase characters.
+    const key = (value: string) => value.replace(/^ +| +$/g, '').replace(/[A-Z]/g, c => c.toLowerCase())
+    const accepted = new Set<string>()
+    for (let i = 0; i < next.mistakes.length; i += 100) {
+      const batch = next.mistakes.slice(i, i + 100)
+      const keys = batch.map(({ target }) => ({ wordKey: key(target.word), meaningKey: key(target.meaning) }))
+      const { included } = await request<{ included: typeof keys }>('notebook/membership?studentId=' +
+        encodeURIComponent(student.value), signal, 'POST', { keys })
+      const matches = new Set(included.map(k => JSON.stringify([k.wordKey, k.meaningKey])))
+      keys.forEach((k, index) => {
+        if (matches.has(JSON.stringify([k.wordKey, k.meaningKey]))) accepted.add(batch[index]!.target.meaningId)
+      })
+    }
+    added.value = accepted
+    membershipReady.value = true
+  }
   function resume() {
-    if (!session.value) return
-    error.value = ''; retryAction.value = null; confirming.value = false
-    feedback.value = null; draft.value = ''; selected.value = null
-    letters.value = (session.value.nextQuestion?.pattern ?? []).filter(c => c === null).map(() => '')
-    page.value = session.value.nextQuestion ? 'answer' : 'summary'
+    if (session.value) advance()
   }
   function start(replace = false) {
-    if (busy.value || !ready.value || !selectedUnitId.value) return
+    if (busy.value || retryAction.value || !ready.value || !selectedUnitId.value) return
     if (session.value && !replace) { confirming.value = true; return }
     const body = { sessionId:newId(), bookId:bookId.value, unitId:selectedUnitId.value, mode:mode.value,
       ...(session.value && { previousSessionId:session.value.sessionId }) }
@@ -156,7 +196,8 @@ export function useUnitPractice(student: Ref<string>) {
       // A service without modes would silently start spelling; treat that as an unexpected scope.
       if (next.sessionId !== body.sessionId || next.bookId !== body.bookId || next.unitId !== body.unitId || (next.mode ?? 'spelling') !== body.mode)
         throw new Error('Unexpected practice scope')
-      session.value = next; added.value = new Set(); resume()
+      unavailable.value = new Set()
+      await showSession(next, signal)
     })
   }
   const canSubmit = computed(() => {
@@ -180,15 +221,21 @@ export function useUnitPractice(student: Ref<string>) {
         || (choice && !q.options!.some(o => o.optionId === result.correctOptionId)))
         throw new Error('Unexpected answer feedback')
       feedback.value = result
-      if (unknown) draft.value = ''
+      answeredUnknown.value = unknown
+      if (unknown) {
+        draft.value = ''
+        letters.value = letters.value.map(() => '')
+      }
     })
   }
   function advance() {
     const id = session.value?.sessionId
+    if (!id || busy.value) return
+    audio.clearAudio()
     run(async signal => {
       const next = await request<Session | null>(root(), signal)
       if (!next || next.sessionId !== id) throw new PracticeError(409, 'VOCAB_PRACTICE_CONFLICT')
-      session.value = checkedSession(next); resume()
+      await showSession(checkedSession(next), signal)
     })
   }
   function retryMisses() {
@@ -199,14 +246,20 @@ export function useUnitPractice(student: Ref<string>) {
       const next = checkedSession(await request<Session>(path, signal, 'PUT'))
       if (next.sessionId !== s.sessionId || next.round !== s.round + 1)
         throw new PracticeError(409, 'VOCAB_PRACTICE_CONFLICT')
-      session.value = next
-      resume()
+      await showSession(next, signal)
     })
   }
   function add(target: Target) {
     run(async signal => {
-      await request('notebook/items?studentId=' + encodeURIComponent(student.value), signal, 'POST',
-        {word:target.word, meaningId:target.meaningId})
+      try {
+        await request('notebook/items?studentId=' + encodeURIComponent(student.value), signal, 'POST',
+          {word:target.word, meaningId:target.meaningId})
+      } catch (failure) {
+        if (!(failure instanceof PracticeError) || failure.code !== 'VOCAB_NOTEBOOK_MEANING_NOT_FOUND') throw failure
+        unavailable.value.add(target.meaningId)
+        error.value = '这条释义已不在词库中，请到学习计划的生词本重新搜索。'
+        return
+      }
       added.value.add(target.meaningId)
     })
   }
@@ -214,5 +267,5 @@ export function useUnitPractice(student: Ref<string>) {
   onBeforeUnmount(close)
   const modeLabel = (value?: PracticeMode) => practiceModes.find(m => m.value === (value ?? 'spelling'))!.label
   return { page, books, units, bookId, selectedUnitId, session, outstanding, draft, feedback, added, ready, mode, letters, selected, canSubmit,
-    busy, confirming, error, retryAction, unitLabel, modeLabel, selectBook, selectUnit, open, close, resume, start, answer, advance, retryMisses, add }
+    audio, answeredUnknown, unavailable, membershipReady, selectMode, busy, confirming, error, retryAction, unitLabel, modeLabel, selectBook, selectUnit, open, close, resume, start, answer, advance, retryMisses, add }
 }
