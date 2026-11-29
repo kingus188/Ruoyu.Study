@@ -33,11 +33,6 @@ export interface LoginResponse {
   hasStudent: boolean
 }
 
-export interface JwtPayload {
-  exp?: number
-  [key: string]: unknown
-}
-
 export interface RecordItem extends MistakeReviewContent {
 
   id: string
@@ -66,45 +61,6 @@ export interface RecordItem extends MistakeReviewContent {
   [key: string]: unknown
 }
 
-export interface PendingReviewUpload {
-  sourceUploadId: string
-  studentId: string
-  subject: number
-  subjectName: string
-  grade: number
-  gradeName: string
-  pendingCount: number
-  totalCount: number
-  earliestCreatedAt: string
-}
-
-export interface PendingReviewItem {
-  id: string
-  studentId: string
-  subject: number
-  subjectName: string
-  grade: number
-  gradeName: string
-  sourceUploadId: string
-  thumbnailUrl: string | null
-  imageUrl: string | null
-  imageCount: number
-  createdAt: string
-}
-
-export interface ReviewDetailData {
-  id: string
-  imageUrls?: string[]
-  thumbnailUrls?: string[]
-  imageUrl?: string
-  thumbnailUrl?: string
-  subject?: number
-  grade?: number
-  rootCause?: string
-  createdAt?: string
-  [key: string]: unknown
-}
-
 export interface SourceRegion {
   sourceImagePath: string
   boundingBox?: {
@@ -113,38 +69,6 @@ export interface SourceRegion {
     x2: number
     y2: number
   }
-}
-
-export interface MistakeItemReview {
-  id: string
-  studentId: string
-  subject: number
-  subjectName: string
-  grade: number
-  gradeName: string
-  sourceUploadId: string
-  sourceRegions: SourceRegion[]
-  reviewStatus: number
-  reviewStatusName: string
-  reviewerId: string
-  reviewedAt: string
-  reviewComment: string
-  createdAt: string
-}
-
-export interface PendingRecordItem {
-  id: string
-  studentId: string
-  status: number
-  statusName: string
-  classification: number
-  imagePaths: string[]
-  thumbnailUrls: string[]
-  imageUrls: string[]
-  imageCount: number
-  comments: string
-  createdAt: string
-  updatedAt: string
 }
 
 // ===== Reanalyze Job (async AI re-analysis) =====
@@ -173,24 +97,6 @@ export interface ReanalyzeJob {
   startedAt?: string
   completedAt?: string
   vlDurationMs?: number | null
-}
-
-export interface StartReanalyzeJobResponse {
-  success: boolean
-  message?: string
-  data?: { jobId: string }
-}
-
-export interface GetReanalyzeJobsResponse {
-  success: boolean
-  message?: string
-  data?: ReanalyzeJob[]
-}
-
-export interface GetActiveReanalyzeJobsResponse {
-  success: boolean
-  message?: string
-  data?: ReanalyzeJob[]
 }
 
 /** Map any status (proto enum string OR simplified UI string) to the UI 4-state. */

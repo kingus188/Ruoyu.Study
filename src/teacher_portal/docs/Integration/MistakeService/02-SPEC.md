@@ -43,12 +43,6 @@
 - **响应**：success, id
 - **失败**：502 Bad Gateway
 
-## CompleteUploadReview (HTTP)
-
-- **请求**：sourceUploadId, reviewerId
-- **响应**：success, studentId, removedImagePaths[]
-- **失败**：502 Bad Gateway
-
 ## ReanalyzeMistakeItem (HTTP, 异步 Job)
 
 - **请求**：id (string), reviewerId (string), studentId (string), teacherDescription (string, optional)

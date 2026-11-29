@@ -129,7 +129,7 @@ public sealed class MistakeFailureBoundaryTests
     [Fact]
     public async Task BusinessFalseAndManagedPendingHaveFixedSafeMessagesAsync()
     {
-        foreach (var index in new[] { 3, 5, 6, 7, 8, 10, 11 })
+        foreach (var index in new[] { 3, 5, 6, 7, 8 })
         {
             var data = MistakeHttpContractConsumerTests.Fixture(index);
             data["success"] = false;
@@ -144,8 +144,7 @@ public sealed class MistakeFailureBoundaryTests
                 6 => await client.ReanalyzeMistakeItemAsync("item", "actor", "student", null),
                 7 => await client.GetReanalyzeJobsAsync("actor", ["job"]),
                 8 => await client.GetActiveReanalyzeJobsAsync("actor"),
-                10 => await client.SubmitMistakeUploadAsync("student", 1, 7, ["mistakes/image"], null, "source"),
-                _ => await client.CompleteUploadReviewAsync("source", "actor")
+                _ => throw new InvalidOperationException()
             };
             var safe = System.Text.Json.JsonSerializer.Serialize(result);
             safe.Should().Contain("\"Success\":false").And.NotContain(Canary);
@@ -187,7 +186,7 @@ public sealed class MistakeFailureBoundaryTests
 
     [Theory]
     [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
-    [InlineData(7)] [InlineData(9)] [InlineData(10)] [InlineData(11)] [InlineData(12)]
+    [InlineData(7)] [InlineData(12)]
     public async Task ActualWireWriteAcceptedThenDisconnectedIsSentOnceAsync(int index)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();

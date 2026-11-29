@@ -431,7 +431,7 @@ When both checks confirm absence, the student site offers account switching. An 
 |------|------|------|
 | `IdentitySmsSettings` / `IdentitySmsResult` / `IdentitySmsCodeResponse` DTO | ✅ | 共享库 `Models/PortalAuthModels.cs` 新增 P1 DTO |
 | `IdentityTokenRequest` / `IdentityTokenResponse` / `IdentityUserInfo` DTO | ✅ | 共享库 record 类型 DTO，`IdentityTokenRequest` 为位置参数 record `(Phone, SmsCode, RefreshToken, ClientType)` |
-| `CallbackRequest` / `CallbackResponse` / `SsoRequest` / `CheckRoleRequest` DTO | ✅ | 共享库 SSO 相关 DTO |
+| `CallbackRequest` / `CallbackResponse` / `SsoRequest` DTO | ✅ | 共享库 SSO 相关 DTO |
 | `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；普通异常和失败返回 `IdentitySmsResult(false, "验证码发送失败")`；调用方取消传播，明确 Disabled 原因见下方合同 |
 | `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 按明确 `Grant` 构造 password / sms / refresh_token 请求体，拒绝空或混用凭据；HTTP/JSON 失败抛 `HttpRequestException`，业务失败 `Success=false` |
 | `IRoleStore` | ✅ | 接口含 `IsRoleByUserIdAsync` / `IsRoleByPhoneAsync` / `UpdateUserIdAsync` |

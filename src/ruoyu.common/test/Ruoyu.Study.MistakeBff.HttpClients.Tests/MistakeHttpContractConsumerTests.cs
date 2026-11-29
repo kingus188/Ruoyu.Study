@@ -15,7 +15,9 @@ public sealed class MistakeHttpContractConsumerTests
     private static readonly JsonObject Fixtures = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
         "Fixtures/mistake-http-v1-consumer.json")))!.AsObject();
 
-    public static IEnumerable<object[]> Methods => Enumerable.Range(0, 13).Select(index => new object[] { index });
+    // Indices 9-11 were the update, submit-upload and complete-review calls that no caller was left with
+    // after the Mistake move (ADR-0031); their numbers stay unused so the remaining indices are stable.
+    public static IEnumerable<object[]> Methods => Enumerable.Range(0, 13).Where(index => index is not (9 or 10 or 11)).Select(index => new object[] { index });
 
     [Theory]
     [MemberData(nameof(Methods))]
@@ -28,9 +30,8 @@ public sealed class MistakeHttpContractConsumerTests
         var client = new MistakeHttpClient(http, NullLogger<MistakeHttpClient>.Instance);
         await Call(client, index);
         handler.Calls.Should().Be(1);
-        // Missing delete and legacy complete-review failure must preserve inner false.
+        // Missing delete failure must preserve inner false.
         if (index == 5) (await client.DeleteMistakeItemAsync(Id)).Success.Should().BeFalse();
-        if (index == 11) (await client.CompleteUploadReviewAsync("source /?", "actor")).Success.Should().BeFalse();
     }
 
     [Theory]
@@ -129,7 +130,7 @@ public sealed class MistakeHttpContractConsumerTests
         Func<Task> media = () => Call(new MistakeHttpClient(wrong, NullLogger<MistakeHttpClient>.Instance), index);
         (await media.Should().ThrowAsync<JsonException>()).WithMessage("*JSON content type*");
     }
-    internal static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", "byUpload", "review", "item", "delete", "reanalyze", "jobs", "jobs", "item", "upload", "complete", "presigned" }[index]]!.DeepClone().AsObject();
+    internal static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", "byUpload", "review", "item", "delete", "reanalyze", "jobs", "jobs", null, null, null, "presigned" }[index]!]!.DeepClone().AsObject();
     internal static Task Call(MistakeHttpClient client, int index, CancellationToken ct = default) => index switch
     {
         0 => client.GetMistakeItemListAsync("student /?", 1, 7, MistakeReviewStatus.Confirmed, 2, 20, ct),
@@ -141,9 +142,6 @@ public sealed class MistakeHttpContractConsumerTests
         6 => client.ReanalyzeMistakeItemAsync(Id, "actor", "student", null, ct),
         7 => client.GetReanalyzeJobsAsync("actor", new[] { Job }, ct),
         8 => client.GetActiveReanalyzeJobsAsync("actor", ct),
-        9 => client.UpdateMistakeItemAsync(Id, "student", 1, 7, null, ct),
-        10 => client.SubmitMistakeUploadAsync("student", 1, 7, new[] { "uploads/synthetic.png" }, null, "source /?", ct),
-        11 => client.CompleteUploadReviewAsync("source /?", "actor", ct),
         12 => client.GetPresignedUrlAsync("mistakes/synthetic.png", 3600, null, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
@@ -155,7 +153,7 @@ public sealed class MistakeHttpContractConsumerTests
         {
             ct.ThrowIfCancellationRequested();
             Calls++;
-            var expected = new[] { "GET /api/mistakes", "GET /api/mistakes/" + Id, "GET /api/mistakes/by-upload/source%20%2F%3F", "POST /api/mistakes/" + Id + "/review", "POST /api/mistakes", "DELETE /api/mistakes/" + Id, "POST /api/mistakes/" + Id + "/reanalyze", "POST /api/mistakes/reanalyze/jobs", "GET /api/mistakes/reanalyze/active", "PUT /api/mistakes/" + Id, "POST /api/mistakes/upload", "POST /api/mistakes/complete-review", "POST /api/mistakes/presigned-url" };
+            string?[] expected = ["GET /api/mistakes", "GET /api/mistakes/" + Id, "GET /api/mistakes/by-upload/source%20%2F%3F", "POST /api/mistakes/" + Id + "/review", "POST /api/mistakes", "DELETE /api/mistakes/" + Id, "POST /api/mistakes/" + Id + "/reanalyze", "POST /api/mistakes/reanalyze/jobs", "GET /api/mistakes/reanalyze/active", null, null, null, "POST /api/mistakes/presigned-url"];
             (request.Method + " " + request.RequestUri!.AbsolutePath).Should().Be(expected[index]);
             if (index == 0) request.RequestUri.Query.Should().Be("?page=2&size=20&subject=1&grade=7&reviewStatus=2&studentId=student%20%2F%3F");
             if (index == 8) request.RequestUri.Query.Should().Be("?reviewerId=actor");
@@ -167,12 +165,7 @@ public sealed class MistakeHttpContractConsumerTests
                 MistakeHttpContract.ValidateRequest(request.Method.Method, request.RequestUri.AbsolutePath, body.RootElement);
                 if (index == 3) body.RootElement.GetProperty("reviewStatus").GetInt32().Should().Be(3);
                 if (index == 7) body.RootElement.GetProperty("jobIds")[0].GetString().Should().Be(Job);
-                if (index is 4 or 10 or 11) body.RootElement.GetProperty("sourceUploadId").GetString().Should().Be("source /?");
-                if (index == 10)
-                {
-                    body.RootElement.GetProperty("imagePaths")[0].GetString().Should().Be("uploads/synthetic.png");
-                    body.RootElement.TryGetProperty("sourceRegions", out _).Should().BeFalse();
-                }
+                if (index == 4) body.RootElement.GetProperty("sourceUploadId").GetString().Should().Be("source /?");
                 body.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
             }
             return new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, mediaType) };
