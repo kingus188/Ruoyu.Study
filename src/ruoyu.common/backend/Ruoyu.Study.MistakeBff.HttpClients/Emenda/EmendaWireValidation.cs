@@ -32,7 +32,9 @@ internal static class EmendaWireValidation
             if ((type == typeof(EmendaQuestion) || type == typeof(EmendaQuestionView)) && property.Name == nameof(EmendaQuestion.IncludedByRequest) && !value.TryGetProperty("includedByRequest", out _))
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.
-            if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
+            if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
+                || type == typeof(MistakeContentImageDto) && property.Name is "DisplayUrl" or "ThumbnailUrl" or "DetailUrl" or "FullscreenUrl" or "OriginalUrl"
+                || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")

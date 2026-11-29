@@ -80,11 +80,12 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         {
             var item = await reader.FindAsync(student.Id, id, ct);
             if (item is null) return NotFound();
+            var images = MistakeImages.ForDisplay(item);
             return Ok(new { id = item.Id, type = "mistake", subject = item.Subject,
                 subjectName = Ruoyu.Study.Common.Constants.SubjectConstants.GetDisplayName(item.Subject),
                 item.CreatedAt, description = item.RootCause,
-                // The tutor source view validates exact per-mistake routes without a size suffix; it reads originals.
-                imageUrls = item.SourceRegions.Select(region => MistakeImages.Url(item, region.SourceImagePath, "full")).ToArray() });
+                imageUrls = images.Select(i => i.DisplayUrl), thumbnailUrls = images.Select(i => i.ThumbnailUrl),
+                fullscreenUrls = images.Select(i => i.FullscreenUrl), originalUrls = images.Select(i => i.OriginalUrl) });
         }, ct);
     }
 

@@ -6,7 +6,8 @@ const frontend = path.join(root, 'src/user_portal/frontend')
 const vue = require(path.join(frontend, 'node_modules/vue'))
 const ts = require(path.join(frontend, 'node_modules/typescript'))
 const id = '22222222-2222-4222-8222-222222222222'
-const item = { id, description: '<script>untrusted</script>', createdAt: '2026-11-03', subjectName: '数学', imageUrls: [`/api/mistake/${id}/images/0?studentId=student`] }
+const route = `/api/mistake/${id}/images/0?studentId=student`
+const item = { id, description: '<script>untrusted</script>', createdAt: '2026-11-03', subjectName: '数学', imageUrls: [route + "&size=small"], thumbnailUrls: [route + "&size=thumbnail"], fullscreenUrls: [route + "&size=medium"], originalUrls: [route] }
 function fixture() {
   const source = fs.readFileSync(path.join(frontend, 'src/composables/useTutorMistakeSource.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -30,6 +31,15 @@ test('source entries re-read only the selected student and preserve literal sour
   assert.equal(f.state.record.value.type, 'mistake')
   assert.equal(f.state.record.value.status, 'confirmed')
   f.state.close(); assert.equal(f.state.record.value, null); f.stop()
+})
+
+test('legacy source variants share the same local temporary-signing resource', async () => {
+  const f = fixture(), pending = f.state.open(id)
+  const prefix = '/api/image?path=mistakes%2Fpage.png&size='
+  f.respond({ ...item, imageUrls: [prefix + 'small'], thumbnailUrls: [prefix + 'thumbnail'], fullscreenUrls: [prefix + 'medium'], originalUrls: [prefix + 'full'] })
+  await pending
+  assert.equal(f.state.record.value.originalUrls[0], prefix + 'full')
+  f.stop()
 })
 
 test('late source responses cannot restore closed, superseded, switched or signed out data', async () => {
@@ -57,7 +67,7 @@ test('foreign, missing and malformed source results show safe errors without sta
 
 test('a text-only source shows its description without synthetic images or conversation evidence', async () => {
   const f = fixture(), pending = f.state.open(id)
-  f.respond({ ...item, imageUrls: [], questionText: '<b>2 + 2?</b>', studentAnswer: '5', automaticCollection: true })
+  f.respond({ ...item, imageUrls: [], thumbnailUrls: [], fullscreenUrls: [], originalUrls: [], questionText: '<b>2 + 2?</b>', studentAnswer: '5', automaticCollection: true })
   await pending
   assert.equal(f.state.record.value.description, item.description)
   for (const name of ['questionText', 'studentAnswer', 'automaticCollection']) assert.equal(name in f.state.record.value, false, name)

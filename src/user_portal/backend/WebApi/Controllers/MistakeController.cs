@@ -77,10 +77,7 @@ public class MistakeController : ControllerBase
 
             var items = response.Items.Select(item =>
             {
-                var imagePaths = item.SourceRegions
-                    .Select(r => r.SourceImagePath)
-                    .Distinct()
-                    .ToList();
+                var images = MistakeImages.ForDisplay(item, list: true);
 
                 return new MistakeItem
                 {
@@ -90,15 +87,11 @@ public class MistakeController : ControllerBase
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
-                    ThumbnailUrl = imagePaths.Count > 0
-                        ? MistakeImages.Url(item, imagePaths[0], "small")
-                        : null,
-                    ImageUrl = imagePaths.Count > 0
-                        ? MistakeImages.Url(item, imagePaths[0], "medium")
-                        : null,
-                    ThumbnailUrls = imagePaths
-                        .Select(p => MistakeImages.Url(item, p, "small"))
-                        .ToList(),
+                    ThumbnailUrl = images.FirstOrDefault()?.DisplayUrl,
+                    ImageUrl = images.FirstOrDefault()?.DisplayUrl,
+                    ThumbnailUrls = images.Select(i => i.DisplayUrl).ToList(),
+                    FullscreenUrls = images.Select(i => i.FullscreenUrl).ToList(),
+                    OriginalUrls = images.Select(i => i.OriginalUrl).ToList(),
                     Description = item.RootCause,
                     QuestionText = MistakeSourceKind.IsManaged(item) ? item.Content.Statement : null,
                 };
@@ -152,17 +145,7 @@ public class MistakeController : ControllerBase
                 return StudentAuthorizationService.StudentForbidden();
             }
 
-            var imagePaths = item.SourceRegions
-                .Select(r => r.SourceImagePath)
-                .Distinct()
-                .ToList();
-
-            var imageUrls = imagePaths
-                .Select(p => MistakeImages.Url(item, p, "medium"))
-                .ToList();
-            var thumbnailUrls = imagePaths
-                .Select(p => MistakeImages.Url(item, p, "small"))
-                .ToList();
+            var images = MistakeImages.ForDisplay(item);
 
             return Ok(new MistakeDetailResponse
             {
@@ -175,8 +158,10 @@ public class MistakeController : ControllerBase
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
-                    ImageUrls = imageUrls,
-                    ThumbnailUrls = thumbnailUrls,
+                    ImageUrls = images.Select(i => i.DisplayUrl).ToList(),
+                    ThumbnailUrls = images.Select(i => i.ThumbnailUrl).ToList(),
+                    FullscreenUrls = images.Select(i => i.FullscreenUrl).ToList(),
+                    OriginalUrls = images.Select(i => i.OriginalUrl).ToList(),
                     Description = item.RootCause,
                     QuestionText = item.Content.Statement,
                     StudentAnswer = item.Content.StudentAnswer,

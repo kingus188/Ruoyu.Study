@@ -8,6 +8,8 @@
           <CloseButton variant="quiet" aria-label="关闭大图" @click.stop="close" />
 
           <div class="toolbar-actions">
+            <button v-if="originalState !== 'shown' && (loadOriginal || originalUrls?.[currentIndex])" class="original-action" type="button"
+              :disabled="originalState === 'loading'" @click.stop="openOriginal">{{ originalState === 'loading' ? '正在加载原图' : originalState === 'error' ? '重试查看原图' : '查看原图' }}</button>
             <button class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/>
@@ -63,6 +65,7 @@
                 />
               </Transition>
               <MistakeImage
+                v-if="originalState !== 'shown'"
                 ref="imageRef"
                 :src="currentImageUrl"
                 alt="预览图片"
@@ -71,12 +74,26 @@
                 draggable="false"
                 @load="handleImageLoad"
               />
+              <MistakeImage
+                v-if="originalSrc"
+                :key="originalSrc"
+                :src="originalSrc"
+                alt="原图"
+                class="preview-image preview-image-highres"
+                :class="{ 'original-pending': originalState === 'loading', 'highres-loaded': originalState === 'shown' }"
+                draggable="false"
+                @load="originalState = 'shown'"
+                @error="originalFailed"
+                @unavailable="originalFailed"
+              />
               <!-- Covers the loaded full image box and follows its zoom/pan, e.g. for homework annotations. -->
               <div v-if="$slots.overlay && isHighResLoaded" class="preview-image-overlay">
                 <slot name="overlay" :index="currentIndex" :scale="scale" />
               </div>
             </div>
-            <div v-if="isImageLoading" class="image-loading-indicator">
+            <div v-if="originalState === 'loading' || (isImageLoading && originalState !== 'shown')" class="image-loading-indicator" role="status"
+              :class="{ 'original-loading': originalState === 'loading' }"
+              :aria-label="originalState === 'loading' ? '正在加载原图' : '正在加载图片'">
               <div class="loading-spinner"></div>
             </div>
           </div>
@@ -117,6 +134,8 @@ const props = withDefaults(defineProps<{
   visible?: boolean
   imageUrls?: string[]
   thumbnailUrls?: string[]
+  originalUrls?: string[]
+  loadOriginal?: (index: number) => Promise<void>
   initialIndex?: number
 }>(), {
   visible: false,
@@ -136,6 +155,30 @@ const imageRef = ref<HTMLImageElement | null>(null)
 const stageRef = ref<HTMLElement | null>(null)
 
 const currentIndex = ref(props.initialIndex)
+const originalState = ref<'preview' | 'loading' | 'shown' | 'error'>('preview')
+const originalSrc = ref('')
+let selection = 0
+async function openOriginal() {
+  const requested = ++selection
+  originalState.value = 'loading'
+  try {
+    await props.loadOriginal?.(currentIndex.value)
+    if (requested !== selection || !props.visible) return
+    originalSrc.value = props.originalUrls?.[currentIndex.value] || ''
+    if (!originalSrc.value) originalFailed()
+  } catch {
+    if (requested === selection) originalFailed()
+  }
+}
+function originalFailed() {
+  originalSrc.value = ''
+  originalState.value = 'error'
+}
+function resetOriginal() {
+  ++selection
+  originalSrc.value = ''
+  originalState.value = 'preview'
+}
 
 const minScale = 0.5
 const maxScale = 5
@@ -180,6 +223,7 @@ const lockScroll = (lock: boolean) => {
 }
 
 watch(() => props.visible, (val) => {
+  resetOriginal()
   if (val) {
     currentIndex.value = props.initialIndex
     resetTransform()
@@ -196,6 +240,7 @@ watch(() => props.initialIndex, (val) => {
 })
 
 watch(currentIndex, (val, oldVal) => {
+  resetOriginal()
   emit('update:index', val)
   resetTransform()
   if (val !== oldVal) {
@@ -375,6 +420,7 @@ const handleImageLoad = () => {
 </script>
 
 <style scoped>
+.original-action { color: white; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
 .image-preview-overlay {
   position: fixed;
   inset: 0;
@@ -523,6 +569,11 @@ const handleImageLoad = () => {
   opacity: 1;
 }
 
+.preview-image-highres.original-pending {
+  position: absolute;
+  pointer-events: none;
+}
+
 .preview-image-overlay {
   position: absolute;
   inset: 0;
@@ -538,7 +589,17 @@ const handleImageLoad = () => {
   pointer-events: none;
 }
 
+.original-loading::before {
+  content: '';
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+}
+
 .loading-spinner {
+  position: relative;
   width: 36px;
   height: 36px;
   border: 3px solid color-mix(in srgb, var(--color-surface-elevated) 15%, transparent);

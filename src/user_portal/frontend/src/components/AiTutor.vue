@@ -149,8 +149,8 @@
       <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
     </section>
   </Teleport>
-  <RecordDetail v-if="sourceVisible" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="viewSourceImages" />
-  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" :initial-index="viewedImageIndex" />
+  <RecordDetail v-if="sourceVisible" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="(_, index) => viewSourceImages(sourceRecord?.fullscreenUrls || [], index, sourceRecord?.originalUrls)" />
+  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" :original-urls="viewedOriginals" :initial-index="viewedImageIndex" />
 </template>
 
 <script setup lang="ts">
@@ -211,6 +211,7 @@ watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.va
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
+const viewedOriginals = ref<string[]>([])
 const viewingImage = ref(false), viewedImages = ref<string[]>([]), viewedImageIndex = ref(0)
 watch(() => [props.sessionKey, conversationId.value], () => { viewingImage.value = false; viewedImages.value = [] })
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
@@ -261,7 +262,7 @@ function imageFailed(event: Event) {
   const image = event.currentTarget
   if (image instanceof HTMLImageElement) previewFailed(image.getAttribute('src') || '')
 }
-function viewSourceImages(images: string[], index: number) { viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
+function viewSourceImages(images: string[], index: number, originals: string[] = []) { viewedOriginals.value = originals; viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
 function viewImage(image: string) { viewSourceImages([image], 0) }
 function dropImage(event: DragEvent) { dragOver.value = false; selectImages(Array.from(event.dataTransfer?.files || [])) }
 function inputKeydown(event: KeyboardEvent) {

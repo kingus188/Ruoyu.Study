@@ -89,6 +89,12 @@ public class MistakeContentDto
 
 public class MistakeContentImageDto
 {
+    public string? DisplayUrl { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public string? DetailUrl { get; set; }
+    public string? FullscreenUrl { get; set; }
+    public string? OriginalUrl { get; set; }
+
     public string Path { get; set; } = string.Empty;
 
     /// <summary>question (display image) or source (an original kept as evidence).</summary>

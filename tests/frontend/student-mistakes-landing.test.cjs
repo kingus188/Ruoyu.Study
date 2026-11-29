@@ -283,6 +283,8 @@ test('extraction cards lazily preview the first original and fall back to the wo
       id: '22222222-2222-4222-8222-222222222222', status: 'Succeeded', createdAt: '2026-11-19T10:00:00Z',
       sources: [{ id: '33333333-3333-4333-8333-333333333333' }, { id: '44444444-4444-4444-8444-444444444444' }],
     }
+    job.studentId = 'fixture-student'
+    job.sources[0].links = { thumbnailUrl: `/api/emenda/extractions/${job.id}/sources/${job.sources[0].id}?studentId=fixture-student&size=thumbnail` }
     const list = h.records({ category: 'pending', extractionJobs: [job] })
     const record = list.render().named('/UploadRecordCard.vue')[0].props.record
     const calls = []

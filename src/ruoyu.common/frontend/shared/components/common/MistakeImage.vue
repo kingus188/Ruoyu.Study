@@ -3,12 +3,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useProtectedMistakeImage } from '@shared/composables/useProtectedMistakeImage'
 
 const props = defineProps<{ src?: string }>()
+const emit = defineEmits<{ unavailable: [] }>()
 const { apiFetch, authToken } = useAuth()
 const { currentStudentId } = useStudentContext()
 const source = computed(() => {
@@ -18,4 +19,5 @@ const source = computed(() => {
     || value.startsWith(prefix + 'api/emenda/extractions/')) ? '/' + value.slice(prefix.length) : value
 })
 const { display, failed } = useProtectedMistakeImage(source, authToken, currentStudentId, apiFetch)
+watch(failed, unavailable => { if (unavailable) emit('unavailable') })
 </script>

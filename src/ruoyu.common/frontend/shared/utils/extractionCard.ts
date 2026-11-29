@@ -7,8 +7,6 @@ export function extractionCard(job: EmendaJob, studentId?: string): UploadCardRe
   return {
     id: job.id, type: 'extraction', status: extractionStatuses[job.status] || 'unknown',
     createdAt: job.createdAt, imageCount: job.sources.length,
-    thumbnailUrl: studentId && job.sources[0]?.id
-      ? `/api/emenda/extractions/${encodeURIComponent(job.id)}/sources/${encodeURIComponent(job.sources[0].id)}?studentId=${encodeURIComponent(studentId)}&size=thumbnail`
-      : undefined,
+    thumbnailUrl: studentId && studentId === job.studentId ? job.sources[0]?.links?.thumbnailUrl : undefined,
   }
 }

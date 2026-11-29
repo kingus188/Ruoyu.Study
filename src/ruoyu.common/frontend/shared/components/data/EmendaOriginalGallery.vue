@@ -11,20 +11,20 @@
     <div v-else class="photo placeholder" :aria-busy="!currentImage?.error">
       <template v-if="currentImage?.error">
         <p role="alert">{{ currentImage.error }}</p>
-        <button type="button" @click="loadSource(sources[index]!.id, 'medium')">重新加载此图</button>
+        <button type="button" @click="loadSource(sources[index]!.id, 'detailUrl')">重新加载此图</button>
       </template>
       <template v-else>
         <img v-if="thumbnail" :src="thumbnail" alt="">
         <span role="status" :class="{ 'preview-caption': thumbnail }">正在加载预览图…</span>
       </template>
     </div>
-    <p v-if="fullImage?.error" role="alert">原图加载失败，请再次点图重试。</p>
+    <p v-if="fullImage?.error" role="alert">大图加载失败，请再次点图重试。</p>
     <nav v-if="sources.length > 1" aria-label="原图翻页">
       <button type="button" class="arrow" aria-label="上一张原图" :disabled="index === 0" @click="index--">‹</button>
       <div class="thumbs">
         <button v-for="(source, offset) in strip" :key="source.id" type="button"
           class="thumb" :aria-label="`第 ${start + offset + 1} 张原图`" :aria-pressed="index === start + offset" @click="index = start + offset">
-          <img v-if="stripImage(source.id)" :src="stripImage(source.id)" alt="">
+          <img v-if="images['source:' + source.id + '@thumbnailUrl']?.url" :src="images['source:' + source.id + '@thumbnailUrl']!.url" alt="">
           <span>{{ start + offset + 1 }}</span>
         </button>
       </div>
@@ -33,6 +33,7 @@
 
     <dialog ref="viewer" class="viewer" aria-label="原图大图" @cancel.prevent="closeViewer" @close="onViewerClose">
       <ImagePreview inline :visible="viewing" :initial-index="index" :image-urls="urls" :thumbnail-urls="previews"
+        :original-urls="originals" :load-original="i => loadSource(sources[i]!.id, 'originalUrl')"
         @update:index="index = $event" @update:visible="closeViewer" />
     </dialog>
   </section>
@@ -43,12 +44,12 @@ import { useLazyImage } from '../../composables/useLazyImage'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
-import type { EmendaImageSize, EmendaImageState, EmendaSource } from '../../types/emenda'
+import type { EmendaImagePurpose, EmendaImageState, EmendaSource } from '../../types/emenda'
 
 const props = defineProps<{
   sources: EmendaSource[]
   images: Record<string, EmendaImageState>
-  loadSource: (id: string, size?: EmendaImageSize) => Promise<void>
+  loadSource: (id: string, size?: EmendaImagePurpose) => Promise<void>
 }>()
 const index = ref(0)
 const gallery = ref<HTMLElement | null>(null)
@@ -62,16 +63,13 @@ function showPage(page: number) {
 defineExpose({ showPage })
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
-// The page shows the medium variant and 200px strip thumbnails; only the enlarged viewer reads originals.
-const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@medium']?.url || ''))
-const urls = computed(() => props.sources.map(source => props.images['source:' + source.id]?.url || ''))
+const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@detailUrl']?.url || ''))
+const urls = computed(() => props.sources.map(source => props.images['source:' + source.id + '@fullscreenUrl']?.url || ''))
+const originals = computed(() => props.sources.map(source => props.images['source:' + source.id + '@originalUrl']?.url || ''))
 const currentId = computed(() => props.sources[index.value]?.id)
-const thumbnail = computed(() => props.images['source:' + currentId.value + '@thumbnail']?.url)
-const fullImage = computed(() => props.images['source:' + currentId.value])
-const currentImage = computed(() => props.images['source:' + currentId.value + '@medium'])
-function stripImage(id: string) {
-  return props.images['source:' + id + '@thumbnail']?.url || props.images['source:' + id + '@medium']?.url
-}
+const thumbnail = computed(() => props.images['source:' + currentId.value + '@thumbnailUrl']?.url)
+const fullImage = computed(() => props.images['source:' + currentId.value + '@fullscreenUrl'])
+const currentImage = computed(() => props.images['source:' + currentId.value + '@detailUrl'])
 const stripSize = 3
 const start = computed(() => Math.floor(index.value / stripSize) * stripSize)
 const strip = computed(() => props.sources.slice(start.value, start.value + stripSize))
@@ -90,10 +88,10 @@ function onViewerClose() {
   if (!viewer.value?.open) viewing.value = false
 }
 watch([currentId, viewing], ([id, open]) => {
-  if (id && open) void props.loadSource(id)
+  if (id && open) void props.loadSource(id, 'fullscreenUrl')
 })
 watch([currentId, currentImage, shouldLoad], ([id, state, visible]) => {
-  if (visible && id && !state) void props.loadSource(id, 'medium')
+  if (visible && id && !state) void props.loadSource(id, 'detailUrl')
 }, { immediate: true })
 // Prioritize the selected page, then fill the visible strip thumbnails serially.
 watch([() => currentImage.value?.url, () => strip.value.map(source => source.id).join('|')], async ([ready], _, onCleanup) => {
@@ -102,7 +100,7 @@ watch([() => currentImage.value?.url, () => strip.value.map(source => source.id)
   onCleanup(() => { cancelled = true })
   for (const source of strip.value) {
     if (cancelled) break
-    if (!stripImage(source.id) && !props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
+    if (!props.images['source:' + source.id + '@thumbnailUrl']) await props.loadSource(source.id, 'thumbnailUrl')
   }
 }, { immediate: true })
 watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) closeViewer() })

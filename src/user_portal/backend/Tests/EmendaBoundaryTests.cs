@@ -185,6 +185,26 @@ public sealed class EmendaBoundaryTests : IDisposable
         Assert.Equal("/api/image?path=mistakes%2F2025%2F06%2F14%2Fdef%2Fimage.jpg&size=small",
             MistakeImages.Url(legacy, "mistakes/2025/06/14/def/image.jpg", "small"));
     }
+    [Fact]
+    public void PreviewSizesFollowEmendaAndDuplicatePathsRetainTheirRegionIndex()
+    {
+        const string path = "mistakes/extractions/crop.png";
+        var route = $"/api/mistakes/{ItemId}/images/1";
+        var meta = new MistakeContentImageDto { Path = path, DisplayUrl = route + "?size=small",
+            ThumbnailUrl = route + "?size=thumbnail", DetailUrl = route + "?size=small",
+            FullscreenUrl = route + "?size=medium", OriginalUrl = route };
+        var item = new MistakeItemDto { Id = ItemId.ToString(), StudentId = Student, SourceKind = MistakeSourceKind.Extraction,
+            SourceRegions = [new() { SourceImagePath = path }, new() { SourceImagePath = path }],
+            Content = new() { Images = [new() { Path = path }, meta] } };
+        var local = $"/api/mistake/{ItemId}/images/1?studentId={Student}";
+        var links = MistakeImages.ForDisplay(item, list: true)[1];
+        Assert.Equal(local + "&size=small", links.DisplayUrl);
+        Assert.Equal(local + "&size=medium", links.FullscreenUrl);
+        Assert.Equal(local, links.OriginalUrl);
+        meta.FullscreenUrl = "/other-image?size=medium";
+        Assert.Throws<EmendaFailureException>(() => MistakeImages.ForDisplay(item));
+    }
+
     private static int Code(IActionResult result) => result switch
     {
         ObjectResult value => value.StatusCode ?? 200,

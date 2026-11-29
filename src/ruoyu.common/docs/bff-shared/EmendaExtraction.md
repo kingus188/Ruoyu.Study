@@ -2,21 +2,13 @@
 
 Both portals display each question’s recognized subject and grade next to its printed number. The optional `question.grade` comes from Emenda. When absent, the card shows **年级未识别**.
 
-## 显示尺寸（Emenda mistake-http-v6 / emenda-extraction-v2 增量，2026-11-25）
+## Portal image delivery
 
-界面上显示小图的地方都读 Emenda 的缩略图，只有放大查看和框选编辑才读原图。尺寸只有 `full`（默认，`large`/`original` 为别名）、`medium`（800px）、`small`（400px）和 `thumbnail`（200px）四种，其他值在门户直接返回 400，不会请求 Emenda。
+Both Portal BFFs read the display links provided by Emenda and bind them to the authorized Portal resource. The mistake list uses the list response’s `displayUrl` (200px). The detail uses its `displayUrl` (400px) and `thumbnailUrl` for the 200px strip. The shared viewer reads only the selected image’s `fullscreenUrl` (800px). **查看原图** loads its `originalUrl`; moving to another image or reopening the viewer starts in preview mode.
 
-| 位置 | 尺寸 |
-|---|---|
-| 错题列表卡片、审核队列卡片、纠偏首张题图、改框前对比图 | `small` |
-| Worksheet crop strip | Reuse the selected preview. Load `small` for other visible parts. |
-| Original page strip | Reuse the loaded preview, otherwise load `thumbnail`. |
-| Selected worksheet crop, original page, mistake detail or correction preview | `medium` |
-| AI 学习对话错题来源、点开大图（原图查看器、题图灯箱、错题大图预览）、框选编辑器、区域 AI 分析 | `full` |
+Mouse and touch users see the current preview and a loading spinner while the original is being read. The original-image button disappears once the browser loads the original and offers a retry if the read fails.
 
-- 切题和对话错题的图片统一走 `GET /api/mistake/{itemId}/images/{index}?studentId=&size=`。BFF 校验学生（教师端还校验学科）后，调用 Emenda 的 `GET /api/mistakes/{id}/images/{index}?size=`；旧错题仍走 `/api/image?path=&size=`。
-- `/api/emenda/extractions/.../sources/{source}` 和 `.../images/{version}/{index}` 新增 `size`。`full` 继续做长度与 SHA-256 校验；缩略图没有记录摘要，BFF 校验类型为 JPEG、JPEG 文件头和 4 MiB 上限，读取前的学生/学科/版本检查不变。
-- 门户不提供删除上传记录。删除任务只由 Emenda 管理员（管理页）或获授 `canOperateExtractions` 的运维调用方执行：已确认错题保留归档，裁图和缩略图继续按原错题 ID 读取；其余错题、原图、补图、裁图及全部缩略图由 Emenda 回收。
+Legacy mistake images keep the temporary signing redirect. Managed images stay on the session-authenticated image routes with student ownership and teacher subject checks. Full extraction reads retain length and SHA-256 verification. The BFF uses only supported variants of the expected Emenda image resource. For older v11 responses that omit display links, the BFF supplies the same four stages during rollout.
 
 ## 当前 v2 行为（2026-11-22）
 
@@ -59,9 +51,7 @@ Both portals' task lists preview the first original in upload order using its au
 Opening an authorized upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
 upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.
-The gallery loads a medium image for the selected page and thumbnails for its visible
-three-page strip, reusing any available medium image for its thumbnail. While a page preview loads, the gallery shows its cached thumbnail when available. Both the gallery and the AI reference panel label this as preview loading. Enlarging a page or crop requests the original. If that request fails,
-the portal shows an error and the learner can tap the image to retry. Staff original-image access is controlled by the portal authorization boundary.
+The gallery loads a 400px image for the selected page and 200px thumbnails for the visible strip. Enlarging a page or crop opens the 800px preview. Reading the original requires a second action in the viewer. Staff image reads keep their existing authorization checks.
 
 The learner and teacher portals open the upload record in a dialog. Each mistake card shows its evidence, answer comparison and solution with the confirmed-record gallery. Multi-part crops have selectable thumbnails and open in the shared zoom viewer. Narrow screens show the mistakes immediately below the summary, with the original pages after the list. On desktop the originals appear beside the mistakes or alone when the result is empty.
 

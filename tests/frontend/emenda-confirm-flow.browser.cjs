@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium } = require('playwright')
-const { createFixture } = require('./emenda-fixture.cjs')
+const { createFixture, withImageLinks } = require('./emenda-fixture.cjs')
 
 async function run() {
   const { server } = createFixture()
@@ -55,7 +55,7 @@ async function run() {
           canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true, canAnalyzeRegion:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
-          return ok({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]})
+          return ok(withImageLinks({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]}))
         }
         if (pathname.includes('/sources/')) return route.fulfill({contentType:'image/png',body:original})
         const id=pathname.match(/\/questions\/(q\d+)\//)?.[1], view=questions.find(v=>v.question.id===id)

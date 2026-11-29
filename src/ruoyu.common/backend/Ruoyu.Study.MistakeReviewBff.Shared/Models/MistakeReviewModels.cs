@@ -28,6 +28,8 @@ public class MistakeItem
     public int ImageCount { get; set; }
     public string? QuestionText { get; set; }
     public string? Description { get; set; }
+    public List<string> FullscreenUrls { get; set; } = [];
+    public List<string> OriginalUrls { get; set; } = [];
     public List<string> ThumbnailUrls { get; set; } = new();
     public List<string> ImageUrls { get; set; } = new();
 }

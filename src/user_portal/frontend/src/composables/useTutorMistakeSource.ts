@@ -22,14 +22,23 @@ export function useTutorMistakeSource(sessionKey: Ref<string | null>, studentId:
       const item = await response.json()
       if (!current()) return
       if (item?.id?.toLowerCase() !== id.toLowerCase() || typeof item.createdAt !== 'string' || typeof item.description !== 'string'
-        || typeof item.subjectName !== 'string' || !Array.isArray(item.imageUrls)
-        || !item.imageUrls.every((url: unknown) => {
-          if (typeof url !== 'string') return false
-          const prefix = `/api/mistake/${id}/images/`, suffix = `?studentId=${encodeURIComponent(student)}`
-          return url.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase() && url.endsWith(suffix) && /^\d{1,3}$/.test(url.slice(prefix.length, -suffix.length))
-        })) throw new Error('错题来源返回了无法读取的数据。')
+        || typeof item.subjectName !== 'string' || !Array.isArray(item.imageUrls)) throw new Error('错题来源返回了无法读取的数据。')
+      const groups = [item.thumbnailUrls, item.fullscreenUrls, item.originalUrls]
+      if (!groups.every(urls => Array.isArray(urls) && urls.length === item.imageUrls.length))
+        throw new Error('错题来源返回了无法读取的数据。')
+      for (const [i, display] of item.imageUrls.entries()) {
+        const original = item.originalUrls[i]
+        const route = `/api/mistake/${id}/images/${i}?studentId=${encodeURIComponent(student)}`
+        // Legacy links stay on the Portal signing route. All variants must name the very same object.
+        const legacy = typeof original === 'string' && /^\/api\/image\?path=[A-Za-z0-9%._~!()*'-]+&size=full$/.test(original)
+        if (!legacy && original !== route) throw new Error('错题来源返回了无法读取的数据。')
+        const prefix = legacy ? original.slice(0, -4) : route + '&size='
+        if (![display, item.thumbnailUrls[i], item.fullscreenUrls[i]].every(url =>
+          ['thumbnail', 'small', 'medium'].some(size => url === prefix + size))) throw new Error('错题来源返回了无法读取的数据。')
+      }
       record.value = { id: item.id, type: 'mistake', status: 'confirmed', subject: item.subjectName, createdAt: item.createdAt,
-        description: item.description, imageCount: item.imageUrls.length, imageUrls: item.imageUrls }
+        description: item.description, imageCount: item.imageUrls.length, imageUrls: item.imageUrls,
+        thumbnailUrls: item.thumbnailUrls, fullscreenUrls: item.fullscreenUrls, originalUrls: item.originalUrls }
     } catch (failure) {
       if (current()) { visible.value = false; error.value = failure instanceof Error ? failure.message : '错题来源暂时无法读取，请重试。' }
     } finally { if (current()) loading.value = false }
