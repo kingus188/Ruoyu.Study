@@ -1,3 +1,4 @@
+import type { MistakeReviewContent } from '@shared/types/mistakeReview'
 export interface Student {
   id: string
   name: string
@@ -37,7 +38,7 @@ export interface JwtPayload {
   [key: string]: unknown
 }
 
-export interface RecordItem {
+export interface RecordItem extends MistakeReviewContent {
 
   id: string
   recordType?: string
@@ -55,8 +56,6 @@ export interface RecordItem {
   grade?: string | number
   gradeName?: string
   comments?: string
-  description?: string
-  knowledgePoint?: string
   failReason?: string
   pdfUrl?: string
   title?: string

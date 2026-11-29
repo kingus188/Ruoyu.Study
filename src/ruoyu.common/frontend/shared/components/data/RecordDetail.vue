@@ -9,6 +9,7 @@
       <span>加载中...</span>
     </div>
 
+    <p v-else-if="error" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重新读取</button></p>
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
         <RecordPhotoGallery
@@ -20,15 +21,13 @@
         />
 
         <div class="detail-info">
-          <div class="detail-header">
-            <span class="detail-time">{{ formatTime(displayRecord.createdAt) }}</span>
-          </div>
-
           <div class="detail-meta-list">
-            <div v-if="displayRecord.rootCause || displayRecord.description" class="detail-meta-item">
-              <span class="detail-meta-label">错题原因</span>
-              <span class="detail-meta-value">{{ displayRecord.rootCause || displayRecord.description }}</span>
-            </div>
+            <MistakeRecap :record="displayRecord" reviewer>
+              <template #metadata>
+                <span>{{ [displayRecord.subjectName || displayRecord.subject, displayRecord.gradeName || displayRecord.grade].filter(Boolean).join(' · ') }}</span>
+                <time :datetime="displayRecord.createdAt">{{ formatTime(displayRecord.createdAt) }}</time>
+              </template>
+            </MistakeRecap>
             <div v-if="reanalyzeStatus && reanalyzeStatus !== 'done'" class="detail-reanalyze-status" :class="`status-${reanalyzeStatus}`">
               <span v-if="reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'" class="status-spinner"></span>
               <span v-if="reanalyzeStatus === 'pending'">AI 分析中</span>
@@ -72,10 +71,6 @@
             </div>
           </div>
 
-          <div class="detail-tags">
-            <span v-if="displayRecord.subjectName || displayRecord.subject" class="tag">{{ displayRecord.subjectName || displayRecord.subject }}</span>
-            <span v-if="displayRecord.gradeName || displayRecord.grade" class="tag">{{ displayRecord.gradeName || displayRecord.grade }}</span>
-          </div>
         </div>
       </div>
     </div>
@@ -83,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
@@ -98,10 +94,12 @@ const props = defineProps<{
   visible: boolean
   record: RecordItem | null
   detailData: RecordItem | null
+  error?: string
   loading: boolean
 }>()
 
 const emit = defineEmits<{
+  retry: []
   close: []
   'open-preview': [urls: string[], index: number]
   reanalyzed: [payload: { itemId: string; newRootCause: string }]
@@ -346,7 +344,6 @@ const handleReanalyze = async () => {
 
 .detail-meta-list {
   display: grid;
-  /* One column: the root cause is a sentence, and the reanalyze action sits below it. */
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 16px;

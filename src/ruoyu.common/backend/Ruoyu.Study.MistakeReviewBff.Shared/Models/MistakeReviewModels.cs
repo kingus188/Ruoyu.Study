@@ -26,6 +26,7 @@ public class MistakeItem
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
     public int ImageCount { get; set; }
+    public string? QuestionText { get; set; }
     public string? Description { get; set; }
     public List<string> ThumbnailUrls { get; set; } = new();
     public List<string> ImageUrls { get; set; } = new();

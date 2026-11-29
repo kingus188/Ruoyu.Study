@@ -30,7 +30,7 @@
       </template>
     </EmendaWorkspace>
     <section class="workspace-section" aria-labelledby="confirmed-heading">
-      <div class="workspace-section-head"><div><h2 id="confirmed-heading">已确认错题</h2></div></div>
+      <div class="workspace-section-head"><div><h2 id="confirmed-heading">错题本</h2></div></div>
       <slot name="archive" :revision="archiveRevision" />
     </section>
   </div>

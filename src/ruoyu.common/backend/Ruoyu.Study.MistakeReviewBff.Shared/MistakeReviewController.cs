@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using System.Security.Claims;
@@ -22,18 +23,20 @@ public class MistakeReviewController : ControllerBase
     private readonly ISubjectResolver _subjectResolver;
     private readonly ILogger<MistakeReviewController> _logger;
     private readonly IHttpClientFactory _images;
+    private readonly WorksheetOutcomeReader? worksheetOutcomes;
 
     public MistakeReviewController(
         IMistakeHttpClient mistakeClient,
         IStudentHttpClient studentClient,
         ISubjectResolver subjectResolver,
-        ILogger<MistakeReviewController> logger, IHttpClientFactory images)
+        ILogger<MistakeReviewController> logger, IHttpClientFactory images, WorksheetOutcomeReader? worksheetOutcomes = null)
     {
         _mistakeClient = mistakeClient;
         _studentClient = studentClient;
         _subjectResolver = subjectResolver;
         _logger = logger;
         _images = images;
+        this.worksheetOutcomes = worksheetOutcomes;
     }
 
     private List<int> GetReviewerSubjects() => _subjectResolver.GetSubjectIds(User);
@@ -300,11 +303,17 @@ public class MistakeReviewController : ControllerBase
                 pageSize,
                 cancellationToken);
 
+            var extraction = grpcResponse.Items.FirstOrDefault(item => reviewerSubjects.Contains(item.Subject)
+                && ExtractionReviewScope.IsExtraction(item));
+            if (extraction != null && (!string.Equals(extraction.StudentId, studentId, StringComparison.OrdinalIgnoreCase) ||
+                !await ExtractionReviewScope.AllowsItemAsync(extraction, User, _studentClient, cancellationToken))) return Forbid();
+
             var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
             var items = grpcResponse.Items
                 .Where(item => reviewerSubjects.Contains(item.Subject))
+                .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || !ExtractionReviewScope.IsExtraction(item))
                 .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
@@ -325,6 +334,7 @@ public class MistakeReviewController : ControllerBase
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
+                    QuestionText = item.Content.Statement,
                     Description = item.RootCause,
                     ThumbnailUrl = thumbnailUrl,
                     ImageUrl = imageUrl,
@@ -351,6 +361,10 @@ public class MistakeReviewController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (EmendaResourceException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, errorCode = failure.ErrorCode });
         }
         catch (MistakeFailureException failure)
         {
@@ -413,6 +427,8 @@ public class MistakeReviewController : ControllerBase
                 return SubjectForbidden();
             }
 
+            if (!await ExtractionReviewScope.AllowsItemAsync(grpcResponse, User, _studentClient, cancellationToken)) return Forbid();
+
             var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
             var imageUrls = grpcResponse.SourceRegions
                 .Select(r => ConversationMistakeImages.Url(grpcResponse, r.SourceImagePath, "large"))
@@ -430,6 +446,14 @@ public class MistakeReviewController : ControllerBase
                 grade = grpcResponse.Grade,
                 gradeName = Mappings.GradeToName(grpcResponse.Grade),
                 rootCause = grpcResponse.RootCause,
+                questionText = grpcResponse.Content.Statement,
+                studentAnswer = grpcResponse.Content.StudentAnswer,
+                referenceAnswer = grpcResponse.Content.ReferenceAnswer,
+                evidence = grpcResponse.Content.Evidence,
+                explanation = grpcResponse.Content.Explanation,
+                knowledgePoints = grpcResponse.Content.KnowledgePoints,
+                conversationReview = ConversationReview.From(grpcResponse),
+                worksheetOutcome = worksheetOutcomes == null ? null : await worksheetOutcomes.ReadAsync(grpcResponse, cancellationToken),
                 sourceUploadId = grpcResponse.SourceUploadId,
                 reviewStatus = (int)grpcResponse.ReviewStatus,
                 createdAt = grpcResponse.CreatedAt,
@@ -459,6 +483,10 @@ public class MistakeReviewController : ControllerBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (EmendaResourceException failure)
+        {
+            return StatusCode(failure.StatusCode, new { success = false, errorCode = failure.ErrorCode });
         }
         catch (MistakeFailureException failure)
         {

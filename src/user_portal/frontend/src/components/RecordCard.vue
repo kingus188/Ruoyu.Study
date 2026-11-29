@@ -58,6 +58,7 @@
       </div>
 
       <div class="info-body">
+        <small v-if="record.type === 'mistake'" class="archive-status">{{ record.automaticCollection ? '答疑自动收录 · 待确认' : '已确认' }}</small>
         <p v-if="record.questionText" class="record-comments">{{ record.questionText }}</p>
         <p v-if="record.status === 'returned' && record.returnReason" class="record-comments">{{ record.returnReason }}</p>
         <p v-else-if="record.comments" class="record-comments">{{ record.comments }}</p>

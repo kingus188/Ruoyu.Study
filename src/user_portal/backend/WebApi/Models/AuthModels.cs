@@ -79,6 +79,9 @@ public class MistakeDetailResponse
 
 public class MistakeDetailItem
 {
+    public IReadOnlyList<string> KnowledgePoints { get; set; } = [];
+    public Ruoyu.Study.MistakeBff.HttpClients.ConversationReview? ConversationReview { get; set; }
+    public string? WorksheetOutcome { get; set; }
     public string? Explanation { get; set; }
     public string? QuestionText { get; set; }
     public string? StudentAnswer { get; set; }

@@ -96,7 +96,7 @@ async function run() {
             await picker.getByRole('button', {name:'确认选择'}).click()
             await page.locator('.upload-card.status-recognized').first().click()
             const dialog = page.getByRole('dialog', {name:'上传记录详情'})
-            await dialog.getByRole('button', {name:'确认错题',exact:true}).click()
+            await dialog.locator('.question').first().getByRole('button', {name:'确认错题',exact:true}).click()
             await dialog.getByRole('button', {name:'确定收录',exact:true}).click()
             await dialog.locator('.confirmed-toggle').waitFor()
             await dialog.getByRole('button', {name:'关闭详情'}).click()

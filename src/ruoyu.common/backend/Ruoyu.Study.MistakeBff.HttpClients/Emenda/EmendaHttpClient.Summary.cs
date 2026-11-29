@@ -3,7 +3,8 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 public sealed partial class EmendaHttpClient
 {
     private sealed record SummaryMistake(Guid QuestionId);
-    private sealed record SummaryGroup(EmendaResultCounts Summary, List<SummaryMistake> Mistakes);
+    private sealed record GroupCounts(int Total, int Incorrect);
+    private sealed record SummaryGroup(GroupCounts Summary, List<SummaryMistake> Mistakes);
     private sealed record JobSummary(Guid Id, string Status, int Version, List<SummaryGroup> Groups);
 
     public async Task<EmendaJob> WithResultSummaryAsync(EmendaJob job, CancellationToken ct)
@@ -33,6 +34,9 @@ public sealed partial class EmendaHttpClient
         }
         Valid(total <= int.MaxValue);
         var mistakes = job.Questions.Where(q => !q.ItemDeleted && ids.Contains(q.Question.Id)).ToList();
-        return job with { Summary = new((int)total, mistakes.Count), Questions = mistakes };
+        var incorrect = mistakes.Count(q => q.Question.Outcome == "incorrect");
+        var uncertain = mistakes.Count(q => q.Question.Outcome == "unknown");
+        var requested = mistakes.Count(q => q.Question.Outcome == "correct" && q.IncludedByRequest);
+        return job with { Summary = new((int)total, incorrect, uncertain, requested, mistakes.Count), Questions = mistakes };
     }
 }

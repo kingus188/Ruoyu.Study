@@ -78,51 +78,15 @@
         />
 
         <div v-if="!isTask" class="detail-info">
-          <div class="detail-header">
-            <div class="detail-tags-row">
-              <span v-if="statusLabel" class="detail-status-tag" :class="statusClass">
-                {{ statusLabel }}
-              </span>
-            </div>
-            <span class="detail-time">{{ formatTime(displayRecord.createdAt) }}</span>
-          </div>
-
-          <div class="detail-meta-list">
-            <div v-if="displayRecord.questionText" class="detail-meta-item">
-              <span class="detail-meta-label">题目</span><span class="detail-meta-value">{{ displayRecord.questionText }}</span>
-            </div>
-            <div v-if="displayRecord.studentAnswer" class="detail-meta-item">
-              <span class="detail-meta-label">我的作答</span><span class="detail-meta-value">{{ displayRecord.studentAnswer }}</span>
-            </div>
-            <div v-if="displayRecord.evidence" class="detail-meta-item">
-              <span class="detail-meta-label">作答情况</span><span class="detail-meta-value">{{ displayRecord.evidence }}</span>
-            </div>
-            <div v-if="displayRecord.referenceAnswer" class="detail-meta-item">
-              <span class="detail-meta-label">参考讲解</span><span class="detail-meta-value">{{ displayRecord.referenceAnswer }}</span>
-            </div>
-            <div v-if="displayRecord.explanation" class="detail-meta-item">
-              <span class="detail-meta-label">解题过程</span><span class="detail-meta-value">{{ displayRecord.explanation }}</span>
-            </div>
-            <div v-if="displayRecord.automaticCollection" class="detail-meta-item">
-              <span class="detail-meta-value">根据答疑自动收录，尚未经老师审核</span>
-            </div>
-            <div v-if="displayRecord.knowledgePoint" class="detail-meta-item">
-              <span class="detail-meta-label">知识点</span>
-              <span class="detail-meta-value">{{ displayRecord.knowledgePoint }}</span>
-            </div>
-            <div v-if="displayRecord.description" class="detail-meta-item">
-              <span class="detail-meta-label">错题原因</span>
-              <span class="detail-meta-value">{{ displayRecord.description }}</span>
-            </div>
-          </div>
+          <MistakeRecap :record="displayRecord">
+            <template #metadata>
+              <span>{{ [displayRecord.subject, displayRecord.grade || displayRecord.gradeName].filter(Boolean).join(' · ') }}</span>
+              <time :datetime="displayRecord.createdAt">{{ formatTime(displayRecord.createdAt) }}</time>
+            </template>
+          </MistakeRecap>
 
           <p v-if="displayRecord.status === 'returned' && displayRecord.returnReason" class="detail-comments">{{ displayRecord.returnReason }}</p>
           <p v-else-if="displayRecord.comments" class="detail-comments">{{ displayRecord.comments }}</p>
-
-          <div class="detail-tags">
-            <span v-if="displayRecord.subject" class="tag">{{ displayRecord.subject }}</span>
-            <span v-if="displayRecord.grade || displayRecord.gradeName" class="tag">{{ displayRecord.grade || displayRecord.gradeName }}</span>
-          </div>
 
           <div v-if="showDelete && canDelete" class="detail-actions">
             <button class="detail-delete-btn" @click="$emit('delete-record', record)">
@@ -141,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
 import { computed } from 'vue'
 import type { RecordItem } from '@/types'
@@ -193,32 +158,6 @@ const thumbnailUrls = computed(() => {
   if (props.record?.thumbnailUrl) return [props.record.thumbnailUrl]
   if (props.record?.imageUrl) return [props.record.imageUrl]
   return []
-})
-
-const statusClass = computed(() => {
-  const r = displayRecord.value
-  if (!r) return 'default'
-  if (r.type === 'mistake') return '' // 错题本不显示状态标签
-  if (r.status === 'pending' || r.status === 'processing') return 'processing'
-  if (r.status === 'failed') return 'failed'
-  if (r.status === 'returned') return 'returned'
-  if (r.type === 'homework') return 'homework'
-  return 'default'
-})
-
-const statusLabel = computed(() => {
-  const r = displayRecord.value
-  if (!r) return ''
-  // 错题本不显示状态标签
-  if (r.type === 'mistake') return ''
-  const map: Record<string, string> = {
-    pending: '待系统处理',
-    processing: '待系统处理',
-    completed: '已完成',
-    failed: '处理失败',
-    returned: '已退回',
-  }
-  return map[r.status] || r.status
 })
 
 const handleClose = () => {
@@ -346,55 +285,6 @@ const canDelete = computed(() => {
 @media (min-width: 1024px) {
   .detail-header {
     margin-bottom: 20px;
-  }
-}
-
-.detail-meta-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-list {
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-}
-
-.detail-meta-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  background: var(--color-surface);
-  border-radius: 10px;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-item {
-    padding: 12px 14px;
-    border-radius: var(--radius-md);
-  }
-}
-
-.detail-meta-label {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-
-.detail-meta-value {
-  white-space: pre-wrap;
-  font-size: 13px;
-  color: var(--color-brand);
-  font-weight: 600;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-value {
-    font-size: 14px;
   }
 }
 

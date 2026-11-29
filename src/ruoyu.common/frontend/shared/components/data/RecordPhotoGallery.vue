@@ -81,6 +81,12 @@ watch(index, () => {
     align-items: start;
     gap: clamp(16px, 2vw, 28px);
   }
+  .detail-drawer .detail-main:has(> .record-photos):has(.recap) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .detail-drawer:has(.recap) .detail-image-wrapper { aspect-ratio: 1.9; }
 }
 </style>
 

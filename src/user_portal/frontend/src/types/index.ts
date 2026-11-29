@@ -1,3 +1,4 @@
+import type { MistakeReviewContent } from '@shared/types/mistakeReview'
 export interface Student {
   id: string
   name: string
@@ -34,7 +35,7 @@ export interface JwtPayload {
 
 export type PendingAction = 'view-list' | 'upload' | null
 
-export interface RecordItem {
+export interface RecordItem extends MistakeReviewContent {
   id: string
   recordType?: string
   type?: string
@@ -48,13 +49,6 @@ export interface RecordItem {
   gradeName?: string
   comments?: string
   returnReason?: string
-  description?: string
-  questionText?: string
-  studentAnswer?: string
-  evidence?: string
-  explanation?: string
-  referenceAnswer?: string
-  automaticCollection?: boolean
   failReason?: string
   pdfUrl?: string
   title?: string
