@@ -81,7 +81,7 @@ async function run() {
           if (folder) await page.screenshot({animations:'disabled',path:path.join(folder,role+'-'+device+'-'+stage+'.png')})
         }
         await capture('review')
-        await card.getByRole('button',{name:'确认错题',exact:true}).click()
+        await card.getByRole('button',{name:'确认',exact:true}).click()
         await card.getByRole('button',{name:'确定收录',exact:true}).click()
         await card.locator('.confirmed-toggle').waitFor()
         await card.locator('.collapsed-statement').filter({hasText:questionText}).waitFor()

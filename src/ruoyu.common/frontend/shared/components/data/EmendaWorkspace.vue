@@ -15,9 +15,9 @@
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
-      <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
-      <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
-        <section v-if="selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
+      <p v-if="detailLoading && !displayedJob" role="status">正在读取上传记录…</p>
+      <article v-if="displayedJob" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
+        <section v-if="selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <div v-if="selected.summary">
             <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
             <p v-if="reviewQuestions.length || reviewer" class="summary-counts">
@@ -33,11 +33,11 @@
           label="希望 AI 结合哪些信息重新分析这次上传？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
-        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected.summary && !reviewQuestions.length }">
+        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected?.summary && !reviewQuestions.length }">
           <div class="record-results">
-            <p v-if="active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
-            <p v-if="selected.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
-            <p v-if="detailLoading" role="status">正在读取识题结果…</p>
+            <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
+            <p v-if="selected?.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
+            <p v-if="detailLoading && !reviewQuestions.length" role="status">正在读取识题结果…</p>
             <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
@@ -58,7 +58,7 @@
                     :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
                 </div>
               </div>
-              <p v-if="items[view.question.id]?.reviewStatus === 2 && !showQuestionBody(view) && view.question.statement" class="collapsed-statement">{{ view.question.statement }}</p>
+              <p v-if="!showQuestionBody(view) && view.question.statement" class="collapsed-statement">{{ view.question.statement }}</p>
               <div v-if="items[view.question.id]?.reviewStatus === 2 && itemErrors[view.question.id]" class="readback-warning">
                 <span role="status">已收录到错题本，题目详情暂未刷新。</span>
                 <button type="button" @click="loadItem(view)">重新读取</button>
@@ -72,7 +72,7 @@
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
                 <div class="question-evidence">
                   <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
-                  <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
+                  <EmendaQuestionCrops v-if="view.images.length" :key="displayedJob.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                   <div v-if="!view.images.length && showOriginals" class="source-pages">
                     <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
@@ -94,35 +94,35 @@
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
                   <template v-if="panel === 'remove-' + view.question.id">
-                    <strong>{{ isRequestedCorrect(view) ? '取消收录' : '移除' }}{{ questionName(view) }}？</strong>
+                    <strong>从本次清单移除{{ questionName(view) }}？</strong>
                     <p>{{ isRequestedCorrect(view) ? '这道题会从错题清单移除，原题和作答会保留。' : '这道题及其裁图将从本次上传中移除，上传原图会保留。' }}</p>
                   </template>
                   <template v-else>
                     <strong>将{{ questionName(view) }}收录到错题本？</strong>
-                    <p>确认后将进入已确认错题，无法再从本次上传中移除。</p>
+                    <p>收录后，无法再从本次上传中移除这道题。</p>
                   </template>
                   <div class="check-actions">
-                    <button type="button" data-panel-focus @click="cancelPanel">{{ withdrawing(view) ? '保留收录' : '取消' }}</button>
+                    <button type="button" data-panel-focus @click="cancelPanel">取消</button>
                     <button class="commit" type="button" :disabled="writing || detailLoading" @click="commitDecision(view)">
-                      {{ withdrawing(view) ? '确定取消收录' : panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
+                      {{ panel === 'remove-' + view.question.id ? '确定移除' : '确定收录' }}
                     </button>
                   </div>
                 </div>
                 <div v-else-if="items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
                   <button v-if="canRemoveMistake(view)" class="remove-mistake" type="button" :disabled="writing || detailLoading"
                     :data-trigger="'remove-' + view.question.id" @click="togglePanel('remove-' + view.question.id)">
-                    <span aria-hidden="true" class="remove-icon"></span>{{ removalLabel(view) }}
+                    <span aria-hidden="true" class="remove-icon"></span>{{ removingId === view.question.id ? '正在移除…' : '移除' }}
                   </button>
                   <strong v-else-if="items[view.question.id]!.reviewStatus !== 1">{{ reviewLabel(items[view.question.id]!.reviewStatus) }}</strong>
                   <button v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="primary" type="button"
                     :data-trigger="'confirm-' + view.question.id" :disabled="writing || detailLoading || !options?.canReview" @click="togglePanel('confirm-' + view.question.id)">
-                    {{ isJudgedMistake(view) ? '确认错题' : '确认收录' }}
+                    确认
                   </button>
                 </div>
               </div>
             </section>
           </div>
-          <EmendaOriginalGallery v-if="showOriginals" ref="originals" :key="selected.id + ':' + version"
+          <EmendaOriginalGallery v-if="selected && showOriginals" ref="originals" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
         </div>
       </article>
@@ -141,12 +141,12 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
 const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
-const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
+const sourcePages = computed(() => new Map(displayedJob.value?.sources.map((source, index) => [source.id, index + 1])))
 function firstPage(view: EmendaQuestionView) {
   return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
 }
@@ -176,12 +176,6 @@ const expandedConfirmed = ref(new Set<string>())
 const panel = ref('')
 const drafts = ref<Record<string, string>>({ task: '' })
 function questionName(view: EmendaQuestionView) { return view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '这道题' }
-function withdrawing(view: EmendaQuestionView) { return panel.value === 'remove-' + view.question.id && isRequestedCorrect(view) }
-function removalLabel(view: EmendaQuestionView) {
-  const busy = removingId.value === view.question.id
-  if (isRequestedCorrect(view)) return busy ? '正在取消…' : '取消收录'
-  return busy ? '正在移除…' : '不是错题'
-}
 async function cancelPanel() {
   const key = panel.value
   panel.value = ''
@@ -209,7 +203,7 @@ function toggleConfirmed(id: string) {
 function showQuestionBody(view: EmendaQuestionView) {
   const id = view.question.id
   if (items.value[id]?.reviewStatus === 2) return expandedConfirmed.value.has(id)
-  return !view.itemId || !!items.value[id] || !!itemErrors.value[id]
+  return !!selected.value && (!view.itemId || !!items.value[id] || !!itemErrors.value[id])
 }
 watch([() => selected.value?.id, version], () => {
   panel.value = ''; drafts.value = { task: '' }
@@ -226,7 +220,7 @@ async function focusSavedQuestion(id: string) {
 }
 function showDetail(id: string) {
   container.value?.showModal()
-  void openJob(id)
+  void openJob(id, false, jobs.value.find(job => job.id === id))
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {

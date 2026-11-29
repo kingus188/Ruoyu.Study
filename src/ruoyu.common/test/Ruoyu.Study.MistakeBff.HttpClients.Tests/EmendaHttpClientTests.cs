@@ -19,6 +19,32 @@ public sealed class EmendaHttpClientTests
     private const string Canary = "private-body-token-url-student-canary";
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BatchReviewsUseOneUploadReadAndValidateVisibleBindings(bool wrongItem)
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        var entry = new { id = wrongItem ? Guid.NewGuid() : view.ItemId, studentId = job.StudentId,
+            subject = view.Question.Subject, sourceUploadId = $"extract:{job.Id:N}", questionId = view.Question.Id,
+            sourceKind = MistakeSourceKind.Extraction, reviewStatus = 2, rootCause = "Fixture" };
+        var calls = 0;
+        using var http = new HttpClient(new Handler(req =>
+        {
+            calls++;
+            Assert.Equal($"/prefix/api/mistakes/by-upload/extract:{job.Id:N}", req.RequestUri!.AbsolutePath);
+            return Response(new { items = new[] { entry, entry with { questionId = Guid.NewGuid(), subject = 3 } } });
+        }));
+        var client = CreateClient(http, Options());
+        if (wrongItem)
+            await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetReviewItemsAsync(job, default));
+        else
+            Assert.Equal(new EmendaReviewItem(view.ItemId!.Value, 2, "Fixture"),
+                Assert.Single(await client.GetReviewItemsAsync(job, default)).Value);
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
     [InlineData("correct", 33)]
     [InlineData("unknown", 40)]
     public async Task NonMistakeWorksheetWithoutCropsPreservesQuestionsAndValidatesGeometry(string outcome, int count)

@@ -21,6 +21,7 @@ public interface IEmendaHttpClient
     Task<EmendaImage> ReadCropVariantAsync(Guid job, Guid question, int version, int index, string size, CancellationToken ct = default);
     /// <summary>Any picture of a mistake (extraction or legacy) at a display size; the caller checks the item first.</summary>
     Task<EmendaImage> ReadMistakeImageAsync(Guid item, int index, string size, CancellationToken ct = default);
+    Task<Dictionary<Guid, EmendaReviewItem>> GetReviewItemsAsync(EmendaJob job, CancellationToken ct);
     Task<MistakeItemDto?> GetMistakeAsync(Guid id, CancellationToken ct = default);
     Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? returnReason, CancellationToken ct = default);
 }

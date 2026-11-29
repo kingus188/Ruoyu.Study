@@ -48,8 +48,8 @@ async function run() {
       const detail = page.getByRole('dialog',{name:'上传记录详情'})
       const card = detail.locator('[data-question-id=q1]')
       const adjust = card.getByRole('button',{name:'修改',exact:true})
-      const remove = card.locator('.decision').getByRole('button',{name:'不是错题',exact:true})
-      const confirm = card.getByRole('button',{name:'确认错题',exact:true})
+      const remove = card.locator('.decision').getByRole('button',{name:'移除',exact:true})
+      const confirm = card.getByRole('button',{name:'确认',exact:true})
       await adjust.waitFor()
       assert.equal(await card.getByText('待确认',{exact:true}).count(),0)
       assert.equal(await card.getByRole('button',{name:/调整这道题|添加裁图|修改裁图/}).count(),0)
@@ -104,7 +104,9 @@ async function run() {
       for (const [button, name, action] of [[remove,'remove-check','确定移除'],[confirm,'confirm-check','确定收录']]) {
         await button.click()
         const check = card.getByRole('group',{name:'第 12 题操作确认'})
-        await check.getByRole('button',{name:action}).waitFor()
+        const prompt = action === '确定移除' ? '从本次清单移除第 12 题？' : '将第 12 题收录到错题本？'
+        await check.getByText(prompt, {exact:true}).waitFor()
+        await check.getByRole('button',{name:action, exact:true}).waitFor()
         const cancel = check.getByRole('button',{name:'取消'})
         assert(await cancel.evaluate(el => el === document.activeElement))
         assert.equal(await page.locator('dialog[open]').count(),1)

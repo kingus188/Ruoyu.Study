@@ -126,7 +126,7 @@ async function run() {
         missingCrop = await renderedCrop(q13)
       }
       const card=n=>p.locator('[data-question-id="q'+n+'"]')
-      const confirm=target=>target.getByRole('button',{name:/^(确认错题|确认收录)$/})
+      const confirm=target=>target.getByRole('button',{name:'确认',exact:true})
       async function capture(name) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
         if(output){await p.evaluate(()=>document.fonts.ready);await p.screenshot({animations:'disabled',path:path.join(output,role+'-'+name+'.png')})}
@@ -146,7 +146,7 @@ async function run() {
         const head = card(12).locator('.question-head')
         if (name === 'phone') await head.evaluate(node => node.closest('.detail-body').scrollTo(0, node.offsetTop - node.closest('.detail-body').offsetTop - 14))
         else await head.evaluate(node => node.closest('.detail-body').scrollTo(0, 0))
-        const remove = card(12).locator('.decision').getByRole('button',{name:'不是错题',exact:true})
+        const remove = card(12).locator('.decision').getByRole('button',{name:'移除',exact:true})
         const bounds = await remove.boundingBox()
         assert(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= size.width)
         await capture('remove-'+name)
@@ -184,7 +184,7 @@ async function run() {
       await retryRead.waitFor({ state: 'detached' })
       assert(await card(12).getByRole('button', { name: /已确认.*展开/ }).isVisible())
       assert.equal(reviewWrites, 1)
-      const remove = target => target.getByRole('button',{name:'不是错题',exact:true})
+      const remove = target => target.getByRole('button',{name:'移除',exact:true})
       assert.equal(await remove(card(12)).count(),0)
       await card(12).getByRole('button',{name:/已确认.*展开/}).click()
       await card(12).getByText(savedCause, {exact:true}).waitFor()
@@ -213,10 +213,11 @@ async function run() {
         for (const peer of portals) {
           await peer.open()
           const collected = peer.p.locator('[data-question-id=q13]')
-          await collected.getByRole('button', {name:'取消收录', exact:true}).click()
-          await collected.getByRole('button', {name:'确定取消收录', exact:true}).waitFor()
-          await collected.getByRole('button', {name:'保留收录', exact:true}).click()
-          assert.equal(await collected.getByRole('button', {name:'不是错题'}).count(),0)
+          await collected.getByRole('button', {name:'移除', exact:true}).click()
+          await collected.getByText('这道题会从错题清单移除，原题和作答会保留。', {exact:true}).waitFor()
+          await collected.getByRole('button', {name:'确定移除', exact:true}).waitFor()
+          await collected.getByRole('button', {name:'取消', exact:true}).click()
+          assert(await collected.getByRole('button', {name:'移除', exact:true}).isVisible())
         }
       }
       assert.equal(questions.length,2);assert.equal(reviews.get('q12'),2);assert.equal(reviewWrites,1)
@@ -240,7 +241,7 @@ async function run() {
       await peers[0].p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()
       for(const peer of peers){await peer.open();await peer.p.locator('[data-question-id=q13]').getByRole('button', { name: /已确认.*展开/ }).waitFor()}
       assert.deepEqual(savedBy,[role]);assert.equal(reviewWrites,2)
-      for (const peer of portals) assert.equal(await peer.p.locator('[data-question-id=q13]').getByRole('button',{name:'取消收录',exact:true}).count(),0)
+      for (const peer of portals) assert.equal(await peer.p.locator('[data-question-id=q13]').getByRole('button',{name:'移除',exact:true}).count(),0)
       assert.equal(await remove(card(12)).count(),0)
       assert.equal(await remove(card(13)).count(),0)
       reset()
@@ -266,7 +267,7 @@ async function run() {
       await learnerCard.getByRole('button',{name:'处理中…'}).waitFor()
     }
     async function confirmTeacher() {
-      await teacherCard.getByRole('button',{name:'确认错题',exact:true}).click()
+      await teacherCard.getByRole('button',{name:'确认',exact:true}).click()
       await teacherCard.getByRole('button',{name:'确定收录'}).click()
     }
     async function captureRace(portal, card, file) {
@@ -286,7 +287,7 @@ async function run() {
     releaseAdjustment.resolve()
     await learnerCard.getByText('这道题已确认，本次修改未应用。').waitFor()
     assert(await learnerCard.getByRole('button',{name:/已确认.*展开/}).isVisible())
-    assert.equal(await learnerCard.getByRole('button',{name:/^(修改|不是错题|确认错题)$/}).count(),0)
+    assert.equal(await learnerCard.getByRole('button',{name:/^(修改|移除|确认)$/}).count(),0)
     assert.equal(adjustmentWrites,0); assert.equal(version,2); assert.equal(reviewWrites,1)
     assert.equal(crops.get('q12'),initialCrop)
     await captureRace(learner,learnerCard,'race-2-student-confirmed')
