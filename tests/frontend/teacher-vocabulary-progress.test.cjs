@@ -62,14 +62,6 @@ test('no vocabulary row makes zero batch/stats calls; ordinary and periodic reta
  assert.equal(h.requests.filter(r=>/batch-get|plans\/stats/.test(r.url??r.path??String(r))).length,0);assert.equal(h.requests.filter(r=>/\/api\/homework\?/.test(r.url??r.path??String(r))).length,1)
  state.handleCardClick(state.recordList.value[0]);assert.equal(state.showNormalHomework.value,true);state.handleCardClick(state.recordList.value[1]);assert.equal(state.showTaskProgress.value,true);h.dispose()
 })
-// The real status helper: an Active plan whose scope is learned reads "新词已学完 · 复习中", never "已完成".
-function realStatusLabel(){const exports={},code=ts.transpileModule(fs.readFileSync(frontend+'/src/composables/useVocabulary.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext('(function(require,exports){'+code+'})')(()=>({useAuth:()=>({})}),exports);return exports.vocabPlanStatusLabel}
-test('continuous plan status labels distinguish a learned scope from a historical completion',()=>{
- const label=realStatusLabel()
- assert.equal(label('Active',0.5),'进行中');assert.equal(label('Active',1),'新词已学完 · 复习中');assert.equal(label('Active',null),'进行中')
- assert.equal(label('Completed',1),'');assert.equal(label('Ended',0.2),'')
-})
-
 
 test('category failure cannot reveal rows from the previous category',async()=>{const h=harness(),state=h.component('RecordList');state.setCategory('homework');await settle();await new Promise(r=>setTimeout(r,260));assert.equal(state.recordList.value.length,1);h.setHandler(()=>{throw new Error('Unknown failure')});state.setCategory('mistake');await settle();assert.equal(state.recordList.value.length,0);assert.equal(state.listError.value,'列表暂不可用，请重试');h.dispose()})
 test('retired vocabulary homework is rejected without parameter or statistics requests',async()=>{const h=harness(),state=h.component('RecordList');state.activeCategory.value='homework';h.setHandler(()=>response({items:[{id:'missing-reference',homeworkType:'VocabularyPlan',planId:null,subject:3}],pageMeta:{totalCount:1,totalPages:1}}));await state.loadRecords();assert.equal(h.requests.length,1);assert.equal(state.recordList.value.length,0);assert.ok(state.listError.value);h.dispose()})

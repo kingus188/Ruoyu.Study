@@ -109,7 +109,7 @@
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
-import { formatTime, getSubjectClass, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
+import { formatTime, getSubjectClass, getTaskEmoji } from '@/utils/record'
 import { useLazyImage } from '@shared/composables/useLazyImage'
 
 const props = defineProps<{

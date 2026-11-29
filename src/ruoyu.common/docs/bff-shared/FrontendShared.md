@@ -28,7 +28,6 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 |------|---------------|------|
 | `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、`teacherSsoAvailable`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout`、`teacher-portal` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
 | `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`teacherSsoAvailable`、`anchor`；emits：`close`、`profile`、`logout`、`teacher-portal` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
-| `PageHead.vue` | `title`、`overline`、`overlineEn`、`subtitle`、`note`；`side`、`actions` slot | 统一的页面标题/英文小标/说明和右侧注记。`side` 与 `note` 只在 ≥1024px 显示；`actions` 放页面级操作按钮，所有宽度都显示（手机上与标题对齐）。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 | `AccountSearch.vue`（`components/console/`） | `api`、`excludeIds`、`busyId?`、`searchPath?`；`pick` 事件 | 管理端 SignaCore 账户搜索框；类型与 `accountLabel` 在 `utils/consoleAccounts.ts` |
@@ -170,7 +169,7 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | `shareText.ts` | `utils/shareText.ts` | `detectShareContext(probe)`、`smsHref(platform, body)` | 按 User-Agent 判断微信 / 企业微信内置浏览器、手机（iOS、iPadOS、Android）或电脑，以及系统分享面板是否可用；`sms:` 正文在 iOS 用 `&body=`、Android 用 `?body=` |
 | `shareActions.ts` | `utils/shareActions.ts` | `currentShareContext()`、`copyText(text)`、`openWeChat(onBlocked)`、`openSms(context, body)`、`shareText(text)` | 点击内复制（先选区复制，再 Clipboard API）、打开微信并在 2 秒未离开页面时回调、打开短信 / 信息、调用系统分享面板 |
 | `loginQuote.ts` | `utils/loginQuote.ts` | `fetchLoginQuote(url)`、`landingTitleLines(text)` | 登录页激励语：匿名读取一句（2 秒超时，失败保留默认文案），单行句子在第一个全角逗号后换行；见 [LoginQuotes](./LoginQuotes.md) |
-| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；两端共有函数抽取为共享版本。teacher_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |
+| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；两端共有函数抽取为共享版本。teacher_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 2 个 user 独有函数（`getTaskEmoji` / `getTaskTypeLabel`） |
 
 > Historical implementation record from before the Assistant Portal was retired.
 

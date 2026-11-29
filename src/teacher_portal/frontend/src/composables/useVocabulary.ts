@@ -64,16 +64,6 @@ export function planSegments(plan: VocabPlan): VocabPlanSegment[] {
   return plan.segments ?? (plan.bookId ? [{ bookId: plan.bookId, unitIds: plan.unitIds ?? null }] : [])
 }
 
-/** Current settings stay active after the new-word scope is learned. */
-export function vocabPlanStatusLabel(status: string | undefined, learningProgress?: number | null): string {
-  if (status === 'Active') return learningProgress != null && learningProgress >= 1 ? '新词已学完 · 复习中' : '进行中'
-  return ''
-}
-
-export function getVocabUnitDisplayName(unit: VocabCatalogUnit): string {
-  return unit.title?.trim() || `第${unit.number}单元`
-}
-
 export interface VocabAssignResultItem {
   studentId: string
   studentName: string

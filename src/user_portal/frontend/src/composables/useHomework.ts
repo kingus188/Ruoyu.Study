@@ -3,9 +3,6 @@ import { useAuth } from '@/composables/useAuth'
 
 // ===== Types =====
 
-/** 作业状态：0=全部 / 1=Pending / 2=Submitted / 3=Reviewed */
-export type HomeworkStatus = 0 | 1 | 2 | 3
-
 /** 作业类型：Normal 普通作业 / PeriodicCheckIn 打卡任务 */
 export type HomeworkType = 'Normal' | 'PeriodicCheckIn'
 
