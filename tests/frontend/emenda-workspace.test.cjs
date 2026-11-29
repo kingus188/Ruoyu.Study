@@ -130,7 +130,7 @@ test('a question the AI could not judge offers the same removal, adjustment and 
   p.dispose()
 })
 
-test('teacher reads every crop in a matching upload and reviews only assigned subjects', async () => {
+test('teacher keeps all originals and never renders or fetches a foreign candidate from a mixed response', async () => {
   const math = q('math'), english = q('english')
   math.question.subject = 2
   math.question.grade = 7
@@ -144,11 +144,8 @@ test('teacher reads every crop in a matching upload and reviews only assigned su
   assert.match(html, /aria-label="原图"/)
   assert.match(html, /数学 · 初一/)
   assert.match(html, /确认错题/)
-  const otherCard = html.split('data-question-id="english"')[1].split('</section>')[0]
-  assert.match(otherCard, /仅查看/)
-  assert.match(otherCard, /英语 · 年级未识别/)
-  assert.doesNotMatch(otherCard, /确认错题|不是错题|>修改</)
-  assert(p.calls.some(call => call.url.includes('/english/images/')))
+  assert.doesNotMatch(html, /data-question-id="english"|仅查看/)
+  assert(!p.calls.some(call => call.url.includes('/english/images/')))
   assert(!p.calls.some(call => call.url.includes('/english/mistake?')))
   await p.ui.review(english)
   await p.ui.removeMistake('english')

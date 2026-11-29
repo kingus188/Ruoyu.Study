@@ -99,13 +99,13 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
         // Keep upstream pagination even when this page contains no visible uploads.
         var assigned = Subjects();
-        var visible = jobs.Where(job => MatchesSubjects(job, assigned)).ToList();
+        var visible = jobs.Select(job => job.ForSubjects(assigned)).Where(job => job.Questions.Count > 0).ToList();
         return Ok(new { success = true, data = visible, hasMore = jobs.Count == 20 });
     }, ct);
 
     [HttpGet("extractions/{id:guid}")]
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
-        Ok(new { success = true, data = await EmendaClient.WithResultSummaryAsync(await RequireVisibleJobAsync(id, studentId, ct), ct) }), ct);
+        Ok(new { success = true, data = await EmendaClient.WithResultSummaryAsync(await RequireVisibleJobAsync(id, studentId, ct), ct, Subjects()) }), ct);
 
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{version:int}/{index:int}")]
     [HttpGet("extractions/{id:guid}/questions/{question:guid}/images/{index:int}")]
@@ -114,6 +114,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
         var job = await RequireVisibleJobAsync(id, studentId, ct);
         if (job.Version < 1 || (version.HasValue && version != job.Version)) return Failure(404, "EMENDA_NOT_FOUND");
         var group = RequireQuestion(job.Questions, question);
+        RequireSubject(group);
         if (index < 0 || index >= group.Images.Count) return Failure(404, "EMENDA_NOT_FOUND");
         var image = group.Images[index];
         return await SizedImageAsync(size,

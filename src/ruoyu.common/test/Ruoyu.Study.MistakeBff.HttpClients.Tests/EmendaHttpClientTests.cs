@@ -817,12 +817,20 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(HttpMethod.Get, req.Method);
             Assert.Equal($"/prefix/api/intake/extractions/{job.Id:D}/summary", req.RequestUri!.AbsolutePath);
             return Response(new { job.Id, job.Status, job.Version, groups = new[] {
-                new { summary = new { total = 4, incorrect = count }, mistakes = found ? new[] { new { questionId = math.Question.Id } } : [] },
-                new { summary = new { total = 2, incorrect = count }, mistakes = found ? new[] { new { questionId = english.Question.Id } } : [] } } });
+                new { summary = new { subject = 2, total = 4, incorrect = count }, mistakes = found ? new[] { new { questionId = math.Question.Id } } : [] },
+                new { summary = new { subject = 3, total = 2, incorrect = count }, mistakes = found ? new[] { new { questionId = english.Question.Id } } : [] } } });
         }));
-        var result = await CreateClient(http, Options()).WithResultSummaryAsync(job, default);
+        var client = CreateClient(http, Options());
+        var result = await client.WithResultSummaryAsync(job, default);
         Assert.Equal(new EmendaResultCounts(6, found ? 2 : 0, 0, 0, found ? 2 : 0), result.Summary);
         Assert.Equal(found ? new[] { math.Question.Id, english.Question.Id } : [], result.Questions.Select(q => q.Question.Id).ToArray());
+        foreach (var (subject, total, target) in new[] { (2, 4, math), (3, 2, english) })
+        {
+            var scoped = await client.WithResultSummaryAsync(job, default, new HashSet<int> { subject });
+            Assert.Equal(new EmendaResultCounts(total, count, 0, 0, count), scoped.Summary);
+            Assert.Equal(found ? new[] { target.Question.Id } : [], scoped.Questions.Select(q => q.Question.Id).ToArray());
+            Assert.Equal(job.Sources, scoped.Sources);
+        }
     }
 
     [Theory]
@@ -854,7 +862,7 @@ public sealed class EmendaHttpClientTests
         foreach (var row in wire["questions"]!.AsArray()) row!.AsObject().Remove("includedByRequest");
         using var http = new HttpClient(new Handler(req => req.RequestUri!.AbsolutePath.EndsWith("/summary")
             ? Response(new { job.Id, job.Status, job.Version, groups = new[] { new {
-                summary = new { total = 6, incorrect = hasIncorrect ? 1 : 0 },
+                summary = new { subject = 1, total = 6, incorrect = hasIncorrect ? 1 : 0 },
                 mistakes = job.Questions.Select(q => new { questionId = q.Question.Id, includedByRequest = q.IncludedByRequest }) } } })
             : Response(wire)));
         var client = CreateClient(http, Options());
@@ -879,12 +887,13 @@ public sealed class EmendaHttpClientTests
     [InlineData("stale")]
     [InlineData("foreign")]
     [InlineData("invalid count")]
+    [InlineData("wrong group subject")]
     public async Task RejectsInconsistentUploadSummary(string scenario)
     {
         var job = Job();
         using var http = new HttpClient(new Handler(_ => Response(new { job.Id, job.Status,
             version = scenario == "stale" ? job.Version + 1 : job.Version,
-            groups = new[] { new { summary = new { total = 1, incorrect = scenario == "invalid count" ? 0 : 1 },
+            groups = new[] { new { summary = new { subject = scenario == "wrong group subject" ? 2 : 1, total = 1, incorrect = scenario == "invalid count" ? 0 : 1 },
                 mistakes = new[] { new { questionId = scenario == "foreign" ? Guid.NewGuid() : QuestionId } } } } })));
         await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).WithResultSummaryAsync(job, default));
     }
