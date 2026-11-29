@@ -18,7 +18,6 @@ public class StudentDbContext : DbContext
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
     public DbSet<StudentOpenSubjectEntity> StudentOpenSubjects { get; set; } = null!;
     public DbSet<ImageUploadRecordEntity> ImageUploadRecords { get; set; } = null!;
-    public DbSet<ImageFingerprintEntity> ImageFingerprints { get; set; } = null!;
     public DbSet<UploadRecordRemovalTombstoneEntity> UploadRecordRemovalTombstones { get; set; } = null!;
     public DbSet<ReturnedRecordOperationEntity> ReturnedRecordOperations { get; set; } = null!;
     public DbSet<TextbookListeningSessionEntity> TextbookListeningSessions => Set<TextbookListeningSessionEntity>();

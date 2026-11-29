@@ -33,6 +33,8 @@
 
 #### UT-21 ~ UT-30：上传路径去重
 
+> 注：UT-21、UT-22、UT-23、UT-26、UT-29 针对已随 gRPC 下线移除的字节入口 `UploadImagesAsync`；同批与跨批去重由 UT-24、UT-25 及 `UploadImagesFromStagingAsync_*` 用例覆盖。
+
 | # | 场景 | Given | When | Then | 验证 SPEC |
 |---|------|-------|------|------|-----------|
 | UT-21 | 同批上传内部重复 | 构造 `[imgA, imgA]`（相同字节）；mock 仓储返回空历史 | `UploadImagesAsync(record, images)` | `result.Success == false`；`result.Duplicates[0].ImageIndex == 1`；`AddRangeAsync` **未**被调用；`SafeDeleteOssFilesAsync` 对已上传文件调用 | REQ-UPLOAD-01 |

@@ -1,6 +1,6 @@
 # 图片上传提交
 
-`UploadImagesAsync(record, images)` 从字节数组创建学生上传记录；`UploadImagesFromStagingAsync(record, stagingPaths, clientHashes)` 从已有暂存对象创建记录。接口、HTTP/JSON 与图片顺序保持既有兼容，Student 拥有上传记录和去重指纹，Portal 负责已授权学生上下文与文件接入。
+`UploadImagesFromStagingAsync(record, stagingPaths, clientHashes)` 从已有暂存对象创建学生上传记录（接收原始字节数组的入口 `UploadImagesAsync` 已随 gRPC 下线移除）。接口、HTTP/JSON 与图片顺序保持既有兼容，Student 拥有上传记录和去重指纹，Portal 负责已授权学生上下文与文件接入。
 
 ## 创建与去重
 

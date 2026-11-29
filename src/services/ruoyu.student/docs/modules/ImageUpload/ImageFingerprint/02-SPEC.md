@@ -41,7 +41,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 
 ### 2.3 上传路径去重
 
-- [ ] **REQ-UPLOAD-01**：一次调用 `UploadImagesAsync` 传入两张相同字节的图片时，`Success=false`，`Duplicates` 中至少返回一条，对应重复图片在当次 batch 中的索引。
+- [ ] **REQ-UPLOAD-01**：一次调用 `UploadImagesFromStagingAsync` 传入两张相同字节图片的 staging 路径时，`Success=false`，`Duplicates` 中至少返回一条，对应重复图片在当次 batch 中的索引。
 - [ ] **REQ-UPLOAD-02**：一次调用 `UploadImagesFromStagingAsync` 传入 staging 路径下相同图片时，同上拒绝。
 - [ ] **REQ-UPLOAD-03**：一次调用 `AppendImagesToRecordAsync` 追加相同图片时，同上拒绝。
 - [ ] **REQ-UPLOAD-04**：历史记录中已有某张图片 hash，本次新上传相同图片时，`Success=false`，`Duplicates` 中返回对应的历史 `UploadRecordId` 与 `CreatedAt`。
@@ -132,7 +132,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 
 **场景 F：同批重复**
 - 给定学生 S，图片 `[imgA, imgA]`（完全相同字节）
-- 当调用 `UploadImagesAsync`
+- 当调用 `UploadImagesFromStagingAsync`
 - 则 `result.Success == false`；`result.Duplicates.Any(d => d.ImageIndex == 1)` 为 `true`；数据库中不写入任何新记录。
 
 **场景 G：跨批重复**
@@ -234,7 +234,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 ### 5.1 覆盖率目标
 
 - 对 `ImageFingerprintRepository` 的 6 个公开方法 **100% 覆盖**。
-- 对 `ImageUploadDomainService` 中与指纹相关的公开入口（`UploadImagesAsync`、`UploadImagesFromStagingAsync`、`AppendImagesToRecordAsync`、`CheckImagesExistAsync`、`RemoveImagesFromRecordAsync`、`RemoveImageFromRecordAsync`、`RotateUploadImageAsync`、`DeleteUploadRecordAsync`）的指纹相关分支达到 **80% 分支覆盖**。
+- 对 `ImageUploadDomainService` 中与指纹相关的公开入口（`UploadImagesFromStagingAsync`、`AppendImagesToRecordAsync`、`CheckImagesExistAsync`、`RemoveImagesFromRecordAsync`、`RemoveImageFromRecordAsync`、`RotateUploadImageAsync`、`DeleteUploadRecordAsync`）的指纹相关分支达到 **80% 分支覆盖**。
 - 对 `ComputeSha256Hash`（private static）通过公开调用路径间接覆盖所有逻辑分支。
 
 ### 5.2 必须测试的错误路径
