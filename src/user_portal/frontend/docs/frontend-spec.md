@@ -49,9 +49,9 @@ Retired plan cards and VocabularyPlan homework rendering/enrichment are removed.
 
 The [mistake tutoring contract](../../docs/modules/AiTutor/LearningTools.md) adds typed `mistake:<UUID>` source buttons to assistant answers. Opening a source rechecks the currently selected student and uses the existing read-only mistake drawer. Other model links remain plain text; source reads and late responses are cleared on student/account change, logout, close and unmount.
 
-## Conversation-backed question records
+## Conversation question records
 
-With default-off Emenda collection enabled, Tutor answers remain streaming while question metadata and bounded operation-status reads update independently. Complete question crops open through the selected-student BFF asset route. Mistake cards/details display plain-text question statements, actual student attempts, evidence and model reference explanations; automatic items are labeled separately from teacher-confirmed items. Text-only questions need no synthetic image. Student/account changes and unmount cancel pending metadata/asset reads. Conversation collection has its own admission contract.
+Tutor answers remain streaming; question metadata arrives with saved conversation history. Complete question crops open through the selected-student BFF asset route. Mistake cards and details display plain-text question statements where Emenda provides them and are labeled as confirmed. Text-only questions need no synthetic image. Student/account changes and unmount cancel pending asset reads. Emenda conversation collection was retired (`mistake-http-v11`), so the page shows no collection counts.
 
 ## Teacher reminder links
 

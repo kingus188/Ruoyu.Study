@@ -54,10 +54,6 @@ public class MistakeListResponse
 public class MistakeItem
 {
     public string? QuestionText { get; set; }
-    public string? StudentAnswer { get; set; }
-    public string? Evidence { get; set; }
-    public string? ReferenceAnswer { get; set; }
-    public bool AutomaticCollection { get; set; }
     public string Id { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
@@ -80,14 +76,12 @@ public class MistakeDetailResponse
 public class MistakeDetailItem
 {
     public IReadOnlyList<string> KnowledgePoints { get; set; } = [];
-    public Ruoyu.Study.MistakeBff.HttpClients.ConversationReview? ConversationReview { get; set; }
     public string? WorksheetOutcome { get; set; }
     public string? Explanation { get; set; }
     public string? QuestionText { get; set; }
     public string? StudentAnswer { get; set; }
     public string? Evidence { get; set; }
     public string? ReferenceAnswer { get; set; }
-    public bool AutomaticCollection { get; set; }
     public string Id { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }

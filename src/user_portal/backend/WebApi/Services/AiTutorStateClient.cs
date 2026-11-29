@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
-public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorCollectionClient collection)
+public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
 {
     private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
@@ -55,15 +55,6 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
                 : id.HasValue ? Conversation(root) : Array(root, Summary);
             if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
             if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();
-            if (method == HttpMethod.Delete && options.CollectMistakes)
-            {
-                try { await collection.StopAsync(context, student.Id, ct); }
-                catch (Exception ex) when (ex is AiTutorCollectionException or HttpRequestException or IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException or JsonException or OperationCanceledException)
-                {
-                    context.RequestAborted.ThrowIfCancellationRequested();
-                    return Error(502, "QUESTION_STOP_FAILED", "会话历史已清空，后台错题任务的停止状态未确认，请重试清空。");
-                }
-            }
             ct.ThrowIfCancellationRequested();
             return Json(200, content);
         }
@@ -109,9 +100,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         if (!root.TryGetProperty("messages", out var messages)) throw new JsonException();
         var projected = Array(messages, Message);
         var execution = root.TryGetProperty("execution", out var current) && current.ValueKind != JsonValueKind.Null ? ",\"execution\":" + Execution(current) : "";
-        var operation = "";
-        if (root.TryGetProperty("questionOperationId", out _)) { Id(root, "questionOperationId"); operation = ",\"questionOperationId\":" + JsonSerializer.Serialize(AiTutorJson.String(root, "questionOperationId")); }
-        return summary[..^1] + ",\"messages\":" + projected + execution + operation + "}";
+        return summary[..^1] + ",\"messages\":" + projected + execution + "}";
     }
 
     private static string Execution(JsonElement root)

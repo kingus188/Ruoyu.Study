@@ -177,13 +177,13 @@ public sealed class EmendaBoundaryTests : IDisposable
             SourceUploadId = $"extract:{JobId:N}", QuestionId = QuestionId.ToString(),
             SourceRegions = [new() { SourceImagePath = path }] };
         Assert.Equal($"/api/mistake/{ItemId}/images/0?studentId={Student}&size=small",
-            ConversationMistakeImages.Url(item, path, "small"));
-        Assert.Equal($"/api/mistake/{ItemId}/images/0?studentId={Student}", ConversationMistakeImages.Url(item, path, "large"));
+            MistakeImages.Url(item, path, "small"));
+        Assert.Equal($"/api/mistake/{ItemId}/images/0?studentId={Student}", MistakeImages.Url(item, path, "large"));
         // Legacy pictures keep the signed route with the same closed size vocabulary.
         var legacy = new MistakeItemDto { Id = ItemId.ToString(), StudentId = Student, SourceUploadId = "upload", SourceKind = MistakeSourceKind.Legacy,
             SourceRegions = [new() { SourceImagePath = "mistakes/2025/06/14/def/image.jpg" }] };
         Assert.Equal("/api/image?path=mistakes%2F2025%2F06%2F14%2Fdef%2Fimage.jpg&size=small",
-            ConversationMistakeImages.Url(legacy, "mistakes/2025/06/14/def/image.jpg", "small"));
+            MistakeImages.Url(legacy, "mistakes/2025/06/14/def/image.jpg", "small"));
     }
     private static int Code(IActionResult result) => result switch
     {

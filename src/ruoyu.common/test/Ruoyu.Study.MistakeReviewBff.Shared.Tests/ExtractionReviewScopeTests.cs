@@ -61,7 +61,7 @@ public sealed class ExtractionReviewScopeTests
         emenda.Setup(e => e.ReadMistakeImageAsync(id, 0, "small", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImage([255, 216, 255, 217], "image/jpeg"));
         f.Controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=" + student);
-        var result = await f.Controller.ConversationImage(id, 0, "small", emenda.Object, default);
+        var result = await f.Controller.MistakeImage(id, 0, "small", emenda.Object, default);
         Assert.Equal(expected, result switch { FileContentResult => 200, ObjectResult o => o.StatusCode ?? 200, StatusCodeResult c => c.StatusCode, _ => 0 });
         emenda.Verify(e => e.ReadMistakeImageAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             expected == 200 ? Times.Once() : Times.Never());

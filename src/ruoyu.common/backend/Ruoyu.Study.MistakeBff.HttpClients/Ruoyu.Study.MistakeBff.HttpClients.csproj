@@ -13,12 +13,12 @@
          mistake service tree is retired from this repository; these bytes are
          the consumer snapshot of the same published mistake-http v1/v2/v3
          OpenAPI documents and their pinned schema validator. List/detail reads
-         use the Emenda-owned mistake-http-v10 document and its validator
+         use the Emenda-owned mistake-http-v11 document and its validator
          (Contracts/EmendaMistakeHttpContract.cs). -->
     <EmbeddedResource Include="Contracts/mistake-http-v1.json" LogicalName="mistake-http-v1.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v2.json" LogicalName="mistake-http-v2.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
-    <EmbeddedResource Include="Contracts/mistake-http-v10.json" LogicalName="mistake-http-v10.json" />
+    <EmbeddedResource Include="Contracts/mistake-http-v11.json" LogicalName="mistake-http-v11.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

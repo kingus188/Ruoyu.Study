@@ -187,10 +187,9 @@ public sealed class AiTutorLearningTests
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake());
         using var own = await client.GetAsync(path); Assert.Equal(HttpStatusCode.OK, own.StatusCode);
         Assert.Contains("/api/image?path=", await own.Content.ReadAsStringAsync());
-        var conversation = Mistake();
-        conversation.ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Retained question" };
-        conversation.SourceKind = MistakeSourceKind.Conversation; conversation.Content.Statement = "Retained question";
-        f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(conversation);
+        var extraction = Mistake();
+        extraction.SourceKind = MistakeSourceKind.Extraction; extraction.Content.Statement = "Retained question";
+        f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(extraction);
         using var protectedSource = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, protectedSource.StatusCode);
         var protectedBody = await protectedSource.Content.ReadAsStringAsync();

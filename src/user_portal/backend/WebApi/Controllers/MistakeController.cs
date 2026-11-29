@@ -81,7 +81,6 @@ public class MistakeController : ControllerBase
                     .Select(r => r.SourceImagePath)
                     .Distinct()
                     .ToList();
-                var conversation = MistakeSourceKind.IsConversation(item);
 
                 return new MistakeItem
                 {
@@ -92,19 +91,16 @@ public class MistakeController : ControllerBase
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
                     ThumbnailUrl = imagePaths.Count > 0
-                        ? ConversationMistakeImages.Url(item, imagePaths[0], "small")
+                        ? MistakeImages.Url(item, imagePaths[0], "small")
                         : null,
                     ImageUrl = imagePaths.Count > 0
-                        ? ConversationMistakeImages.Url(item, imagePaths[0], "medium")
+                        ? MistakeImages.Url(item, imagePaths[0], "medium")
                         : null,
                     ThumbnailUrls = imagePaths
-                        .Select(p => ConversationMistakeImages.Url(item, p, "small"))
+                        .Select(p => MistakeImages.Url(item, p, "small"))
                         .ToList(),
                     Description = item.RootCause,
                     QuestionText = MistakeSourceKind.IsManaged(item) ? item.Content.Statement : null,
-                    StudentAnswer = conversation ? item.Content.StudentAnswer : null,
-                    Evidence = conversation ? item.Content.Evidence : null, ReferenceAnswer = conversation ? item.Content.ReferenceAnswer : null,
-                    AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 };
             }).ToList();
 
@@ -162,10 +158,10 @@ public class MistakeController : ControllerBase
                 .ToList();
 
             var imageUrls = imagePaths
-                .Select(p => ConversationMistakeImages.Url(item, p, "medium"))
+                .Select(p => MistakeImages.Url(item, p, "medium"))
                 .ToList();
             var thumbnailUrls = imagePaths
-                .Select(p => ConversationMistakeImages.Url(item, p, "small"))
+                .Select(p => MistakeImages.Url(item, p, "small"))
                 .ToList();
 
             return Ok(new MistakeDetailResponse
@@ -187,10 +183,8 @@ public class MistakeController : ControllerBase
                     ReferenceAnswer = item.Content.ReferenceAnswer,
                     Explanation = item.Content.Explanation,
                     KnowledgePoints = item.Content.KnowledgePoints,
-                    ConversationReview = ConversationReview.From(item),
                     WorksheetOutcome = worksheetOutcomes == null ? null : await worksheetOutcomes.ReadAsync(item, cancellationToken),
                     Evidence = item.Content.Evidence,
-                    AutomaticCollection = item.ConversationActive && item.ReviewStatus != MistakeReviewStatus.Confirmed,
                 }
             });
         }
@@ -211,7 +205,7 @@ public class MistakeController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
-    public async Task<IActionResult> ConversationImage(Guid id, int index, [FromQuery] string? size,
+    public async Task<IActionResult> MistakeImage(Guid id, int index, [FromQuery] string? size,
         [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -223,7 +217,7 @@ public class MistakeController : ControllerBase
         {
             var item = await _mistakeClient.GetMistakeItemAsync(id.ToString("D"), ct);
             if (item is null || item.StudentId != student.Id || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
-            var image = await ConversationMistakeImages.ReadAsync(emenda, item, index, display, ct);
+            var image = await MistakeImages.ReadAsync(emenda, item, index, display, ct);
             return File(image.Bytes, image.MediaType);
         }
         // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.

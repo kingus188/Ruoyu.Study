@@ -1,4 +1,3 @@
-using Emenda.HttpContracts;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -72,37 +71,18 @@ public sealed class AiTutorQuestionTests
     }
 
     [Fact]
-    public async Task ClearWaitsForTheCollectionBarrierAndBusyClearDoesNotStopTasks()
+    public async Task ClearForwardsTutorResultsWithoutCallingTheMistakeService()
     {
-        using var f = Factory(); f.CollectMistakes = true; using var client = f.CreateClient();
+        // Conversation collection was retired (Emenda mistake-http-v11): clearing history has no mistake task to stop.
+        using var f = Factory(); using var client = f.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
         f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"error\":{\"code\":\"CONVERSATION_BUSY\",\"message\":\"Busy\"}}", 409));
         using var busy = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode); Assert.Empty(f.Collections.Calls);
+        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
         f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"deletedCount\":1}"));
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        f.Collections.Respond = async (request, ct) =>
-        {
-            Assert.Equal("/api/mistakes/conversation-collections/stop", request.RequestUri!.AbsolutePath);
-            Assert.Equal(new string('c', 64), request.Headers.GetValues("X-Question-Collection-Key").Single());
-            entered.SetResult(); await release.Task.WaitAsync(ct);
-            return AiTutorFactory.Response("{\"success\":true,\"data\":{\"stopped\":true}}");
-        };
-        var clear = client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(3)); Assert.False(clear.IsCompleted); release.SetResult();
-        using var result = await clear; Assert.Equal(HttpStatusCode.OK, result.StatusCode);
-    }
-
-    [Fact]
-    public async Task ClearReportsPartialCompletionWhenTaskStopCannotBeConfirmed()
-    {
-        using var f = Factory(); f.CollectMistakes = true; using var client = f.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"deletedCount\":1}"));
-        f.Collections.Respond = (_, _) => throw new HttpRequestException("Lost stop response");
-        using var response = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode); Assert.Contains("QUESTION_STOP_FAILED", await response.Content.ReadAsStringAsync());
+        using var cleared = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        f.Mistakes.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -124,84 +104,51 @@ public sealed class AiTutorQuestionTests
     }
 
     [Fact]
-    public async Task CompleteAutomaticSnapshotsAreReadableButInactiveSnapshotsRemainHidden()
+    public async Task OnlyConfirmedMistakesAreReadable()
     {
         using var f = Factory(); using var client = f.CreateClient(); using var lease = Open(f);
         var id = Guid.NewGuid().ToString("D");
         var item = new Ruoyu.Study.MistakeBff.HttpClients.MistakeItemDto { Id = id, StudentId = Student, Subject = 2,
-            CreatedAt = "2026-11-18T00:00:00Z", ConversationActive = true,
-            ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview,
-            ConversationSource = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "2 + 2?", StudentAttempt = new(0, "5", null), Evidence = "2 + 2 = 4" },
-            SourceKind = Ruoyu.Study.MistakeBff.HttpClients.MistakeSourceKind.Conversation,
-            Content = new() { Version = 1, Statement = "2 + 2?", StudentAnswer = "5", Evidence = "2 + 2 = 4" } };
+            CreatedAt = "2026-11-18T00:00:00Z", RootCause = "Carried the wrong digit",
+            ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
+            SourceKind = Ruoyu.Study.MistakeBff.HttpClients.MistakeSourceKind.Legacy, Content = new() { Version = 1 } };
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(id, Moq.It.IsAny<CancellationToken>())).ReturnsAsync(item);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/ai-tutor/learning/mistakes/{id}");
         request.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync(); Assert.Contains("2 + 2?", body); Assert.Contains("automatic", body);
-        item.ConversationActive = false;
+        Assert.Contains("Carried the wrong digit", await response.Content.ReadAsStringAsync());
+        item.ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.PendingReview;
         using var second = new HttpRequestMessage(HttpMethod.Get, $"/api/ai-tutor/learning/mistakes/{id}");
         second.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
         using var denied = await client.SendAsync(second); Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
     }
 
     [Theory]
-    [InlineData(403, 404)]
-    [InlineData(404, 404)]
-    [InlineData(503, 502)]
-    public async Task StatusMapsEmptyProviderFailureWithoutLeakingOrThrowing(int upstream, int expected)
-    {
-        using var f = Factory(); f.CollectMistakes = true; using var client = f.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
-        f.Collections.Respond = (_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)upstream));
-        using var response = await client.GetAsync($"/api/ai-tutor/tutoring/question-operations/{Guid.NewGuid()}?studentId={Student}");
-        Assert.Equal((HttpStatusCode)expected, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData(403)]
-    [InlineData(404)]
-    [InlineData(503)]
-    public async Task ClearReportsPartialCompletionWhenStopHasEmptyFailureBody(int upstream)
-    {
-        using var f = Factory(); f.CollectMistakes = true; using var client = f.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"deletedCount\":1}"));
-        f.Collections.Respond = (_, _) => Task.FromResult(new HttpResponseMessage((HttpStatusCode)upstream));
-        using var response = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Contains("QUESTION_STOP_FAILED", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task AnalysisConflictTellsTutorToRereadChangedEvidence()
+    [InlineData("GET", "/api/ai-tutor/tutoring/question-operations/{0}")]
+    [InlineData("POST", "/api/ai-tutor/learning/mistakes/{0}/analysis")]
+    public async Task RetiredCollectionAndAnalysisRoutesAreNotMapped(string method, string route)
     {
         using var f = Factory(); using var client = f.CreateClient(); using var lease = Open(f);
-        var id = Guid.NewGuid().ToString("D");
-        f.Mistakes.Setup(m => m.GetMistakeItemAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.MistakeItemDto {
-            Id = id, StudentId = Student, ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed });
-        f.Collections.Respond = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("not JSON") });
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/ai-tutor/learning/mistakes/{id}/analysis") {
-            Content = JsonContent.Create(new { evidenceHash = new string('a', 64), version = 1, model = "high", content = "Explanation" }) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
+        using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(route, Guid.NewGuid()) + $"?studentId={Student}")
+        { Content = method == "POST" ? JsonContent.Create(new { evidenceHash = new string('a', 64), version = 1, model = "high", content = "x" }) : null };
         request.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
         using var response = await client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("EVIDENCE_CHANGED", await response.Content.ReadAsStringAsync());
-        Assert.DoesNotContain("OUTCOME_UNKNOWN", await response.Content.ReadAsStringAsync());
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, response.StatusCode.ToString());
+        f.Mistakes.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public void OrdinaryLearningReadsDoNotExposeAnAnalysisForOutdatedEvidence()
+    public void LearningDetailCarriesNoConversationEvidence()
     {
-        var source = new Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "2 + 2 = ?", StudentAttempt = new(0, "5", null), Evidence = "2 + 2 = 4" };
         var item = new Ruoyu.Study.MistakeBff.HttpClients.MistakeItemDto { Id = Guid.NewGuid().ToString("D"), Subject = 2,
-            ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed, RootCause = "Original" };
-        item.ConversationSource = source with { Analysis = new(source.EvidenceHash(item.Subject, (int)item.ReviewStatus, item.RootCause, []), 1, "high", "Previous model explanation") };
-        var valid = JsonSerializer.SerializeToElement(AiTutorMistakeReader.Detail(item));
-        Assert.Equal(JsonValueKind.Object, valid.GetProperty("storedAnalysis").ValueKind);
-        item.RootCause = "Teacher correction";
-        var changed = JsonSerializer.SerializeToElement(AiTutorMistakeReader.Detail(item));
-        Assert.Equal(JsonValueKind.Null, changed.GetProperty("storedAnalysis").ValueKind);
+            ReviewStatus = Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed, RootCause = "Original",
+            Content = new() { Version = 1, Statement = "2 + 2 = ?" } };
+        var detail = JsonSerializer.SerializeToElement(AiTutorMistakeReader.Detail(item));
+        // questionText stays a required null member of the AI Tutor learning wire.
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("questionText").ValueKind);
+        foreach (var name in new[] { "studentAttempt", "evidence", "referenceAnswer", "knowledgePoints", "evidenceHash", "storedAnalysis", "attempts" })
+            Assert.False(detail.TryGetProperty(name, out _), name);
     }
 }

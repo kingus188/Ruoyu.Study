@@ -12,8 +12,6 @@ public sealed class AiTutorOptions
     private static readonly TimeSpan DefaultChatTotal = TimeSpan.FromSeconds(165);
 
     public Uri? BaseAddress { get; }
-    public bool CollectMistakes { get; }
-    public string CollectionKey { get; }
     internal TimeSpan OperationTimeout { get; init; } = DefaultOperation;
     internal TimeSpan ChatFirstOutputTimeout { get; init; } = DefaultChatFirst;
     internal TimeSpan ChatInactivityTimeout { get; init; } = DefaultChatIdle;
@@ -22,10 +20,6 @@ public sealed class AiTutorOptions
 
     public AiTutorOptions(string? url, IConfiguration? service = null)
     {
-        CollectMistakes = bool.TryParse(service?["CollectMistakes"], out var collect) && collect;
-        CollectionKey = service?["CollectionKey"] ?? "";
-        if (CollectMistakes && (CollectionKey.Length is < 32 or > 256 || CollectionKey.Any(char.IsControl)))
-            throw new InvalidOperationException("AiTutorService requires an independent CollectionKey for conversation collection.");
         if (!string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri)
             && uri.Scheme is "http" or "https" && !string.IsNullOrEmpty(uri.Host)
             && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))

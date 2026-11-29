@@ -9,7 +9,7 @@ const userInfo = { userId: 'fixture-account', username: 'fixture-account' }
 const id = '22222222-2222-4222-8222-222222222222', executionId = '33333333-3333-4333-8333-333333333333'
 let sourceStatus = 200, sourceReads = 0, browser, checks = 0
 const errors = [], chatRequests = []
-const operationId = '44444444-4444-4444-8444-444444444444', assetId = '55555555-5555-4555-8555-555555555555'
+const assetId = '55555555-5555-4555-8555-555555555555'
 let savedMessages = []
 let conversationImages = false, failFollowup = false, imageReads = 0
 const imageEvidence = []
@@ -44,7 +44,7 @@ const server = http.createServer(async (req, res) => {
       if (failFollowup && body.conversationId) { res.statusCode = 503; return json({ error: "Controlled follow-up failure" }) }
       const answer = body.turnSize === 2 ? '把两张照片的条件合起来即可解题。' : `请先尝试这道题。[查看错题来源](mistake:${id})`
       savedMessages = [...body.messages, { role: 'assistant', content: answer }]
-      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId, 'X-Question-Operation': operationId })
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId })
       res.end(`event: text\ndata: ${JSON.stringify({ text: answer })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
       return
     }
@@ -54,8 +54,7 @@ const server = http.createServer(async (req, res) => {
     }
     const entry = history.find(row => url.pathname === `/api/ai-tutor/tutoring/conversations/${row.id}`)
     if (entry) return json({ id: entry.id, messages: [{ role: 'user', content: entry.title }, { role: 'assistant', content: entry.answer }] })
-    if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}`) return json({ id, questionOperationId: operationId, messages: savedMessages.map((message, position) => ({ ...message, position, ...(position === 0 ? { meta: { version: 1, status: 'prepared', problems: [{ id, statement: '2 + 2 = ?', assetIds: [assetId], outcome: 'incorrect' }] } } : {}) })) })
-    if (url.pathname === `/api/ai-tutor/tutoring/question-operations/${operationId}`) return json({ status: 'completed', collected: 1, updated: 0 })
+    if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}`) return json({ id, messages: savedMessages.map((message, position) => ({ ...message, position, ...(position === 0 ? { meta: { version: 1, status: 'prepared', problems: [{ id, statement: '2 + 2 = ?', assetIds: [assetId], outcome: 'incorrect' }] } } : {}) })) })
     if (url.pathname === `/api/ai-tutor/tutoring/conversations/${id}/assets/${assetId}`) {
       assert.equal(url.searchParams.get('studentId'), student.id)
       return json({ id: assetId, image: `data:image/jpeg;base64,${image.toString('base64')}` })
@@ -64,7 +63,7 @@ const server = http.createServer(async (req, res) => {
       sourceReads++
       assert.equal(url.searchParams.get('studentId'), student.id)
       res.statusCode = sourceStatus
-      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', imageUrls: conversationImages ? [`/api/mistake/${id}/images/0?studentId=${student.id}`] : [], questionText: '2 + 2 = ?', studentAnswer: '5', evidence: 'The observed answer was 5.', referenceAnswer: '4', automaticCollection: true } : { error: 'PRIVATE-GATEWAY' })
+      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', imageUrls: conversationImages ? [`/api/mistake/${id}/images/0?studentId=${student.id}`] : [] } : { error: 'PRIVATE-GATEWAY' })
     }
     if (url.pathname === `/api/mistake/${id}/images/0`) {
       imageReads++; imageEvidence.push({ studentId: url.searchParams.get('studentId'), authenticated: !!req.headers.authorization })
@@ -134,17 +133,12 @@ if (serveOnly) {
     await page.locator('[data-tutor-send]').click()
     const source = page.getByRole('button', { name: '查看错题来源', exact: true })
     await source.waitFor()
-    await page.getByText('已收录 1 道错题', { exact: true }).waitFor()
-    await page.getByRole('button', { name: '查看第 1 题', exact: true }).waitFor()
     await page.locator('[data-tutor-send]').waitFor()
     sourceStatus = 200
     await source.focus(); await page.keyboard.press('Enter')
     const drawer = page.locator('.detail-drawer')
     await drawer.waitFor()
     await drawer.getByText('<script>source evidence</script>', { exact: true }).waitFor()
-    await drawer.getByText('2 + 2 = ?', { exact: true }).waitFor()
-    await drawer.getByText('5', { exact: true }).waitFor()
-    check(await drawer.getByText('4', { exact: true }).isVisible(), 'text-only snapshot and reference answer display without a fake image')
     if (process.env.CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.CONVERSATION_SCREENSHOT.replace(/\.png$/, `-${viewport.width}.png`), fullPage: true })
     check(await drawer.evaluate(el => {
       const bounds = el.getBoundingClientRect(), hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)

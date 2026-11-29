@@ -35,7 +35,6 @@ internal static class EmendaWireValidation
             if (property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
-                || (type == typeof(MistakeItemDto) && property.Name is "ConversationSource" or "ConversationActive")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
