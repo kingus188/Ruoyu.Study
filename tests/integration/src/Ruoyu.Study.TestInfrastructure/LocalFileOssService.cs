@@ -38,23 +38,6 @@ public class LocalFileOssService : IOssService
         return await UploadAsync(stream, fileName, contentType, bucket, folder);
     }
 
-    public async Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Uploads, string? folder = null)
-    {
-        var paths = new List<string>();
-        var index = 0;
-        foreach (var (stream, fileName, contentType) in files)
-        {
-            var objectPath = GenerateObjectPath($"{index}_{fileName}", bucket, folder);
-            var fullPath = GetFullPath(objectPath);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            using var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write);
-            await stream.CopyToAsync(fs);
-            paths.Add(objectPath);
-            index++;
-        }
-        return paths;
-    }
-
     public Task<Stream> DownloadAsync(string objectPath)
     {
         var fullPath = GetFullPath(objectPath);
@@ -62,14 +45,6 @@ public class LocalFileOssService : IOssService
             throw new FileNotFoundException($"Object not found: {objectPath}", fullPath);
         var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
         return Task.FromResult<Stream>(stream);
-    }
-
-    public async Task<List<Stream>> DownloadManyAsync(IEnumerable<string> objectPaths)
-    {
-        var streams = new List<Stream>();
-        foreach (var path in objectPaths)
-            streams.Add(await DownloadAsync(path));
-        return streams;
     }
 
     public async Task CopyObjectAsync(string sourcePath, string destPath)
@@ -120,16 +95,6 @@ public class LocalFileOssService : IOssService
         return Task.FromResult(fullPath);
     }
 
-    public Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600)
-    {
-        return Task.FromResult(objectPaths.Select(p => GetFullPath(p)).ToList());
-    }
-
-    public Task<bool> CheckConnectivityAsync()
-    {
-        return Task.FromResult(Directory.Exists(_rootPath));
-    }
-
     public Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null)
     {
         var searchDir = _rootPath;
@@ -169,15 +134,6 @@ public class LocalFileOssService : IOssService
         }
 
         return Task.FromResult(objects);
-    }
-
-    public Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null)
-    {
-        var bucketPrefix = BucketToPrefix(bucket);
-        var fullPrefix = string.IsNullOrWhiteSpace(prefix)
-            ? bucketPrefix
-            : $"{bucketPrefix}/{prefix}";
-        return ListObjectsAsync(fullPrefix);
     }
 
     private string GetFullPath(string objectPath)
