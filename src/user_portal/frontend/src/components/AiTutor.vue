@@ -189,12 +189,12 @@ function lockScroll(lock: boolean) {
   scrollLocked = lock
   if (lock) openModal(); else closeModal()
 }
-const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, questionOperationId, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution, syncQuestionMetadata } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
+  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
-  toRef(props, 'sessionKey'), computed(() => props.studentId || null), conversationId, questionOperationId, busy, messages, computed(() => phase.value === 'complete'), apiFetch, syncQuestionMetadata)
+  toRef(props, 'sessionKey'), computed(() => props.studentId || null), conversationId, busy, apiFetch)
 async function viewQuestionImages(ids: string[]) { const images = await openQuestionImages(ids); if (images.length) viewSourceImages(images, 0) }
 const showHistory = ref(false)
 const showMemories = ref(false)

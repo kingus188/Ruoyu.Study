@@ -696,12 +696,12 @@ test('stopped and replaced requests cannot tick a new conversation or leave a cl
 test('verified question attachments survive failed and canceled followups without entering browser-authored wire', async () => {
   for (const cancel of [false, true]) {
     const h = harness('account:student', {}, 'student'), s = h.state
-    s.draft.value = 'First question'
-    const first = s.send()
-    const output = stream(h, 0, { 'Content-Type': 'text/event-stream', 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution })
-    output.write(sseEvent('text', { text: 'First answer' }) + doneEvent()); output.end(); await first
+    // Verified metadata arrives with saved history; the browser never authors it.
     const meta = { version: 1, status: 'prepared', problems: [{ id: savedConversation, statement: '2 + 2?', assetIds: [savedExecution], outcome: 'incorrect' }] }
-    s.syncQuestionMetadata(s.messages.value.map((message, index) => index === 0 ? { ...message, meta } : message))
+    const loaded = s.loadConversation(savedConversation)
+    h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [{ role: 'user', content: 'First question', position: 0, meta },
+      { role: 'assistant', content: 'First answer', position: 1 }] }), { headers: { 'Content-Type': 'application/json' } }))
+    await loaded
     assert.equal(s.history.value[0].meta.problems[0].assetIds[0], savedExecution)
     s.draft.value = 'Follow up'
     const followup = s.send()

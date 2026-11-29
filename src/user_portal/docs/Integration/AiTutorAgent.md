@@ -8,7 +8,7 @@
 
 以学生为 Agent 状态的归属主体，接通基础学习背景、持久会话、历史读取、执行控制与长期记忆。User Portal 继续验证登录与学生访问权限，AI Tutor 管理自身会话、执行和辅导记忆。
 
-This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Enabled conversation collection prepares questions and source-backed automatic items; explicit whole-image submission remains the disabled-feature compatibility path. They do not change review decisions, grades or mastery. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md).
+This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Explicit whole-image submission is the only way the tutor adds a mistake; Emenda retired conversation collection in `mistake-http-v11`. They do not change review decisions, grades or mastery. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md).
 
 ## 2. 实施前基线
 
@@ -261,9 +261,4 @@ python3 tests/documentation/check_docs.py
 
 ## Conversation question integration
 
-[Conversation collection](../modules/AiTutor/LearningTools.md#conversation-collection-deployment) defines the paired capability, runtime model roles, independent service key and task protocol. The BFF registers the canonical student before dispatch, proxies owned question metadata/assets/status, provides the live crop callback and conditionally saves deep analysis against current evidence. History and response metadata are projected from the trusted provider; browser chat bodies cannot supply authoritative annotations or owners. History clear returns success only after the collection barrier acknowledges cleared-source task stops. The page displays actual collection counts and makes attachments available without holding the main answer stream open.
-
-
-### Emenda collection authorization
-
-Conversation collection is default-off (`AiTutorService:CollectMistakes=false`). Enable it only with the compatible Tutor question export/analysis build and Emenda v5/schema 18. Follow [the deployment contract](../modules/AiTutor/LearningTools.md#conversation-collection-deployment) for the independent collection key, product API key, fixed authorization callback and current-association rechecks. The Portal sends trusted actor, canonical student and owner assertions; it never forwards or persists a user Bearer token. The anonymous service callback is authenticated by its collection key and rejects browser-origin headers.
+The BFF proxies owned question metadata and question-level assets that AI Tutor keeps in its conversation history (`conversations/{id}/questions`, `conversations/{id}/assets/{assetId}`). History and response metadata are projected from the trusted provider; browser chat bodies cannot supply authoritative annotations or owners. Conversation collection into Emenda, its collection key, authorization callback, operation status and history-clear stop barrier were retired with Emenda `mistake-http-v11`; see [Conversation collection (retired)](../modules/AiTutor/LearningTools.md#conversation-collection-retired).

@@ -318,10 +318,10 @@ public class MistakeReviewController : ControllerBase
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
                 var thumbnailUrl = firstRegion != null
-                    ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "small")
+                    ? MistakeImages.Url(item, firstRegion.SourceImagePath, "small")
                     : null;
                 var imageUrl = firstRegion != null
-                    ? ConversationMistakeImages.Url(item, firstRegion.SourceImagePath, "medium")
+                    ? MistakeImages.Url(item, firstRegion.SourceImagePath, "medium")
                     : null;
 
                 return new MistakeItem
@@ -340,10 +340,10 @@ public class MistakeReviewController : ControllerBase
                     ImageUrl = imageUrl,
                     ImageCount = item.SourceRegions.Count,
                     ThumbnailUrls = item.SourceRegions
-                        .Select(r => ConversationMistakeImages.Url(item, r.SourceImagePath, "small"))
+                        .Select(r => MistakeImages.Url(item, r.SourceImagePath, "small"))
                         .ToList(),
                     ImageUrls = item.SourceRegions
-                        .Select(r => ConversationMistakeImages.Url(item, r.SourceImagePath, "large"))
+                        .Select(r => MistakeImages.Url(item, r.SourceImagePath, "large"))
                         .ToList(),
                 };
             }).ToList();
@@ -379,7 +379,7 @@ public class MistakeReviewController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
-    public async Task<IActionResult> ConversationImage(Guid id, int index, [FromQuery] string? size,
+    public async Task<IActionResult> MistakeImage(Guid id, int index, [FromQuery] string? size,
         [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -396,7 +396,7 @@ public class MistakeReviewController : ControllerBase
             // Extraction pictures moved here from the Emenda routes; keep their staff-to-student association.
             if (!await ExtractionReviewScope.AllowsItemAsync(item, User, _studentClient, ct))
                 return StatusCode(StatusCodes.Status403Forbidden, new { success = false, errorCode = "EMENDA_FORBIDDEN" });
-            var image = await ConversationMistakeImages.ReadAsync(emenda, item, index, display, ct);
+            var image = await MistakeImages.ReadAsync(emenda, item, index, display, ct);
             return File(image.Bytes, image.MediaType);
         }
         // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.
@@ -431,10 +431,10 @@ public class MistakeReviewController : ControllerBase
 
             var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
             var imageUrls = grpcResponse.SourceRegions
-                .Select(r => ConversationMistakeImages.Url(grpcResponse, r.SourceImagePath, "large"))
+                .Select(r => MistakeImages.Url(grpcResponse, r.SourceImagePath, "large"))
                 .ToList();
             var thumbnailUrls = grpcResponse.SourceRegions
-                .Select(r => ConversationMistakeImages.Url(grpcResponse, r.SourceImagePath, "small"))
+                .Select(r => MistakeImages.Url(grpcResponse, r.SourceImagePath, "small"))
                 .ToList();
 
             var data = new
@@ -452,16 +452,15 @@ public class MistakeReviewController : ControllerBase
                 evidence = grpcResponse.Content.Evidence,
                 explanation = grpcResponse.Content.Explanation,
                 knowledgePoints = grpcResponse.Content.KnowledgePoints,
-                conversationReview = ConversationReview.From(grpcResponse),
                 worksheetOutcome = worksheetOutcomes == null ? null : await worksheetOutcomes.ReadAsync(grpcResponse, cancellationToken),
                 sourceUploadId = grpcResponse.SourceUploadId,
                 reviewStatus = (int)grpcResponse.ReviewStatus,
                 createdAt = grpcResponse.CreatedAt,
                 imageUrl = firstRegion != null
-                    ? ConversationMistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "medium")
+                    ? MistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "medium")
                     : null,
                 thumbnailUrl = firstRegion != null
-                    ? ConversationMistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "small")
+                    ? MistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "small")
                     : null,
                 imageUrls,
                 thumbnailUrls,

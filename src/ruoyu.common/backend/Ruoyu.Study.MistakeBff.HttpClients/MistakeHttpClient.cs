@@ -20,7 +20,7 @@ public enum MistakeReviewStatus
     PendingReview = 1,
     Confirmed = 2,
     Rejected = 3,
-    // Read filter only: confirmed uploads plus complete automatic conversation items.
+    // Read filter only: the learner view, confirmed mistakes.
     LearnerVisible = 4,
 }
 
@@ -49,12 +49,6 @@ public class MistakeSourceRegionDto
 
 public class MistakeItemDto
 {
-    // The conversation snapshot stays for what only it holds: attempts, the evidence hash and the saved analysis.
-    // Question text and image roles are read from Content.
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ConversationQuestionSnapshot? ConversationSource { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool ConversationActive { get; set; }
     public string Id { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
@@ -69,7 +63,7 @@ public class MistakeItemDto
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
 
-    /// <summary>mistake-http-v9: extraction, conversation or legacy (see <see cref="MistakeSourceKind"/>).</summary>
+    /// <summary>mistake-http-v11: extraction or legacy (see <see cref="MistakeSourceKind"/>).</summary>
     public string SourceKind { get; set; } = string.Empty;
 
     /// <summary>mistake-http-v9: the question in one shape for every source; images match <see cref="SourceRegions"/> by index.</summary>
@@ -78,8 +72,8 @@ public class MistakeItemDto
 
 /// <summary>
 /// mistake-http-v9 content (version 1). A text member is null when the source has none or Emenda withholds it
-/// (extraction text only while pending review or confirmed). Explanation is extraction-only; knowledge points are
-/// conversation-only.
+/// (extraction text only while pending review or confirmed). Explanation is extraction-only; knowledge points were
+/// conversation-only and are empty since mistake-http-v11.
 /// </summary>
 public class MistakeContentDto
 {

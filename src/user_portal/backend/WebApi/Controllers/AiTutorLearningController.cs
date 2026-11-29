@@ -10,7 +10,7 @@ namespace WebApi.Controllers;
 [ApiController]
 [Route("api/ai-tutor/learning/mistakes")]
 public sealed class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
-    AiTutorMistakeReader reader, AiTutorMistakeWriter writer, AiTutorQuestionPreparer preparer, AiTutorCollectionClient collection, ILogger<AiTutorLearningController> logger) : ControllerBase
+    AiTutorMistakeReader reader, AiTutorMistakeWriter writer, AiTutorQuestionPreparer preparer, ILogger<AiTutorLearningController> logger) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -80,32 +80,13 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         {
             var item = await reader.FindAsync(student.Id, id, ct);
             if (item is null) return NotFound();
-            var conversation = MistakeSourceKind.IsConversation(item);
             return Ok(new { id = item.Id, type = "mistake", subject = item.Subject,
                 subjectName = Ruoyu.Study.Common.Constants.SubjectConstants.GetDisplayName(item.Subject),
                 item.CreatedAt, description = item.RootCause,
-                // The tutor source view carries text only for conversation mistakes.
-                questionText = conversation ? item.Content.Statement : null, studentAnswer = conversation ? item.Content.StudentAnswer : null,
-                evidence = conversation ? item.Content.Evidence : null, referenceAnswer = conversation ? item.Content.ReferenceAnswer : null,
-                automaticCollection = item.ConversationActive && item.ReviewStatus != Ruoyu.Study.MistakeBff.HttpClients.MistakeReviewStatus.Confirmed,
                 // The tutor source view validates exact per-mistake routes without a size suffix; it reads originals.
-                imageUrls = item.SourceRegions.Select(region => ConversationMistakeImages.Url(item, region.SourceImagePath, "full")).ToArray() });
+                imageUrls = item.SourceRegions.Select(region => MistakeImages.Url(item, region.SourceImagePath, "full")).ToArray() });
         }, ct);
     }
-
-    [AllowAnonymous]
-    [HttpPost("{id:guid}/analysis")]
-    public Task<IActionResult> SaveAnalysisAsync(Guid id)
-        => WithLeaseAsync(async (_, studentId, ct) =>
-        {
-            if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
-            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 64 * 1024);
-            if (bytes is null) return StatusCode(413);
-            using var json = AiTutorJson.Parse(bytes);
-            if (json.RootElement.ValueKind != JsonValueKind.Object) return BadRequest();
-            if (await reader.FindAsync(studentId, id, ct) is null) return NotFound();
-            return Ok(await collection.SaveAnalysisAsync(HttpContext, studentId, id, json.RootElement, ct));
-        }, write: true);
 
     private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action, bool write = false)
     {
@@ -135,7 +116,6 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             ct.ThrowIfCancellationRequested();
             return result;
         }
-        catch (AiTutorCollectionException error) { return StatusCode(error.StatusCode, new { code = error.Code }); }
         catch (ArgumentException) { return BadRequest(new { code = "INVALID_MISTAKE_QUERY" }); }
         catch (JsonException) { return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

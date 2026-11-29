@@ -19,7 +19,7 @@ public interface IEmendaHttpClient
     Task<EmendaImage> ReadSourceVariantAsync(Guid job, Guid source, string size, CancellationToken ct = default);
     /// <summary>A display variant of a current crop; the caller checks job ownership and subject first.</summary>
     Task<EmendaImage> ReadCropVariantAsync(Guid job, Guid question, int version, int index, string size, CancellationToken ct = default);
-    /// <summary>Any picture of a mistake (extraction, conversation or legacy) at a display size; the caller checks the item first.</summary>
+    /// <summary>Any picture of a mistake (extraction or legacy) at a display size; the caller checks the item first.</summary>
     Task<EmendaImage> ReadMistakeImageAsync(Guid item, int index, string size, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeAsync(Guid id, CancellationToken ct = default);
     Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? returnReason, CancellationToken ct = default);

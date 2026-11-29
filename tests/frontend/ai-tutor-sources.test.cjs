@@ -55,14 +55,12 @@ test('foreign, missing and malformed source results show safe errors without sta
 })
 
 
-test('text-only automatic conversation sources retain independent snapshot evidence without synthetic images', async () => {
+test('a text-only source shows its description without synthetic images or conversation evidence', async () => {
   const f = fixture(), pending = f.state.open(id)
-  f.respond({ ...item, imageUrls: [], questionText: '<b>2 + 2?</b>', studentAnswer: '5', evidence: 'Observed attempt was 5', referenceAnswer: '4', automaticCollection: true })
+  f.respond({ ...item, imageUrls: [], questionText: '<b>2 + 2?</b>', studentAnswer: '5', automaticCollection: true })
   await pending
-  assert.equal(f.state.record.value.questionText, '<b>2 + 2?</b>')
-  assert.equal(f.state.record.value.studentAnswer, '5')
-  assert.equal(f.state.record.value.referenceAnswer, '4')
-  assert.equal(f.state.record.value.automaticCollection, true)
+  assert.equal(f.state.record.value.description, item.description)
+  for (const name of ['questionText', 'studentAnswer', 'automaticCollection']) assert.equal(name in f.state.record.value, false, name)
   assert.deepEqual(f.state.record.value.imageUrls, [])
   f.stop()
 })

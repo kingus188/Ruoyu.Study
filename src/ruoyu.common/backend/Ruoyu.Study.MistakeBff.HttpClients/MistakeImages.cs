@@ -4,12 +4,16 @@ using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 namespace Ruoyu.Study.MistakeBff.HttpClients;
 
-/// <summary>Conversation evidence never exposes an anonymous signing path or a storage URL.</summary>
-public static class ConversationMistakeImages
+/// <summary>Mistake pictures never expose an anonymous signing path or a storage URL.</summary>
+public static class MistakeImages
 {
-    public const string ClientName = "ConversationMistakeImages";
+    public const string ClientName = "MistakeImages";
 
-    public static bool IsConversationPath(string path)
+    /// <summary>
+    /// The prefix Emenda's retired conversation collection wrote to (mistake-http-v11). Its objects belong to no
+    /// mistake any more and may hold other students' evidence, so Portal never signs or links them.
+    /// </summary>
+    public static bool IsRetiredConversationPath(string path)
     {
         // Match the provider's decoded, separator-normalized namespace, including encoded aliases.
         for (var pass = 0; pass < 4; pass++)
@@ -30,22 +34,23 @@ public static class ConversationMistakeImages
     }
 
     /// <summary>
-    /// Portal URL for one mistake picture at a display size. Extraction and conversation pictures are
-    /// read through the authenticated per-mistake route (Emenda serves the sized bytes); legacy pictures
-    /// keep the signed image route, which applies the same Emenda size vocabulary.
+    /// Portal URL for one mistake picture at a display size. Extraction pictures are read through the
+    /// authenticated per-mistake route (Emenda serves the sized bytes), as is any path under the retired
+    /// conversation prefix (Emenda answers 404); legacy pictures keep the signed image route, which applies the
+    /// same Emenda size vocabulary.
     /// </summary>
     public static string Url(MistakeItemDto item, string path, string size)
     {
         var index = item.SourceRegions.FindIndex(region => region.SourceImagePath == path);
         var display = EmendaImageSize.Normalize(size) ?? EmendaImageSize.Full;
-        var managed = MistakeSourceKind.IsManaged(item) || IsConversationPath(path);
+        var managed = MistakeSourceKind.IsManaged(item) || IsRetiredConversationPath(path);
         if (!managed || index < 0)
             return $"/api/image?path={Uri.EscapeDataString(path)}&size={display}";
         var url = $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(item.StudentId)}";
         return display == EmendaImageSize.Full ? url : url + "&size=" + display;
     }
 
-    public static IHttpClientBuilder AddConversationMistakeImages(this IServiceCollection services)
+    public static IHttpClientBuilder AddMistakeImages(this IServiceCollection services)
         => services.AddHttpClient(ClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
             .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 

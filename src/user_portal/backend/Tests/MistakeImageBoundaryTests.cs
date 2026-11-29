@@ -9,18 +9,18 @@ using Xunit;
 namespace WebApi.Tests;
 
 [Collection("AI Tutor environment")]
-public sealed class ConversationImageBoundaryTests
+public sealed class MistakeImageBoundaryTests
 {
     private const string Student = "11111111-1111-4111-8111-111111111111";
     private const string Item = "22222222-2222-4222-8222-222222222222";
-    private const string Path = "mistakes/conversation/caller/student/conversation/evidence.jpg";
+    private const string Path = "mistakes/extractions/0123456789abcdef0123456789abcdef/versions/fedcba9876543210fedcba9876543210/crop.png";
     private static AiTutorFactory Factory()
     {
         var factory = new AiTutorFactory();
         factory.Students.Add(new StudentInfo { Id = Student });
         factory.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto {
             Id = Item, StudentId = Student, Subject = 2, ReviewStatus = MistakeReviewStatus.Confirmed, CreatedAt = "2026-11-18T00:00:00Z",
-            ConversationSource = new global::Emenda.HttpContracts.ConversationQuestionSnapshot { Statement = "Question" },
+            SourceKind = MistakeSourceKind.Extraction,
             SourceRegions = [new() { SourceImagePath = Path }] });
         factory.Emenda.Setup(e => e.ReadMistakeImageAsync(Guid.Parse(Item), 0, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImage([255, 216, 255, 217], "image/jpeg"));
