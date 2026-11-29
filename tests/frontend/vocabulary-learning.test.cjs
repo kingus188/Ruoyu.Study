@@ -30,9 +30,13 @@ function harness(fetcher, media = {}) {
   setInterval:()=>0,clearInterval:()=>{},setTimeout:(fn,ms)=>{assert.equal(ms,3000);timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id)})
  const ids={};const idsCode=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/utils/uuid.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(exports){${idsCode}\n})`,context)(ids)
+ const hooks={...vue,onUnmounted:fn=>lifecycle.push(fn)}
+ const audioModule={}
+ const audioCode=ts.transpileModule(fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useQuestionAudio.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ vm.runInContext(`(function(require,exports){${audioCode}\n})`,context)(()=>hooks,audioModule)
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/composables/useVocabularyLearning.ts'),'utf8')
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
- vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?{...vue,onUnmounted:fn=>lifecycle.push(fn)}:name.endsWith('/utils/uuid')?ids:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?hooks:name.endsWith('/useQuestionAudio')?audioModule:name.endsWith('/utils/uuid')?ids:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
  return {state,auth,requests,audio,storage,logs,timers,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
@@ -579,7 +583,8 @@ test('an exactly correct fill shows no separate correct word, a case-only differ
 for(const freeMode of [false,true])for(const result of ['Correct','Wrong','Unknown'])test(`fill ${freeMode?'free':'daily'} ${result}: unknown action, audio unlock and result remain server owned`,async()=>{
  const h=harness((url,o)=>url.includes('/today?')&&freeMode?response(null,404,'VOCAB_PLAN_NOT_FOUND'):url.includes('/answer?')?response(fillScore(result)):fillFetch(url,o)),ui=learningUI(h)
  await flush();await h.state.start('new');await flush();await h.state.playAudio('en-GB');assert.equal(h.requests.filter(r=>isAudio(r.url)).length,0);assert.doesNotMatch(ui.text(ui.all()[0]),/正确答案读音/)
- if(result==='Unknown')await ui.click('不认识');else{ui.paste(0,result==='Wrong'?'Xesto':'Nesto');await flush();await ui.click('提交')}await flush()
+ if(result==='Unknown'){ui.paste(0,'Nesto');await flush();await ui.click('不认识')}else{ui.paste(0,result==='Wrong'?'Xesto':'Nesto');await flush();await ui.click('提交')}await flush()
+ if(result==='Unknown')assert(h.state.letters.value.every(letter=>letter===''))
  assert.equal(JSON.parse(h.requests.find(r=>r.url.includes('/answer?')).options.body).unknown,result==='Unknown'?true:undefined)
  assert.match(ui.text(ui.all()[0]),/正确单词：conversation/);assert.ok(ui.button('下一题'));assert.equal(ui.button('提交'),undefined);assert.equal(h.state.result.value.result,result)
  assert.equal(h.audio.length,1);assert.equal(h.audio[0].playCount,1);assert.ok(h.requests.filter(r=>isAudio(r.url))[0].url.endsWith('locale=en-US'));await h.state.playAudio('en-GB');assert.equal(h.audio.length,2);assert.equal(h.audio[1].playCount,1)

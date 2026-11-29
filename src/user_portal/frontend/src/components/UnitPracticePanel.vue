@@ -40,7 +40,10 @@
           <div v-for="m in p.session.mistakes" :key="m.target.meaningId" class="miss">
             <div><b lang="en">{{ m.target.word }}</b><small>{{ m.target.partOfSpeech }} {{ m.target.meaning }}
               {{ m.corrected ? ' · 已订正' : '' }}</small></div>
-            <button :disabled="p.busy || p.added.has(m.target.meaningId)" @click="p.add(m.target)">{{ p.added.has(m.target.meaningId) ? '已加入' : '+ 生词本' }}</button>
+            <button
+              :disabled="p.busy || !p.membershipReady || p.added.has(m.target.meaningId) || p.unavailable.has(m.target.meaningId)" @click="p.add(m.target)">
+              {{ p.added.has(m.target.meaningId) ? '已加入' : p.unavailable.has(m.target.meaningId) ? '释义已下架' : '+ 生词本' }}
+            </button>
           </div>
         </div>
       </template>
@@ -55,7 +58,7 @@
         <fieldset v-if="!p.confirming" class="modes" :disabled="p.busy">
           <legend>出题方式</legend>
           <label v-for="m in practiceModes" :key="m.value" :class="{selected:p.mode === m.value}">
-            <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.mode = m.value" />
+            <input type="radio" name="practice-mode" :value="m.value" :checked="p.mode === m.value" @change="p.selectMode(m.value)" />
             <b>{{ m.label }} · {{ m.level }}</b><small>{{ m.detail }}</small>
           </label>
         </fieldset>

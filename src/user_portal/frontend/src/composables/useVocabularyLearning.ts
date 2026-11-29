@@ -1,4 +1,5 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
+import { useQuestionAudio } from './useQuestionAudio'
 import { useAuth } from './useAuth'
 import type { VocabularyToday, VocabularyMode, VocabularyQuestion, VocabularyNext, VocabularyAnswer, VocabularyReviews, VocabularyAudio, VocabularyExtraBatch } from '../types/vocabularyLearning'
 import { teacherAdjustedDay } from '../types/vocabulary'
@@ -44,86 +45,6 @@ export function useVocabularyLearning() {
   let pendingAnswer: object | null = null
   let retryAction: (() => Promise<void>) | null = null
   const requests = new Set<AbortController>()
-  const audioLoading = ref<VocabularyAudio['locale'] | null>(null)
-  const audioMessage = ref('')
-  let audioGeneration = 0
-  let audioRequest: AbortController | null = null
-  let player: HTMLAudioElement | null = null
-  let audioTimer: ReturnType<typeof setTimeout> | null = null
-  let audioFeedbackGeneration = 0
-  let manualAudioRequest: AbortController | null = null
-  let manualAudioPlayed = false, automaticAudioAttempted = false, promptAudioRefused = false
-  function clearAudio(clearFeedback = true) {
-    audioGeneration++
-    audioRequest?.abort(); audioRequest = null; manualAudioRequest = null
-    if (player) { player.onerror = null; player.pause(); player.removeAttribute('src'); player.load(); player = null }
-    audioLoading.value = null
-    if (clearFeedback) {
-      audioFeedbackGeneration++
-      if (audioTimer !== null) clearTimeout(audioTimer)
-      audioTimer = null; audioMessage.value = ''
-    }
-  }
-  function automaticAudio() {
-    const issued = question.value
-    if (!issued || !questionVisible.value || manualAudioPlayed || manualAudioRequest) return
-    // English prompts are read once shown; other directions wait for the score so audio cannot give the answer away.
-    if (!result.value && (!showsTargetWord.value || automaticAudioAttempted)) return
-    // A prompt attempt the browser refused gets one retry at the score.
-    if (result.value && automaticAudioAttempted && !promptAudioRefused) return
-    // Consume before any asynchronous work, including missing audio or browser refusal.
-    automaticAudioAttempted = true; promptAudioRefused = false
-    void initiateAudio('en-US', true)
-  }
-  async function playAudio(locale: VocabularyAudio['locale']) { await initiateAudio(locale, false) }
-  async function initiateAudio(locale: VocabularyAudio['locale'], automatic: boolean) {
-    const issued = question.value
-    if (!issued || !questionVisible.value || !studentId.value
-      || !showsTargetWord.value && !result.value) return
-    // A silent attempt must preserve an earlier manual announcement and its deadline.
-    clearAudio(!automatic)
-    const epoch = audioGeneration, session = generation, id = studentId.value, questionId = issued.id, promptAttempt = automatic && !result.value
-    const controller = new AbortController()
-    audioRequest = controller; audioLoading.value = locale
-    if (!automatic) manualAudioRequest = controller
-    const sameScope = () => current(session, id) && question.value === issued && questionVisible.value
-    const valid = () => sameScope() && epoch === audioGeneration && !controller.signal.aborted
-    const message = (text: string) => {
-      if (automatic || !valid()) return
-      audioMessage.value = text
-      if (audioTimer !== null) clearTimeout(audioTimer)
-      const feedback = audioFeedbackGeneration
-      audioTimer = setTimeout(() => {
-        if (feedback !== audioFeedbackGeneration) return
-        if (sameScope()) audioMessage.value = ''
-        audioTimer = null
-      }, 3000)
-    }
-    try {
-      const data = await request<VocabularyAudio>(`questions/${encodeURIComponent(questionId)}/audio?studentId=${encodeURIComponent(id)}&locale=${locale}`, controller)
-      if (!valid()) return
-      if (data.status === 'missing') { message('暂无发音'); return }
-      if (data.locale !== locale || !['ready', 'stale'].includes(data.status) || typeof data.url !== 'string'
-        || !/^https?:\/\//i.test(data.url) || typeof data.expiresAt !== 'string' || !Number.isFinite(Date.parse(data.expiresAt))) throw new Error('Invalid audio response')
-      const audio = new Audio(data.url)
-      player = audio
-      audio.onerror = () => message('发音暂不可用')
-      try { await audio.play() } catch (failure) {
-        // Only the autoplay policy refusal is retried; source and decoding failures would fail again.
-        if (promptAttempt && valid() && (failure as Error | null)?.name === 'NotAllowedError') promptAudioRefused = true
-        throw failure
-      }
-      if (!automatic && valid()) manualAudioPlayed = true
-    } catch { message('发音暂不可用') }
-    finally {
-      if (valid()) {
-        audioLoading.value = null; audioRequest = null
-        if (manualAudioRequest === controller) { manualAudioRequest = null; automaticAudio() }
-        // A refusal that settles after the score takes its retry now.
-        else if (promptAudioRefused && result.value) automaticAudio()
-      }
-    }
-  }
   const learningRemaining = (value: VocabularyToday) => value.learning
     ? value.learning.completed < value.learning.required
     : value.newWords.learned < value.newWords.target && !value.newWords.exhausted
@@ -167,6 +88,9 @@ export function useVocabularyLearning() {
   const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))
   // An unanswered plan question stays hidden once the plan ends; free questions and scored results remain visible.
   const questionVisible = computed(() => !!question.value && (!noPlan.value || freeQuestion.value || !!result.value))
+  const { audioLoading, audioMessage, playAudio, automaticAudio, clearAudio } = useQuestionAudio(
+    studentId, question, questionVisible, showsTargetWord, computed(() => !!result.value), request<VocabularyAudio>,
+  )
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
   function localTime() {
     // Compatibility hints only: Student chooses the day from its own Beijing clock.
@@ -303,6 +227,7 @@ export function useVocabularyLearning() {
       const scored = await request<VocabularyAnswer>(`questions/${encodeURIComponent(issued)}/answer?studentId=${encodeURIComponent(id)}`, controller, body)
       if (!valid() || question.value?.id !== issued) return
       result.value = scored
+      if (scored.result === 'Unknown') letters.value = letters.value.map(() => '')
       automaticAudio()
       answered.value++
       if (scored.result === 'Correct') answeredCorrect.value++
@@ -313,7 +238,10 @@ export function useVocabularyLearning() {
   async function submitLetters() { await answer(null, true) }
   // Keyboard shortcuts act only on the visible question of the open layer: 1-4 answer, Enter requests the next question.
   function shortcut(key: string): boolean {
-    const current = question.value
+    const { audioLoading, audioMessage, playAudio, automaticAudio, clearAudio } = useQuestionAudio(
+    studentId, question, questionVisible, showsTargetWord, computed(() => !!result.value), request<VocabularyAudio>,
+  )
+  const current = question.value
     if (!studying.value || !current || !questionVisible.value || loading.value || composing.value) return false
     const index = Number(key) - 1
     if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && !isSpelling.value && !result.value && !expired.value && !answerLocked.value) {
@@ -354,10 +282,9 @@ export function useVocabularyLearning() {
     await refresh()
   }
   watch(question, value => {
-    clearAudio(); manualAudioPlayed = false; automaticAudioAttempted = false; promptAudioRefused = false; composing.value = false
+    composing.value = false
     letters.value = isSpelling.value ? (value?.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
-  watch(questionVisible, visible => { if (!visible) clearAudio() }, { flush: 'sync' })
   watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
