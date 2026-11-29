@@ -346,6 +346,7 @@ async function exerciseModes(base, width) {
   await start.click()
   await button('重试').click()
   await button('重试').waitFor()
+  assert(await start.isDisabled())
   assert.equal(starts[0].sessionId, starts[1].sessionId)
   await page.getByRole('radio',{name:/^选择/}).check()
   assert.equal(await button('重试').count(),0)

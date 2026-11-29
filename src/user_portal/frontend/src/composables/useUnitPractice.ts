@@ -186,8 +186,7 @@ export function useUnitPractice(student: Ref<string>) {
     if (session.value) advance()
   }
   function start(replace = false) {
-    if (busy.value || !ready.value || !selectedUnitId.value) return
-    if (retryAction.value) { retryAction.value(); return }
+    if (busy.value || retryAction.value || !ready.value || !selectedUnitId.value) return
     if (session.value && !replace) { confirming.value = true; return }
     const body = { sessionId:newId(), bookId:bookId.value, unitId:selectedUnitId.value, mode:mode.value,
       ...(session.value && { previousSessionId:session.value.sessionId }) }

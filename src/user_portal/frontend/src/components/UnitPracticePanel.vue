@@ -64,7 +64,7 @@
         </fieldset>
         <div v-if="!p.confirming" class="actions"><span>{{ p.selectedUnitId ? '本次练习' : '请选择一个单元' }}
             <b v-if="p.selectedUnitId" class="selection-scope">{{ p.unitLabel(p.selectedUnitId,p.bookId) }}</b></span>
-          <button class="primary" :disabled="p.busy || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
+          <button class="primary" :disabled="p.busy || !!p.retryAction || !p.ready || !p.selectedUnitId" @click="p.start()">开始练习 →</button>
         </div>
       </template>
       <div v-else class="actions"><button v-if="p.outstanding" class="primary" :disabled="p.busy" @click="p.retryMisses">重练 {{ p.outstanding }} 道错题</button>
