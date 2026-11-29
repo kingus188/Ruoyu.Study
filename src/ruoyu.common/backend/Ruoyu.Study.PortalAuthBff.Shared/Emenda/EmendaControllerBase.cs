@@ -41,11 +41,11 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         if (job.Version != body.ExpectedVersion) return Failure(409, "EMENDA_VERSION_CONFLICT");
         var item = await RequireMistakeAsync(job, question, ct);
         if (item.ReviewStatus != MistakeReviewStatus.PendingReview) return Failure(409, "EMENDA_REVIEW_REJECTED");
-        if (body.ReviewStatus is not (2 or 3) || body.RootCause?.Length > 8000 || body.ReturnReason?.Length > 2000 ||
+        if (body.ReviewStatus is not (2 or 3) || body.ReturnReason?.Length > 2000 ||
             body.ReviewStatus == 3 && string.IsNullOrWhiteSpace(body.ReturnReason))
             return Failure(400, "EMENDA_INVALID_REQUEST");
         var result = await EmendaClient.ReviewAsync(job.Id, question, body.ExpectedVersion, Guid.Parse(item.Id),
-            body.ReviewStatus, reviewer, body.RootCause, body.ReturnReason, ct);
+            body.ReviewStatus, reviewer, body.ReturnReason, ct);
         if (!result.Success) return Failure(409, "EMENDA_REVIEW_REJECTED");
         return Ok(new { success = true, data = result });
     }

@@ -84,18 +84,12 @@
                   :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
                   :evidence="view.question.evidence" :explanation="items[view.question.id]?.reviewStatus === 2 ? view.question.explanation : undefined" />
                 <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
-                <details v-if="items[view.question.id]?.reviewStatus !== 2 && (view.question.explanation || hasCausePanel(view))" class="analysis-details">
-                  <summary>{{ isJudgedMistake(view) ? '解题过程与错因' : '查看解题过程' }}</summary>
-                  <MistakeAnswerAnalysis v-if="view.question.explanation" :explanation="view.question.explanation" />
-                  <template v-if="items[view.question.id]">
-                    <p v-if="isJudgedMistake(view) && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
-                    <div v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form">
-                      <label v-if="options?.canReview && isJudgedMistake(view)">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
-                      <p v-if="!options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
-                    </div>
-                  </template>
+                <p v-if="items[view.question.id]?.rootCause?.trim()" class="root-cause">错因：{{ items[view.question.id]?.rootCause }}</p>
+                <details v-if="items[view.question.id]?.reviewStatus !== 2 && view.question.explanation" class="analysis-details">
+                  <summary>查看解题过程</summary>
+                  <MistakeAnswerAnalysis :explanation="view.question.explanation" />
                 </details>
-                <p v-if="items[view.question.id]?.reviewStatus === 2 && items[view.question.id]?.rootCause" class="root-cause">核对后的错因：{{ items[view.question.id]?.rootCause }}</p>
+                <p v-if="version > 0 && items[view.question.id]?.reviewStatus === 1 && !options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
                 <div v-if="items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
@@ -147,7 +141,7 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
@@ -175,10 +169,6 @@ const pendingCount = computed(() => {
   return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
 })
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
-function hasCausePanel(view: EmendaQuestionView) {
-  const item = items.value[view.question.id]
-  return isJudgedMistake(view) && !!item && (item.reviewStatus === 1 || !!item.rootCause)
-}
 function questionPages(view: EmendaQuestionView) {
   return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
 }
@@ -286,7 +276,7 @@ h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
 .muted, small, figcaption, .subject { font-size: 13px; color: var(--ink-muted); }
 .muted { margin-block: 6px; }
-button, textarea { font: inherit; color: inherit; max-width: 100%; }
+button { font: inherit; color: inherit; max-width: 100%; }
 button {
   min-height: 44px;
   border: 1px solid var(--line);
@@ -363,9 +353,6 @@ summary { cursor: pointer; padding-block: 10px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 
 .root-cause { margin: 6px 0 12px; font-size: 14px; }
-.action-form { display: grid; gap: 12px; padding: 16px; background: var(--paper-high); border-radius: var(--radius-sm); }
-.action-form label { display: grid; gap: 6px; font-size: 14px; }
-.action-form textarea { width: 100%; min-height: 72px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
 @media (min-width: 960px) {
@@ -379,7 +366,5 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
   .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; }
   .task-hint { grid-area: 1 / 2; justify-self: end; color: var(--color-brand); }
-  .action-form { padding: 12px; }
-  .action-form > button { width: 100%; }
 }
 </style>
