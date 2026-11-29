@@ -316,13 +316,7 @@ public class MistakeReviewController : ControllerBase
                 .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || !ExtractionReviewScope.IsExtraction(item))
                 .Select(item =>
             {
-                var firstRegion = item.SourceRegions.FirstOrDefault();
-                var thumbnailUrl = firstRegion != null
-                    ? MistakeImages.Url(item, firstRegion.SourceImagePath, "small")
-                    : null;
-                var imageUrl = firstRegion != null
-                    ? MistakeImages.Url(item, firstRegion.SourceImagePath, "medium")
-                    : null;
+                var images = MistakeImages.ForDisplay(item, list: true);
 
                 return new MistakeItem
                 {
@@ -336,15 +330,13 @@ public class MistakeReviewController : ControllerBase
                     GradeName = Mappings.GradeToName(item.Grade),
                     QuestionText = item.Content.Statement,
                     Description = item.RootCause,
-                    ThumbnailUrl = thumbnailUrl,
-                    ImageUrl = imageUrl,
-                    ImageCount = item.SourceRegions.Count,
-                    ThumbnailUrls = item.SourceRegions
-                        .Select(r => MistakeImages.Url(item, r.SourceImagePath, "small"))
-                        .ToList(),
-                    ImageUrls = item.SourceRegions
-                        .Select(r => MistakeImages.Url(item, r.SourceImagePath, "large"))
-                        .ToList(),
+                    ThumbnailUrl = images.FirstOrDefault()?.DisplayUrl,
+                    ImageUrl = images.FirstOrDefault()?.DisplayUrl,
+                    ImageCount = images.Count,
+                    ThumbnailUrls = images.Select(i => i.DisplayUrl).ToList(),
+                    ImageUrls = images.Select(i => i.DetailUrl).ToList(),
+                    FullscreenUrls = images.Select(i => i.FullscreenUrl).ToList(),
+                    OriginalUrls = images.Select(i => i.OriginalUrl).ToList(),
                 };
             }).ToList();
 
@@ -429,13 +421,7 @@ public class MistakeReviewController : ControllerBase
 
             if (!await ExtractionReviewScope.AllowsItemAsync(grpcResponse, User, _studentClient, cancellationToken)) return Forbid();
 
-            var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
-            var imageUrls = grpcResponse.SourceRegions
-                .Select(r => MistakeImages.Url(grpcResponse, r.SourceImagePath, "large"))
-                .ToList();
-            var thumbnailUrls = grpcResponse.SourceRegions
-                .Select(r => MistakeImages.Url(grpcResponse, r.SourceImagePath, "small"))
-                .ToList();
+            var images = MistakeImages.ForDisplay(grpcResponse);
 
             var data = new
             {
@@ -456,14 +442,12 @@ public class MistakeReviewController : ControllerBase
                 sourceUploadId = grpcResponse.SourceUploadId,
                 reviewStatus = (int)grpcResponse.ReviewStatus,
                 createdAt = grpcResponse.CreatedAt,
-                imageUrl = firstRegion != null
-                    ? MistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "medium")
-                    : null,
-                thumbnailUrl = firstRegion != null
-                    ? MistakeImages.Url(grpcResponse, firstRegion.SourceImagePath, "small")
-                    : null,
-                imageUrls,
-                thumbnailUrls,
+                imageUrl = images.FirstOrDefault()?.DisplayUrl,
+                thumbnailUrl = images.FirstOrDefault()?.ThumbnailUrl,
+                imageUrls = images.Select(i => i.DisplayUrl).ToList(),
+                thumbnailUrls = images.Select(i => i.ThumbnailUrl).ToList(),
+                fullscreenUrls = images.Select(i => i.FullscreenUrl).ToList(),
+                originalUrls = images.Select(i => i.OriginalUrl).ToList(),
                 sourceRegions = grpcResponse.SourceRegions.Select(r => new
                 {
                     sourceImagePath = r.SourceImagePath,

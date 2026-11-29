@@ -94,7 +94,11 @@ public sealed class MistakeImageBoundaryTests
         Assert.Equal(HttpStatusCode.OK, source.StatusCode);
         using var json = JsonDocument.Parse(await source.Content.ReadAsStringAsync());
         var route = Assert.Single(json.RootElement.GetProperty("imageUrls").EnumerateArray()).GetString();
-        Assert.Equal($"/api/mistake/{Item}/images/0?studentId={Student}", route);
+        var original = $"/api/mistake/{Item}/images/0?studentId={Student}";
+        Assert.Equal(original + "&size=small", route);
+        Assert.Equal(original + "&size=thumbnail", json.RootElement.GetProperty("thumbnailUrls")[0].GetString());
+        Assert.Equal(original + "&size=medium", json.RootElement.GetProperty("fullscreenUrls")[0].GetString());
+        Assert.Equal(original, json.RootElement.GetProperty("originalUrls")[0].GetString());
         Assert.DoesNotContain(Path, await source.Content.ReadAsStringAsync());
         using var denied = await client.GetAsync($"/api/mistake/{Item}/images/0?studentId=other");
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Images.Calls);

@@ -63,6 +63,8 @@ public class MistakeItem
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
+    public List<string> FullscreenUrls { get; set; } = [];
+    public List<string> OriginalUrls { get; set; } = [];
     public List<string> ThumbnailUrls { get; set; } = new();
 }
 
@@ -89,6 +91,8 @@ public class MistakeDetailItem
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
     public List<string> ImageUrls { get; set; } = new();
+    public List<string> FullscreenUrls { get; set; } = [];
+    public List<string> OriginalUrls { get; set; } = [];
     public List<string> ThumbnailUrls { get; set; } = new();
     public string? Description { get; set; }
 }

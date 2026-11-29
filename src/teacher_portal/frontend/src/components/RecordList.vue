@@ -179,6 +179,7 @@
     <ImagePreview
       v-model:visible="showImagePreview"
       :image-urls="previewImageUrls"
+      :original-urls="previewOriginalUrls"
       :initial-index="previewImageIndex"
     />
 
@@ -317,6 +318,7 @@ const sectionSubjectName = computed(() => selectedSubject.value == null
 
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
+const previewOriginalUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 
 const showDetail = ref(false)
@@ -694,7 +696,9 @@ const openDetail = async (item: RecordItem) => {
 }
 
 const openDetailPreview = (urls: string[], index: number) => {
-  previewImageUrls.value = urls
+  const details = detailData.value
+  previewImageUrls.value = (details?.fullscreenUrls || urls).map(url => resolveImageUrl(url) || '')
+  previewOriginalUrls.value = (details?.originalUrls || []).map(url => resolveImageUrl(url) || '')
   previewImageIndex.value = index
   showImagePreview.value = true
 }
@@ -767,7 +771,8 @@ const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause, errorMessa
 })
 
 const openImageViewer = (item: RecordItem) => {
-  const urls = item.imageUrls
+  const urls = (item.fullscreenUrls || item.imageUrls)?.map(url => resolveImageUrl(url) || '')
+  previewOriginalUrls.value = (item.originalUrls || []).map(url => resolveImageUrl(url) || '')
   previewImageUrls.value = urls && urls.length > 0 ? urls : [item.imageUrl || '']
   previewImageIndex.value = 0
   showImagePreview.value = true

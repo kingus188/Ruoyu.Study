@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaRequestInit, EmendaFetcher, EmendaImageSize, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -30,8 +30,7 @@ function requestKey() {
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
-/** Image-state key for one picture at one size; full keeps the historical unsuffixed key. */
-export function emendaImageKey(base: string, size: EmendaImageSize = 'full') { return size === 'full' ? base : `${base}@${size}` }
+export function emendaImageKey(base: string, purpose: EmendaImagePurpose) { return `${base}@${purpose}` }
 export function normalizedEmendaId(id: string) { return id.replace(/-/g, '').toLowerCase() }
 /**
  * A mistake by judgment: incorrect, or unknown when the AI could not judge it. Emenda collects both as ordinary pending
@@ -195,13 +194,16 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation, detail)) { listPreview.value = null; detailLoading.value = false }
     }
   }
-  function cropKey(question: string, index: number, size: EmendaImageSize = 'full') { return emendaImageKey(`crop:${version.value}:${question}:${index}`, size) }
-  function sized(url: string, size: EmendaImageSize) { return size === 'full' ? url : `${url}&size=${size}` }
+  function cropKey(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
+    return emendaImageKey(`crop:${version.value}:${question}:${index}`, purpose)
+  }
   async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
     if (images.value[key]?.loading || images.value[key]?.url) return
     images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
     try {
-      const response = await props.fetcher(url, { signal: detailController.signal })
+      // Staff deployments can live under /teacher/. Keep the BFF path relative to that mount.
+      const path = props.reviewer && url.startsWith('/api/') ? url.slice(1) : url
+      const response = await props.fetcher(path, { signal: detailController.signal })
       if (!response.ok) throw new RequestFailure(response.status)
       const blob = await response.blob()
       if (!isCurrent(generation, detail)) return
@@ -212,13 +214,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation, detail)) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
     }
   }
-  // Cards default to the small variant; viewers ask for full explicitly.
-  async function loadCrop(question: string, index: number, size: EmendaImageSize = 'small') {
-    await loadImage(cropKey(question, index, size), sized(`${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, size))
+  async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
+    const url = questions.value.find(q => q.question.id === question)?.images[index]?.links?.[purpose]
+    if (url) await loadImage(cropKey(question, index, purpose), url)
   }
-  async function loadSource(id: string, size: EmendaImageSize = 'full') {
-    if ((props.reviewer && !options.value?.canReadOriginals) || !selected.value?.sources.some(source => source.id === id)) return
-    await loadImage(emendaImageKey(`source:${id}`, size), sized(`${jobUrl(selected.value.id)}/sources/${encodeURIComponent(id)}?${studentQuery()}`, size))
+  async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
+    if (props.reviewer && !options.value?.canReadOriginals) return
+    const url = selected.value?.sources.find(source => source.id === id)?.links?.[purpose]
+    if (url) await loadImage(emendaImageKey(`source:${id}`, purpose), url)
   }
   function outsideReviewSubjects(view: EmendaQuestionView) {
     return props.reviewer && options.value?.reviewSubjects?.includes(view.question.subject) === false

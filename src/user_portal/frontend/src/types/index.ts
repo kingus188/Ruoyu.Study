@@ -54,6 +54,8 @@ export interface RecordItem extends MistakeReviewContent {
   title?: string
   imageUrls?: string[]
   thumbnailUrls?: string[]
+  fullscreenUrls?: string[]
+  originalUrls?: string[]
   createdAt: string
   [key: string]: unknown
 }

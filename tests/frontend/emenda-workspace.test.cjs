@@ -9,7 +9,8 @@ const deferred = () => { let resolve; const promise = new Promise(done => { reso
 const ok = (data, extra = {}, status = 200) => new Response(JSON.stringify({ success: true, data, ...extra }), { status })
 const fail = (status = 502, errorCode = 'DEPENDENCY_ERROR') => new Response(JSON.stringify({ success: false, errorCode }), { status })
 const q = (id = 'q1', number = '12', extra = {}) => ({ question: { id, questionNumber: number, subject: 3, statement: 'Choose the answer.', studentAnswer: 'A', referenceAnswer: 'B', explanation: 'Check the tense.', outcome: 'incorrect', evidence: 'A is visible.', regions: [{ sourceId: 's2' }, { sourceId: 's1' }] }, itemId: 'item-' + id, itemDeleted: false, images: [{ sourceId: 's2', path: 'never-navigate-this' }, { sourceId: 's1', path: 'never-navigate-that' }], ...extra })
-const job = (extra = {}) => ({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], ...extra })
+const { withImageLinks } = require('./emenda-fixture.cjs')
+const job = (extra = {}) => withImageLinks({ id: 'job1', studentId: 'student-a', grade: 8, status: 'Succeeded', version: 2, errorCode: null, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-11-01T08:00:00Z', sources: [{ id: 's2' }, { id: 's1' }], questions: [q()], ...extra })
 function page(handler, extra = {}) {
   const calls = [], lifecycle = [], timers = new Map(), created = [], revoked = []
   const document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
@@ -107,7 +108,7 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   await Promise.all([opening, loading])
   const html = await p.html(); assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.doesNotMatch(html, /<img src=x/)
   assert.match(html, /题号 <span[^>]*>未知/); assert.equal((html.match(/class="question-number">&lt;img/g) || []).length, 2)
-  assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0@small'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1@small'].url))
+  assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0@detailUrl'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1@detailUrl'].url))
   assert.ok(!p.calls.some(call => call.url.includes('/sources/')))
   await flush()
   assert.ok(p.calls.every(call => !call.url.includes('never-navigate')))
@@ -181,11 +182,11 @@ test('teacher keeps all originals and never renders or fetches a foreign candida
 test('source and crop retries stay keyed to the requested source/version/index', async () => {
   const failed = new Set(['/sources/s2?', '/q1/images/2/0?'])
   const p = page((url, options) => { for (const key of failed) if (url.includes(key)) { failed.delete(key); return fail() } return routes(url, options) })
-  await flush(); await p.ui.openJob('job1'); await p.ui.loadSource('s2'); assert.ok(p.ui.images.value['source:s2'].error)
-  await p.ui.loadSource('s1'); const existing = p.ui.images.value['source:s1'].url
-  await p.ui.loadCrop('q1', 0); assert.ok(p.ui.images.value['crop:2:q1:0@small'].error)
+  await flush(); await p.ui.openJob('job1'); await p.ui.loadSource('s2'); assert.ok(p.ui.images.value['source:s2@detailUrl'].error)
+  await p.ui.loadSource('s1'); const existing = p.ui.images.value['source:s1@detailUrl'].url
+  await p.ui.loadCrop('q1', 0); assert.ok(p.ui.images.value['crop:2:q1:0@detailUrl'].error)
   await p.ui.loadSource('s2'); await p.ui.loadCrop('q1', 0)
-  assert.ok(p.ui.images.value['source:s2'].url); assert.equal(p.ui.images.value['source:s1'].url, existing)
+  assert.ok(p.ui.images.value['source:s2@detailUrl'].url); assert.equal(p.ui.images.value['source:s1@detailUrl'].url, existing)
   assert.equal(p.calls.filter(call => call.url.includes('/q1/images/2/0?')).length, 2)
   assert.equal(p.calls.filter(call => call.url.includes('/q1/images/2/1?')).length, 0)
   p.dispose()

@@ -42,12 +42,29 @@ public static class MistakeImages
     public static string Url(MistakeItemDto item, string path, string size)
     {
         var index = item.SourceRegions.FindIndex(region => region.SourceImagePath == path);
-        var display = EmendaImageSize.Normalize(size) ?? EmendaImageSize.Full;
-        var managed = MistakeSourceKind.IsManaged(item) || IsRetiredConversationPath(path);
-        if (!managed || index < 0)
-            return $"/api/image?path={Uri.EscapeDataString(path)}&size={display}";
+        return LocalUrl(item, path, index, EmendaImageSize.Normalize(size) ?? EmendaImageSize.Full);
+    }
+
+    private static string LocalUrl(MistakeItemDto item, string path, int index, string size)
+    {
+        if (index < 0 || (!MistakeSourceKind.IsManaged(item) && !IsRetiredConversationPath(path)))
+            return $"/api/image?path={Uri.EscapeDataString(path)}&size={size}";
         var url = $"/api/mistake/{item.Id}/images/{index}?studentId={Uri.EscapeDataString(item.StudentId)}";
-        return display == EmendaImageSize.Full ? url : url + "&size=" + display;
+        return size == EmendaImageSize.Full ? url : url + "&size=" + size;
+    }
+
+    public static List<EmendaDisplayLinks> ForDisplay(MistakeItemDto item, bool list = false)
+    {
+        return item.SourceRegions.Select((region, index) =>
+        {
+            var image = item.Content.Images.ElementAtOrDefault(index);
+            EmendaDisplayLinks? upstream = null;
+            if (image is not null && (image.DisplayUrl ?? image.ThumbnailUrl ?? image.DetailUrl ?? image.FullscreenUrl ?? image.OriginalUrl) is not null)
+                upstream = new(image.DisplayUrl!, image.ThumbnailUrl!, image.DetailUrl!, image.FullscreenUrl!, image.OriginalUrl!);
+
+            return EmendaDisplayLinks.ForPortal(upstream, $"/api/mistakes/{item.Id}/images/{index}",
+                size => LocalUrl(item, region.SourceImagePath, index, size), list);
+        }).ToList();
     }
 
     public static IHttpClientBuilder AddMistakeImages(this IServiceCollection services)

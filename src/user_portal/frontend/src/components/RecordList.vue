@@ -189,6 +189,7 @@
       v-model:visible="showImagePreview"
       v-model:index="previewImageIndex"
       :image-urls="previewImageUrls"
+      :original-urls="previewOriginalUrls"
       :thumbnail-urls="previewThumbnailUrls"
       :initial-index="previewImageIndex"
     />
@@ -284,6 +285,7 @@ const archiveError = ref('')
 let detailRequest = 0
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
+const previewOriginalUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 
@@ -655,7 +657,15 @@ const handleReupload = (record: RecordItem) => {
 
 const openImageViewer = async (item: RecordItem) => {
   if (item.type === 'extraction') return emit('open-extraction', item.id)
-  // 列表 API 只返回 thumbnailUrl/imageUrl（小/中图），需调详情 API 获取全尺寸图片
+  previewOriginalUrls.value = []
+  previewThumbnailUrls.value = []
+  if (item.fullscreenUrls?.length) {
+    previewImageUrls.value = item.fullscreenUrls
+    previewOriginalUrls.value = item.originalUrls || []
+    previewImageIndex.value = 0
+    showImagePreview.value = true
+    return
+  }
   try {
     const params = new URLSearchParams()
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
@@ -664,7 +674,8 @@ const openImageViewer = async (item: RecordItem) => {
     const result = await response.json()
     if (result.success && result.data) {
       const mediumUrls: string[] = result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : [])
-      const fullUrls = mediumUrls.map((url: string) => url.replace(/size=medium/, 'size=full'))
+      const fullUrls = result.data.fullscreenUrls || (item.type === 'upload' ? mediumUrls.map(url => url.replace(/size=medium/, 'size=full')) : mediumUrls)
+      previewOriginalUrls.value = result.data.originalUrls || []
       previewImageUrls.value = fullUrls.length > 0 ? fullUrls : [item.imageUrl || '']
     } else {
       previewImageUrls.value = item.imageUrl ? [item.imageUrl] : ['']
@@ -774,8 +785,18 @@ watch([showDetail, showUploadDetail], ([newDetail, newUploadDetail]) => {
 })
 
 const handleOpenPreview = (urls: string[], index: number) => {
+  if (!urls.length) return
+  const details = detailData.value
+  if (selectedRecord.value?.type === 'mistake' && showDetail.value) {
+    previewImageUrls.value = details?.fullscreenUrls || urls
+    previewOriginalUrls.value = details?.originalUrls || []
+    previewThumbnailUrls.value = details?.thumbnailUrls || []
+    previewImageIndex.value = index
+    showImagePreview.value = true
+    return
+  }
+  previewOriginalUrls.value = []
   const mediumUrls = urls
-  if (!mediumUrls.length) return
 
   const fullUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=full'))
   const thumbUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=thumbnail'))

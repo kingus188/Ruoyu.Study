@@ -77,6 +77,8 @@ v7 added two required members to every `MistakeItemDto`: `sourceKind` (`extracti
 - The tutor detail labels image `i` with `content.images[i].role`. A response whose images do not match its regions is rejected.
 - `MistakeImages.IsRetiredConversationPath` keeps refusing the retired `mistakes/conversation/` prefix on the anonymous `/api/image` route.
 
+List and detail image projections preserve Emenda’s display, strip, fullscreen and original choices on local Portal routes. The BFF exposes ordered `imageUrls`, `thumbnailUrls`, `fullscreenUrls` and `originalUrls` on archive details. Repeated regions keep their original indexes.
+
 List and detail reads remain compatible with Emenda v0.1.1-rc.19 or later (the first release serving v7): against an older Emenda, list and detail reads fail with `invalid_contract`. Deploy Emenda first.
 
 

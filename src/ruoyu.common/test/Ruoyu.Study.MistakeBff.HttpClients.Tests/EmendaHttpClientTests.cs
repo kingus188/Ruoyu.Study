@@ -18,6 +18,33 @@ public sealed class EmendaHttpClientTests
     private const string Secret = "private-service-key";
     private const string Canary = "private-body-token-url-student-canary";
 
+    [Fact]
+    public async Task WorksheetLinksKeepUpstreamVariantsOnThePortalsStudentAndRevisionRoutes()
+    {
+        var job = Job();
+        var q = job.Questions.Single();
+        var source = job.Sources.Single();
+        var upstream = $"/api/intake/extractions/{job.Id}";
+        var sourcePath = $"/sources/{source.Id}";
+        var cropPath = $"/questions/{q.Question.Id}/images/{job.Version}/0";
+        EmendaDisplayLinks Links(string path) => new(path + "?size=thumbnail", path + "?size=thumbnail",
+            path + "?size=small", path + "?size=medium", path);
+        var crop = q.Images.Single();
+        var body = job with
+        {
+            Sources = [source with { Links = Links(upstream + sourcePath) }],
+            Questions = [q with { Images = [crop with { Links = Links(upstream + cropPath) }] }]
+        };
+        using var http = new HttpClient(new Handler(_ => Response(body)));
+        var client = CreateClient(http, Options());
+        var projected = await client.GetJobAsync(job.Id);
+        var local = $"/api/emenda/extractions/{job.Id}";
+        Assert.Equal(local + sourcePath + $"?studentId={Student}&size=thumbnail", projected.Sources[0].Links!.DisplayUrl);
+        Assert.Equal(local + cropPath + $"?studentId={Student}&size=medium", projected.Questions[0].Images[0].Links!.FullscreenUrl);
+        body = body with { Sources = [source with { Links = Links(upstream + cropPath) }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -177,6 +204,12 @@ public sealed class EmendaHttpClientTests
         result!.QuestionId.Should().Be(QuestionId.ToString());
         result.Grade.Should().Be(grade);
         result.SourceKind.Should().Be(MistakeSourceKind.Extraction);
+        var route = $"/api/mistake/{ItemId}/images/0?studentId={Student}";
+        var expectedImage = content.Images.Single();
+        expectedImage.DisplayUrl = expectedImage.DetailUrl = route + "&size=small";
+        expectedImage.ThumbnailUrl = route + "&size=thumbnail";
+        expectedImage.FullscreenUrl = route + "&size=medium";
+        expectedImage.OriginalUrl = route;
         result.Content.Should().BeEquivalentTo(content);
         (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null)).Success.Should().BeTrue();
         using var payload = JsonDocument.Parse(await reviewPayload!);
@@ -414,7 +447,9 @@ public sealed class EmendaHttpClientTests
         });
         using var http = new HttpClient(handler);
         var result = await new EmendaHttpClient(http, signing.Options, signer).UploadAsync(Student, files);
-        result.Sources.Should().BeEquivalentTo(sources, options => options.WithStrictOrdering());
+        result.Sources.Select(s => s with { Links = null }).Should().Equal(sources);
+        foreach (var source in result.Sources)
+            Assert.Equal($"/api/emenda/extractions/{JobId}/sources/{source.Id}?studentId={Student}&size=small", source.Links!.DetailUrl);
         result.Status.Should().Be("Queued");
         result.Questions.Should().BeEmpty();
         result.Grade.Should().Be(grade);

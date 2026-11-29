@@ -63,7 +63,8 @@ const server = http.createServer(async (req, res) => {
       sourceReads++
       assert.equal(url.searchParams.get('studentId'), student.id)
       res.statusCode = sourceStatus
-      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', imageUrls: conversationImages ? [`/api/mistake/${id}/images/0?studentId=${student.id}`] : [] } : { error: 'PRIVATE-GATEWAY' })
+      return json(sourceStatus === 200 ? { id, type: 'mistake', subjectName: '数学', description: '<script>source evidence</script>', createdAt: '2026-11-03T00:00:00Z', ...Object.fromEntries(Object.entries({ imageUrls: '&size=small', thumbnailUrls: '&size=thumbnail', fullscreenUrls: '&size=medium', originalUrls: '' })
+        .map(([key, suffix]) => [key, conversationImages ? [`/api/mistake/${id}/images/0?studentId=${student.id}${suffix}`] : []])) } : { error: 'PRIVATE-GATEWAY' })
     }
     if (url.pathname === `/api/mistake/${id}/images/0`) {
       imageReads++; imageEvidence.push({ studentId: url.searchParams.get('studentId'), authenticated: !!req.headers.authorization })

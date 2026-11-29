@@ -9,8 +9,19 @@ const state = { enabled: true, delay: 0, failImage: false, reviewStatus: 1, admi
 function question(id, number, outcome = 'incorrect') {
   return { question: { id, questionNumber: number, subject: 3, statement: 'Read the passage and choose the correct answer. 跨页题目按原图顺序阅读。', studentAnswer: 'A', referenceAnswer: 'B', explanation: '过去时态与上下文的时间线保持一致。', outcome, evidence: '原图中可见学生选择 A，参考答案为 B。', regions: [{ sourceId: 'source-2', x0: 0, y0: 0, x1: 1, y1: 1 }, { sourceId: 'source-1', x0: 0, y0: 0, x1: 1, y1: 1 }] }, itemId: outcome !== 'correct' ? 'item-' + id : null, itemDeleted: false, images: outcome === 'correct' ? [] : [{ sourceId: 'source-2', width: 900, height: 220 }, { sourceId: 'source-1', width: 900, height: 220 }] }
 }
+function withImageLinks(job) {
+  function links(path) {
+    const url = '/api/emenda/extractions/' + job.id + path + '?studentId=' + encodeURIComponent(job.studentId)
+    return { displayUrl: url + '&size=small', detailUrl: url + '&size=small', thumbnailUrl: url + '&size=thumbnail', fullscreenUrl: url + '&size=medium', originalUrl: url }
+  }
+  for (const source of job.sources) source.links = links('/sources/' + source.id)
+  for (const view of job.questions) view.images.forEach((crop, index) => {
+    crop.links = links('/questions/' + view.question.id + '/images/' + job.version + '/' + index)
+  })
+  return job
+}
 function job(studentId, failed = false) {
-  return { id: failed ? 'failed-job' : 'sample-job', studentId, grade: 8, status: failed ? 'Failed' : state.admission ? 'Queued' : 'Succeeded', summary: failed || state.admission ? undefined : {total:3,incorrect:2}, version: 2, errorCode: failed ? 'fixture_model_unavailable' : null, createdAt: '2026-11-17T08:00:00Z', updatedAt: '2026-11-17T08:05:00Z', sources: [{ id: 'source-2', width: 900, height: 1200 }, { id: 'source-1', width: 900, height: 1200 }], questions: failed || state.admission ? [] : [question('q1', '<b>12</b>'), question('q2', '12', 'correct'), question('q3', null, 'unknown')] }
+  return withImageLinks({ id: failed ? 'failed-job' : 'sample-job', studentId, grade: 8, status: failed ? 'Failed' : state.admission ? 'Queued' : 'Succeeded', summary: failed || state.admission ? undefined : {total:3,incorrect:2}, version: 2, errorCode: failed ? 'fixture_model_unavailable' : null, createdAt: '2026-11-17T08:00:00Z', updatedAt: '2026-11-17T08:05:00Z', sources: [{ id: 'source-2', width: 900, height: 1200 }, { id: 'source-1', width: 900, height: 1200 }], questions: failed || state.admission ? [] : [question('q1', '<b>12</b>'), question('q2', '12', 'correct'), question('q3', null, 'unknown')] })
 }
 function loginData(role) {
   return { success: true, accessToken: token, refreshToken: 'synthetic-browser-fixture', userInfo: { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password', subjects: [3], subjectsName: '英语', roles: [role === 'user' ? 'student' : role] }, students, hasStudent: true, isTeacher: role === 'teacher' }
@@ -82,4 +93,4 @@ if (require.main === module) {
   process.on('SIGINT', () => server.close(() => process.exit(0)))
   process.on('SIGTERM', () => server.close(() => process.exit(0)))
 }
-module.exports = { createFixture }
+module.exports = { withImageLinks, createFixture }

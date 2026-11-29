@@ -34,14 +34,14 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         var jobs = await ReadAsync<List<EmendaJob>>(HttpMethod.Get, $"{Extractions}?studentId={Uri.EscapeDataString(studentId)}&page={page}", null, ct);
         Valid(jobs.Count <= 20 && jobs.Select(j => j.Id).Distinct().Count() == jobs.Count);
         foreach (var job in jobs) { EmendaWireValidation.Job(job); Valid(job.StudentId == studentId); }
-        return jobs;
+        return jobs.Select(job => job.WithPortalImages(list: true)).ToList();
     }
 
     public async Task<EmendaJob> GetJobAsync(Guid id, CancellationToken ct = default)
     {
         Id(id);
         var job = await ReadAsync<EmendaJob>(HttpMethod.Get, $"{Extractions}/{id:D}", null, ct);
-        EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
+        EmendaWireValidation.Job(job); Valid(job.Id == id); return job.WithPortalImages();
     }
 
     public async Task<int> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct)
@@ -150,7 +150,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
     {
         Id(id); Id(requestKey);
         var job = await ReadAsync<EmendaJob>(HttpMethod.Post, $"{Extractions}/{id:D}/retry", JsonContent.Create(new { requestKey }), ct);
-        EmendaWireValidation.Job(job); Valid(job.Id == id); return job;
+        EmendaWireValidation.Job(job); Valid(job.Id == id); return job.WithPortalImages();
     }
 
     public async Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default)
@@ -255,6 +255,18 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             && item.SourceKind == MistakeSourceKind.Extraction
             && item.SourceUploadId.StartsWith("extract:", StringComparison.Ordinal)
             && Guid.TryParseExact(item.SourceUploadId[8..], "N", out var source) && source != Guid.Empty);
+        var images = MistakeImages.ForDisplay(item);
+        Valid(item.Content.Images.Count <= images.Count);
+        for (var i = 0; i < item.Content.Images.Count; i++)
+        {
+            var image = item.Content.Images[i];
+            var links = images[i];
+            image.DisplayUrl = links.DisplayUrl;
+            image.ThumbnailUrl = links.ThumbnailUrl;
+            image.DetailUrl = links.DetailUrl;
+            image.FullscreenUrl = links.FullscreenUrl;
+            image.OriginalUrl = links.OriginalUrl;
+        }
         return item;
     }
 
