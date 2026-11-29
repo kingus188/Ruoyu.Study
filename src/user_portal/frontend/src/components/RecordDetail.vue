@@ -109,7 +109,7 @@ import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
 import { computed } from 'vue'
 import type { RecordItem } from '@/types'
-import { formatTime, formatDateTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
+import { formatTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 

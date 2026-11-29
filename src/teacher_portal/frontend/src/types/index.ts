@@ -61,16 +61,6 @@ export interface RecordItem extends MistakeReviewContent {
   [key: string]: unknown
 }
 
-export interface SourceRegion {
-  sourceImagePath: string
-  boundingBox?: {
-    x1: number
-    y1: number
-    x2: number
-    y2: number
-  }
-}
-
 // ===== Reanalyze Job (async AI re-analysis) =====
 
 export type ReanalyzeJobStatus =
