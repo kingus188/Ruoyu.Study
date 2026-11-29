@@ -304,7 +304,7 @@ public class MistakeReviewController : ControllerBase
                 cancellationToken);
 
             var extraction = grpcResponse.Items.FirstOrDefault(item => reviewerSubjects.Contains(item.Subject)
-                && item.SourceKind == MistakeSourceKind.Extraction);
+                && ExtractionReviewScope.IsExtraction(item));
             if (extraction != null && (!string.Equals(extraction.StudentId, studentId, StringComparison.OrdinalIgnoreCase) ||
                 !await ExtractionReviewScope.AllowsItemAsync(extraction, User, _studentClient, cancellationToken))) return Forbid();
 
@@ -313,7 +313,7 @@ public class MistakeReviewController : ControllerBase
 
             var items = grpcResponse.Items
                 .Where(item => reviewerSubjects.Contains(item.Subject))
-                .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || item.SourceKind != MistakeSourceKind.Extraction)
+                .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || !ExtractionReviewScope.IsExtraction(item))
                 .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();

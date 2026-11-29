@@ -30,6 +30,22 @@ public sealed class ExtractionReviewScopeTests
     }
 
     [Theory]
+    [InlineData("", OwnUpload)]
+    [InlineData(MistakeSourceKind.Extraction, "")]
+    public async Task ArchiveListChecksLinkedStudentForBothExtractionMarkers(string kind, string source)
+    {
+        var f = Fixture();
+        const string unlinked = "another-student";
+        f.Controller.Request.QueryString = new QueryString("?studentId=" + unlinked);
+        var page = new MistakeItemPageResult();
+        page.Items.Add(new MistakeItemDto { Subject = 2, StudentId = unlinked, SourceKind = kind, SourceUploadId = source });
+        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(unlinked, 0, 0, MistakeReviewStatus.Confirmed, 1, 20, default))
+            .ReturnsAsync(page);
+
+        Assert.IsType<ForbidResult>(await f.Controller.MistakeList(default));
+    }
+
+    [Theory]
     [InlineData(Student, 200)]
     [InlineData("unlinked", 403)]
     public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, int expected)
