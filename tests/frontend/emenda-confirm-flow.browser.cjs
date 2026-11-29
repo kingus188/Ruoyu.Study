@@ -60,7 +60,7 @@ async function run() {
         if (pathname.includes('/sources/')) return route.fulfill({contentType:'image/png',body:original})
         const id=pathname.match(/\/questions\/(q\d+)\//)?.[1], view=questions.find(v=>v.question.id===id)
         if (pathname.includes('/images/') && view) return route.fulfill({contentType:'image/png',body:crops.get(id)})
-        if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:view.question.evidence})
+        if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:id === 'q12' ? '没有把分配律用到括号里的每一项。' : ''})
         if (request.method()!=='POST') return route.continue()
         const body=request.postDataJSON()
         if (pathname.endsWith('/reanalyze')) {
@@ -101,7 +101,7 @@ async function run() {
         }
         if (pathname.endsWith('/review')) {
           if (reviews.get(id)!==1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
-          assert.equal(body.reviewStatus,2);reviews.set(id,2);reviewWrites++;return ok({success:true})
+          assert.deepEqual(body,{expectedVersion:version,reviewStatus:2});reviews.set(id,2);reviewWrites++;return ok({success:true})
         }
         return route.continue()
       })
@@ -136,6 +136,9 @@ async function run() {
       await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
       const countHeading = count => p.getByRole('heading',{name:(role === 'teacher' ? '任教学科识别' : '识别')+' 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
+      const savedCause = '错因：没有把分配律用到括号里的每一项。'
+      await card(12).getByText(savedCause, {exact:true}).waitFor()
+      assert.equal(await card(12).getByRole('textbox').count(), 0)
       const mobile = p.viewportSize()
       for (const [name, size] of [['phone', mobile], ['desktop', {width:1440,height:960}]]) {
         await p.setViewportSize(size)
@@ -184,6 +187,7 @@ async function run() {
       const remove = target => target.getByRole('button',{name:'不是错题',exact:true})
       assert.equal(await remove(card(12)).count(),0)
       await card(12).getByRole('button',{name:/已确认.*展开/}).click()
+      await card(12).getByText(savedCause, {exact:true}).waitFor()
       assert.equal(await remove(card(12)).count(),0)
       await card(12).getByRole('button',{name:/已确认.*收起/}).click()
       const peerCard = peers[0].p.locator('[data-question-id=q12]')
@@ -198,6 +202,7 @@ async function run() {
       await capture('add-instruction')
       await addDialog.getByRole('button',{name:'开始分析'}).click()
       await card(13).waitFor()
+      assert.equal(await card(13).locator('.root-cause').count(), 0)
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
       if (role === 'teacher') {

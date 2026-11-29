@@ -126,7 +126,8 @@ test('a question the AI could not judge offers the same removal, adjustment and 
   assert.match(html, /class="adjust-trigger"/)
   assert.match(html, />\s*确认错题\s*</)
   assert.doesNotMatch(html, /确认收录/)
-  assert.match(html, /核对错因/)
+  assert.match(html, /错因：Tense/)
+  assert.doesNotMatch(html, /核对错因|<textarea/)
   p.dispose()
 })
 
@@ -396,12 +397,12 @@ for (const reviewer of [true, false]) test(`authorized portal confirms once (sta
   const view = p.ui.questions.value[0]
   assert.match(await p.html(), /确认错题/)
   assert.doesNotMatch(await p.html(), /退回此题|整组重交/)
-  p.ui.roots.value.q1 = 'Tense evidence'; await p.ui.review(view)
+  await p.ui.review(view)
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
   await p.ui.review(view)
   const writes = p.calls.filter(call => call.options.method === 'POST')
   assert.equal(writes.length, 1)
-  assert.deepEqual(JSON.parse(writes[0].options.body), { expectedVersion: 2, reviewStatus: 2, rootCause: 'Tense evidence', returnReason: null })
+  assert.deepEqual(JSON.parse(writes[0].options.body), { expectedVersion: 2, reviewStatus: 2 })
   await p.ui.upload(); await p.ui.retry(); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
   assert.doesNotMatch(await p.html(), />确认错题<|退回此题/); p.dispose()
 })
@@ -419,11 +420,10 @@ test('a successful confirmation collapses the card before the detail read finish
   })
   await flush()
   await p.ui.openJob('job1')
-  p.ui.roots.value.q1 = 'Updated cause'
   const review = p.ui.review(p.ui.questions.value[0])
   await flush()
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
-  assert.equal(p.ui.items.value.q1.rootCause, 'Updated cause')
+  assert.equal(p.ui.items.value.q1.rootCause, 'Tense')
   assert.doesNotMatch(await p.html(), />确认错题</)
   readback.resolve(fail(503))
   await review
@@ -629,16 +629,15 @@ for (const timing of ['during', 'after']) test(`late same-detail item reload ${t
   const reviewing = p.ui.review(view, 2); await flush()
   if (timing === 'after') {
     write.resolve(); await reviewing
-    p.ui.roots.value.q1 = 'New unsaved draft'
   }
   late.resolve(ok({ id: 'item-q1', reviewStatus: 3, rootCause: 'Obsolete root' }))
   await reload
   if (timing === 'during') {
-    assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.equal(p.ui.roots.value.q1, 'Old root')
+    assert.equal(p.ui.items.value.q1.reviewStatus, 1); assert.equal(p.ui.items.value.q1.rootCause, 'Old root')
     write.resolve(); await reviewing
   }
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
-  assert.equal(p.ui.roots.value.q1, timing === 'after' ? 'New unsaved draft' : 'Saved root')
+  assert.equal(p.ui.items.value.q1.rootCause, 'Saved root')
   p.dispose()
 })
 

@@ -59,7 +59,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const items = ref<Record<string, Item>>({})
   const itemErrors = ref<Record<string, string>>({}), images = ref<Record<string, EmendaImageState>>({})
   const removingId = ref(''), removalError = ref<{ id: string; text: string } | null>(null)
-  const roots = ref<Record<string, string>>({})
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
   let poll: number | undefined
@@ -94,7 +93,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
     clearTimeout(poll); releaseImages(); selected.value = null
-    items.value = {}; itemErrors.value = {}; roots.value = {}
+    items.value = {}; itemErrors.value = {}
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
     pollsRemaining = 30
@@ -223,7 +222,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       const result = await json<Item>(`${questionUrl(id)}/mistake?${studentQuery()}`, {}, detailController.signal)
       if (!current()) return
       if (!Number.isInteger(result.data?.reviewStatus)) throw new RequestFailure(502)
-      items.value = { ...items.value, [id]: result.data }; roots.value = { ...roots.value, [id]: result.data.rootCause }
+      items.value = { ...items.value, [id]: result.data }
       itemErrors.value = { ...itemErrors.value, [id]: '' }
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
@@ -415,15 +414,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const generation = epoch, detail = detailEpoch, id = question.question.id
     const item = items.value[id]
     if (!isRecognizedMistake(question) || !options.value?.canReview || detailLoading.value || outsideReviewSubjects(question) || !Number.isInteger(version.value) || version.value < 1 || item?.reviewStatus !== 1 || writing.value) return
-    const rootCause = isJudgedMistake(question) ? roots.value[id] || null : null
-    const body = { expectedVersion: version.value, reviewStatus: 2, rootCause, returnReason: null }
+    const body = { expectedVersion: version.value, reviewStatus: 2 }
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
       const result = await json<{ success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
       if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
-      items.value = { ...items.value, [id]: { ...item, reviewStatus: 2, rootCause: rootCause ?? '' } }
+      items.value = { ...items.value, [id]: { ...item, reviewStatus: 2 } }
       questionFeedback.value[id] = ''
       notice.value = '审核已保存。'
       afterSave?.(id)
@@ -457,5 +455,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

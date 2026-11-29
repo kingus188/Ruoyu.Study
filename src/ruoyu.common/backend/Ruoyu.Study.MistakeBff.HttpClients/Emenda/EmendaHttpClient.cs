@@ -258,13 +258,13 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         return item;
     }
 
-    public async Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? rootCause, string? returnReason, CancellationToken ct = default)
+    public async Task<ReviewMistakeItemResult> ReviewAsync(Guid job, Guid question, int expectedVersion, Guid item, int reviewStatus, string reviewerId, string? returnReason, CancellationToken ct = default)
     {
         Id(job); Id(question); Id(item); Input(expectedVersion > 0 && reviewStatus is 2 or 3);
-        Input(!string.IsNullOrWhiteSpace(reviewerId) && reviewerId.Length <= 36 && (rootCause?.Length ?? 0) <= 8000
+        Input(!string.IsNullOrWhiteSpace(reviewerId) && reviewerId.Length <= 36
             && (returnReason?.Length ?? 0) <= 2000 && (reviewStatus != 3 || !string.IsNullOrWhiteSpace(returnReason)));
         var result = await ReadAsync<ReviewMistakeItemResult>(HttpMethod.Post, $"{Extractions}/{job:D}/questions/{question:D}/review",
-            JsonContent.Create(new { expectedVersion, itemId = item, reviewStatus, reviewerId, rootCause, returnReason }), ct);
+            JsonContent.Create(new { expectedVersion, itemId = item, reviewStatus, reviewerId, returnReason }), ct);
         if (!result.Success) throw Failure(409, "EMENDA_REVIEW_FAILED");
         Valid(!string.IsNullOrWhiteSpace(result.StudentId) && result.StudentId.Length <= 36
             && result.SourceUploadId == $"extract:{job:N}");

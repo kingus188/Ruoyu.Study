@@ -152,8 +152,9 @@ public sealed class EmendaHttpClientTests
         result.Grade.Should().Be(grade);
         result.SourceKind.Should().Be(MistakeSourceKind.Extraction);
         result.Content.Should().BeEquivalentTo(content);
-        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null, null)).Success.Should().BeTrue();
+        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null)).Success.Should().BeTrue();
         using var payload = JsonDocument.Parse(await reviewPayload!);
+        payload.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);
         payload.RootElement.GetProperty("itemId").GetGuid().Should().Be(ItemId);
     }
@@ -583,7 +584,7 @@ public sealed class EmendaHttpClientTests
     {
         using var handler = new Handler(_ => Response(new ReviewMistakeItemResult { Success = false, ErrorMessage = Canary }));
         using var http = new HttpClient(handler);
-        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).ReviewAsync(JobId, QuestionId, 1, ItemId, 2, "reviewer", null, null));
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).ReviewAsync(JobId, QuestionId, 1, ItemId, 2, "reviewer", null));
         error.StatusCode.Should().Be(409); error.ToString().Should().NotContain(Canary); handler.Calls.Should().Be(1);
     }
 
@@ -614,9 +615,9 @@ public sealed class EmendaHttpClientTests
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ListJobsAsync("", 1));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.RetryAsync(JobId, Guid.Empty));
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReadCropAsync(JobId, QuestionId, 0, 0));
-        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 3, "reviewer", null, ""));
-        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 0, ItemId, 2, "reviewer", null, null));
-        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, new string('r', 37), null, null));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 3, "reviewer", ""));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 0, ItemId, 2, "reviewer", null));
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReviewAsync(JobId, QuestionId, 1, ItemId, 2, new string('r', 37), null));
         handler.Calls.Should().Be(0);
     }
 
