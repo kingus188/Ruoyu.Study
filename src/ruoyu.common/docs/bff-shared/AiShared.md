@@ -12,9 +12,8 @@
 
 | 共享项 | 路径 | 引用方 | 差异处理 | 消除重复 |
 |--------|------|--------|---------|---------|
-| `OpenAiCompatibleClient` | `OpenAiCompatibleClient.cs` | doclibrary + mistake | 同时支持 SSE 流式（doclibrary）和非流式（mistake）两种模式；通过参数控制 | ~150 行 |
-| `OpenAiSseReader` | `OpenAiSseReader.cs` | doclibrary | 独立 SSE 流式读取器，含 idle timeout 控制；mistake 不使用 | ~60 行 |
-| `OpenAiResponseModels` | `OpenAiResponseModels.cs` | doclibrary + mistake | 通用响应模型（StreamChunk/Choice/Message），doclibrary 用流式模型，mistake 用非流式模型 + MessageContentConverter | ~80 行 |
+| `OpenAiCompatibleClient` | `OpenAiCompatibleClient.cs` | doclibrary + mistake | 仅保留非流式 `CallAsync`；SSE 流式入口在仓内无消费方后已移除 | ~150 行 |
+| `OpenAiResponseModels` | `OpenAiResponseModels.cs` | doclibrary + mistake | 非流式响应模型 + MessageContentConverter；流式模型（StreamChunk/Choice/Delta）已随流式入口移除 | ~80 行 |
 | `AiClientOptions` | `AiClientOptions.cs` | doclibrary + mistake | 统一配置基类（ApiKey/BaseUrl/Model/TimeoutSeconds/MaxRetries/RetryDelayMs）；各服务继承扩展业务字段 | ~30 行 |
 | `SensitiveDataMasker` | `SensitiveDataMasker.cs` | doclibrary + mistake | 从 doclibrary 提到共享库；mistake 启动日志补充 ApiKey 脱敏 | ~25 行 |
 
@@ -35,7 +34,6 @@
 src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/
 ├── Ruoyu.Study.Ai.Shared.csproj
 ├── OpenAiCompatibleClient.cs       # 统一 OpenAI 兼容 API 客户端
-├── OpenAiSseReader.cs              # SSE 流式读取器
 ├── OpenAiResponseModels.cs         # 通用响应模型 + MessageContentConverter
 ├── AiClientOptions.cs              # 统一配置基类
 └── SensitiveDataMasker.cs          # ApiKey 脱敏工具
@@ -58,12 +56,6 @@ public class OpenAiCompatibleClient
     /// 非流式调用：返回完整响应字符串。用于 VL 图片分析等短响应场景。
     /// </summary>
     public Task<string> CallAsync(object requestBody, CancellationToken ct);
-
-    /// <summary>
-    /// SSE 流式调用：返回累积的 delta.content 字符串。用于 LLM 长文本生成场景。
-    /// 内部使用 OpenAiSseReader 逐 token 读取，支持 idle timeout。
-    /// </summary>
-    public Task<string> CallStreamingAsync(object requestBody, CancellationToken ct);
 }
 ```
 
@@ -75,14 +67,6 @@ public class OpenAiCompatibleClient
 - 超时：每次 attempt 用 `CancellationTokenSource.CreateLinkedTokenSource` + `CancelAfter(TimeoutSeconds)`
 - 4xx 非 429 不重试（client error）
 - 日志：调用耗时、输出长度、重试次数
-
-### SSE 流式特殊性
-
-`CallStreamingAsync` 内部：
-- HttpClient.Timeout = InfiniteTimeSpan（避免流式被 prematurely canceled）
-- 使用 `HttpCompletionOption.ResponseHeadersRead` 增量读取
-- 通过 `OpenAiSseReader.ReadAsync` 逐行解析 `data: {...}` 事件
-- 支持 `StreamIdleTimeoutSeconds`（idle timeout，仅 doclibrary 配置）
 
 ## AiClientOptions 配置基类
 
@@ -145,10 +129,8 @@ public abstract class AiClientOptions
 | `AiClientOptions` | 4 | IsConfigured 空值/空白/有值；默认值 |
 | `SensitiveDataMasker` | 5 | null/空串/短 key(<8)/标准 key/刚好 8 字符 |
 | `OpenAiResponseModels` (MessageContentConverter) | 6 | string 格式 / array+type:text / array+content / array 原始 string (join \n) / null / unknown type → null |
-| `OpenAiSseReader` | 9 | constructor 默认值/自定义值；正常 SSE + [DONE]；空行 + 注释跳过；malformed JSON 跳过；空流；无 [DONE] EOF 终止。idle timeout and caller cancellation with a stalled asynchronous stream |
-| `OpenAiCompatibleClient` | 8 | 构造函数 BaseAddress/Authorization/Timeout；CallAsync 成功；CallAsync 4xx 不重试；CallAsync 5xx 重试；CallStreamingAsync 无 SseReader 抛异常；CallStreamingAsync 成功；CallStreamingAsync 5xx 重试 |
+| `OpenAiCompatibleClient` | 6 | 构造函数 BaseAddress/Authorization/Timeout；CallAsync 成功；CallAsync 4xx 不重试；CallAsync 5xx 重试。流式相关用例已随流式入口移除 |
 
-**OpenAiSseReader timeout verification (.NET 10)**: EOF is detected from the null result of the awaited `ReadLineAsync`, without a synchronous `EndOfStream` probe. Tests use a stalled `Stream` whose asynchronous read observes cancellation and whose synchronous read throws; they verify idle timeout conversion to `TimeoutException` and preservation of caller cancellation. The former in-repository Mistake consumer was non-streaming (it moved out to the external Emenda repository, ADR-0031); these unit tests do not claim deployed streaming acceptance.
 
 - doclibrary 现有 UT 通过 mock `HttpMessageHandler` 验证 LLM 调用，改造后 mock 方式不变
 - mistake 现有 UT 通过 mock `IHttpClientFactory` 验证 VL 调用，改造后改为 mock `OpenAiCompatibleClient`

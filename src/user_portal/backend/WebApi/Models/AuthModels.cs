@@ -98,8 +98,3 @@ public class MistakeDetailItem
     public List<string> ThumbnailUrls { get; set; } = new();
     public string? Description { get; set; }
 }
-
-public class SetDefaultStudentRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-}

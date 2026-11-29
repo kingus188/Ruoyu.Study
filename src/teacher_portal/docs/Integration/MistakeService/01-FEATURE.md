@@ -17,7 +17,6 @@
 | IMistakeHttpClient.ReviewMistakeItemAsync | 出 | HTTP | 审核错题条目（确认/退回） |
 | IMistakeHttpClient.DeleteMistakeItemAsync | 出 | HTTP | 删除错题条目 |
 | IMistakeHttpClient.AddMistakeItemAsync | 出 | HTTP | 添加错题条目 |
-| IMistakeHttpClient.CompleteUploadReviewAsync | 出 | HTTP | 完成上传记录的审核 |
 
 ## 失败语义
 

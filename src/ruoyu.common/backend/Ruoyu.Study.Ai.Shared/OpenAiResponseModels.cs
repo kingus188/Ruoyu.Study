@@ -4,31 +4,6 @@ using System.Text.Json.Serialization;
 namespace Ruoyu.Study.Common.Ai;
 
 /// <summary>
-/// SSE stream chunk. Each "data: {...}" line deserializes to this shape.
-/// Only delta.content is accumulated; other fields (finish_reason, usage) are ignored.
-/// Used by streaming clients (SSE). The only streaming consumer (DocLibrary LLM document
-/// analysis) was extracted to the external Doctheca repo (ADR-0012); models retained for the
-/// streaming capability.
-/// </summary>
-public record OpenAiStreamChunk
-{
-    [JsonPropertyName("choices")]
-    public List<OpenAiStreamChoice>? Choices { get; init; }
-}
-
-public record OpenAiStreamChoice
-{
-    [JsonPropertyName("delta")]
-    public OpenAiStreamDelta? Delta { get; init; }
-}
-
-public record OpenAiStreamDelta
-{
-    [JsonPropertyName("content")]
-    public string? Content { get; init; }
-}
-
-/// <summary>
 /// Non-streaming API response. Used by non-streaming clients (e.g. mistake VL image analysis).
 /// MessageContentConverter handles both string and array formats for the content field,
 /// since some VL models return content as a plain string, others as an array of content parts.

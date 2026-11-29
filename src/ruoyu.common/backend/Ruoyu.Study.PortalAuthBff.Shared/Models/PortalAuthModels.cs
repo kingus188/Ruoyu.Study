@@ -188,6 +188,3 @@ public class CallbackResponse
     [JsonPropertyName("custom_claims")]
     public Dictionary<string, string>? CustomClaims { get; set; }
 }
-
-/// <summary>Query parameters for the check-role endpoint (reserved for future use).</summary>
-public sealed record CheckRoleRequest(string? Phone, string? UserId);

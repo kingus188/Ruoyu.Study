@@ -24,16 +24,6 @@ public enum MistakeReviewStatus
     LearnerVisible = 4,
 }
 
-public enum MistakeProcessAction
-{
-    Unspecified = 0,
-    Created = 1,
-    Analyzed = 2,
-    ReviewConfirmed = 3,
-    ReviewRejected = 4,
-    Reanalyzed = 7,
-}
-
 public enum MistakeReanalyzeJobStatus
 {
     Unspecified = 0,
@@ -191,31 +181,6 @@ public class GetActiveReanalyzeJobsResult
     public List<ReanalyzeJobDto> Jobs { get; set; } = new();
 }
 
-public class UpdateMistakeItemResult
-{
-    public string Id { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public int Subject { get; set; }
-    public int Grade { get; set; }
-    public string SourceUploadId { get; set; } = string.Empty;
-    public MistakeReviewStatus ReviewStatus { get; set; }
-}
-
-public class SubmitMistakeUploadResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public List<string> CreatedItemIds { get; set; } = new();
-}
-
-public class CompleteUploadReviewResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public List<string> RemovedImagePaths { get; set; } = new();
-}
-
 public class MistakePresignedUrlResult
 {
     public string Url { get; set; } = string.Empty;
@@ -235,9 +200,6 @@ public interface IMistakeHttpClient
     Task<ReanalyzeMistakeItemResult> ReanalyzeMistakeItemAsync(string id, string reviewerId, string studentId, string? teacherDescription, CancellationToken ct = default);
     Task<GetReanalyzeJobsResult> GetReanalyzeJobsAsync(string reviewerId, IReadOnlyList<string> jobIds, CancellationToken ct = default);
     Task<GetActiveReanalyzeJobsResult> GetActiveReanalyzeJobsAsync(string reviewerId, CancellationToken ct = default);
-    Task<UpdateMistakeItemResult> UpdateMistakeItemAsync(string id, string studentId, int subject, int grade, IReadOnlyList<MistakeSourceRegionDto>? sourceRegions, CancellationToken ct = default);
-    Task<SubmitMistakeUploadResult> SubmitMistakeUploadAsync(string studentId, int subject, int grade, IReadOnlyList<string> imagePaths, string? rootCause, string sourceUploadId, CancellationToken ct = default);
-    Task<CompleteUploadReviewResult> CompleteUploadReviewAsync(string sourceUploadId, string reviewerId, CancellationToken ct = default);
     Task<MistakePresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
 }
 
@@ -366,56 +328,8 @@ public class MistakeHttpClient : IMistakeHttpClient
     }
 
     // 11. PUT /api/mistakes/{id}
-    public async Task<UpdateMistakeItemResult> UpdateMistakeItemAsync(string id, string studentId, int subject, int grade, IReadOnlyList<MistakeSourceRegionDto>? sourceRegions, CancellationToken ct = default)
-    {
-        var body = new
-        {
-            id,
-            studentId,
-            subject,
-            grade,
-            sourceRegions
-        };
-        var data = await SendAsync<MistakeItemDto>(HttpMethod.Put, $"/api/mistakes/{id}", body, ct);
-
-        var item = data!;
-        return new UpdateMistakeItemResult
-        {
-            Id = item.Id,
-            StudentId = item.StudentId,
-            Subject = item.Subject,
-            Grade = item.Grade,
-            SourceUploadId = item.SourceUploadId,
-            ReviewStatus = item.ReviewStatus
-        };
-    }
-
     // 12. POST /api/mistakes/upload
-    public async Task<SubmitMistakeUploadResult> SubmitMistakeUploadAsync(string studentId, int subject, int grade, IReadOnlyList<string> imagePaths, string? rootCause, string sourceUploadId, CancellationToken ct = default)
-    {
-        var body = new
-        {
-            studentId,
-            subject,
-            grade,
-            imagePaths,
-            rootCause,
-            sourceUploadId
-        };
-        var data = await SendAsync<SubmitMistakeUploadResult>(HttpMethod.Post, "/api/mistakes/upload", body, ct);
-
-        return data!;
-    }
-
     // 13. POST /api/mistakes/complete-review
-    public async Task<CompleteUploadReviewResult> CompleteUploadReviewAsync(string sourceUploadId, string reviewerId, CancellationToken ct = default)
-    {
-        var body = new { sourceUploadId, reviewerId };
-        var data = await SendAsync<CompleteUploadReviewResult>(HttpMethod.Post, "/api/mistakes/complete-review", body, ct);
-
-        return data!;
-    }
-
     // 14. POST /api/mistakes/presigned-url
     public async Task<MistakePresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default)
     {
@@ -510,8 +424,6 @@ public class MistakeHttpClient : IMistakeHttpClient
             review.ErrorKind = status == 202 ? "return_pending" : review.Success ? string.Empty : null;
         }
         if (data is ReanalyzeMistakeItemResult reanalyze) reanalyze.ErrorMessage = reanalyze.Success ? string.Empty : rejected;
-        if (data is SubmitMistakeUploadResult upload) upload.ErrorMessage = upload.Success ? string.Empty : rejected;
-        if (data is CompleteUploadReviewResult complete) complete.ErrorMessage = complete.Success ? string.Empty : rejected;
         if (data is GetReanalyzeJobsResult jobs)
         {
             jobs.ErrorMessage = jobs.Success ? string.Empty : rejected;

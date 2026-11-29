@@ -160,7 +160,6 @@ public interface IStudentHttpClient
     Task<HomeworkImagesResult> PromoteHomeworkImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
     Task DeleteHomeworkImagesAsync(string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default);
     Task<HomeworkImagesResult> PromoteHomeworkAssignmentImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
-    Task DeleteHomeworkAssignmentImagesAsync(string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default);
     Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(string objectPath, CancellationToken ct = default);
     Task<UploadImagesResult> UploadImagesByPathsAsync(string studentId, List<string> stagingPaths, List<string>? clientHashes, string? comments, CancellationToken ct = default);
     Task<CheckImagesExistResult> CheckImagesExistAsync(string studentId, List<string> imageHashes, CancellationToken ct = default);
@@ -276,14 +275,6 @@ public class StudentHttpClient : IStudentHttpClient
         var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<HomeworkImagesResult>>(JsonOptions, ct);
         return response.IsSuccessStatusCode && envelope?.Success == true && envelope.Data != null
             ? envelope.Data : new HomeworkImagesResult { Success = false, ErrorMessage = "Assignment image promotion failed" };
-    }
-
-    public async Task DeleteHomeworkAssignmentImagesAsync(
-        string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default)
-    {
-        using var response = await _httpClient.PostAsJsonAsync("/api/oss/homework-assignment-images/delete",
-            new { studentId, homeworkId, imagePaths }, JsonOptions, ct);
-        response.EnsureSuccessStatusCode();
     }
 
     public async Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(

@@ -20,7 +20,7 @@ builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(...)
 ## 关键设计决策
 
 - ReviewMistakeItem 返回 removedImagePaths，由 Teacher Portal 决定是否调用 Student Service 清理
-- 确认审核后检查上传记录下是否还有待审核条目，全部审核完则调用 CompleteUploadReview
+- 上传记录审核不再由 Teacher Portal 调用 CompleteUploadReview 收尾：该步骤已废弃（批量审核端点于 2026-06-20 移除；Emenda 对受管来源的 CompleteReview 返回 409）
 
 ## AI 重新分析：异步 Job 架构（2026-06 重构）
 

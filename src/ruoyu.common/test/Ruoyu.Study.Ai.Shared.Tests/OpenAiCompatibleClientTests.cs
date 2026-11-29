@@ -47,22 +47,13 @@ public class OpenAiCompatibleClientTests
     }
 
     [Fact]
-    public void Constructor_NonStreaming_SetsFiniteTimeout()
+    public void Constructor_SetsTimeoutFromOptions()
     {
         var options = DefaultOptions();
         options.TimeoutSeconds = 42;
         var client = new OpenAiCompatibleClient(new HttpClient(), options, Logger);
 
         client.HttpClient.Timeout.Should().Be(TimeSpan.FromSeconds(42));
-    }
-
-    [Fact]
-    public void Constructor_Streaming_SetsInfiniteTimeout()
-    {
-        var options = DefaultOptions();
-        var client = new OpenAiCompatibleClient(new HttpClient(), options, Logger, streamIdleTimeoutSeconds: 30);
-
-        client.HttpClient.Timeout.Should().Be(Timeout.InfiniteTimeSpan);
     }
 
     #endregion
@@ -120,58 +111,6 @@ public class OpenAiCompatibleClientTests
 
     #endregion
 
-    #region CallStreamingAsync
-
-    [Fact]
-    public async Task CallStreamingAsync_WithoutSseReader_ThrowsInvalidOperationException()
-    {
-        var options = DefaultOptions();
-        var client = new OpenAiCompatibleClient(new HttpClient(), options, Logger);
-
-        var act = async () => await client.CallStreamingAsync(new { model = "test" }, CancellationToken.None);
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*CallStreamingAsync*streamIdleTimeoutSeconds*");
-    }
-
-    [Fact]
-    public async Task CallStreamingAsync_Success_ReturnsAccumulatedContent()
-    {
-        var sse = "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n" +
-                  "data: {\"choices\":[{\"delta\":{\"content\":\" World\"}}]}\n\n" +
-                  "data: [DONE]\n\n";
-        var handler = new MockStreamingHttpMessageHandler(sse);
-        var httpClient = new HttpClient(handler);
-        var options = DefaultOptions();
-        options.MaxRetries = 1;
-        options.RetryDelayMs = 10;
-        var client = new OpenAiCompatibleClient(httpClient, options, Logger, streamIdleTimeoutSeconds: 30);
-
-        var result = await client.CallStreamingAsync(new { model = "test" }, CancellationToken.None);
-
-        result.Should().Be("Hello World");
-    }
-
-    [Fact]
-    public async Task CallStreamingAsync_5xx_RetriesThenThrows()
-    {
-        var handler = new MockHttpMessageHandler(HttpStatusCode.InternalServerError, "error");
-        var httpClient = new HttpClient(handler);
-        var options = DefaultOptions();
-        options.MaxRetries = 2;
-        options.RetryDelayMs = 10;
-        var client = new OpenAiCompatibleClient(httpClient, options, Logger, streamIdleTimeoutSeconds: 30);
-
-        var act = async () => await client.CallStreamingAsync(new { model = "test" }, CancellationToken.None);
-
-        // EnsureSuccessStatusCode throws HttpRequestException on 5xx; the last attempt is not caught
-        // (catch condition `attempt < MaxRetries` is false), so the exception propagates directly.
-        await act.Should().ThrowAsync<HttpRequestException>();
-        handler.CallCount.Should().Be(2); // CallStreamingAsync starts at attempt 1, retries up to MaxRetries
-    }
-
-    #endregion
-
     #region Mock Handlers
 
     /// <summary>
@@ -198,33 +137,6 @@ public class OpenAiCompatibleClientTests
             {
                 Content = new StringContent(_responseBody, Encoding.UTF8, "application/json"),
             };
-            return Task.FromResult(response);
-        }
-    }
-
-    /// <summary>
-    /// Mock HttpMessageHandler that returns a 200 with SSE body for streaming tests.
-    /// </summary>
-    private class MockStreamingHttpMessageHandler : HttpMessageHandler
-    {
-        private readonly string _sseBody;
-
-        public int CallCount { get; private set; }
-
-        public MockStreamingHttpMessageHandler(string sseBody)
-        {
-            _sseBody = sseBody;
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            CallCount++;
-            var bytes = Encoding.UTF8.GetBytes(_sseBody);
-            var content = new ByteArrayContent(bytes);
-            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
-
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
             return Task.FromResult(response);
         }
     }

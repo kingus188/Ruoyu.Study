@@ -34,14 +34,6 @@ public class RemoveImageFromRecordResult
     public int RemainingImageCount { get; set; }
 }
 
-public class UpdateClassificationResult
-{
-    public bool Success { get; set; }
-    public string? ErrorMessage { get; set; }
-    public bool MistakeDispatched { get; set; }
-    public string? DispatchErrorMessage { get; set; }
-}
-
 public enum RemoveProcessedImagesErrorKind
 {
     None = 0,
