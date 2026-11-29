@@ -134,7 +134,7 @@ async function run() {
 
       await portal.open()
       await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
-      const countHeading = count => p.getByRole('heading',{name:'识别 3 题 · 收录 '+count+' 题',exact:true})
+      const countHeading = count => p.getByRole('heading',{name:(role === 'teacher' ? '任教学科识别' : '识别')+' 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
       const mobile = p.viewportSize()
       for (const [name, size] of [['phone', mobile], ['desktop', {width:1440,height:960}]]) {

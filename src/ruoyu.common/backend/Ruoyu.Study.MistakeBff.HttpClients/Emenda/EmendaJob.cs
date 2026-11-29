@@ -4,4 +4,10 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public EmendaResultCounts? Summary { get; internal init; }
+
+    public EmendaJob ForSubjects(IReadOnlySet<int> subjects) => this with
+    {
+        Questions = Questions.Where(view => subjects.Contains(view.Question.Subject)).ToList(),
+        Summary = null
+    };
 }

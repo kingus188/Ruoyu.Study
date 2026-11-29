@@ -37,7 +37,7 @@ When upgrading the portals from a build with a history selector, serve the new f
 
 This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; teachers additionally need active staff enrollment, a linked student and a recognized question in an assigned subject to open the upload. Emenda owns original images, ordered crops, extraction jobs and mistake content and review history.
 
-Historical Student uploads and the confirmed archive remain readable separately. HTTP 202 acknowledges admission. For a completed detail, the BFF authorizes the full upload and reads Emenda’s GET `/api/intake/extractions/{id}/summary`. It matches the task and revision, sums `groups[].summary.total` across all subjects and grades, and joins the summary’s mistake UUIDs to the current question details for images and operations. A failed or inconsistent summary read fails the detail request. Printed question numbers may be absent or repeated.
+Historical Student uploads and the confirmed archive remain readable separately. HTTP 202 acknowledges admission. For a completed detail, the BFF authorizes the full upload and reads Emenda’s GET `/api/intake/extractions/{id}/summary`. It matches the task and revision, sums `groups[].summary.total` for the learner’s entire upload or the teacher’s assigned subjects across grades, and joins the summary’s mistake UUIDs to the current question details for images and operations. A failed or inconsistent summary read fails the detail request. Printed question numbers may be absent or repeated.
 
 ## Per-question review capabilities
 
@@ -49,7 +49,7 @@ Both archive detail endpoints project the authorized item's statement, original 
 
 Once the review write succeeds, the question immediately shows its confirmed status. If the subsequent detail read fails, the collapsed card keeps that status and offers a retry beside the question. Retrying reads only that question and clears the message when the read succeeds.
 
-The **上传记录** list displays recognition status and opens the result. The list needs no per-upload mistake or summary lookup. The detail shows the same whole-upload totals for learners and authorized staff. Staff subject scope controls writes. Individual confirmation changes the item state independently of the recognition counts.
+The **上传记录** list displays recognition status and opens the result. The list needs no per-upload mistake or summary lookup. The learner sees whole-upload totals. Teachers see recognized, collected and pending counts for their assigned subjects. The BFF applies that scope to list and detail question payloads, individual item reads, crop reads and review actions. Individual confirmation changes the item state independently of the recognition counts.
 
 Both portals' task lists preview the first original in upload order using its authenticated thumbnail. If the task has no original or the thumbnail cannot be loaded, the card shows the worksheet icon.
 
@@ -70,7 +70,7 @@ Each pending card has one confirmation action, labeled **确认错题** for an i
 
 | Capability | Portal operation and scope |
 |---|---|
-| `canReadOriginals` | Read an original belonging to the authorized upload. When the linked student's upload contains a question in an assigned subject, staff can read every original and crop in upload order, including pages and crops from other subjects. Those questions are read-only. Jobs without a matching recognized subject are excluded from the staff list and direct reads. |
+| `canReadOriginals` | Read an original belonging to the authorized upload. When the linked student's upload contains a question in an assigned subject, staff can read every original in upload order. Question content and crops require the question itself to match an assigned subject. Jobs without a matching recognized subject are excluded from the staff list and direct reads. |
 | `canAdjustQuestion` | POST `questions/{questionId}/adjust` with the inspected version, request key and an instruction for the selected pending incorrect or uncertain question. |
 | `canReanalyze` | POST `extractions/{jobId}/reanalyze` with a task-wide hint, request key and inspected version. |
 | `canAddMistake` | Legacy client compatibility. POST `extractions/{jobId}/add-mistake` with a request key and an instruction of 1–2000 characters after trimming. |
@@ -143,12 +143,12 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | Route under `/api/emenda` | Learner | Staff | Behavior |
 |---|---|---|---|
 | `GET /options` | Yes | Yes | Enabled, upload/review, revision, regional AI capabilities and staff subject IDs |
-| `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff jobs filtered by recognized subject overlap, with upstream `hasMore` preserved |
+| `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff jobs filtered by recognized subject overlap and questions filtered to assigned subjects, with upstream `hasMore` preserved |
 | `POST /extractions` | Yes | No | Multipart `studentId` and ordered `images` only; verifies Account Mapping, signs the canonical student and forwards images only. Grade and content identity derive in Emenda. |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/sources/{source}?studentId=&size=` | Yes | In a visible upload | Retained original, byte length and SHA-256 checked; `size=medium/small/thumbnail` returns a bounded JPEG variant after the same checks |
-| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Current revision, question membership and staff access to the upload checked before bytes. Full PNGs use digest verification. Part indexes start at 0. |
+| `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Current revision, question membership and staff assignment to its subject checked before bytes. Full PNGs use digest verification. Part indexes start at 0. |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,rootCause,returnReason}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 
@@ -162,7 +162,7 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 The student switcher selects one linked student. Open an upload in Processing to review its questions. Both portals refresh active uploads and offer a retry when the read fails.
 
-The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff view all images of a matching upload and review questions in their assigned subjects. Current pending items offer confirmation according to the BFF capability. Legacy rejection receipts remain readable but do not create supplement requests.
+The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Staff can view all original pages of a matching upload and inspect and review candidates in their assigned subjects. Current pending items offer confirmation according to the BFF capability. Legacy rejection receipts remain readable but do not create supplement requests.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop bounded read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. A manually repeated unchanged upload preserves the frozen photo bytes and order; Emenda derives its content identity within the authorized student. Service secrets stay server-side. Model text and labels render as plain text.
 

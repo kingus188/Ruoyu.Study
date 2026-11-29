@@ -19,8 +19,8 @@
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <div v-if="selected.summary">
-            <h3>识别 <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
-            <p v-if="reviewQuestions.length" class="summary-counts">
+            <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
+            <p v-if="reviewQuestions.length || reviewer" class="summary-counts">
               <span>判错 {{ outcomes.incorrect }}</span><span v-if="outcomes.unknown">待核实 {{ outcomes.unknown }}</span><span v-if="outcomes.correct">主动收录 {{ outcomes.correct }}</span>
               <span v-if="reviewer && pendingCount !== null">任教学科待确认 {{ pendingCount }}</span>
             </p>
@@ -47,8 +47,7 @@
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
                 <div class="question-tools">
-                  <small v-if="outsideReviewSubjects(view)">仅查看</small>
-                  <button v-else-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
+                  <button v-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
                     :aria-expanded="expandedConfirmed.has(view.question.id)" :aria-controls="expandedConfirmed.has(view.question.id) ? 'question-body-' + view.question.id : undefined"
                     @click="toggleConfirmed(view.question.id)">
                     <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
@@ -86,9 +85,9 @@
                   :evidence="view.question.evidence" :explanation="items[view.question.id]?.reviewStatus === 2 ? view.question.explanation : undefined" />
                 <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
                 <details v-if="items[view.question.id]?.reviewStatus !== 2 && (view.question.explanation || hasCausePanel(view))" class="analysis-details">
-                  <summary>{{ isJudgedMistake(view) && !outsideReviewSubjects(view) ? '解题过程与错因' : '查看解题过程' }}</summary>
+                  <summary>{{ isJudgedMistake(view) ? '解题过程与错因' : '查看解题过程' }}</summary>
                   <MistakeAnswerAnalysis v-if="view.question.explanation" :explanation="view.question.explanation" />
-                  <template v-if="!outsideReviewSubjects(view) && items[view.question.id]">
+                  <template v-if="items[view.question.id]">
                     <p v-if="isJudgedMistake(view) && items[view.question.id]!.rootCause && (items[view.question.id]!.reviewStatus !== 1 || !options?.canReview)" class="root-cause">错因记录：{{ items[view.question.id]!.rootCause }}</p>
                     <div v-if="version > 0 && items[view.question.id]!.reviewStatus === 1" class="action-form">
                       <label v-if="options?.canReview && isJudgedMistake(view)">核对错因（可选）<textarea v-model="roots[view.question.id]" maxlength="8000" :disabled="writing" /></label>
@@ -97,7 +96,7 @@
                   </template>
                 </details>
                 <p v-if="items[view.question.id]?.reviewStatus === 2 && items[view.question.id]?.rootCause" class="root-cause">核对后的错因：{{ items[view.question.id]?.rootCause }}</p>
-                <div v-if="!outsideReviewSubjects(view) && items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
+                <div v-if="items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
                   <template v-if="panel === 'remove-' + view.question.id">
@@ -115,7 +114,7 @@
                     </button>
                   </div>
                 </div>
-                <div v-else-if="!outsideReviewSubjects(view) && items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
+                <div v-else-if="items[view.question.id] && items[view.question.id]!.reviewStatus !== 2" class="decision">
                   <button v-if="canRemoveMistake(view)" class="remove-mistake" type="button" :disabled="writing || detailLoading"
                     :data-trigger="'remove-' + view.question.id" @click="togglePanel('remove-' + view.question.id)">
                     <span aria-hidden="true" class="remove-icon"></span>{{ removalLabel(view) }}
@@ -148,7 +147,7 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, outsideReviewSubjects, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, roots, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
@@ -171,14 +170,14 @@ const outcomes = computed(() => {
   return counts
 })
 const pendingCount = computed(() => {
-  const scoped = reviewQuestions.value.filter(view => view.itemId && !outsideReviewSubjects(view))
+  const scoped = reviewQuestions.value.filter(view => view.itemId)
   if (scoped.some(view => !items.value[view.question.id] || itemErrors.value[view.question.id])) return null
   return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
 })
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
 function hasCausePanel(view: EmendaQuestionView) {
   const item = items.value[view.question.id]
-  return !outsideReviewSubjects(view) && isJudgedMistake(view) && !!item && (item.reviewStatus === 1 || !!item.rootCause)
+  return isJudgedMistake(view) && !!item && (item.reviewStatus === 1 || !!item.rootCause)
 }
 function questionPages(view: EmendaQuestionView) {
   return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
@@ -218,7 +217,6 @@ function toggleConfirmed(id: string) {
   else expandedConfirmed.value.add(id)
 }
 function showQuestionBody(view: EmendaQuestionView) {
-  if (outsideReviewSubjects(view)) return true
   const id = view.question.id
   if (items.value[id]?.reviewStatus === 2) return expandedConfirmed.value.has(id)
   return !view.itemId || !!items.value[id] || !!itemErrors.value[id]

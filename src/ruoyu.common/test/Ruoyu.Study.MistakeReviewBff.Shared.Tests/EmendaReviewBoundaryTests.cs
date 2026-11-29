@@ -189,25 +189,46 @@ public sealed class EmendaReviewBoundaryTests
         _client.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task MixedSubjectUploadExposesAllPagesAndCropsButOnlyAssignedQuestionsCanBeReviewed()
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    public async Task MixedUploadShowsBothOriginalsAndOnlyAssignedQuestions(int assigned, int other)
     {
-        var controller = Controller(true, true, 2);
-        var foreign = Guid.NewGuid();
-        var job = Job(Question(_question, 2), Question(foreign, 3));
-        var firstPage = job.Sources[0] with { Id = Guid.NewGuid() };
-        job = job with { Sources = [firstPage, .. job.Sources] };
-        _client.Setup(c => c.ListJobsAsync(Student, 1, default)).ReturnsAsync([Job(), Job(Question(foreign, 3)), job]);
+        var controller = Controller(true, true, assigned);
+        var own = Question(_question, assigned);
+        var foreign = Question(Guid.NewGuid(), other);
+        var job = Job(own, foreign);
+        byte[] original = [1, 2, 3];
+        var page = job.Sources.Single() with { Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(original)) };
+        job = job with { Sources = [page, page with { Id = Guid.NewGuid() }] };
+        _client.Setup(c => c.ListJobsAsync(Student, 1, default)).ReturnsAsync([Job(), Job(foreign), job]);
         _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
-        _client.Setup(c => c.WithResultSummaryAsync(job, default)).ReturnsAsync(job);
-        Assert.Equal(job, Assert.Single(Data<List<EmendaJob>>(await controller.ListAsync(Student))));
-        Assert.Equal(job, Data<EmendaJob>(await controller.GetAsync(_job, Student, default)));
-        _client.Setup(c => c.ReadSourceVariantAsync(_job, firstPage.Id, "thumbnail", default)).ReturnsAsync(new EmendaImage([1], "image/jpeg"));
-        Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, firstPage.Id, Student, default, "thumbnail"));
-        _client.Setup(c => c.ReadCropVariantAsync(_job, foreign, 1, 0, "small", default)).ReturnsAsync(new EmendaImage([2], "image/jpeg"));
-        Assert.IsType<FileContentResult>(await controller.CropAsync(_job, foreign, 1, 0, Student, default, "small"));
-        Assert.Equal(403, Code(await controller.ReviewAsync(_job, foreign, Student, new(1, 2, null, null), default)));
-        Assert.Equal(403, Code(await controller.MistakeAsync(_job, foreign, Student, default)));
+        _client.Setup(c => c.WithResultSummaryAsync(job, default, It.Is<IReadOnlySet<int>>(s => s.SetEquals(new[] { assigned }))))
+            .ReturnsAsync(job with { Questions = [own] });
+        var listed = Assert.Single(Data<List<EmendaJob>>(await controller.ListAsync(Student)));
+        var detail = Data<EmendaJob>(await controller.GetAsync(_job, Student, default));
+        foreach (var visible in new[] { listed, detail })
+        {
+            Assert.Equal(own, Assert.Single(visible.Questions));
+            Assert.Equal(job.Sources, visible.Sources);
+        }
+
+        foreach (var source in job.Sources)
+        {
+            _client.Setup(c => c.ReadSourceAsync(_job, source.Id, default)).ReturnsAsync(new EmendaImage(original, "image/png"));
+            _client.Setup(c => c.ReadSourceVariantAsync(_job, source.Id, "thumbnail", default)).ReturnsAsync(new EmendaImage([1], "image/jpeg"));
+            Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, source.Id, Student, default));
+            Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, source.Id, Student, default, "thumbnail"));
+        }
+
+        _client.Setup(c => c.ReadCropVariantAsync(_job, _question, 1, 0, "small", default)).ReturnsAsync(new EmendaImage([2], "image/jpeg"));
+        Assert.IsType<FileContentResult>(await controller.CropAsync(_job, _question, null, 0, Student, default, "small"));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, foreign.Question.Id, 1, 0, Student, default)));
+        Assert.Equal(403, Code(await controller.CropAsync(_job, foreign.Question.Id, null, 0, Student, default, "small")));
+        SetupItem(assigned);
+        Assert.IsType<OkObjectResult>(await controller.MistakeAsync(_job, _question, Student, default));
+        Assert.Equal(403, Code(await controller.MistakeAsync(_job, foreign.Question.Id, Student, default)));
+        Assert.Equal(403, Code(await controller.ReviewAsync(_job, foreign.Question.Id, Student, new(1, 2, null, null), default)));
     }
 
     [Theory]
