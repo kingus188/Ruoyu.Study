@@ -45,7 +45,7 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.Equal(before.Status, after.Status);
         Assert.Equal(Fixture.Legacy, after.ImagePaths[0].Path);
         Assert.Equal("homework", after.ImagePaths[0].Type);
-        var fingerprint = Assert.Single(await fresh.ImageFingerprints.ToListAsync());
+        var fingerprint = Assert.Single(await fresh.Set<ImageFingerprintEntity>().ToListAsync());
         Assert.Equal(Fixture.Legacy, fingerprint.OssPath);
         Assert.Equal(Hash(bytes), fingerprint.Hash);
     }
@@ -74,7 +74,8 @@ public sealed class ImageObjectWritesPostgresTests
         await using var fixture = await Fixture.CreateAsync();
         await using var context = fixture.CreateContext();
         var service = fixture.Service(context);
-        var first = await service.UploadImagesAsync(new() { StudentId = "student-a" }, new() { Jpeg(1), Jpeg(2), Jpeg(3) });
+        var first = await service.UploadImagesFromStagingAsync(new() { StudentId = "student-a" },
+            new() { fixture.Stage(Jpeg(1)), fixture.Stage(Jpeg(2)), fixture.Stage(Jpeg(3)) });
         var record = first.Record!;
         Assert.NotEqual(Guid.Empty, record.ContentRevision);
         var originals = record.ImagePaths.ToDictionary(e => e.Path, e => fixture.Objects[e.Path]);
@@ -130,7 +131,7 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.Equal("homework", record.ImagePaths[0].Type);
         Assert.Equal(legacy, fixture.Objects[Fixture.Legacy]);
         Assert.DoesNotContain(Fixture.Legacy, fixture.Deletes);
-        Assert.Equal(Fixture.Legacy, (await fresh.ImageFingerprints.SingleAsync(e => e.UploadRecordId == other)).OssPath);
+        Assert.Equal(Fixture.Legacy, (await fresh.Set<ImageFingerprintEntity>().SingleAsync(e => e.UploadRecordId == other)).OssPath);
         using var expected = new MagickImage(legacy);
         expected.Rotate(angle == -90 ? 270 : angle);
         using var actual = new MagickImage(fixture.Objects[path]);
@@ -181,7 +182,7 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.Equal(first.ContentRevision, replay.Record!.ContentRevision);
         Assert.Equal(first.ContentRevision, (await service.GetReturnedRecordOperationAsync("revision-return"))!.Record!.ContentRevision);
         var revision = first.ContentRevision;
-        foreach (var operation in new[] { "single", "many", "admin", "processed" })
+        foreach (var operation in new[] { "single", "many", "processed" })
         {
             var current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
             var path = current.ImagePaths[0].Path;
@@ -189,7 +190,6 @@ public sealed class ImageObjectWritesPostgresTests
             {
                 case "single": Assert.True((await service.RemoveImageFromRecordAsync(first.Id, "student-a", 0)).Success); break;
                 case "many": Assert.True((await service.RemoveImagesFromRecordAsync(first.Id, "student-a", new() { path })).Success); break;
-                case "admin": Assert.True((await service.AdminRemoveImagesFromRecordAsync(first.Id, new() { path })).Success); break;
                 case "processed": Assert.True((await service.RemoveProcessedImagesAsync(first.Id, new() { path })).Success); break;
             }
             current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
@@ -204,7 +204,7 @@ public sealed class ImageObjectWritesPostgresTests
 
     public static IEnumerable<object[]> FailureCases()
     {
-        foreach (var operation in new[] { "upload", "staging", "append", "rotate" })
+        foreach (var operation in new[] { "staging", "append", "rotate" })
         {
             foreach (var stage in new[] { "oss", "fingerprint", "record", "save-before", "save-after", "cancel" })
                 yield return new object[] { operation, stage };
@@ -234,10 +234,10 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.DoesNotContain(Fixture.Legacy, fixture.Deletes);
         await using var fresh = fixture.CreateContext();
         var records = await fresh.ImageUploadRecords.ToListAsync();
-        var fingerprints = await fresh.ImageFingerprints.ToListAsync();
+        var fingerprints = await fresh.Set<ImageFingerprintEntity>().ToListAsync();
         if (stage == "save-after")
         {
-            Assert.Equal(operation is "upload" or "staging" ? 2 : 1, records.Count);
+            Assert.Equal(operation == "staging" ? 2 : 1, records.Count);
             Assert.Equal(operation == "rotate" ? 1 : 2, fingerprints.Count);
             Assert.All(fingerprints, fp => Assert.Equal(Hash(fixture.Objects[fp.OssPath]), fp.Hash));
         }
@@ -258,7 +258,6 @@ public sealed class ImageObjectWritesPostgresTests
     }
 
     [Theory]
-    [InlineData("upload")]
     [InlineData("staging")]
     [InlineData("append")]
     public async Task PostCommitQueueFailure_RetainsPublishedImages(string operation)
@@ -354,7 +353,7 @@ public sealed class ImageObjectWritesPostgresTests
         Assert.Empty(edit.ChangeTracker.Entries());
         await using var fresh = fixture.CreateContext();
         Assert.Equal((int)UploadStatus.Processing, (await fresh.ImageUploadRecords.SingleAsync()).Status);
-        Assert.Equal(Fixture.Legacy, (await fresh.ImageFingerprints.SingleAsync()).OssPath);
+        Assert.Equal(Fixture.Legacy, (await fresh.Set<ImageFingerprintEntity>().SingleAsync()).OssPath);
         Assert.Empty(fixture.Deletes);
         await AssertPublishedAsync(fixture, id);
     }
@@ -377,7 +376,6 @@ public sealed class ImageObjectWritesPostgresTests
 
     private static Task<UploadImagesResult> WriteAsync(ImageUploadDomainService service, string operation, Guid id, string staging) => operation switch
     {
-        "upload" => service.UploadImagesAsync(new() { StudentId = "student-a" }, new() { Jpeg(2) }),
         "staging" => service.UploadImagesFromStagingAsync(new() { StudentId = "student-a" }, new() { staging }),
         "append" => service.AppendImagesToRecordAsync(id, "student-a", new() { staging }),
         _ => throw new ArgumentException("Unknown operation.")
@@ -388,7 +386,7 @@ public sealed class ImageObjectWritesPostgresTests
         await using var fresh = fixture.CreateContext();
         var record = (await new ImageUploadRecordRepository(fresh).GetByIdAsync(id))!;
         Assert.NotEqual(Guid.Empty, record.ContentRevision);
-        var fingerprints = await fresh.ImageFingerprints.Where(e => e.UploadRecordId == id).ToListAsync();
+        var fingerprints = await fresh.Set<ImageFingerprintEntity>().Where(e => e.UploadRecordId == id).ToListAsync();
         Assert.Equal(record.ImagePaths.Count, fingerprints.Count);
         foreach (var entry in record.ImagePaths)
             Assert.Equal(Hash(fixture.Objects[entry.Path]), Assert.Single(fingerprints.Where(e => e.OssPath == entry.Path)).Hash);

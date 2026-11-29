@@ -9,6 +9,7 @@ using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
+using Ruoyu.Study.Student.Database.Entities;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -29,113 +30,32 @@ public class ImageUploadDomainServiceTests : TestBase
             _mockImageUploadLogger.Object, new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
-    [Fact]
-    public async Task UploadImagesAsync_ShouldUploadAndSaveToDb()
+    /// <summary>
+    /// Test arrangement: stores the images through the live staging upload path. The retired
+    /// byte-array entry point no longer exists, so tests hand their bytes to this helper instead.
+    /// </summary>
+    private Task<UploadImagesResult> ArrangeUploadAsync(ImageUploadRecordModel record, List<byte[]> images)
     {
-        var record = new ImageUploadRecordModel
+        var stagingPaths = new List<string>(images.Count);
+        var clientHashes = new List<string>(images.Count);
+        for (var i = 0; i < images.Count; i++)
         {
-            StudentId = "student-1",
-            Comments = "test upload"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+            stagingPaths.Add($"uploads/staging/{Guid.NewGuid():N}/image_{i}.jpg");
+            clientHashes.Add(ComputeSha256Hash(images[i]));
+        }
 
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+        // Operations under test that rewrite an image (for example rotation) upload the new bytes.
         _mockOssService.Setup(x => x.UploadAsync(
                 It.IsAny<byte[]>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<OssBucket>(),
                 It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+            .ReturnsAsync((byte[] _, string fileName, string _, OssBucket _, string? folder) => $"uploads/{folder}/{fileName}");
 
-        var result = await _service.UploadImagesAsync(record, images);
-
-        Assert.True(result.Success);
-        Assert.NotNull(result.Record);
-        Assert.NotEqual(Guid.Empty, result.Record.Id);
-        Assert.Equal((int)UploadStatus.Pending, result.Record.Status);
-        Assert.Single(result.Record.ImagePaths);
-        Assert.Empty(result.Duplicates);
-    }
-
-    [Fact]
-    public async Task UploadImagesAsync_WhenOssUploadFailsOnSecondImage_ShouldRollbackFirstImage()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
-
-        int callCount = 0;
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync(() =>
-            {
-                callCount++;
-                if (callCount == 1) return "uploads/student-1/2026/05/03/record/upload_0.jpg";
-                throw new Exception("OSS upload failed");
-            });
-
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true);
-
-        await Assert.ThrowsAsync<Exception>(() => _service.UploadImagesAsync(record, images));
-
-        // Verify the first uploaded file was cleaned up
-        _mockOssService.Verify(x => x.DeleteAsync("uploads/student-1/2026/05/03/record/upload_0.jpg"), Times.Once);
-    }
-
-    [Fact]
-    public async Task UploadImagesAsync_WhenSameImageInBatch_ShouldReturnDuplicate()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var sameImage = new byte[] { 1, 2, 3 };
-        var images = new List<byte[]> { sameImage, sameImage };
-
-        var result = await _service.UploadImagesAsync(record, images);
-
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Duplicates);
-    }
-
-    [Fact]
-    public async Task UploadImagesAsync_WhenImageAlreadyExistsInDb_ShouldReturnDuplicates()
-    {
-        var existingRecord = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var existingImage = new byte[] { 1, 2, 3 };
-        var existingImages = new List<byte[]> { existingImage };
-
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        await _service.UploadImagesAsync(existingRecord, existingImages);
-
-        var newRecord = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var newImages = new List<byte[]> { existingImage };
-
-        var result = await _service.UploadImagesAsync(newRecord, newImages);
-
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Duplicates);
-        Assert.NotEqual(Guid.Empty, result.Duplicates[0].UploadRecordId);
+        return _service.UploadImagesFromStagingAsync(record, stagingPaths, clientHashes);
     }
 
     [Fact]
@@ -147,15 +67,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var fetched = await _service.GetUploadRecordAsync(uploadResult.Record!.Id, "student-1");
 
@@ -173,15 +85,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var fetched = await _service.GetUploadRecordAsync(uploadResult.Record!.Id, "student-2");
 
@@ -197,16 +101,9 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var deleted = await _service.DeleteUploadRecordAsync(uploadResult.Record!.Id, "student-1");
 
@@ -224,15 +121,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         Assert.NotNull(entity);
@@ -255,15 +144,7 @@ public class ImageUploadDomainServiceTests : TestBase
         var image2 = new byte[] { 4, 5, 6 };
         var images = new List<byte[]> { image1, image2 };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync((byte[] data, string fn, string ct, OssBucket b, string? f) => $"uploads/{fn}");
-
-        await _service.UploadImagesAsync(record, images);
+        await ArrangeUploadAsync(record, images);
 
         var hash1 = ComputeSha256Hash(image1);
         var hash3 = "nonexistent_hash";
@@ -286,15 +167,7 @@ public class ImageUploadDomainServiceTests : TestBase
             };
             var images = new List<byte[]> { new byte[] { (byte)(i + 1) } };
 
-            _mockOssService.Setup(x => x.UploadAsync(
-                    It.IsAny<byte[]>(),
-                    It.IsAny<string>(),
-                    It.IsAny<string>(),
-                    It.IsAny<OssBucket>(),
-                    It.IsAny<string?>()))
-                .ReturnsAsync($"uploads/upload_{i}.jpg");
-
-            await _service.UploadImagesAsync(record, images);
+            await ArrangeUploadAsync(record, images);
         }
 
         var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, 1, 3);
@@ -318,16 +191,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync((byte[] data, string fileName, string contentType, OssBucket bucket, string? folder) =>
-                $"uploads/student-1/2026/05/03/record/upload_{fileName}");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Processing;
@@ -351,15 +215,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Processing;
@@ -388,15 +244,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var result = await _service.MarkUploadRecordAsReturnedAsync(
             uploadResult.Record!.Id,
@@ -421,15 +269,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         // Call without returnReason (back-compat: existing callers that don't supply it).
         var result = await _service.MarkUploadRecordAsReturnedAsync(
@@ -453,15 +293,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Processing;
@@ -484,15 +316,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var result = await _service.MarkUploadRecordAsReturnedAsync(
             uploadResult.Record!.Id,
@@ -501,8 +325,6 @@ public class ImageUploadDomainServiceTests : TestBase
 
         Assert.False(result);
     }
-
-
 
     [Fact]
     public async Task UploadImagesFromStagingAsync_ShouldUploadFromStaging()
@@ -572,15 +394,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         
         var result = await _service.RemoveImageFromRecordAsync(
             uploadResult.Record!.Id, 
@@ -627,15 +441,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         
         await _unitOfWork.SaveChangesAsync();
         
@@ -665,19 +471,12 @@ public class ImageUploadDomainServiceTests : TestBase
             "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwDEAAAAAAD/2Q==");
         var images = new List<byte[]> { testImageData };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
         _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
             .ReturnsAsync(new MemoryStream(testImageData));
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id, 
@@ -700,15 +499,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id, 
@@ -728,15 +519,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id, 
@@ -756,15 +539,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id,
@@ -792,15 +567,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id,
@@ -820,15 +587,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
             uploadResult.Record!.Id,
@@ -848,15 +607,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         Assert.NotNull(entity);
@@ -886,15 +637,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        await _service.UploadImagesAsync(record, images);
+        await ArrangeUploadAsync(record, images);
 
         var (items, totalCount) = await _service.GetProcessingUploadRecordsAsync(1, 10);
 
@@ -912,15 +655,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
 
         // Mark as Processing
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
@@ -950,19 +685,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync((byte[] data, string fn, string ct, OssBucket b, string? f) =>
-                $"uploads/student-1/2026/05/03/record/{fn}");
-
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         Assert.NotNull(uploadResult.Record);
         Assert.Equal(2, uploadResult.Record.ImagePaths.Count);
 
@@ -984,7 +710,7 @@ public class ImageUploadDomainServiceTests : TestBase
 
         // REQ-DELETE-05: fingerprints must be preserved (images were migrated, not deleted from OSS).
         // Both fingerprints (for the removed image and the remaining image) must still exist.
-        Assert.Equal(2, _dbContext.ImageFingerprints.Count());
+        Assert.Equal(2, _dbContext.Set<ImageFingerprintEntity>().Count());
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(pathToRemove));
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(remaining.ImagePaths[0].Path));
     }
@@ -998,18 +724,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         Assert.NotNull(uploadResult.Record);
 
         var pathToRemove = uploadResult.Record.ImagePaths[0].Path;
@@ -1028,7 +746,7 @@ public class ImageUploadDomainServiceTests : TestBase
         // REQ-DELETE-05: fingerprint must be preserved (image was migrated to mistakes/, not deleted from OSS).
         // The fingerprint's upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL),
         // but the fingerprint row itself remains for future dedup.
-        Assert.Single(_dbContext.ImageFingerprints);
+        Assert.Single(_dbContext.Set<ImageFingerprintEntity>());
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(pathToRemove));
     }
 
@@ -1045,23 +763,17 @@ public class ImageUploadDomainServiceTests : TestBase
         var record = new ImageUploadRecordModel { StudentId = "student-1" };
         var imageBytes = new byte[] { 7, 8, 9, 10, 11 };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
         // Step 1: initial upload
-        var uploadResult = await _service.UploadImagesAsync(record, new List<byte[]> { imageBytes });
+        var uploadResult = await ArrangeUploadAsync(record, new List<byte[]> { imageBytes });
         Assert.True(uploadResult.Success);
         var originalPath = uploadResult.Record!.ImagePaths[0].Path; // uploads/student-1/...
         Assert.StartsWith("uploads/", originalPath);
 
-        // Step 2: simulate migration — original uploads/ object gone, mistakes/ object present
-        var migratedPath = "mistakes/student-1/2026/05/03/record/upload_0.jpg";
+        // Step 2: simulate migration — original uploads/ object gone, mistakes/ object present.
+        // The polling worker moves the object by swapping the uploads/ prefix for mistakes/.
+        var migratedPath = "mistakes/" + originalPath["uploads/".Length..];
         _mockOssService.Setup(x => x.ObjectExistsAsync(originalPath)).ReturnsAsync(false);
         _mockOssService.Setup(x => x.ObjectExistsAsync(migratedPath)).ReturnsAsync(true);
 
@@ -1074,12 +786,12 @@ public class ImageUploadDomainServiceTests : TestBase
 
         // Fingerprint must still be present, pointing at the old uploads/ path (lazy validation
         // will correct it on the next dedup hit).
-        Assert.Single(_dbContext.ImageFingerprints);
+        Assert.Single(_dbContext.Set<ImageFingerprintEntity>());
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(originalPath));
 
         // Step 3: re-upload the same bytes — dedup must hit via lazy validation
         var secondRecord = new ImageUploadRecordModel { StudentId = "student-1" };
-        var secondResult = await _service.UploadImagesAsync(secondRecord, new List<byte[]> { imageBytes });
+        var secondResult = await ArrangeUploadAsync(secondRecord, new List<byte[]> { imageBytes });
 
         Assert.False(secondResult.Success);
         Assert.NotEmpty(secondResult.Duplicates);
@@ -1159,15 +871,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
+        var uploadResult = await ArrangeUploadAsync(record, images);
         await _unitOfWork.SaveChangesAsync();
 
         _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
@@ -1198,16 +902,9 @@ public class ImageUploadDomainServiceTests : TestBase
         var seedImage = new byte[] { 1, 2, 3 };
         var seedImages = new List<byte[]> { seedImage };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
-        await _service.UploadImagesAsync(seedRecord, seedImages);
+        await ArrangeUploadAsync(seedRecord, seedImages);
 
         // The client hash matches the seeded image's real SHA-256, so dedup must trigger
         // without downloading the staging object.

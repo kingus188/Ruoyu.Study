@@ -43,7 +43,7 @@ src/services/ruoyu.student/
 | `ImageFingerprintRepository.cs` | 将领域模型与 EF Core 实体互相映射，实现仓储接口 | 内部实现可重构，对外契约不变 |
 | `ImageFingerprintEntity.cs` | EF Core 实体类，表名为 `image_fingerprint` | 列名、约束、索引在 DbContext 中配置 |
 | `StudentDbContext.cs` | 定义 `DbSet<ImageFingerprintEntity>`，配置 `(hash, student_id)` 索引与 `upload_record_id` 外键+级联删除 | 变更需走迁移 |
-| `ImageUploadDomainService.cs` | 暴露 `UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` / `CheckImagesExistAsync` / `RemoveImagesFromRecordAsync` / `RemoveImageFromRecordAsync` / `RotateUploadImageAsync` / `DeleteUploadRecordAsync` 等入口，内部使用 `ComputeSha256Hash` + `IImageFingerprintRepository` 完成去重与指纹维护。`UploadImagesFromStagingAsync` 与 `AppendImagesToRecordAsync` 接受可选参数 `clientHashes`，非空且数量匹配时直接采用、跳过 OSS 下载；为空或数量不匹配时回退到下载 staging 文件计算哈希 | 公开方法签名改变需评审 |
+| `ImageUploadDomainService.cs` | 暴露 `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` / `CheckImagesExistAsync` / `RemoveImagesFromRecordAsync` / `RemoveImageFromRecordAsync` / `RotateUploadImageAsync` / `DeleteUploadRecordAsync` 等入口，内部使用 `ComputeSha256Hash` + `IImageFingerprintRepository` 完成去重与指纹维护。`UploadImagesFromStagingAsync` 与 `AppendImagesToRecordAsync` 接受可选参数 `clientHashes`，非空且数量匹配时直接采用、跳过 OSS 下载；为空或数量不匹配时回退到下载 staging 文件计算哈希 | 公开方法签名改变需评审 |
 
 ---
 
@@ -158,6 +158,8 @@ private async Task<List<string>> ResolveImageHashes(
 ## 3. 数据流描述
 
 ### 3.1 上传路径（以 `UploadImagesAsync` 为例）
+
+> 注：接收原始字节数组的 `UploadImagesAsync` 已随 gRPC 下线移除，下图仅保留为去重流程的历史示意；现行路径见 3.1.1，同批/跨批去重步骤相同。
 
 ```
 [Caller]
@@ -387,7 +389,7 @@ GetByHashesAndStudentIdAsync(hashes, studentId) 返回 existingFingerprints
 
 **前缀来源**：`Ruoyu.Study.Common.Constants.OssPathPrefixConstants.All`（来自 `ruoyu.common`），值为 `["uploads/", "mistakes/", "homework/"]`。前缀是系统内部命名空间约定（`uploads/` 上传中、`mistakes/` 已审核错题、`homework/` 作业图片预留），不随环境变化，故提取到共享常量类硬编码，详见 [common constants.md](../../../../../../ruoyu.common/docs/constants.md#osspathprefixconstants--oss-路径前缀)。
 
-**与现有去重的衔接**：`UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` 三处跨批查重入口在拿到 `existingFingerprints` 后，统一调 `ValidateAndUpdateFingerprintAsync` 过滤；验证失败的指纹不计入 `Duplicates`。
+**与现有去重的衔接**：`UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` 两处跨批查重入口在拿到 `existingFingerprints` 后，统一调 `ValidateAndUpdateFingerprintAsync` 过滤；验证失败的指纹不计入 `Duplicates`。
 
 ### 3.7 对账路径（FingerprintCleanupWorker 孤儿指纹扫描）
 

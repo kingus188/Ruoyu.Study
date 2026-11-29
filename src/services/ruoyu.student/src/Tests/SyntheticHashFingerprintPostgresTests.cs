@@ -18,6 +18,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Host.Services.ImageUpload;
 using Xunit;
+using Ruoyu.Study.Student.Database.Entities;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -43,7 +44,7 @@ public sealed class SyntheticHashFingerprintPostgresTests
         await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
 
         var guidHash = Guid.NewGuid().ToString();
-        context.ImageFingerprints.AddRange(
+        context.Set<ImageFingerprintEntity>().AddRange(
             Row(guidHash, "uploads/synth-pg/guid.jpg"),
             Row(new string('a', 64), "uploads/synth-pg/real.jpg"),
             Row(new string('b', 36), "uploads/synth-pg/nonguid36.jpg"));
@@ -95,7 +96,7 @@ public sealed class SyntheticHashFingerprintPostgresTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 Version = 0
             });
-        context.ImageFingerprints.AddRange(
+        context.Set<ImageFingerprintEntity>().AddRange(
             RowWithRecord(Guid.NewGuid().ToString(), "uploads/synth-pg/guid-a.jpg", firstRowId, firstRecordId),
             RowWithRecord(Guid.NewGuid().ToString(), "mistakes/synth-pg/guid-b.jpg", secondRowId, secondRecordId));
         await context.SaveChangesAsync();

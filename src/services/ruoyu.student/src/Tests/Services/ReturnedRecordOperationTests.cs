@@ -10,6 +10,7 @@ using Moq;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
+using Ruoyu.Study.Student.Database.Entities;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -64,7 +65,7 @@ public class ReturnedRecordOperationTests : TestBase
         // Exactly one returned record and one fingerprint row were produced.
         await _unitOfWork.SaveChangesAsync();
         var records = await _dbContext.ImageUploadRecords.ToListAsync();
-        var fingerprints = await _dbContext.ImageFingerprints.ToListAsync();
+        var fingerprints = await _dbContext.Set<ImageFingerprintEntity>().ToListAsync();
         Assert.Single(records);
         Assert.Single(fingerprints);
     }
@@ -95,7 +96,7 @@ public class ReturnedRecordOperationTests : TestBase
         // The conflicting attempts created nothing new.
         await _unitOfWork.SaveChangesAsync();
         Assert.Single(await _dbContext.ImageUploadRecords.ToListAsync());
-        Assert.Single(await _dbContext.ImageFingerprints.ToListAsync());
+        Assert.Single(await _dbContext.Set<ImageFingerprintEntity>().ToListAsync());
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public class ReturnedRecordOperationTests : TestBase
         Assert.Empty(await _dbContext.ReturnedRecordOperations.ToListAsync());
 
         // Both creations stored real SHA-256 hex fingerprints.
-        var fingerprints = await _dbContext.ImageFingerprints.ToListAsync();
+        var fingerprints = await _dbContext.Set<ImageFingerprintEntity>().ToListAsync();
         Assert.Equal(2, fingerprints.Count);
         foreach (var fingerprint in fingerprints)
         {
@@ -197,7 +198,7 @@ public class ReturnedRecordOperationTests : TestBase
         // No partial writes anywhere: record, fingerprint and operation rows.
         await _unitOfWork.SaveChangesAsync();
         Assert.Empty(await _dbContext.ImageUploadRecords.ToListAsync());
-        Assert.Empty(await _dbContext.ImageFingerprints.ToListAsync());
+        Assert.Empty(await _dbContext.Set<ImageFingerprintEntity>().ToListAsync());
         Assert.Empty(await _dbContext.ReturnedRecordOperations.ToListAsync());
 
         // The read-back cannot find the operation either: it was never created.
@@ -221,7 +222,7 @@ public class ReturnedRecordOperationTests : TestBase
         Assert.Equal(ReturnedRecordOperationOutcome.Created, retried.Outcome);
 
         await _unitOfWork.SaveChangesAsync();
-        var fingerprints = await _dbContext.ImageFingerprints.ToListAsync();
+        var fingerprints = await _dbContext.Set<ImageFingerprintEntity>().ToListAsync();
         Assert.Equal(2, fingerprints.Count);
 
         // Every stored hash is a real 64-character lowercase hex SHA-256,

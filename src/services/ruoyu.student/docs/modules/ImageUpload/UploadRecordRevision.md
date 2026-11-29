@@ -4,7 +4,7 @@
 
 ## 新对象键与发布边界
 
-`UploadImagesAsync`、`UploadImagesFromStagingAsync`、`AppendImagesToRecordAsync`、[RotateUploadImageAsync](./ImageRotation.md) 共用新键规则：
+`UploadImagesFromStagingAsync`、`AppendImagesToRecordAsync`、[RotateUploadImageAsync](./ImageRotation.md) 共用新键规则：
 
 ```text
 uploads/{studentId}/{yyyy}/{MM}/{dd}/{recordId}/image_{randomGuid:N}.jpg

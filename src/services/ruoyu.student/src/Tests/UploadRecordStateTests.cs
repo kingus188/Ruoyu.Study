@@ -227,47 +227,6 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // Admin operations: not blocked by Processing status
-    // ============================================================
-
-    [Fact]
-    public async Task AdminDelete_ProcessingRecord_ShouldFail()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
-
-        var result = await _domainService.AdminDeleteUploadRecordAsync(record.Id);
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public async Task AdminDelete_PendingRecord_ShouldSucceed()
-    {
-        _ossServiceMock
-            .Setup(x => x.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true);
-
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Pending);
-
-        var result = await _domainService.AdminDeleteUploadRecordAsync(record.Id);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public async Task AdminResetStatus_ProcessingToPending_ShouldSucceed()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
-
-        var result = await _domainService.AdminResetUploadRecordStatusAsync(record.Id, DomainUploadStatus.Pending);
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAsync(record.Id);
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.Pending, updated.Status);
-    }
-
-    // ============================================================
     // DeleteUploadRecordAfterReview logic
     // ============================================================
 

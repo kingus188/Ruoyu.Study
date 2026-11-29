@@ -142,14 +142,11 @@ public sealed class SourceSnapshotPostgresTests
 
     [Theory]
     [InlineData("delete")]
-    [InlineData("admin-delete")]
     [InlineData("remove-one")]
     [InlineData("remove-many")]
-    [InlineData("admin-remove")]
     [InlineData("processed-part")]
     [InlineData("processed-all")]
     [InlineData("after-review")]
-    [InlineData("admin-review")]
     [InlineData("rotate")]
     [InlineData("append")]
     public async Task EveryStudentMutationRefusesFrozenSourcesAndPreservesFingerprintsTombstoneAndBytesAsync(string operation)
@@ -160,14 +157,11 @@ public sealed class SourceSnapshotPostgresTests
         await Assert.ThrowsAsync<SourceFrozenException>(() => operation switch
         {
             "delete" => service.DeleteUploadRecordAsync(record.Id, "student-a"),
-            "admin-delete" => service.AdminDeleteUploadRecordAsync(record.Id),
             "remove-one" => service.RemoveImageFromRecordAsync(record.Id, "student-a", 0),
             "remove-many" => service.RemoveImagesFromRecordAsync(record.Id, "student-a", ["uploads/A.jpg"]),
-            "admin-remove" => service.AdminRemoveImagesFromRecordAsync(record.Id, ["uploads/A.jpg", "uploads/B.jpg"]),
             "processed-part" => service.RemoveProcessedImagesAsync(record.Id, ["uploads/A.jpg"]),
             "processed-all" => service.RemoveProcessedImagesAsync(record.Id, ["uploads/A.jpg", "uploads/B.jpg"]),
             "after-review" => service.DeleteUploadRecordAfterReviewAsync(record.Id, "student-a"),
-            "admin-review" => service.AdminCompleteUploadReviewAsync(record.Id),
             "rotate" => service.RotateUploadImageAsync(record.Id, "student-a", 0, 90),
             "append" => service.AppendImagesToRecordAsync(record.Id, "student-a", ["uploads/staging/new.jpg"]),
             _ => throw new InvalidOperationException()
@@ -199,7 +193,7 @@ public sealed class SourceSnapshotPostgresTests
         var committed = Gate(); var release = Gate(); await using var deletion = f.Context();
         var unit = new Mock<IUnitOfWork>(); unit.Setup(unit => unit.DiscardChanges()).Callback(deletion.ChangeTracker.Clear);
         unit.Setup(unit => unit.SaveChangesAsync()).Returns(async () => { var result = await deletion.SaveChangesAsync(); committed.SetResult(); await release.Task; return result; });
-        var task = f.Domain(deletion, unit.Object).AdminDeleteUploadRecordAsync(other.Id);
+        var task = f.Domain(deletion, unit.Object).DeleteUploadRecordAsync(other.Id, "student-a");
         await committed.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await using var capture = f.Context(); var result = await f.Snapshots(capture).AcquireAsync(source.Id, source.ContentRevision, "ruoyu.mistake", default);
         release.SetResult(); Assert.True(await task); Assert.NotEqual(Guid.Empty, result.Snapshot.SnapshotId);

@@ -11,6 +11,7 @@ using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Database;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Ruoyu.Study.Student.Database.Entities;
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 public sealed class SourceHandoffPostgresTests
@@ -34,7 +35,7 @@ public sealed class SourceHandoffPostgresTests
         var first=await provider.ConsumeAsync(record.Id,record.ContentRevision,request,true,default);
         Assert.True(first.Created);Assert.Equal(allMistake,first.Receipt.RecordDeleted);Assert.Equal(allMistake ? 0 : 1,first.Receipt.RemainingImageCount);
         Assert.Empty(f.Deletes);Assert.Equal(1,await db.UploadSourceSnapshots.CountAsync());
-        var fingerprint=await db.ImageFingerprints.SingleAsync();Assert.Equal(allMistake ? null : record.Id,fingerprint.UploadRecordId);
+        var fingerprint=await db.Set<ImageFingerprintEntity>().SingleAsync();Assert.Equal(allMistake ? null : record.Id,fingerprint.UploadRecordId);
         Assert.Equal(allMistake ? 1 : 0,await db.UploadRecordRemovalTombstones.CountAsync());
 
         var replay=await provider.ConsumeAsync(record.Id,record.ContentRevision,request,false,default);Assert.False(replay.Created);Assert.Equal(first.Receipt,replay.Receipt);
@@ -176,7 +177,7 @@ public sealed class SourceHandoffPostgresTests
         await using var db=f.Context();var provider=new SourceHandoffRepository(db,f.Oss.Object);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>provider.ConsumeAsync(record.Id,record.ContentRevision,request,true,cancelled.Token));
         await using var check=f.Context();Assert.Empty(await check.SourceHandoffReceipts.ToListAsync());Assert.Empty(await check.UploadRecordRemovalTombstones.ToListAsync());
-        Assert.Equal(record.ContentRevision,(await check.ImageUploadRecords.SingleAsync()).ContentRevision);Assert.Equal(record.Id,(await check.ImageFingerprints.SingleAsync()).UploadRecordId);Assert.Empty(f.Deletes);
+        Assert.Equal(record.ContentRevision,(await check.ImageUploadRecords.SingleAsync()).ContentRevision);Assert.Equal(record.Id,(await check.Set<ImageFingerprintEntity>().SingleAsync()).UploadRecordId);Assert.Empty(f.Deletes);
         Assert.True((await provider.ConsumeAsync(record.Id,record.ContentRevision,request,true,default)).Created);
     }
 
