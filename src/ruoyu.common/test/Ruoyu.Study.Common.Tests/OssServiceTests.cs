@@ -103,15 +103,11 @@ public class OssServiceTests
         var methods = interfaceType.GetMethods().Select(m => m.Name).ToList();
 
         Assert.Contains("UploadAsync", methods);
-        Assert.Contains("UploadManyAsync", methods);
         Assert.Contains("DownloadAsync", methods);
-        Assert.Contains("DownloadManyAsync", methods);
         Assert.Contains("CopyObjectAsync", methods);
         Assert.Contains("ObjectExistsAsync", methods);
         Assert.Contains("DeleteAsync", methods);
         Assert.Contains("DeleteManyAsync", methods);
         Assert.Contains("GetPresignedUrlAsync", methods);
-        Assert.Contains("GetPresignedUrlsAsync", methods);
-        Assert.Contains("CheckConnectivityAsync", methods);
     }
 }

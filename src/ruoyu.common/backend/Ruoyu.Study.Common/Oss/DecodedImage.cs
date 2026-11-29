@@ -38,8 +38,6 @@ public sealed class DecodedImage : IDisposable
 
     public int Width => checked((int)_frames[0].Width);
     public int Height => checked((int)_frames[0].Height);
-    public int FrameCount => _frames.Count;
-
     public void ResizeMax(int maxPixel, bool enlarge = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPixel);

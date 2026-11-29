@@ -19,6 +19,4 @@ public static class ReviewStatusConstants
     public static string GetDisplayName(int status) =>
         DisplayNames.TryGetValue(status, out var name) ? name : "未知";
 
-    public static string GetEnglishName(int status) =>
-        EnglishNames.TryGetValue(status, out var name) ? name : "UNKNOWN";
 }

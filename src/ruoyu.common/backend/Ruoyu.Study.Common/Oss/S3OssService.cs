@@ -20,9 +20,7 @@ public interface IOssService
 {
     Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null);
     Task<string> UploadAsync(byte[] data, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null);
-    Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Uploads, string? folder = null);
     Task<Stream> DownloadAsync(string objectPath);
-    Task<List<Stream>> DownloadManyAsync(IEnumerable<string> objectPaths);
     Task CopyObjectAsync(string sourcePath, string destPath);
     Task<bool> ObjectExistsAsync(string objectPath);
     Task<bool> DeleteAsync(string objectPath);
@@ -30,10 +28,7 @@ public interface IOssService
     Task<bool> DeleteIfExistsAsync(string objectPath) => DeleteAsync(objectPath);
     Task<int> DeleteManyAsync(IEnumerable<string> objectPaths);
     Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600);
-    Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600);
-    Task<bool> CheckConnectivityAsync();
     Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null);
-    Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null);
 }
 
 public class OssObjectInfo
@@ -113,33 +108,6 @@ public class S3OssService : IOssService
         return await UploadAsync(stream, fileName, contentType, bucket, folder);
     }
 
-    public async Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Uploads, string? folder = null)
-    {
-        await EnsureBucketExistsAsync();
-
-        var paths = new List<string>();
-        var index = 0;
-
-        foreach (var (stream, fileName, contentType) in files)
-        {
-            var objectPath = GenerateObjectPath($"{index}_{fileName}", bucket, folder);
-            _prefixValidator?.ValidateWritePath(objectPath);
-
-            var putObjectArgs = new PutObjectArgs()
-                .WithBucket(_bucketName)
-                .WithObject(objectPath)
-                .WithStreamData(stream)
-                .WithObjectSize(stream.Length)
-                .WithContentType(contentType);
-
-            await _internalClient.PutObjectAsync(putObjectArgs);
-            paths.Add(objectPath);
-            index++;
-        }
-
-        return paths;
-    }
-
     public async Task<Stream> DownloadAsync(string objectPath)
     {
         var memoryStream = new MemoryStream();
@@ -156,16 +124,6 @@ public class S3OssService : IOssService
         await _internalClient.GetObjectAsync(getObjectArgs);
 
         return memoryStream;
-    }
-
-    public async Task<List<Stream>> DownloadManyAsync(IEnumerable<string> objectPaths)
-    {
-        var streams = new List<Stream>();
-        foreach (var path in objectPaths)
-        {
-            streams.Add(await DownloadAsync(path));
-        }
-        return streams;
     }
 
     public async Task CopyObjectAsync(string sourcePath, string destPath)
@@ -270,29 +228,6 @@ public class S3OssService : IOssService
         return url;
     }
 
-    public async Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600)
-    {
-        var urls = new List<string>();
-        foreach (var p in objectPaths)
-        {
-            urls.Add(await GetPresignedUrlAsync(p, expirySeconds));
-        }
-        return urls;
-    }
-
-    public async Task<bool> CheckConnectivityAsync()
-    {
-        try
-        {
-            var beArgs = new BucketExistsArgs().WithBucket(_bucketName);
-            return await _internalClient.BucketExistsAsync(beArgs);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     public async Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null)
     {
         var objects = new List<OssObjectInfo>();
@@ -321,24 +256,6 @@ public class S3OssService : IOssService
         }
 
         return objects;
-    }
-
-    public async Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null)
-    {
-        var bucketPrefix = bucket switch
-        {
-            OssBucket.Uploads => "uploads",
-            OssBucket.Mistakes => "mistakes",
-            OssBucket.Questions => "questions",
-            OssBucket.Documents => "documents",
-            _ => "others"
-        };
-
-        var fullPrefix = string.IsNullOrWhiteSpace(prefix)
-            ? bucketPrefix
-            : $"{bucketPrefix}/{prefix}";
-
-        return await ListObjectsAsync(fullPrefix);
     }
 
     private async Task EnsureBucketExistsAsync()

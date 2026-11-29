@@ -80,16 +80,6 @@ public static class RuoyuConsulConfigurationExtensions
         }
     }
 
-    public static IServiceCollection AddRuoyuConsulDiscovery(
-        this IServiceCollection services,
-        IConfiguration config)
-    {
-        _ = config;
-        services.AddSingleton(RuoyuConsulRuntimeState.Instance);
-        services.AddConsulDiscoveryClient();
-        return services;
-    }
-
     public static void ApplySnapshotWithExpectedPrecedence(
         IConfigurationBuilder builder,
         IDictionary<string, string?> snapshot)

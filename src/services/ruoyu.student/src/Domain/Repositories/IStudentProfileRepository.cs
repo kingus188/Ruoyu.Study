@@ -7,7 +7,6 @@ namespace Ruoyu.Study.Student.Domain.Repositories;
 
 public interface IStudentProfileRepository
 {
-    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(StudentProfileModel model);
     Task<StudentProfileModel?> GetByIdAsync(Guid id);
     Task<bool> UpdateAsync(StudentProfileModel model);

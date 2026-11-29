@@ -17,5 +17,4 @@ public interface IStudentUserMappingRepository
     Task DeleteByStudentIdAsync(Guid studentId);
     Task SetDefaultAsync(Guid studentId, string userId);
     Task ClearDefaultByUserIdAsync(string userId);
-    Task<StudentUserMappingModel?> GetDefaultByUserIdAsync(string userId);
 }

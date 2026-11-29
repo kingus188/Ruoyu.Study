@@ -53,21 +53,4 @@ public class ReviewStatusConstantsTests
         Assert.Equal(expectedName, ReviewStatusConstants.GetDisplayName(status));
     }
 
-    [Theory]
-    [InlineData(ReviewStatusConstants.Pending, "PENDING_REVIEW")]
-    [InlineData(ReviewStatusConstants.Confirmed, "CONFIRMED")]
-    [InlineData(ReviewStatusConstants.Rejected, "REJECTED")]
-    public void GetEnglishName_ValidStatus_ReturnsCorrectName(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, ReviewStatusConstants.GetEnglishName(status));
-    }
-
-    [Theory]
-    [InlineData(0, "UNKNOWN")]
-    [InlineData(4, "UNKNOWN")]
-    [InlineData(-1, "UNKNOWN")]
-    public void GetEnglishName_InvalidStatus_ReturnsUnknown(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, ReviewStatusConstants.GetEnglishName(status));
-    }
 }

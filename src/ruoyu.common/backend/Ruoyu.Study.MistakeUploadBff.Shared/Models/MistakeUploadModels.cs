@@ -163,21 +163,10 @@ public static class Mappings
     public static string SubjectToName(int subject) =>
         SubjectConstants.DisplayNames.TryGetValue(subject, out var name) ? name : "其他";
 
-    public static int NameToSubject(string? name) =>
-        SubjectConstants.FromDisplayName(name);
-
     public static string GradeToName(int grade) =>
         GradeConstants.DisplayNames.TryGetValue(grade, out var name) ? name : "其他";
-
-    public static int NameToGrade(string? name) =>
-        GradeConstants.FromDisplayName(name);
-
-    public static string ReviewStatusToName(int status) =>
-        ReviewStatusConstants.GetDisplayName(status);
 
     public static string UploadStatusToString(int status) =>
         PortalUploadStatusMap.GetValueOrDefault(status, "processing");
 
-    public static string UploadStatusToLabel(int status) =>
-        UploadStatusConstants.GetDisplayName(status);
 }

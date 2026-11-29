@@ -48,8 +48,6 @@ public sealed class ImageCompatibilityTests
         image.ResizeMax(768, false);
         using var jpeg = new MagickImage(image.ToJpeg(85));
         Assert.Equal(768U, jpeg.Width); Assert.Equal(576U, jpeg.Height);
-        using var frames = GuardedImageDecoder.Load(BigTiffFixture.Valid(true, 100));
-        Assert.Equal(100, frames.FrameCount);
     }
 
     [Fact]

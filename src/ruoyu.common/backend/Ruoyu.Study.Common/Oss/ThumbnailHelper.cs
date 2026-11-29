@@ -134,19 +134,6 @@ public static class ThumbnailHelper
     }
 
     /// <summary>
-    /// 删除原图 + 所有尺寸缩略图
-    /// </summary>
-    public static async Task DeleteWithThumbnailsAsync(string objectPath, IOssService ossService)
-    {
-        var thumbnailPaths = GetAllThumbnailPaths(objectPath);
-        foreach (var thumbPath in thumbnailPaths)
-        {
-            await ossService.DeleteAsync(thumbPath);
-        }
-        await ossService.DeleteAsync(objectPath);
-    }
-
-    /// <summary>
     /// 根据路径前缀推断 OssBucket
     /// </summary>
     private static OssBucket GetBucketFromPath(string path)

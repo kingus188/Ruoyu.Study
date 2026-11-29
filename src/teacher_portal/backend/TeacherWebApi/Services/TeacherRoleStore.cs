@@ -23,9 +23,4 @@ public sealed class TeacherRoleStore : IRoleStore
     public Task<bool> IsRoleByPhoneAsync(string phone, CancellationToken ct = default)
         => Task.FromResult(_teacherDb.IsTeacherByPhone(phone));
 
-    public Task UpdateUserIdAsync(string phone, string userId, CancellationToken ct = default)
-    {
-        _teacherDb.UpdateUserId(phone, userId);
-        return Task.CompletedTask;
-    }
 }

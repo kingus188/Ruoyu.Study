@@ -113,7 +113,6 @@ public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 | `IsThumbnailPath(objectPath)` | 判断路径是否为缩略图（匹配 `_{size}.jpg` 模式） |
 | `GenerateThumbnailAsync(originalStream, objectPath, size, ossService)` | 下载原图→缩放→上传缩略图→返回路径 |
 | `GetOrGenerateThumbnailAsync(objectPath, size, ossService, expirySeconds)` | 检查缓存→生成→返回预签名 URL；生成失败时降级返回原图预签名 URL |
-| `DeleteWithThumbnailsAsync(objectPath, ossService)` | 删除原图 + 所有尺寸缩略图 |
 
 ### 降级策略
 

@@ -174,15 +174,7 @@ public static class Mappings
     public static string SubjectsToNames(List<int> subjects) =>
         string.Join(", ", subjects.Select(SubjectToName));
 
-    public static int NameToSubject(string? name) =>
-        SubjectConstants.FromDisplayName(name);
-
-    public static int NameToGrade(string? name) =>
-        GradeConstants.FromDisplayName(name);
-
     public static string ReviewStatusToName(int status) =>
         ReviewStatusConstants.GetDisplayName(status);
 
-    public static string UploadStatusToName(int status) =>
-        UploadStatusConstants.GetDisplayName(status);
 }

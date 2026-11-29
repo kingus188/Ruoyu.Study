@@ -69,16 +69,6 @@ public class TeacherDbService
         }
     }
 
-    public virtual List<TeacherAccount> GetAllTeachers()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        return db.TeacherAccounts
-            .Include(t => t.Subjects)
-            .OrderByDescending(t => t.CreatedAt)
-            .ToList();
-    }
-
     public virtual (List<TeacherAccount> Items, int Total) GetTeachersPage(
         string? keyword,
         int? subject,
@@ -222,17 +212,6 @@ public class TeacherDbService
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
         var subjects = db.TeacherSubjects
             .Where(s => s.Teacher.UserId == userId)
-            .Select(s => s.Subject)
-            .ToList();
-        return subjects;
-    }
-
-    public virtual List<int> GetSubjectsByPhone(string phone)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var subjects = db.TeacherSubjects
-            .Where(s => s.Teacher.Phone == phone)
             .Select(s => s.Subject)
             .ToList();
         return subjects;

@@ -27,13 +27,4 @@ public interface IStudentOpenSubjectRepository
     /// </summary>
     Task DeleteByStudentIdAsync(Guid studentId);
 
-    /// <summary>
-    /// 获取单个记录
-    /// </summary>
-    Task<StudentOpenSubjectModel?> GetByIdAsync(Guid id);
-
-    /// <summary>
-    /// 删除单个记录
-    /// </summary>
-    Task DeleteAsync(Guid id);
 }

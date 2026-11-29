@@ -15,9 +15,4 @@ public static class ClassificationConstants
         { Mistake, "MISTAKE" }, { Homework, "HOMEWORK" }
     };
 
-    public static string GetDisplayName(int classification) =>
-        DisplayNames.TryGetValue(classification, out var name) ? name : "未知";
-
-    public static string GetEnglishName(int classification) =>
-        EnglishNames.TryGetValue(classification, out var name) ? name : "UNKNOWN";
 }
