@@ -24,7 +24,7 @@
       <div class="thumbs">
         <button v-for="(source, offset) in strip" :key="source.id" type="button"
           class="thumb" :aria-label="`第 ${start + offset + 1} 张原图`" :aria-pressed="index === start + offset" @click="index = start + offset">
-          <img v-if="images['source:' + source.id + '@thumbnail']?.url" :src="images['source:' + source.id + '@thumbnail']!.url" alt="">
+          <img v-if="stripImage(source.id)" :src="stripImage(source.id)" alt="">
           <span>{{ start + offset + 1 }}</span>
         </button>
       </div>
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLazyImage } from '../../composables/useLazyImage'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
@@ -50,7 +51,8 @@ const props = defineProps<{
   loadSource: (id: string, size?: EmendaImageSize) => Promise<void>
 }>()
 const index = ref(0)
-const gallery = ref<HTMLElement>()
+const gallery = ref<HTMLElement | null>(null)
+const { state: { shouldLoad } } = useLazyImage(gallery)
 function showPage(page: number) {
   if (!props.sources[page - 1]) return
   index.value = page - 1
@@ -67,6 +69,9 @@ const currentId = computed(() => props.sources[index.value]?.id)
 const thumbnail = computed(() => props.images['source:' + currentId.value + '@thumbnail']?.url)
 const fullImage = computed(() => props.images['source:' + currentId.value])
 const currentImage = computed(() => props.images['source:' + currentId.value + '@medium'])
+function stripImage(id: string) {
+  return props.images['source:' + id + '@thumbnail']?.url || props.images['source:' + id + '@medium']?.url
+}
 const stripSize = 3
 const start = computed(() => Math.floor(index.value / stripSize) * stripSize)
 const strip = computed(() => props.sources.slice(start.value, start.value + stripSize))
@@ -87,8 +92,8 @@ function onViewerClose() {
 watch([currentId, viewing], ([id, open]) => {
   if (id && open) void props.loadSource(id)
 })
-watch([currentId, currentImage], ([id, state]) => {
-  if (id && !state) void props.loadSource(id, 'medium')
+watch([currentId, currentImage, shouldLoad], ([id, state, visible]) => {
+  if (visible && id && !state) void props.loadSource(id, 'medium')
 }, { immediate: true })
 // Prioritize the selected page, then fill the visible strip thumbnails serially.
 watch([() => currentImage.value?.url, () => strip.value.map(source => source.id).join('|')], async ([ready], _, onCleanup) => {
@@ -97,7 +102,7 @@ watch([() => currentImage.value?.url, () => strip.value.map(source => source.id)
   onCleanup(() => { cancelled = true })
   for (const source of strip.value) {
     if (cancelled) break
-    if (!props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
+    if (!stripImage(source.id) && !props.images['source:' + source.id + '@thumbnail']) await props.loadSource(source.id, 'thumbnail')
   }
 }, { immediate: true })
 watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) closeViewer() })

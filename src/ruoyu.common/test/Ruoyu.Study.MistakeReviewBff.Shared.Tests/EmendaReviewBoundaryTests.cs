@@ -54,6 +54,19 @@ public sealed class EmendaReviewBoundaryTests
         return (T)payload.GetType().GetProperty("data")!.GetValue(payload)!;
     }
 
+    [Fact]
+    public async Task ReviewBatchChecksVersionAndPassesOnlyAssignedQuestions()
+    {
+        var controller = Controller(true, true, 2);
+        SetupJob(Question(_question, 2), Question(Guid.NewGuid(), 3));
+        Assert.Equal(409, Code(await controller.ReviewItemsAsync(_job, Student, 2, default)));
+        _client.Setup(c => c.GetReviewItemsAsync(It.Is<EmendaJob>(job =>
+            job.Questions.Count == 1 && job.Questions[0].Question.Id == _question), default))
+            .ReturnsAsync(new Dictionary<Guid, EmendaReviewItem>());
+        Assert.Equal(200, Code(await controller.ReviewItemsAsync(_job, Student, 1, default)));
+        Assert.Equal(403, Code(await Controller(true, false, 2).ReviewItemsAsync(_job, Student, 1, default)));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

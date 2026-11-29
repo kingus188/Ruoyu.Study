@@ -114,7 +114,7 @@ async function run() {
           visible.map(view => view.question.id))
         for (const view of visible) {
           await dialog.locator('[data-question-id=' + view.question.id + ']')
-            .getByRole('button', {name: confirmed.has(view.question.id) ? /已确认/ : '确认错题'}).waitFor()
+            .getByRole('button', {name: confirmed.has(view.question.id) ? /已确认/ : /^确认$/}).waitFor()
         }
         if (teacher) {
           const pending = visible.filter(view => !confirmed.has(view.question.id)).length
@@ -151,7 +151,7 @@ async function run() {
       await session.open()
       await session.inspect()
     }
-    await mathTeacher.dialog.getByRole('button', {name:'确认错题', exact:true}).click()
+    await mathTeacher.dialog.getByRole('button', {name:'确认', exact:true}).click()
     await mathTeacher.dialog.getByRole('button', {name:'确定收录', exact:true}).click()
     await mathTeacher.dialog.getByText('任教学科待确认 0', {exact:true}).waitFor()
     for (const session of sessions) {

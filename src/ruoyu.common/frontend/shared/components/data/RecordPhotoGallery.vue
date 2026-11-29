@@ -14,7 +14,7 @@
     <div v-if="images.length > 1" class="gallery-controls">
       <div ref="strip" class="thumbnail-strip" aria-label="选择题图">
         <div v-for="(url, i) in images" :key="i" class="thumb-cell">
-          <button type="button" class="thumbnail-item" :class="{ active: i === index }"
+          <button type="button" v-lazy-thumbnail="i" class="thumbnail-item" :class="{ active: i === index }"
             :aria-label="`显示第 ${i + 1} 张题图`" :aria-pressed="i === index" @click="index = i">
             <MistakeImage v-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
             <span v-else>{{ i + 1 }}</span>
@@ -37,14 +37,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, type ObjectDirective } from 'vue'
+import { observeImage } from '../../composables/useLazyImage'
 import MistakeImage from '../common/MistakeImage.vue'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 
-const props = defineProps<{ images: string[]; thumbnails: string[]; canDelete?: boolean }>()
-const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number] }>()
+const props = defineProps<{ images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
+const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number]; thumbnailVisible: [index: number] }>()
 const index = ref(0)
 const strip = ref<HTMLElement | null>(null)
+
+const observers = new WeakMap<HTMLElement, () => void>()
+const vLazyThumbnail: ObjectDirective<HTMLElement, number> = {
+  mounted(el, { value }) {
+    if (props.lazyThumbnails) observers.set(el, observeImage(el, () => emit('thumbnailVisible', value)))
+  },
+  unmounted(el) { observers.get(el)?.() },
+}
 
 function step(offset: number) {
   index.value = (index.value + offset + props.images.length) % props.images.length

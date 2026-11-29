@@ -35,6 +35,18 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
     protected virtual bool HasRevisionAccess(EmendaJob job) => true;
     protected virtual bool CanEditSubject(int subject) => subject is >= 1 and <= 9;
 
+    [HttpGet("extractions/{id:guid}/reviews")]
+    public Task<IActionResult> ReviewItemsAsync(Guid id, [FromQuery] string? studentId, [FromQuery] int version, CancellationToken ct) =>
+        ExecuteEmendaAsync(async () =>
+        {
+            var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
+            if (!HasRevisionAccess(job)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
+            if (version < 1) return Failure(400, "EMENDA_INVALID_REQUEST");
+            if (job.Version != version) return Failure(409, "EMENDA_VERSION_CONFLICT");
+            var visible = job with { Questions = job.Questions.Where(q => CanEditSubject(q.Question.Subject)).ToList() };
+            return Ok(new { success = true, data = await EmendaClient.GetReviewItemsAsync(visible, ct) });
+        }, ct);
+
     protected async Task<IActionResult> ReviewBoundQuestionAsync(EmendaJob job, Guid question, string reviewer, EmendaReviewRequest body, CancellationToken ct)
     {
         if (body.ExpectedVersion < 1) return Failure(400, "EMENDA_INVALID_REQUEST");

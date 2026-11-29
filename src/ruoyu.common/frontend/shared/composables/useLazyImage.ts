@@ -45,36 +45,13 @@ export function useLazyImage(
   const loaded = ref(false)
   const errored = ref(false)
 
-  let observer: IntersectionObserver | null = null
-
-  const start = () => {
-    const el = containerRef.value
-    if (!el) return
-
-    // Fallback: no IntersectionObserver support → load immediately.
-    if (typeof IntersectionObserver === 'undefined') {
+  let stopObserving: (() => void) | undefined
+  onMounted(() => {
+    if (containerRef.value) stopObserving = observeImage(containerRef.value, () => {
       shouldLoad.value = true
       loading.value = true
-      return
-    }
-
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            shouldLoad.value = true
-            loading.value = true
-            // Once triggered, no need to keep observing.
-            observer?.disconnect()
-            observer = null
-            break
-          }
-        }
-      },
-      { rootMargin, threshold },
-    )
-    observer.observe(el)
-  }
+    }, { rootMargin, threshold })
+  })
 
   const onLoad = () => {
     loading.value = false
@@ -86,16 +63,27 @@ export function useLazyImage(
     errored.value = true
   }
 
-  onMounted(start)
-
-  onUnmounted(() => {
-    observer?.disconnect()
-    observer = null
-  })
+  onUnmounted(() => stopObserving?.())
 
   return {
     state: { shouldLoad, loading, loaded, errored },
     onLoad,
     onError,
   }
+}
+
+/** Start one authenticated image read when its placeholder enters view. */
+export function observeImage(element: HTMLElement, load: () => void, options: IntersectionObserverInit = {}) {
+  if (typeof IntersectionObserver === 'undefined') {
+    load()
+    return () => {}
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      observer.disconnect()
+      load()
+    }
+  }, options)
+  observer.observe(element)
+  return () => observer.disconnect()
 }

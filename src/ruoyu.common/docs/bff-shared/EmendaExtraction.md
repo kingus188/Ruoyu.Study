@@ -8,9 +8,10 @@ Both portals display each question’s recognized subject and grade next to its 
 
 | 位置 | 尺寸 |
 |---|---|
-| 错题列表卡片、审核队列卡片、详情胶片条、工作台题图卡片、纠偏首张题图、改框前对比图 | `small` |
-| 上传原图画廊胶片条 | `thumbnail` |
-| 上传原图画廊主图、错题详情主图、纠偏参照原图 | `medium` |
+| 错题列表卡片、审核队列卡片、纠偏首张题图、改框前对比图 | `small` |
+| Worksheet crop strip | Reuse the selected preview. Load `small` for other visible parts. |
+| Original page strip | Reuse the loaded preview, otherwise load `thumbnail`. |
+| Selected worksheet crop, original page, mistake detail or correction preview | `medium` |
 | AI 学习对话错题来源、点开大图（原图查看器、题图灯箱、错题大图预览）、框选编辑器、区域 AI 分析 | `full` |
 
 - 切题和对话错题的图片统一走 `GET /api/mistake/{itemId}/images/{index}?studentId=&size=`。BFF 校验学生（教师端还校验学科）后，调用 Emenda 的 `GET /api/mistakes/{id}/images/{index}?size=`；旧错题仍走 `/api/image?path=&size=`。
@@ -28,6 +29,8 @@ Extraction jobs support more than 32 questions.
 审核队列在计数与分页前，按当前账户的真实关联学生过滤 extraction 来源，并验证返回条目的学生与上传来源一致；传统审核来源保持既有合同。关联查询失败明确返回 503，不能当作没有学生。当前裁图允许至 64 MiB，独立对话图片继续保持 15 MiB；教师相对部署路径也必须通过带会话的图片读取。
 
 ## Current upload detail
+
+Opening a completed upload immediately displays the question numbers and statements from the selected student's upload list while the portal refreshes the detail. The current detail replaces that preview. Review controls use fresh, bound item state. Portals advertising `canReadReviewBatch` read the current items once per upload through Emenda's by-upload route and project only the authorized question IDs, item IDs, review status and root cause. Individual item reads remain available for retry and after a review. Crop previews and original galleries load when they enter view. Multi-part strips fetch visible thumbnails and reuse the selected preview. Collapsed questions issue no crop requests.
 
 Opening an upload shows its current recognition result and the questions the caller can access. Both portals omit extraction history and attempt counts from job responses. A crop request pinned to a revision returns 404 if the job has changed. Question edits and confirmations carry the inspected revision so concurrent changes require a fresh read.
 
@@ -57,16 +60,16 @@ Opening an authorized upload record displays its first original beside the recog
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
 upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.
 The gallery loads a medium image for the selected page and thumbnails for its visible
-three-page strip. While a page preview loads, the gallery shows its cached thumbnail when available. Both the gallery and the AI reference panel label this as preview loading. Enlarging a page or crop requests the original. If that request fails,
+three-page strip, reusing any available medium image for its thumbnail. While a page preview loads, the gallery shows its cached thumbnail when available. Both the gallery and the AI reference panel label this as preview loading. Enlarging a page or crop requests the original. If that request fails,
 the portal shows an error and the learner can tap the image to retry. Staff original-image access is controlled by the portal authorization boundary.
 
 The learner and teacher portals open the upload record in a dialog. Each mistake card shows its evidence, answer comparison and solution with the confirmed-record gallery. Multi-part crops have selectable thumbnails and open in the shared zoom viewer. Narrow screens show the mistakes immediately below the summary, with the original pages after the list. On desktop the originals appear beside the mistakes or alone when the result is empty.
 
 The **修改** button on a pending mistake (an incorrect answer, or a question the AI could not judge) expands a natural-language field below its heading. A separate **重新分析** button in the result summary expands a field for the entire completed upload, including uploads with originals and zero recognized questions. A hint can identify continuation pages, provide grading context or point out a missed question. After **开始分析**, the portal reloads the upload and focuses its summary. The summary exposes total, incorrect, uncertain, requested and collected. Collected counts current cards once; incorrect counts only incorrect judgments. Each incorrect answer, uncertain answer and correct answer collected on request counts once. Confirmation keeps the count stable. The adapter reads the collection flag on the question draft and accepts the earlier view-level flag. Confirming a requested correct answer adds it to the same confirmed archive while preserving its original outcome. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. Each empty field shows examples for its scope as native placeholder text. Typing hides the examples, clearing the draft restores them, and only user input can be submitted. Unavailable AI actions display **即将开放** with submission disabled.
 
-The pending footer places **取消收录** for a voluntarily collected correct answer or **不是错题** for a judged mistake on the left and confirmation on the right. Each opens an inline explanation scoped to that question. Focus starts on the button that keeps the current state, labeled **保留收录** for withdrawal. Only the explicit second action sends the command. Cancelling returns focus to the opener.
+All pending cards place **移除** on the left and **确认** on the right, regardless of the original judgment. Each opens an inline explanation scoped to that question. Focus starts on **取消**. Only the explicit second action sends the command. Cancelling returns focus to the opener.
 
-Each pending card has one confirmation action, labeled **确认错题** for an incorrect or uncertain answer or **确认收录** for voluntary collection of a correct answer. A mapped learner, an enrolled teacher, or an enrolled assistant with the linked student and assigned subject may confirm. The first accepted action completes the pending transition. A conflicting reviewer reloads the current record. A saved revision itself never confirms the item.
+A mapped learner, an enrolled teacher, or an enrolled assistant with the linked student and assigned subject may confirm. The first accepted action completes the pending transition. A conflicting reviewer reloads the current record. A saved revision itself never confirms the item.
 
 | Capability | Portal operation and scope |
 |---|---|
@@ -81,7 +84,7 @@ The BFF checks the student, subject and bound mistake, then adds the verified it
 
 ### Removing an incorrectly recognized mistake
 
-**不是错题** followed by **确定移除** removes a recognized incorrect or uncertain question from the current upload. The action is available only for a linked mistake whose current review status is PendingReview. Both collapsed and expanded confirmed cards are read-only for removal. An unknown or unavailable review status also hides the action. For a voluntarily collected correct answer, **取消收录** followed by **确定取消收录** uses the same endpoint and guards. Emenda clears the collection flag, linked pending item and its crops, and retains the recognized question, answer and source regions. Both kinds of removal decrease the collection count by one while preserving the recognized total. Both portals expose the action through `canRemoveMistake`. On success the portal refreshes the upload, releases cached image URLs and moves focus to a remaining question or the summary.
+**移除** followed by **确定移除** removes a recognized incorrect or uncertain question from the current upload. The action is available only for a linked mistake whose current review status is PendingReview. Both collapsed and expanded confirmed cards are read-only for removal. An unknown or unavailable review status also hides the action. For a voluntarily collected correct answer, the same buttons, endpoint and guards apply. Emenda clears the collection flag, linked pending item and its crops, and retains the recognized question, answer and source regions. Both kinds of removal decrease the collection count by one while preserving the recognized total. Both portals expose the action through `canRemoveMistake`. On success the portal refreshes the upload, releases cached image URLs and moves focus to a remaining question or the summary.
 
 The portal command is `POST /api/emenda/extractions/{jobId}/questions/{questionId}/remove-mistake` with `expectedVersion`. After verifying the student, subject, job status, outcome and version, the BFF calls `POST /api/intake/extractions/{jobId}/questions/{questionId}/remove-mistake` with that version, the verified `itemId`, and `expectedReviewStatus: 1` (PendingReview). The BFF rereads the bound mistake before forwarding. Emenda must atomically check the job, student, item, version and pending status when deleting, serialized against confirmation. If confirmation wins, return 409 and preserve the item, crops and all downstream records; cleanup may run only for a successful removal. Removal must clear the linked mistake and exclusively owned resources, including all crops, derived display sizes and question-specific supplementary files. Shared originals and other questions must stay accessible. Repeat or concurrent calls must be safe, and incomplete storage cleanup must be recoverable.
 
@@ -149,6 +152,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `POST /extractions/{job}/retry?studentId=` | Yes | No | Explicit `{requestKey:UUID}`, ownership preflight, no automatic replay |
 | `GET /extractions/{job}/sources/{source}?studentId=&size=` | Yes | In a visible upload | Retained original, byte length and SHA-256 checked; `size=medium/small/thumbnail` returns a bounded JPEG variant after the same checks |
 | `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Yes | Yes | Current revision, question membership and staff assignment to its subject checked before bytes. Full PNGs use digest verification. Part indexes start at 0. |
+| `GET /extractions/{job}/reviews?studentId=&version=` | Yes | Assigned subjects | Current review items keyed by question ID. Student, subject, source and item bindings are verified. Stale versions return 409. |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Yes | Yes | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | Confirm only | Yes | `{expectedVersion,reviewStatus:2 or 3,returnReason?}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only transition, rejection reason retained in the review log |
 

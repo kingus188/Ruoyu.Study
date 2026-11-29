@@ -50,7 +50,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
-  const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
+  const listPreview = ref<EmendaJob | null>(null)
+  const displayedJob = computed(() => selected.value ?? listPreview.value)
+  const questions = computed(() => (displayedJob.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
@@ -92,7 +94,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
-    clearTimeout(poll); releaseImages(); selected.value = null
+    clearTimeout(poll); releaseImages(); selected.value = null; listPreview.value = null
     items.value = {}; itemErrors.value = {}
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
@@ -170,8 +172,15 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       await openJob(selected.value.id, true)
     }, 4000)
   }
-  async function openJob(id: string, polling = false) {
-    if (!polling) { close(); error.value = ''; notice.value = '' }
+  async function openJob(id: string, polling = false, preview?: EmendaJob) {
+    if (!polling) {
+      close()
+      error.value = ''
+      notice.value = ''
+      if (preview?.id === id && preview.studentId === props.studentId && preview.status === 'Succeeded') {
+        listPreview.value = preview
+      }
+    }
     const generation = epoch, detail = detailEpoch, signal = detailController.signal
     detailLoading.value = true
     try {
@@ -179,10 +188,12 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (!isCurrent(generation, detail)) return
       selected.value = result.data
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
-      if (!active(result.data)) await enrich(generation, detail)
+      if (!active(result.data)) await loadReviews(result.data, generation, detail)
       if (isCurrent(generation, detail)) schedulePoll(generation, detail)
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) detailLoading.value = false }
+    finally {
+      if (isCurrent(generation, detail)) { listPreview.value = null; detailLoading.value = false }
+    }
   }
   function cropKey(question: string, index: number, size: EmendaImageSize = 'full') { return emendaImageKey(`crop:${version.value}:${question}:${index}`, size) }
   function sized(url: string, size: EmendaImageSize) { return size === 'full' ? url : `${url}&size=${size}` }
@@ -202,8 +213,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     }
   }
   // Cards default to the small variant; viewers ask for full explicitly.
-  async function loadCrop(question: string, index: number, size: EmendaImageSize = 'small', generation = epoch, detail = detailEpoch) {
-    await loadImage(cropKey(question, index, size), sized(`${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, size), generation, detail)
+  async function loadCrop(question: string, index: number, size: EmendaImageSize = 'small') {
+    await loadImage(cropKey(question, index, size), sized(`${questionUrl(question)}/images/${version.value}/${index}?${studentQuery()}`, size))
   }
   async function loadSource(id: string, size: EmendaImageSize = 'full') {
     if ((props.reviewer && !options.value?.canReadOriginals) || !selected.value?.sources.some(source => source.id === id)) return
@@ -226,8 +237,30 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       itemErrors.value = { ...itemErrors.value, [id]: '' }
     } catch (cause) { if (current()) itemErrors.value = { ...itemErrors.value, [id]: failureText(cause) } }
   }
-  async function enrich(generation: number, detail: number) {
-    await Promise.all(questions.value.filter(isRecognizedMistake).flatMap(question => [loadItem(question, generation, detail), ...question.images.map((_, index) => loadCrop(question.question.id, index, 'small', generation, detail))]))
+  async function loadReviews(job: EmendaJob, generation: number, detail: number) {
+    const linked = questions.value.filter((view): view is EmendaQuestionView & { itemId: string } => !!view.itemId && isRecognizedMistake(view))
+    if (!linked.length) return
+    if (!options.value?.canReadReviewBatch) {
+      await Promise.all(linked.map(view => loadItem(view, generation, detail)))
+      return
+    }
+    const errors: Record<string, string> = {}
+    const verified: Record<string, Item> = {}
+    try {
+      const result = await json<Record<string, Item>>(`${jobUrl(job.id)}/reviews?${studentQuery()}&version=${job.version}`, {}, detailController.signal)
+      for (const view of linked) {
+        const id = view.question.id
+        const item = result.data[id]
+        if (item && normalizedEmendaId(item.id) === normalizedEmendaId(view.itemId) && [1, 2, 3].includes(item.reviewStatus)) {
+          verified[id] = item
+        } else {
+          errors[id] = '审核记录暂时无法读取。'
+        }
+      }
+    } catch (cause) {
+      for (const view of linked) errors[view.question.id] = failureText(cause)
+    }
+    if (isCurrent(generation, detail)) { items.value = verified; itemErrors.value = errors }
   }
   function chooseFiles(next: File[]) {
     if (uploading.value) return
@@ -319,7 +352,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
       }
-      notice.value = isRequestedCorrect(target) ? '已取消收录，原题和作答已保留。' : '已移除这道错题，并清理了关联题图。'
+      notice.value = isRequestedCorrect(target) ? '已移除，原题和作答已保留。' : '已移除这道错题，并清理了关联题图。'
       afterSave?.(nextId)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
@@ -455,5 +488,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

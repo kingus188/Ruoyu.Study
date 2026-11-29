@@ -2,6 +2,31 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 public sealed partial class EmendaHttpClient
 {
+    private sealed record UploadItems(List<UploadItem> Items);
+    private sealed record UploadItem(Guid Id, string StudentId, int Subject, string SourceUploadId,
+        Guid QuestionId, string SourceKind, int ReviewStatus, string RootCause);
+
+    public async Task<Dictionary<Guid, EmendaReviewItem>> GetReviewItemsAsync(EmendaJob job, CancellationToken ct)
+    {
+        var visible = job.Questions
+            .Where(q => q.ItemId.HasValue && !q.ItemDeleted && (q.Question.IsJudgedMistake() || q.IncludedByRequest))
+            .ToDictionary(q => q.Question.Id);
+        var reviews = new Dictionary<Guid, EmendaReviewItem>();
+        if (visible.Count == 0) return reviews;
+
+        var source = $"extract:{job.Id:N}";
+        var result = await ReadAsync<UploadItems>(HttpMethod.Get, $"api/mistakes/by-upload/{source}", null, ct);
+        foreach (var item in result.Items)
+        {
+            if (!visible.TryGetValue(item.QuestionId, out var view)) continue;
+            Valid(view.ItemId == item.Id && item.SourceKind == MistakeSourceKind.Extraction && item.SourceUploadId == source
+                && string.Equals(item.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase)
+                && item.Subject == view.Question.Subject && item.ReviewStatus is >= 1 and <= 3);
+            Valid(reviews.TryAdd(item.QuestionId, new(item.Id, item.ReviewStatus, item.RootCause)));
+        }
+        return reviews;
+    }
+
     private sealed record SummaryMistake(Guid QuestionId);
     private sealed record GroupCounts(int Subject, int Total, int Incorrect);
     private sealed record SummaryGroup(GroupCounts Summary, List<SummaryMistake> Mistakes);

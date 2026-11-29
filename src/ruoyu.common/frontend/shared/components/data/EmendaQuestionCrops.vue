@@ -1,6 +1,6 @@
 <template>
-  <div v-if="view.images.length" class="crop-parts" :style="{ '--crop-aspect': aspect }">
-    <RecordPhotoGallery :images="previews" :thumbnails="thumbnails" @select="active = $event" @preview="previewPart">
+  <div v-if="view.images.length" ref="gallery" class="crop-parts" :style="{ '--crop-aspect': aspect }">
+    <RecordPhotoGallery :images="previews" :thumbnails="thumbnails" lazy-thumbnails @thumbnail-visible="loadThumbnail" @select="active = $event" @preview="previewPart">
       <template #unavailable="{ index }">
         <div class="placeholder" role="status">
           <template v-if="medium[index]?.error">题图加载失败 <button type="button" @click="loadCrop(view.question.id, index, 'medium')">重新加载</button></template>
@@ -17,6 +17,7 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useLazyImage } from '../../composables/useLazyImage'
 import RecordPhotoGallery from './RecordPhotoGallery.vue'
 import ImagePreview from './ImagePreview.vue'
 import type { EmendaImageSize, EmendaImageState, EmendaQuestionView } from '../../types/emenda'
@@ -26,6 +27,8 @@ const props = defineProps<{
   cropKey: (id: string, index: number, size?: EmendaImageSize) => string
   loadCrop: (id: string, index: number, size?: EmendaImageSize) => Promise<void>
 }>()
+const gallery = ref<HTMLElement | null>(null)
+const { state: { shouldLoad } } = useLazyImage(gallery)
 const active = ref(0)
 const aspect = computed(() => {
   const image = props.view.images[active.value]
@@ -37,8 +40,11 @@ function parts(size: EmendaImageSize) {
 const medium = computed(() => parts('medium'))
 const thumbnails = computed(() => parts('small').map(part => part?.url || ''))
 const previews = computed(() => medium.value.map((part, i) => part?.url || thumbnails.value[i] || ''))
-watch(active, index => {
-  if (props.view.images[index]) void props.loadCrop(props.view.question.id, index, 'medium')
+function loadThumbnail(index: number) {
+  if (index !== active.value && !previews.value[index]) void props.loadCrop(props.view.question.id, index, 'small')
+}
+watch([active, shouldLoad], ([index, visible]) => {
+  if (visible && props.view.images[index]) void props.loadCrop(props.view.question.id, index, 'medium')
 }, { immediate: true })
 const fullParts = computed(() => parts('full'))
 const lightbox = ref<HTMLDialogElement>()

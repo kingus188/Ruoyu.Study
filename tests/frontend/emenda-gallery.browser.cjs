@@ -34,8 +34,11 @@ async function main() {
       // Reads are recorded as id:size; the page uses display variants and the viewers read originals on demand.
       const errors = [], reads = [], cropReads = []
       let sourceCount = 2, firstConfirmed = false, previewGate
+      let releaseDetail
+      const firstDetail = new Promise(resolve => { releaseDetail = resolve })
       page.on('pageerror', error => errors.push(error.message))
       await page.route('**/sample-job?*', async route => {
+        await firstDetail
         const result = await (await route.fetch()).json()
         const view = result.data.questions[0]
         Object.assign(view.question, { questionNumber: '12', subject: 2, statement: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6', explanation: '将括号外的系数分配给每一项，再移项。', evidence: '第一行把 3(x − 2) 展开为 3x − 2。' })
@@ -75,10 +78,19 @@ async function main() {
         return route.fulfill({ contentType: 'image/png', body: url.pathname.endsWith('/1') ? continuation : crop })
       })
       await page.route('**/q13/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: nextCrop }))
-      await page.route('**/questions/*/mistake?*', route => route.fulfill({ json: { success: true, data: {
-        reviewStatus: firstConfirmed && route.request().url().includes('/q1/') ? 2 : 1,
-        rootCause: route.request().url().includes('/q13/') ? '移项时符号出错。' : '展开括号时漏乘了常数项。'
-      } } }))
+      let reviewReads = 0
+      await page.route('**/api/emenda/options', async route => {
+        const result = await (await route.fetch()).json()
+        result.data.canReadReviewBatch = true
+        await route.fulfill({ json: result })
+      })
+      await page.route('**/sample-job/reviews?*', route => {
+        reviewReads++
+        return route.fulfill({ json: { success: true, data: {
+          q1: { id:'item-q1', reviewStatus:firstConfirmed ? 2 : 1, rootCause:'展开括号时漏乘了常数项。' },
+          q13: { id:'item-q13', reviewStatus:1, rootCause:'移项时符号出错。' }
+        } } })
+      })
       const archived = { id: '33333333-3333-4333-8333-333333333333', createdAt: '2026-11-17T08:00:00Z', subjectName: '数学', gradeName: '七年级',
         questionText: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6',
         evidence: '第一行把 3(x − 2) 展开为 3x − 2，括号里的 −2 漏乘了 3。',
@@ -117,16 +129,27 @@ async function main() {
       reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
       await page.locator('.upload-card.status-recognized').first().click()
       const dialog = page.locator('.extraction-dialog[open]')
+      try {
+        await dialog.getByText(/Read the passage and choose the correct answer/).first().waitFor()
+        assert.equal(reviewReads, 0)
+        assert.equal(cropReads.length, 0)
+        assert.equal(await dialog.getByRole('button', { name: '确认', exact:true }).count(), 0)
+      } finally { releaseDetail() }
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
       const gallery = dialog.getByRole('region', { name: '原图', exact: true })
       const photo = gallery.getByRole('button', { name: '放大第 1 张原图' })
+      await gallery.scrollIntoViewIfNeeded()
       await photo.waitFor()
       assert.equal((await photo.innerText()).trim(), '')
       assert(await photo.locator('svg[aria-hidden=true]').isVisible())
       await gallery.locator('.thumb img').nth(1).waitFor()
       await gallery.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())))
-      assert.deepEqual(reads, ['source-2:medium', 'source-2:thumbnail', 'source-1:thumbnail'])
-      assert.deepEqual([...cropReads].sort(), ['q1/0:medium', 'q1/0:small', 'q1/1:small'])
+      assert.deepEqual(reads, ['source-2:medium', 'source-1:thumbnail'])
+      assert.equal(reviewReads, 1)
+      const firstCard = dialog.locator('[data-question-id=q1]')
+      await firstCard.locator('.thumbnail-strip').scrollIntoViewIfNeeded()
+      await firstCard.locator('.thumbnail-item img').nth(1).waitFor()
+      assert.deepEqual([...cropReads].sort(), ['q1/0:medium', 'q1/1:small'])
       const directory = process.env.EMENDA_GALLERY_SCREENSHOTS
       async function capture(name) {
         if (!directory) return
@@ -197,14 +220,17 @@ async function main() {
       assert(await dialog.locator('.detail-body').evaluate(el => el.scrollWidth <= el.clientWidth))
       await dialog.getByRole('button', { name: '关闭详情' }).click()
       firstConfirmed = true
+      cropReads.length = 0
       reads.length = 0
       await page.locator('.upload-card.status-recognized').first().click()
       const disclosure = card.getByRole('button', { name: /已确认.*展开/ })
       await disclosure.waitFor()
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false')
       assert.equal(await card.locator('.question-evidence').count(), 0)
-      await dialog.locator('[data-question-id=q13]').getByRole('button', { name: '确认错题' }).waitFor()
+      await dialog.locator('[data-question-id=q13]').getByRole('button', { name: '确认', exact:true }).waitFor()
+      await gallery.scrollIntoViewIfNeeded()
       await gallery.locator('.thumb img').nth(1).waitFor()
+      assert.equal(cropReads.length, 0, 'collapsed cards do not request crops')
       await capture(width + '-mixed-review')
       let releasePreview
       previewGate = new Promise(resolve => { releasePreview = resolve })
@@ -218,7 +244,7 @@ async function main() {
       await secondPhoto.waitFor()
       await disclosure.click()
       await card.getByRole('button', { name: '放大第 1 张图片' }).waitFor()
-      assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|确认错题/ }).count(), 0)
+      assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|^确认$/ }).count(), 0)
       await card.getByText('解题过程', { exact: true }).waitFor()
       assert.equal(await card.getByLabel('本次文字订正').count(), 0)
       await card.getByRole('button', { name: /已确认.*收起/ }).click()
@@ -227,8 +253,9 @@ async function main() {
         reads.length = 0
         sourceCount = 4
         await page.locator('.upload-card.status-recognized').first().click()
+        await gallery.scrollIntoViewIfNeeded()
         await gallery.locator('.thumb img').nth(2).waitFor()
-        assert.deepEqual(reads, ['source-2:medium', 'source-2:thumbnail', 'source-1:thumbnail', 'source-3:thumbnail'])
+        assert.deepEqual(reads, ['source-2:medium', 'source-1:thumbnail', 'source-3:thumbnail'])
         await gallery.getByRole('button', { name: '第 3 张原图', exact: true }).click()
         await gallery.getByRole('button', { name: '下一张原图' }).click()
         await gallery.getByRole('button', { name: '重新加载此图' }).click()
