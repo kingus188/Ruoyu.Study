@@ -44,6 +44,12 @@ dotnet test TeacherPortal.sln --configuration Release
 
 Teacher frontend 执行 `npm run build`；仓库根运行 `node --test tests/frontend/teacher-daily-roster.test.cjs` 验证提醒、筛选、排列与趋势规则。浏览器验收见[前端测试说明](../../../../tests/frontend/README.md#教师日常全班看板)。受控 fixture 不代替真实部署验收。
 
+## Vocabulary batch reads
+
+`Teacher:Statistics:BatchVocabularyRoster` defaults to false. With the flag enabled, the BFF resolves the English teacher's managed students as usual and posts groups of up to 100 distinct IDs to Student's `/api/vocabulary/roster/summary`. Lexarbor returns one ordered summary per learner. The BFF validates each owner, reporting date, eight-day calendar and plan/progress pairing before projecting the public fields. An empty class still needs only the directory lookup.
+
+An unavailable, incomplete or invalid batch triggers the existing individual reads for that group. An unavailable overview can still have a readable calendar. The BFF logs the number of students in each fallback. Disable the flag to restore individual reads for all classes. See the [API benchmark and test-host baseline](../../../../docs/overview/vocabulary-roster-benchmark.md).
+
 ## Shared request budget
 
 Vocabulary statistics and listening calendars share one process-wide request budget across all

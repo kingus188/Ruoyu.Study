@@ -57,6 +57,17 @@ public sealed class LearningGatewayPostgresTests
             Assert.Single(remote.Requests.Where(r => r.Path == $"/learning/v1/learners/{student}"));
             Assert.Contains(remote.Requests, r => r.Path == "/learning/v1/api/vocabulary/" + path);
         }
+        var roster = new { studentIds = new[] { fresh, existing } };
+        (await client.PostAsJsonAsync("roster/summary", roster)).EnsureSuccessStatusCode();
+        Assert.Equal("/learning/v1/api/vocabulary/roster/summary", remote.Requests.Last().Path);
+        Assert.Equal(JsonSerializer.Serialize(roster), remote.Requests.Last().Body);
+        var beforeInvalid = remote.Requests.Count;
+        foreach (var invalid in new[] { Array.Empty<Guid>(), [Guid.Empty], [existing, existing],
+                     Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray() })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("roster/summary", new { studentIds = invalid })).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync("roster/summary",
+            new { studentIds = new[] { existing, Guid.NewGuid() } })).StatusCode);
+        Assert.Equal(beforeInvalid, remote.Requests.Count);
         var payload = """{"planIds":["00000000-0000-0000-0000-000000000001"]}""";
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("plans/batch-get",
             new StringContent(payload, Encoding.UTF8, "application/json"))).StatusCode);
@@ -87,6 +98,7 @@ public sealed class LearningGatewayPostgresTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("storage")).StatusCode);
         Assert.Equal(calls, remote.Requests.Count);
         remote.ReportWrongStore = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync("roster/summary", roster)).StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync($"students/{existing}/plan")).StatusCode);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM pg_tables WHERE schemaname='public' AND left(tablename,6)='vocab_'"));
     }

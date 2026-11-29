@@ -215,6 +215,7 @@ public sealed partial class VocabularyOverviewBoundaryTests
         public Mock<ISubjectResolver> Subjects { get; } = new();
         public Mock<IStudentInfoFetcher> Students { get; } = new();
         public List<string> Calls { get; } = [];
+        public bool BatchRoster { get; set; }
         public bool CredentialSeen { get; private set; }
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply { get; set; } = (_, _) => Task.FromResult(Response(200, Overview()));
         public Factory()
@@ -232,6 +233,7 @@ public sealed partial class VocabularyOverviewBoundaryTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("Teacher:Statistics:BatchVocabularyRoster", BatchRoster.ToString());
             var database = "vocabulary-overview-" + Guid.NewGuid();
             builder.ConfigureTestServices(services =>
             {
@@ -253,8 +255,11 @@ public sealed partial class VocabularyOverviewBoundaryTests
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
             {
-                factory.Calls.Add(request.RequestUri!.PathAndQuery);
-                factory.CredentialSeen |= request.Headers.Any(h => h.Key.Contains("Authorization", StringComparison.OrdinalIgnoreCase) || h.Key.Contains("App", StringComparison.OrdinalIgnoreCase));
+                lock (factory.Calls)
+                {
+                    factory.Calls.Add(request.RequestUri!.PathAndQuery);
+                    factory.CredentialSeen |= request.Headers.Any(h => h.Key.Contains("Authorization", StringComparison.OrdinalIgnoreCase) || h.Key.Contains("App", StringComparison.OrdinalIgnoreCase));
+                }
                 return factory.Reply(request, ct);
             }
         }

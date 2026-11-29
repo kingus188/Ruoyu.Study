@@ -114,6 +114,7 @@ public sealed partial class VocabularyOverviewBoundaryTests
     public async Task Roster_DeniedOrIdentityFailure_NeverCallsStudentAsync(string path, string scenario, int status)
     {
         using var factory = RosterFactory();
+        factory.BatchRoster = true;
         if (scenario == "non-teacher") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Returns(false);
         if (scenario == "no-english") factory.Subjects.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([1]);
         if (scenario == "teacher-failure") factory.Teachers.Setup(d => d.IsTeacherByUserId(It.IsAny<string>())).Throws(new InvalidOperationException("secret"));
@@ -123,6 +124,80 @@ public sealed partial class VocabularyOverviewBoundaryTests
         ((int)response.StatusCode).Should().Be(status);
         factory.Calls.Should().BeEmpty();
         (await response.Content.ReadAsStringAsync()).Should().NotContain("secret");
+    }
+
+    private static JsonObject BatchRow(Guid student) => new()
+    {
+        ["studentId"] = student.ToString(), ["localDate"] = "2026-10-11", ["tzOffsetMinutes"] = 480,
+        ["vocabularySize"] = 11, ["dueReviews"] = 1, ["errorProneTotal"] = 3,
+        ["checkIns"] = CheckIns(student, "2026-10-04", 8), ["plan"] = null, ["progress"] = null,
+    };
+
+    [Theory]
+    [InlineData("foreign progress")]
+    [InlineData("missing row")]
+    [InlineData("unavailable")]
+    public async Task BatchRosterInvalidChunkPreservesAvailableIndividualFieldsAsync(string scenario)
+    {
+        var row = BatchRow(Student);
+        row["plan"] = Plan();
+        row["progress"] = Stats(Other, Second);
+        using var factory = RosterFactory(path =>
+        {
+            if (path.EndsWith("/roster/summary"))
+                return scenario switch
+                {
+                    "foreign progress" => Response(200, new JsonArray(row, BatchRow(Second))),
+                    "missing row" => Response(200, new JsonArray(BatchRow(Student))),
+                    _ => ErrorResponse(503, "VOCAB_STATISTICS_UNAVAILABLE")
+                };
+            if (path.EndsWith("/plans/stats")) return Response(200, new JsonArray(Stats(Other, Student)));
+            return path.Contains($"{Second}/overview") ? ErrorResponse(503, "VOCAB_STATISTICS_UNAVAILABLE") : null;
+        });
+        factory.BatchRoster = true;
+        using var client = factory.Client();
+        var result = JsonNode.Parse(await client.GetStringAsync("/api/admin/vocabulary/roster"))!["data"]!;
+        var rows = result["students"]!.AsArray();
+        Assert.Equal(1, result["unavailableCount"]!.GetValue<int>());
+        Assert.Equal(3, rows[0]!["vocabularySize"]!.GetValue<int>());
+        Assert.Equal(4, rows[0]!["progress"]!["learnedWords"]!.GetValue<int>());
+        Assert.False(rows[1]!["available"]!.GetValue<bool>());
+        Assert.Null(rows[1]!["errorProne"]);
+        Assert.NotNull(rows[1]!["checkIns"]);
+        Assert.DoesNotContain("secret", result.ToJsonString());
+        Assert.Equal("/api/vocabulary/roster/summary", factory.Calls.First());
+    }
+
+    [Fact]
+    public async Task BatchRosterSplitsAuthorizedIdsInOrderAndRetriesOnlyFailedChunkAsync()
+    {
+        var ids = Enumerable.Range(0, 100).Select(_ => Guid.NewGuid()).Append(Second).ToArray();
+        using var factory = RosterFactory(path => path.EndsWith("/plans/stats") ? Response(200, new JsonArray(Stats(SecondPlan, Second))) : null);
+        factory.BatchRoster = true;
+        factory.Students.Setup(s => s.FetchAsync(Teacher.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ids.Select(id => new StudentInfo { Id = id.ToString() }).ToList());
+        var legacy = factory.Reply;
+        var chunks = new List<Guid[]>();
+        factory.Reply = async (request, ct) =>
+        {
+            if (!request.RequestUri!.AbsolutePath.EndsWith("/roster/summary")) return await legacy(request, ct);
+            var batch = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!["studentIds"]!.AsArray()
+                .Select(id => Guid.Parse(id!.GetValue<string>())).ToArray();
+            chunks.Add(batch);
+            return batch.Length == 1 ? ErrorResponse(503, "VOCAB_SERVICE_UNAVAILABLE")
+                : Response(200, new JsonArray(batch.Select(id => (JsonNode)BatchRow(id)).ToArray()));
+        };
+        using var client = factory.Client();
+        var result = JsonNode.Parse(await client.GetStringAsync("/api/admin/vocabulary/roster?studentId=" + Other))!["data"]!;
+        Assert.Equal(ids, chunks.SelectMany(chunk => chunk).ToArray());
+        Assert.Equal(new[] { 100, 1 }, chunks.Select(chunk => chunk.Length).ToArray());
+        var rows = result["students"]!.AsArray();
+        Assert.Equal(ids, rows.Select(row => Guid.Parse(row!["studentId"]!.GetValue<string>())).ToArray());
+        Assert.All(rows.Take(100), row => Assert.Equal(11, row!["vocabularySize"]!.GetValue<int>()));
+        Assert.Equal(3, rows.Last()!["vocabularySize"]!.GetValue<int>());
+        Assert.DoesNotContain("secret", result.ToJsonString());
+        Assert.Equal(6, factory.Calls.Count);
+        Assert.False(factory.CredentialSeen);
     }
 
     [Fact]
