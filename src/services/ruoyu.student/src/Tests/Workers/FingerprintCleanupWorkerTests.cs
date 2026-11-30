@@ -52,8 +52,6 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var services = new ServiceCollection();
         services.AddScoped<IImageUploadRecordRepository>(_ => _uploadRecordRepo);
         services.AddScoped<IImageFingerprintRepository>(_ => _fingerprintRepo);
-        services.AddScoped<IUploadRecordRemovalTombstoneRepository>(_ => new UploadRecordRemovalTombstoneRepository(_dbContext));
-        services.AddScoped<IReturnedRecordOperationRepository>(_ => new ReturnedRecordOperationRepository(_dbContext));
         services.AddScoped<IUnitOfWork>(_ => _unitOfWork);
         services.AddScoped<IStudentOpenSubjectRepository>(_ => Mock.Of<IStudentOpenSubjectRepository>());
         services.AddSingleton(_mockOssService.Object);

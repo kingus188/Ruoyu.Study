@@ -125,7 +125,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 
 ## 数据库备份与恢复
 
-部署 Processing 游标读取时，先备份 Student 数据库并发布 Student（其启动过程应用 `AddProcessingScanFence` 迁移），核验 `/api/uploads/processing/scan` 成功后再发布 Mistake。反序期间 Mistake 轮询会显式记录读取失败并在下一轮重试，不能自动退回旧 offset 分页。旧 Mistake 仍可调用保留的 `/api/uploads/processing`。迁移不会删除已有上传记录；需要恢复旧应用时保留新增可空列与触发器。数据库结构回退须先停写、备份并停用新消费者。
+`RetireMistakeSourceIntegration` 迁移（启动时也以同一 SQL 收敛盖章库）删除已退役的 Mistake 来源集成结构：`upload_source_snapshot`、`source_handoff_receipt`、`returned_record_operation`、`upload_record_removal_tombstone` 四张表及其守卫函数/触发器，以及只服务游标扫描的 `processing_entered_at` 列、触发器和 `IX_image_upload_record_status_created_at_id` 索引。任一退役表仍有行时迁移在同一事务内报错（错误信息给出表名），不删除任何结构；此时先归档并清空该表再升级。发布前照常备份。Down 只重建空结构，不恢复已删除的数据。
 
 ```bash
 # 备份
@@ -148,34 +148,19 @@ gunzip -c backup_student_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 wire 合同、启动配置键与失败关闭见 [服务身份](../Integration/Mistake/ServiceIdentity.md)。`start.sh` 可选读取 `STUDENT_SERVICE_AUTH_ENV_FILE`（部署者文件，0600）与 `STUDENT_SERVICE_AUTH_PUBLIC_KEYS_DIR`（绝对目录），将公钥目录只读挂到 `/run/ruoyu/mistake-public-keys`，env 只填写路径与公共 trust 参数。两个参数需同时提供，脚本在停止原容器前验证其存在。示例文件内容：
 
 ```dotenv
-Student__Integration__Mistake__RequireAuthentication=false
 Student__Integration__Mistake__PublicKeys__0__KeyId=mistake-v1
 Student__Integration__Mistake__PublicKeys__0__PublicKeyPath=/run/ruoyu/mistake-public-keys/mistake-v1.pem
 ```
 
-部署目录 0700，env/密钥文件 0600；Student 不接收私钥。先发布 strict=false 的验证能力，再配置 Mistake signer 并通过真实 TLS 调用验证，核对 Worker/审核/归属查询与所有外部消费者、Mistake 入站授权后，再将 RequireAuthentication=true 并重启 Student，验证匿名旧回调 401。普通健康检查不证明认证已启用。真实共享环境的升级与强制启用须由该部署的父级任务协调。
+部署目录 0700，env/密钥文件 0600；Student 不接收私钥。该身份现在只用于 Emenda 持有共享原图（`originals.hold`），相关路由始终认证；没有公钥 ring 时它们返回 401。旧的 `RequireAuthentication`、`SourceSnapshots:Enabled`、`SourceHandoffsEnabled` 键已不再读取，可从部署配置中删除。普通健康检查不证明认证可用。
 
 轮换先向 ring 添加新 kid 公钥并重启 Student，再切换 Mistake signer kid/private 并重启；等待至少 65 秒（60 秒 TTL+5 秒 skew）后撤旧公钥并重启 Student。提前撤旧会拒绝旧 JWT；恢复仍许可的旧公钥并重启可回退，Student 不从 token URL 获取钥匙。
 
-应用版本回退先停领取和依赖 Student 的写操作，再回到验证过的旧版本并显式恢复兼容开关；保留 operationId 和墓碑等业务数据。兼容回退属于撤回安全启用，不能当作认证验收成功。隔离演练命令见 [部署验证](../../../../../tests/deployment/README.md)。
+公钥挂载的隔离验证见 [部署验证](../../../../../tests/deployment/README.md)。
 
-## 来源快照启用与回退
+## PostgreSQL 专项测试
 
-新增本地启动开关 `Student__Integration__Mistake__SourceSnapshots__Enabled=false`（默认）。wire/错误与 always `uploads.snapshot` 见[来源快照](../Integration/Mistake/SourceSnapshot.md)。非法 bool、true 无有效服务公钥 ring 启动失败；必须正常 TLS/CA/SAN，不能用用户 admin JWT 或匿名兼容开关绕过。
-
-本能力可在自有隔离 PG/对象字节 fixture 演练，当前没有启用共享环境 capture。正式启用前：部署具备新 schema/guards 和 SourceObjectProtection 的 Student 写/删除实例；停止旧 Mistake polling direct movers、legacy/manual CompleteReview 与其它直接改写/移除源对象者；停止破坏性外部 StorageAudit，采用已接线的SourceIntake/Targets/Returns与完整SourceHandoffs（受管消费方现为外部仓库 Emenda；该能力族在平台侧已随 ADR-0031 退役，存量数据只读遗留）；共享固定消费者升级仍单独协调。当前旧 Worker/客户端不因该开关自动升级。外部 Admin 的有上限 GetAllUploads 与不区分大小写比对不能证明完整 refs，不允许据此开 GC。
-
-禁用仅拒绝 PUT，已有 GET、pins、数据库active freeze/immutable guards 和受锁对象删除持续生效。状态 reset 或重启不释放来源。没有 TTL/ack/release 清理通道。有任何快照时 Down 拒绝；不能回退旧 Student 删除 helper 或旧 direct movers，不能删表、清 pin 或假确认。仅在无快照、停用相关写/消费者且完成备份的维护窗口内受控回退 schema。恢复采用包含新表/原来源/函数及触发器的已验证备份，并保留对象桶；恢复期间相关 writer 继续停机，fresh GET 与删除拒绝验证后才恢复支持 guards 的版本。
-
-启动串行锁覆盖 schema 发现/盖章/收敛，部署须评估等待并预先备份。专项连接必须为自有 PG15 admin：`STUDENT_SCAN_TEST_CONNECTION`；实际 pg_dump/restore case 还需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`。fixture 创建/删除随机库，不试写共享业务库。
-
-## 来源交接启用与恢复
-
-Student__Integration__Mistake__SourceHandoffsEnabled=false是严格bool启动快照，true须有效本地RS256公钥ring；PUT/GET始终uploads.handoff，兼容与snapshot开关不降低认证。先停全部相关writer与旧helper，备份完整Student库并在自有PG15恢复核对，再发布M16/initializer/newguards与正常TLS可信provider，最后接线MistakeM9并启用自有验证。shared栈/外部消费者rollout不是隔离通过的结论。
-
-新消费只从同acquired身份和真实全部targets证明原子位置投影；mixed remainder可后续编辑/清理，all-mistake记录同tx墓碑+delete。archive仍永久保护原snapshot和固定target键，旧recordId不复活，student owner不改。关闭仅拒绝新consume，历史GET/同canonicalPUT、guards与pins永远有效；不能清receipt/pin或部署guardless旧binary。
-
-灾难恢复停写、完整pg_dump→自有隔离restore，核对所有receipt/snapshot/原ID/payload/result、当前/fingerprint/tombstone和全部函数/trigger/FK；保留同对象桶。prepared/sending/conflict/complete消费者状态也一并恢复；原receipt提交而current已修改/删除时仅历史GET完成旧op，零再消费。unknown commit先同payload历史查询，不Delete/Copy补偿。非空receiptDown拒绝，回退采用仍具guards的新binary停处理或完整已核验备份恢复。测试输入沿上述snapshot专项变量，真实S3联合验证见SourceHandoff。
+启动串行锁覆盖 schema 发现/盖章/收敛，部署须评估等待并预先备份。专项连接必须为自有 PG15 admin：`STUDENT_SCAN_TEST_CONNECTION`。fixture 创建/删除随机库，不试写共享业务库。
 
 ## Legacy listening calendar compatibility
 

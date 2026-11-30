@@ -27,20 +27,6 @@ public class RemoveImageFromRecordResult
     public int RemainingImageCount { get; set; }
 }
 
-public enum RemoveProcessedImagesErrorKind
-{
-    None = 0,
-    UnknownRecord = 1
-}
-
-public class RemoveProcessedImagesResult
-{
-    public bool Success { get; set; }
-    public bool RecordDeleted { get; set; }
-    public int RemainingImageCount { get; set; }
-    public RemoveProcessedImagesErrorKind ErrorKind { get; set; } = RemoveProcessedImagesErrorKind.None;
-}
-
 public enum SyntheticFingerprintReconcileOutcome
 {
     Repaired = 0,
@@ -52,8 +38,6 @@ public class ImageUploadDomainService
 {
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
-    private readonly IUploadRecordRemovalTombstoneRepository _removalTombstoneRepository;
-    private readonly IReturnedRecordOperationRepository _returnedRecordOperationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
     private readonly ISourceObjectProtection _sourceObjectProtection;
@@ -63,8 +47,6 @@ public class ImageUploadDomainService
     public ImageUploadDomainService(
         IImageUploadRecordRepository uploadRecordRepository,
         IImageFingerprintRepository imageFingerprintRepository,
-        IUploadRecordRemovalTombstoneRepository removalTombstoneRepository,
-        IReturnedRecordOperationRepository returnedRecordOperationRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
@@ -73,8 +55,6 @@ public class ImageUploadDomainService
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
-        _removalTombstoneRepository = removalTombstoneRepository;
-        _returnedRecordOperationRepository = returnedRecordOperationRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
         _analysisQueue = analysisQueue;
@@ -225,8 +205,6 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        await EnsureSourceEditableAsync(id);
-
         if (record.Status == (int)UploadStatus.Processing) return false;
 
         var shouldDeleteOssFiles = deleteOssFiles;
@@ -250,8 +228,6 @@ public class ImageUploadDomainService
         if (record == null) return true; // Already deleted, treat as success
 
         // If the record still has images, keep it - those images haven't been processed yet
-        await EnsureSourceEditableAsync(id);
-
         if (record.ImagePaths != null && record.ImagePaths.Count > 0)
         {
             _logger.LogInformation(
@@ -305,8 +281,6 @@ public class ImageUploadDomainService
                 ErrorMessage = "Record not found"
             };
         }
-
-        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing)
         {
@@ -376,8 +350,6 @@ public class ImageUploadDomainService
             return new RemoveImageFromRecordResult { Success = false, Message = "Record not found" };
         }
 
-        await EnsureSourceEditableAsync(id);
-
         if (record.Status == (int)UploadStatus.Processing)
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "Record is being processed, cannot delete images" };
@@ -445,57 +417,6 @@ public class ImageUploadDomainService
         return results;
     }
 
-    public async Task<ReturnedRecordOperationModel?> GetReturnedReceiptAsync(string operationId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var operation = await _returnedRecordOperationRepository.GetByOperationIdAsync(operationId, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (operation == null) return null;
-
-        // A receipt confirms the original committed payload, independently of the current record.
-        if (!string.Equals(operation.OperationId, operationId, StringComparison.Ordinal)
-            || string.IsNullOrWhiteSpace(operation.StudentId) || operation.StudentId.Length > 36
-            || operation.UploadRecordId == Guid.Empty
-            || operation.CreatedAt == DateTimeOffset.MinValue || operation.CreatedAt == DateTimeOffset.MaxValue
-            || operation.PayloadDigest == null || operation.PayloadDigest.Length != 64
-            || operation.PayloadDigest.Any(character => character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
-            throw new InvalidDataException("Stored returned receipt is incomplete.");
-
-        return operation;
-    }
-
-    public async Task<ReturnedRecordOperationSummary?> GetReturnedRecordOperationAsync(string operationId)
-    {
-        if (string.IsNullOrWhiteSpace(operationId))
-        {
-            return null;
-        }
-
-        var operation = await _returnedRecordOperationRepository.GetByOperationIdAsync(operationId).ConfigureAwait(false);
-        if (operation == null)
-        {
-            return null;
-        }
-
-        // The record may legitimately be gone afterwards (e.g. the student
-        // re-uploaded and the returned record was consumed); the operation row
-        // remains the terminal answer for "what did this operationId do".
-        var record = await _uploadRecordRepository.GetByIdAsync(operation.UploadRecordId).ConfigureAwait(false);
-        return new ReturnedRecordOperationSummary
-        {
-            OperationId = operation.OperationId,
-            StudentId = operation.StudentId,
-            UploadRecordId = operation.UploadRecordId,
-            CreatedAt = operation.CreatedAt,
-            Record = record
-        };
-    }
-
-    private async Task EnsureSourceEditableAsync(Guid id)
-    {
-        if (await _uploadRecordRepository.IsSourceFrozenAsync(id)) throw new SourceFrozenException();
-    }
-
     private static string NewImageFileName() => $"image_{Guid.NewGuid():N}.jpg";
 
     private void ObserveDeferredCleanup(Guid recordId, int? imageIndex, string path, string reason)
@@ -556,110 +477,6 @@ public class ImageUploadDomainService
         }
     }
 
-    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetProcessingUploadRecordsAsync(int page, int pageSize)
-    {
-        if (page <= 0) page = 1;
-        if (pageSize <= 0) pageSize = 10;
-        if (pageSize > 100) pageSize = 100;
-
-        return await _uploadRecordRepository.GetByStatusPagedAsync(
-            (int)UploadStatus.Processing, page, pageSize);
-    }
-
-    // Three-state removal protocol (IKJEY6):
-    //  1. record exists            → existing removal logic (itself idempotent
-    //     over already-removed paths); deleting the record writes a removal
-    //     tombstone so later replays are answerable;
-    //  2. record missing + tombstone → the removal already completed earlier
-    //     (lost response or caller retry): idempotent success;
-    //  3. record missing + no tombstone → unknown record: explicit failure
-    //     classification for the caller to investigate instead of retrying.
-    public async Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(Guid recordId, List<string> imagePaths)
-    {
-        var record = await _uploadRecordRepository.GetByIdAsync(recordId);
-        if (record == null)
-        {
-            var tombstone = await _removalTombstoneRepository.GetByRecordIdAsync(recordId).ConfigureAwait(false);
-            if (tombstone != null)
-            {
-                _logger.LogInformation(
-                    "RemoveProcessedImages: record {RecordId} already removed at {RemovedAt}; returning idempotent success (replay)",
-                    recordId, tombstone.RemovedAt);
-                return new RemoveProcessedImagesResult
-                {
-                    Success = true,
-                    RecordDeleted = true,
-                    RemainingImageCount = 0
-                };
-            }
-
-            _logger.LogWarning(
-                "RemoveProcessedImages: record {RecordId} not found and no removal tombstone exists; reporting unknown record",
-                recordId);
-            return new RemoveProcessedImagesResult
-            {
-                Success = false,
-                ErrorKind = RemoveProcessedImagesErrorKind.UnknownRecord
-            };
-        }
-
-        await EnsureSourceEditableAsync(recordId);
-
-        var remainingImagePaths = record.ImagePaths.Where(p => !imagePaths.Contains(p.Path)).ToList();
-        var imagesToDelete = record.ImagePaths.Where(p => imagePaths.Contains(p.Path)).ToList();
-
-        // REQ-DELETE-05: This method is called by UploadPollingWorker (mistake service) AFTER
-        // images have been migrated from uploads/ to mistakes/ via CopyObject + Delete. The
-        // images still exist in OSS at the new mistakes/ path, so fingerprints MUST be preserved
-        // to keep dedup working. Only the upload record is removed; fingerprints' upload_record_id
-        // is set to NULL by the DB foreign key (ON DELETE SET NULL). The fingerprints' oss_path
-        // still points to the old uploads/ path and is later corrected to mistakes/ by lazy
-        // validation (REQ-LAZY-01~05) or the reconciliation worker (REQ-RECON-01~03).
-        if (remainingImagePaths.Count == 0)
-        {
-            await _removalTombstoneRepository.AddAsync(new UploadRecordRemovalTombstoneModel
-            {
-                RecordId = recordId,
-                RemovedAt = DateTimeOffset.UtcNow,
-                RemovedImageCount = record.ImagePaths.Count
-            });
-            await _uploadRecordRepository.DeleteAsync(recordId);
-            await _unitOfWork.SaveChangesAsync();
-
-            if (imagesToDelete.Count > 0)
-            {
-                // Idempotent no-op: OSS objects have already been migrated away from uploads/.
-                await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
-            }
-
-            return new RemoveProcessedImagesResult
-            {
-                Success = true,
-                RecordDeleted = true,
-                RemainingImageCount = 0
-            };
-        }
-
-        record.ImagePaths = remainingImagePaths;
-        record.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await _uploadRecordRepository.UpdateAsync(record);
-        await _unitOfWork.SaveChangesAsync();
-
-        if (imagesToDelete.Count > 0)
-        {
-            // Idempotent no-op: OSS objects have already been migrated away from uploads/.
-            await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
-        }
-
-        return new RemoveProcessedImagesResult
-        {
-            Success = true,
-            RecordDeleted = false,
-            RemainingImageCount = remainingImagePaths.Count
-        };
-    }
-
     public async Task<bool> RotateUploadImageAsync(Guid id, string studentId, int imageIndex, int rotation)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
@@ -677,8 +494,6 @@ public class ImageUploadDomainService
             // A valid zero-degree rotation performs no writes.
             return true;
         }
-
-        await EnsureSourceEditableAsync(id);
 
         if (record.Status == (int)UploadStatus.Processing) return false;
 
@@ -730,7 +545,6 @@ public class ImageUploadDomainService
         {
             _unitOfWork.DiscardChanges();
             await PreserveOrCleanupCandidatesAsync(newPath == null ? null : new[] { newPath }, commitAttempted, id, "RotateImage");
-            if (ex is SourceFrozenException) throw;
             _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex);
             return false;
         }

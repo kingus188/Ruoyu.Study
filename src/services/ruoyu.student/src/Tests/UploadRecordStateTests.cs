@@ -27,7 +27,6 @@ public class UploadRecordStateTests : IDisposable
     private readonly StudentDbContext _dbContext;
     private readonly ImageUploadRecordRepository _uploadRecordRepo;
     private readonly ImageFingerprintRepository _fingerprintRepo;
-    private readonly ReturnedRecordOperationRepository _returnedRecordOperationRepo;
     private readonly UnitOfWork _unitOfWork;
     private readonly Mock<IOssService> _ossServiceMock;
     private readonly ImageUploadDomainService _domainService;
@@ -42,15 +41,12 @@ public class UploadRecordStateTests : IDisposable
 
         _uploadRecordRepo = new ImageUploadRecordRepository(_dbContext);
         _fingerprintRepo = new ImageFingerprintRepository(_dbContext);
-        _returnedRecordOperationRepo = new ReturnedRecordOperationRepository(_dbContext);
         _unitOfWork = new UnitOfWork(_dbContext);
         _ossServiceMock = new Mock<IOssService>();
 
         _domainService = new ImageUploadDomainService(
             _uploadRecordRepo,
             _fingerprintRepo,
-            new UploadRecordRemovalTombstoneRepository(_dbContext),
-            _returnedRecordOperationRepo,
             _unitOfWork,
             _ossServiceMock.Object,
             Mock.Of<IUploadAnalysisQueue>(),

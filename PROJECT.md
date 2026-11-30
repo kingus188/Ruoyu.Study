@@ -12,7 +12,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
+| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -104,7 +104,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 ```
 
 **关键调用链：**
-- Emenda → Student HTTP（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）；审核退回不再创建 Student 退回记录（ADR-0031）
+- Emenda → Student HTTP：为抽取任务持有、读取、释放学生共享原图（`emenda-jobs/{jobId}/originals`，ADR-0014 服务身份 `originals.hold`）；Emenda #23 起不再轮询采集，Student 的扫描、移除、退回回执、来源快照与交接接口已删除
 - Emenda → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Emenda → VL Provider (HTTP)：视觉语言图片分析
 - Emenda → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
@@ -172,7 +172,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Student | Lexarbor | HTTP | 5008 | Forwards learner-bound vocabulary requests with the learning key. Book and unit browsing use the catalog key. Notebook search uses the integration key. |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
-| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）；审核退回不再创建 Student 退回记录（ADR-0031），调用以 ADR-0014 RS256 服务身份认证 |
+| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | 共享原图持有/读取/释放（`emenda-jobs/{jobId}/originals`），调用以 ADR-0014 RS256 服务身份（`originals.hold`）认证 |
 | Emenda（外部仓库） | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Emenda（外部仓库） | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析（`VlAnalyzer:*` 配置注入 Emenda 容器） |
 | Emenda（外部仓库） | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023；配置键不变，注入 Emenda 容器） |

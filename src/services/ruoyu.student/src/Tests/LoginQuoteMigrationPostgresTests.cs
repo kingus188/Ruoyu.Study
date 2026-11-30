@@ -19,12 +19,12 @@ public sealed class LoginQuoteMigrationPostgresTests
     [Fact]
     public async Task MigrationStartupAndDownAgreeOnTheTable()
     {
-        await using var migrated = await SourceSnapshotFixture.CreateAsync();
+        await using var migrated = await StudentPostgresFixture.CreateAsync();
         var shape = await ShapeAsync(migrated);
         Assert.NotEqual("null", shape);
 
         // Startup alone, twice, converges an older database to the same table.
-        await using var legacy = await SourceSnapshotFixture.CreateAsync(initialize: false);
+        await using var legacy = await StudentPostgresFixture.CreateAsync(initialize: false);
         await using (var context = legacy.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         Assert.Equal("null", await ShapeAsync(legacy));
         await InitializeTwiceAsync(legacy);
@@ -46,14 +46,14 @@ public sealed class LoginQuoteMigrationPostgresTests
         Assert.Equal(others, await legacy.ScalarAsync<string>("SELECT count(*)::text FROM information_schema.tables WHERE table_schema='public'"));
     }
 
-    private static async Task InitializeTwiceAsync(SourceSnapshotFixture fixture)
+    private static async Task InitializeTwiceAsync(StudentPostgresFixture fixture)
     {
         await using var context = fixture.Context();
         await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
         await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
     }
 
-    private static Task<string> ShapeAsync(SourceSnapshotFixture fixture) => fixture.ScalarAsync<string>("""
+    private static Task<string> ShapeAsync(StudentPostgresFixture fixture) => fixture.ScalarAsync<string>("""
         SELECT CASE WHEN to_regclass('login_quote') IS NULL THEN 'null' ELSE jsonb_build_array(
           (SELECT jsonb_agg(column_name||'|'||data_type||'|'||is_nullable||'|'||coalesce(column_default,'') ORDER BY ordinal_position)
             FROM information_schema.columns WHERE table_schema='public' AND table_name='login_quote'),

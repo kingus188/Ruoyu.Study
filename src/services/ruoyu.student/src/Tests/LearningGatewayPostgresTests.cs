@@ -21,7 +21,7 @@ public sealed class LearningGatewayPostgresTests
     [Fact]
     public async Task GatewayProvisionsExistingAndNewProfilesAndOnlyForwardsMappedRoutes()
     {
-        await using var db = await SourceSnapshotFixture.CreateAsync();
+        await using var db = await StudentPostgresFixture.CreateAsync();
         var existing = Guid.NewGuid();
         await db.SqlAsync($"INSERT INTO student_profile VALUES ('{existing}','Gateway fixture',1,now(),now())");
         var builder = WebApplication.CreateBuilder();
@@ -106,7 +106,7 @@ public sealed class LearningGatewayPostgresTests
     [Fact]
     public async Task StartupPreservesUnmigratedHistory()
     {
-        await using var db = await SourceSnapshotFixture.CreateAsync();
+        await using var db = await StudentPostgresFixture.CreateAsync();
         await db.SqlAsync("CREATE TABLE vocab_attempt (id int PRIMARY KEY); INSERT INTO vocab_attempt VALUES (42)");
         await using var context = db.Context();
         await Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance));
