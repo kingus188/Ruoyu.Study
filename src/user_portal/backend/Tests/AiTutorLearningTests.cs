@@ -50,6 +50,25 @@ public sealed class AiTutorLearningTests
             It.IsAny<int>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(value);
 
     [Fact]
+    public async Task TutorCannotSubmitAMistakeWithAnActiveLearningToken()
+    {
+        using var f = Factory();
+        using var client = f.CreateClient();
+        using var lease = Open(f);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ai-tutor/learning/mistakes");
+        request.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
+        request.Content = System.Net.Http.Json.JsonContent.Create(new
+        {
+            image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+        });
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Empty(f.Uploads.Invocations);
+        Assert.Empty(f.Mistakes.Invocations);
+    }
+
+    [Fact]
     public async Task Capabilities_AreRequiredActiveBoundedAndRevocable()
     {
         using var f = Factory(); using var client = f.CreateClient();

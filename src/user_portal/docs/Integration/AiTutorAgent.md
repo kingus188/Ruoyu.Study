@@ -8,7 +8,7 @@
 
 以学生为 Agent 状态的归属主体，接通基础学习背景、持久会话、历史读取、执行控制与长期记忆。User Portal 继续验证登录与学生访问权限，AI Tutor 管理自身会话、执行和辅导记忆。
 
-This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Explicit whole-image submission is the only way the tutor adds a mistake; Emenda retired conversation collection in `mistake-http-v11`. They do not change review decisions, grades or mastery. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md).
+This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Mistake access from tutoring sessions is read-only. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md).
 
 ## 2. 实施前基线
 
@@ -230,7 +230,7 @@ BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段�
 
 ### Mistake tools
 
-Student-scoped chat and explicit resume provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. New student chat also offers `save_mistake` for explicitly requested original-image submission through the existing Student intake and Mistake recognition/review workflow. Every callback rechecks current student association. Resume retains read access but disables submission to prevent repeat writes after uncertain outcomes. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, submission limits, failure semantics and verification are maintained in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
+Student-scoped chat and explicit resume provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. Every callback rechecks current student association. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, failure semantics and verification are maintained in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
 
 当前回归入口：
 
