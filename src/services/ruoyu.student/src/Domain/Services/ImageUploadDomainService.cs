@@ -368,28 +368,6 @@ public class ImageUploadDomainService
         };
     }
 
-    public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments, string? returnReason = null)
-    {
-        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
-        if (record == null) return false;
-
-        // Only Processing records are rejected (per design doc 03-DESIGN.md L34, L43).
-        if (record.Status == (int)UploadStatus.Processing) return false;
-
-        record.Status = (int)UploadStatus.Returned;
-        record.Comments = comments;
-        // Persist teacher return reason only when provided; keep existing value otherwise.
-        if (!string.IsNullOrEmpty(returnReason))
-        {
-            record.ReturnReason = returnReason;
-        }
-        record.UpdatedAt = DateTimeOffset.UtcNow;
-        await _uploadRecordRepository.UpdateAsync(record);
-        await _unitOfWork.SaveChangesAsync();
-
-        return true;
-    }
-
     public async Task<RemoveImageFromRecordResult> RemoveImageFromRecordAsync(Guid id, string studentId, int imageIndex)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);

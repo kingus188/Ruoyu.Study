@@ -175,12 +175,6 @@ public class RemoveImagesFromRecordResponse
     public int RemainingImageCount { get; set; }
 }
 
-public class MarkUploadRecordAsReturnedRequest
-{
-    public string? Comments { get; set; }
-    public string? ReturnReason { get; set; }
-}
-
 public class RotateUploadImageRequest
 {
     public int ImageIndex { get; set; }

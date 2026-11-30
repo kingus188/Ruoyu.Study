@@ -118,11 +118,6 @@ public class MistakeItemPageResult
     public MistakePageMetaDto PageMeta { get; set; } = new();
 }
 
-public class MistakeItemsByUploadResult
-{
-    public List<MistakeItemDto> Items { get; set; } = new();
-}
-
 public class ReviewMistakeItemResult
 {
     public string? OperationId { get; set; }
@@ -134,11 +129,6 @@ public class ReviewMistakeItemResult
     public string SourceUploadId { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public List<string> RemovedImagePaths { get; set; } = new();
-}
-
-public class AddMistakeItemResult
-{
-    public string Id { get; set; } = string.Empty;
 }
 
 public class DeleteMistakeItemResult
@@ -193,9 +183,6 @@ public interface IMistakeHttpClient
 {
     Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeItemAsync(string id, CancellationToken ct = default);
-    Task<MistakeItemsByUploadResult> GetMistakeItemsByUploadAsync(string sourceUploadId, CancellationToken ct = default);
-    Task<ReviewMistakeItemResult> ReviewMistakeItemAsync(string id, MistakeReviewStatus reviewStatus, string reviewerId, string? rootCause, int grade, int subject, string? returnReason, CancellationToken ct = default);
-    Task<AddMistakeItemResult> AddMistakeItemAsync(string studentId, int subject, int grade, string sourceUploadId, string? rootCause, IReadOnlyList<MistakeSourceRegionDto> sourceRegions, CancellationToken ct = default);
     Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default);
     Task<ReanalyzeMistakeItemResult> ReanalyzeMistakeItemAsync(string id, string reviewerId, string studentId, string? teacherDescription, CancellationToken ct = default);
     Task<GetReanalyzeJobsResult> GetReanalyzeJobsAsync(string reviewerId, IReadOnlyList<string> jobIds, CancellationToken ct = default);
@@ -241,50 +228,6 @@ public class MistakeHttpClient : IMistakeHttpClient
         var data = await SendAsync<MistakeItemDto>(HttpMethod.Get, $"/api/mistakes/{id}", null, ct, allowNotFound: true);
 
         return data;
-    }
-
-    // 3. GET /api/mistakes/by-upload/{sourceUploadId}
-    public async Task<MistakeItemsByUploadResult> GetMistakeItemsByUploadAsync(string sourceUploadId, CancellationToken ct = default)
-    {
-        var data = await SendAsync<MistakeItemsByUploadResult>(HttpMethod.Get, $"/api/mistakes/by-upload/{Uri.EscapeDataString(sourceUploadId)}", null, ct);
-
-        return data!;
-    }
-
-    // 5. POST /api/mistakes/{id}/review
-    public async Task<ReviewMistakeItemResult> ReviewMistakeItemAsync(string id, MistakeReviewStatus reviewStatus, string reviewerId, string? rootCause, int grade, int subject, string? returnReason, CancellationToken ct = default)
-    {
-        var body = new
-        {
-            id,
-            reviewStatus,
-            reviewerId,
-            rootCause,
-            grade,
-            subject,
-            returnReason
-        };
-        var data = await SendAsync<ReviewMistakeItemResult>(HttpMethod.Post, $"/api/mistakes/{id}/review", body, ct);
-
-        return data!;
-    }
-
-    // 6. POST /api/mistakes
-    public async Task<AddMistakeItemResult> AddMistakeItemAsync(string studentId, int subject, int grade, string sourceUploadId, string? rootCause, IReadOnlyList<MistakeSourceRegionDto> sourceRegions, CancellationToken ct = default)
-    {
-        var body = new
-        {
-            studentId,
-            subject,
-            grade,
-            sourceUploadId,
-            rootCause,
-            sourceRegions
-        };
-        var data = await SendAsync<MistakeItemDto>(HttpMethod.Post, "/api/mistakes", body, ct);
-
-        var item = data!;
-        return new AddMistakeItemResult { Id = item.Id };
     }
 
     // 7. DELETE /api/mistakes/{id}
@@ -359,7 +302,7 @@ public class MistakeHttpClient : IMistakeHttpClient
             if (allowNotFound && response.StatusCode == System.Net.HttpStatusCode.NotFound)
                 return default;
             var status = (int)response.StatusCode;
-            if (status != 200 && !(status == 202 && typeof(T) == typeof(ReviewMistakeItemResult)) && status is not (400 or 409))
+            if (status != 200 && status is not (400 or 409))
                 throw Failure("upstream_rejected");
             if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
                 throw Failure("invalid_media", message: "Mistake responses require the pinned JSON content type.");
@@ -411,18 +354,6 @@ public class MistakeHttpClient : IMistakeHttpClient
     private static void SanitizeResult<T>(T data, int status)
     {
         const string rejected = "Mistake operation was not completed.";
-        if (data is ReviewMistakeItemResult review)
-        {
-            var managed = !string.IsNullOrEmpty(review.OperationId) || !string.IsNullOrEmpty(review.ReturnState);
-            if (status == 202 && (!managed || string.IsNullOrWhiteSpace(review.OperationId)
-                || review.ReturnState is not ("Capturing" or "Prepared" or "Unknown" or "Sending" or "Conflict")
-                || review.Success || review.ConfirmedRecordId.HasValue || review.ErrorKind != "return_pending")
-                || managed && status == 200 && (!review.Success || review.ReturnState != "Completed")
-                || managed && review.Success && string.IsNullOrWhiteSpace(review.OperationId))
-                throw new MistakeFailureException("invalid_contract");
-            review.ErrorMessage = status == 202 ? "退回处理中，请稍后重试" : review.Success ? string.Empty : rejected;
-            review.ErrorKind = status == 202 ? "return_pending" : review.Success ? string.Empty : null;
-        }
         if (data is ReanalyzeMistakeItemResult reanalyze) reanalyze.ErrorMessage = reanalyze.Success ? string.Empty : rejected;
         if (data is GetReanalyzeJobsResult jobs)
         {
