@@ -96,6 +96,8 @@ public class SubjectOptionDto
 
 public class ImageEntryDto
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ImageId { get; set; }
     public string Path { get; set; } = string.Empty;
     public string Type { get; set; } = "mistake";
 }
@@ -337,6 +339,7 @@ internal static class StudentDtoMapper
         ImageEntries = record.ImagePaths.Select(entry => new ImageEntryDto
         {
             Path = entry.Path,
+            ImageId = entry.ImageId,
             Type = entry.Type
         }).ToList(),
         ImageRotations = new List<int>(record.ImageRotations),

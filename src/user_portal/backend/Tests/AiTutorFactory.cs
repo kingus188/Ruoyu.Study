@@ -33,6 +33,8 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     internal Mock<IStudentHttpClient> Uploads { get; } = new();
     internal Mock<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient> Emenda { get; } = new();
     internal AiTutorHandler Images { get; } = new();
+    internal AiTutorHandler Originals { get; } = new();
+    internal Dictionary<string, string?> OriginalsConfiguration { get; } = new();
     internal string? Url { get; set; } = "https://provider.example.test/prefix/";
     internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(110);
     internal TimeSpan ChatFirst { get; set; } = TimeSpan.FromSeconds(110);
@@ -63,6 +65,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(OriginalsConfiguration));
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
@@ -73,6 +76,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.RemoveAll<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>();
             services.AddSingleton(Emenda.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
+            services.AddHttpClient("StudentSharedOriginals").ConfigurePrimaryHttpMessageHandler(() => Originals);
             services.AddHttpClient(MistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));

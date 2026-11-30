@@ -65,6 +65,9 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         Oss.Setup(oss => oss.DeleteAsync(It.IsAny<string>())).Returns(async (string key) =>
         { Deletes.Add(key); if (BeforeDelete is not null) await BeforeDelete(key); if (FailDelete) throw new IOException("Injected object delete failure."); return await Files.DeleteAsync(key); });
         Oss.Setup(oss => oss.ObjectExistsAsync(It.IsAny<string>())).Returns((string key) => Files.ObjectExistsAsync(key));
+        Oss.Setup(oss => oss.UploadAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<string>(), OssBucket.Uploads, It.IsAny<string>()))
+            .Returns(async (byte[] bytes, string file, string media, OssBucket bucket, string folder) =>
+            { var key = $"uploads/{folder}/{file}"; await Files.WriteAsync(key, bytes); return key; });
         using var caKey = RSA.Create(2048);
         var caRequest = new CertificateRequest("CN=Isolated Source Snapshot CA", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
@@ -146,6 +149,8 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, endpoint => endpoint.UseHttps(_server)));
         var config = new Dictionary<string, string?>
         {
+            ["SharedOriginals:PortalKey"] = Name,
+            ["SharedOriginals:EnabledStudents:0"] = "student-a",
             [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = strict.ToString(),
             [MistakeIntegrationTrust.Section + ":SourceSnapshots:Enabled"] = enabled.ToString(),
             [MistakeIntegrationTrust.Section + ":SourceHandoffsEnabled"] = handoffsEnabled.ToString(),
@@ -153,6 +158,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:PublicKeyPath"] = Path.Combine(Root, "public.pem")
         };
         builder.Configuration.AddInMemoryCollection(config);
+        builder.Services.AddSharedOriginals();
         builder.Services.AddMistakeIntegrationAuthentication(builder.Configuration);
         builder.Services.AddDbContext<StudentDbContext>(options =>
         {
@@ -175,7 +181,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         builder.Services.AddScoped<StudentUserMappingDomainService>(); builder.Services.AddScoped<StudentOpenSubjectDomainService>();
         builder.Services.AddSingleton(Oss.Object); builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
         App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));if (BeforeRequest is not null) await BeforeRequest(context);await next(context);}); App.UseAuthentication(); App.UseAuthorization();
-        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapSourceHandoffHttpEndpoints(); App.MapImageUploadHttpEndpoints(); await App.StartAsync();
+        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapSourceHandoffHttpEndpoints(); App.MapImageUploadHttpEndpoints(); App.MapSharedOriginalEndpoints(); App.MapOssHttpEndpoints(); await App.StartAsync();
         var handler = CreateTrustedHandler();
         Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
     }
@@ -222,21 +228,29 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal async Task<string> BackupAsync()
     {
         var container = Environment.GetEnvironmentVariable("STUDENT_SNAPSHOT_TEST_PG_CONTAINER");
-        if (string.IsNullOrWhiteSpace(container)) throw Xunit.Sdk.SkipException.ForSkip("Set STUDENT_SNAPSHOT_TEST_PG_CONTAINER to the owned PostgreSQL container.");
-        return await ProcessAsync(["exec", container, "pg_dump", "-U", "postgres", "-d", Name]);
+        if (string.IsNullOrWhiteSpace(container)) return await LocalPostgresAsync("pg_dump", []);
+        return await ProcessAsync("docker", ["exec", container, "pg_dump", "-U", "postgres", "-d", Name]);
     }
     internal async Task RestoreAsync(string dump)
     {
-        var container = Environment.GetEnvironmentVariable("STUDENT_SNAPSHOT_TEST_PG_CONTAINER")!;
-        await ProcessAsync(["exec", "-i", container, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-d", Name], dump);
+        var container = Environment.GetEnvironmentVariable("STUDENT_SNAPSHOT_TEST_PG_CONTAINER");
+        if (string.IsNullOrWhiteSpace(container)) await LocalPostgresAsync("psql", ["-X", "-v", "ON_ERROR_STOP=1"], dump);
+        else await ProcessAsync("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-d", Name], dump);
     }
-    private static async Task<string> ProcessAsync(string[] args, string? input = null)
+    private Task<string> LocalPostgresAsync(string executable, string[] options, string? input = null)
     {
-        var start = new ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input is not null };
+        var cs = new NpgsqlConnectionStringBuilder(Connection);
+        if (cs.Host is null || !Path.IsPathRooted(cs.Host) || string.IsNullOrEmpty(cs.Username) || !string.IsNullOrEmpty(cs.Password))
+            throw Xunit.Sdk.SkipException.ForSkip("Configure the owned PostgreSQL test container or a local password-free test socket.");
+        return ProcessAsync(executable, ["-h", cs.Host, "-p", cs.Port.ToString(), "-U", cs.Username, "-d", Name, ..options], input);
+    }
+    private static async Task<string> ProcessAsync(string executable, string[] args, string? input = null)
+    {
+        var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input is not null };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start)!;
-        if (input is not null) { await process.StandardInput.WriteAsync(input); process.StandardInput.Close(); }
         var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
+        if (input is not null) { await process.StandardInput.WriteAsync(input); process.StandardInput.Close(); }
         await process.WaitForExitAsync(); Assert.True(process.ExitCode == 0, "Owned PostgreSQL backup/restore failed.");
         await error; return await output;
     }

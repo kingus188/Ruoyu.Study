@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
-public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
+public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
     private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
@@ -30,6 +30,8 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+            using var lease = id.HasValue ? learning.ForRequest(request, context, student.Id, ct, canSubmit: false,
+                conversation: resource == "conversations" ? id : null, detail: true) : null;
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream();

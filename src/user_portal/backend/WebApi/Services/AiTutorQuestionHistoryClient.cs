@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Student-authorized question attachment/status projection.</summary>
-public sealed class AiTutorQuestionHistoryClient(IHttpClientFactory clients, AiTutorOptions options, StudentAuthorizationService students)
+public sealed class AiTutorQuestionHistoryClient(IHttpClientFactory clients, AiTutorOptions options, StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
     public async Task<IActionResult> ReadAsync(HttpContext context, Guid conversation, Guid? asset = null)
     {
@@ -19,6 +19,7 @@ public sealed class AiTutorQuestionHistoryClient(IHttpClientFactory clients, AiT
             var path = $"api/v1/tutoring/conversations/{conversation:D}/" + (asset.HasValue ? $"assets/{asset:D}" : "questions");
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.BaseAddress, path));
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student)); request.Headers.Accept.ParseAdd("application/json");
+            using var lease = asset.HasValue ? learning.ForRequest(request, context, student.Id, budget.Token, canSubmit: false, conversation, detail: true) : null;
             using var client = clients.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new NotFoundResult();

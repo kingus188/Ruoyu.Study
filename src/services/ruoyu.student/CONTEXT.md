@@ -24,6 +24,10 @@ _Avoid_: Slogan、Banner、Notification
 Student 提交的一批学习图片及其采集生命周期，是向其他学习上下文分发内容的来源。
 _Avoid_: Mistake Item、Homework、Document File
 
+**Shared Original**:
+Exact image bytes registered for one Student, identified by a stable image ID and a server-computed SHA-256. A conversation, an upload record and an Emenda job may independently hold it. Registering an original does not submit an upload record.
+_Avoid_: Upload Record, public URL, access token
+
 **Image Fingerprint**:
 学习图片的内容身份，用于识别同一图片在采集生命周期中的重复出现。
 _Avoid_: Image Path、Upload Record

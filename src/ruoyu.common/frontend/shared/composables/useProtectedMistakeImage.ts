@@ -3,7 +3,7 @@ import { onScopeDispose, ref, watch, type Ref } from 'vue'
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
 const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 // Display sizes are the closed Emenda vocabulary; variants are small JPEGs, full keeps the stored bytes.
-const protectedImage = new RegExp(`^/api/(?:mistake/${guid}/images|emenda/extractions/${guid}/questions/${guid}/images)/\\d{1,3}\\?studentId=[A-Za-z0-9%._~-]+(?:&size=(?:full|large|medium|small|thumbnail))?$`, 'i')
+const protectedImage = new RegExp(`^/api/(?:(?:mistake|upload-record)/${guid}/images|emenda/extractions/${guid}/questions/${guid}/images)/\\d{1,3}\\?studentId=[A-Za-z0-9%._~-]+(?:&size=(?:full|large|medium|small|thumbnail))?$`, 'i')
 const variant = /&size=(?:medium|small|thumbnail)$/i
 const sourceThumbnail = new RegExp(`^/api/emenda/extractions/${guid}/sources/${guid}\\?studentId=[A-Za-z0-9%._~-]+&size=(?:thumbnail|small|medium)$`, 'i')
 export const isProtectedMistakeImage = (value: string) => protectedImage.test(value) || sourceThumbnail.test(value)

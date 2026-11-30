@@ -9,7 +9,7 @@ namespace WebApi.Controllers;
 
 [ApiController]
 [Route("api/ai-tutor/learning/mistakes")]
-public sealed class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
+public sealed partial class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
     AiTutorMistakeReader reader, AiTutorMistakeWriter writer, AiTutorQuestionPreparer preparer, ILogger<AiTutorLearningController> logger) : ControllerBase
 {
     [AllowAnonymous]
@@ -51,11 +51,16 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
             if (bytes is null) return StatusCode(413);
             using var json = AiTutorJson.Parse(bytes);
+            if (OriginalPair(json.RootElement, "imageId", out var conversation) && Id(json.RootElement, "imageId", out var imageId))
+            {
+                if (!lease.CanReadOriginal || !lease.Matches(conversation)) return StatusCode(403);
+                return Ok(await writer.SaveAsync(lease, studentId, conversation, imageId, ct));
+            }
             if (json.RootElement.ValueKind != JsonValueKind.Object || json.RootElement.EnumerateObject().Count() != 1
                 || AiTutorJson.String(json.RootElement, "image") is not { } image)
                 return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" });
             return Ok(await writer.SaveAsync(lease, studentId, image, ct));
-        }, write: true);
+        }, Permission.Submit);
 
     [AllowAnonymous]
     [HttpPost("/api/ai-tutor/learning/questions/prepare")]
@@ -89,12 +94,14 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         }, ct);
     }
 
-    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action, bool write = false)
+    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action, Permission permission = Permission.Learning)
     {
         Response.Headers.CacheControl = "no-store";
         if (Request.Headers.ContainsKey("Origin") || Request.Headers.ContainsKey("Sec-Fetch-Site")) return Unauthorized();
-        var lease = leases.Find(HttpContext);
+        var lease = leases.Find(HttpContext, permission is Permission.Attach or Permission.ReadOriginal);
         if (lease is null) return Unauthorized();
+        if (permission switch { Permission.Attach => !lease.CanAttach, Permission.ReadOriginal => !lease.CanReadOriginal,
+            Permission.Submit => !lease.CanSubmit, _ => lease.Detail }) return StatusCode(403);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted, lease.Cancellation);
         budget.CancelAfter(TimeSpan.FromSeconds(15));
         var ct = budget.Token;
@@ -106,7 +113,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             HttpContext.User = lease.User;
             try { return await action(lease, student.Id, ct); }
             finally { HttpContext.User = previousUser; }
-        }, ct, write);
+        }, ct, permission is Permission.Submit or Permission.Attach);
     }
 
     private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct, bool write = false)
@@ -117,6 +124,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             ct.ThrowIfCancellationRequested();
             return result;
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound) { return NotFound(); }
         catch (ArgumentException) { return BadRequest(new { code = "INVALID_MISTAKE_QUERY" }); }
         catch (JsonException) { return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

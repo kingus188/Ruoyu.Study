@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
@@ -29,7 +32,7 @@ public static partial class ImageUploadHttpEndpoints
 
         // ===== Per-student upload operations (14) =====
         group.MapPost("/students/{studentId}/uploads", UploadImages);
-        group.MapPost("/students/{studentId}/uploads/by-paths", UploadImagesByPaths);
+        group.MapPost("/students/{studentId}/uploads/by-paths", UploadImages);
         group.MapGet("/students/{studentId}/uploads/{recordId:guid}", GetUploadRecord);
         group.MapGet("/students/{studentId}/uploads", GetUploadRecords);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}", DeleteUploadRecord);
@@ -62,7 +65,7 @@ public static partial class ImageUploadHttpEndpoints
     private static async Task<IResult> UploadImages(
         string studentId,
         [FromBody] UploadImagesHttpRequest request,
-        ImageUploadDomainService imageUploadService)
+        ImageUploadDomainService imageUploadService, HttpContext context)
     {
         if (string.IsNullOrWhiteSpace(studentId))
             return StudentHttpResponse.BadRequest("StudentId is required");
@@ -70,30 +73,16 @@ public static partial class ImageUploadHttpEndpoints
         if (request.StagingPaths.Count == 0)
             return StudentHttpResponse.BadRequest("At least one staging path is required");
 
-        var record = new ImageUploadRecordModel
+        if (request.StagingPaths.Any(SharedOriginalKeys.IsReservedOrUnsafe)) return StudentHttpResponse.BadRequest("Invalid staging path.");
+        if (SharedOriginalEndpoints.Enabled(context.RequestServices.GetRequiredService<IConfiguration>(), studentId))
         {
-            StudentId = studentId,
-            Comments = request.Comments
-        };
-
-        var result = await imageUploadService.UploadImagesFromStagingAsync(
-            record, request.StagingPaths.ToList(), request.ClientHashes?.ToList()).ConfigureAwait(false);
-
-        return StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(result));
-    }
-
-    // 2. POST /api/students/{studentId}/uploads/by-paths — 通过 staging paths 上传图片
-    private static async Task<IResult> UploadImagesByPaths(
-        string studentId,
-        [FromBody] UploadImagesHttpRequest request,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        if (request.StagingPaths.Count == 0)
-            return StudentHttpResponse.BadRequest("At least one staging path is required");
-
+            try
+            {
+                var shared = await context.RequestServices.GetRequiredService<SharedOriginalIntake>().SubmitStagingAsync(studentId, request.StagingPaths, request.Comments, null, context.RequestAborted);
+                return StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(shared));
+            }
+            catch (ArgumentException) { return StudentHttpResponse.BadRequest("Invalid staged original."); }
+        }
         var record = new ImageUploadRecordModel
         {
             StudentId = studentId,
@@ -251,6 +240,7 @@ public static partial class ImageUploadHttpEndpoints
                 return StudentHttpResponse.BadRequest("operationId may only contain letters, digits, '.', '_', ':' and '-'");
         }
 
+        if (request.ImageEntries.Any(e => SharedOriginalKeys.IsReservedOrUnsafe(e.Path))) return StudentHttpResponse.BadRequest("Invalid return source.");
         var imageEntries = request.ImageEntries
             .Select(e => new ImagePathEntry { Path = e.Path, Type = e.Type })
             .ToList();
@@ -419,7 +409,7 @@ public static partial class ImageUploadHttpEndpoints
         string studentId,
         Guid recordId,
         [FromBody] AppendImagesToRecordRequest request,
-        ImageUploadDomainService imageUploadService)
+        ImageUploadDomainService imageUploadService, HttpContext context)
     {
         if (string.IsNullOrWhiteSpace(studentId))
             return StudentHttpResponse.BadRequest("StudentId is required");
@@ -427,6 +417,16 @@ public static partial class ImageUploadHttpEndpoints
         if (request.StagingPaths.Count == 0)
             return StudentHttpResponse.BadRequest("At least one staging path is required");
 
+        if (request.StagingPaths.Any(SharedOriginalKeys.IsReservedOrUnsafe)) return StudentHttpResponse.BadRequest("Invalid staging path.");
+        if (SharedOriginalEndpoints.Enabled(context.RequestServices.GetRequiredService<IConfiguration>(), studentId))
+        {
+            try
+            {
+                var shared = await context.RequestServices.GetRequiredService<SharedOriginalIntake>().SubmitStagingAsync(studentId, request.StagingPaths, null, recordId, context.RequestAborted);
+                return StudentHttpResponse.Ok(StudentDtoMapper.ToAppendImagesResponse(shared));
+            }
+            catch (ArgumentException) { return StudentHttpResponse.BadRequest("Invalid staged original."); }
+        }
         var result = await imageUploadService.AppendImagesToRecordAsync(
             recordId,
             studentId,

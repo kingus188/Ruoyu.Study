@@ -208,7 +208,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
                             : "mistake";
                         if (!string.IsNullOrWhiteSpace(path))
                         {
-                            result.Add(new ImagePathEntry { Path = path, Type = type ?? "mistake" });
+                            var id = item.TryGetProperty("imageId", out var value) && value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var parsed) ? (Guid?)parsed : null;
+                            result.Add(new ImagePathEntry { Path = path, Type = type ?? "mistake", ImageId = id });
                         }
                     }
                     else if (item.ValueKind == JsonValueKind.String)

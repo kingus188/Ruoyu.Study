@@ -86,3 +86,11 @@ Mistake→Student 独立服务签发钥匙的存储与轮换已限定为 [ADR-00
 - **B**：mTLS between User Portal and AI Tutor.
 - **C**：Keep network placement as the only protection, and document the deployment requirement as permanent.
 - **阻塞范围**：Only changes to the User Portal → AI Tutor authentication protocol and any deployment where AI Tutor is reachable outside the trusted backend network. It does not block AI Tutor features that keep the current calls.
+
+## PD-018 清空聊天后的受管原图保留期
+
+- **状态**：待决定
+- **影响范围**：Student 受管原图与 ai-tutor 已清空会话。
+- **待决定**：已软删除会话的原图持有关系保留多久；新保留期是否追溯到历史已清空会话。
+- **当前契约**：聊天清空即不可见，但保存原记录。业务持有与正式原图物理存储分开，见 [ADR-0036](./adr/0036-shared-student-originals.md)。
+- **阻塞范围**：仅阻塞自动释放已清空会话的持有关系及最终的零引用物理回收；不阻塞共享写入、授权读取、收题或离线盘点。在这项决定及存量引用对账完成前，不启用受管原图物理删除。

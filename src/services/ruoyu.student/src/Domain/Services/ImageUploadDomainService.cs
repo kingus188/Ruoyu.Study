@@ -148,6 +148,10 @@ public class ImageUploadDomainService
     // REQ-LAZY-01 ~ REQ-LAZY-05.
     internal async Task<bool> ValidateAndUpdateFingerprintAsync(ImageFingerprintModel fingerprint)
     {
+        // Registered originals never move. A failed HEAD must not relocate or discard their fingerprints.
+        if (fingerprint.OssPath.StartsWith("uploads/originals/", StringComparison.Ordinal))
+            return fingerprint.UploadRecordId.HasValue;
+
         // Step 1: HEAD-check the recorded oss_path.
         if (await _ossService.ObjectExistsAsync(fingerprint.OssPath).ConfigureAwait(false))
         {
@@ -1237,6 +1241,7 @@ public class ImageUploadDomainService
 
             // Update image path and timestamp
             record.ImagePaths[imageIndex].Path = newPath;
+            record.ImagePaths[imageIndex].ImageId = null;
             record.UpdatedAt = DateTimeOffset.UtcNow;
 
             // Remove old fingerprint, add new fingerprint

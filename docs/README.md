@@ -72,6 +72,7 @@ docs/
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
 | [ADR-0031: Retire the in-repo Mistake service for the external Emenda product](./adr/0031-retire-mistake-to-emenda.md) | Accepted: the mistake service is deployed from the external repository Emenda (v0.1.1-rc.2, API-key caller auth); Mistake Learning is maintained there, the Portals' BFF contracts are unchanged |
 | [ADR-0035: Extract Homework into Exercita](./adr/0035-extract-exercita.md) | Homework provider and deployment ownership |
+| [ADR-0036: Shared student originals](./adr/0036-shared-student-originals.md) | Image ownership, independent business references and retention boundaries |
 | [`pending-decisions.md`](./pending-decisions.md) | Decisions that still need a user or architecture trade-off; they block only their declared scope |
 | `<context>/CONTEXT.md` | Domain terminology for a single context |
 | `<context>/docs/adr/` | Architecture decisions internal to a single context |

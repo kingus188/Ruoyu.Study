@@ -7,9 +7,9 @@ using Ruoyu.Study.MistakeBff.HttpClients;
 namespace WebApi.Services;
 
 /// <summary>Submit original tutoring images through the existing student intake workflow.</summary>
-public sealed class AiTutorMistakeWriter(IStudentHttpClient uploads)
+public sealed class AiTutorMistakeWriter(IStudentHttpClient uploads, StudentSharedOriginals originals)
 {
-    internal Task<object> SaveAsync(AiTutorLearningLeases.Lease lease, string studentId, string image, CancellationToken ct)
+    internal static (byte[] Bytes, string Mime) Decode(string image)
     {
         if (image.Length > 6_000_000) throw new ArgumentException("Image exceeds the tutoring budget.");
         var separator = image.IndexOf(',');
@@ -25,26 +25,33 @@ public sealed class AiTutorMistakeWriter(IStudentHttpClient uploads)
         try { bytes = Convert.FromBase64String(image[(separator + 1)..]); }
         catch (FormatException) { throw new ArgumentException("Invalid tutoring image."); }
         if (bytes.Length == 0) throw new ArgumentException("An original question image is required.");
-        var matchesMedia = media switch
-        {
-            "image/png" => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
-            "image/jpeg" => bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }),
-            "image/webp" => bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8),
-            _ => false
-        };
-        if (!matchesMedia) throw new ArgumentException("Image content does not match its media type.");
+        if (StudentSharedOriginals.ImageMedia(bytes) != media) throw new ArgumentException("Image content does not match its media type.");
         try { using var decoded = GuardedImageDecoder.Load(bytes); }
         catch (Exception error) when (error is MagickException or InvalidDataException or ArgumentException)
         { throw new ArgumentException("Invalid tutoring image."); }
+        return (bytes, media);
+    }
+
+    internal Task<object> SaveAsync(AiTutorLearningLeases.Lease lease, string studentId, string image, CancellationToken ct)
+    {
+        var (bytes, media) = Decode(image);
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        return Once(lease, hash, ct, () => SubmitAsync(studentId, bytes, media, hash, ct));
+    }
+
+    internal Task<object> SaveAsync(AiTutorLearningLeases.Lease lease, string studentId, Guid conversation, Guid image, CancellationToken ct)
+        => Once(lease, image.ToString("D"), ct, async () => await ReceiptAsync(await originals.SubmitAsync(studentId, conversation, image, ct), studentId, ct));
+
+    private static Task<object> Once(AiTutorLearningLeases.Lease lease, string key, CancellationToken ct, Func<Task<object>> submit)
+    {
         ct.ThrowIfCancellationRequested();
         lock (lease.Saves)
         {
-            if (lease.Saves.TryGetValue(hash, out var existing)) return existing;
+            if (lease.Saves.TryGetValue(key, out var existing)) return existing;
             if (lease.Saves.Count >= 2) throw new ArgumentException("At most two original images can be submitted per turn.");
             // Keep failed/unknown outcomes too: repeating a callback must not repeat a write.
-            var pending = SubmitAsync(studentId, bytes, media, hash, ct);
-            lease.Saves.Add(hash, pending);
+            var pending = submit();
+            lease.Saves.Add(key, pending);
             return pending;
         }
     }
@@ -56,6 +63,11 @@ public sealed class AiTutorMistakeWriter(IStudentHttpClient uploads)
             throw new InvalidDataException("Question image staging is unavailable.");
         ct.ThrowIfCancellationRequested();
         var result = await uploads.UploadImagesByPathsAsync(studentId, [staged.StagingPath], [hash], null, ct);
+        return await ReceiptAsync(result, studentId, ct);
+    }
+
+    private async Task<object> ReceiptAsync(UploadImagesResult result, string studentId, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         if (result.Success && result.Record is { } record)
             return Receipt(record, studentId, "submitted");

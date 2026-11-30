@@ -14,7 +14,7 @@
       <div class="detail-main">
         <div class="detail-image-section" v-if="imageUrls.length > 0">
           <div class="detail-image-wrapper">
-            <img :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
+            <MistakeImage :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
             <div v-if="showDelete && canDelete" class="image-delete-btn" @click.stop="$emit('delete-image', currentImageIndex)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"/>
@@ -48,7 +48,7 @@
               :class="{ active: idx === currentImageIndex }"
               @click="currentImageIndex = idx"
             >
-              <img :src="thumb" alt="缩略图" loading="lazy" />
+              <MistakeImage :src="thumb" alt="缩略图" loading="lazy" />
               <button
                 v-if="showDelete && canDelete"
                 class="thumbnail-delete-btn"
@@ -154,6 +154,7 @@ import { formatTime } from '@shared/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import AppendImages from '@shared/components/data/AppendImages.vue'
+import MistakeImage from '@shared/components/common/MistakeImage.vue'
 
 const props = defineProps<{
   visible: boolean

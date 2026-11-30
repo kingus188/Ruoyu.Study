@@ -74,6 +74,8 @@ builder.Services.AddDbContext<TeacherDbContext>(options =>
     options.UseNpgsql(connectionString);
 });
 
+builder.Services.AddStudentSharedOriginals();
+builder.Services.AddScoped<UploadRecordImage>();
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 builder.Services.AddMistakeHttpClient(

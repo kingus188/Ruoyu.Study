@@ -57,6 +57,8 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
     logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
+builder.Services.AddStudentSharedOriginals();
+builder.Services.AddScoped<Ruoyu.Study.MistakeUploadBff.Shared.UploadRecordImage>();
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 // Administration console (ADR-0030): Student's administrative contract and SignaCore account lookups.

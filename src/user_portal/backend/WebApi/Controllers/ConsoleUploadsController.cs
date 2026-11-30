@@ -64,6 +64,14 @@ public sealed class ConsoleUploadsController(
         return AdminConsoleResults.Ok(Present(record, names.GetValueOrDefault(record.StudentId)));
     });
 
+    [HttpGet("{studentId:guid}/{recordId:guid}/images/{index:int}")]
+    public Task<IActionResult> ReadImageAsync(Guid studentId, Guid recordId, int index, [FromQuery] string? size,
+        [FromServices] Ruoyu.Study.MistakeUploadBff.Shared.UploadRecordImage images, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, no-store";
+        return images.ReadAsync(studentId.ToString("D"), recordId, index, size, ct);
+    }
+
     [HttpPost("{studentId:guid}/{recordId:guid}/reset-status")]
     public Task<ObjectResult> ResetStatus(Guid studentId, Guid recordId, [FromBody] ResetConsoleUploadRequest request, CancellationToken ct) => Run(async () =>
     {
@@ -169,11 +177,11 @@ public sealed class ConsoleUploadsController(
         studentName,
         record.Status,
         contentRevision = Blank(record.ContentRevision),
-        images = (record.ImageEntries ?? []).Select((e, i) => new
+        images = (record.ImageEntries ?? []).Select((e, i) =>
         {
-            index = i,
-            e.Path,
-            e.Type,
+            var route = Ruoyu.Study.MistakeBff.HttpClients.MistakeImages.IsSharedOriginalPath(e.Path)
+                ? $"/api/console/uploads/{record.StudentId}/{record.Id}/images/{i}" : null;
+            return new { index = i, e.Path, e.Type, imageUrl = route == null ? null : route + "?size=medium", fullUrl = route };
         }),
         comments = Blank(record.Comments),
         returnReason = Blank(record.ReturnReason),

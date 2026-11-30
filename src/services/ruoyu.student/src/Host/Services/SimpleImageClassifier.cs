@@ -21,6 +21,7 @@ public class SimpleImageClassifier : IImageClassifier
             classified.Add(new ImagePathEntry
             {
                 Path = img.Path,
+                ImageId = img.ImageId,
                 Type = "mistake"
             });
         }

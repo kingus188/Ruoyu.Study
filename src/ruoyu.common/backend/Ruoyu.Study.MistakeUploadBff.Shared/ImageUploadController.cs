@@ -248,7 +248,7 @@ public class ImageUploadController : ControllerBase
             return BadRequest(new { message = "非法路径" });
         }
 
-        if (MistakeImages.IsRetiredConversationPath(objectPath)) return NotFound();
+        if (MistakeImages.IsRetiredConversationPath(objectPath) || MistakeImages.IsSharedOriginalPath(objectPath)) return NotFound();
 
         var sizeStr = Request.Query["size"].ToString().ToLowerInvariant();
 
