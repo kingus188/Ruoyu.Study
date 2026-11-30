@@ -38,10 +38,21 @@ function harness(fetcher, media = {}) {
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?hooks:name.endsWith('/useQuestionAudio')?audioModule:name.endsWith('/utils/uuid')?ids:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
- return {state,auth,requests,audio,storage,logs,timers,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+ return {state,auth,requests,audio,storage,logs,timers, get unmountHookCount() { return lifecycle.length }, dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
 const reviewSnapshot = count => ({studentId:'student-a',localDate:'2026-10-11',allDue:count})
 const basic = (url,options) => response(url.includes('/reviews?')?reviewSnapshot(3):url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
+test('keyboard shortcuts do not register additional audio cleanup hooks', async () => {
+ const h = harness(basic)
+ try {
+  await flush()
+  const hooksAtSetup = h.unmountHookCount
+  for (const key of ['Escape', 'Enter', '1']) h.state.shortcut(key)
+  assert.equal(h.unmountHookCount, hooksAtSetup)
+ } finally {
+  h.dispose()
+ }
+})
 test('actual Vue learning component compiles and exposes options and correct answer only after scoring',()=>{
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
  const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0);compiler.compileScript(parsed.descriptor,{id:'learning'})

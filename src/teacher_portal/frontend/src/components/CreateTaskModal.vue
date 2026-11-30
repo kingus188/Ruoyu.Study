@@ -314,7 +314,6 @@ const { createNormalHomework, createPeriodicTask } = useHomework()
 const {
   fetchStudentPlan,
   fetchCatalogBooks,
-  fetchCatalogUnits,
   assignVocabularyPlans,
   updateVocabPlan,
   revokeVocabAssignment,

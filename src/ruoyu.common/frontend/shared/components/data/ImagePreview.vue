@@ -66,7 +66,6 @@
               </Transition>
               <MistakeImage
                 v-if="originalState !== 'shown'"
-                ref="imageRef"
                 :src="currentImageUrl"
                 alt="预览图片"
                 class="preview-image preview-image-highres"
@@ -151,7 +150,6 @@ const emit = defineEmits<{
 
 const { openModal, closeModal } = useModalManager()
 const imageContainerRef = ref<HTMLElement | null>(null)
-const imageRef = ref<HTMLImageElement | null>(null)
 const stageRef = ref<HTMLElement | null>(null)
 
 const currentIndex = ref(props.initialIndex)
