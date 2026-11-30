@@ -15,7 +15,7 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 | 端点 | 学生来源 |
 |------|----------|
 | `GET /api/pending/list`、`POST /api/pending/batch-status` | 查询参数 `studentId` |
-| `GET /api/upload-record/list`、`GET`/`DELETE /api/upload-record/{id}`、`DELETE /api/upload-record/{id}/image/{imageIndex}` | 查询参数 `studentId` |
+| `GET`/`DELETE /api/upload-record/{id}`、`DELETE /api/upload-record/{id}/image/{imageIndex}` | 查询参数 `studentId` |
 | `POST /api/image/check-images` | 请求体 `studentId`（若同时带查询参数，两者必须一致） |
 | `GET /api/mistake/list` | 查询参数 `studentId` |
 | `GET`/`DELETE /api/mistake/{id}` | 错题条目自身所属学生 |
@@ -118,23 +118,6 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 ```
 
 A successful check returns a boolean membership result. Missing account identity returns 401. A failed, timed-out or malformed response from the teacher service returns 503. Student password/SMS login and `/api/auth/me` return `studentLookupConfirmed` alongside `hasStudent` and `students`. An empty list establishes absence only after a confirmed lookup. See the [sign-in routing contract](../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#student-sign-in-without-a-linked-student).
-
----
-
-### 获取教师门户配置
-
-**接口**: `GET /api/auth/teacher-portal-config`
-
-**认证**: 无需认证
-
-**响应示例**:
-
-```json
-{
-  "url": "",
-  "ssoPath": "/api/auth/sso"
-}
-```
 
 ---
 
@@ -456,51 +439,6 @@ A successful check returns a boolean membership result. Missing account identity
       "createdAt": "2024-01-01T00:00:00Z",
       "comments": "需要补充说明",
       "imageCount": 2,
-      "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
-      "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
-      "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],
-      "imageUrls": ["/api/image?path=uploads/xxx.jpg&size=medium"]
-    }
-  ]
-}
-```
-
----
-
-### 获取上传记录列表
-
-**接口**: `GET /api/upload-record/list`
-
-**认证**: 需要 Bearer Token
-
-**403**: 学生归属校验失败，见[学生归属校验](#学生归属校验)
-
-**请求参数**:
-
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| studentId | string | 是 | 学生 ID |
-| page | int | 否 | 页码，默认 1 |
-| pageSize | int | 否 | 每页数量，默认 10，最大 50 |
-| category | string | 否 | 分类: pending |
-
-**响应示例**:
-
-```json
-{
-  "success": true,
-  "total": 50,
-  "totalPages": 5,
-  "page": 1,
-  "pageSize": 10,
-  "data": [
-    {
-      "id": "record-789",
-      "status": "processing",
-      "createdAt": "2024-01-01T00:00:00Z",
-      "imageCount": 2,
-      "description": "错题上传",
-      "failReason": null,
       "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
       "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
       "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],

@@ -364,19 +364,4 @@ public class AuthControllerTests : TestBase
 
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
     }
-
-    [Fact]
-    public async Task GetTeacherPortalConfig_ReturnsConfig()
-    {
-        // Arrange
-        // Act
-        var response = await Client.GetAsync("/api/auth/teacher-portal-config");
-
-        // Assert — url is intentionally empty (same-origin relative path SSO design);
-        // ssoPath is read from TeacherPortal:SsoPath config
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("url").GetString().Should().BeEmpty();
-        result.GetProperty("ssoPath").GetString().Should().NotBeNullOrEmpty();
-    }
 }

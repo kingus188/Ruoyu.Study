@@ -42,7 +42,6 @@ public sealed class SharedMistakeStaffAuthorizationTests
         // MistakeUploadBff.Shared UploadRecordController
         ("GET", "/api/pending/list?studentId=student-1"),
         ("POST", "/api/pending/batch-status"),
-        ("GET", "/api/upload-record/list?studentId=student-1"),
         ("GET", "/api/upload-record/record-1?studentId=student-1"),
         ("DELETE", "/api/upload-record/record-1/image/0?studentId=student-1"),
         ("DELETE", "/api/upload-record/record-1?studentId=student-1"),
