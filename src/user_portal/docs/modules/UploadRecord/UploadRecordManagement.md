@@ -2,7 +2,7 @@
 
 ## 目的与范围
 
-The student Portal lists existing Student upload records and supports deletion of returned records or individual images. Replacing failed or returned photos starts a [new worksheet extraction](../Image/ImageUpload.md). Student records keep their original IDs and processing status. On phones their detail leads with upload time, image count, status and available actions before the original photos.
+The student Portal lists historical Student upload records and supports deletion of returned records or individual images. Replacing failed or returned photos starts a [new worksheet extraction](../Image/ImageUpload.md). Student records keep their original IDs and processing status. On phones their detail leads with upload time, image count, status and available actions before the original photos.
 
 ## 当前契约
 

@@ -183,7 +183,7 @@ public sealed class ContentRevisionPostgresTests
     {
         await using var db=await Fixture.CreateAsync(); await using var context=db.Context(); var repo=new ImageUploadRecordRepository(context);
         var model=new ImageUploadRecordModel { Id=db.Id,StudentId="s",Status=2,ImagePaths=new(){new(){Path="A"}},ContentRevision=Guid.NewGuid() };
-        await repo.AddAsync(model); await context.SaveChangesAsync(); Assert.Equal(await db.RevisionAsync(),model.ContentRevision);
+        await context.SeedUploadAsync(model); await context.SaveChangesAsync(); Assert.Equal(await db.RevisionAsync(),model.ContentRevision);
         var first=model.ContentRevision;
         model.Status=1; await repo.UpdateAsync(model); await context.SaveChangesAsync(); Assert.Equal(first,model.ContentRevision); Assert.Equal(1,model.Version);
         model.ImagePaths[0].Type="homework"; await repo.UpdateAsync(model); await context.SaveChangesAsync(); Assert.NotEqual(first,model.ContentRevision); Assert.Equal(2,model.Version);

@@ -81,7 +81,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
             CreatedAt = createdAt,
             UpdatedAt = DateTimeOffset.UtcNow
         };
-        await _uploadRecordRepo.AddAsync(record);
+        await _dbContext.SeedUploadAsync(record);
         await _unitOfWork.SaveChangesAsync();
         return record;
     }

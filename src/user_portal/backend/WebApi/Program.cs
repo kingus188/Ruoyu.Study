@@ -148,10 +148,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
-// TTL=1h. Shared by ImageController and UploadRecordController so append-images can
-// read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
-builder.Services.AddMemoryCache();
 builder.Services.AddMistakeImages();
 
 // HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
@@ -193,7 +189,6 @@ builder.Services.AddIdentitySmsActions();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<StudentOwnershipFilter>();
-    options.Conventions.Add(new StudentUploadRoutes());
 });
 
 builder.Services.AddEndpointsApiExplorer();

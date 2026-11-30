@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Ruoyu.Study.Student.Domain.Models;
 
@@ -12,13 +11,6 @@ public class ImageFingerprintModel
     public int ImageIndex { get; set; }
     public string OssPath { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-}
-
-public class DuplicateImageInfo
-{
-    public int ImageIndex { get; set; }
-    public Guid UploadRecordId { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public class ImageExistenceResult

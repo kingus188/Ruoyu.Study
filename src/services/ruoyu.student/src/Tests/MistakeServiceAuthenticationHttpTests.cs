@@ -26,7 +26,6 @@ public sealed class MistakeServiceAuthenticationHttpTests
     private static readonly (HttpMethod Method, string Path, string Scope)[] Routes =
     [
         (HttpMethod.Get, "/api/uploads/processing/scan?pageSize=10", "uploads.scan"),
-        (HttpMethod.Post, "/api/students/student-1/uploads/returned", "uploads.return"),
         (HttpMethod.Get, "/api/uploads/returned/operation-1", "uploads.return"),
         (HttpMethod.Post, "/api/uploads/11111111-1111-1111-1111-111111111111/remove-processed", "uploads.remove"),
         (HttpMethod.Get, "/api/integrations/mistake/accounts/11111111-1111-1111-1111-111111111111/students", "accounts.read"),
@@ -34,6 +33,21 @@ public sealed class MistakeServiceAuthenticationHttpTests
         (HttpMethod.Get, "/api/integrations/mistake/uploads/11111111-1111-1111-1111-111111111111/snapshots/22222222-2222-2222-2222-222222222222", "uploads.snapshot"),
         (HttpMethod.Get, "/api/integrations/mistake/returns/operation-1/receipt", "uploads.return")
     ];
+
+    [Theory]
+    [InlineData("/api/students/student-1/uploads")]
+    [InlineData("/api/students/student-1/uploads/by-paths")]
+    [InlineData("/api/students/student-1/uploads/returned")]
+    [InlineData("/api/students/student-1/uploads/11111111-1111-1111-1111-111111111111/append")]
+    public async Task LegacyUploadWritersAreNotRouted(string path)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        using var request = Request(HttpMethod.Post, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
+        using var response = await fixture.Client.SendAsync(request);
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        Assert.Equal(0, fixture.BusinessCalls);
+    }
 
     [Theory]
     [InlineData("anonymous")]

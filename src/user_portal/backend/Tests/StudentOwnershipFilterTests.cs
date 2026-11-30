@@ -32,9 +32,6 @@ public class StudentOwnershipFilterTests : TestBase
         nameof(IStudentHttpClient.GetUploadRecordStrictAsync),
         nameof(IStudentHttpClient.DeleteUploadRecordAsync),
         nameof(IStudentHttpClient.RemoveImageFromRecordAsync),
-        nameof(IStudentHttpClient.AppendImagesToRecordAsync),
-        nameof(IStudentHttpClient.ResetUploadRecordStatusAsync),
-        nameof(IStudentHttpClient.UploadImagesByPathsAsync),
         nameof(IStudentHttpClient.CheckImagesExistAsync),
     };
 
@@ -352,12 +349,6 @@ internal static class OwnershipRequests
             .ReturnsAsync(new DeleteRecordResult { Success = true });
         student.Setup(c => c.RemoveImageFromRecordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RemoveImageResult { Success = true });
-        student.Setup(c => c.AppendImagesToRecordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new AppendImagesResult { Success = true });
-        student.Setup(c => c.ResetUploadRecordStatusAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ResetStatusResult { Success = true });
-        student.Setup(c => c.UploadImagesByPathsAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<List<string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UploadImagesResult { Success = true });
         student.Setup(c => c.CheckImagesExistAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CheckImagesExistResult());
     }

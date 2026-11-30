@@ -75,7 +75,7 @@ public class UploadRecordStateTests : IDisposable
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
-        await _uploadRecordRepo.AddAsync(record);
+        await _dbContext.SeedUploadAsync(record);
         await _unitOfWork.SaveChangesAsync();
         return record;
     }

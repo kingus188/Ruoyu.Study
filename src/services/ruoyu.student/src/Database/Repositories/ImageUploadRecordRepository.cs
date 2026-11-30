@@ -17,25 +17,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         _dbContext = dbContext;
     }
 
-    public async Task AddAsync(ImageUploadRecordModel model)
-    {
-        var entity = new ImageUploadRecordEntity
-        {
-            Id = model.Id,
-            StudentId = model.StudentId,
-            Status = model.Status,
-            ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
-            ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions),
-            Comments = model.Comments,
-            ReturnReason = model.ReturnReason,
-            CreatedAt = model.CreatedAt,
-            UpdatedAt = model.UpdatedAt,
-            PendingModel = model,
-            Version = 0
-        };
-        await _dbContext.Set<ImageUploadRecordEntity>().AddAsync(entity).ConfigureAwait(false);
-    }
-
     public async Task<ImageUploadRecordModel?> GetByIdAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
