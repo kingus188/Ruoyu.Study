@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -49,25 +48,7 @@ public sealed class SourceObjectProtection : ISourceObjectProtection
         }
     }
 
-    public async Task<IAsyncDisposable> LockForPublicationAsync(IEnumerable<string> keys, CancellationToken cancellationToken = default)
-    {
-        var context = SourceObjectLocks.FreshContext(_context);
-        try
-        {
-            var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-            await SourceObjectLocks.AcquireAsync(context, keys, cancellationToken);
-            return new PublicationLock(context, transaction);
-        }
-        catch { await context.DisposeAsync(); throw; }
-    }
-
     private void Deferred(string key, string reason) => _logger.LogWarning(
         "Deferred source object cleanup: Reason={Reason}, ObjectId={ObjectId}", reason,
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..12]);
-
-    private sealed class PublicationLock(StudentDbContext context, IDbContextTransaction transaction) : IAsyncDisposable
-    {
-        public async ValueTask DisposeAsync()
-        { try { await transaction.DisposeAsync(); } finally { await context.DisposeAsync(); } }
-    }
 }

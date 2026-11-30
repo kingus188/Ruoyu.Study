@@ -278,7 +278,9 @@ public sealed class SourceSnapshotPostgresTests
     public async Task PathLockTimeoutFailsAcquisitionWithoutPinsAndDeletionWithoutEffectsAsync()
     {
         await using var f = await SourceSnapshotFixture.CreateAsync(); var record = await f.SeedAsync();
-        await using var context = f.Context(); await using var publication = await f.Protection(context).LockForPublicationAsync(record.ImagePaths.Select(image => image.Path));
+        await using var context = f.Context();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        await SourceObjectLocks.AcquireAsync(context, record.ImagePaths.Select(image => image.Path), default);
         await using var acquireContext = f.Context(); var error = await Assert.ThrowsAsync<PostgresException>(() => f.Snapshots(acquireContext).AcquireAsync(record.Id, record.ContentRevision, "ruoyu.mistake", default));
         Assert.Equal("55P03", error.SqlState); Assert.False(await f.Protection(acquireContext).DeleteIfUnreferencedAsync(record.ImagePaths[0].Path, f.Oss.Object));
         Assert.Empty(f.Downloads); Assert.Empty(f.Deletes); Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM upload_source_snapshot"));
@@ -360,7 +362,7 @@ public sealed class SourceSnapshotPostgresTests
         await (Task)typeof(ImageClassificationWorker).GetMethod("ProcessRecordAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(worker, [record.Id, CancellationToken.None])!;
         await using var fresh = f.Context(); var current = (await new ImageUploadRecordRepository(fresh).GetByIdAsync(record.Id))!;
         Assert.Equal("mistake", Assert.Single(current.ImagePaths).Type); Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM upload_source_snapshot"));
-        await (Task)typeof(ImageClassificationWorker).GetMethod("RecoverPendingRecordsAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(worker, [CancellationToken.None])!;
+        await (Task)typeof(ImageClassificationWorker).GetMethod("RecoverPendingRecordsAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(worker, null)!;
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record WHERE status=1"));
         Assert.Equal("source_frozen", (await Assert.ThrowsAsync<PostgresException>(() => f.SqlAsync($"DELETE FROM image_upload_record WHERE id='{record.Id}'"))).MessageText);
         Assert.Empty(f.Deletes);
