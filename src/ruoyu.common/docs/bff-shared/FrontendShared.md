@@ -74,7 +74,6 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 - 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
 - 新增共享类：`.ip-page`、`.ip-page--narrow`、`.ip-panel`、`.ip-overline`、`.ip-serif`。
 - 状态色映射到纸感低饱和色；页面上不引入通知、统计或未实现能力。
-- 旧的 `FloatingParticles` / `BrandHeader` 组件仍保留在共享库中，但两端 App 不再使用。
 
 ## 共享组件清单
 
@@ -86,13 +85,11 @@ User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”�
 | `ConfirmDialog.vue` | `common/ConfirmDialog.vue` | 通用确认对话框（含遮罩、标题、消息、确认/取消） |
 | `ToastDisplay.vue` | `common/ToastDisplay.vue` | 通用 Toast 提示（自动消失） |
 | `SkeletonCard.vue` | `common/SkeletonCard.vue` | 列表骨架屏（加载中占位） |
-| `FloatingParticles.vue` | `common/FloatingParticles.vue` | 登录页背景粒子动画 |
 
 ### common/（A 级，props 化文案差异）
 
 | 组件 | 路径 | props | 用途 |
 |------|------|-------|------|
-| `BrandHeader.vue` | `common/BrandHeader.vue` | `title?: string`（默认 `"若愚智库"`）、`subtitle?: string` | 顶部品牌头部；user 传 `title="若愚智库"`（或省略），teacher 传 `title="若愚智库 · 教师"` |
 | `LoginDialog.vue` | `common/LoginDialog.vue` | `role?: 'student' \| 'teacher'`（默认 `'student'`） | 登录对话框；内部根据 role 计算文案映射表（标题/副标题/提示/按钮/页脚） |
 
 #### Confirmation focus and pending actions
@@ -197,7 +194,6 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 
 ```ts
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 ```
 

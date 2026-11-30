@@ -77,7 +77,7 @@ src/teacher_portal/frontend/src/
 
 ### @shared 引用（共享组件，路径 `src/ruoyu.common/frontend/shared/`）
 
-> 2026-10 起 App 使用共享 `PortalShell`；`BrandHeader` / `FloatingParticles` 仍保留在共享库但不再由 App 引入。
+> The app uses the shared `PortalShell` layout.
 >
 > 完整清单与抽取历史见 [`src/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)
 
