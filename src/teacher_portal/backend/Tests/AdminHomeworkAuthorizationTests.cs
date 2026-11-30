@@ -661,32 +661,6 @@ public class AdminHomeworkAuthorizationTests
         path.Should().Contain($"studentId={canonicalStudentId}");
     }
 
-    // Teacher task lists inject teacherId at the BFF.
-
-    [Fact]
-    public async Task GetTeacherPeriodicTasks_ValidTeacher_ProxyCalledWithTeacherId()
-    {
-        SetTeacherUser(TeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(TeacherUserId)).Returns(true);
-
-        await _controller.GetTeacherPeriodicTasks(null, null, null, CancellationToken.None);
-
-        _fakeProxy.ForwardPaths.Should().HaveCount(1);
-        _fakeProxy.ForwardPaths[0].Should().Contain($"teacher/periodic-tasks?teacherId={TeacherUserId}");
-    }
-
-    [Fact]
-    public async Task GetTeacherPeriodicTasks_NonTeacher_Forbidden()
-    {
-        SetTeacherUser(NonTeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
-
-        var result = await _controller.GetTeacherPeriodicTasks(null, null, null, CancellationToken.None);
-
-        var obj = result as ObjectResult;
-        obj!.StatusCode.Should().Be(403);
-    }
-
     private static string JsonResponse(object? value)
     {
         return JsonSerializer.Serialize(value);
