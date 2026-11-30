@@ -107,7 +107,6 @@ src/user_portal/frontend/src/
 │   ├── useTextbookAudio.ts            # 独立目录读取、链接续签与媒体清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
-│   ├── useImageFingerprint.ts       # 图片 SHA256 指纹去重
 │   └── useModalManager.ts           # 模态框管理
 ├── types/
 │   └── index.ts                     # 类型定义
@@ -425,7 +424,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在两端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
+- 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`EmptyState`/`UploadRecordDetail` 等）在两端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。

@@ -7,9 +7,7 @@
       :class="{
         uploading: item.status === 'uploading',
         success: item.status === 'success',
-        error: item.status === 'error',
-        duplicate: item.status === 'duplicate',
-        checking: item.status === 'checking'
+        error: item.status === 'error'
       }"
     >
       <img :src="item.previewUrl" alt="预览" class="preview-thumb" />
@@ -25,11 +23,6 @@
         </svg>
       </button>
 
-      <div v-if="item.status === 'checking'" class="status-overlay checking">
-        <div class="spinner"></div>
-        <span class="overlay-text">校验中</span>
-      </div>
-
       <div v-if="item.status === 'uploading'" class="upload-progress">
         <div class="progress-ring">
           <svg width="32" height="32" viewBox="0 0 32 32">
@@ -44,18 +37,6 @@
             />
           </svg>
         </div>
-      </div>
-
-      <div v-if="item.status === 'duplicate'" class="status-overlay duplicate">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span class="overlay-text">已存在</span>
-      </div>
-      <div v-if="item.status === 'duplicate'" class="duplicate-hint">
-        {{ item.duplicateHint }}
       </div>
 
       <div v-if="item.status === 'success'" class="status-badge success">
@@ -104,10 +85,8 @@ export interface ImageItem {
   id: string
   file: File
   previewUrl: string
-  status: 'checking' | 'pending' | 'uploading' | 'success' | 'error' | 'duplicate'
+  status: 'pending' | 'uploading' | 'success' | 'error'
   progress: number
-  hash: string | null
-  duplicateHint: string
 }
 
 defineProps<{
@@ -158,14 +137,6 @@ defineEmits<{
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-red) 10%, transparent);
 }
 
-.preview-item.duplicate {
-  border-color: var(--color-accent-red-border);
-}
-
-.preview-item.checking {
-  border-color: var(--color-border-hover);
-}
-
 .preview-thumb {
   width: 100%;
   height: 100%;
@@ -206,62 +177,6 @@ defineEmits<{
 
 .preview-remove:active {
   transform: scale(0.9);
-}
-
-.status-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  backdrop-filter: blur(2px);
-  z-index: 1;
-}
-
-.status-overlay.checking {
-  background: color-mix(in srgb, var(--color-brand) 25%, transparent);
-  color: var(--color-surface-elevated);
-}
-
-.status-overlay.duplicate {
-  background: color-mix(in srgb, var(--color-accent-red) 55%, transparent);
-  color: var(--color-surface-elevated);
-}
-
-.overlay-text {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.spinner {
-  width: 20px;
-  height: 20px;
-  border: 2px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
-  border-top-color: var(--color-surface-elevated);
-  border-radius: 50%;
-  animation: globalSpin 0.8s linear infinite;
-}
-
-@keyframes globalSpin {
-  to { transform: rotate(360deg); }
-}
-
-.duplicate-hint {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 4px 6px;
-  background: color-mix(in srgb, var(--color-accent-red) 80%, transparent);
-  color: var(--color-surface-elevated);
-  font-size: 10px;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  z-index: 1;
 }
 
 .upload-progress {

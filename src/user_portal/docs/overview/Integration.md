@@ -13,7 +13,6 @@
 | INT-07 | Student Service (Learning) | `StudentLearningGrpcService.GetUploadRecord` | 出 | gRPC | 查询上传记录详情 |
 | INT-08 | Student Service (Learning) | `StudentLearningGrpcService.DeleteUploadRecord` | 出 | gRPC | 删除上传记录 |
 | INT-09 | Student Service (Learning) | `StudentLearningGrpcService.RemoveImageFromRecord` | 出 | gRPC | 从记录中删除单张图片 |
-| INT-10 | Student Service (Learning) | `StudentLearningGrpcService.AppendImagesToRecord` | 出 | gRPC | 追加图片到记录 |
 | INT-11 | Mistake Service | `MistakeGrpcService.GetMistakeItemList` | 出 | gRPC | 查询错题列表 |
 | INT-12 | Mistake Service | `MistakeGrpcService.GetMistakeItem` | 出 | gRPC | 查询错题详情 |
 | INT-13 | Mistake Service | `MistakeGrpcService.DeleteMistakeItem` | 出 | gRPC | 删除错题 |
