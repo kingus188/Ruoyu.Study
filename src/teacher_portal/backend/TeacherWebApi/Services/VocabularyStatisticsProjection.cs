@@ -1,11 +1,12 @@
 using System.Text.Json.Nodes;
+using Ruoyu.Study.Common.Learning;
 
 namespace TeacherWebApi.Services;
 
 /// <summary>Validate consumed DTO shapes and discard unlisted upstream fields.</summary>
 internal static class VocabularyStatisticsProjection
 {
-    public static JsonNode Overview(JsonNode? node, Guid student, int requestedOffset)
+    public static JsonNode Overview(JsonNode? node, Guid student)
     {
         var data = Object(node);
         RequireOwner(data, student);
@@ -15,7 +16,7 @@ internal static class VocabularyStatisticsProjection
         result["plan"] = data["plan"] is null ? null : Plan(Object(data["plan"]), student);
         if (data["plan"] is JsonObject plan && plan["status"]!.GetValue<string>() != "Active") throw Invalid();
         var offset = data["tzOffsetMinutes"]!.GetValue<int>();
-        if (offset != 480) throw Invalid();
+        if (offset != LearningDay.OffsetMinutes) throw Invalid();
         return result;
     }
     public static JsonNode Roster(JsonNode? node, IReadOnlyList<Guid> students)
@@ -28,7 +29,7 @@ internal static class VocabularyStatisticsProjection
             var row = Object(rows[index]);
             RequireOwner(row, student);
             var output = Fields(row, "studentId:g localDate:d vocabularySize:n dueReviews:n");
-            if (row["tzOffsetMinutes"]?.GetValue<int>() != 480 || !row.ContainsKey("plan") || !row.ContainsKey("progress")) throw Invalid();
+            if (row["tzOffsetMinutes"]?.GetValue<int>() != LearningDay.OffsetMinutes || !row.ContainsKey("plan") || !row.ContainsKey("progress")) throw Invalid();
             var date = DateOnly.ParseExact(output["localDate"]!.GetValue<string>(), "yyyy-MM-dd");
             var calendar = CheckIns(row["checkIns"], student, date.AddDays(-7), date);
             if (calendar["today"]!.GetValue<string>() != row["localDate"]!.GetValue<string>()) throw Invalid();
@@ -150,7 +151,7 @@ internal static class VocabularyStatisticsProjection
         return result;
     }
     /// <summary>Plan statistics for plans of several students; each plan must still belong to its expected owner.</summary>
-    public static JsonNode PlanStats(JsonNode? node, IReadOnlyDictionary<Guid, Guid> owners, IReadOnlySet<Guid> authorized)
+    public static JsonNode PlanStats(JsonNode? node, IReadOnlyDictionary<Guid, Guid> owners)
     {
         if (node is not JsonArray rows) throw Invalid();
         var seen = new HashSet<Guid>();
@@ -158,14 +159,13 @@ internal static class VocabularyStatisticsProjection
         foreach (var nodeRow in rows)
         {
             var row = Object(nodeRow);
-            if (!TryId(row["planId"], out var id) || !owners.ContainsKey(id) || !seen.Add(id) || !Valid(row["missing"], "b")) throw Invalid();
+            if (!TryId(row["planId"], out var id) || !owners.TryGetValue(id, out var owner) || !seen.Add(id) || !Valid(row["missing"], "b")) throw Invalid();
             if (row["missing"]!.GetValue<bool>())
             {
                 result.Add(Fields(row, "planId:g missing:b"));
                 continue;
             }
-            if (!authorized.Contains(id)) throw Invalid();
-            RequireOwner(row, owners[id]);
+            RequireOwner(row, owner);
             RequireEnum(row, "status", "Active", "Completed", "Ended");
             var output = Fields(row, "planId:g missing:b studentId:g status:s totalWords:n learnedWords:n learningProgress:r checkInDays:n elapsedDays:n checkInRate:r previouslyLearnedWords:n");
             if (row["elapsedDays"]!.GetValue<int>() < 1 || row["previouslyLearnedWords"]!.GetValue<int>() > row["learnedWords"]!.GetValue<int>()) throw Invalid();
