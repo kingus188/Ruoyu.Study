@@ -24,15 +24,6 @@ public enum MistakeReviewStatus
     LearnerVisible = 4,
 }
 
-public enum MistakeReanalyzeJobStatus
-{
-    Unspecified = 0,
-    Pending = 1,
-    Running = 2,
-    Completed = 3,
-    Failed = 4,
-}
-
 public class MistakeBoundingBoxDto
 {
     public int X1 { get; set; }
@@ -136,41 +127,6 @@ public class DeleteMistakeItemResult
     public bool Success { get; set; }
 }
 
-public class ReanalyzeMistakeItemResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public string JobId { get; set; } = string.Empty;
-}
-
-public class ReanalyzeJobDto
-{
-    public string JobId { get; set; } = string.Empty;
-    public string ItemId { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public MistakeReanalyzeJobStatus Status { get; set; }
-    public string NewRootCause { get; set; } = string.Empty;
-    public string ErrorMessage { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
-    public string StartedAt { get; set; } = string.Empty;
-    public string CompletedAt { get; set; } = string.Empty;
-    public long VlDurationMs { get; set; }
-}
-
-public class GetReanalyzeJobsResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public List<ReanalyzeJobDto> Jobs { get; set; } = new();
-}
-
-public class GetActiveReanalyzeJobsResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public List<ReanalyzeJobDto> Jobs { get; set; } = new();
-}
-
 public class MistakePresignedUrlResult
 {
     public string Url { get; set; } = string.Empty;
@@ -184,9 +140,6 @@ public interface IMistakeHttpClient
     Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default);
     Task<MistakeItemDto?> GetMistakeItemAsync(string id, CancellationToken ct = default);
     Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default);
-    Task<ReanalyzeMistakeItemResult> ReanalyzeMistakeItemAsync(string id, string reviewerId, string studentId, string? teacherDescription, CancellationToken ct = default);
-    Task<GetReanalyzeJobsResult> GetReanalyzeJobsAsync(string reviewerId, IReadOnlyList<string> jobIds, CancellationToken ct = default);
-    Task<GetActiveReanalyzeJobsResult> GetActiveReanalyzeJobsAsync(string reviewerId, CancellationToken ct = default);
     Task<MistakePresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
 }
 
@@ -234,38 +187,6 @@ public class MistakeHttpClient : IMistakeHttpClient
     public async Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default)
     {
         var data = await SendAsync<DeleteMistakeItemResult>(HttpMethod.Delete, $"/api/mistakes/{id}", null, ct);
-
-        return data!;
-    }
-
-    // 8. POST /api/mistakes/{id}/reanalyze
-    public async Task<ReanalyzeMistakeItemResult> ReanalyzeMistakeItemAsync(string id, string reviewerId, string studentId, string? teacherDescription, CancellationToken ct = default)
-    {
-        var body = new
-        {
-            id,
-            reviewerId,
-            studentId,
-            teacherDescription
-        };
-        var data = await SendAsync<ReanalyzeMistakeItemResult>(HttpMethod.Post, $"/api/mistakes/{id}/reanalyze", body, ct);
-
-        return data!;
-    }
-
-    // 9. POST /api/mistakes/reanalyze/jobs
-    public async Task<GetReanalyzeJobsResult> GetReanalyzeJobsAsync(string reviewerId, IReadOnlyList<string> jobIds, CancellationToken ct = default)
-    {
-        var body = new { reviewerId, jobIds };
-        var data = await SendAsync<GetReanalyzeJobsResult>(HttpMethod.Post, "/api/mistakes/reanalyze/jobs", body, ct);
-
-        return data!;
-    }
-
-    // 10. GET /api/mistakes/reanalyze/active
-    public async Task<GetActiveReanalyzeJobsResult> GetActiveReanalyzeJobsAsync(string reviewerId, CancellationToken ct = default)
-    {
-        var data = await SendAsync<GetActiveReanalyzeJobsResult>(HttpMethod.Get, $"/api/mistakes/reanalyze/active?reviewerId={Uri.EscapeDataString(reviewerId)}", null, ct);
 
         return data!;
     }
@@ -330,7 +251,6 @@ public class MistakeHttpClient : IMistakeHttpClient
             var envelope = root.Deserialize<ApiEnvelope<T>>(JsonOptions);
             if (envelope is null || !envelope.Success || envelope.Data is null)
                 throw Failure("invalid_contract");
-            SanitizeResult(envelope.Data, status);
             timeout.Token.ThrowIfCancellationRequested();
             return envelope.Data;
         }
@@ -349,22 +269,6 @@ public class MistakeHttpClient : IMistakeHttpClient
     {
         _logger.LogWarning("Mistake request failed: {FailureKind}", kind);
         return new MistakeFailureException(kind, status, message);
-    }
-
-    private static void SanitizeResult<T>(T data, int status)
-    {
-        const string rejected = "Mistake operation was not completed.";
-        if (data is ReanalyzeMistakeItemResult reanalyze) reanalyze.ErrorMessage = reanalyze.Success ? string.Empty : rejected;
-        if (data is GetReanalyzeJobsResult jobs)
-        {
-            jobs.ErrorMessage = jobs.Success ? string.Empty : rejected;
-            foreach (var job in jobs.Jobs) job.ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? string.Empty : "Analysis failed.";
-        }
-        if (data is GetActiveReanalyzeJobsResult active)
-        {
-            active.ErrorMessage = active.Success ? string.Empty : rejected;
-            foreach (var job in active.Jobs) job.ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? string.Empty : "Analysis failed.";
-        }
     }
 
     // ===== Envelope for deserializing { success, data, message } responses =====

@@ -4,13 +4,12 @@
 
 ## 教师侧职责
 
-教师（teacher）是错题审核的主力角色，引用 `Ruoyu.Study.MistakeReviewBff.Shared` 共享库提供错题查看、重新分析等 6 个端点：
+教师（teacher）是错题审核的主力角色，引用 `Ruoyu.Study.MistakeReviewBff.Shared` 共享库提供错题列表、详情与图片读取 3 个端点：
 
 
 | 能力 | 共享库来源 | 教师侧差异 |
 |------|-----------|-----------|
 | 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按教师授权科目过滤；前端科目选择器为单选 |
-| 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `selectedStudent.value?.id`（学生选择器） |
 
 The archive uses the same recap as the learner portal. Teachers see the statement, student and reference answers, evidence, full solution and reviewed cause when present. Worksheet recaps require the linked student and assigned subject. The upload summary separates incorrect judgments, uncertain answers and voluntarily collected correct answers. Its pending count includes only questions in the teacher's subjects with a verified review status.
 
@@ -20,7 +19,6 @@ The archive uses the same recap as the learner portal. Teachers see the statemen
    - 路径：`backend/TeacherWebApi/Subjects/TeacherSubjectResolver.cs`
 
 2. **selectedStudent 学生选择器**：教师端 `useAuth` 中 `selectedStudent` 是对象选择器（教师可切换查看不同学生），所有需要 `studentId` 的端点调用使用 `selectedStudent.value?.id`：
-   - 重新分析端点：`RecordDetail.vue` 使用 `selectedStudent.value?.id`
    - 错题列表查询：`RecordList.vue` 的 `loadMistakeRecords` 携带 `studentId`
 
 3. **ReviewerId 从 JWT 提取**：`User.FindFirst(ClaimTypes.NameIdentifier)`。
@@ -51,12 +49,11 @@ The selected student’s Mistakes page has two sections.
 | Tab | 用途 | 调用端点 |
 |-----|------|---------|
 | Processing | Open the selected upload to review questions | `/api/emenda/extractions/{id}` |
-| 错题本 | 查看已审核错题（RecordDetail + AI 重新分析） | `/api/mistake/list` + `/api/mistake/{id}` + reanalyze |
+| 错题本 | 查看已审核错题（RecordDetail） | `/api/mistake/list` + `/api/mistake/{id}` |
 
 前端关键 composable：
 
 - `useAuth.ts`：认证与 `selectedStudent` 学生选择器状态管理
-- `useReanalyzePolling.ts`：5 秒轮询 reanalyze Job 状态
 
 ## 详细功能文档
 
@@ -94,7 +91,7 @@ The selected student’s Mistakes page has two sections.
 
 | Tests 项目 | 覆盖范围 |
 |-----------|---------|
-| MistakeReviewBff.Shared.Tests | 6 个错题查看与重新分析端点 |
+| MistakeReviewBff.Shared.Tests | 3 个错题查看端点 |
 
 ## 实现状态
 

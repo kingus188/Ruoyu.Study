@@ -37,7 +37,7 @@ public class ImageClassificationWorker : BackgroundService
     {
         _logger.LogInformation("Image classification worker started");
 
-        await RecoverPendingRecordsAsync(stoppingToken).ConfigureAwait(false);
+        await RecoverPendingRecordsAsync().ConfigureAwait(false);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -57,7 +57,7 @@ public class ImageClassificationWorker : BackgroundService
         _logger.LogInformation("Image classification worker stopped");
     }
 
-    private async Task RecoverPendingRecordsAsync(CancellationToken cancellationToken)
+    private async Task RecoverPendingRecordsAsync()
     {
         try
         {

@@ -80,7 +80,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
             var canReview = EmendaEnabled && assigned.Count > 0;
             return Ok(new { success = true, data = new
             {
-                enabled = EmendaEnabled, canUpload = false, canReview, canLegacyReanalyze = false,
+                enabled = EmendaEnabled, canUpload = false, canReview,
                 canReadReviewBatch = canReview, reviewSubjects = assigned, canReadOriginals = canReview, canAdjustQuestion = canReview,
                 canReanalyze = canReview && ReanalysisEnabled, canRemoveMistake = canReview
             } });

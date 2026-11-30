@@ -34,65 +34,6 @@ public class MistakeItem
     public List<string> ImageUrls { get; set; } = new();
 }
 
-public class ReanalyzeMistakeRequest
-{
-    public string? TeacherDescription { get; set; }
-}
-
-public class ReanalyzeMistakeResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public MistakeItem? Data { get; set; }
-}
-
-/// <summary>
-/// 202 Accepted body for the async reanalyze start endpoint.
-/// </summary>
-public class StartReanalyzeJobResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public StartReanalyzeJobData? Data { get; set; }
-}
-
-public class StartReanalyzeJobData
-{
-    public string JobId { get; set; } = string.Empty;
-}
-
-/// <summary>
-/// BFF projection of gRPC ReanalyzeJobDto. Status is the proto enum
-/// name string ("Pending" / "Running" / "Completed" / "Failed").
-/// </summary>
-public class ReanalyzeJobStatusDto
-{
-    public string JobId { get; set; } = string.Empty;
-    public string ItemId { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public string Status { get; set; } = string.Empty;
-    public string? NewRootCause { get; set; }
-    public string? ErrorMessage { get; set; }
-    public string? CreatedAt { get; set; }
-    public string? StartedAt { get; set; }
-    public string? CompletedAt { get; set; }
-    public long? VlDurationMs { get; set; }
-}
-
-public class GetReanalyzeJobsResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public List<ReanalyzeJobStatusDto>? Data { get; set; }
-}
-
-public class GetActiveReanalyzeJobsResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public List<ReanalyzeJobStatusDto>? Data { get; set; }
-}
-
 /// <summary>
 /// Subject and grade mapping helpers shared by all Mistake Review BFF consumers.
 /// Backed by ruoyu.common constants, so behavior is consistent across portals.
