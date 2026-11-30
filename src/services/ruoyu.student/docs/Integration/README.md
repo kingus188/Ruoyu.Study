@@ -8,6 +8,6 @@
 | Doctheca / 教材录音 | [TextbookAudio](../modules/TextbookAudio.md)（内部匿名只读 API 与限时代理字节转发，ADR-0021） |
 | Homework | [Assignment and submission images](./Homework/README.md) |
 | Identity | [IdentityAccountBinding](./Identity/IdentityAccountBinding/01-FEATURE.md), [IdentityContextResolution](./Identity/IdentityContextResolution/01-FEATURE.md) |
-| Mistake | [历史退回回执](./Mistake/ReturnedReceipt.md), [来源快照](./Mistake/SourceSnapshot.md), [服务身份](./Mistake/ServiceIdentity.md), [DeleteUploadRecordAfterReview](./Mistake/DeleteUploadRecordAfterReview/01-FEATURE.md), [MarkUploadRecordAsReturned](./Mistake/MarkUploadRecordAsReturned/01-FEATURE.md), [RemoveImagesFromRecord](./Mistake/RemoveImagesFromRecord/01-FEATURE.md), [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md) |
+| Mistake | [历史退回回执](./Mistake/ReturnedReceipt.md), [来源快照](./Mistake/SourceSnapshot.md), [服务身份](./Mistake/ServiceIdentity.md), [DeleteUploadRecordAfterReview](./Mistake/DeleteUploadRecordAfterReview/01-FEATURE.md), [RemoveImagesFromRecord](./Mistake/RemoveImagesFromRecord/01-FEATURE.md), [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md) |
 | Oss | [OssImageStorage](./Oss/OssImageStorage/01-FEATURE.md) |
 | Portals | [TeacherPortalStudentContext](./Portals/TeacherPortalStudentContext/01-FEATURE.md), [TeacherPortalUploadAccess](./Portals/TeacherPortalUploadAccess/01-FEATURE.md), [UserPortalImageUpload](./Portals/UserPortalImageUpload/01-FEATURE.md), [UserPortalStudentContext](./Portals/UserPortalStudentContext/01-FEATURE.md) |

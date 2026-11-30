@@ -127,9 +127,9 @@ public sealed class MistakeFailureBoundaryTests
     }
 
     [Fact]
-    public async Task BusinessFalseAndManagedPendingHaveFixedSafeMessagesAsync()
+    public async Task BusinessFalseHasFixedSafeMessagesAsync()
     {
-        foreach (var index in new[] { 3, 5, 6, 7, 8 })
+        foreach (var index in new[] { 5, 6, 7, 8 })
         {
             var data = MistakeHttpContractConsumerTests.Fixture(index);
             data["success"] = false;
@@ -139,7 +139,6 @@ public sealed class MistakeFailureBoundaryTests
             var client = new MistakeHttpClient(http, new CaptureLogger());
             object result = index switch
             {
-                3 => await client.ReviewMistakeItemAsync("item", MistakeReviewStatus.Rejected, "actor", null, 0, 0, "reason"),
                 5 => await client.DeleteMistakeItemAsync("item"),
                 6 => await client.ReanalyzeMistakeItemAsync("item", "actor", "student", null),
                 7 => await client.GetReanalyzeJobsAsync("actor", ["job"]),
@@ -148,19 +147,6 @@ public sealed class MistakeFailureBoundaryTests
             };
             var safe = System.Text.Json.JsonSerializer.Serialize(result);
             safe.Should().Contain("\"Success\":false").And.NotContain(Canary);
-        }
-        foreach (var variant in new[] { "missing", "completed", "kind", "receipt" })
-        {
-            var data = MistakeHttpContractConsumerTests.Fixture(3);
-            data["success"] = false; data["errorMessage"] = Canary;
-            data["operationId"] = variant == "missing" ? null : "operation";
-            data["returnState"] = variant == "completed" ? "Completed" : "Sending";
-            data["errorKind"] = variant == "kind" ? Canary : "return_pending";
-            if (variant == "receipt") data["confirmedRecordId"] = "10000000-0000-0000-0000-000000000001";
-            using var handler = new Handler((_, _) => Task.FromResult(Response(202, new JsonObject { ["success"] = true, ["data"] = data.DeepClone() }.ToJsonString())));
-            using var http = new HttpClient(handler) { BaseAddress = new Uri("https://fixture.invalid") };
-            Func<Task> action = () => MistakeHttpContractConsumerTests.Call(new MistakeHttpClient(http, new CaptureLogger()), 3);
-            await action.Should().ThrowAsync<MistakeFailureException>();
         }
     }
 
@@ -185,8 +171,7 @@ public sealed class MistakeFailureBoundaryTests
     }
 
     [Theory]
-    [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
-    [InlineData(7)] [InlineData(12)]
+    [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(12)]
     public async Task ActualWireWriteAcceptedThenDisconnectedIsSentOnceAsync(int index)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();

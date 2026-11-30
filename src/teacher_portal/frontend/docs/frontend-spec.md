@@ -363,7 +363,6 @@ The 学习计划 tab includes 补充生词 (`VocabularyNotebook`, teacher mode) 
 | 登录与发送验证码 | — | 合同见[后端认证能力](../../docs/modules/Auth/Login.md) |
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
-| `/api/mistake/review-item` | POST | 单条审核（确认/退回，含 root_cause；退回时必填 returnReason） |
 | `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |

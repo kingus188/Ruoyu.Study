@@ -34,16 +34,6 @@ public class MistakeItem
     public List<string> ImageUrls { get; set; } = new();
 }
 
-public class ReviewMistakeItemRequest
-{
-    public string Id { get; set; } = string.Empty;
-    public int ReviewStatus { get; set; }
-    public string? RootCause { get; set; }
-    public int? Grade { get; set; }
-    public int? Subject { get; set; }
-    public string? ReturnReason { get; set; }
-}
-
 public class ReanalyzeMistakeRequest
 {
     public string? TeacherDescription { get; set; }
@@ -103,66 +93,8 @@ public class GetActiveReanalyzeJobsResponse
     public List<ReanalyzeJobStatusDto>? Data { get; set; }
 }
 
-public class AddMistakeItemApiRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-    public int Subject { get; set; }
-    public int Grade { get; set; }
-    public string SourceUploadId { get; set; } = string.Empty;
-    public List<SourceRegionItem> SourceRegions { get; set; } = new();
-    public string? QuestionNumber { get; set; }
-    public string? QuestionText { get; set; }
-    public string? StudentAnswer { get; set; }
-    public string? Comments { get; set; }
-}
-
-public class SourceRegionItem
-{
-    public string SourceImagePath { get; set; } = string.Empty;
-    public BoundingBoxItem? BoundingBox { get; set; }
-}
-
-public class BoundingBoxItem
-{
-    public int X1 { get; set; }
-    public int Y1 { get; set; }
-    public int X2 { get; set; }
-    public int Y2 { get; set; }
-}
-
-public class MistakeItemReviewDetail
-{
-    public string Id { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public int Subject { get; set; }
-    public string SubjectName { get; set; } = string.Empty;
-    public int Grade { get; set; }
-    public string GradeName { get; set; } = string.Empty;
-    public string SourceUploadId { get; set; } = string.Empty;
-    public List<SourceRegionItem> SourceRegions { get; set; } = new();
-    public int ReviewStatus { get; set; }
-    public string ReviewStatusName { get; set; } = string.Empty;
-    public string? ReviewerId { get; set; }
-    public string? ReviewedAt { get; set; }
-    public string? RootCause { get; set; }
-    public string CreatedAt { get; set; } = string.Empty;
-}
-
-public class UploadReviewDetailResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public string SourceUploadId { get; set; } = string.Empty;
-    public List<MistakeItemReviewDetail> Items { get; set; } = new();
-}
-
-public class ReturnMistakeRequest
-{
-    public string ReturnReason { get; set; } = string.Empty;
-}
-
 /// <summary>
-/// Subject/Grade/Status mapping helpers shared by all Mistake Review BFF consumers.
+/// Subject and grade mapping helpers shared by all Mistake Review BFF consumers.
 /// Backed by ruoyu.common constants, so behavior is consistent across portals.
 /// </summary>
 public static class Mappings
@@ -175,8 +107,4 @@ public static class Mappings
 
     public static string SubjectsToNames(List<int> subjects) =>
         string.Join(", ", subjects.Select(SubjectToName));
-
-    public static string ReviewStatusToName(int status) =>
-        ReviewStatusConstants.GetDisplayName(status);
-
 }

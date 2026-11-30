@@ -11,7 +11,7 @@
 | Tests 项目 | 路径 | 覆盖范围 |
 |-----------|------|---------|
 | `Ruoyu.Study.Bff.Shared.TestHost` | `src/ruoyu.common/test/Ruoyu.Study.Bff.Shared.TestHost/` | 共享测试宿主：minimal ASP.NET Core 入口 + 测试辅助类（CustomWebApplicationFactory / TestBase / TestAuthHandler / GrpcMockHelper / TestSubjectResolver），被两个 Tests 项目引用 |
-| `Ruoyu.Study.MistakeReviewBff.Shared.Tests` | `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/` | Review endpoints (review-detail / review-item / add-item / list / get / reanalyze / reanalyze-jobs / active-jobs / images / return) |
+| `Ruoyu.Study.MistakeReviewBff.Shared.Tests` | `src/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/` | Review endpoints (list / get / reanalyze / reanalyze-jobs / active-jobs / images) |
 | `Ruoyu.Study.MistakeUploadBff.Shared.Tests` | `src/ruoyu.common/test/Ruoyu.Study.MistakeUploadBff.Shared.Tests/` | 11 个上传端点（upload-part / upload / check-images / pending/list / pending/batch-status / upload-record/list / upload-record/{id} / upload-record/{id}/image/{idx} / upload-record/{id} DELETE / append-images / resubmit） |
 | `Ruoyu.Study.Common.Tests` | `src/ruoyu.common/test/Ruoyu.Study.Common.Tests/` | 已有：常量、OSS、ThumbnailHelper 等 |
 | `Ruoyu.Study.Ai.Shared.Tests` | `src/ruoyu.common/test/Ruoyu.Study.Ai.Shared.Tests/` | Ai.Shared 共享库：AiClientOptions / SensitiveDataMasker / OpenAiResponseModels (MessageContentConverter) / OpenAiSseReader (SSE 解析) / OpenAiCompatibleClient (重试/4xx 不重试/CallAsync/CallStreamingAsync) |

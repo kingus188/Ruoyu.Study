@@ -27,7 +27,7 @@ public static partial class ImageUploadHttpEndpoints
     {
         var group = app.MapGroup("/api").AddEndpointFilter<SourceFrozenHttpFilter>();
 
-        // ===== Per-student upload operations (14) =====
+        // ===== Per-student upload operations (9) =====
         group.MapGet("/students/{studentId}/uploads/{recordId:guid}", GetUploadRecord);
         group.MapGet("/students/{studentId}/uploads", GetUploadRecords);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}", DeleteUploadRecord);
@@ -35,7 +35,6 @@ public static partial class ImageUploadHttpEndpoints
         group.MapPost("/students/{studentId}/uploads/check-images", CheckImagesExist);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/reset-status", ResetUploadRecordStatus);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/remove-images", RemoveImagesFromRecord);
-        group.MapPost("/students/{studentId}/uploads/{recordId:guid}/mark-returned", MarkUploadRecordAsReturned);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}/after-review", DeleteUploadRecordAfterReview);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/rotate", RotateUploadImage);
 
@@ -272,25 +271,6 @@ public static partial class ImageUploadHttpEndpoints
         };
 
         return StudentHttpResponse.Ok(response);
-    }
-
-    // 11. POST /api/students/{studentId}/uploads/{recordId}/mark-returned — 标记上传记录为已退回
-    private static async Task<IResult> MarkUploadRecordAsReturned(
-        string studentId,
-        Guid recordId,
-        [FromBody] MarkUploadRecordAsReturnedRequest request,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        var success = await imageUploadService.MarkUploadRecordAsReturnedAsync(
-            recordId, studentId, request.Comments ?? string.Empty, request.ReturnReason).ConfigureAwait(false);
-
-        if (!success)
-            return StudentHttpResponse.BadRequest("Upload record not found or cannot be returned");
-
-        return StudentHttpResponse.Ok();
     }
 
     // 12. DELETE /api/students/{studentId}/uploads/{recordId}/after-review — 审核后删除上传记录

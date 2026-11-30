@@ -141,7 +141,6 @@ public interface IStudentHttpClient
     Task<UploadRecordDto?> GetUploadRecordStrictAsync(string studentId, string recordId, CancellationToken ct = default);
     Task<RemoveImageResult> RemoveImageFromRecordAsync(string studentId, string recordId, int imageIndex, CancellationToken ct = default);
     Task<DeleteRecordResult> DeleteUploadRecordAsync(string studentId, string recordId, bool deleteOssFiles, CancellationToken ct = default);
-    Task MarkUploadRecordAsReturnedAsync(string studentId, string recordId, string? comments, string? returnReason, CancellationToken ct = default);
     Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdAsync(string accountId, CancellationToken ct = default);
     Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default);
     Task<SetDefaultResult> SetDefaultStudentAsync(string studentId, string identityAccountId, CancellationToken ct = default);
@@ -439,25 +438,6 @@ public class StudentHttpClient : IStudentHttpClient
         {
             _logger.LogError(ex, "DeleteUploadRecord HTTP request failed");
             return new DeleteRecordResult { Success = false };
-        }
-    }
-
-    public async Task MarkUploadRecordAsReturnedAsync(string studentId, string recordId, string? comments, string? returnReason, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { comments, returnReason };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/{recordId}/mark-returned", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "MarkUploadRecordAsReturned failed";
-                _logger.LogWarning("MarkUploadRecordAsReturned failed: {Message}, Status: {Status}", msg, response.StatusCode);
-            }
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "MarkUploadRecordAsReturned HTTP request failed");
         }
     }
 

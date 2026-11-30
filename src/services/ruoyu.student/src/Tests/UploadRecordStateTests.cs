@@ -130,47 +130,6 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // Returned state flow
-    // ============================================================
-
-    [Fact]
-    public async Task MarkAsReturned_PendingRecord_ShouldSucceed()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Pending);
-
-        var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "退回原因");
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.Returned, updated.Status);
-        Assert.Equal("退回原因", updated.Comments);
-    }
-
-    [Fact]
-    public async Task MarkAsReturned_ProcessingRecord_ShouldFail()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
-
-        var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "退回");
-
-        Assert.False(result);
-        var unchanged = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(unchanged);
-        Assert.Equal((int)DomainUploadStatus.Processing, unchanged.Status);
-    }
-
-    [Fact]
-    public async Task MarkAsReturned_ReturnedRecord_ShouldBeIdempotent()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Returned);
-
-        var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "再次退回");
-
-        Assert.True(result);
-    }
-
-    // ============================================================
     // Processing state lock: RemoveImage/RemoveImages blocked
     // ============================================================
 
