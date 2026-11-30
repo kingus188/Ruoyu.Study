@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -76,7 +77,7 @@ public class StudentProfileRepository : IStudentProfileRepository
 
         var entities = await query
             .OrderByDescending(s => s.CreatedAt)
-            .Skip((page - 1) * pageSize)
+            .Skip(PageOffset.FromPage(page, pageSize))
             .Take(pageSize)
             .ToListAsync().ConfigureAwait(false);
 

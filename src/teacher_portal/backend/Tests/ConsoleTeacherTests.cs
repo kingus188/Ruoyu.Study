@@ -80,6 +80,13 @@ public sealed class ConsoleTeacherTests : IDisposable
         using (var list = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?keyword=13800000009"))
             Assert.Equal(1, (await Body(list)).GetProperty("data").GetProperty("total").GetInt32());
 
+        using (var distant = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?page=2147483647&pageSize=2"))
+        {
+            var data = (await Body(distant)).GetProperty("data");
+            Assert.Equal(1, data.GetProperty("total").GetInt32());
+            Assert.Empty(data.GetProperty("items").EnumerateArray());
+        }
+
         using (var subjects = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{Account}/subjects", new { subjects = new[] { 9 } }))
             Assert.Equal([9], (await Body(subjects)).GetProperty("data").GetProperty("subjects").EnumerateArray().Select(s => s.GetInt32()));
 

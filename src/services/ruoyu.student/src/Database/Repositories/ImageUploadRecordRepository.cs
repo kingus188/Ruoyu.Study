@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -31,7 +32,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entity == null ? null : ToModel(entity);
     }
 
-    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
+    public Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
         string studentId, int status, int page, int pageSize)
     {
         var query = _dbContext.Set<ImageUploadRecordEntity>().AsQueryable();
@@ -42,16 +43,29 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         if (status > 0)
             query = query.Where(e => e.Status == status);
 
-        var totalCount = await query.CountAsync().ConfigureAwait(false);
+        return ReadPageAsync(query.OrderByDescending(e => e.CreatedAt), page, pageSize);
+    }
 
-        var entities = await query
-            .OrderByDescending(e => e.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+    public Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetPageForExistingStudentsAsync(
+        int status, int page, int pageSize)
+    {
+        var uploads = _dbContext.Set<ImageUploadRecordEntity>().AsQueryable();
+        if (status > 0) uploads = uploads.Where(upload => upload.Status == status);
+
+        var ordered = from upload in uploads
+                      join student in _dbContext.StudentProfiles on upload.StudentId equals student.Id.ToString()
+                      orderby upload.CreatedAt descending, student.CreatedAt descending, upload.Id
+                      select upload;
+        return ReadPageAsync(ordered, page, pageSize);
+    }
+
+    private static async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> ReadPageAsync(
+        IQueryable<ImageUploadRecordEntity> ordered, int page, int pageSize)
+    {
+        var totalCount = await ordered.CountAsync().ConfigureAwait(false);
+        var entities = await ordered.Skip(PageOffset.FromPage(page, pageSize)).Take(pageSize)
             .ToListAsync().ConfigureAwait(false);
-
-        var items = entities.Select(ToModel).ToList();
-        return (items, totalCount);
+        return (entities.Select(ToModel).ToList(), totalCount);
     }
 
     public async Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit)
@@ -77,21 +91,12 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
-    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetByStatusPagedAsync(int status, int page, int pageSize)
+    public Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetByStatusPagedAsync(int status, int page, int pageSize)
     {
         var query = _dbContext.Set<ImageUploadRecordEntity>()
             .Where(e => e.Status == status);
 
-        var totalCount = await query.CountAsync().ConfigureAwait(false);
-
-        var entities = await query
-            .OrderByDescending(e => e.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync().ConfigureAwait(false);
-
-        var items = entities.Select(ToModel).ToList();
-        return (items, totalCount);
+        return ReadPageAsync(query.OrderByDescending(e => e.CreatedAt), page, pageSize);
     }
 
     public Task<DateTimeOffset> GetDatabaseTimeAsync(CancellationToken cancellationToken) =>

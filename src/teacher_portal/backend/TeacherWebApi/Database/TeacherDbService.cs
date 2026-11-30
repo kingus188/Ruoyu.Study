@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Common.Database;
 using TeacherWebApi.Database.Entity;
 
 namespace TeacherWebApi.Database;
@@ -98,7 +99,7 @@ public class TeacherDbService
             .Include(t => t.Subjects)
             .OrderByDescending(t => t.CreatedAt)
             .ThenByDescending(t => t.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(PageOffset.FromPage(page, pageSize))
             .Take(pageSize)
             .ToList();
 

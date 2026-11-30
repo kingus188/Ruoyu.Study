@@ -14,8 +14,7 @@ namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
 /// Image Upload HTTP 端点（17 个由 gRPC 17 RPC 1:1 迁移 + 1 个退回操作回查端点）。
-/// 业务逻辑委托给 ImageUploadDomainService / IImageUploadRecordRepository / StudentProfileDomainService，
-/// 与 StudentLearningServiceImpl 完全一致，仅做协议适配（proto → JSON）。
+/// Upload operations delegate to the domain service and repository.
 /// </summary>
 public static partial class ImageUploadHttpEndpoints
 {
@@ -336,8 +335,7 @@ public static partial class ImageUploadHttpEndpoints
         [FromQuery] int? status,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
-        IImageUploadRecordRepository uploadRecordRepository,
-        StudentProfileDomainService profileService)
+        IImageUploadRecordRepository uploadRecordRepository)
     {
         var normalizedPage = Math.Max(page ?? 1, 1);
         var normalizedPageSize = Math.Clamp(pageSize is > 0 ? pageSize.Value : 20, 1, 100);
@@ -345,33 +343,9 @@ public static partial class ImageUploadHttpEndpoints
         var studentIdFilter = string.IsNullOrWhiteSpace(studentId) ? null : studentId;
         var statusFilter = (status.HasValue && status.Value != 0) ? status.Value : -1;
 
-        List<ImageUploadRecordModel> items;
-        int totalCount;
-
-        if (studentIdFilter != null)
-        {
-            (items, totalCount) = await uploadRecordRepository.GetListAsync(
-                studentIdFilter, statusFilter, normalizedPage, normalizedPageSize).ConfigureAwait(false);
-        }
-        else
-        {
-            items = new List<ImageUploadRecordModel>();
-            totalCount = 0;
-
-            var allStudents = await profileService.ListAsync(null, null, 1, 1000).ConfigureAwait(false);
-            foreach (var student in allStudents.Items)
-            {
-                var (studentItems, studentTotal) = await uploadRecordRepository.GetListAsync(
-                    student.Id.ToString(), statusFilter, 1, 1000).ConfigureAwait(false);
-                items.AddRange(studentItems);
-                totalCount += studentTotal;
-            }
-
-            items = items.OrderByDescending(r => r.CreatedAt)
-                .Skip((normalizedPage - 1) * normalizedPageSize)
-                .Take(normalizedPageSize)
-                .ToList();
-        }
+        var (items, totalCount) = studentIdFilter is null
+            ? await uploadRecordRepository.GetPageForExistingStudentsAsync(statusFilter, normalizedPage, normalizedPageSize).ConfigureAwait(false)
+            : await uploadRecordRepository.GetListAsync(studentIdFilter, statusFilter, normalizedPage, normalizedPageSize).ConfigureAwait(false);
 
         var result = new UploadRecordsPageResult
         {
