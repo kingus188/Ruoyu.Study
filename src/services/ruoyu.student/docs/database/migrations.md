@@ -4,7 +4,7 @@
 
 | 迁移名称 | 日期 | 说明 |
 |----------|------|------|
-| AddSharedOriginal | 2026-11-30 | Creates `shared_original` (unique student and server hash), `original_hold` (chat/job), and `original_upload_hold` (FK to the upload record with cascading release). Removing a shared path releases its upload hold and fingerprint, not its object. No historical backfill. Startup and migrations use the same SQL; Down refuses once any original has been registered. See [shared original intake](../modules/ImageUpload/ImageUploadSubmit.md#shared-original-intake). |
+| AddSharedOriginal | 2026-11-30 | Creates `shared_original` (unique student and server hash) and `original_hold` (one reference per image, holder kind and owner ID). No changes to historical upload records or fingerprints; no backfill. Startup and migrations use the same SQL; Down refuses once any original has been registered. See [shared original intake](../modules/ImageUpload/ImageUploadSubmit.md#shared-original-intake). |
 | InitialCreate | 2026-05-01 | 创建 student_profile, student_user_mapping, student_open_subjects 表 |
 | AddIsDefaultToStudentUserMapping | 2026-05-01 | 为 student_user_mapping 添加 is_default 字段 |
 | AddImageUploadTables | 2026-05-03 | 创建 image_upload_record, image_fingerprint 表 |

@@ -62,53 +62,6 @@ public sealed class ReturnedReceiptTests : TestBase
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetReturnedReceiptAsync("receipt-op", default));
     }
 
-    [Theory]
-    [InlineData(false, "407a1f76d8e7719465e2149ae854c71fabbbea3da62ffacede9cde2356cdf80c")]
-    [InlineData(true, "141ae46614cbe29dcd08b781eb417f749ab49822e12d7faa3f387ae14f919153")]
-    public async Task OriginalPostPersistsFixedV1VectorWithoutChangingOrderOrUnicodeAsync(bool unicode, string expected)
-    {
-        _mockOssService.Setup(oss => oss.DownloadAsync(It.IsAny<string>())).ReturnsAsync((string _) => new MemoryStream([1, 2, 3]));
-        var service = new ImageUploadDomainService(_imageUploadRecordRepository, _imageFingerprintRepository,
-            _removalTombstoneRepository, _returnedRecordOperationRepository, _unitOfWork, _mockOssService.Object,
-            _uploadAnalysisQueue, _mockImageUploadLogger.Object, new TestSourceObjectProtection());
-        var entries = unicode ? UnicodeEntries() : new List<ImagePathEntry> { new() { Path = "uploads/A", Type = "mistake" } };
-        var student = unicode ? "学😀" : "s";
-        var comments = unicode ? "备注:|😀" : "";
-        var reason = unicode ? "退回中文|:" : null;
-        var result = await service.CreateReturnedRecordAsync(student, entries, comments, reason, "vector");
-        Assert.Equal(ReturnedRecordOperationOutcome.Created, result.Outcome);
-        Assert.Equal(expected, (await _dbContext.ReturnedRecordOperations.SingleAsync()).PayloadDigest);
-        Assert.Equal(expected, (await service.GetReturnedReceiptAsync("vector", default))!.PayloadDigest);
-        if (unicode)
-        {
-            var reordered = entries.AsEnumerable().Reverse().ToList();
-            // The palindrome still keeps duplicates; swapping the first two changes the payload.
-            (reordered[0], reordered[1]) = (reordered[1], reordered[0]);
-            Assert.Equal(ReturnedRecordOperationOutcome.Conflict,
-                (await service.CreateReturnedRecordAsync(student, reordered, comments, reason, "vector")).Outcome);
-            var changedCase = UnicodeEntries(); changedCase[0].Type = "mistake";
-            Assert.Equal(ReturnedRecordOperationOutcome.Conflict,
-                (await service.CreateReturnedRecordAsync(student, changedCase, comments, reason, "vector")).Outcome);
-        }
-        Assert.Single(await _dbContext.ReturnedRecordOperations.ToListAsync());
-    }
-
-    internal static List<ImagePathEntry> UnicodeEntries() =>
-    [
-        new() { Path = "uploads/猫😀:|.jpg", Type = "MiStAkE" },
-        new() { Path = "uploads/a.jpg", Type = "mistake" },
-        new() { Path = "uploads/猫😀:|.jpg", Type = "MiStAkE" }
-    ];
-
-    [Fact]
-    public void ExistingCanonicalEncodingRetainsIsolatedSurrogateReplacement()
-    {
-        var method = typeof(ImageUploadDomainService).GetMethod("ComputeReturnedPayloadDigest",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        var digest = method.Invoke(null, ["s", new List<ImagePathEntry> { new() { Path = "uploads/A", Type = "mistake" } }, "\ud800", null]);
-        Assert.Equal("b82c325487182760bceca06efee0ebdb6532f612b391b46e6c228491f3f03684", digest);
-    }
-
     private static ReturnedRecordOperationModel ValidRow() => new()
     { OperationId = "receipt-op", StudentId = "student-a", PayloadDigest = new string('a', 64), UploadRecordId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow };
 

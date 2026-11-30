@@ -30,8 +30,8 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-            using var lease = id.HasValue ? learning.ForRequest(request, context, student.Id, ct, canSubmit: false,
-                conversation: resource == "conversations" ? id : null, detail: true) : null;
+            using var lease = id.HasValue ? learning.ForRequest(request, context, student.Id, ct,
+                resource == "conversations" ? id : null, AiTutorLearningLeases.Operation.Detail) : null;
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream();

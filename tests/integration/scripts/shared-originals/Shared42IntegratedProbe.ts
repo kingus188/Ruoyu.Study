@@ -12,19 +12,22 @@ const png = readFileSync(join(dir, 'image'), 'utf8');
 const usage = {inputTokens:{total:1,noCache:1,cacheRead:0,cacheWrite:0},outputTokens:{total:1,text:1,reasoning:0}};
 const finish = (unified:'stop'|'tool-calls'):LanguageModelV4StreamPart => ({type:'finish', finishReason:{unified,raw:unified},usage});
 let calls = 0;
-const issued = new Set<string>();
+let issued = false;
 const model = new MockLanguageModelV4({doStream: async ({prompt}) => {
   const rendered = JSON.stringify(prompt), parts:LanguageModelV4StreamPart[] = [];
   // The mock only answers if the actual inference input contains the original image.
   if (!rendered.includes(png)) throw new Error('model did not receive the fixture image');
   ++calls;
   const lastUser = JSON.stringify(prompt.filter(m=>m.role==='user').at(-1));
-  const save = ['首次收题','再次收题'].find(label=>lastUser?.includes(label));
-  if (save && !issued.has(save)) {
-    issued.add(save);
-    parts.push({type:'tool-call',toolCallId:`save-${issued.size}`,toolName:'save_mistake',input:'{"imageIndex":0}'},finish('tool-calls'));
+  const save = lastUser?.includes('存入错题本');
+  if (save && !issued) {
+    issued = true;
+    parts.push({type:'tool-call',toolCallId:'probe-save',toolName:'save_mistake',input:'{"imageIndex":0}'},finish('tool-calls'));
   } else {
-    const answer = save && rendered.includes('PENDING') ? 'probe-receipt-ok' : 'probe-image-ok';
+    if (save && !prompt.some(m => m.role === 'tool' && m.content.some(p => p.type === 'tool-result' && p.toolName === 'save_mistake' && (p.output.type === 'error-text' || p.output.type === 'error-json')))) {
+      throw new Error('save_mistake did not return a tool failure');
+    }
+    const answer = save ? 'probe-save-rejected' : 'probe-image-ok';
     parts.push({type:'text-start',id:'t'},{type:'text-delta',id:'t',delta:answer},{type:'text-end',id:'t'},finish('stop'));
   }
   writeFileSync(join(dir,'model-count'),String(calls));

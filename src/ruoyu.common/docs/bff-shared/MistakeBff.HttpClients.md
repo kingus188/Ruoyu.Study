@@ -19,9 +19,7 @@
 
 ### StudentSharedOriginals
 
-这个专用 client 只调用配置的 `StudentService:Url`（HTTPS 或本机回环 HTTP）。它用 `SharedOriginals:PortalKey` 调用学生/会话下的原图挂接、读取和收题，以及 `POST /api/students/{studentId}/uploads/{recordId}/originals/presigned-url`。不继承用户请求头，不自动重定向或重试。配置与学习回调见 [LearningTools](../../../user_portal/docs/modules/AiTutor/LearningTools.md)。
-
-上传记录中的 `uploads/originals/` 不再经匿名 `/api/image` 签名。两个 Portal 的共享 BFF 通过 `GET /api/upload-record/{recordId}/images/{index}?studentId=...&size=...` 返回图片；学生端先验证账号与学生关系，教师端走原有教职策略。学生端的管理台走独立的 `AdminConsole` 策略。每次取图重新读取该学生的记录、校验索引，再向 Student 申请该记录确实持有的对象的短时链接；BFF 以独立无凭据连接取字节，浏览器不接触链接。此读取不依赖新写入白名单；部署这两种 Portal 时都需安全注入专用 key。旧路径的显示方式不变。
+User Portal uses this client to attach and read original images held by a specific student conversation. It sends `SharedOriginals:PortalKey` only to the configured `StudentService:Url` (HTTPS or loopback HTTP), without browser headers, redirects or retries. The historical upload gallery keeps its existing URLs. Its anonymous `/api/image` route never signs the `uploads/originals/` namespace. See [Learning tools](../../../user_portal/docs/modules/AiTutor/LearningTools.md) for configuration and authorization.
 
 ### StudentHttpClient (`IStudentHttpClient`)
 

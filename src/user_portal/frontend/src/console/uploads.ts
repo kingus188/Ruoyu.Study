@@ -33,8 +33,6 @@ export interface ConsoleUploadPage {
 }
 
 export interface ConsoleUploadImage {
-  imageUrl?: string | null
-  fullUrl?: string | null
   index: number
   path: string
   type: string

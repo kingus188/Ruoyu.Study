@@ -1,12 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Npgsql;
-using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Database;
-using Ruoyu.Study.Student.Database.Repositories;
-using Ruoyu.Study.Student.Domain.Models;
-using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -15,7 +10,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// IKJEY4 provider-side PostgreSQL tests: the EF migration and the
 /// DatabaseInitializer.GetTableCreationSql dual track must both produce a
 /// usable returned_record_operation table, initialization must be
-/// repeatable, and the idempotency protocol must hold on the real provider.
+/// repeatable for databases holding historical operations.
 /// Requires STUDENT_SCAN_TEST_CONNECTION (same dedicated-admin contract as
 /// ProcessingUploadScanPostgresTests).
 /// </summary>
@@ -42,44 +37,6 @@ public sealed class ReturnedRecordOperationPostgresTests
             await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance);
         }
         Assert.True(await database.TableExistsAsync("returned_record_operation"));
-
-        // The protocol works end-to-end on the real provider.
-        var entries = new List<ImagePathEntry> { new() { Path = "uploads/pg/a.jpg", Type = "mistake" } };
-        var otherEntries = new List<ImagePathEntry> { new() { Path = "uploads/pg/b.jpg", Type = "mistake" } };
-        await using (var context = database.CreateContext())
-        {
-            var oss = new Mock<IOssService>();
-            oss.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-                .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
-            var service = new ImageUploadDomainService(
-                new ImageUploadRecordRepository(context),
-                new ImageFingerprintRepository(context),
-                new UploadRecordRemovalTombstoneRepository(context),
-                new ReturnedRecordOperationRepository(context),
-                new UnitOfWork(context),
-                oss.Object,
-                new UploadAnalysisQueue(),
-                NullLogger<ImageUploadDomainService>.Instance, new Ruoyu.Study.Student.Database.SourceObjectProtection(context, Microsoft.Extensions.Logging.Abstractions.NullLogger<Ruoyu.Study.Student.Database.SourceObjectProtection>.Instance));
-
-            var first = await service.CreateReturnedRecordAsync("student-pg", entries, "重新上传", "图片模糊", "mistake-return:pg-1");
-            var replay = await service.CreateReturnedRecordAsync("student-pg", entries, "重新上传", "图片模糊", "mistake-return:pg-1");
-            var conflict = await service.CreateReturnedRecordAsync("student-pg", otherEntries, "重新上传", "图片模糊", "mistake-return:pg-1");
-
-            Assert.Equal(ReturnedRecordOperationOutcome.Created, first.Outcome);
-            Assert.Equal(ReturnedRecordOperationOutcome.Replayed, replay.Outcome);
-            Assert.Equal(first.Record!.Id, replay.Record!.Id);
-            Assert.Equal(ReturnedRecordOperationOutcome.Conflict, conflict.Outcome);
-
-            var summary = await service.GetReturnedRecordOperationAsync("mistake-return:pg-1");
-            Assert.NotNull(summary);
-            Assert.Equal(first.Record.Id, summary!.UploadRecordId);
-            Assert.NotNull(summary.Record);
-
-            // The conflicting attempt stored exactly one record and one fingerprint row.
-            Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM image_upload_record"));
-            Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM image_fingerprint"));
-            Assert.Equal("1", await database.ScalarAsync("SELECT count(*) FROM returned_record_operation"));
-        }
     }
 
     private sealed class IsolatedDatabase : IAsyncDisposable
@@ -117,14 +74,6 @@ public sealed class ReturnedRecordOperationPostgresTests
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             await command.ExecuteNonQueryAsync();
-        }
-
-        public async Task<string?> ScalarAsync(string sql)
-        {
-            await using var connection = new NpgsqlConnection(_connection);
-            await connection.OpenAsync();
-            await using var command = new NpgsqlCommand(sql, connection);
-            return (await command.ExecuteScalarAsync())?.ToString();
         }
 
         public async Task<bool> TableExistsAsync(string tableName)

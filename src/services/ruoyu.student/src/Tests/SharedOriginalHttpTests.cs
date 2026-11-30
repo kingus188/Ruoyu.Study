@@ -3,8 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
-using Moq;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -18,50 +19,52 @@ public sealed class SharedOriginalHttpTests
         return body;
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task DirectAndChatSubmitShareOneObjectAndRecordInEitherOrder(bool directFirst)
+    [Fact]
+    public async Task RetiredWritesLeaveHistoricalRecordAndAttachedOriginalUnchanged()
     {
-        await using var f = await SourceSnapshotFixture.CreateAsync(); await f.StartAsync();
+        await using var f = await SourceSnapshotFixture.CreateAsync();
+        var history = await f.SeedAsync();
+        await f.StartAsync();
         var client = f.Client!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", f.Name);
+        const string uploads = "/api/students/student-a/uploads";
+        var record = $"{uploads}/{history.Id}";
         var chat = $"/api/students/student-a/conversations/{Guid.NewGuid()}/originals";
-        var uploads = "/api/students/student-a/uploads";
+        var attached = await client.PostAsync(chat, Image());
+        var id = (await attached.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").GetProperty("imageId").GetGuid();
+        var key = await f.ScalarAsync<string>("SELECT object_key FROM shared_original");
         var stage = $"uploads/staging/{Guid.NewGuid():N}/upload.jpg";
         await f.Files.WriteAsync(stage, Png);
-        Task<HttpResponseMessage> Direct() => client.PostAsJsonAsync(uploads + "/by-paths", new { stagingPaths = new[]{stage}, clientHashes = new[]{new string('b',64)} });
-        async Task<JsonElement> Result(HttpResponseMessage response) => (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
-        JsonElement created = default;
-        if (directFirst) created = await Result(await Direct());
-        var image = await Result(await client.PostAsync(chat, Image()));
-        var id = image.GetProperty("imageId").GetGuid();
-        var submit = $"{chat}/{id}/submit";
-        if (!directFirst) created = await Result(await client.PostAsync(submit, null));
-        Assert.True(created.GetProperty("success").GetBoolean());
-        var record = created.GetProperty("record").GetProperty("id").GetString();
-        Assert.Equal(id, created.GetProperty("record").GetProperty("imageEntries")[0].GetProperty("imageId").GetGuid());
-        var otherChat = $"/api/students/student-a/conversations/{Guid.NewGuid()}/originals";
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"{otherChat}/{id}/from-upload/{Guid.NewGuid()}", null)).StatusCode);
-        Assert.Equal(id, (await Result(await client.PostAsync($"{otherChat}/{id}/from-upload/{record}", null))).GetProperty("imageId").GetGuid());
-        var repeated = await Result(directFirst ? await client.PostAsync(submit, null) : await Direct());
-        Assert.Equal(record,repeated.GetProperty("duplicates")[0].GetProperty("uploadRecordId").GetString());
-        Assert.Equal(1L,await f.ScalarAsync<long>("SELECT count(*) FROM shared_original"));
-        Assert.Equal(1L,await f.ScalarAsync<long>("SELECT count(*) FROM original_upload_hold"));
-        var key = await f.ScalarAsync<string>("SELECT object_key FROM shared_original");
-        Assert.StartsWith("uploads/originals/", key);
-        Assert.Equal(Png,await f.Client!.GetByteArrayAsync(chat + "/" + id));
-        f.Oss.Setup(o => o.GetPresignedUrlAsync(key, 300)).ReturnsAsync("https://example.invalid/test");
-        var signed = await Result(await client.PostAsJsonAsync($"{uploads}/{record}/originals/presigned-url",new {objectPath=key,expirySeconds=99999,size="full"}));
-        Assert.Equal(300,signed.GetProperty("expirySeconds").GetInt32());
-        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsJsonAsync($"{uploads}/{Guid.NewGuid()}/originals/presigned-url",new {objectPath=key})).StatusCode);
-        var denied = await client.PostAsJsonAsync("/api/oss/presigned-url", new {objectPath=key, size="small"});
-        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
-        (await client.DeleteAsync(uploads + "/" + record)).EnsureSuccessStatusCode();
-        Assert.Equal(0L,await f.ScalarAsync<long>("SELECT count(*) FROM original_upload_hold"));
-        Assert.Equal(Png,await client.GetByteArrayAsync(chat + "/" + id));
-        Assert.DoesNotContain(key, f.Deletes);
-        Assert.Equal(0L,await f.ScalarAsync<long>("SELECT count(*) FROM image_fingerprint"));
+        var body = new { stagingPaths = new[] { stage }, objectPath = key };
+        var before = await client.GetStringAsync(record);
+        var entry = JsonDocument.Parse(before).RootElement.GetProperty("data").GetProperty("imageEntries")[0];
+        Assert.Equal(history.ImagePaths[0].Path, entry.GetProperty("path").GetString());
+        Assert.False(entry.TryGetProperty("imageId", out _));
+        var storageCalls = f.Oss.Invocations.Count;
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PostAsJsonAsync(uploads, body)).StatusCode);
+        foreach (var path in new[] { uploads + "/by-paths", uploads + "/returned", record + "/append", $"{chat}/{id}/submit",
+            $"{chat}/{id}/from-upload/{history.Id}", record + "/originals/presigned-url", "/api/oss/presigned-url" })
+        {
+            var status = (await client.PostAsJsonAsync(path, body)).StatusCode;
+            Assert.True(status is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, $"POST {path} returned {status}");
+        }
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync($"{chat}/{id}")).StatusCode);
+
+        Assert.Equal(before, await client.GetStringAsync(record));
+        Assert.Equal(storageCalls, f.Oss.Invocations.Count);
+        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
+        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_fingerprint"));
+        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM returned_record_operation"));
+        Assert.True(await f.ScalarAsync<bool>("SELECT to_regclass('original_upload_hold') IS NULL"));
+        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM shared_original"));
+        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM original_hold"));
+        Assert.Equal(Png, await client.GetByteArrayAsync($"{chat}/{id}"));
+        // No background worker drains the fixture's queue: a sentinel must be first.
+        var queue = f.App!.Services.GetRequiredService<IUploadAnalysisQueue>();
+        var sentinel = Guid.NewGuid();
+        Assert.True(queue.Enqueue(sentinel));
+        Assert.Equal(sentinel, await queue.DequeueAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -82,7 +85,6 @@ public sealed class SharedOriginalHttpTests
         var key=await f.ScalarAsync<string>("SELECT object_key FROM shared_original");
         await f.Files.WriteAsync(key,new byte[Png.Length]);
         Assert.Equal(HttpStatusCode.InternalServerError,(await client.GetAsync(chat+"/"+image)).StatusCode);
-        Assert.Equal(HttpStatusCode.InternalServerError,(await client.PostAsync(chat+"/"+image+"/submit",null)).StatusCode);
         Assert.Equal(0L,await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
         Assert.Single(f.Oss.Invocations.Where(i=>i.Method.Name=="UploadAsync"));
     }
@@ -102,7 +104,6 @@ public sealed class SharedOriginalHttpTests
         var descriptors = await Task.WhenAll(posts.Select(async post => (await post.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data")));
         var id = descriptors[0].GetProperty("imageId").GetGuid();
         Assert.All(descriptors, d => { Assert.Equal(id, d.GetProperty("imageId").GetGuid()); Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Png)), d.GetProperty("sha256").GetString()); });
-        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
         Assert.Equal(2L, await f.ScalarAsync<long>("SELECT count(*) FROM original_hold"));
         Assert.Equal(Png, await f.Client.GetByteArrayAsync(chat + "/" + id));
         Assert.Equal(HttpStatusCode.NotFound,(await f.Client.GetAsync(chat.Replace("student-a", "student-b") + "/" + id)).StatusCode);
@@ -113,10 +114,8 @@ public sealed class SharedOriginalHttpTests
         Assert.Equal(HttpStatusCode.OK,(await f.SendAsync(HttpMethod.Delete, job + "/" + id, "originals.hold")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await f.SendAsync(HttpMethod.Get, job + "/" + id, "originals.hold")).StatusCode);
         Assert.Equal(Png, await f.Client.GetByteArrayAsync(chat + "/" + id));
-        var submissions = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => f.Client.PostAsync($"{chat}/{id}/submit", null)));
-        var outcomes = await Task.WhenAll(submissions.Select(async s => (await s.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data")));
-        Assert.Single(outcomes.Where(o => o.GetProperty("success").GetBoolean()));
-        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
-        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM original_upload_hold"));
+        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM original_hold"));
+        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
+        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM image_fingerprint"));
     }
 }

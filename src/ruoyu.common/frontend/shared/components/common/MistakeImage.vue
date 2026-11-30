@@ -16,7 +16,7 @@ const source = computed(() => {
   const value = props.src
   const prefix = import.meta.env.BASE_URL
   return value && prefix !== '/' && (value.startsWith(prefix + 'api/mistake/')
-    || value.startsWith(prefix + 'api/upload-record/') || value.startsWith(prefix + 'api/emenda/extractions/')) ? '/' + value.slice(prefix.length) : value
+    || value.startsWith(prefix + 'api/emenda/extractions/')) ? '/' + value.slice(prefix.length) : value
 })
 const { display, failed } = useProtectedMistakeImage(source, authToken, currentStudentId, apiFetch)
 watch(failed, unavailable => { if (unavailable) emit('unavailable') })

@@ -7,15 +7,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Database;
-using Ruoyu.Study.Student.Service.Dtos;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Ruoyu.Study.Student.Service;
 
 internal static class SharedOriginalEndpoints
 {
-    internal static IServiceCollection AddSharedOriginals(this IServiceCollection services) => services.AddScoped<SharedOriginalStore>().AddScoped<SharedOriginalIntake>();
+    internal static IServiceCollection AddSharedOriginals(this IServiceCollection services) => services.AddScoped<SharedOriginalStore>();
 
     internal static bool Enabled(IConfiguration config, string student) => student.Length is > 0 and <= 36 &&
         config.GetSection("SharedOriginals:EnabledStudents").GetChildren().Any(item => item.Value == student);
@@ -37,30 +34,6 @@ internal static class SharedOriginalEndpoints
         var job = app.MapGroup("/api/students/{studentId}/emenda-jobs/{owner:guid}/originals");
         MapHolder(chat, "chat");
         MapHolder(job, "emenda-job");
-        chat.MapPost("/{imageId:guid}/from-upload/{recordId:guid}", async (string studentId, Guid owner, Guid imageId, Guid recordId, SharedOriginalStore store, IConfiguration config, CancellationToken ct) =>
-        {
-            if (owner == Guid.Empty || !Enabled(config, studentId)) return StudentHttpResponse.NotFound("Original intake unavailable.");
-            try
-            {
-                var image = await store.AttachUploadToChatAsync(studentId, owner, imageId, recordId, ct);
-                return image == null ? StudentHttpResponse.NotFound("Original not found.") : ChatDescriptor(image);
-            }
-            catch (Exception e) when (e is ArgumentException or ImageMagick.MagickException) { return StudentHttpResponse.BadRequest("Invalid question image."); }
-        });
-        chat.MapPost("/{imageId:guid}/submit", async (string studentId, Guid owner, Guid imageId, SharedOriginalIntake intake, CancellationToken ct) =>
-        {
-            var result = await intake.SubmitHeldAsync(studentId, owner, imageId, ct);
-            return result == null ? StudentHttpResponse.NotFound("Original not found.") : StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(result));
-        });
-        app.MapPost("/api/students/{studentId}/uploads/{recordId:guid}/originals/presigned-url", async (string studentId, Guid recordId,
-            GetPresignedUrlRequest request, StudentDbContext db, IOssService oss, ILoggerFactory logs, CancellationToken ct) =>
-        {
-            var held = await db.Database.SqlQuery<bool>($"SELECT EXISTS(SELECT 1 FROM original_upload_hold h JOIN shared_original o ON o.image_id=h.image_id WHERE o.student_id={studentId} AND h.record_id={recordId} AND o.object_key={request.ObjectPath}) AS \"Value\"").SingleAsync(ct);
-            if (!held) return StudentHttpResponse.NotFound("Original not found.");
-            if (!string.IsNullOrEmpty(request.Size) && request.Size != "full" && !ThumbnailHelper.SizeMap.ContainsKey(request.Size)) return StudentHttpResponse.BadRequest("Unknown image size.");
-            request.ExpirySeconds = Math.Clamp(request.ExpirySeconds > 0 ? request.ExpirySeconds : 60, 1, 300);
-            return await OssHttpEndpoints.SignAsync(request, oss, logs);
-        }).AddEndpointFilter(PortalOnly);
     }
 
     private static IResult ChatDescriptor(OriginalDescriptor image) => StudentHttpResponse.Ok(new { image.ImageId, image.Sha256, image.MimeType, image.ByteLength });

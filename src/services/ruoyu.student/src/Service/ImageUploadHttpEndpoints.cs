@@ -5,9 +5,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Configuration;
-using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
@@ -31,19 +28,15 @@ public static partial class ImageUploadHttpEndpoints
         var group = app.MapGroup("/api").AddEndpointFilter<SourceFrozenHttpFilter>();
 
         // ===== Per-student upload operations (14) =====
-        group.MapPost("/students/{studentId}/uploads", UploadImages);
-        group.MapPost("/students/{studentId}/uploads/by-paths", UploadImages);
         group.MapGet("/students/{studentId}/uploads/{recordId:guid}", GetUploadRecord);
         group.MapGet("/students/{studentId}/uploads", GetUploadRecords);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}", DeleteUploadRecord);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}/images/{index:int}", RemoveImageFromRecord);
         group.MapPost("/students/{studentId}/uploads/check-images", CheckImagesExist);
-        group.MapPost("/students/{studentId}/uploads/returned", CreateReturnedRecord).RequireMistakeScope(app.ServiceProvider, "uploads.return");
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/reset-status", ResetUploadRecordStatus);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/remove-images", RemoveImagesFromRecord);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/mark-returned", MarkUploadRecordAsReturned);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}/after-review", DeleteUploadRecordAfterReview);
-        group.MapPost("/students/{studentId}/uploads/{recordId:guid}/append", AppendImagesToRecord);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/rotate", RotateUploadImage);
 
         // ===== Global upload queries (3) =====
@@ -58,41 +51,6 @@ public static partial class ImageUploadHttpEndpoints
             .RequireMistakeScope(app.ServiceProvider, "uploads.return", always: true);
 
         return app;
-    }
-
-    // 1. POST /api/students/{studentId}/uploads — 上传图片（接受 staging paths）
-    //    原 gRPC UploadImages 接受 proto bytes；HTTP 改为接受 staging paths（与 UploadImagesByPaths 相同模式）。
-    private static async Task<IResult> UploadImages(
-        string studentId,
-        [FromBody] UploadImagesHttpRequest request,
-        ImageUploadDomainService imageUploadService, HttpContext context)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        if (request.StagingPaths.Count == 0)
-            return StudentHttpResponse.BadRequest("At least one staging path is required");
-
-        if (request.StagingPaths.Any(SharedOriginalKeys.IsReservedOrUnsafe)) return StudentHttpResponse.BadRequest("Invalid staging path.");
-        if (SharedOriginalEndpoints.Enabled(context.RequestServices.GetRequiredService<IConfiguration>(), studentId))
-        {
-            try
-            {
-                var shared = await context.RequestServices.GetRequiredService<SharedOriginalIntake>().SubmitStagingAsync(studentId, request.StagingPaths, request.Comments, null, context.RequestAborted);
-                return StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(shared));
-            }
-            catch (ArgumentException) { return StudentHttpResponse.BadRequest("Invalid staged original."); }
-        }
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = studentId,
-            Comments = request.Comments
-        };
-
-        var result = await imageUploadService.UploadImagesFromStagingAsync(
-            record, request.StagingPaths.ToList(), request.ClientHashes?.ToList()).ConfigureAwait(false);
-
-        return StudentHttpResponse.Ok(StudentDtoMapper.ToUploadImagesResponse(result));
     }
 
     // 3. GET /api/students/{studentId}/uploads/{recordId} — 查询上传记录详情
@@ -211,57 +169,6 @@ public static partial class ImageUploadHttpEndpoints
                     ? string.Empty
                     : r.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
             }).ToList()
-        };
-
-        return StudentHttpResponse.Ok(response);
-    }
-
-    // 8. POST /api/students/{studentId}/uploads/returned — 创建已退回记录
-    private static async Task<IResult> CreateReturnedRecord(
-        string studentId,
-        [FromBody] CreateReturnedRecordRequest request,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        if (request.ImageEntries.Count == 0)
-            return StudentHttpResponse.BadRequest("At least one image entry is required");
-
-        // operationId is an idempotency key, not an authorization token: the
-        // endpoint requires service authentication when the strict integration switch is enabled.
-        if (request.OperationId is { } requestedOperation)
-        {
-            if (string.IsNullOrWhiteSpace(requestedOperation))
-                return StudentHttpResponse.BadRequest("operationId must not be empty when present");
-            if (requestedOperation.Length > MaxOperationIdLength)
-                return StudentHttpResponse.BadRequest($"operationId must not exceed {MaxOperationIdLength} characters");
-            if (!OperationIdPattern.IsMatch(requestedOperation))
-                return StudentHttpResponse.BadRequest("operationId may only contain letters, digits, '.', '_', ':' and '-'");
-        }
-
-        if (request.ImageEntries.Any(e => SharedOriginalKeys.IsReservedOrUnsafe(e.Path))) return StudentHttpResponse.BadRequest("Invalid return source.");
-        var imageEntries = request.ImageEntries
-            .Select(e => new ImagePathEntry { Path = e.Path, Type = e.Type })
-            .ToList();
-
-        var result = await imageUploadService.CreateReturnedRecordAsync(
-            studentId,
-            imageEntries,
-            request.Comments ?? string.Empty,
-            request.ReturnReason,
-            request.OperationId).ConfigureAwait(false);
-
-        if (result.Outcome == Domain.Services.ReturnedRecordOperationOutcome.Conflict)
-            return StudentHttpResponse.Conflict(result.ErrorMessage ?? "operationId conflict");
-
-        var response = new CreateReturnedRecordResponse
-        {
-            Success = result.Outcome is Domain.Services.ReturnedRecordOperationOutcome.Created
-                or Domain.Services.ReturnedRecordOperationOutcome.Replayed,
-            Replayed = result.Outcome == Domain.Services.ReturnedRecordOperationOutcome.Replayed,
-            ErrorMessage = result.ErrorMessage ?? string.Empty,
-            Record = result.Record == null ? null : StudentDtoMapper.ToUploadRecordDto(result.Record)
         };
 
         return StudentHttpResponse.Ok(response);
@@ -402,38 +309,6 @@ public static partial class ImageUploadHttpEndpoints
             return StudentHttpResponse.NotFound("Upload record not found");
 
         return StudentHttpResponse.Ok();
-    }
-
-    // 13. POST /api/students/{studentId}/uploads/{recordId}/append — 追加图片到记录
-    private static async Task<IResult> AppendImagesToRecord(
-        string studentId,
-        Guid recordId,
-        [FromBody] AppendImagesToRecordRequest request,
-        ImageUploadDomainService imageUploadService, HttpContext context)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        if (request.StagingPaths.Count == 0)
-            return StudentHttpResponse.BadRequest("At least one staging path is required");
-
-        if (request.StagingPaths.Any(SharedOriginalKeys.IsReservedOrUnsafe)) return StudentHttpResponse.BadRequest("Invalid staging path.");
-        if (SharedOriginalEndpoints.Enabled(context.RequestServices.GetRequiredService<IConfiguration>(), studentId))
-        {
-            try
-            {
-                var shared = await context.RequestServices.GetRequiredService<SharedOriginalIntake>().SubmitStagingAsync(studentId, request.StagingPaths, null, recordId, context.RequestAborted);
-                return StudentHttpResponse.Ok(StudentDtoMapper.ToAppendImagesResponse(shared));
-            }
-            catch (ArgumentException) { return StudentHttpResponse.BadRequest("Invalid staged original."); }
-        }
-        var result = await imageUploadService.AppendImagesToRecordAsync(
-            recordId,
-            studentId,
-            request.StagingPaths.ToList(),
-            request.ClientHashes?.ToList()).ConfigureAwait(false);
-
-        return StudentHttpResponse.Ok(StudentDtoMapper.ToAppendImagesResponse(result));
     }
 
     // 14. POST /api/students/{studentId}/uploads/{recordId}/rotate — 旋转上传图片

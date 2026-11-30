@@ -19,7 +19,7 @@ public sealed class AiTutorQuestionHistoryClient(IHttpClientFactory clients, AiT
             var path = $"api/v1/tutoring/conversations/{conversation:D}/" + (asset.HasValue ? $"assets/{asset:D}" : "questions");
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(options.BaseAddress, path));
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student)); request.Headers.Accept.ParseAdd("application/json");
-            using var lease = asset.HasValue ? learning.ForRequest(request, context, student.Id, budget.Token, canSubmit: false, conversation, detail: true) : null;
+            using var lease = asset.HasValue ? learning.ForRequest(request, context, student.Id, budget.Token, conversation, AiTutorLearningLeases.Operation.Detail) : null;
             using var client = clients.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new NotFoundResult();

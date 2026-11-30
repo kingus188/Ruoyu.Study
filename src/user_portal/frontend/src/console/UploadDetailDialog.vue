@@ -27,8 +27,8 @@
         <h3 class="section">图片（{{ detail.images.length }} 张）</h3>
         <div class="images">
           <figure v-for="image in detail.images" :key="image.path" class="image" :class="{ picked: picked.includes(image.index) }">
-            <a :href="image.fullUrl || imageUrl(image.path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${image.index + 1} 张原图`">
-              <img :src="image.imageUrl || imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
+            <a :href="imageUrl(image.path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${image.index + 1} 张原图`">
+              <img :src="imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
             </a>
             <figcaption>
               <label class="pick" :title="isMistakeImage(image) ? undefined : '不是错题图片，不能分配'">

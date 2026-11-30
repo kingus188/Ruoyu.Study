@@ -190,22 +190,17 @@ public static partial class OssHttpEndpoints
     }
 
     // 2. POST /api/oss/presigned-url — 获取预签名 URL
-    private static Task<IResult> GetPresignedUrl(
+    private static async Task<IResult> GetPresignedUrl(
         [FromBody] GetPresignedUrlRequest request,
         IOssService ossService,
         ILoggerFactory loggerFactory)
-    {
-        if (Domain.Services.SharedOriginalKeys.IsReservedOrUnsafe(request.ObjectPath))
-            return Task.FromResult(StudentHttpResponse.NotFound("Object not found."));
-        return SignAsync(request, ossService, loggerFactory);
-    }
-
-    internal static async Task<IResult> SignAsync(GetPresignedUrlRequest request, IOssService ossService, ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger("OssHttpEndpoints");
 
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             return StudentHttpResponse.BadRequest("object_path is required");
+        if (Domain.Services.SharedOriginalKeys.IsReservedOrUnsafe(request.ObjectPath))
+            return StudentHttpResponse.NotFound("Object not found.");
 
         var expirySeconds = request.ExpirySeconds > 0 ? request.ExpirySeconds : 3600;
         var size = string.IsNullOrWhiteSpace(request.Size) ? "full" : request.Size.ToLowerInvariant();

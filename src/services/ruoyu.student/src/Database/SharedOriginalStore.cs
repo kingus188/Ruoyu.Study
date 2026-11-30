@@ -28,11 +28,11 @@ internal sealed class SharedOriginalStore(StudentDbContext db, IOssService oss)
         return buffer.ToArray();
     }
 
-    internal Task LockStudentAsync(string student, CancellationToken ct) => SourceObjectLocks.AcquireAsync(db, ["shared-original/student/" + student], ct);
+    private Task LockStudentAsync(string student, CancellationToken ct) => SourceObjectLocks.AcquireAsync(db, ["shared-original/student/" + student], ct);
 
     // Callers own the transaction and student lock. An interrupted put may leave a verified reusable object,
     // but never a ready database row pointing at an unverified object. A transport error is not a missing key.
-    internal async Task<OriginalDescriptor> RegisterLockedAsync(string student, byte[] bytes, CancellationToken ct)
+    private async Task<OriginalDescriptor> RegisterLockedAsync(string student, byte[] bytes, CancellationToken ct)
     {
         var mime = DetectMime(bytes) ?? throw new ArgumentException("Unsupported image format.");
         if (bytes.Length > MaxBytes) throw new ArgumentException("Image exceeds the byte limit.");
@@ -67,25 +67,6 @@ internal sealed class SharedOriginalStore(StudentDbContext db, IOssService oss)
         await LockStudentAsync(student, ct);
         var image = await RegisterLockedAsync(student, bytes, ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO original_hold VALUES ({image.ImageId},{kind},{owner}) ON CONFLICT DO NOTHING", ct);
-        await tx.CommitAsync(ct);
-        return image;
-    }
-
-    internal async Task<OriginalDescriptor?> AttachUploadToChatAsync(string student, Guid conversation, Guid id, Guid record, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockStudentAsync(student,ct);
-        // Hold the current source relation through publication, including against concurrent record deletion/replacement.
-        var images = await db.Database.SqlQuery<OriginalDescriptor>($"""
-            SELECT o.image_id AS "ImageId", o.sha256 AS "Sha256", o.object_key AS "ObjectKey", o.mime_type AS "MimeType", o.byte_length AS "ByteLength"
-            FROM shared_original o JOIN original_upload_hold h ON h.image_id=o.image_id
-            WHERE o.student_id={student} AND o.image_id={id} AND h.record_id={record} FOR SHARE OF h
-            """).ToListAsync(ct);
-        var image = images.SingleOrDefault();
-        if (image == null) return null;
-        if (image.ByteLength > 4_500_000) throw new ArgumentException("Original exceeds the chat budget.");
-        using var decoded = GuardedImageDecoder.LoadQuestion(await VerifiedBytesAsync(image,ct));
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO original_hold VALUES ({id},'chat',{conversation}) ON CONFLICT DO NOTHING",ct);
         await tx.CommitAsync(ct);
         return image;
     }

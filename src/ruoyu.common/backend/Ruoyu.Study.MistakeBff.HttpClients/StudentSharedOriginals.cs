@@ -47,22 +47,6 @@ public sealed class StudentSharedOriginals(IHttpClientFactory factory)
         return bytes.Length >= 12 && bytes[..4].SequenceEqual("RIFF"u8) && bytes.Slice(8, 4).SequenceEqual("WEBP"u8) ? "image/webp" : null;
     }
 
-    public async Task<UploadImagesResult> SubmitAsync(string student, Guid conversation, Guid image, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Originals(student, conversation)}/{image:D}/submit");
-        return await JsonAsync<UploadImagesResult>(request, ct);
-    }
-
-    public async Task<string> PresignAsync(string student, Guid recordId, string path, string size, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/students/{StudentSegment(student)}/uploads/{recordId:D}/originals/presigned-url")
-            { Content = JsonContent.Create(new { objectPath = path, size, expirySeconds = 300 }) };
-        var result = await JsonAsync<PresignedUrlResult>(request, ct);
-        if (!Uri.TryCreate(result.Url, UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http") || url.UserInfo.Length != 0)
-            throw new InvalidDataException("Invalid Student image location.");
-        return result.Url;
-    }
-
     private static string StudentSegment(string student) => student.Length is > 0 and <= 36 && student is not ("." or "..") && !student.Any(c => c is '/' or '\\' or '%' || char.IsControl(c))
         ? Uri.EscapeDataString(student) : throw new ArgumentException("Invalid Student identifier.");
 

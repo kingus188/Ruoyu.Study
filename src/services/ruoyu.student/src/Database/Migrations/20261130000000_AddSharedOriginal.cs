@@ -13,8 +13,6 @@ public sealed class AddSharedOriginal : Migration
         DO $$ BEGIN IF EXISTS(SELECT 1 FROM shared_original) THEN
           RAISE EXCEPTION 'Rollback must retain shared-original metadata and readers.';
         END IF; END $$;
-        DROP TRIGGER refresh_original_upload_hold ON image_upload_record;
-        DROP TABLE original_upload_hold, original_hold, shared_original;
-        DROP FUNCTION refresh_original_upload_hold(), release_original_fingerprint();
+        DROP TABLE original_hold, shared_original;
         """);
 }

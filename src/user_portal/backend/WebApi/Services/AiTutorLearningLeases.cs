@@ -8,20 +8,21 @@ namespace WebApi.Services;
 /// <summary>Operation-local capabilities. Login credentials never leave the BFF.</summary>
 public sealed class AiTutorLearningLeases(Ruoyu.Study.MistakeBff.HttpClients.SharedOriginalsAccess originals)
 {
+    internal enum Operation { Chat, Resume, Detail }
     internal const string SharedHeader = "X-Ruoyu-Shared-Originals";
     internal Lease? ForRequest(HttpRequestMessage request, HttpContext context, string student, CancellationToken ct,
-        bool canSubmit, Guid? conversation, bool detail = false)
+        Guid? conversation, Operation operation)
     {
-        if (detail && !originals.CanRead) return null;
-        var lease = Open(context, student, ct, canSubmit, conversation, detail);
+        if (operation == Operation.Detail && !originals.CanRead) return null;
+        var lease = Open(context, student, ct, conversation, operation);
         request.Headers.Add(Header, lease.Token);
-        if (originals.CanAttach(student)) request.Headers.Add(SharedHeader, "1");
+        if (lease.CanAttach) request.Headers.Add(SharedHeader, "1");
         return lease;
     }
     internal const string Header = "X-Ruoyu-Learning-Token";
     private readonly ConcurrentDictionary<string, Lease> leases = new(StringComparer.Ordinal);
 
-    internal Lease Open(HttpContext context, string studentId, CancellationToken cancellation, bool canSubmit = true, Guid? conversation = null, bool detail = false)
+    internal Lease Open(HttpContext context, string studentId, CancellationToken cancellation, Guid? conversation = null, Operation operation = Operation.Chat)
     {
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var expires = DateTimeOffset.UtcNow.AddMinutes(5);
@@ -29,7 +30,7 @@ public sealed class AiTutorLearningLeases(Ruoyu.Study.MistakeBff.HttpClients.Sha
             expires = DateTimeOffset.FromUnixTimeSeconds(Math.Min(expiry, expires.ToUnixTimeSeconds()));
         var lease = new Lease(token, studentId, new ClaimsPrincipal(context.User), expires,
             cancellation, () => leases.TryRemove(token, out _), conversation)
-        { CanSubmit = canSubmit, CanReadOriginal = originals.CanRead, CanAttach = !detail && originals.CanAttach(studentId), Detail = detail };
+        { CanReadOriginal = originals.CanRead, CanAttach = operation == Operation.Chat && originals.CanAttach(studentId), Detail = operation == Operation.Detail };
         leases[token] = lease;
         return lease;
     }
@@ -53,7 +54,6 @@ public sealed class AiTutorLearningLeases(Ruoyu.Study.MistakeBff.HttpClients.Sha
         internal DateTimeOffset Expires { get; }
         internal CancellationToken Cancellation { get; }
         internal int Calls, OriginalCalls;
-        internal bool CanSubmit { get; init; }
         internal bool CanReadOriginal { get; init; }
         internal bool CanAttach { get; init; }
         internal bool Detail { get; init; }
@@ -63,7 +63,6 @@ public sealed class AiTutorLearningLeases(Ruoyu.Study.MistakeBff.HttpClients.Sha
         {
             lock (conversationLock) return (conversation ??= requested) == requested;
         }
-        internal Dictionary<string, Task<object>> Saves { get; } = new(StringComparer.Ordinal);
 
         internal Lease(string token, string studentId, ClaimsPrincipal user,
             DateTimeOffset expires, CancellationToken cancellation, Action close, Guid? conversation)

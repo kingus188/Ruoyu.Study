@@ -96,8 +96,6 @@ public class SubjectOptionDto
 
 public class ImageEntryDto
 {
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? ImageId { get; set; }
     public string Path { get; set; } = string.Empty;
     public string Type { get; set; } = "mistake";
 }
@@ -114,27 +112,6 @@ public class UploadRecordDto
     public string ReturnReason { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
-}
-
-public class UploadImagesHttpRequest
-{
-    public List<string> StagingPaths { get; set; } = new();
-    public List<string>? ClientHashes { get; set; }
-    public string? Comments { get; set; }
-}
-
-public class DuplicateImageInfoDto
-{
-    public int ImageIndex { get; set; }
-    public string UploadRecordId { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
-}
-
-public class UploadImagesResponse
-{
-    public bool Success { get; set; }
-    public UploadRecordDto? Record { get; set; }
-    public List<DuplicateImageInfoDto> Duplicates { get; set; } = new();
 }
 
 public class UploadRecordsPageResult
@@ -171,29 +148,6 @@ public class CheckImagesExistResponse
     public List<ImageExistenceInfoDto> Items { get; set; } = new();
 }
 
-public class CreateReturnedRecordRequest
-{
-    public List<ImageEntryDto> ImageEntries { get; set; } = new();
-    public string? Comments { get; set; }
-    public string? ReturnReason { get; set; }
-
-    /// <summary>
-    /// Optional idempotency key (IKJEY4). When present, a replay with the
-    /// same payload returns the existing record; a replay with a different
-    /// payload is rejected with 409. Omitted by legacy callers, whose
-    /// behavior is unchanged.
-    /// </summary>
-    public string? OperationId { get; set; }
-}
-
-public class CreateReturnedRecordResponse
-{
-    public bool Success { get; set; }
-    public bool Replayed { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public UploadRecordDto? Record { get; set; }
-}
-
 public class ReturnedRecordOperationResponse
 {
     public string OperationId { get; set; } = string.Empty;
@@ -225,20 +179,6 @@ public class MarkUploadRecordAsReturnedRequest
 {
     public string? Comments { get; set; }
     public string? ReturnReason { get; set; }
-}
-
-public class AppendImagesToRecordRequest
-{
-    public List<string> StagingPaths { get; set; } = new();
-    public List<string>? ClientHashes { get; set; }
-}
-
-public class AppendImagesToRecordResponse
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public UploadRecordDto? Record { get; set; }
-    public List<DuplicateImageInfoDto> Duplicates { get; set; } = new();
 }
 
 public class RotateUploadImageRequest
@@ -339,7 +279,6 @@ internal static class StudentDtoMapper
         ImageEntries = record.ImagePaths.Select(entry => new ImageEntryDto
         {
             Path = entry.Path,
-            ImageId = entry.ImageId,
             Type = entry.Type
         }).ToList(),
         ImageRotations = new List<int>(record.ImageRotations),
@@ -357,46 +296,6 @@ internal static class StudentDtoMapper
         OpenEndDate = model.OpenEndDate?.ToString(SubjectConstants.DateFormat) ?? string.Empty,
         IsActive = model.IsActiveOn(currentDate)
     };
-
-    public static DuplicateImageInfoDto ToDuplicateImageInfoDto(DuplicateImageInfo dup) => new()
-    {
-        ImageIndex = dup.ImageIndex,
-        UploadRecordId = dup.UploadRecordId.ToString(),
-        CreatedAt = FormatTimestamp(dup.CreatedAt)
-    };
-
-    public static UploadImagesResponse ToUploadImagesResponse(UploadImagesResult result)
-    {
-        var response = new UploadImagesResponse
-        {
-            Success = result.Success
-        };
-
-        if (result.Success && result.Record != null)
-        {
-            response.Record = ToUploadRecordDto(result.Record);
-        }
-
-        response.Duplicates = result.Duplicates.Select(ToDuplicateImageInfoDto).ToList();
-        return response;
-    }
-
-    public static AppendImagesToRecordResponse ToAppendImagesResponse(UploadImagesResult result)
-    {
-        var response = new AppendImagesToRecordResponse
-        {
-            Success = result.Success,
-            ErrorMessage = result.Success ? string.Empty : "追加图片失败"
-        };
-
-        if (result.Success && result.Record != null)
-        {
-            response.Record = ToUploadRecordDto(result.Record);
-        }
-
-        response.Duplicates = result.Duplicates.Select(ToDuplicateImageInfoDto).ToList();
-        return response;
-    }
 
     private static string FormatTimestamp(DateTimeOffset value)
     {

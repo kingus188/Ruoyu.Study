@@ -63,7 +63,8 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             }
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            using var lease = student is null ? null : learning.ForRequest(outbound, context, student.Id, ct, !resumeExecution.HasValue, conversation);
+            using var lease = student is null ? null : learning.ForRequest(outbound, context, student.Id, ct, conversation,
+                resumeExecution.HasValue ? AiTutorLearningLeases.Operation.Resume : AiTutorLearningLeases.Operation.Chat);
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             var identity = new Dictionary<string, string>();

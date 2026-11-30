@@ -347,7 +347,7 @@ export function useAuth() {
     saveTeacherData()
   }
 
-  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail)
+  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / RecordDetail)
   // 本地 Student 类型含 SharedStudent 全部字段（id/name/isDefault），通过 as unknown as 适配 Ref 不变性
   provide(STUDENT_CONTEXT_KEY, {
     currentStudentId: computed(() => selectedStudent.value?.id ?? null),

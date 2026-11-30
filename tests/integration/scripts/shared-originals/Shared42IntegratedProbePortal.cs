@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Security;
@@ -7,6 +8,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Xunit;
@@ -17,7 +21,7 @@ namespace WebApi.Tests;
 public sealed class Shared42IntegratedProbePortal
 {
     [Fact]
-    public async Task ChatDetailSubmitAndRestoreAfterUploadDeletion()
+    public async Task SharedChatsRestoreWithoutEnablingLegacyMistakeWrites()
     {
         var dir = Environment.GetEnvironmentVariable("SHARED42_DIR")!;
         var student = Environment.GetEnvironmentVariable("SHARED42_STUDENT")!;
@@ -47,12 +51,31 @@ public sealed class Shared42IntegratedProbePortal
         var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateEmptyBuilder(new() {ContentRootPath=dir});
         Microsoft.AspNetCore.Hosting.WebHostBuilderKestrelExtensions.UseKestrel(builder.WebHost, o=>o.Listen(IPAddress.Loopback,0));
         await using var bridge = builder.Build();
+        var blocked = new ConcurrentQueue<HttpStatusCode>();
+        var modelWrites = new ConcurrentQueue<HttpStatusCode>();
         bridge.Run(async ctx=> {
             if(!ctx.Request.Path.StartsWithSegments("/api/ai-tutor/learning") || ctx.Request.Method!="POST") {ctx.Response.StatusCode=404; return;}
-            using var outbound = new HttpRequestMessage(HttpMethod.Post,ctx.Request.Path.Value) {Content=new StreamContent(ctx.Request.Body)};
-            outbound.Content.Headers.ContentType=new("application/json");
-            outbound.Headers.TryAddWithoutValidation("X-Ruoyu-Learning-Token",ctx.Request.Headers["X-Ruoyu-Learning-Token"].ToString());
-            using var response=await callbacks.SendAsync(outbound,ctx.RequestAborted);
+            var path = ctx.Request.Path.Value!;
+            var token = ctx.Request.Headers["X-Ruoyu-Learning-Token"].ToString();
+            var body = await JsonSerializer.DeserializeAsync<JsonElement>(ctx.Request.Body, cancellationToken: ctx.RequestAborted);
+            async Task<HttpResponseMessage> Callback(string route, object payload) {
+                using var request = new HttpRequestMessage(HttpMethod.Post, route) { Content = JsonContent.Create(payload) };
+                request.Headers.Add("X-Ruoyu-Learning-Token", token);
+                return await callbacks.SendAsync(request, ctx.RequestAborted);
+            }
+            const string mistakes = "/api/ai-tutor/learning/mistakes";
+            using var response = await Callback(path, body);
+            if (path == mistakes) modelWrites.Enqueue(response.StatusCode);
+            if (path.EndsWith("/originals/attach") && response.IsSuccessStatusCode) {
+                // The same live chat capability just authorized a real attach for this conversation.
+                var descriptor = await response.Content.ReadFromJsonAsync<JsonElement>();
+                var conversationId = body.GetProperty("conversationId").GetGuid();
+                var imageId = descriptor.GetProperty("imageId").GetGuid();
+                foreach (var payload in new object[] { new { conversationId, imageId }, new { image } }) {
+                    using var rejected = await Callback(mistakes, payload);
+                    blocked.Enqueue(rejected.StatusCode);
+                }
+            }
             ctx.Response.StatusCode=(int)response.StatusCode;ctx.Response.ContentType=response.Content.Headers.ContentType?.ToString();
             await response.Content.CopyToAsync(ctx.Response.Body,ctx.RequestAborted);
         });
@@ -77,13 +100,21 @@ public sealed class Shared42IntegratedProbePortal
         var first = await Chat(input,"probe-image-ok"); var second = await Chat(input,"probe-image-ok"); Assert.NotEqual(first,second);
         using var denied = await browser.GetAsync(root+"conversations/"+first+"?studentId="+Guid.NewGuid()); Assert.Equal(HttpStatusCode.Forbidden,denied.StatusCode);
         await Restore(first); await Restore(second);
-        File.WriteAllText(At("chats-done"),""); await Wait("sqlite-before-submit-ok");
-        async Task Save(string id,string label) => Assert.Equal(id,await Chat(new {conversationId=id,
-            messages=new[]{new {role="user",content=$"{label}：把刚才的图存入错题本"}}},"probe-receipt-ok"));
-        await Save(first,"首次收题");
-        File.WriteAllText(At("submit-done"),""); await Wait("delete-ok");
+        // Portal's fallback authorization can return 401 before the framework's 405 handler.
+        // Check the real endpoint catalog as well, so a new unauthorized writer cannot pass.
+        var learning = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText?.Trim('/') == "api/ai-tutor/learning/mistakes").ToArray();
+        Assert.Contains(learning, e => e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("GET") == true);
+        Assert.DoesNotContain(learning, e => e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") != false);
+        var rejectedStatuses = new[] { HttpStatusCode.Unauthorized, HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed };
+        Assert.Equal(4, blocked.Count); Assert.All(blocked, status => Assert.Contains(status, rejectedStatuses));
+        File.WriteAllLines(At("chats-done"), [first, second]); await Wait("sqlite-chats-ok");
+        Assert.Equal(first, await Chat(new { conversationId=first,
+            messages=new[]{new {role="user",content="把刚才的图存入错题本"}} }, "probe-save-rejected"));
+        Assert.Contains(Assert.Single(modelWrites), rejectedStatuses);
+        File.WriteAllText(At("model-done"), ""); await Wait("emenda-ready");
+        factory.Services.GetRequiredService<IConfiguration>()["SharedOriginals:EnabledStudents:0"] = null;
         await Restore(first); await Restore(second);
-        await Save(second,"再次收题");
         using var clear = await browser.DeleteAsync(root+"conversations"+query,timeout.Token);
         Assert.Equal(HttpStatusCode.OK,clear.StatusCode);
         Assert.Equal(2,(await clear.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("deletedCount").GetInt32());

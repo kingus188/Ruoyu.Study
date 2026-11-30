@@ -1,4 +1,6 @@
 using System.Text.Json;
+using ImageMagick;
+using Ruoyu.Study.Common.Oss;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -8,7 +10,7 @@ namespace WebApi.Controllers;
 
 public sealed partial class AiTutorLearningController
 {
-    private enum Permission { Learning, ReadOriginal, Attach, Submit }
+    private enum Permission { Learning, ReadOriginal, Attach }
 
     [AllowAnonymous, HttpPost("/api/ai-tutor/learning/originals/attach")]
     public Task<IActionResult> AttachOriginalAsync([FromServices] StudentSharedOriginals originals) => OriginalAsync(originals, Permission.Attach);
@@ -29,7 +31,7 @@ public sealed partial class AiTutorLearningController
         if (attaching)
         {
             if (AiTutorJson.String(root, "image") is not { } image) return BadRequest();
-            var decoded = AiTutorMistakeWriter.Decode(image);
+            var decoded = DecodeOriginal(image);
             return Ok(new { imageId = await originals.AttachAsync(studentId, conversation, decoded.Bytes, decoded.Mime, ct) });
         }
         if (!Id(root, "imageId", out var imageId)) return BadRequest();
@@ -37,6 +39,27 @@ public sealed partial class AiTutorLearningController
         if (read.Bytes.Length == 0) throw new InvalidDataException("Missing shared original.");
         return Ok(new { image = $"data:{read.Mime};base64,{Convert.ToBase64String(read.Bytes)}" });
     }, permission);
+
+    private static (byte[] Bytes, string Mime) DecodeOriginal(string image)
+    {
+        var separator = image.IndexOf(',');
+        if (image.Length > 6_000_000 || separator < 0) throw new ArgumentException("Invalid tutoring image.");
+        var media = image[..separator] switch
+        {
+            "data:image/jpeg;base64" => "image/jpeg",
+            "data:image/png;base64" => "image/png",
+            "data:image/webp;base64" => "image/webp",
+            _ => throw new ArgumentException("Invalid tutoring image.")
+        };
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(image[(separator + 1)..]); }
+        catch (FormatException) { throw new ArgumentException("Invalid tutoring image."); }
+        if (StudentSharedOriginals.ImageMedia(bytes) != media) throw new ArgumentException("Image content does not match its media type.");
+        try { using var decoded = GuardedImageDecoder.Load(bytes); }
+        catch (Exception error) when (error is MagickException or InvalidDataException or ArgumentException)
+        { throw new ArgumentException("Invalid tutoring image."); }
+        return (bytes, media);
+    }
 
     private static bool OriginalPair(JsonElement root, string field, out Guid conversation)
     {

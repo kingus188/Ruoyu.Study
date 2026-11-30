@@ -1,10 +1,9 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Xunit;
-using Moq;
 
 namespace WebApi.Tests;
 
@@ -55,56 +54,30 @@ public sealed class AiTutorSharedOriginalTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Empty(f.Originals.Calls);
     }
 
-    [Fact]
-    public async Task GalleryUsesRecordBoundImageUrlsAndRejectsAnonymousLookup()
+    [Theory]
+    [InlineData("uploads/originals/private-original.png")]
+    [InlineData("UPLOADS%2foriginals%2fprivate-original.png")]
+    public async Task AnonymousGalleryNeverSignsAConversationOriginal(string path)
     {
         using var f = Factory(false); using var client = f.CreateClient();
-        const string path = "uploads/originals/private-original.png";
-        var record = new Ruoyu.Study.MistakeBff.HttpClients.UploadRecordDto { Id = Conversation, StudentId = Student, Status = 1, ImageEntries = [new() { Path = path }] };
-        f.Uploads.Setup(u => u.GetUploadRecordAsync(Student, Conversation, Moq.It.IsAny<CancellationToken>())).ReturnsAsync(record);
-        f.Uploads.Setup(u => u.GetUploadRecordStrictAsync(Student, Conversation, Moq.It.IsAny<CancellationToken>())).ReturnsAsync(record);
-        using var details = new HttpRequestMessage(HttpMethod.Get, $"/api/upload-record/{Conversation}?studentId={Student}");
-        details.Headers.Authorization = new("Bearer", AiTutorFactory.Token());
-        using var response = await client.SendAsync(details); Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        var image = body.GetProperty("data").GetProperty("imageUrl").GetString();
-        Assert.Equal($"/api/upload-record/{Conversation}/images/0?studentId={Student}&size=medium", image);
-        using var anonymous = await client.GetAsync(image); Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using var foreign = new HttpRequestMessage(HttpMethod.Get, image!.Replace(Student, ImageId)); foreign.Headers.Authorization = details.Headers.Authorization;
-        using var denied = await client.SendAsync(foreign); Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        using var generic = await client.GetAsync($"/api/image?path={Uri.EscapeDataString(path)}"); Assert.Equal(HttpStatusCode.NotFound, generic.StatusCode);
-        f.Originals.Respond = async (req, ct) =>
-        {
-            Assert.Equal($"/api/students/{Student}/uploads/{Conversation}/originals/presigned-url", req.RequestUri!.AbsolutePath);
-            Assert.Equal("Bearer fixture-service-only-key-at-least-32-bytes", req.Headers.Authorization?.ToString());
-            Assert.Equal(path, (await req.Content!.ReadFromJsonAsync<System.Text.Json.JsonElement>(ct)).GetProperty("objectPath").GetString());
-            return AiTutorFactory.Response("{\"success\":true,\"data\":{\"url\":\"https://fixture.invalid/image\",\"expirySeconds\":60}}");
-        };
-        f.Images.Respond = (req, _) => { Assert.Null(req.Headers.Authorization); Assert.False(req.Headers.Contains("Cookie"));
-            var r = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Convert.FromBase64String(Image.Split(',')[1])) };
-            r.Content.Headers.ContentType = new("image/png"); return Task.FromResult(r); };
-        using var authorized = new HttpRequestMessage(HttpMethod.Get, image); authorized.Headers.Authorization = details.Headers.Authorization;
-        using var read = await client.SendAsync(authorized); Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-        Assert.Equal(Convert.FromBase64String(Image.Split(',')[1]), await read.Content.ReadAsByteArrayAsync());
+        using var response = await client.GetAsync($"/api/image?path={Uri.EscapeDataString(path)}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(f.Uploads.Invocations); Assert.Empty(f.Originals.Calls);
     }
 
     [Fact]
-    public async Task ChatAttachesVerifiedBytesAndSubmitsTheHeldOriginalOnlyOnce()
+    public async Task ChatAttachesVerifiedBytesWithoutCreatingAnUploadRecord()
     {
         using var f = Factory(true); using var client = f.CreateClient();
         var bytes = Convert.FromBase64String(Image.Split(',')[1]);
-        var path = $"/api/students/{Student}/conversations/{Conversation}/originals";
         f.Originals.Respond = async (request, ct) =>
         {
-            Assert.Equal(HttpMethod.Post, request.Method); Assert.Equal("Bearer fixture-service-only-key-at-least-32-bytes", request.Headers.Authorization?.ToString());
-            if (request.RequestUri!.AbsolutePath == path)
-            {
-                Assert.Equal(bytes, await request.Content!.ReadAsByteArrayAsync(ct));
-                Assert.Equal("image/png", request.Content.Headers.ContentType?.MediaType);
-                return AiTutorFactory.Response(System.Text.Json.JsonSerializer.Serialize(new { success = true, data = new { imageId = ImageId, byteLength = bytes.Length, mimeType = "image/png", sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)) } }));
-            }
-            Assert.Equal($"{path}/{ImageId}/submit", request.RequestUri.AbsolutePath); Assert.Null(request.Content);
-            return AiTutorFactory.Response(System.Text.Json.JsonSerializer.Serialize(new { success = true, data = new { success = true, record = new { id = ImageId, studentId = Student, status = 1 } } }));
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/students/{Student}/conversations/{Conversation}/originals", request.RequestUri!.AbsolutePath);
+            Assert.Equal("Bearer fixture-service-only-key-at-least-32-bytes", request.Headers.Authorization?.ToString());
+            Assert.Equal(bytes, await request.Content!.ReadAsByteArrayAsync(ct));
+            Assert.Equal("image/png", request.Content.Headers.ContentType?.MediaType);
+            return AiTutorFactory.Response(JsonSerializer.Serialize(new { success = true, data = new { imageId = ImageId, byteLength = bytes.Length, mimeType = "image/png", sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)) } }));
         };
         f.Handler.Respond = async (request, _) =>
         {
@@ -112,37 +85,36 @@ public sealed class AiTutorSharedOriginalTests
             var token = request.Headers.GetValues(Capability).Single();
             using var rejected = await Callback(client, "originals/attach", token, new { conversationId = Conversation, imageId = ImageId });
             Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            using var malformed = await Callback(client, "originals/attach", token, new { conversationId = Conversation, image = "data:image/png;base64,iVBORw0KGgo=" });
+            Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
             using var attached = await Callback(client, "originals/attach", token, new { conversationId = Conversation, image = Image });
             Assert.Equal(HttpStatusCode.OK, attached.StatusCode);
             Assert.Equal(ImageId, (await attached.Content.ReadFromJsonAsync<Dictionary<string,string>>())!["imageId"]);
-            for (var i = 0; i < 2; i++)
-            {
-                using var saved = await Callback(client, "mistakes", token, new { conversationId = Conversation, imageId = ImageId });
-                Assert.Equal(HttpStatusCode.OK, saved.StatusCode); Assert.Contains("PENDING", await saved.Content.ReadAsStringAsync());
-            }
             var sse = AiTutorFactory.Response("event: done\ndata: {}\n\n", media: "text/event-stream");
             sse.Headers.Add("X-Conversation-Id", Conversation); sse.Headers.Add("X-Execution-Id", ImageId); return sse;
         };
-        using var response = await client.SendAsync(Request($"chat?studentId={Student}", new { messages = new[] { new { role = "user", content = "save", image = Image } } }));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Equal(2, f.Originals.Calls.Count); Assert.Empty(f.Uploads.Invocations);
+        using var response = await client.SendAsync(Request($"chat?studentId={Student}", new { messages = new[] { new { role = "user", content = "explain", image = Image } } }));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Single(f.Originals.Calls); Assert.Empty(f.Uploads.Invocations);
     }
 
     [Theory]
     [InlineData("assets")] [InlineData("execution")] [InlineData("stop")] [InlineData("resume")]
-    public async Task RestoringOperationsIssueFreshCapabilityButCannotSubmit(string operation)
+    public async Task RestoreIssuesAFreshCapabilityThatCannotAttach(string operation)
     {
         using var f = Factory(true); using var client = f.CreateClient();
+        HttpStatusCode? attachStatus = null;
         f.Handler.Respond = async (req, _) =>
         {
-            var token = req.Headers.GetValues(Capability).Single(); Assert.NotEqual("forged", token);
-            using var write = await Callback(client, "mistakes", token, new { conversationId = Conversation, imageId = ImageId });
-            Assert.Equal(HttpStatusCode.Forbidden, write.StatusCode);
+            var token = req.Headers.GetValues(Capability).Single();
+            using var attach = await Callback(client, "originals/attach", token, new { conversationId = Conversation, image = Image });
+            attachStatus = attach.StatusCode;
             return AiTutorFactory.Response("{}", 404);
         };
         var path = operation == "assets" ? $"conversations/{Conversation}/assets/{ImageId}" : $"executions/{ImageId}" + (operation == "execution" ? "" : "/" + operation);
         using var response = await client.SendAsync(Request(path + $"?studentId={Student}", operation is "stop" or "resume" ? new { } : null));
-        var call = Assert.Single(f.Handler.Calls); Assert.True(call.Headers.ContainsKey(Capability));
-        Assert.NotEqual(HttpStatusCode.InternalServerError, response.StatusCode); Assert.Empty(f.Originals.Calls); Assert.Empty(f.Uploads.Invocations);
+        Assert.False(Assert.Single(f.Handler.Calls).Headers.ContainsKey(Shared));
+        Assert.Equal(HttpStatusCode.Forbidden, attachStatus);
+        Assert.Empty(f.Originals.Calls); Assert.Empty(f.Uploads.Invocations);
     }
 
     [Theory]
@@ -159,21 +131,18 @@ public sealed class AiTutorSharedOriginalTests
             Assert.Equal("Bearer fixture-service-only-key-at-least-32-bytes", request.Headers.Authorization?.ToString());
             Assert.False(request.Headers.Contains(Capability)); Assert.False(request.Headers.Contains("Cookie"));
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Convert.FromBase64String(Image.Split(',')[1])) };
-            response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png"); return Task.FromResult(response);
+            response.Content.Headers.ContentType = new("image/png"); return Task.FromResult(response);
         };
         f.Handler.Respond = async (request, _) =>
         {
-            Assert.Equal(enabled, request.Headers.Contains(Shared));
+            Assert.False(request.Headers.Contains(Shared));
             issued = request.Headers.GetValues(Capability).Single(); Assert.NotEqual("forged", issued);
-            var body = new { conversationId = Conversation, imageId = ImageId };
             using var mismatch = await Callback(client, "originals/read", issued, new { conversationId = Guid.NewGuid(), imageId = ImageId });
             Assert.Equal(HttpStatusCode.Forbidden, mismatch.StatusCode);
-            using var read = await Callback(client, "originals/read", issued, body);
-            Assert.Equal(HttpStatusCode.OK, read.StatusCode); Assert.Contains(Image, await read.Content.ReadAsStringAsync()); Assert.Equal(Image, (await read.Content.ReadFromJsonAsync<Dictionary<string,string>>())!["image"]);
-            foreach (var (path, payload) in new (string, object)[] { ("mistakes", body), ("mistakes", new { image = Image }), ("originals/attach", new { conversationId = Conversation, image = Image }) })
-            {
-                using var denied = await Callback(client, path, issued, payload); Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-            }
+            using var read = await Callback(client, "originals/read", issued, new { conversationId = Conversation, imageId = ImageId });
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode); Assert.Equal(Image, (await read.Content.ReadFromJsonAsync<Dictionary<string,string>>())!["image"]);
+            using var denied = await Callback(client, "originals/attach", issued, new { conversationId = Conversation, image = Image });
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
             return AiTutorFactory.Response($$"""{"id":"{{Conversation}}","title":"t","createdAt":"now","updatedAt":"now","messages":[]}""");
         };
         using var response = await client.SendAsync(Request($"conversations/{Conversation}?studentId={Student}"));

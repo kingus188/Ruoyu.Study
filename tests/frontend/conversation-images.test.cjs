@@ -18,13 +18,6 @@ test('current extraction thumbnails use authenticated bytes and revoke on dispos
   assert.equal(f.state.display.value, 'blob:owned-1')
   f.stop(); assert.deepEqual(f.revoked, ['blob:owned-1'])
 })
-test('upload-record galleries fetch protected originals without following signing redirects', async () => {
-  const path = route.replace('/mistake/', '/upload-record/') + '&size=medium'
-  const f = fixture(path)
-  assert.equal(f.calls[0].url, path); assert.equal(f.calls[0].init.redirect, 'error')
-  f.respond(); await flush(); assert.equal(f.state.display.value, 'blob:owned-1')
-  f.stop(); assert.deepEqual(f.revoked, ['blob:owned-1'])
-})
 function fixture(initial = route) {
   const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/composables/useProtectedMistakeImage.ts'), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText

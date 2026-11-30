@@ -58,7 +58,6 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
 builder.Services.AddStudentSharedOriginals();
-builder.Services.AddScoped<Ruoyu.Study.MistakeUploadBff.Shared.UploadRecordImage>();
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 // Administration console (ADR-0030): Student's administrative contract and SignaCore account lookups.
@@ -121,7 +120,6 @@ builder.Services.AddScoped<AiTutorStateClient>();
 builder.Services.AddScoped<AiTutorMemoryClient>();
 builder.Services.AddSingleton<AiTutorLearningLeases>();
 builder.Services.AddScoped<AiTutorMistakeReader>();
-builder.Services.AddScoped<AiTutorMistakeWriter>();
 builder.Services.AddScoped<AiTutorQuestionPreparer>();
 builder.Services.AddScoped<AiTutorQuestionHistoryClient>();
 builder.Services.AddHttpClient(AiTutorMistakeReader.ImageClient, client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -151,10 +149,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
-// TTL=1h. Shared by ImageController and UploadRecordController so append-images can
-// read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
-builder.Services.AddMemoryCache();
 builder.Services.AddMistakeImages();
 
 // HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
@@ -196,7 +190,6 @@ builder.Services.AddIdentitySmsActions();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<StudentOwnershipFilter>();
-    options.Conventions.Add(new StudentUploadRoutes());
 });
 
 builder.Services.AddEndpointsApiExplorer();
