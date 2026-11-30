@@ -57,8 +57,7 @@ public sealed class MistakeBoundaryWire : HttpMessageHandler
             var key = request.RequestUri!.AbsolutePath switch
             {
                 "/api/mistakes" => "page",
-                "/api/mistakes/reanalyze/jobs" or "/api/mistakes/reanalyze/active" => "jobs",
-                "/api/mistakes/presigned-url" => "presigned", var path when path.EndsWith("/reanalyze") => "reanalyze",
+                "/api/mistakes/presigned-url" => "presigned",
                 _ => request.Method == HttpMethod.Delete ? "delete" : "item"
             };
             var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json")))![key]!.DeepClone().AsObject();

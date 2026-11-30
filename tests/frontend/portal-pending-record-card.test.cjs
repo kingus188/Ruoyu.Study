@@ -1,7 +1,7 @@
 // Pending-review cards in the Teacher Portal keep the AI root-cause summary
-// (`description`) next to the student name; the reanalysis flow updates that field in place.
+// (`description`) next to the student name.
 // Compiles and server-renders the real RecordCard SFC of each portal with its own Vue;
-// only the reanalysis poller, lazy image hook, date/subject helpers and child component are fake.
+// only the lazy image hook, date/subject helpers and child component are fake.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -23,7 +23,6 @@ function loadCard(portal) {
     if (name === 'vue') return vue
     if (name === '@/types') return {}
     if (name === '@shared/utils/record') return { formatTime: () => '今天', getSubjectClass: () => 'subject-math' }
-    if (name === '@/composables/useReanalyzePolling') return { useReanalyzePolling: () => ({ getStatusForItem: () => null }) }
     if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { loading: vue.ref(false), shouldLoad: vue.ref(false) }, onLoad() {}, onError() {} }) }
     if (name.endsWith('.vue')) return { default: { render: () => null } }
     throw new Error(`Unexpected import: ${name}`)

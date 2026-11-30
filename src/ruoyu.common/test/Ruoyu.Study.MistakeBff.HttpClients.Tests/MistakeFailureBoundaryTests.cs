@@ -129,20 +129,16 @@ public sealed class MistakeFailureBoundaryTests
     [Fact]
     public async Task BusinessFalseHasFixedSafeMessagesAsync()
     {
-        foreach (var index in new[] { 5, 6, 7, 8 })
+        foreach (var index in new[] { 5 })
         {
             var data = MistakeHttpContractConsumerTests.Fixture(index);
             data["success"] = false;
-            if (index != 5) data["errorMessage"] = Canary;
             using var handler = new Handler((_, _) => Task.FromResult(Response(200, new JsonObject { ["success"] = true, ["data"] = data.DeepClone() }.ToJsonString())));
             using var http = new HttpClient(handler) { BaseAddress = new Uri("https://fixture.invalid") };
             var client = new MistakeHttpClient(http, new CaptureLogger());
             object result = index switch
             {
                 5 => await client.DeleteMistakeItemAsync("item"),
-                6 => await client.ReanalyzeMistakeItemAsync("item", "actor", "student", null),
-                7 => await client.GetReanalyzeJobsAsync("actor", ["job"]),
-                8 => await client.GetActiveReanalyzeJobsAsync("actor"),
                 _ => throw new InvalidOperationException()
             };
             var safe = System.Text.Json.JsonSerializer.Serialize(result);
@@ -171,7 +167,7 @@ public sealed class MistakeFailureBoundaryTests
     }
 
     [Theory]
-    [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(12)]
+    [InlineData(5)] [InlineData(12)]
     public async Task ActualWireWriteAcceptedThenDisconnectedIsSentOnceAsync(int index)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
@@ -236,7 +232,7 @@ public sealed class MistakeFailureBoundaryTests
         services.AddHttpClient<IMistakeHttpClient, MistakeHttpClient>().ConfigurePrimaryHttpMessageHandler(() => new Handler((_, _) => throw new HttpRequestException(Canary)));
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IMistakeHttpClient>();
-        Func<Task> action = () => client.GetActiveReanalyzeJobsAsync(Canary);
+        Func<Task> action = () => client.GetMistakeItemListAsync(Canary, 1, 7, MistakeReviewStatus.Confirmed, 1, 20);
         await action.Should().ThrowAsync<MistakeFailureException>();
         string.Join("", logs.Entries).Should().NotContain(Canary); logs.Exceptions.Should().BeEmpty();
     }

@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -29,7 +28,7 @@ public abstract class MistakePortalBoundaryScenarios
     protected abstract BoundarySession Open(MistakeBoundaryWire wire);
     private IEnumerable<string> Actions => IsUser
         ? new[] { "list", "detail", "delete", "image" }
-        : new[] { "list", "detail", "reanalyze", "jobs", "active-jobs", "image" };
+        : new[] { "list", "detail", "image" };
 
     [Fact]
     public async Task EveryActualActionUsesSafeFailureStatusAndStopsTheFlowAsync()
@@ -37,7 +36,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var fault in new[] { "transport", "schema", "media", "empty", "401", "403", "429", "500", "302", "400", "409", "problem", "timeout" })
-        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "reanalyze")))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action == "delete"))
         {
             wire.Reset(fault, at); session.Student.Invocations.Clear(); session.Logs.Entries.Clear();
             using var response = await SendAsync(session.Client, action);
@@ -56,7 +55,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var phase in new[] { "cancel-send", "cancel-read" })
-        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "reanalyze")))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action == "delete"))
         {
             wire.Reset(phase, at); session.Student.Invocations.Clear();
             using var caller = new CancellationTokenSource();
@@ -195,14 +194,10 @@ public abstract class MistakePortalBoundaryScenarios
         var path = action switch
         {
             "list" => "/api/mistake/list?studentId=student", "detail" or "delete" => "/api/mistake/10000000-0000-0000-0000-000000000001",
-            "reanalyze" => "/api/mistake/10000000-0000-0000-0000-000000000001/reanalyze?studentId=student", "jobs" => "/api/mistake/reanalyze/jobs?ids=job",
-            "active-jobs" => "/api/mistake/reanalyze/active-jobs", "image" => "/api/image?path=mistakes/safe.png",
+            "image" => "/api/image?path=mistakes/safe.png",
             _ => "/api/mistake/" + action
         };
-        var method = action == "delete" ? HttpMethod.Delete : action == "reanalyze" ? HttpMethod.Post : HttpMethod.Get;
-        var request = new HttpRequestMessage(method, path);
-        if (method == HttpMethod.Post)
-            request.Content = JsonContent.Create(new { teacherDescription = "Reason" });
+        var request = new HttpRequestMessage(action == "delete" ? HttpMethod.Delete : HttpMethod.Get, path);
         if (preCanceled) request.Headers.Add("X-Boundary-Precancel", "true");
         return client.SendAsync(request, ct);
     }

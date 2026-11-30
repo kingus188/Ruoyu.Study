@@ -76,23 +76,8 @@
       </div>
       </template>
 
-      <!-- Reanalyze Job status badge — applies to both 'mistake' and 'pending' type items.
-           useReanalyzePolling is a singleton keyed by item.id, so the status is independent
-           of card type. Only shown when a non-terminal job exists for this item. -->
-      <div v-if="reanalyzeStatus && reanalyzeStatus !== 'done'" class="reanalyze-badge" :class="`badge-${reanalyzeStatus}`">
-        <span v-if="reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'" class="badge-spinner"></span>
-        <svg v-else-if="reanalyzeStatus === 'failed'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span v-if="reanalyzeStatus === 'pending'">AI 分析中</span>
-        <span v-else-if="reanalyzeStatus === 'running'">AI 分析中...</span>
-        <span v-else-if="reanalyzeStatus === 'failed'">AI 重新分析失败</span>
-      </div>
-
       <div class="info-body">
-        <!-- Pending cards keep the AI root-cause summary (description); reanalysis updates it in place. -->
+        <!-- Pending cards keep the AI root-cause summary (description). -->
         <template v-if="record.type === 'pending'">
           <p class="record-comments pending-copy">
             <span class="pending-student">{{ record.studentName || '学生' }}</span>
@@ -111,9 +96,8 @@
 <script setup lang="ts">
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
-import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
+import type { RecordItem } from '@/types'
 import { formatTime, getSubjectClass } from '@shared/utils/record'
-import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useLazyImage } from '@shared/composables/useLazyImage'
 
 const props = defineProps<{
@@ -124,13 +108,6 @@ const emit = defineEmits<{
   'view-detail': [record: RecordItem]
   'view-images': [record: RecordItem]
 }>()
-
-const { getStatusForItem } = useReanalyzePolling()
-
-const reanalyzeStatus = computed<ReanalyzeJobUiStatus | null>(() => {
-  const s = getStatusForItem(props.record.id)
-  return s?.status ?? null
-})
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f1f5f9%22/%3E%3C/svg%3E'
 
@@ -385,45 +362,6 @@ const handleImageClick = () => {
 .subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
-
-.reanalyze-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  margin-top: 4px;
-  width: fit-content;
-}
-
-.reanalyze-badge.badge-pending,
-.reanalyze-badge.badge-running {
-  background: #eff6ff;
-  color: #1e40af;
-  border: 1px solid #bfdbfe;
-}
-
-.reanalyze-badge.badge-failed {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-}
-
-.badge-spinner {
-  width: 10px;
-  height: 10px;
-  border: 2px solid currentColor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: badge-spin 1s linear infinite;
-  flex-shrink: 0;
-}
-
-@keyframes badge-spin {
-  to { transform: rotate(360deg); }
-}
 
 .info-body {
   flex: 1;

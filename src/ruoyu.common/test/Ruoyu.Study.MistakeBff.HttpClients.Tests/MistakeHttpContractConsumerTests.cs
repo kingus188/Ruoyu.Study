@@ -11,14 +11,14 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Tests;
 public sealed class MistakeHttpContractConsumerTests
 {
     private const string Id = "10000000-0000-0000-0000-000000000001";
-    private const string Job = "20000000-0000-0000-0000-000000000001";
     private static readonly JsonObject Fixtures = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
         "Fixtures/mistake-http-v1-consumer.json")))!.AsObject();
 
     // Indices 9-11 were the update, submit-upload and complete-review calls that no caller was left with
     // after the Mistake move (ADR-0031); indices 2-4 were the by-upload read, review and manual-add calls of
-    // the retired staff review flow. Their numbers stay unused so the remaining indices are stable.
-    public static IEnumerable<object[]> Methods => Enumerable.Range(0, 13).Where(index => index is not (2 or 3 or 4 or 9 or 10 or 11)).Select(index => new object[] { index });
+    // the retired staff review flow; indices 6-8 were the legacy reanalyze calls, whose Emenda endpoints
+    // Emenda #23 removed. Their numbers stay unused so the remaining indices are stable.
+    public static IEnumerable<object[]> Methods => new[] { 0, 1, 5, 12 }.Select(index => new object[] { index });
 
     [Theory]
     [MemberData(nameof(Methods))]
@@ -55,12 +55,10 @@ public sealed class MistakeHttpContractConsumerTests
 
     [Theory]
     [InlineData(1, "reviewStatus")]
-    [InlineData(7, "status")]
     public async Task UnknownNumericEnumsAreNotDefaultedOrReportedAsSuccessAsync(int index, string field)
     {
         var data = Fixture(index);
-        if (index == 7) data["jobs"]![0]![field] = 999;
-        else data[field] = 999;
+        data[field] = 999;
         using var http = new HttpClient(new WireHandler(index, Envelope(data))) { BaseAddress = new Uri("https://mistake.fixture.invalid") };
         Func<Task> action = () => Call(new MistakeHttpClient(http, NullLogger<MistakeHttpClient>.Instance), index);
         (await action.Should().ThrowAsync<JsonException>()).WithMessage("*Unknown contract enum*");
@@ -91,15 +89,12 @@ public sealed class MistakeHttpContractConsumerTests
         Func<Task> media = () => Call(new MistakeHttpClient(wrong, NullLogger<MistakeHttpClient>.Instance), index);
         (await media.Should().ThrowAsync<JsonException>()).WithMessage("*JSON content type*");
     }
-    internal static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", null, null, null, "delete", "reanalyze", "jobs", "jobs", null, null, null, "presigned" }[index]!]!.DeepClone().AsObject();
+    internal static JsonObject Fixture(int index) => Fixtures[new[] { "page", "item", null, null, null, "delete", null, null, null, null, null, null, "presigned" }[index]!]!.DeepClone().AsObject();
     internal static Task Call(MistakeHttpClient client, int index, CancellationToken ct = default) => index switch
     {
         0 => client.GetMistakeItemListAsync("student /?", 1, 7, MistakeReviewStatus.Confirmed, 2, 20, ct),
         1 => client.GetMistakeItemAsync(Id, ct),
         5 => client.DeleteMistakeItemAsync(Id, ct),
-        6 => client.ReanalyzeMistakeItemAsync(Id, "actor", "student", null, ct),
-        7 => client.GetReanalyzeJobsAsync("actor", new[] { Job }, ct),
-        8 => client.GetActiveReanalyzeJobsAsync("actor", ct),
         12 => client.GetPresignedUrlAsync("mistakes/synthetic.png", 3600, null, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
@@ -111,17 +106,15 @@ public sealed class MistakeHttpContractConsumerTests
         {
             ct.ThrowIfCancellationRequested();
             Calls++;
-            string?[] expected = ["GET /api/mistakes", "GET /api/mistakes/" + Id, null, null, null, "DELETE /api/mistakes/" + Id, "POST /api/mistakes/" + Id + "/reanalyze", "POST /api/mistakes/reanalyze/jobs", "GET /api/mistakes/reanalyze/active", null, null, null, "POST /api/mistakes/presigned-url"];
+            string?[] expected = ["GET /api/mistakes", "GET /api/mistakes/" + Id, null, null, null, "DELETE /api/mistakes/" + Id, null, null, null, null, null, null, "POST /api/mistakes/presigned-url"];
             (request.Method + " " + request.RequestUri!.AbsolutePath).Should().Be(expected[index]);
             if (index == 0) request.RequestUri.Query.Should().Be("?page=2&size=20&subject=1&grade=7&reviewStatus=2&studentId=student%20%2F%3F");
-            if (index == 8) request.RequestUri.Query.Should().Be("?reviewerId=actor");
             if (request.Method == HttpMethod.Delete)
                 (await request.Content!.ReadAsByteArrayAsync(ct)).Should().BeEmpty();
             else if (request.Content != null)
             {
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct));
                 MistakeHttpContract.ValidateRequest(request.Method.Method, request.RequestUri.AbsolutePath, body.RootElement);
-                if (index == 7) body.RootElement.GetProperty("jobIds")[0].GetString().Should().Be(Job);
                 body.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
             }
             return new HttpResponseMessage((HttpStatusCode)status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, mediaType) };

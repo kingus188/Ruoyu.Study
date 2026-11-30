@@ -19,48 +19,9 @@
 - **失败**：502 Bad Gateway
 - **说明**：支持分页查询，参考 userportal 实现方式，分页参数与共享 HTTP 合同一致
 
-## ReanalyzeMistakeItem (HTTP, 异步 Job)
+## 已移除：旧版根因重分析
 
-- **请求**：id (string), reviewerId (string), studentId (string), teacherDescription (string, optional)
-- **响应**：success (bool), errorMessage (string), **jobId (string)**
-- **说明（重要变化）**：
-  - 本版本改造为**异步任务模型**：本 RPC **不再**同步调 VL；仅做校验 + 写库 + 返回 jobId
-  - VL 调用由 Mistake 服务侧 `ReanalyzeJobHostedService` 后台调度（全局并发=2）
-  - 结果通过 `GetReanalyzeJobs` / `GetActiveReanalyzeJobs` 查询
-- **BFF 科目权限检查**：
-  - 从 JWT 提取 `reviewerId`，查询教师分配的科目列表
-  - 教师无科目 → `200 { success: false, message: "教师未分配科目" }`
-  - 获取错题的 `subject`，教师无该科目权限 → `200 { success: false, message: "您没有该科目的操作权限" }`
-  - 权限检查时错题不存在 → `404 Not Found`
-- **失败**：
-  - 错题不存在 → `NotFound` 错误
-  - 状态非 PendingReview/Confirmed → `FailedPrecondition` 错误
-  - 错题无图片 → `FailedPrecondition` 错误
-  - id 格式无效 / 为空 → `InvalidArgument` 错误
-  - 缺少 studentId → `400 Bad Request`
-- **业务约束**：
-  - 仅教师可调用（管理端不提供此功能；原 Ruoyu.Admin `api/admin/*` 路由已随其停用删除）
-  - 不修改 `ReviewStatus`（不重置审核流程）
-  - 不修改 `subject` / `grade` / `source_regions`
-  - 写 ProcessLog（Action=Reanalyzed=7），details JSON 必含 `job_id`
-  - 详见 Mistake 服务侧 ReanalyzeMistakeItem 文档（现随服务位于外部仓库 Emenda，ADR-0031）
-
-## GetReanalyzeJobs (HTTP, 批量状态查询)
-
-- **请求**：jobIds[] (string, 1-100 个)
-- **响应**：success (bool), errorMessage (string), jobs[] (ReanalyzeJobDto)
-- **ReanalyzeJobDto 字段**：
-  - jobId, itemId, studentId, status (Pending/Running/Completed/Failed)
-  - newRootCause, errorMessage, createdAt, startedAt, completedAt, vlDurationMs
-- **鉴权**：仅返回 `ReviewerId == 调用方 JWT.sub` 的 Job（其他教师的 Job 静默过滤）
-- **失败**：502 Bad Gateway
-
-## GetActiveReanalyzeJobs (HTTP, 教师活跃 Job)
-
-- **请求**：无参数
-- **响应**：success (bool), errorMessage (string), jobs[] (ReanalyzeJobDto)
-- **说明**：返回当前教师所有 `Status ∈ {Pending, Running}` 的 Job（用于页面刷新后恢复角标）
-- **失败**：502 Bad Gateway
+`ReanalyzeMistakeItem`、`GetReanalyzeJobs` 与 `GetActiveReanalyzeJobs` 对应的 Emenda 端点已在 Emenda #23 删除；Teacher Portal 的 `/api/mistake/{id}/reanalyze`、`reanalyze/jobs`、`reanalyze/active-jobs` 与前端轮询也已于 2026-11-30 移除。按整次上传提示重新分析见 [Emenda 工作区](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md)。
 
 ## 前端需求规格
 

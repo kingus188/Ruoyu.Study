@@ -36,9 +36,6 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
         ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
-        ("POST", $"/api/mistake/{ItemId}/reanalyze?studentId=student-1"),
-        ("GET", "/api/mistake/reanalyze/jobs?ids=job-1"),
-        ("GET", "/api/mistake/reanalyze/active-jobs"),
         // MistakeUploadBff.Shared UploadRecordController
         ("GET", "/api/pending/list?studentId=student-1"),
         ("POST", "/api/pending/batch-status"),
@@ -67,6 +64,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
     [InlineData("/api/mistake/review-item")]
     [InlineData("/api/mistake/add-item")]
     [InlineData("/api/mistake/10000000-0000-0000-0000-000000000001/return?studentId=student-1")]
+    [InlineData("/api/mistake/10000000-0000-0000-0000-000000000001/reanalyze?studentId=student-1")]
     public async Task StaffCannotUseRetiredReviewWriters(string path)
     {
         using var factory = new StaffFactory();

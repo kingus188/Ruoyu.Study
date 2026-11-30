@@ -5,8 +5,6 @@
   "pending": {"uploads":[{"sourceUploadId":"synthetic-source","studentId":"synthetic-student","subject":1,"grade":7,"pendingCount":1,"totalCount":1,"earliestCreatedAt":"2026-01-01T00:00:00.000Z"}],"pageMeta":{"page":1,"size":10,"totalCount":1,"totalPages":1}},
   "review": {"success":true,"errorMessage":"","sourceUploadId":"synthetic-source","studentId":"synthetic-student","removedImagePaths":[]},
   "delete": {"success":false},
-  "reanalyze": {"success":true,"errorMessage":"","jobId":"20000000-0000-0000-0000-000000000001"},
-  "jobs": {"success":true,"errorMessage":"","jobs":[{"jobId":"20000000-0000-0000-0000-000000000001","itemId":"10000000-0000-0000-0000-000000000001","studentId":"synthetic-student","status":1,"newRootCause":"","errorMessage":"","createdAt":"2026-01-01T00:00:00.0000000+00:00","startedAt":"","completedAt":"","vlDurationMs":-1}]},
   "upload": {"success":true,"errorMessage":"","createdItemIds":["10000000-0000-0000-0000-000000000001"]},
   "complete": {"success":false,"errorMessage":"synthetic validation failure","studentId":"","removedImagePaths":[]},
   "presigned": {"url":"https://oss.example.invalid/unusable-example","expirySeconds":3600}
