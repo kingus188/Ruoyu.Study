@@ -92,7 +92,6 @@ src/teacher_portal/frontend/src/
 | data 组件 | `HomeworkAnnotationThumbnail.vue` | `@shared/components/data/HomeworkAnnotationThumbnail.vue`（批注渲染规则在 `@shared/utils/homeworkAnnotation`，与学生端共用） |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
-| data 组件 | `ReviewDetail.vue` | `@shared/components/data/ReviewDetail.vue`（教师审核详情） |
 | data 组件 | `RecordDetail.vue` | `@shared/components/data/RecordDetail.vue`（错题详情，teacher 共用版本） |
 | composable | `useStudentContext.ts` | `@shared/composables/useStudentContext`（由 useAuth provide） |
 | composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（两端字节级一致已合并） |

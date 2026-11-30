@@ -73,7 +73,6 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.RemoveAll<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>();
             services.AddSingleton(Emenda.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
-            services.AddHttpClient(MistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();

@@ -89,10 +89,13 @@ public class ImageFingerprintRepository : IImageFingerprintRepository
             .ToListAsync().ConfigureAwait(false);
     }
 
-    public async Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize)
+    public async Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize, Guid? afterId = null)
     {
+        // Keyset order: a kept orphan still matches, so a reconciliation pass must be able to
+        // continue after it instead of reading the same first batch forever.
         var entities = await _dbContext.Set<ImageFingerprintEntity>()
-            .Where(f => f.UploadRecordId == null)
+            .Where(f => f.UploadRecordId == null && (afterId == null || f.Id > afterId))
+            .OrderBy(f => f.Id)
             .Take(batchSize)
             .ToListAsync().ConfigureAwait(false);
 

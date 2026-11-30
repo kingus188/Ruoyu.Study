@@ -174,10 +174,14 @@ public class FingerprintCleanupWorker : BackgroundService
         var totalReconciled = 0;
         var totalDeleted = 0;
 
+        // Page by id: a fingerprint whose object still exists is kept and therefore matches the
+        // orphan query again, so the next batch has to start after the last row of this one.
+        Guid? afterId = null;
         while (!cancellationToken.IsCancellationRequested)
         {
-            var orphans = await fingerprintRepo.GetOrphanedAsync(batchSize).ConfigureAwait(false);
+            var orphans = await fingerprintRepo.GetOrphanedAsync(batchSize, afterId).ConfigureAwait(false);
             if (orphans.Count == 0) break;
+            afterId = orphans[^1].Id;
 
             foreach (var fp in orphans)
             {

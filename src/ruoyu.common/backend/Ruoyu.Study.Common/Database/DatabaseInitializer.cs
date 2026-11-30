@@ -5,23 +5,16 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Ruoyu.Study.Common.Database;
 
 public static class DatabaseInitializer
 {
-    public static Task InitializeAsync<TDbContext>(
-        TDbContext context,
-        ILoggerFactory loggerFactory,
-        Func<string, string?>? getTableCreationSql = null)
-        where TDbContext : DbContext =>
-        InitializeAsync(context, loggerFactory, getTableCreationSql, null);
-
     public static async Task InitializeAsync<TDbContext>(
         TDbContext context,
         ILoggerFactory loggerFactory,
-        Func<string, string?>? getTableCreationSql,
-        Func<string, bool>? managesTable)
+        Func<string, string?>? getTableCreationSql = null)
         where TDbContext : DbContext
     {
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
@@ -42,7 +35,7 @@ public static class DatabaseInitializer
             logger.LogInformation("数据库已是最新状态，无需迁移");
             if (getTableCreationSql != null)
             {
-                await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql, managesTable);
+                await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql);
             }
             return;
         }
@@ -72,7 +65,7 @@ public static class DatabaseInitializer
                 await StampMigrationsAsync(context, pendingMigrations, logger);
                 if (getTableCreationSql != null)
                 {
-                    await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql, managesTable);
+                    await EnsureSchemaIntegrityAsync(context, logger, getTableCreationSql);
                 }
             }
         }
@@ -85,13 +78,8 @@ public static class DatabaseInitializer
         }
     }
 
-    private static bool IsDuplicateTableError(Exception ex)
-    {
-        var typeName = ex.GetType().FullName;
-        if (typeName == "Npgsql.PostgresException" && ex.GetType().GetProperty("SqlState")?.GetValue(ex) is string sqlState)
-            return sqlState == "42P07";
-        return false;
-    }
+    private static bool IsDuplicateTableError(Exception ex) =>
+        ex is PostgresException { SqlState: PostgresErrorCodes.DuplicateTable };
 
     private static async Task StampMigrationsAsync<TDbContext>(
         TDbContext context, List<string> pendingMigrations, ILogger logger)
@@ -142,8 +130,7 @@ public static class DatabaseInitializer
     }
 
     private static async Task EnsureSchemaIntegrityAsync<TDbContext>(
-        TDbContext context, ILogger logger, Func<string, string?> getTableCreationSql,
-        Func<string, bool>? managesTable)
+        TDbContext context, ILogger logger, Func<string, string?> getTableCreationSql)
         where TDbContext : DbContext
     {
         var entityTypes = context.Model.GetEntityTypes();
@@ -155,7 +142,7 @@ public static class DatabaseInitializer
             foreach (var entityType in entityTypes)
             {
                 var tableName = entityType.GetTableName();
-                if (string.IsNullOrEmpty(tableName) || managesTable?.Invoke(tableName) == false) continue;
+                if (string.IsNullOrEmpty(tableName)) continue;
 
                 await using var cmd = context.Database.GetDbConnection().CreateCommand();
                 cmd.CommandText = @"

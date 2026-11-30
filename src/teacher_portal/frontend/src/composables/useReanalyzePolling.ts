@@ -9,7 +9,7 @@ import {
 /**
  * Module-level singleton: every call to useReanalyzePolling() returns the
  * SAME polling instance, so multiple components (RecordList + RecordCard +
- * ReviewDetail + RecordDetail) share a single 5s setInterval instead of
+ * RecordDetail) share a single 5s setInterval instead of
  * each spinning up their own timer.
  *
  * Lifecycle:

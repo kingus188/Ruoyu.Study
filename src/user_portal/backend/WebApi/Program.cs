@@ -148,7 +148,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-builder.Services.AddMistakeImages();
 
 // HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5003.
