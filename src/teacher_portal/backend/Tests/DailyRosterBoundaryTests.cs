@@ -466,19 +466,21 @@ public sealed partial class VocabularyOverviewBoundaryTests
         factory.Calls.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task CheckIns_CanonicalOutbound_WhitelistsDaysAsync()
+    [Theory]
+    [InlineData("2026-10-01", "2026-10-31", 31)]
+    [InlineData("9999-12-30", "9999-12-31", 2)]
+    public async Task CheckIns_CanonicalOutbound_WhitelistsDaysAsync(string from, string to, int count)
     {
         using var factory = new Factory();
-        factory.Reply = (_, _) => Task.FromResult(Response(200, CheckIns(Student, "2026-10-01", 31)));
+        factory.Reply = (_, _) => Task.FromResult(Response(200, CheckIns(Student, from, count)));
         using var client = factory.Client();
-        using var response = await client.GetAsync($"/api/admin/vocabulary/students/{Student}/check-ins?FROM=2026-10-01&to=2026-10-31&tzOffsetMinutes=-300&actor=admin");
+        using var response = await client.GetAsync($"/api/admin/vocabulary/students/{Student}/check-ins?FROM={from}&to={to}&tzOffsetMinutes=-300&actor=admin");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        factory.Calls.Should().ContainSingle().Which.Should().Be($"/api/vocabulary/students/{Student}/check-ins?from=2026-10-01&to=2026-10-31&tzOffsetMinutes=480");
+        factory.Calls.Should().ContainSingle().Which.Should().Be($"/api/vocabulary/students/{Student}/check-ins?from={from}&to={to}&tzOffsetMinutes=480");
         factory.CredentialSeen.Should().BeFalse();
         var text = await response.Content.ReadAsStringAsync();
         text.Should().NotContain("secret");
-        JsonNode.Parse(text)!["data"]!["days"]!.AsArray().Should().HaveCount(31);
+        JsonNode.Parse(text)!["data"]!["days"]!.AsArray().Should().HaveCount(count);
     }
 
     [Theory]
