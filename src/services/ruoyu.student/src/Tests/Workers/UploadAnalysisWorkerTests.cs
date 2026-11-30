@@ -252,7 +252,7 @@ public class ImageClassificationWorkerTests
                 ImagePaths = paths.Select(path => new ImagePathEntry { Path = path, Type = "unclassified" }).ToList(),
                 ImageRotations = new List<int>(), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
             };
-            await new ImageUploadRecordRepository(context).AddAsync(record);
+            await context.SeedUploadAsync(record);
             await new UnitOfWork(context).SaveChangesAsync();
             return record;
         }

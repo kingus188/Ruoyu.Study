@@ -24,19 +24,6 @@ public class ReturnedRecordOperationRepository : IReturnedRecordOperationReposit
         return entity == null ? null : ToModel(entity);
     }
 
-    public async Task AddAsync(ReturnedRecordOperationModel model)
-    {
-        var entity = new ReturnedRecordOperationEntity
-        {
-            OperationId = model.OperationId,
-            StudentId = model.StudentId,
-            PayloadDigest = model.PayloadDigest,
-            UploadRecordId = model.UploadRecordId,
-            CreatedAt = model.CreatedAt
-        };
-        await _dbContext.Set<ReturnedRecordOperationEntity>().AddAsync(entity).ConfigureAwait(false);
-    }
-
     private static ReturnedRecordOperationModel ToModel(ReturnedRecordOperationEntity entity) => new()
     {
         OperationId = entity.OperationId,

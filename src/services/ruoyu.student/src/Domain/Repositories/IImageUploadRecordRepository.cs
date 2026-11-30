@@ -8,7 +8,6 @@ namespace Ruoyu.Study.Student.Domain.Repositories;
 
 public interface IImageUploadRecordRepository
 {
-    Task AddAsync(ImageUploadRecordModel model);
     Task<ImageUploadRecordModel?> GetByIdAsync(Guid id);
     Task<ImageUploadRecordModel?> GetByIdAndStudentIdAsync(Guid id, string studentId);
     Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(

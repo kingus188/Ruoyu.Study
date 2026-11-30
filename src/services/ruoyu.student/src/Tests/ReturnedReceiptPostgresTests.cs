@@ -22,14 +22,9 @@ public sealed class ReturnedReceiptPostgresTests
     public async Task OriginalCommittedReceiptSurvivesRecordEditsDeletionAndHttpsRestartAsync()
     {
         await using var f = await SourceSnapshotFixture.CreateAsync();
-        await f.SeedAsync(["uploads/猫😀:|.jpg", "uploads/a.jpg"]);
+        var record = await f.SeedAsync(["uploads/猫😀:|.jpg", "uploads/a.jpg"], status: 5);
+        await f.SqlAsync($"INSERT INTO returned_record_operation VALUES ('{Operation}','{record.StudentId}','141ae46614cbe29dcd08b781eb417f749ab49822e12d7faa3f387ae14f919153','{record.Id}',now())");
         await f.StartAsync();
-        var payload = new { operationId = Operation, imageEntries = ReturnedReceiptTests.UnicodeEntries(), comments = "备注:|😀", returnReason = "退回中文|:" };
-        using var create = await f.SendAsync(HttpMethod.Post, "/api/students/" + Uri.EscapeDataString("学😀") + "/uploads/returned",
-            "uploads.return", JsonContent.Create(payload));
-        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
-        using var createJson = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
-        Assert.True(createJson.RootElement.GetProperty("data").GetProperty("success").GetBoolean());
         string digest;
         string createdAt;
         Guid recordId;
@@ -53,7 +48,7 @@ public sealed class ReturnedReceiptPostgresTests
         Assert.True(json.RootElement.GetProperty("success").GetBoolean());
         Assert.Equal(new[] { "createdAt", "digestVersion", "operationId", "payloadDigest", "studentId", "uploadRecordId" }, data.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal(Operation, data.GetProperty("operationId").GetString());
-        Assert.Equal("学😀", data.GetProperty("studentId").GetString());
+        Assert.Equal(record.StudentId, data.GetProperty("studentId").GetString());
         Assert.Equal(recordId.ToString(), data.GetProperty("uploadRecordId").GetString());
         Assert.Equal(createdAt, data.GetProperty("createdAt").GetString());
         Assert.Equal(digest, data.GetProperty("payloadDigest").GetString());
@@ -62,10 +57,10 @@ public sealed class ReturnedReceiptPostgresTests
         await using (var context = f.Context())
         {
             var repo = new ImageUploadRecordRepository(context);
-            var record = (await repo.GetByIdAsync(recordId))!;
-            record.Comments = "edited"; record.ReturnReason = "consumed";
-            record.ImagePaths = [new() { Path = "uploads/edited.jpg", Type = "homework" }];
-            await repo.UpdateAsync(record); await context.SaveChangesAsync();
+            var stored = (await repo.GetByIdAsync(recordId))!;
+            stored.Comments = "edited"; stored.ReturnReason = "consumed";
+            stored.ImagePaths = [new() { Path = "uploads/edited.jpg", Type = "homework" }];
+            await repo.UpdateAsync(stored); await context.SaveChangesAsync();
         }
         Assert.Equal(receipt, await ReadAsync(f));
         await using (var context = f.Context())
@@ -87,37 +82,11 @@ public sealed class ReturnedReceiptPostgresTests
         using var afterDelete = await f.SendAsync(HttpMethod.Get, "/api/uploads/returned/" + Operation, "uploads.return");
         using var afterDeleteJson = JsonDocument.Parse(await afterDelete.Content.ReadAsStringAsync());
         Assert.Equal(JsonValueKind.Null, afterDeleteJson.RootElement.GetProperty("data").GetProperty("record").ValueKind);
-        using var replay = await f.SendAsync(HttpMethod.Post, "/api/students/" + Uri.EscapeDataString("学😀") + "/uploads/returned",
-            "uploads.return", JsonContent.Create(payload));
-        using var replayJson = JsonDocument.Parse(await replay.Content.ReadAsStringAsync());
-        Assert.False(replayJson.RootElement.GetProperty("data").GetProperty("success").GetBoolean());
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM returned_record_operation"));
         Assert.Equal(0L, await f.ScalarAsync<long>($"SELECT count(*) FROM image_upload_record WHERE id='{recordId}'"));
         // Removing the mutable-record table is a direct proof the new query has no hidden dependency.
         await f.SqlAsync("DROP TABLE image_upload_record CASCADE");
         Assert.Equal(receipt, await ReadAsync(f));
-    }
-
-    [Fact]
-    public async Task NullAndEmptyHttpFieldsRetainOriginalV1DigestAndConflictsAsync()
-    {
-        await using var f = await SourceSnapshotFixture.CreateAsync();
-        await f.SeedAsync(["uploads/A"]); await f.StartAsync();
-        var entries = new[] { new { path = "uploads/A", type = "mistake" } };
-        using var create = await f.SendAsync(HttpMethod.Post, "/api/students/s/uploads/returned", "uploads.return",
-            JsonContent.Create(new { operationId = Operation, imageEntries = entries, comments = (string?)null, returnReason = (string?)null }));
-        using var firstJson = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
-        Assert.True(firstJson.RootElement.GetProperty("data").GetProperty("success").GetBoolean());
-        using var replay = await f.SendAsync(HttpMethod.Post, "/api/students/s/uploads/returned", "uploads.return",
-            JsonContent.Create(new { operationId = Operation, imageEntries = entries, comments = "", returnReason = "" }));
-        using var replayJson = JsonDocument.Parse(await replay.Content.ReadAsStringAsync());
-        Assert.True(replayJson.RootElement.GetProperty("data").GetProperty("replayed").GetBoolean());
-        using var receipt = JsonDocument.Parse(await ReadAsync(f));
-        Assert.Equal("407a1f76d8e7719465e2149ae854c71fabbbea3da62ffacede9cde2356cdf80c", receipt.RootElement.GetProperty("data").GetProperty("payloadDigest").GetString());
-        using var conflict = await f.SendAsync(HttpMethod.Post, "/api/students/s/uploads/returned", "uploads.return",
-            JsonContent.Create(new { operationId = Operation, imageEntries = entries, comments = "changed", returnReason = "" }));
-        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
-        Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM returned_record_operation"));
     }
 
     [Fact]
@@ -133,9 +102,6 @@ public sealed class ReturnedReceiptPostgresTests
         await transaction.CommitAsync();
         var receipt = await ReadAsync(f); Assert.Equal(receipt, await ReadAsync(f));
         await f.SeedAsync(["uploads/legacy.jpg"]);
-        await using (var context = f.Context())
-            Assert.Equal(ReturnedRecordOperationOutcome.Created,
-                (await f.Domain(context).CreateReturnedRecordAsync("student-a", [new() { Path = "uploads/legacy.jpg", Type = "mistake" }], "legacy")).Outcome);
         await AssertErrorAsync(f, "legacy", 404, "return_receipt_not_found");
         await AssertErrorAsync(f, new string('a', 129), 400, "invalid_operation_id");
         using var boundary = await f.SendAsync(HttpMethod.Get, Route(new string('a', 128)), "uploads.return");

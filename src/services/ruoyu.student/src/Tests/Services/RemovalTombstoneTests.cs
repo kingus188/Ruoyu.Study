@@ -47,7 +47,7 @@ public class RemovalTombstoneTests : TestBase
                 .ToList(),
             CreatedAt = DateTimeOffset.UtcNow
         };
-        await _imageUploadRecordRepository.AddAsync(record);
+        await _dbContext.SeedUploadAsync(record);
         await _unitOfWork.SaveChangesAsync();
         return record;
     }
