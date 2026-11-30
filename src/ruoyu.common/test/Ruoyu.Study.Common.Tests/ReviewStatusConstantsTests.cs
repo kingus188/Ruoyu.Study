@@ -34,23 +34,4 @@ public class ReviewStatusConstantsTests
     {
         Assert.Equal(3, ReviewStatusConstants.EnglishNames.Count);
     }
-
-    [Theory]
-    [InlineData(ReviewStatusConstants.Pending, "待审核")]
-    [InlineData(ReviewStatusConstants.Confirmed, "已确认")]
-    [InlineData(ReviewStatusConstants.Rejected, "已退回")]
-    public void GetDisplayName_ValidStatus_ReturnsCorrectName(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, ReviewStatusConstants.GetDisplayName(status));
-    }
-
-    [Theory]
-    [InlineData(0, "未知")]
-    [InlineData(4, "未知")]
-    [InlineData(-1, "未知")]
-    public void GetDisplayName_InvalidStatus_ReturnsUnknown(int status, string expectedName)
-    {
-        Assert.Equal(expectedName, ReviewStatusConstants.GetDisplayName(status));
-    }
-
 }

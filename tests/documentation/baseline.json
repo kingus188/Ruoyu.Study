@@ -5,7 +5,6 @@
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityAccountBinding": 63,
     "src/services/ruoyu.student/docs/Integration/Identity/IdentityContextResolution": 63,
     "src/services/ruoyu.student/docs/Integration/Mistake/DeleteUploadRecordAfterReview": 63,
-    "src/services/ruoyu.student/docs/Integration/Mistake/MarkUploadRecordAsReturned": 63,
     "src/services/ruoyu.student/docs/Integration/Mistake/RemoveImagesFromRecord": 63,
     "src/services/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload": 63,
     "src/services/ruoyu.student/docs/Integration/Oss/OssImageStorage": 63,
@@ -31,7 +30,6 @@
     "src/teacher_portal/docs/Integration/StudentService": 7,
     "src/teacher_portal/docs/modules/Auth/GetCurrentUser": 63,
     "src/teacher_portal/docs/modules/MistakeReview/MistakeList": 63,
-    "src/teacher_portal/docs/modules/MistakeReview/ReviewAction": 63,
     "src/user_portal/docs/modules/Auth/TeacherCheck": 63
   }
 }

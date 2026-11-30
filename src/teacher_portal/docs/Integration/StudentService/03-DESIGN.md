@@ -5,7 +5,7 @@
 ```
 backend/Controllers/AuthController.cs    # GetStudentsByIdentityAccountId (登录)
 backend/Controllers/StudentController.cs # SetDefaultStudent
-backend/Controllers/MistakeController.cs # MarkUploadRecordAsReturned, RemoveImagesFromRecord, DeleteUploadRecordAfterReview
+backend/Controllers/MistakeController.cs # RemoveImagesFromRecord, DeleteUploadRecordAfterReview
 backend/Program.cs                       # AddGrpcClient 注册
 ```
 

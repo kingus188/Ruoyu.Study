@@ -15,8 +15,4 @@ public static class ReviewStatusConstants
     {
         { Pending, "PENDING_REVIEW" }, { Confirmed, "CONFIRMED" }, { Rejected, "REJECTED" }
     };
-
-    public static string GetDisplayName(int status) =>
-        DisplayNames.TryGetValue(status, out var name) ? name : "未知";
-
 }

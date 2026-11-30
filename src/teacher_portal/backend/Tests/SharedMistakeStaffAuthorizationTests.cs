@@ -32,17 +32,13 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
-        // MistakeReviewBff.Shared (12 actions)
-        ("GET", "/api/mistake/review-detail/source-1"),
-        ("POST", "/api/mistake/review-item"),
-        ("POST", "/api/mistake/add-item"),
+        // MistakeReviewBff.Shared MistakeReviewController
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
         ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
         ("POST", $"/api/mistake/{ItemId}/reanalyze?studentId=student-1"),
         ("GET", "/api/mistake/reanalyze/jobs?ids=job-1"),
         ("GET", "/api/mistake/reanalyze/active-jobs"),
-        ("POST", $"/api/mistake/{ItemId}/return?studentId=student-1"),
         // MistakeUploadBff.Shared UploadRecordController
         ("GET", "/api/pending/list?studentId=student-1"),
         ("POST", "/api/pending/batch-status"),
@@ -59,6 +55,19 @@ public sealed class SharedMistakeStaffAuthorizationTests
     [InlineData("/api/upload-record/record-1/append-images")]
     [InlineData("/api/upload-record/record-1/resubmit?studentId=student-1")]
     public async Task StaffCannotUseRetiredUploadWriters(string path)
+    {
+        using var factory = new StaffFactory();
+        using var client = factory.CreateClient(Token("teacher-1", "teacher"));
+        using var response = await client.SendAsync(Request("POST", path));
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        factory.AssertNoDownstreamCalls(path);
+    }
+
+    [Theory]
+    [InlineData("/api/mistake/review-item")]
+    [InlineData("/api/mistake/add-item")]
+    [InlineData("/api/mistake/10000000-0000-0000-0000-000000000001/return?studentId=student-1")]
+    public async Task StaffCannotUseRetiredReviewWriters(string path)
     {
         using var factory = new StaffFactory();
         using var client = factory.CreateClient(Token("teacher-1", "teacher"));
