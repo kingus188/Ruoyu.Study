@@ -34,9 +34,6 @@ public class ImageUploadRecordEntity
     [Column("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    [Column("processing_entered_at")]
-    public DateTimeOffset? ProcessingEnteredAt { get; set; }
-
     [Column("content_revision")]
     public Guid ContentRevision { get; set; }
 

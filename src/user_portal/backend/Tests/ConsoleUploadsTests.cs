@@ -93,17 +93,16 @@ public sealed class ConsoleUploadsTests : IDisposable
     }
 
     [Fact]
-    public async Task Rotate_AcceptsOnlyQuarterTurns_AndExplainsAFrozenRecord()
+    public async Task Rotate_AcceptsOnlyQuarterTurns()
     {
         using (var bad = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 45, expectedPath = "uploads/a.jpg" }))
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Empty(_factory.Student.Requests);
 
-        _factory.Student.Respond = r => r.Method == HttpMethod.Get ? Ok(Record(StudentId)) : Status(HttpStatusCode.Conflict);
-        using var frozen = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 270, expectedPath = "uploads/a.jpg" });
+        _factory.Student.Respond = _ => Ok(Record(StudentId));
+        using var rotated = await Admin(HttpMethod.Post, $"/api/console/uploads/{StudentId}/{RecordId}/rotate", new { imageIndex = 0, rotation = 270, expectedPath = "uploads/a.jpg" });
 
-        Assert.Equal(HttpStatusCode.Conflict, frozen.StatusCode);
-        Assert.Equal("source_frozen", (await Body(frozen)).GetProperty("errorCode").GetString());
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
         Assert.Equal(270, JsonDocument.Parse(_factory.Student.Requests.Single(r => r.Method == HttpMethod.Post).Body!).RootElement.GetProperty("rotation").GetInt32());
     }
 

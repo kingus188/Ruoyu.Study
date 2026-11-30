@@ -335,7 +335,7 @@ public sealed class AiTutorBoundaryTests
         using var health = await client.GetAsync("/health"); Assert.Equal(200, (int)health.StatusCode);
         using var login = await client.PostAsync("/api/auth/password-login", new StringContent("{}", Encoding.UTF8, "application/json")); Assert.Equal(400, (int)login.StatusCode);
         using var student = await client.PostAsync("/api/student/set-default", new StringContent("{}", Encoding.UTF8, "application/json")); Assert.Equal(401, (int)student.StatusCode);
-        using var record = await client.GetAsync("/api/upload-record/list"); Assert.Equal(401, (int)record.StatusCode);
+        using var record = await client.GetAsync("/api/pending/list"); Assert.Equal(401, (int)record.StatusCode);
     }
 
     [Fact]

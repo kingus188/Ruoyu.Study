@@ -164,27 +164,6 @@ public sealed class EmendaReviewBoundaryTests
     }
 
     [Fact]
-    public async Task AddMistakeRequiresAMatchingRecognizedSubject()
-    {
-        var controller = Controller(true, true, 2);
-        var job = Job(Question(_question, 2));
-        var key = Guid.NewGuid();
-        _client.Setup(c => c.GetJobAsync(_job, It.IsAny<CancellationToken>())).ReturnsAsync(job);
-        _client.Setup(c => c.AddMistakeAsync(job, key, "Include question 6 even though it was correct.",
-            It.Is<int[]>(subjects => subjects.SequenceEqual(new[] { 2 })), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EmendaAddedMistake(_job, Student, key, _question, _item, 2));
-        var body = new EmendaAddMistakeRequest(key, " Include question 6 even though it was correct. ");
-        Assert.Equal(200, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
-        Assert.Equal(400, Code(await controller.AddMistakeAsync(_job, Student, body with { Instruction = "  " }, default)));
-        Assert.Equal(400, Code(await controller.AddMistakeAsync(_job, Student, body with { RequestKey = Guid.Empty }, default)));
-        SetupJob();
-        Assert.Equal(403, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
-        SetupJob(Question(_question, 3));
-        Assert.Equal(403, Code(await controller.AddMistakeAsync(_job, Student, body, default)));
-        Assert.Equal(403, Code(await Controller(true, false, 2).AddMistakeAsync(_job, Student, body, default)));
-    }
-
-    [Fact]
     public async Task ForgedTeacherRoleWithoutEnrollmentCannotReadOrReview()
     {
         var controller = Controller(enrolled: false, linked: true, 2);

@@ -158,7 +158,7 @@ public class StudentOwnershipFilterTests : TestBase
         SetupAuthenticatedClient();
 
         using var response = await Client.GetAsync(
-            $"/api/upload-record/list?studentId={OwnStudentId}&studentId={OtherStudentId}");
+            $"/api/pending/list?studentId={OwnStudentId}&studentId={OtherStudentId}");
 
         await AssertStudentForbiddenAsync(response);
         StudentOperationCalls().Should().BeEmpty();
@@ -200,7 +200,7 @@ public class StudentOwnershipFilterTests : TestBase
     [Fact]
     public async Task Unauthenticated_Returns401()
     {
-        using var response = await Client.SendAsync(OwnershipRequests.Build("upload-record-list", OwnStudentId));
+        using var response = await Client.SendAsync(OwnershipRequests.Build("pending-list", OwnStudentId));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         StudentOperationCalls().Should().BeEmpty();
@@ -295,7 +295,7 @@ internal static class OwnershipRequests
 {
     public static readonly string[] All =
     {
-        "pending-list", "pending-batch-status", "upload-record-list", "upload-record-detail",
+        "pending-list", "pending-batch-status", "upload-record-detail",
         "upload-record-delete", "upload-record-delete-image",
         "check-images",
     };
@@ -318,7 +318,6 @@ internal static class OwnershipRequests
             {
                 Content = JsonContent.Create(new { ids = new[] { "record-1" } }),
             },
-            "upload-record-list" => new HttpRequestMessage(HttpMethod.Get, "/api/upload-record/list" + query),
             "upload-record-detail" => new HttpRequestMessage(HttpMethod.Get, "/api/upload-record/record-1" + query),
             "upload-record-delete" => new HttpRequestMessage(HttpMethod.Delete, "/api/upload-record/record-1" + query),
             "upload-record-delete-image" => new HttpRequestMessage(HttpMethod.Delete, "/api/upload-record/record-1/image/0" + query),

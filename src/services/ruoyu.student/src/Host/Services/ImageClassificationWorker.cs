@@ -167,11 +167,6 @@ public class ImageClassificationWorker : BackgroundService
 
                 await MarkProcessingAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
             }
-            catch (SourceFrozenException)
-            {
-                unitOfWork.DiscardChanges();
-                _logger.LogInformation("Classification stopped for acquired source {RecordId}", recordId);
-            }
             catch (Exception ex)
             {
                 unitOfWork.DiscardChanges();

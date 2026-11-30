@@ -216,30 +216,6 @@ public class AdminHomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // GET /api/admin/homework/teacher/periodic-tasks: list the current teacher's tasks.
-    [HttpGet("teacher/periodic-tasks")]
-    public async Task<IActionResult> GetTeacherPeriodicTasks(
-        [FromQuery] int? subject,
-        [FromQuery] int? page,
-        [FromQuery] int? size,
-        CancellationToken ct)
-    {
-        var teacherId = ResolveTeacherIdFromClaims();
-        if (teacherId == null)
-            return ForbidResult("无法识别教师身份");
-
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
-            return ForbidResult("当前账号不具备教师权限");
-
-        var query = new StringBuilder($"api/admin/homework/teacher/periodic-tasks?teacherId={teacherId.Value}");
-        if (subject is > 0) query.Append($"&subject={subject.Value}");
-        if (page is > 0) query.Append($"&page={page.Value}");
-        if (size is > 0) query.Append($"&size={size.Value}");
-
-        var response = await _proxy.ForwardWithPathAsync("GET", query.ToString(), null, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
-    }
-
     /// <summary>
     /// Returns the canonical Student service ID when the requested student is managed by the
     /// teacher, or null when the student is unknown or out of the teacher's scope.

@@ -274,18 +274,4 @@ public class AuthController : ControllerBase
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
     }
-
-    [HttpGet("teacher-portal-config")]
-    [AllowAnonymous]
-    public IActionResult GetTeacherPortalConfig()
-    {
-        // url is intentionally empty: user_portal and teacher_portal are deployed under the
-        // same domain (e.g. https://ry.zhoufan.asia) with teacher_portal at the /teacher/ path
-        // prefix. The frontend builds a relative "/teacher{ ssoPath }" form action, which the
-        // browser resolves against the current origin. Same-origin → localStorage is shared,
-        // so SSO response HTML's localStorage.setItem('teacherAuthToken', ...) is readable by
-        // teacher_portal. Changing the deployment domain requires NO config update.
-        var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-        return Ok(new { url = "", ssoPath });
-    }
 }

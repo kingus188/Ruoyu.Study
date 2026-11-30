@@ -8,9 +8,6 @@ namespace Ruoyu.Study.Student.Service;
 public sealed class MistakeIntegrationTrust
 {
     public const string Section = "Student:Integration:Mistake";
-    public bool SourceHandoffsEnabled { get; private init; }
-    public bool SourceSnapshotsEnabled { get; private init; }
-    public bool RequireAuthentication { get; private init; }
     public string Issuer { get; private init; } = "urn:ruoyu:mistake";
     public string Audience { get; private init; } = "urn:ruoyu:student-integration";
     public string Subject { get; private init; } = "ruoyu.mistake";
@@ -19,15 +16,6 @@ public sealed class MistakeIntegrationTrust
     public static MistakeIntegrationTrust Read(IConfiguration configuration)
     {
         var section = configuration.GetSection(Section);
-        var strictValue = section["RequireAuthentication"];
-        if (strictValue is not null && !bool.TryParse(strictValue, out _))
-            throw Invalid("RequireAuthentication");
-        var snapshotValue = section["SourceSnapshots:Enabled"];
-        if (snapshotValue is not null && !bool.TryParse(snapshotValue, out _)) throw Invalid("SourceSnapshots:Enabled");
-        var handoffValue = section["SourceHandoffsEnabled"];
-        if (handoffValue is not null && !bool.TryParse(handoffValue, out _)) throw Invalid("SourceHandoffsEnabled");
-        var handoffs = handoffValue is not null && bool.Parse(handoffValue);
-        var snapshots = snapshotValue is not null && bool.Parse(snapshotValue);
         var keys = new Dictionary<string, SecurityKey>(StringComparer.Ordinal);
         foreach (var entry in section.GetSection("PublicKeys").GetChildren())
         {
@@ -51,13 +39,8 @@ public sealed class MistakeIntegrationTrust
         if (section.GetSection("PublicKeys").Value is not null ||
             section.AsEnumerable().Any(entry => entry.Key.Contains("PrivateKey", StringComparison.OrdinalIgnoreCase)))
             throw Invalid("PublicKeys");
-        var strict = strictValue is not null && bool.Parse(strictValue);
-        if ((strict || snapshots || handoffs) && keys.Count == 0) throw Invalid("PublicKeys");
         return new MistakeIntegrationTrust
         {
-            RequireAuthentication = strict,
-            SourceSnapshotsEnabled = snapshots,
-            SourceHandoffsEnabled = handoffs,
             Issuer = Text(section, "Issuer", "urn:ruoyu:mistake"),
             Audience = Text(section, "Audience", "urn:ruoyu:student-integration"),
             Subject = Text(section, "Subject", "ruoyu.mistake"),

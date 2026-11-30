@@ -67,7 +67,7 @@ internal static class SharedOriginalEndpoints
         {
             var release = group.MapDelete("/{imageId:guid}", async (string studentId, Guid owner, Guid imageId, SharedOriginalStore store, CancellationToken ct) =>
             { await store.ReleaseAsync(studentId, kind, owner, imageId, ct); return StudentHttpResponse.Ok(); });
-            foreach (var endpoint in new[] { post, get, release }) endpoint.RequireAuthorization("MistakeService:originals.hold");
+            foreach (var endpoint in new[] { post, get, release }) endpoint.RequireAuthorization(MistakeIntegrationAuthorization.OriginalsHoldPolicy);
         }
     }
 }

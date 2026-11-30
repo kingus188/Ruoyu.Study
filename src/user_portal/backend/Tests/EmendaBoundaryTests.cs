@@ -110,27 +110,6 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task AddFromOriginalsRequiresMappedStudentAndCompletedOwnedUploadWithImages()
-    {
-        var key = Guid.NewGuid();
-        var body = new EmendaAddMistakeRequest(key, "Question 15 was also wrong.");
-        var controller = Controller();
-        JobResponse(Job("another-student"));
-        Assert.Equal(403, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        JobResponse(Job() with { Status = "Running" });
-        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        JobResponse(Job() with { Sources = [] });
-        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        var own = Job();
-        JobResponse(own);
-        _client.Setup(c => c.AddMistakeAsync(own, key, body.Instruction,
-            It.Is<int[]>(subjects => subjects.SequenceEqual(Enumerable.Range(1, 9))), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, 2));
-        Assert.Equal(200, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        Assert.Equal(403, Code(await Controller(mapped: false).AddMistakeAsync(JobId, Student, body, default)));
-    }
-
-    [Fact]
     public async Task CurrentCropAliasUsesAuthorizedCurrentVersionAndVerifiedBytes()
     {
         JobResponse();

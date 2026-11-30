@@ -13,21 +13,17 @@ using Ruoyu.Study.Student.Service.Dtos;
 namespace Ruoyu.Study.Student.Service;
 
 /// <summary>
-/// Image Upload HTTP 端点（17 个由 gRPC 17 RPC 1:1 迁移 + 1 个退回操作回查端点）。
+/// Image Upload HTTP 端点（学生上传记录操作与全局上传查询）。
 /// 业务逻辑委托给 ImageUploadDomainService / IImageUploadRecordRepository / StudentProfileDomainService，
 /// 与 StudentLearningServiceImpl 完全一致，仅做协议适配（proto → JSON）。
 /// </summary>
 public static partial class ImageUploadHttpEndpoints
 {
-    private const int MaxOperationIdLength = 128;
-
-    private static readonly System.Text.RegularExpressions.Regex OperationIdPattern =
-        new("^[A-Za-z0-9._:-]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
     public static IEndpointRouteBuilder MapImageUploadHttpEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api").AddEndpointFilter<SourceFrozenHttpFilter>();
+        var group = app.MapGroup("/api");
 
-        // ===== Per-student upload operations (14) =====
+        // ===== Per-student upload operations (9) =====
         group.MapGet("/students/{studentId}/uploads/{recordId:guid}", GetUploadRecord);
         group.MapGet("/students/{studentId}/uploads", GetUploadRecords);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}", DeleteUploadRecord);
@@ -35,20 +31,11 @@ public static partial class ImageUploadHttpEndpoints
         group.MapPost("/students/{studentId}/uploads/check-images", CheckImagesExist);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/reset-status", ResetUploadRecordStatus);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/remove-images", RemoveImagesFromRecord);
-        group.MapPost("/students/{studentId}/uploads/{recordId:guid}/mark-returned", MarkUploadRecordAsReturned);
         group.MapDelete("/students/{studentId}/uploads/{recordId:guid}/after-review", DeleteUploadRecordAfterReview);
         group.MapPost("/students/{studentId}/uploads/{recordId:guid}/rotate", RotateUploadImage);
 
-        // ===== Global upload queries (3) =====
+        // ===== Global upload query =====
         group.MapGet("/uploads", GetAllUploadRecords);
-        group.MapGet("/uploads/processing", GetProcessingUploadRecords);
-        group.MapGet("/uploads/processing/scan", ScanProcessingUploadRecords).RequireMistakeScope(app.ServiceProvider, "uploads.scan");
-        group.MapPost("/uploads/{recordId:guid}/remove-processed", RemoveProcessedImages).RequireMistakeScope(app.ServiceProvider, "uploads.remove");
-
-        // ===== Returned record operation read-back (IKJEY4) =====
-        group.MapGet("/uploads/returned/{operationId}", GetReturnedRecordOperation).RequireMistakeScope(app.ServiceProvider, "uploads.return");
-        group.MapGet("/integrations/mistake/returns/{operationId}/receipt", GetReturnedReceiptAsync)
-            .RequireMistakeScope(app.ServiceProvider, "uploads.return", always: true);
 
         return app;
     }
@@ -174,62 +161,6 @@ public static partial class ImageUploadHttpEndpoints
         return StudentHttpResponse.Ok(response);
     }
 
-    // 8b. GET /api/uploads/returned/{operationId} — 回查退回操作终态（IKJEY4）
-    private static async Task<IResult> GetReturnedRecordOperation(
-        string operationId,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (string.IsNullOrWhiteSpace(operationId))
-            return StudentHttpResponse.BadRequest("operationId must not be empty when present");
-        if (operationId.Length > MaxOperationIdLength)
-            return StudentHttpResponse.BadRequest($"operationId must not exceed {MaxOperationIdLength} characters");
-        if (!OperationIdPattern.IsMatch(operationId))
-            return StudentHttpResponse.BadRequest("operationId may only contain letters, digits, '.', '_', ':' and '-'");
-
-        var summary = await imageUploadService.GetReturnedRecordOperationAsync(operationId).ConfigureAwait(false);
-        if (summary == null)
-            return StudentHttpResponse.NotFound("Returned record operation not found");
-
-        var response = new ReturnedRecordOperationResponse
-        {
-            OperationId = summary.OperationId,
-            StudentId = summary.StudentId,
-            UploadRecordId = summary.UploadRecordId.ToString(),
-            CreatedAt = summary.CreatedAt == DateTimeOffset.MinValue
-                ? string.Empty
-                : summary.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
-            Record = summary.Record == null ? null : StudentDtoMapper.ToUploadRecordDto(summary.Record)
-        };
-
-        return StudentHttpResponse.Ok(response);
-    }
-
-    private static async Task<IResult> GetReturnedReceiptAsync(string operationId,
-        ImageUploadDomainService imageUploadService, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(operationId) || operationId.Length > MaxOperationIdLength
-            || operationId.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or ':' or '-')))
-            return ReturnedReceiptError("invalid_operation_id", 400);
-        try
-        {
-            var receipt = await imageUploadService.GetReturnedReceiptAsync(operationId, cancellationToken).ConfigureAwait(false);
-            if (receipt == null) return ReturnedReceiptError("return_receipt_not_found", 404);
-            return StudentHttpResponse.Ok(new ReturnedReceiptResponse
-            {
-                OperationId = receipt.OperationId,
-                StudentId = receipt.StudentId,
-                UploadRecordId = receipt.UploadRecordId.ToString(),
-                CreatedAt = receipt.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
-                PayloadDigest = receipt.PayloadDigest
-            });
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception) { return ReturnedReceiptError("return_receipt_unavailable", 503); }
-    }
-
-    private static IResult ReturnedReceiptError(string errorKind, int statusCode) =>
-        Results.Json(new { success = false, errorKind }, statusCode: statusCode);
-
     // 9. POST /api/students/{studentId}/uploads/{recordId}/reset-status — 重置上传记录状态
     private static async Task<IResult> ResetUploadRecordStatus(
         string studentId,
@@ -272,25 +203,6 @@ public static partial class ImageUploadHttpEndpoints
         };
 
         return StudentHttpResponse.Ok(response);
-    }
-
-    // 11. POST /api/students/{studentId}/uploads/{recordId}/mark-returned — 标记上传记录为已退回
-    private static async Task<IResult> MarkUploadRecordAsReturned(
-        string studentId,
-        Guid recordId,
-        [FromBody] MarkUploadRecordAsReturnedRequest request,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (string.IsNullOrWhiteSpace(studentId))
-            return StudentHttpResponse.BadRequest("StudentId is required");
-
-        var success = await imageUploadService.MarkUploadRecordAsReturnedAsync(
-            recordId, studentId, request.Comments ?? string.Empty, request.ReturnReason).ConfigureAwait(false);
-
-        if (!success)
-            return StudentHttpResponse.BadRequest("Upload record not found or cannot be returned");
-
-        return StudentHttpResponse.Ok();
     }
 
     // 12. DELETE /api/students/{studentId}/uploads/{recordId}/after-review — 审核后删除上传记录
@@ -382,70 +294,5 @@ public static partial class ImageUploadHttpEndpoints
         };
 
         return StudentHttpResponse.Ok(result);
-    }
-
-    // 16. GET /api/uploads/processing — 查询处理中的上传记录
-    private static async Task<IResult> GetProcessingUploadRecords(
-        [FromQuery] int? page,
-        [FromQuery] int? pageSize,
-        ImageUploadDomainService imageUploadService)
-    {
-        var normalizedPage = Math.Max(page ?? 1, 1);
-        var normalizedPageSize = Math.Clamp(pageSize is > 0 ? pageSize.Value : 20, 1, 100);
-
-        var (items, totalCount) = await imageUploadService.GetProcessingUploadRecordsAsync(
-            normalizedPage, normalizedPageSize).ConfigureAwait(false);
-
-        var result = new UploadRecordsPageResult
-        {
-            Items = items.Select(StudentDtoMapper.ToUploadRecordDto).ToList(),
-            TotalCount = totalCount,
-            Page = normalizedPage,
-            PageSize = normalizedPageSize
-        };
-
-        return StudentHttpResponse.Ok(result);
-    }
-
-    // 17. POST /api/uploads/{recordId}/remove-processed — 移除已处理的图片
-    private static async Task<IResult> ScanProcessingUploadRecords(
-        [FromQuery] string? cursor,
-        [FromQuery] int? pageSize,
-        ProcessingUploadScanService scanService,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return StudentHttpResponse.Ok(await scanService.ScanAsync(cursor, pageSize ?? 50, cancellationToken)
-                .ConfigureAwait(false));
-        }
-        catch (ArgumentException)
-        {
-            return StudentHttpResponse.BadRequest("Invalid cursor or page size.");
-        }
-    }
-
-    private static async Task<IResult> RemoveProcessedImages(
-        Guid recordId,
-        [FromBody] RemoveProcessedImagesRequest request,
-        ImageUploadDomainService imageUploadService)
-    {
-        if (request.ImagePaths.Count == 0)
-            return StudentHttpResponse.BadRequest("At least one image path is required");
-
-        var result = await imageUploadService.RemoveProcessedImagesAsync(
-            recordId, request.ImagePaths.ToList()).ConfigureAwait(false);
-
-        var response = new RemoveProcessedImagesResponse
-        {
-            Success = result.Success,
-            RecordDeleted = result.RecordDeleted,
-            RemainingImageCount = result.RemainingImageCount,
-            ErrorKind = result.ErrorKind == Domain.Services.RemoveProcessedImagesErrorKind.UnknownRecord
-                ? "unknown_record"
-                : "none"
-        };
-
-        return StudentHttpResponse.Ok(response);
     }
 }

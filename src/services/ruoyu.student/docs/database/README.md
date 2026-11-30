@@ -11,12 +11,8 @@
 | student_profile | 学生档案 | [tables/student_profile.md](./tables/student_profile.md) |
 | student_user_mapping | 学生与 Identity 账户映射 | [tables/student_user_mapping.md](./tables/student_user_mapping.md) |
 | student_open_subjects | 学生开放学科 | [tables/student_open_subjects.md](./tables/student_open_subjects.md) |
-| source_handoff_receipt | 原消费回执与永久目标引用 | [tables/source_handoff_receipt.md](./tables/source_handoff_receipt.md) |
-| upload_source_snapshot | 显式不可变来源与受保护原键 | [tables/upload_source_snapshot.md](./tables/upload_source_snapshot.md) |
 | image_upload_record | 图片上传记录 | [tables/image_upload_record.md](./tables/image_upload_record.md) |
 | image_fingerprint | 图片指纹 | [tables/image_fingerprint.md](./tables/image_fingerprint.md) |
-| returned_record_operation | 退回记录幂等操作 | [tables/returned_record_operation.md](./tables/returned_record_operation.md) |
-| upload_record_removal_tombstone | 上传记录删除墓碑 | [tables/upload_record_removal_tombstone.md](./tables/upload_record_removal_tombstone.md) |
 | vocab_memory_card | 词汇学习记忆卡 | [tables/vocab_memory_card.md](./tables/vocab_memory_card.md) |
 | vocab_review_log | 记忆卡评分日志（只追加） | [tables/vocab_review_log.md](./tables/vocab_review_log.md) |
 | vocab_plan | 词汇学习计划 | [tables/vocab_plan.md](./tables/vocab_plan.md) |

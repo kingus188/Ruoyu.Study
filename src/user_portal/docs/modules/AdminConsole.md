@@ -45,7 +45,7 @@ Rotate and remove read the record first and answer `409 record_changed` when the
 
 Each group reports `created`, `not_authorized`, `rejected`, `unavailable` or `not_attempted`. The console stops after the first failed group. `not_authorized` means Emenda rejected the Portal credential. Rejections can include an `errorKind` for the page to display.
 
-A record Student has frozen for Mistake's processing answers `409 source_frozen`; rotating an image while the record is 处理中 is refused.
+Rotating an image while the record is 处理中 is refused.
 
 ### Login quotes
 

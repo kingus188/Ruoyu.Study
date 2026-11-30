@@ -52,7 +52,7 @@ async function run() {
         const pathname=new URL(route.request().url()).pathname
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
         if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:role==='user', canReview:true, canReadOriginals:true,
-          canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true, canAnalyzeRegion:true })
+          canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
           return ok(withImageLinks({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]}))

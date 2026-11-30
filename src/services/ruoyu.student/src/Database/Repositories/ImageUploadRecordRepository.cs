@@ -57,8 +57,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     public async Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit)
     {
         var entities = await _dbContext.Set<ImageUploadRecordEntity>()
-            .Where(e => e.Status == status && e.CreatedAt < cutoff &&
-                !_dbContext.UploadSourceSnapshots.Any(snapshot => snapshot.SourceUploadId == e.Id && !_dbContext.SourceHandoffReceipts.Any(receipt => receipt.SnapshotId == snapshot.SnapshotId)))
+            .Where(e => e.Status == status && e.CreatedAt < cutoff)
             .OrderBy(e => e.CreatedAt)
             .Take(limit)
             .ToListAsync().ConfigureAwait(false);
@@ -76,48 +75,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         return entities.Select(ToModel).ToList();
     }
-
-    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetByStatusPagedAsync(int status, int page, int pageSize)
-    {
-        var query = _dbContext.Set<ImageUploadRecordEntity>()
-            .Where(e => e.Status == status);
-
-        var totalCount = await query.CountAsync().ConfigureAwait(false);
-
-        var entities = await query
-            .OrderByDescending(e => e.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync().ConfigureAwait(false);
-
-        var items = entities.Select(ToModel).ToList();
-        return (items, totalCount);
-    }
-
-    public Task<DateTimeOffset> GetDatabaseTimeAsync(CancellationToken cancellationToken) =>
-        _dbContext.Database.SqlQueryRaw<DateTimeOffset>("SELECT clock_timestamp() AS \"Value\"")
-            .SingleAsync(cancellationToken);
-
-    public async Task<List<ImageUploadRecordModel>> ScanProcessingAsync(
-        DateTimeOffset fence, DateTimeOffset? lastCreatedAt, Guid? lastId, int limit, CancellationToken cancellationToken)
-    {
-        IQueryable<ImageUploadRecordEntity> query = _dbContext.ImageUploadRecords.AsNoTracking()
-            .Where(e => e.Status == 2 && e.ProcessingEnteredAt <= fence);
-
-        if (lastCreatedAt.HasValue && lastId.HasValue)
-        {
-            // PostgreSQL compares UUIDs in the same order used by ORDER BY id.
-            query = _dbContext.ImageUploadRecords.FromSqlInterpolated($"SELECT * FROM image_upload_record WHERE status = 2 AND processing_entered_at <= {fence} AND (created_at, id) < ({lastCreatedAt.Value}, {lastId.Value})")
-                .AsNoTracking();
-        }
-
-        var entities = await query.OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
-            .Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return entities.Select(ToModel).ToList();
-    }
-
-    public Task<bool> IsSourceFrozenAsync(Guid id) =>
-        _dbContext.UploadSourceSnapshots.AsNoTracking().AnyAsync(snapshot => snapshot.SourceUploadId == id && !_dbContext.SourceHandoffReceipts.Any(receipt => receipt.SnapshotId == snapshot.SnapshotId));
 
     public async Task<bool> DeleteAsync(Guid id)
     {

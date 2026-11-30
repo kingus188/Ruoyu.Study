@@ -3,7 +3,6 @@
 ## 开发任务
 
 - [x] 确认 teacher_portal 审核页面调用了哪些 student 接口
-- [x] 核对 `MarkUploadRecordAsReturned` 的状态校验
 - [x] 核对 `DeleteUploadRecordAfterReview` 的权限校验
 - [x] 核对查询接口的 student_id 校验
 

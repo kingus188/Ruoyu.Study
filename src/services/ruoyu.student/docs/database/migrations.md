@@ -4,6 +4,7 @@
 
 | 迁移名称 | 日期 | 说明 |
 |----------|------|------|
+| RetireMistakeSourceIntegration | 2026-11-30 | Drops the retired Mistake source integration schema (snapshots, handoff receipts, returned operations, removal tombstones, their guards and the scan fence). Refuses while any of those tables holds a row; Down recreates the empty schema. See [Mistake source integration removal](#mistake-source-integration-removal). |
 | AddSharedOriginal | 2026-11-30 | Creates `shared_original` (unique student and server hash) and `original_hold` (one reference per image, holder kind and owner ID). No changes to historical upload records or fingerprints; no backfill. Startup and migrations use the same SQL; Down refuses once any original has been registered. See [shared original intake](../modules/ImageUpload/ImageUploadSubmit.md#shared-original-intake). |
 | InitialCreate | 2026-05-01 | 创建 student_profile, student_user_mapping, student_open_subjects 表 |
 | AddIsDefaultToStudentUserMapping | 2026-05-01 | 为 student_user_mapping 添加 is_default 字段 |
@@ -104,19 +105,19 @@
 
 `AddUploadSourceSnapshot` 是第15条可发现迁移。正规链、!40库升级与盖章缺表修复共用同一 SQL 原子发布本表/guards，既有 record/revision/fingerprint/tombstone 保持。启动会话 advisory lock 覆盖迁移发现、历史盖章与后续收敛，串行化多实例初始化；纯 EF 工具迁移仍在停写、单迁移进程维护窗口执行。取消、无权限或 SQL 失败不发布半套新 guard。
 
-任何快照存在时 Down 在独占锁下失败且保全数据，不能回退 guardless app/删除 pin。空表且所有消费者/写方停机、已有备份时允许受控 Down。备份恢复必须含新表、原来源与 guards，并保留原对象存储；恢复后 GET 同一 manifest，SQL 和对象删除仍受保护。启用/禁用与回退顺序见[部署](../development/Deployment.md#来源快照启用与回退)，协议见[来源快照](../Integration/Mistake/SourceSnapshot.md)。
+任何快照存在时 Down 在独占锁下失败且保全数据，不能回退 guardless app/删除 pin。空表且所有消费者/写方停机、已有备份时允许受控 Down。备份恢复必须含新表、原来源与 guards，并保留原对象存储；恢复后 GET 同一 manifest，SQL 和对象删除仍受保护。（本能力已由 `RetireMistakeSourceIntegration` 退役，见文末。）
 
 ## 来源交接迁移与永久归档
 
-第16条AddSourceHandoffReceipt（20261003020000）创建[原消费receipt](./tables/source_handoff_receipt.md)、唯一身份和RESTRICT snapshot FK；移除snapshot→current FK，以active/archived最终guards替换永久current冻结。原snapshot/keys及历史owner永不变，所有receipt targets永久pin。正规EF链、model snapshot、盖章修复和共用initializer覆盖同SQL；并发重复启动不恢复旧FK/freeze。旧snapshot仍存在而current已删除的归档库合法。
+第16条AddSourceHandoffReceipt（20261003020000）创建原消费receipt、唯一身份和RESTRICT snapshot FK；移除snapshot→current FK，以active/archived最终guards替换永久current冻结。原snapshot/keys及历史owner永不变，所有receipt targets永久pin。正规EF链、model snapshot、盖章修复和共用initializer覆盖同SQL；并发重复启动不恢复旧FK/freeze。旧snapshot仍存在而current已删除的归档库合法。
 
-receipt与精确消费最终元组同tx、deferred guards拒绝部分COMMIT；原current/fingerprint/tombstone保留既有规则。非空receipt禁止Down和旧binary/helper回退，空receipt也须停所有写方/消费者、完整备份并先处理旧snapshot不可逆边界。完整dump/restore含snapshot/receipt/current/fingerprint/tombstone与函数/trigger/FK，原对象桶保留；恢复后历史同payload回放与active/archived保护核对，见[部署](../development/Deployment.md#来源交接启用与恢复)。
+receipt与精确消费最终元组同tx、deferred guards拒绝部分COMMIT；原current/fingerprint/tombstone保留既有规则。非空receipt禁止Down和旧binary/helper回退，空receipt也须停所有写方/消费者、完整备份并先处理旧snapshot不可逆边界。完整dump/restore含snapshot/receipt/current/fingerprint/tombstone与函数/trigger/FK，原对象桶保留；恢复后历史同payload回放与active/archived保护核对（本能力已退役，见文末）。
 
 ## 自由复习迁移与回退
 
 `20261011040000_AddVocabularyFreeReviews` 晚于ReviewState，复用原题目表、student FK与非NULL plan FK。Up只去掉plan_id非空并添加 `plan_id IS NOT NULL OR kind=2` CHECK，不改既有题目/作答/卡/日志。initializer先修缺表，再在现有session advisory lock和事务下收敛，盖章仍NOT NULL、缺表、重复/并发启动均修复；model snapshot同步可空导航与CHECK。
 
-Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据/约束/迁移历史；无NULL才恢复NOT NULL并移除CHECK。旧二进制读NULL不兼容，不能一般性代码回退；[部署](../development/Deployment.md#自由复习升级与回退)定义先全部升级再启用入口的顺序。专项测试核验存量指纹、CHECK/FK与级联；MigrationDiscovery独立完整ID链与SourceSnapshot恢复断言持续保留。
+Down在独占表锁下先检查NULL题，有则固定异常失败并保留数据/约束/迁移历史；无NULL才恢复NOT NULL并移除CHECK。旧二进制读NULL不兼容，不能一般性代码回退；[部署](../development/Deployment.md#自由复习升级与回退)定义先全部升级再启用入口的顺序。专项测试核验存量指纹、CHECK/FK与级联；MigrationDiscovery独立完整ID链持续保留。
 
 ## 填字母存储迁移与回退
 
@@ -185,6 +186,12 @@ Down 删除视图和表，全部听课记录随之丢失；执行前先停写并
 ## StorageReferences removal
 
 `20261107010000_DropStorageReferenceSnapshots` drops the `storage_reference_snapshot` table and its `guard_storage_reference_snapshot` function ([ADR-0030](../../../../../docs/adr/0030-portal-hosted-administration.md) step 4). Snapshots expire and are not business data, so a non-empty table is dropped too. Startup also drops the table, so a database stamped with the migration but still holding it converges. Down recreates the empty table; older binaries recreate it themselves at startup, so rolling back the service without Down is safe. `StorageReferenceRemovalPostgresTests` covers migration, startup and Down.
+
+## Mistake source integration removal
+
+`20261130100000_RetireMistakeSourceIntegration` drops the schema of the retired Mistake source integration: the `upload_source_snapshot`, `source_handoff_receipt`, `returned_record_operation` and `upload_record_removal_tombstone` tables, their guard functions and the `trg_acquired_upload_source`/`trg_active_source_truncate` triggers on `image_upload_record`, and the scan fence (`processing_entered_at`, `trg_processing_entered_at`, `IX_image_upload_record_status_created_at_id`). Emenda #23 removed the only consumer. Unlike StorageReferences these tables held integration history, so Up locks them and fails with the table name while any of them holds a row; nothing is dropped in that case. Startup runs the same SQL (`RetiredMistakeSourceSchema.DropSql`), so a stamped database converges. Down recreates the empty schema and backfills `processing_entered_at` for Processing rows.
+
+Older binaries map `processing_entered_at`, so roll the service back only after running Down (migrate to `20261130000000_AddSharedOriginal`). `RetireMistakeSourceIntegrationPostgresTests` covers the migration, the refusal, Down and startup convergence.
 
 
 ## Multiple notebook family sources

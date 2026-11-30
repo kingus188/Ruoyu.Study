@@ -12,7 +12,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
+| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -31,7 +31,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并 | Student、所有 Portal |
 | Ruoyu.Study.MistakeBff.HttpClients | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复）；Mistake 端点现由外部仓库 Emenda 提供且 门户保留错题识别、查看及审核接口（ADR-0031），本库只服务 Portal 面，机器合同以库内 vendored 副本为消费方快照 | PortalAuthBff.Shared、MistakeReviewBff.Shared、MistakeUploadBff.Shared |
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO | teacher_portal |
-| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal |
+| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（8 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal |
 | Ruoyu.Study.PortalAuthBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared` | Portal 认证 / 学生 / 枚举 / SSO 公共 BFF 端点共享库 | user_portal、teacher_portal |
 | Ruoyu.Study.AdminConsole.Shared | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared` | Portal administration through ASP.NET Core OpenID Connect with SignaCore, authorization code + PKCE, server-side sessions, CSRF, RP-initiated logout, the `role=admin` sign-in gate, and the `AdminConsole` policy（[ADR-0030](docs/adr/0030-portal-hosted-administration.md)） | user_portal、teacher_portal |
 | Ruoyu.Study.LoginQuotes.Shared | `src/ruoyu.common/backend/Ruoyu.Study.LoginQuotes.Shared` | 登录页激励语轮换池：规则、可选 AI 候选生成、EF 存储与路由（ADR-0030） | student（规则与生成器）、teacher_portal |
@@ -104,7 +104,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 ```
 
 **关键调用链：**
-- Emenda → Student HTTP（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）；审核退回不再创建 Student 退回记录（ADR-0031）
+- Emenda → Student HTTP：为抽取任务持有、读取、释放学生共享原图（`emenda-jobs/{jobId}/originals`，ADR-0014 服务身份 `originals.hold`）；Emenda #23 起不再轮询采集，Student 的扫描、移除、退回回执、来源快照与交接接口已删除
 - Emenda → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Emenda → VL Provider (HTTP)：视觉语言图片分析
 - Emenda → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
@@ -118,7 +118,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - User Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`，ADR-0031）：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student HTTP: presigned image URLs and teacher assignment image promotion.
 - Exercita → Student HTTP: durable cleanup of removed teacher assignment images, thumbnails and retained staging copies via `StudentService:Url`; student submission images remain separate.
-- Teacher Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`）：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
+- Teacher Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`）：获取预签名 URL（GetPresignedUrl）、错题列表与详情
 
 ## 基础设施
 
@@ -167,12 +167,12 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；已掌握词与待复习词列表 GET .../words；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；optional vocabulary class summary via `POST /api/vocabulary/roster/summary` (100 managed students per batch), with individual reads by default and on batch failure；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
-| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, DeleteMistakeItem |
+| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem |
 | User Portal API / Teacher Portal API | Exercita | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
 | Student | Lexarbor | HTTP | 5008 | Forwards learner-bound vocabulary requests with the learning key. Book and unit browsing use the catalog key. Notebook search uses the integration key. |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
-| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）；审核退回不再创建 Student 退回记录（ADR-0031），调用以 ADR-0014 RS256 服务身份认证 |
+| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | 共享原图持有/读取/释放（`emenda-jobs/{jobId}/originals`），调用以 ADR-0014 RS256 服务身份（`originals.hold`）认证 |
 | Emenda（外部仓库） | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Emenda（外部仓库） | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析（`VlAnalyzer:*` 配置注入 Emenda 容器） |
 | Emenda（外部仓库） | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023；配置键不变，注入 Emenda 容器） |

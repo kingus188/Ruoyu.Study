@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Data.Common;
-using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
@@ -13,7 +11,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -32,7 +29,8 @@ using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
-internal sealed class SourceSnapshotFixture : IAsyncDisposable
+/// <summary>An owned, disposable Student PostgreSQL database with an exact-key object store and an optional HTTPS host.</summary>
+internal sealed class StudentPostgresFixture : IAsyncDisposable
 {
     private readonly string _admin;
     internal string Name { get; }
@@ -45,15 +43,12 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     internal Mock<IOssService> Oss { get; } = new();
     internal ConcurrentBag<string> Deletes { get; } = [];
     internal ConcurrentBag<string> Downloads { get; } = [];
-    internal Func<Microsoft.AspNetCore.Http.HttpContext, Task>? BeforeRequest { get; set; }
     internal Func<string, Task>? BeforeDownload { get; set; }
-    internal Func<string, Task>? BeforeDelete { get; set; }
     internal bool FailDelete { get; set; }
-    internal CommitFault Commit { get; } = new();
     internal WebApplication? App { get; private set; }
     internal HttpClient? Client { get; private set; }
 
-    private SourceSnapshotFixture(string admin, string name)
+    private StudentPostgresFixture(string admin, string name)
     {
         _admin = admin; Name = name; Connection = new NpgsqlConnectionStringBuilder(admin) { Database = name }.ConnectionString;
         Directory.CreateDirectory(Root);
@@ -63,13 +58,13 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         Oss.Setup(oss => oss.DownloadAsync(It.IsAny<string>())).Returns(async (string key) =>
         { Downloads.Add(key); if (BeforeDownload is not null) await BeforeDownload(key); return await Files.DownloadAsync(key); });
         Oss.Setup(oss => oss.DeleteAsync(It.IsAny<string>())).Returns(async (string key) =>
-        { Deletes.Add(key); if (BeforeDelete is not null) await BeforeDelete(key); if (FailDelete) throw new IOException("Injected object delete failure."); return await Files.DeleteAsync(key); });
+        { Deletes.Add(key); if (FailDelete) throw new IOException("Injected object delete failure."); return await Files.DeleteAsync(key); });
         Oss.Setup(oss => oss.ObjectExistsAsync(It.IsAny<string>())).Returns((string key) => Files.ObjectExistsAsync(key));
         Oss.Setup(oss => oss.UploadAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<string>(), OssBucket.Uploads, It.IsAny<string>()))
             .Returns(async (byte[] bytes, string file, string media, OssBucket bucket, string folder) =>
             { var key = $"uploads/{folder}/{file}"; await Files.WriteAsync(key, bytes); return key; });
         using var caKey = RSA.Create(2048);
-        var caRequest = new CertificateRequest("CN=Isolated Source Snapshot CA", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var caRequest = new CertificateRequest("CN=Isolated Student Test CA", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         caRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
         _ca = caRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
@@ -89,25 +84,24 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         }
     }
 
-    internal static async Task<SourceSnapshotFixture> CreateAsync(bool initialize = true)
+    internal static async Task<StudentPostgresFixture> CreateAsync(bool initialize = true)
     {
         var admin = Environment.GetEnvironmentVariable("STUDENT_SCAN_TEST_CONNECTION");
         if (string.IsNullOrWhiteSpace(admin)) throw Xunit.Sdk.SkipException.ForSkip("Set STUDENT_SCAN_TEST_CONNECTION to an owned PostgreSQL 15 instance.");
-        var name = "student_snapshot_" + Guid.NewGuid().ToString("N");
+        var name = "student_test_" + Guid.NewGuid().ToString("N");
         await using var connection = new NpgsqlConnection(admin); await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", connection); await command.ExecuteNonQueryAsync();
-        var fixture = new SourceSnapshotFixture(admin, name);
+        var fixture = new StudentPostgresFixture(admin, name);
         if (initialize)
         { await using var context = fixture.Context(); await DatabaseInitializer.InitializeAsync(context, NullLoggerFactory.Instance); }
         return fixture;
     }
 
-    internal StudentDbContext Context() => new(new DbContextOptionsBuilder<StudentDbContext>().UseNpgsql(Connection).AddInterceptors(Commit).Options);
-    internal UploadSourceSnapshotRepository Snapshots(StudentDbContext context) => new(context, Oss.Object);
+    internal StudentDbContext Context() => new(new DbContextOptionsBuilder<StudentDbContext>().UseNpgsql(Connection).Options);
     internal SourceObjectProtection Protection(StudentDbContext context) => new(context, NullLogger<SourceObjectProtection>.Instance);
     internal ImageUploadDomainService Domain(StudentDbContext context, IUnitOfWork? uow = null) => new(
-        new ImageUploadRecordRepository(context), new ImageFingerprintRepository(context), new UploadRecordRemovalTombstoneRepository(context),
-        new ReturnedRecordOperationRepository(context), uow ?? new UnitOfWork(context), Oss.Object, new UploadAnalysisQueue(),
+        new ImageUploadRecordRepository(context), new ImageFingerprintRepository(context),
+        uow ?? new UnitOfWork(context), Oss.Object, new UploadAnalysisQueue(),
         NullLogger<ImageUploadDomainService>.Instance, Protection(context));
 
     internal async Task<ImageUploadRecordModel> SeedAsync(string[]? paths = null, int status = 2, string[]? types = null, int[]? rotations = null, IReadOnlyDictionary<string, byte[]>? bytes = null)
@@ -137,11 +131,8 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
     { await using var connection = new NpgsqlConnection(Connection); await connection.OpenAsync(); await using var command = new NpgsqlCommand(sql, connection); command.Parameters.AddRange(parameters); await command.ExecuteNonQueryAsync(); }
     internal async Task<T> ScalarAsync<T>(string sql)
     { await using var connection = new NpgsqlConnection(Connection); await connection.OpenAsync(); await using var command = new NpgsqlCommand(sql, connection); return (T)(await command.ExecuteScalarAsync() ?? throw new InvalidOperationException("Scalar was null.")); }
-    internal ConcurrentQueue<(string Method,string Path)> Requests {get;}=new();
-    internal string Route(ImageUploadRecordModel record) => $"/api/integrations/mistake/uploads/{record.Id}/snapshots/{record.ContentRevision}";
 
-    internal async Task StartAsync(bool enabled = true, bool strict = false,
-        string? databaseConnection = null, DbCommandInterceptor? commands = null, bool handoffsEnabled = false)
+    internal async Task StartAsync()
     {
         Client?.Dispose(); if (App is not null) await App.DisposeAsync();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = Root });
@@ -151,55 +142,28 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         {
             ["SharedOriginals:PortalKey"] = Name,
             ["SharedOriginals:EnabledStudents:0"] = "student-a",
-            [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = strict.ToString(),
-            [MistakeIntegrationTrust.Section + ":SourceSnapshots:Enabled"] = enabled.ToString(),
-            [MistakeIntegrationTrust.Section + ":SourceHandoffsEnabled"] = handoffsEnabled.ToString(),
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:KeyId"] = "fixture",
             [MistakeIntegrationTrust.Section + ":PublicKeys:0:PublicKeyPath"] = Path.Combine(Root, "public.pem")
         };
         builder.Configuration.AddInMemoryCollection(config);
         builder.Services.AddSharedOriginals();
         builder.Services.AddMistakeIntegrationAuthentication(builder.Configuration);
-        builder.Services.AddDbContext<StudentDbContext>(options =>
-        {
-            options.UseNpgsql(databaseConnection ?? Connection).AddInterceptors(Commit);
-            if (commands is not null) options.AddInterceptors(commands);
-        });
+        builder.Services.AddDbContext<StudentDbContext>(options => options.UseNpgsql(Connection));
         builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
         builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
         builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
         builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepository>();
         builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
-        builder.Services.AddScoped<IUploadRecordRemovalTombstoneRepository, UploadRecordRemovalTombstoneRepository>();
-        builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOperationRepository>();
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-        builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
-        builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
         builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
         builder.Services.AddScoped<ImageUploadDomainService>(); builder.Services.AddScoped<StudentProfileDomainService>();
-        builder.Services.AddScoped<ProcessingUploadScanService>();
         builder.Services.AddScoped<StudentUserMappingDomainService>(); builder.Services.AddScoped<StudentOpenSubjectDomainService>();
         builder.Services.AddSingleton(Oss.Object); builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
-        App = builder.Build(); App.Use(async (context,next)=>{Requests.Enqueue((context.Request.Method,context.Request.Path.Value ?? ""));if (BeforeRequest is not null) await BeforeRequest(context);await next(context);}); App.UseAuthentication(); App.UseAuthorization();
-        App.MapStudentHttpEndpoints(); App.MapSourceSnapshotHttpEndpoints(); App.MapSourceHandoffHttpEndpoints(); App.MapImageUploadHttpEndpoints(); App.MapSharedOriginalEndpoints(); App.MapOssHttpEndpoints(); await App.StartAsync();
+        App = builder.Build(); App.UseAuthentication(); App.UseAuthorization();
+        App.MapStudentHttpEndpoints(); App.MapImageUploadHttpEndpoints(); App.MapSharedOriginalEndpoints(); App.MapOssHttpEndpoints(); await App.StartAsync();
         var handler = CreateTrustedHandler();
         Client = new HttpClient(handler) { BaseAddress = new Uri(App.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), Timeout = TimeSpan.FromSeconds(40) };
     }
-
-    internal string WritePrivateSigningKey()
-    {
-        var path = Path.Combine(Root,"private.pem");
-        File.WriteAllText(path,_rsa.ExportPkcs8PrivateKeyPem());
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path,UnixFileMode.UserRead|UnixFileMode.UserWrite);
-        return path;
-    }
-    internal string WriteTrustedCa()
-    {
-        var path = Path.Combine(Root, "ca.pem");
-        File.WriteAllText(path, _ca.ExportCertificatePem());
-        return path;
-    }
-    internal X509Certificate2 TlsCertificate => _server;
 
     internal HttpClientHandler CreateTrustedHandler()
     {
@@ -214,7 +178,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         return handler;
     }
 
-    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scope = "uploads.snapshot",
+    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scope = "originals.hold",
         HttpContent? content = null, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(method, path) { Content = content };
@@ -225,35 +189,6 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         return await Client!.SendAsync(request, cancellationToken);
     }
 
-    internal async Task<string> BackupAsync()
-    {
-        var container = Environment.GetEnvironmentVariable("STUDENT_SNAPSHOT_TEST_PG_CONTAINER");
-        if (string.IsNullOrWhiteSpace(container)) return await LocalPostgresAsync("pg_dump", []);
-        return await ProcessAsync("docker", ["exec", container, "pg_dump", "-U", "postgres", "-d", Name]);
-    }
-    internal async Task RestoreAsync(string dump)
-    {
-        var container = Environment.GetEnvironmentVariable("STUDENT_SNAPSHOT_TEST_PG_CONTAINER");
-        if (string.IsNullOrWhiteSpace(container)) await LocalPostgresAsync("psql", ["-X", "-v", "ON_ERROR_STOP=1"], dump);
-        else await ProcessAsync("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-d", Name], dump);
-    }
-    private Task<string> LocalPostgresAsync(string executable, string[] options, string? input = null)
-    {
-        var cs = new NpgsqlConnectionStringBuilder(Connection);
-        if (cs.Host is null || !Path.IsPathRooted(cs.Host) || string.IsNullOrEmpty(cs.Username) || !string.IsNullOrEmpty(cs.Password))
-            throw Xunit.Sdk.SkipException.ForSkip("Configure the owned PostgreSQL test container or a local password-free test socket.");
-        return ProcessAsync(executable, ["-h", cs.Host, "-p", cs.Port.ToString(), "-U", cs.Username, "-d", Name, ..options], input);
-    }
-    private static async Task<string> ProcessAsync(string executable, string[] args, string? input = null)
-    {
-        var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input is not null };
-        foreach (var arg in args) start.ArgumentList.Add(arg);
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
-        if (input is not null) { await process.StandardInput.WriteAsync(input); process.StandardInput.Close(); }
-        await process.WaitForExitAsync(); Assert.True(process.ExitCode == 0, "Owned PostgreSQL backup/restore failed.");
-        await error; return await output;
-    }
     public async ValueTask DisposeAsync()
     {
         Client?.Dispose(); if (App is not null) await App.DisposeAsync();
@@ -261,16 +196,5 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
         await using var connection = new NpgsqlConnection(_admin); await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"DROP DATABASE \"{Name}\" WITH (FORCE)", connection); await command.ExecuteNonQueryAsync();
         Directory.Delete(Root, true);
-    }
-
-    internal sealed class CommitFault : DbTransactionInterceptor
-    {
-        internal bool LoseCommitResponse { get; set; }
-        internal Action? CancelBeforeCommit { get; set; }
-        public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData data, InterceptionResult result, CancellationToken cancellationToken=default)
-        {var cancel=CancelBeforeCommit;CancelBeforeCommit=null;cancel?.Invoke();cancellationToken.ThrowIfCancellationRequested();return ValueTask.FromResult(result);}
-
-        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-        { if (LoseCommitResponse) { LoseCommitResponse = false; throw new IOException("Injected lost COMMIT response after database commit."); } return Task.CompletedTask; }
     }
 }

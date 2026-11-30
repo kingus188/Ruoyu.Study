@@ -29,9 +29,7 @@ public sealed class SourceObjectProtection : ISourceObjectProtection
                 var referenced = await context.Database.SqlQuery<bool>($"""
                 SELECT EXISTS(SELECT 1 FROM image_upload_record r,
                   jsonb_array_elements(upload_revision_paths(r.image_paths)) e
-                  WHERE e->>0=upload_revision_text({affectedKey}))
-                  OR EXISTS(SELECT 1 FROM upload_source_snapshot WHERE {affectedKey}=ANY(object_keys))
-                  OR EXISTS(SELECT 1 FROM source_handoff_receipt WHERE {affectedKey}=ANY(target_keys)) AS "Value"
+                  WHERE e->>0=upload_revision_text({affectedKey})) AS "Value"
                 """).SingleAsync(cancellationToken);
                 if (referenced) { Deferred(key, "ReferencedSource"); return false; }
             }

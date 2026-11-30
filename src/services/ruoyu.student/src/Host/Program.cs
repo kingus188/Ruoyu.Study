@@ -63,18 +63,13 @@ builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepo
 builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepository>();
 builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
 builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
-builder.Services.AddScoped<IUploadRecordRemovalTombstoneRepository, UploadRecordRemovalTombstoneRepository>();
-builder.Services.AddScoped<IReturnedRecordOperationRepository, ReturnedRecordOperationRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ISourceObjectProtection, SourceObjectProtection>();
-builder.Services.AddScoped<IUploadSourceSnapshotRepository, UploadSourceSnapshotRepository>();
-builder.Services.AddScoped<ISourceHandoffRepository, SourceHandoffRepository>();
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddSharedOriginals();
-builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddLexarborClients(builder.Configuration);
@@ -166,8 +161,6 @@ app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();
 app.MapSharedOriginalEndpoints();
 app.MapOssHttpEndpoints();
-app.MapSourceSnapshotHttpEndpoints();
-app.MapSourceHandoffHttpEndpoints();
 app.MapTextbookAudioHttpEndpoints();
 app.MapListeningCalendar();
 app.MapLoginQuoteHttpEndpoints();

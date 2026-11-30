@@ -225,7 +225,6 @@ public sealed class ConsoleUploadsController(
             return ex.StatusCode switch
             {
                 HttpStatusCode.NotFound => AdminConsoleResults.NotFound("上传记录不存在，可能已被删除"),
-                HttpStatusCode.Conflict => AdminConsoleResults.Fail(409, "source_frozen", "这条记录正在交给错题处理，暂时不能修改"),
                 HttpStatusCode.BadRequest => AdminConsoleResults.Invalid(invalid ?? "学生服务没有接受这次修改，请刷新后重试"),
                 _ => AdminConsoleResults.Unavailable("学生服务暂时不可用，请稍后重试"),
             };
