@@ -1,5 +1,3 @@
-using System.Net.Http.Headers;
-using Microsoft.Extensions.DependencyInjection;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 namespace Ruoyu.Study.MistakeBff.HttpClients;
@@ -7,8 +5,6 @@ namespace Ruoyu.Study.MistakeBff.HttpClients;
 /// <summary>Mistake pictures never expose an anonymous signing path or a storage URL.</summary>
 public static class MistakeImages
 {
-    public const string ClientName = "MistakeImages";
-
     /// <summary>
     /// The prefix Emenda's retired conversation collection wrote to (mistake-http-v11). Its objects belong to no
     /// mistake any more and may hold other students' evidence, so Portal never signs or links them.
@@ -66,10 +62,6 @@ public static class MistakeImages
                 size => LocalUrl(item, region.SourceImagePath, index, size), list);
         }).ToList();
     }
-
-    public static IHttpClientBuilder AddMistakeImages(this IServiceCollection services)
-        => services.AddHttpClient(ClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
-            .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
     /// <summary>Reads one picture of an already authorized mistake through Emenda, at a display size.</summary>
     public static async Task<(byte[] Bytes, string MediaType)> ReadAsync(IEmendaHttpClient emenda, MistakeItemDto item, int index,
