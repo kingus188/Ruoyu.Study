@@ -14,18 +14,16 @@ public class MistakeController : ControllerBase
     private readonly IMistakeHttpClient _mistakeClient;
     private readonly StudentAuthorizationService _studentAuthorization;
     private readonly ILogger<MistakeController> _logger;
-    private readonly IHttpClientFactory _images;
     private readonly WorksheetOutcomeReader? worksheetOutcomes;
 
     public MistakeController(
         IMistakeHttpClient mistakeClient,
         StudentAuthorizationService studentAuthorization,
-        ILogger<MistakeController> logger, IHttpClientFactory images, WorksheetOutcomeReader? worksheetOutcomes = null)
+        ILogger<MistakeController> logger, WorksheetOutcomeReader? worksheetOutcomes = null)
     {
         _mistakeClient = mistakeClient;
         _studentAuthorization = studentAuthorization;
         _logger = logger;
-        _images = images;
         this.worksheetOutcomes = worksheetOutcomes;
     }
 

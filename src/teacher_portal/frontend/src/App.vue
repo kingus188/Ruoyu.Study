@@ -4,7 +4,6 @@
     role-name="教师"
     role-en="TEACHER"
     :user-name="'教师账号'"
-    :user-subtitle="subjectLabel || '教学账号'"
     :account="userInfo?.username || userInfo?.phone || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
@@ -69,7 +68,6 @@
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
-          role="teacher"
           role-name="教师"
           role-label="教师"
           :user-name="'教师账号'"
@@ -177,7 +175,6 @@ const subjectNames = computed(() => {
   if (typeof label === 'string' && label.trim()) return label.split(/[/、,，]/).map(item => item.trim()).filter(Boolean)
   return teacherSubjects.value.map(id => SUBJECT_NAMES[id]).filter(Boolean)
 })
-const subjectLabel = computed(() => subjectNames.value.join(' / ') || userInfo.value?.subjectsName || '教学账号')
 
 restoreSession()
 

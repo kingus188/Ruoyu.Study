@@ -101,7 +101,6 @@ interface ProfileStudent {
 }
 
 const props = withDefaults(defineProps<{
-  role: 'student' | 'teacher'
   roleName: string
   roleLabel: string
   userName: string

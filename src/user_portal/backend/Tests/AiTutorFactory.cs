@@ -77,7 +77,6 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.AddSingleton(Emenda.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.AddHttpClient("StudentSharedOriginals").ConfigurePrimaryHttpMessageHandler(() => Originals);
-            services.AddHttpClient(MistakeImages.ClientName).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();

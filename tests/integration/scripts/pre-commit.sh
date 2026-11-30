@@ -243,8 +243,9 @@ for dir in src/user_portal/frontend src/teacher_portal/frontend; do
     if [ -d "$dir" ] && [ -f "$dir/package.json" ]; then
         echo ""
         echo "  编译: $dir"
-        (cd "$dir" && npm install --silent 2>/dev/null && npm run build) || true
-        if [ -d "$dir/dist" ]; then
+        # A previous dist/ must not stand in for this build: vue-tsc fails before vite empties it.
+        rm -rf "$dir/dist"
+        if (cd "$dir" && npm install --silent 2>/dev/null && npm run build); then
             echo "  ✅ 成功"
         else
             echo "  ⚠️  失败 (可能因 Node.js 版本不满足要求，跳过)"

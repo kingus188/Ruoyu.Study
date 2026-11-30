@@ -25,18 +25,15 @@ public class HomeworkController : ControllerBase
     private readonly HomeworkProxyService _proxy;
     private readonly StudentAuthorizationService _authz;
     private readonly IStudentHttpClient _studentClient;
-    private readonly ILogger<HomeworkController> _logger;
 
     public HomeworkController(
         HomeworkProxyService proxy,
         StudentAuthorizationService authz,
-        IStudentHttpClient studentClient,
-        ILogger<HomeworkController> logger)
+        IStudentHttpClient studentClient)
     {
         _proxy = proxy;
         _authz = authz;
         _studentClient = studentClient;
-        _logger = logger;
     }
 
     // GET /api/homework/{id}: homework details with studentId in the query.

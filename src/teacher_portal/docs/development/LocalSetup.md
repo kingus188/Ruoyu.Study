@@ -49,7 +49,6 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 | 配置路径 | 说明 | 默认值 |
 |----------|------|--------|
 | Admin:ApiKey | 管理员接口认证 Key | `test-admin-key-2026` |
-| Sso:AllowedOrigins | SSO 允许的来源域名 | `["http://localhost:5173", "https://ry.zhoufan.asia"]` |
 | Cors:AllowedOrigins | CORS 允许的来源域名 | `["http://localhost:5174"]` |
 
 ### 子路径部署说明
