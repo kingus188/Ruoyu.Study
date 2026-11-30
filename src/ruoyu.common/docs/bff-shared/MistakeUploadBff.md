@@ -6,7 +6,7 @@
 
 引用方：user_portal、teacher_portal
 
-The controllers expose nine endpoints for staging, image access and historical record management.
+The controllers expose eight endpoints for staging, image access and historical record management.
 
 ## Endpoints
 
@@ -28,7 +28,6 @@ The controllers expose nine endpoints for staging, image access and historical r
 |------|------|------|
 | GET | `/api/pending/list` | List pending records |
 | POST | `/api/pending/batch-status` | Check status in batches |
-| GET | `/api/upload-record/list` | Page through historical records |
 | GET | `/api/upload-record/{id}` | Read record details |
 | DELETE | `/api/upload-record/{id}/image/{imageIndex}` | Delete an image from an existing record |
 | DELETE | `/api/upload-record/{id}` | Delete an existing record |

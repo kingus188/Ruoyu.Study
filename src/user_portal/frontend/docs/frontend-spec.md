@@ -312,7 +312,6 @@ Returned upload details offer deletion or a new complete-set extraction.
 |------|------|
 | 入口显示 | “我的”页保留原 `isTeacher=true` 教师入口；账号菜单另以当次新鲜检查结果过滤站点 |
 | SSO 跳转 | 共享切换函数发送认证 JSON 到目标端；账号与权限通过后保存目标凭据并导航 |
-| 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 
 ---
 
@@ -323,7 +322,6 @@ Returned upload details offer deletion or a new complete-set extraction.
 | 登录与发送验证码 | — | 合同见[后端认证能力](../../docs/modules/Auth/Login.md) |
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/auth/check-teacher` | GET | 检查教师身份 |
-| `/api/auth/teacher-portal-config` | GET | 获取教师门户配置 |
 | `/api/auth/sso` | POST | 接收其他门户的认证 JSON 切换请求 |
 | `/api/student/set-default` | POST | 设置默认学生 |
 | `/api/student/open-subjects` | GET | 获取当前学生已开通的学科列表 |

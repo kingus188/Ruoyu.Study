@@ -65,8 +65,7 @@ User Portal API 在进程启动时从 Consul `config/ruoyu/service-endpoints.jso
     "Url": "http://192.168.100.10:5009"
   },
   "TeacherPortal": {
-    "Url": "http://192.168.100.10:5004",
-    "SsoPath": "/api/auth/sso"
+    "Url": "http://192.168.100.10:5004"
   }
 }
 ```
@@ -179,7 +178,7 @@ location / {
 
 ## SSO 跳转
 
-`teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境必须把 `/teacher/` 路由到 User Web 的统一边缘代理，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。公网网关和 User Web 的代理配置都必须保留路径前缀。
+共享 `portalSwitch.ts` 基于当前 host 向相对路径 `/teacher/api/auth/sso` 发送切换请求。生产环境必须把 `/teacher/` 路由到 User Web 的统一边缘代理，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。公网网关和 User Web 的代理配置都必须保留路径前缀。
 
 ## Console client networks (IKTPSM)
 

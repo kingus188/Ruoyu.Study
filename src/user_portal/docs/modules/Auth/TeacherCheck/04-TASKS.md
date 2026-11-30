@@ -19,14 +19,6 @@
     "action": "评估是否需要将 HttpClient 替换为 IHttpClientFactory",
     "files": ["backend/Controllers/AuthController.cs"],
     "acceptance": "确认是否需要连接池优化，如需要则实施"
-  },
-  {
-    "id": "TASK-03",
-    "status": "implemented",
-    "depends_on": [],
-    "action": "教师门户配置接口",
-    "files": ["backend/Controllers/AuthController.cs"],
-    "acceptance": "返回 ssoPath 配置值"
   }
 ]
 ```
