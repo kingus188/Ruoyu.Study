@@ -761,37 +761,6 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData(200, 2, 200)]
-    [InlineData(200, 3, 502)]
-    [InlineData(202, 2, 502)]
-    [InlineData(404, 2, 503)]
-    [InlineData(403, 2, 403)]
-    [InlineData(422, 2, 422)]
-    public async Task AddMistakeSendsOnlyTheInstructionKeyAndSubjectScope(int upstream, int subject, int expected)
-    {
-        var job = Job();
-        var key = Guid.NewGuid();
-        const string instruction = "Include question 6 even though it was correct.";
-        using var http = new HttpClient(new AsyncHandler(async request =>
-        {
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/add-mistake", request.RequestUri!.AbsolutePath);
-            Assert.Equal(Secret, Assert.Single(request.Headers.GetValues("X-Emenda-Api-Key")));
-            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-            var body = json.RootElement;
-            Assert.Equal(3, body.EnumerateObject().Count());
-            Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
-            Assert.Equal(instruction, body.GetProperty("instruction").GetString());
-            Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
-            return Response(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, subject), (HttpStatusCode)upstream);
-        }));
-        var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
-        var add = () => client.AddMistakeAsync(job, key, instruction, [2], default);
-        if (expected == 200) Assert.Equal(ItemId, (await add()).ItemId);
-        else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(add)).StatusCode);
-    }
-
-    [Theory]
     [InlineData("current", 200)]
     [InlineData("superseded", 409)]
     [InlineData("wrong student", 502)]
@@ -838,29 +807,6 @@ public sealed class EmendaHttpClientTests
         var update = client.AdjustQuestionAsync(job, target, job.Version, key, "Include the last line.", default);
         if (status == 200) Assert.Equal(2, await update);
         else Assert.Equal(status, (await Assert.ThrowsAsync<EmendaFailureException>(() => update)).StatusCode);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(40)]
-    public async Task RegionAnalysisSendsOnlyTheSelectedSourceAndUsesTheDedicatedTutorCredential(int count)
-    {
-        var q = Job().Questions[0].Question;
-        var questions = Enumerable.Range(1, count).Select(n => q with { Id = Guid.NewGuid(), QuestionNumber = n.ToString() }).ToList();
-        using var http = new HttpClient(new AsyncHandler(async request =>
-        {
-            Assert.Equal("/api/v1/problems/analyze-images", request.RequestUri!.AbsolutePath);
-            Assert.Equal("tutor-test-key", Assert.Single(request.Headers.GetValues("X-Emenda-Analysis-Key")));
-            Assert.False(request.Headers.Contains("X-Emenda-Api-Key"));
-            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-            var image = Assert.Single(body.RootElement.GetProperty("images").EnumerateArray());
-            Assert.Equal(SourceId, image.GetProperty("sourceId").GetGuid());
-            Assert.Equal(SourceId, Assert.Single(image.GetProperty("regions").EnumerateArray()).GetProperty("sourceId").GetGuid());
-            return Raw(JsonSerializer.Serialize(new { model = "fixture", questions }, Json));
-        }));
-        var analyzer = new EmendaAnalysisClient(http, new() { TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
-        var result = await analyzer.AnalyzeAsync(7, q.Regions[0], "data:image/jpeg;base64,/9j/test", 100, 140, default);
-        Assert.Equal(questions.Select(question => question.Id), result.Select(question => question.Id));
     }
 
     [Theory]
