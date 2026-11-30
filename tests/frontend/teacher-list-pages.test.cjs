@@ -73,7 +73,6 @@ function harness() {
         return json({ success: true, data: params.get('pageSize') === '1' ? [] : items.map(item => ({ ...item, status: 2 })), total, totalPages: 1 })
       }
       if (url.includes('enum-options')) return json({ subjects: [{ value: 2, displayName: '数学' }, { value: 3, displayName: '英语' }], grades: [], uploadStatuses: [], reviewStatuses: [] })
-      if (url.includes('reanalyze')) return json({ success: true, data: [] })
       return json(loginData)
     },
   })

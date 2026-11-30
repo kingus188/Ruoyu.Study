@@ -12,8 +12,7 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared.Tests;
 
 /// <summary>
 /// IKMFVO subject rule for the item-level endpoints: staff not assigned to the item's
-/// subject get 403 MISTAKE_SUBJECT_FORBIDDEN before any read result is returned, and reanalyze
-/// acts on the item's own student.
+/// subject get 403 MISTAKE_SUBJECT_FORBIDDEN before any read result is returned.
 /// </summary>
 public class MistakeReviewSubjectRuleTests : TestBase
 {
@@ -59,38 +58,6 @@ public class MistakeReviewSubjectRuleTests : TestBase
 
         await AssertSubjectForbiddenAsync(response);
         Factory.MockMistakeClient.Invocations.Should().BeEmpty();
-    }
-
-    // ========== POST /api/mistake/{id}/reanalyze ==========
-
-    [Fact]
-    public async Task Reanalyze_ForwardsTheItemsOwnStudentEvenWhenTheQueryNamesAnother()
-    {
-        SetupItem(subject: 1, studentId: "item-owner");
-        Factory.MockMistakeClient
-            .Setup(c => c.ReanalyzeMistakeItemAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReanalyzeMistakeItemResult { Success = true, JobId = "job-1" });
-
-        using var response = await Client.PostAsJsonAsync(ItemPath + "/reanalyze?studentId=someone-else", new { teacherDescription = "note" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        Factory.MockMistakeClient.Verify(c => c.ReanalyzeMistakeItemAsync(
-            It.IsAny<string>(), It.IsAny<string>(), "item-owner", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-        Factory.MockMistakeClient.Verify(c => c.ReanalyzeMistakeItemAsync(
-            It.IsAny<string>(), It.IsAny<string>(), "someone-else", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Reanalyze_OutOfSubject_KeepsTheExistingResponseWithoutStartingAJob()
-    {
-        SetupItem(subject: 3, studentId: "item-owner");
-
-        using var response = await Client.PostAsJsonAsync(ItemPath + "/reanalyze?studentId=item-owner", new { teacherDescription = "note" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("您没有该科目的操作权限");
-        Factory.MockMistakeClient.Verify(c => c.ReanalyzeMistakeItemAsync(
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private void UseSubjects(params int[] subjects)

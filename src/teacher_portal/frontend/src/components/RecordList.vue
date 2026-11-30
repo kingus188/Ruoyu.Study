@@ -190,7 +190,6 @@
       :loading="detailLoading" :error="detailError" @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @open-preview="openDetailPreview"
-      @reanalyzed="handleReanalyzed"
     />
 
     <CreateTaskModal
@@ -225,7 +224,6 @@ import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
 import { useNavBadges } from '@/composables/useNavBadges'
-import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
@@ -380,17 +378,11 @@ const handleResize = () => {
   resizeTimer = setTimeout(updateSlider, 100)
 }
 
-const { onJobDone, loadActiveOnMount } = useReanalyzePolling()
-
 onMounted(() => {
   window.addEventListener('resize', handleResize)
   if (isLoggedIn.value) {
     loadRecords()
   }
-  // Restore active reanalyze jobs so the list can auto-refresh root cause
-  // when a job completes — even if the teacher never opens a detail drawer
-  // (e.g. after a page refresh with jobs still running from a prior session).
-  void loadActiveOnMount()
 })
 
 onUnmounted(() => {
@@ -399,7 +391,6 @@ onUnmounted(() => {
   invalidateList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
-  if (unsubscribeJobDone) unsubscribeJobDone()
 })
 
 const visiblePages = computed(() => {
@@ -713,62 +704,6 @@ const handleViewProgress = (homeworkId: string, taskTitle = '') => {
   progressTaskTitle.value = taskTitle
   showTaskProgress.value = true
 }
-
-/**
- * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 说明
- * 字段刷新，不重新拉整个列表。applyToItem 同时设置 rootCause 和
- * description 两个字段，因为 RecordCard 展示的是 description。
- * 不改变列表项顺序。
- */
-const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCause: string }) => {
-  const applyToItem = (item: RecordItem): RecordItem => {
-    if (item.id !== itemId) return item
-    return {
-      ...item,
-      rootCause: newRootCause,
-      description: newRootCause,
-    }
-  }
-
-  // 1) 更新 recordList（卡片用）
-  const idx = recordList.value.findIndex(i => i.id === itemId)
-  if (idx >= 0) {
-    const next = [...recordList.value]
-    const updated = applyToItem(next[idx])
-    next[idx] = updated
-    recordList.value = next
-  }
-
-  // 2) 更新 selectedRecord（如果抽屉正是这个 item）
-  if (selectedRecord.value?.id === itemId) {
-    selectedRecord.value = applyToItem(selectedRecord.value)
-  }
-
-  // 3) 更新 detailData（如果详情视图已加载了这个 item）
-  if (detailData.value?.id === itemId) {
-    detailData.value = applyToItem(detailData.value)
-  }
-}
-
-// List-level job-done listener: directly patches recordList for any completed job,
-// not relying on detail drawer being open to the matching item.
-// Handles both 'done' and 'failed' statuses. When a detail drawer (RecordDetail) is open for the same item, the detail's own onJobDone callback shows
-// the toast — here we skip the toast to avoid duplicates, but still patch recordList.
-const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause, errorMessage }) => {
-  if (status === 'done') {
-    handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
-    // Show toast only if no detail drawer is open for this item (avoid duplicate toast)
-    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
-    if (!detailOpen) {
-      showToast('AI 重新分析成功', 'success')
-    }
-  } else if (status === 'failed') {
-    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
-    if (!detailOpen) {
-      showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')
-    }
-  }
-})
 
 const openImageViewer = (item: RecordItem) => {
   const urls = (item.fullscreenUrls || item.imageUrls)?.map(url => resolveImageUrl(url) || '')

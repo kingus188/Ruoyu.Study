@@ -2,7 +2,7 @@
 
 只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。两个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
-当前裁图与退役重分析回归：`node --test tests/frontend/conversation-images.test.cjs tests/frontend/reanalyze-capability.test.cjs`。覆盖带会话的当前裁图读取、URL 回收，以及能力关闭或不可用时不调用旧重分析接口。
+当前裁图回归：`node --test tests/frontend/conversation-images.test.cjs`。覆盖带会话的当前裁图读取与 URL 回收。
 
 ## Homework creation and editing
 

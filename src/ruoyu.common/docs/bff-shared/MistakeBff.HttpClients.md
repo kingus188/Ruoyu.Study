@@ -13,7 +13,7 @@
 ### MistakeHttpClient (`IMistakeHttpClient`)
 
 - 13 个 HTTP 方法，对应错题服务（现为外部仓库 Emenda，ADR-0031）HTTP 端点
-- 包含所有 Mistake 相关 DTO（`MistakeItemDto`、`PendingReviewUploadDto`、`ReanalyzeJobDto` 等）
+- 包含所有 Mistake 相关 DTO（`MistakeItemDto`、`PendingReviewUploadDto` 等）
 - 使用 `HttpClient` + JSON 序列化调用错题服务
 - 调用方凭据：`AddMistakeHttpClient(baseAddress, apiKey)` 在 `apiKey` 非空时由 `MistakeApiKeyHandler` 为每个请求附加 `X-Emenda-Api-Key`——Emenda standalone 产品模式接受的唯一凭据；空值不附加任何头。类型化客户端（如 Portal 管理端 Console 客户端）通过 `AddMistakeApiKey(apiKey)` 获得相同行为。配置键 `MistakeService:ApiKey`（Portal appsettings + 部署脚本 `MISTAKE_API_KEY`，默认空）；凭据值不写日志。历史上的调用方 JWT 透传（`MistakeBearerPassThroughHandler`）已随服务退役移除，Portal 不再向错题提供方转发用户 Authorization 头。
 

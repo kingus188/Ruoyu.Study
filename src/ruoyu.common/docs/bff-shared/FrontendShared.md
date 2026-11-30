@@ -135,7 +135,7 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
 | `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
-| `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `retry`、`close`、`open-preview` | 错题详情（teacher 共用；user_portal 保留本地版本，业务差异过大） | C/D 级第一批 |
 | `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`reupload` | 学生端上传记录详情；退回后可整组重新提交到 Emenda | C/D 级第三批 |
 | `HomeworkAnnotationThumbnail.vue` | `data/HomeworkAnnotationThumbnail.vue` | props: `imageUrl: string`、`documentJson?: string \| null`、`alt?: string`、`fit?: 'cover' \| 'contain'`；原生 `click` | 作业原图缩略图，透明 Canvas 叠加当前 Annotation Document（ADR-0007）；teacher 详情与 user 作业详情共用 | 学生可见批注 |
 | `HomeworkAttachments.vue` | `data/HomeworkAttachments.vue` | props: optional/nullable `attachments` | Teacher material in separate “附件” image and “相关链接” groups; keyboard preview, counts, safe HTTP(S) link rows with `noopener noreferrer`. Empty/invalid groups render nothing; old responses remain valid. Used by student details and teacher review/progress. | Assignment material |
@@ -174,7 +174,7 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 - **基准版本**：ImagePreview 与 EmptyState 以 user_portal 为基准（功能最全，向后兼容）；BaseDrawer 以 teacher_portal/assistant_portal 为基准（更健壮，对 user_portal 形成隐含 bug 修复）。
 - **降级策略**：ImagePreview 通过 `thumbnailUrls.length > 0` 自动分支；EmptyState 通过 `v-if="actionText"` 控制按钮渲染；BaseDrawer 无开关。
 - **StudentSelector 推迟**：依赖 `useStudentContext` composable，与 C/D 级组件（ReviewDetail / AppendImages / UploadZone / RecordDetail / RecordList）一并处理。
-- **RecordCard 不抽取**：业务逻辑差异显著（task 类型 vs reanalyze 徽章），强行抽取会引入 4-5 个 `showXxx` 开关与类型复杂度，收益有限。
+- **RecordCard 不抽取**：业务逻辑差异显著（task 类型、徽章与 RecordItem 字段不同），强行抽取会引入 4-5 个 `showXxx` 开关与类型复杂度，收益有限。
 
 ## 引用方式
 
