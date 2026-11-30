@@ -1,3 +1,4 @@
+using Ruoyu.Study.Student.Database;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -36,6 +37,26 @@ public sealed class SourceObjectProtectionPostgresTests
         await Assert.ThrowsAsync<FileNotFoundException>(() => f.Files.DownloadAsync("uploads/CURRENT.jpg"));
         Assert.True(await f.Files.ObjectExistsAsync(current.ImagePaths[0].Path));
         Assert.Equal(lowerBytes, await File.ReadAllBytesAsync(f.Files.GetFilePath(current.ImagePaths[0].Path)));
+    }
+
+    [Fact]
+    public async Task InUseObjectLockDefersDeletionUntilTheTransactionEnds()
+    {
+        await using var fixture = await StudentPostgresFixture.CreateAsync();
+        var record = await fixture.SeedAsync(status: 5);
+        var key = record.ImagePaths[0].Path;
+        await fixture.SqlAsync($"DELETE FROM image_upload_record WHERE id='{record.Id}'");
+        await using var context = fixture.Context();
+        var protection = fixture.Protection(context);
+
+        await using (var transaction = await context.Database.BeginTransactionAsync())
+        {
+            await SourceObjectLocks.AcquireAsync(context, [key], default);
+            Assert.False(await protection.DeleteIfUnreferencedAsync(key, fixture.Oss.Object));
+            Assert.Empty(fixture.Deletes);
+        }
+
+        Assert.True(await protection.DeleteIfUnreferencedAsync(key, fixture.Oss.Object));
     }
 
     [Fact]
