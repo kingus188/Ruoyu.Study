@@ -1,6 +1,6 @@
 # returned_record_operation — 退回记录幂等操作表
 
-## 基本信息
+Student reads this table to look up operations committed by the retired return workflow.
 
 - 表名：`returned_record_operation`
 - 所属数据库：`ruoyu_study_student`
@@ -29,12 +29,9 @@
 
 ## 重要设计说明
 
-- 该表只由 `POST /api/students/{studentId}/uploads/returned` 在请求携带 `operationId` 时写入；与退回记录、指纹在同一 `SaveChanges` 中持久化。
-- 语义：同 `operationId` + 同 digest 重放 → 返回既有记录（不新建 record、不新建 fingerprint，响应 `replayed=true`）；同 `operationId` + 异 digest → 409 冲突且无副作用；省略 `operationId` 的旧调用方完全不读写本表（兼容窗口）。
-- 存量数据：本表引入前创建的退回记录没有操作行；对这些历史操作回查返回 404，属预期边界，不做回填。
-- 回滚：Mistake 停止传递 `operationId` 即回到旧行为；表保留无副作用。
-
-- [历史退回回执](../../Integration/Mistake/ReturnedReceipt.md)只读本表原行；记录编辑/删除不改变原确认，无新表或迁移。原 GET 仍返回可变 Record/null，原 POST 已删记录重放仍失败。
+- Student looks up historical receipts by `operation_id`. Legacy operations submitted without an ID have no row and return 404.
+- A [return receipt](../../Integration/Mistake/ReturnedReceipt.md) retains its original record ID, digest and timestamp after the upload record is edited or deleted.
+- The separate current-record lookup returns a null record after deletion. Both lookups use the original data without backfill.
 
 ## 被引用关系
 

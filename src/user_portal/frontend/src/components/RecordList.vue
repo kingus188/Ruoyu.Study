@@ -168,7 +168,6 @@
       @delete-image="deleteSingleImage"
       @delete-record="handleDetailDelete"
       @open-preview="handleOpenPreview"
-      whole-set-resubmission
       @reupload="handleReupload"
     />
 

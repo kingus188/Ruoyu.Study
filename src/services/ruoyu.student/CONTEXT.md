@@ -21,7 +21,7 @@ _Avoid_: Subject Assignment、Question Tag
 _Avoid_: Slogan、Banner、Notification
 
 **Upload Record**:
-Student 提交的一批学习图片及其采集生命周期，是向其他学习上下文分发内容的来源。
+A batch of learning images saved by the legacy student upload flow. Student owns historical record queries and management. Emenda creates extraction tasks for new worksheet photos.
 _Avoid_: Mistake Item、Homework、Document File
 
 **Image Fingerprint**:

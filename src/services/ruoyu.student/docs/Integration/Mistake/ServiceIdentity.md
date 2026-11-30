@@ -9,7 +9,6 @@ Student 使用本地 `MistakeService` scheme 验证 Mistake Host 签发的短期
 | `PUT/GET /api/integrations/mistake/uploads/{recordId}/snapshots/{expectedRevision}` | `uploads.snapshot`（始终认证） |
 | `PUT/GET /api/integrations/mistake/uploads/{recordId}/snapshots/{expectedRevision}/handoff` | `uploads.handoff`（始终认证，[条件消费](./SourceHandoff.md)） |
 | `GET /api/uploads/processing/scan` | `uploads.scan` |
-| `POST /api/students/{studentId}/uploads/returned` | `uploads.return` |
 | `GET /api/uploads/returned/{operationId}` | `uploads.return` |
 | `GET /api/integrations/mistake/returns/{operationId}/receipt` | `uploads.return`（始终认证，[原载荷回执](./ReturnedReceipt.md)） |
 | `POST /api/uploads/{recordId}/remove-processed` | `uploads.remove` |
@@ -17,7 +16,7 @@ Student 使用本地 `MistakeService` scheme 验证 Mistake Host 签发的短期
 
 只有 RS256、RSA ≥2048、已登记 kid、正确签名/issuer/audience/subject、唯一有效 iat/nbf/exp 和对应 scope 可以访问。寿命 `exp-iat` 必须为 1–60 秒，iat 不得晚于当前时间加 5 秒，nbf/exp 验证容许 5 秒偏差。默认 issuer=`urn:ruoyu:mistake`、audience=`urn:ruoyu:student-integration`、subject=`ruoyu.mistake`，可配置为双方相同的非空无空白值。scope 为空格分隔能力集合。未知 kid 不尝试其他 ring 钥匙，用户 admin 角色不授予服务能力。
 
-未认证或非法令牌返回 401 和固定 `{success:false,message:...}` JSON，合法主体缺 scope 返回 403；业务仓储与 OSS 均不执行。固定错误响应不包含 token/key/验签细节，保持 Mistake 退回客户端的结果未知分类。旧 scan/returned 创建/旧 returned 回查/remove 路由只在 `Student:Integration:Mistake:RequireAuthentication=true` 时要求认证，默认 false 是兼容窗口。专用 accounts、[历史退回回执](./ReturnedReceipt.md)、[来源交接](./SourceHandoff.md)与[来源快照](./SourceSnapshot.md)路由始终认证，未装 ring 时返回 401。原 `GET /api/accounts/{accountId}/students` 的 Portal 合同保持原样。
+Invalid or missing credentials return 401. A missing scope returns 403. Both failures bypass storage and omit token and key details. The legacy scan, operation lookup and removal routes require credentials when `Student:Integration:Mistake:RequireAuthentication=true` (default false). The dedicated accounts, [historical receipt](./ReturnedReceipt.md), [handoff](./SourceHandoff.md) and [snapshot](./SourceSnapshot.md) routes always require authentication and return 401 without a key ring. The portal account lookup retains its existing contract.
 
 ## 启动快照
 

@@ -121,7 +121,7 @@ internal sealed class SourceSnapshotFixture : IAsyncDisposable
             ImagePaths = paths.Select((key, index) => new ImagePathEntry { Path = key, Type = types?[index] ?? "mistake" }).ToList(),
             ImageRotations = rotations?.ToList() ?? []
         };
-        await using var context = Context(); await new ImageUploadRecordRepository(context).AddAsync(record);
+        await using var context = Context(); await context.SeedUploadAsync(record);
         if (paths.Length > 0)
             await new ImageFingerprintRepository(context).AddRangeAsync([new()
             { Id = Guid.NewGuid(), StudentId = "student-a", UploadRecordId = record.Id, OssPath = paths[0], ImageIndex = 0,

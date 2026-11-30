@@ -148,7 +148,6 @@ public sealed class SourceSnapshotPostgresTests
     [InlineData("processed-all")]
     [InlineData("after-review")]
     [InlineData("rotate")]
-    [InlineData("append")]
     public async Task EveryStudentMutationRefusesFrozenSourcesAndPreservesFingerprintsTombstoneAndBytesAsync(string operation)
     {
         await using var f = await SourceSnapshotFixture.CreateAsync(); var record = await f.SeedAsync(["uploads/A.jpg", "uploads/B.jpg"]);
@@ -163,7 +162,6 @@ public sealed class SourceSnapshotPostgresTests
             "processed-all" => service.RemoveProcessedImagesAsync(record.Id, ["uploads/A.jpg", "uploads/B.jpg"]),
             "after-review" => service.DeleteUploadRecordAfterReviewAsync(record.Id, "student-a"),
             "rotate" => service.RotateUploadImageAsync(record.Id, "student-a", 0, 90),
-            "append" => service.AppendImagesToRecordAsync(record.Id, "student-a", ["uploads/staging/new.jpg"]),
             _ => throw new InvalidOperationException()
         });
         Assert.Empty(f.Deletes); Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_fingerprint"));
@@ -213,21 +211,6 @@ public sealed class SourceSnapshotPostgresTests
         await Assert.ThrowsAsync<FileNotFoundException>(() => f.Files.DownloadAsync("uploads/CURRENT.jpg"));
         Assert.True(await f.Files.ObjectExistsAsync(uncaptured.ImagePaths[0].Path));
         Assert.Equal(lowerBytes, await File.ReadAllBytesAsync(f.Files.GetFilePath(uncaptured.ImagePaths[0].Path)));
-    }
-
-    [Fact]
-    public async Task DeleteLockSpansActualExternalDeleteAndReturnedPublicationWaitsThenFailsClosedAsync()
-    {
-        await using var f = await SourceSnapshotFixture.CreateAsync(); var record = await f.SeedAsync(status: 5);
-        await f.SqlAsync($"DELETE FROM image_upload_record WHERE id='{record.Id}'");
-        var entered = Gate(); var release = Gate(); f.BeforeDelete = async _ => { entered.SetResult(); await release.Task; };
-        await using var context = f.Context(); var deletion = f.Protection(context).DeleteIfUnreferencedAsync(record.ImagePaths[0].Path, f.Oss.Object);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await using var returnedContext = f.Context();
-        var returned = f.Domain(returnedContext).CreateReturnedRecordAsync("student-a", record.ImagePaths, "return", operationId: "return-locked");
-        Assert.False(returned.IsCompleted); Assert.Empty(f.Downloads); release.SetResult(); Assert.True(await deletion);
-        Assert.Equal(ReturnedRecordOperationOutcome.Failed, (await returned).Outcome);
-        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM returned_record_operation")); Assert.Empty(returnedContext.ChangeTracker.Entries());
     }
 
     [Fact]

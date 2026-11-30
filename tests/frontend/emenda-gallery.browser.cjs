@@ -410,7 +410,10 @@ async function main() {
       await old.getByRole('button', { name: '放大第 1 张图片' }).press('Enter')
       await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
       await page.getByRole('button', { name: '关闭大图' }).click()
-      await old.getByRole('button', { name: '关闭上传详情' }).click()
+      assert.equal(await old.getByRole('button', { name: /^(追加图片|再次提交)$/ }).count(), 0)
+      await old.getByRole('button', { name: '整组重新提交' }).click()
+      await old.waitFor({ state: 'hidden' })
+      await page.getByRole('heading', { name: '退回后整组重交' }).waitFor()
       await page.route(/\/teacher\/api\/auth\/(?:[^/]+-login|me|refresh)$/, async route => {
         const result = await (await route.fetch()).json()
         Object.assign(result.userInfo, { subjects: [2], subjectsName: '数学' })

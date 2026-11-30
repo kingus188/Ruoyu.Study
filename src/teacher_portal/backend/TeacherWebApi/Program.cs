@@ -139,10 +139,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
-// TTL=1h. Shared by ImageUploadController and UploadRecordController so append-images
-// can read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
-builder.Services.AddMemoryCache();
 
 // HTTP listen port is hardcoded to 5004 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5004.

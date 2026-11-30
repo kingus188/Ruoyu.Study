@@ -96,47 +96,6 @@ public class ImageUploadControllerTests : TestBase
 
     // ========== POST /api/image/upload ==========
 
-    [Fact]
-    public async Task Upload_ReturnsRecordId()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-
-        var recordDto = new UploadRecordDto
-        {
-            Id = "record-1",
-            Status = 1,
-        };
-        recordDto.ImageEntries.Add(new ImageEntryDto { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
-
-        Factory.MockStudentClient
-            .Setup(c => c.UploadImagesByPathsAsync(
-                It.IsAny<string>(),
-                It.IsAny<List<string>>(),
-                It.IsAny<List<string>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UploadImagesResult
-            {
-                Success = true,
-                Record = recordDto,
-            });
-
-        var content = new StringContent(
-            JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
-            Encoding.UTF8,
-            "application/json");
-
-        // Act
-        var response = await Client.PostAsync("/api/image/upload", content);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("record-1");
-        body.Should().Contain("\"success\":true");
-    }
-
     // ========== GET /api/image (GetImage) ==========
 
     [Fact]

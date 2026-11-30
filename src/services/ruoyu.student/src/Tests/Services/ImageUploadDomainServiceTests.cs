@@ -30,22 +30,17 @@ public class ImageUploadDomainServiceTests : TestBase
             _mockImageUploadLogger.Object, new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
     }
 
-    /// <summary>
-    /// Test arrangement: stores the images through the live staging upload path. The retired
-    /// byte-array entry point no longer exists, so tests hand their bytes to this helper instead.
-    /// </summary>
-    private Task<UploadImagesResult> ArrangeUploadAsync(ImageUploadRecordModel record, List<byte[]> images)
+    private async Task SeedUploadAsync(ImageUploadRecordModel record, List<byte[]> images)
     {
-        var stagingPaths = new List<string>(images.Count);
-        var clientHashes = new List<string>(images.Count);
-        for (var i = 0; i < images.Count; i++)
+        record.Id = Guid.NewGuid();
+        record.ImagePaths = images.Select((_, i) => new ImagePathEntry { Path = $"uploads/{record.StudentId}/{record.Id}/page-{i}.jpg" }).ToList();
+        await _dbContext.SeedUploadAsync(record);
+        await _imageFingerprintRepository.AddRangeAsync(images.Select((bytes, i) => new ImageFingerprintModel
         {
-            stagingPaths.Add($"uploads/staging/{Guid.NewGuid():N}/image_{i}.jpg");
-            clientHashes.Add(ComputeSha256Hash(images[i]));
-        }
-
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
+            Hash = ComputeSha256Hash(bytes), StudentId = record.StudentId, UploadRecordId = record.Id,
+            ImageIndex = i, OssPath = record.ImagePaths[i].Path, CreatedAt = record.CreatedAt
+        }).ToList());
+        await _unitOfWork.SaveChangesAsync();
         // Operations under test that rewrite an image (for example rotation) upload the new bytes.
         _mockOssService.Setup(x => x.UploadAsync(
                 It.IsAny<byte[]>(),
@@ -54,8 +49,6 @@ public class ImageUploadDomainServiceTests : TestBase
                 It.IsAny<OssBucket>(),
                 It.IsAny<string?>()))
             .ReturnsAsync((byte[] _, string fileName, string _, OssBucket _, string? folder) => $"uploads/{folder}/{fileName}");
-
-        return _service.UploadImagesFromStagingAsync(record, stagingPaths, clientHashes);
     }
 
     [Fact]
@@ -67,12 +60,12 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var fetched = await _service.GetUploadRecordAsync(uploadResult.Record!.Id, "student-1");
+        var fetched = await _service.GetUploadRecordAsync(record.Id, "student-1");
 
         Assert.NotNull(fetched);
-        Assert.Equal(uploadResult.Record.Id, fetched.Id);
+        Assert.Equal(record.Id, fetched.Id);
         Assert.Equal("student-1", fetched.StudentId);
     }
 
@@ -85,9 +78,9 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var fetched = await _service.GetUploadRecordAsync(uploadResult.Record!.Id, "student-2");
+        var fetched = await _service.GetUploadRecordAsync(record.Id, "student-2");
 
         Assert.Null(fetched);
     }
@@ -103,12 +96,12 @@ public class ImageUploadDomainServiceTests : TestBase
 
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var deleted = await _service.DeleteUploadRecordAsync(uploadResult.Record!.Id, "student-1");
+        var deleted = await _service.DeleteUploadRecordAsync(record.Id, "student-1");
 
         Assert.True(deleted);
-        var fetched = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var fetched = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.Null(fetched);
     }
 
@@ -121,14 +114,14 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         Assert.NotNull(entity);
         entity.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
 
-        var deleted = await _service.DeleteUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var deleted = await _service.DeleteUploadRecordAsync(record.Id, "student-1");
 
         Assert.False(deleted);
     }
@@ -144,7 +137,7 @@ public class ImageUploadDomainServiceTests : TestBase
         var image2 = new byte[] { 4, 5, 6 };
         var images = new List<byte[]> { image1, image2 };
 
-        await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var hash1 = ComputeSha256Hash(image1);
         var hash3 = "nonexistent_hash";
@@ -167,7 +160,7 @@ public class ImageUploadDomainServiceTests : TestBase
             };
             var images = new List<byte[]> { new byte[] { (byte)(i + 1) } };
 
-            await ArrangeUploadAsync(record, images);
+            await SeedUploadAsync(record, images);
         }
 
         var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, 1, 3);
@@ -191,18 +184,18 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         entity!.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
 
         // Record has 2 images - should NOT be deleted
-        var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
+        var result = await _service.DeleteUploadRecordAfterReviewAsync(record.Id, "student-1");
 
         Assert.False(result);
 
-        var existingRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var existingRecord = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.NotNull(existingRecord);
     }
 
@@ -215,14 +208,14 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         entity!.Status = (int)UploadStatus.Processing;
         entity!.ImagePaths = "[]"; // Simulate all images having been assigned/removed externally
         await _unitOfWork.SaveChangesAsync();
 
-        var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
+        var result = await _service.DeleteUploadRecordAfterReviewAsync(record.Id, "student-1");
 
         Assert.True(result);
     }
@@ -244,17 +237,17 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-1",
             "图片拍摄不清晰",
             "图片模糊，请重新拍摄");
 
         Assert.True(result);
 
-        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var updatedRecord = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.Equal((int)UploadStatus.Returned, updatedRecord!.Status);
         Assert.Equal("图片拍摄不清晰", updatedRecord.Comments);
         Assert.Equal("图片模糊，请重新拍摄", updatedRecord.ReturnReason);
@@ -269,17 +262,17 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         // Call without returnReason (back-compat: existing callers that don't supply it).
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-1",
             "test comment");
 
         Assert.True(result);
 
-        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var updatedRecord = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.Equal((int)UploadStatus.Returned, updatedRecord!.Status);
         Assert.Null(updatedRecord.ReturnReason);
     }
@@ -293,14 +286,14 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         entity!.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
 
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record.Id,
+            record.Id,
             "student-1",
             "test comment");
 
@@ -316,64 +309,14 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-2",  // Different student
             "test comment");
 
         Assert.False(result);
-    }
-
-    [Fact]
-    public async Task UploadImagesFromStagingAsync_ShouldUploadFromStaging()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        
-        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        var result = await _service.UploadImagesFromStagingAsync(
-            record, 
-            new List<string> { "uploads/staging/part1/upload.jpg" });
-        
-        Assert.True(result.Success);
-        Assert.NotNull(result.Record);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DownloadedImageHash_IncludesAllBytesWhenStreamReturnsPartialReadsAsync(bool returned)
-    {
-        byte[] bytes = [1, 2, 3, 4, 5];
-        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(() => new PartialReadStream(bytes));
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        if (returned)
-        {
-            var result = await _service.CreateReturnedRecordAsync(
-                "student-1", [new() { Path = "uploads/old/image.jpg", Type = "mistake" }],
-                "Retry", "Review requested");
-            Assert.Equal(ReturnedRecordOperationOutcome.Created, result.Outcome);
-        }
-        else
-        {
-            var result = await _service.UploadImagesFromStagingAsync(
-                new ImageUploadRecordModel { StudentId = "student-1" }, ["uploads/staging/image.jpg"]);
-            Assert.True(result.Success);
-        }
-
-        var expectedHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        Assert.Single(await _imageFingerprintRepository.GetByHashesAndStudentIdAsync([expectedHash], "student-1"));
     }
 
     private sealed class PartialReadStream(byte[] bytes) : MemoryStream(bytes)
@@ -394,10 +337,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
         
         var result = await _service.RemoveImageFromRecordAsync(
-            uploadResult.Record!.Id, 
+            record.Id,
             "student-1", 
             0);
         
@@ -405,58 +348,8 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.True(result.RecordDeleted);
         Assert.Equal(0, result.RemainingImageCount);
         
-        var deletedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var deletedRecord = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.Null(deletedRecord);
-    }
-
-    [Fact]
-    public async Task CreateReturnedRecordAsync_ShouldCreateReturnedRecord()
-    {
-        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
-
-        var result = await _service.CreateReturnedRecordAsync(
-            "student-1",
-            new List<ImagePathEntry> { new() { Path = "uploads/old/path.jpg", Type = "mistake" } },
-            "重新上传",
-            "图片模糊，请重新拍摄");
-
-        Assert.Equal(ReturnedRecordOperationOutcome.Created, result.Outcome);
-        Assert.NotNull(result.Record);
-        Assert.Equal((int)UploadStatus.Returned, result.Record.Status);
-        Assert.Equal("图片模糊，请重新拍摄", result.Record.ReturnReason);
-
-        // Verify persistence through repository round-trip.
-        var persisted = await _service.GetUploadRecordAsync(result.Record!.Id, "student-1");
-        Assert.NotNull(persisted);
-        Assert.Equal("图片模糊，请重新拍摄", persisted!.ReturnReason);
-    }
-
-    [Fact]
-    public async Task AppendImagesToRecordAsync_ShouldAppendImages()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
-
-        var uploadResult = await ArrangeUploadAsync(record, images);
-        
-        await _unitOfWork.SaveChangesAsync();
-        
-        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 4, 5, 6 }));
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-        
-        var appendResult = await _service.AppendImagesToRecordAsync(
-            uploadResult.Record!.Id, 
-            "student-1", 
-            new List<string> { "uploads/staging/new-part.jpg" });
-        
-        Assert.True(appendResult.Success);
-        Assert.Equal(2, appendResult.Record!.ImagePaths.Count);
     }
 
     [Fact]
@@ -476,17 +369,17 @@ public class ImageUploadDomainServiceTests : TestBase
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id, 
+            record.Id,
             "student-1", 
             0, 
             90);
         
         Assert.True(result);
         
-        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        var updatedRecord = await _service.GetUploadRecordAsync(record.Id, "student-1");
         Assert.NotNull(updatedRecord);
     }
 
@@ -499,10 +392,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id, 
+            record.Id,
             "student-1", 
             0, 
             45);
@@ -519,10 +412,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
         
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id, 
+            record.Id,
             "student-1", 
             1, 
             90);
@@ -539,10 +432,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-2",
             0,
             90);
@@ -567,10 +460,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-1",
             5,
             90);
@@ -587,10 +480,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id,
+            record.Id,
             "student-1",
             -1,
             90);
@@ -607,15 +500,15 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         Assert.NotNull(entity);
         entity.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
 
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record.Id,
+            record.Id,
             "student-1",
             0,
             90);
@@ -637,7 +530,7 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         var (items, totalCount) = await _service.GetProcessingUploadRecordsAsync(1, 10);
 
@@ -655,10 +548,10 @@ public class ImageUploadDomainServiceTests : TestBase
         };
         var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
+        await SeedUploadAsync(record, images);
 
         // Mark as Processing
-        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(record.Id);
         Assert.NotNull(entity);
         entity.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
@@ -667,7 +560,7 @@ public class ImageUploadDomainServiceTests : TestBase
 
         Assert.Equal(1, totalCount);
         Assert.Single(items);
-        Assert.Equal(uploadResult.Record.Id, items[0].Id);
+        Assert.Equal(record.Id, items[0].Id);
         Assert.Equal((int)UploadStatus.Processing, items[0].Status);
     }
 
@@ -688,14 +581,13 @@ public class ImageUploadDomainServiceTests : TestBase
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
-        Assert.NotNull(uploadResult.Record);
-        Assert.Equal(2, uploadResult.Record.ImagePaths.Count);
+        await SeedUploadAsync(record, images);
+        Assert.Equal(2, record.ImagePaths.Count);
 
         // Remove only the first image
-        var pathToRemove = uploadResult.Record.ImagePaths[0].Path;
+        var pathToRemove = record.ImagePaths[0].Path;
         var result = await _service.RemoveProcessedImagesAsync(
-            uploadResult.Record.Id,
+            record.Id,
             new List<string> { pathToRemove });
 
         Assert.True(result.Success);
@@ -703,7 +595,7 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.Equal(1, result.RemainingImageCount);
 
         // Verify the record still exists with 1 image
-        var remaining = await _imageUploadRecordRepository.GetByIdAsync(uploadResult.Record.Id);
+        var remaining = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(remaining);
         Assert.Single(remaining.ImagePaths);
         Assert.NotEqual(pathToRemove, remaining.ImagePaths[0].Path);
@@ -727,12 +619,11 @@ public class ImageUploadDomainServiceTests : TestBase
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var uploadResult = await ArrangeUploadAsync(record, images);
-        Assert.NotNull(uploadResult.Record);
+        await SeedUploadAsync(record, images);
 
-        var pathToRemove = uploadResult.Record.ImagePaths[0].Path;
+        var pathToRemove = record.ImagePaths[0].Path;
         var result = await _service.RemoveProcessedImagesAsync(
-            uploadResult.Record.Id,
+            record.Id,
             new List<string> { pathToRemove });
 
         Assert.True(result.Success);
@@ -740,7 +631,7 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.Equal(0, result.RemainingImageCount);
 
         // Verify the record is deleted
-        var deleted = await _imageUploadRecordRepository.GetByIdAsync(uploadResult.Record.Id);
+        var deleted = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.Null(deleted);
 
         // REQ-DELETE-05: fingerprint must be preserved (image was migrated to mistakes/, not deleted from OSS).
@@ -751,24 +642,16 @@ public class ImageUploadDomainServiceTests : TestBase
     }
 
     [Fact]
-    public async Task RemoveProcessedImagesAsync_PreservesFingerprints_AllowsDedupAfterMigration()
+    public async Task RemoveProcessedImagesAsync_PreservesFingerprintForReconciliation()
     {
-        // End-to-end scenario for REQ-DELETE-05:
-        // 1. Upload an image → fingerprint written with oss_path = uploads/...
-        // 2. Simulate UploadPollingWorker migrating the image uploads/ → mistakes/
-        //    (the worker calls RemoveProcessedImagesAsync AFTER CopyObject+Delete on OSS).
-        // 3. Upload the SAME image bytes again → dedup must still hit (via lazy validation
-        //    finding the object under the mistakes/ prefix) and return Success=false.
-
         var record = new ImageUploadRecordModel { StudentId = "student-1" };
         var imageBytes = new byte[] { 7, 8, 9, 10, 11 };
 
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
         // Step 1: initial upload
-        var uploadResult = await ArrangeUploadAsync(record, new List<byte[]> { imageBytes });
-        Assert.True(uploadResult.Success);
-        var originalPath = uploadResult.Record!.ImagePaths[0].Path; // uploads/student-1/...
+        await SeedUploadAsync(record, new List<byte[]> { imageBytes });
+        var originalPath = record.ImagePaths[0].Path; // uploads/student-1/...
         Assert.StartsWith("uploads/", originalPath);
 
         // Step 2: simulate migration — original uploads/ object gone, mistakes/ object present.
@@ -779,7 +662,7 @@ public class ImageUploadDomainServiceTests : TestBase
 
         // Worker calls RemoveProcessedImagesAsync after migrating the OSS object.
         var removeResult = await _service.RemoveProcessedImagesAsync(
-            uploadResult.Record.Id,
+            record.Id,
             new List<string> { originalPath });
         Assert.True(removeResult.Success);
         Assert.True(removeResult.RecordDeleted);
@@ -789,12 +672,9 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.Single(_dbContext.Set<ImageFingerprintEntity>());
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(originalPath));
 
-        // Step 3: re-upload the same bytes — dedup must hit via lazy validation
-        var secondRecord = new ImageUploadRecordModel { StudentId = "student-1" };
-        var secondResult = await ArrangeUploadAsync(secondRecord, new List<byte[]> { imageBytes });
-
-        Assert.False(secondResult.Success);
-        Assert.NotEmpty(secondResult.Duplicates);
+        var fingerprint = Assert.Single(await _imageFingerprintRepository.GetByHashesAndStudentIdAsync([ComputeSha256Hash(imageBytes)], record.StudentId));
+        Assert.True(await _service.ValidateAndUpdateFingerprintAsync(fingerprint));
+        await _unitOfWork.SaveChangesAsync();
 
         // After lazy validation, the fingerprint's oss_path should be corrected to the mistakes/ path.
         Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(migratedPath));
@@ -815,227 +695,9 @@ public class ImageUploadDomainServiceTests : TestBase
     // Plan C: client_hashes passthrough tests (UT-46 ~ UT-49)
     // ============================================================
 
-    [Fact]
-    public async Task UploadImagesFromStagingAsync_WithClientHashes_ShouldNotDownloadFromOss()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        // Provide a client hash that does not collide with any existing fingerprint for this student.
-        // ResolveImageHashes must adopt it directly and skip OSS DownloadAsync entirely.
-        var clientHashes = new List<string> { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
-
-        var result = await _service.UploadImagesFromStagingAsync(
-            record,
-            new List<string> { "uploads/staging/part1/upload.jpg" },
-            clientHashes);
-
-        Assert.True(result.Success);
-        Assert.NotNull(result.Record);
-        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task UploadImagesFromStagingAsync_WithoutClientHashes_ShouldFallbackToDownload()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-
-        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        var result = await _service.UploadImagesFromStagingAsync(
-            record,
-            new List<string> { "uploads/staging/part1/upload.jpg" });
-
-        Assert.True(result.Success);
-        Assert.NotNull(result.Record);
-        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task AppendImagesToRecordAsync_WithClientHashes_ShouldNotDownloadFromOss()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
-
-        var uploadResult = await ArrangeUploadAsync(record, images);
-        await _unitOfWork.SaveChangesAsync();
-
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        // Provide a client hash that does not collide with the seeded image's hash.
-        var clientHashes = new List<string> { "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" };
-
-        var appendResult = await _service.AppendImagesToRecordAsync(
-            uploadResult.Record!.Id,
-            "student-1",
-            new List<string> { "uploads/staging/new-part.jpg" },
-            clientHashes);
-
-        Assert.True(appendResult.Success);
-        Assert.Equal(2, appendResult.Record!.ImagePaths.Count);
-        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task UploadImagesFromStagingAsync_WithClientHashes_DuplicateDetected()
-    {
-        // Seed an existing fingerprint by uploading normally.
-        var seedRecord = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var seedImage = new byte[] { 1, 2, 3 };
-        var seedImages = new List<byte[]> { seedImage };
-
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-
-        await ArrangeUploadAsync(seedRecord, seedImages);
-
-        // The client hash matches the seeded image's real SHA-256, so dedup must trigger
-        // without downloading the staging object.
-        var realHash = ComputeSha256Hash(seedImage);
-        var clientHashes = new List<string> { realHash };
-
-        var newRecord = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-
-        var result = await _service.UploadImagesFromStagingAsync(
-            newRecord,
-            new List<string> { "uploads/staging/dup-part.jpg" },
-            clientHashes);
-
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Duplicates);
-        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
-    }
-
     // ============================================================
     // Lazy Validation & Reconciliation Tests (REQ-LAZY-01 ~ REQ-RECON-03)
     // ============================================================
-
-    [Fact]
-    public async Task Dedup_WithLazyValidation_OssPathExists_ShouldReturnDuplicate()
-    {
-        // Seed a fingerprint that points to an existing OSS object.
-        var hash = new string('a', 64);
-        var ossPath = "uploads/student-1/img.jpg";
-        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
-        {
-            new()
-            {
-                Hash = hash,
-                StudentId = "student-1",
-                UploadRecordId = Guid.NewGuid(),
-                ImageIndex = 0,
-                OssPath = ossPath,
-                CreatedAt = DateTimeOffset.UtcNow
-            }
-        });
-        await _unitOfWork.SaveChangesAsync();
-
-        // OSS HEAD-check confirms the object exists → fingerprint is valid → real duplicate.
-        _mockOssService.Setup(x => x.ObjectExistsAsync(ossPath)).ReturnsAsync(true);
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-
-        var record = new ImageUploadRecordModel { StudentId = "student-1" };
-        var result = await _service.UploadImagesFromStagingAsync(
-            record,
-            new List<string> { "uploads/staging/test/upload.jpg" },
-            new List<string> { hash });
-
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Duplicates);
-    }
-
-    [Fact]
-    public async Task Dedup_WithLazyValidation_OssPathNotExists_ButMistakesPrefixExists_ShouldUpdatePathAndReturnDuplicate()
-    {
-        var hash = new string('a', 64);
-        var oldPath = "uploads/student-1/img.jpg";
-        var newPath = "mistakes/student-1/img.jpg";
-        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
-        {
-            new()
-            {
-                Hash = hash,
-                StudentId = "student-1",
-                UploadRecordId = Guid.NewGuid(),
-                ImageIndex = 0,
-                OssPath = oldPath,
-                CreatedAt = DateTimeOffset.UtcNow
-            }
-        });
-        await _unitOfWork.SaveChangesAsync();
-
-        // Original path missing, but mistakes/ prefix exists → path updated, still a real duplicate.
-        _mockOssService.Setup(x => x.ObjectExistsAsync(oldPath)).ReturnsAsync(false);
-        _mockOssService.Setup(x => x.ObjectExistsAsync(newPath)).ReturnsAsync(true);
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-
-        var record = new ImageUploadRecordModel { StudentId = "student-1" };
-        var result = await _service.UploadImagesFromStagingAsync(
-            record,
-            new List<string> { "uploads/staging/test/upload.jpg" },
-            new List<string> { hash });
-
-        Assert.False(result.Success);
-        Assert.NotEmpty(result.Duplicates);
-    }
-
-    [Fact]
-    public async Task Dedup_WithLazyValidation_OssPathNotExists_AnyPrefixNotExists_ShouldDeleteFingerprintAndNotReturnDuplicate()
-    {
-        var hash = new string('a', 64);
-        var ossPath = "uploads/student-1/img.jpg";
-        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
-        {
-            new()
-            {
-                Hash = hash,
-                StudentId = "student-1",
-                UploadRecordId = Guid.NewGuid(),
-                ImageIndex = 0,
-                OssPath = ossPath,
-                CreatedAt = DateTimeOffset.UtcNow
-            }
-        });
-        await _unitOfWork.SaveChangesAsync();
-
-        // All paths missing → fingerprint is a zombie → deleted → no real duplicate → upload proceeds.
-        _mockOssService.Setup(x => x.ObjectExistsAsync(It.IsAny<string>())).ReturnsAsync(false);
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
-        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-
-        var record = new ImageUploadRecordModel { StudentId = "student-1" };
-        var result = await _service.UploadImagesFromStagingAsync(
-            record,
-            new List<string> { "uploads/staging/test/upload.jpg" },
-            new List<string> { hash });
-
-        // Zombie deleted → no real duplicate → upload succeeds.
-        Assert.True(result.Success);
-
-        // The zombie fingerprint (old oss_path) should be deleted from DB.
-        Assert.False(await _imageFingerprintRepository.ExistsByOssPathAsync(ossPath));
-    }
 
     [Fact]
     public async Task FingerprintCleanup_OrphanedFingerprint_OssPathExists_ShouldKeep()

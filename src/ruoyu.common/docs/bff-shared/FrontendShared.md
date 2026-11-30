@@ -138,9 +138,8 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
 | `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`、`dismissalLocked?: boolean`（默认 false）；slots: `#header` / `#default` / `#footer`（可选，不随正文滚动，放固定在底部的操作按钮）；emits: `close` | 抽屉容器；采用 teacher_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
 | `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；与账号菜单同款的下拉面板 / 底部面板（见[学生选择器](#学生选择器)），`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
-| `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
 | `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
-| `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
+| `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`reupload` | 学生端上传记录详情；退回后可整组重新提交到 Emenda | C/D 级第三批 |
 | `HomeworkAnnotationThumbnail.vue` | `data/HomeworkAnnotationThumbnail.vue` | props: `imageUrl: string`、`documentJson?: string \| null`、`alt?: string`、`fit?: 'cover' \| 'contain'`；原生 `click` | 作业原图缩略图，透明 Canvas 叠加当前 Annotation Document（ADR-0007）；teacher 详情与 user 作业详情共用 | 学生可见批注 |
 | `HomeworkAttachments.vue` | `data/HomeworkAttachments.vue` | props: optional/nullable `attachments` | Teacher material in separate “附件” image and “相关链接” groups; keyboard preview, counts, safe HTTP(S) link rows with `noopener noreferrer`. Empty/invalid groups render nothing; old responses remain valid. Used by student details and teacher review/progress. | Assignment material |
 | `HomeworkAnnotationOverlay.vue` | `data/HomeworkAnnotationOverlay.vue` | props: `documentJson?: string \| null`、`scale?: number`（默认 1） | 填满恰好覆盖一张图片的容器并绘制批注；`scale` 变化 150ms 后按其重绘以保持清晰（`ImagePreview` 在手势结束时才更新 `scale`，手势过程中由 CSS 缩放现有位图，画布上限 1600 万像素），用于 `ImagePreview` 的 `#overlay`；当前仅 user 作业详情使用 | 学生可见批注 |
@@ -390,25 +389,9 @@ const showSetDefaultAction = computed(() => {
 | user_portal `RecordList.vue` | upload 类型记录详情从本地 `RecordDetail.vue` 切到共享 `UploadRecordDetail.vue`；本地 `RecordDetail.vue` 仅保留 task/mistake/homework 三类分支 | — | 通过 `record.type === 'upload'` 分支判断使用哪个组件 |
 | UploadZone `manual-input` 模式 | assistant_portal 切换为 `selector` 模式后，`manual-input` 模式无消费方，作为死代码保留待下一批次清理（不本次移除以缩小改动面） | — | — |
 
-#### UploadRecordDetail 抽取细节
+#### UploadRecordDetail 当前行为
 
-**学生 ID 来源**：统一用 `useStudentContext().currentStudentId`（替代原 assistant 的 `targetStudentId.value` 与 user 的 `selectedStudent.value?.id`）
-
-**空学生 ID 提示**：在所有需要 studentId 的请求（`/api/upload-record/:id/resubmit` 等）前增加校验：
-
-```ts
-const studentId = useStudentContext().currentStudentId.value
-if (!studentId) {
-  showToast('请先选择学生', 'warning')
-  return
-}
-```
-
-**保留 props**：`visible` / `record` / `detailData` / `loading` / `showDelete`（与原 assistant 版本一致）
-
-**保留 emits**：`close` / `delete-image` / `delete-record` / `open-preview` / `images-appended` / `resubmitted`（与原 assistant 版本一致）
-
-**依赖**：`BaseDrawer` / `CloseButton` / `AppendImages`（已抽取的共享组件）；`useToast`（各 Portal 本地）；`useStudentContext`（共享 composable）
+学生端用此组件查看 Student 上传记录。组件展示退回原因和图片，通过事件把删除、图片预览和整组重新提交交给父页面。整组重新提交打开 Emenda 拍照入口。组件参数和事件见上方组件清单。
 
 ### 不抽取清单（差异过大或业务逻辑分化）
 
