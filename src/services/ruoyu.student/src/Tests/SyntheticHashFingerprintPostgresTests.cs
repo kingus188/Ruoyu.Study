@@ -30,7 +30,7 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 /// to SQL queries, so the in-pass repaired-hash registry is what keeps the
 /// one-fingerprint-per-student-and-hash invariant on the real provider).
 /// Requires STUDENT_SCAN_TEST_CONNECTION (same dedicated-admin contract as
-/// ProcessingUploadScanPostgresTests).
+/// the other Student PostgreSQL suites).
 /// </summary>
 public sealed class SyntheticHashFingerprintPostgresTests
 {
@@ -151,8 +151,6 @@ public sealed class SyntheticHashFingerprintPostgresTests
         var services = new ServiceCollection();
         services.AddScoped<IImageUploadRecordRepository>(_ => new ImageUploadRecordRepository(context));
         services.AddScoped<IImageFingerprintRepository>(_ => new ImageFingerprintRepository(context));
-        services.AddScoped<IUploadRecordRemovalTombstoneRepository>(_ => new UploadRecordRemovalTombstoneRepository(context));
-        services.AddScoped<IReturnedRecordOperationRepository>(_ => new ReturnedRecordOperationRepository(context));
         services.AddScoped<IUnitOfWork>(_ => new UnitOfWork(context));
         services.AddScoped<IStudentOpenSubjectRepository>(_ => Mock.Of<IStudentOpenSubjectRepository>());
         services.AddSingleton(oss);

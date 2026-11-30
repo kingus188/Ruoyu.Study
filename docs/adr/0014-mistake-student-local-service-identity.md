@@ -1,6 +1,8 @@
 # ADR 0014: Mistake → Student 本地服务身份
 
 > 签发方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda 产品；wire 合同与 Student 信任环不变。下文为迁出前的记录。
+>
+> Student 侧的来源扫描、移除、退回回执、来源快照与交接接口及其数据表已于 2026-11-30 删除（Emenda #23 已删除对端，所有表为空）。该服务身份现在只授予 Emenda 持有共享原图的 `originals.hold` 能力（[共享原图](../../src/services/ruoyu.student/docs/modules/ImageUpload/ImageUploadSubmit.md)）；`RequireAuthentication`、`SourceSnapshots:Enabled`、`SourceHandoffsEnabled` 开关随之移除。
 
 - 状态：Accepted
 - 日期：2026-10-02

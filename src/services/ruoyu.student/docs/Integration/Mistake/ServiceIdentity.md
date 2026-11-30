@@ -4,33 +4,30 @@ Student 使用本地 `MistakeService` scheme 验证 Mistake Host 签发的短期
 
 ## HTTP 合同
 
+该身份现在只授予 Emenda 一项能力：为抽取任务持有、读取和释放学生共享原图（见 [共享原图](../../modules/ImageUpload/ImageUploadSubmit.md)）。
+
 | 路由 | scope |
 |---|---|
-| `PUT/GET /api/integrations/mistake/uploads/{recordId}/snapshots/{expectedRevision}` | `uploads.snapshot`（始终认证） |
-| `PUT/GET /api/integrations/mistake/uploads/{recordId}/snapshots/{expectedRevision}/handoff` | `uploads.handoff`（始终认证，[条件消费](./SourceHandoff.md)） |
-| `GET /api/uploads/processing/scan` | `uploads.scan` |
-| `GET /api/uploads/returned/{operationId}` | `uploads.return` |
-| `GET /api/integrations/mistake/returns/{operationId}/receipt` | `uploads.return`（始终认证，[原载荷回执](./ReturnedReceipt.md)） |
-| `POST /api/uploads/{recordId}/remove-processed` | `uploads.remove` |
-| `GET /api/integrations/mistake/accounts/{accountId}/students` | `accounts.read` |
+| `POST /api/students/{studentId}/emenda-jobs/{jobId}/originals` | `originals.hold` |
+| `GET /api/students/{studentId}/emenda-jobs/{jobId}/originals/{imageId}` | `originals.hold` |
+| `DELETE /api/students/{studentId}/emenda-jobs/{jobId}/originals/{imageId}` | `originals.hold` |
 
 只有 RS256、RSA ≥2048、已登记 kid、正确签名/issuer/audience/subject、唯一有效 iat/nbf/exp 和对应 scope 可以访问。寿命 `exp-iat` 必须为 1–60 秒，iat 不得晚于当前时间加 5 秒，nbf/exp 验证容许 5 秒偏差。默认 issuer=`urn:ruoyu:mistake`、audience=`urn:ruoyu:student-integration`、subject=`ruoyu.mistake`，可配置为双方相同的非空无空白值。scope 为空格分隔能力集合。未知 kid 不尝试其他 ring 钥匙，用户 admin 角色不授予服务能力。
 
-Invalid or missing credentials return 401. A missing scope returns 403. Both failures bypass storage and omit token and key details. The legacy scan, operation lookup and removal routes require credentials when `Student:Integration:Mistake:RequireAuthentication=true` (default false). The dedicated accounts, [historical receipt](./ReturnedReceipt.md), [handoff](./SourceHandoff.md) and [snapshot](./SourceSnapshot.md) routes always require authentication and return 401 without a key ring. The portal account lookup retains its existing contract.
+无效或缺失凭据返回 401，缺少 scope 返回 403；两种失败都不进入业务处理，也不返回令牌或钥匙细节。没有公钥 ring 时上述路由一律 401。Portal 的 `GET /api/accounts/{accountId}/students` 保持原有匿名内部合同。
+
+扫描（`uploads.scan`）、处理后移除（`uploads.remove`）、退回回查与回执（`uploads.return`）、来源快照（`uploads.snapshot`）、来源交接（`uploads.handoff`）和专用账户查询（`accounts.read`）路由已于 2026-11-30 删除：Emenda #23 已删除对端，相关数据表为空。
 
 ## 启动快照
 
 | `Student:Integration:Mistake:` 后缀 | 说明 |
 |---|---|
-| `SourceSnapshots:Enabled` | 默认 false；true 无 ring 启动失败，两个路由始终认证，禁用后 GET/guards 仍有效 |
-| `SourceHandoffsEnabled` | 默认false、严格bool；true无ring失败，新消费关闭后历史GET/同canonical重放仍有效 |
-| `RequireAuthentication` | 默认 false，显式布尔；true 无 ring 启动失败 |
 | `Issuer` / `Audience` / `Subject` | 上述固定默认值；显式空值非法 |
 | `PublicKeys:<index>:KeyId` | 唯一，1–128 个字母、数字、`.`、`_`、`-` |
 | `PublicKeys:<index>:PublicKeyPath` | PEM RSA 公钥文件路径 |
 
-错误的开关、重复/非法 kid、缺文件、私钥混入、弱公钥等均启动失败，只报配置键。配置/文件变更须重启，不允许运行中静默降级。传输、部署和轮换见 [部署文档](../../development/Deployment.md)。调用方签发与兼容策略见 Mistake 集成文档（签发方现为外部仓库 Emenda，wire 合同不变；ADR-0031）。
+重复/非法 kid、缺文件、私钥混入、弱公钥、空 issuer/audience/subject 均启动失败，只报配置键。配置/文件变更须重启，不允许运行中静默降级。旧的 `RequireAuthentication`、`SourceSnapshots:Enabled`、`SourceHandoffsEnabled` 键已不再读取。传输、部署和轮换见 [部署文档](../../development/Deployment.md)。签发方现为外部仓库 Emenda（ADR-0031）。
 
 ## 验证
 
-Student `MistakeServiceAuthenticationHttpTests` 在真实 Kestrel 上逐条检查五路由拒绝矩阵与业务零调用、scope、Portal 兼容、缺 ring、配置失败与轮换。跨服务 [TLS 演练](../../../../../../tests/deployment/README.md) 使用两个独立进程、生产路由/仓储、真实 PostgreSQL 与受信任临时 CA，验证 strict 切换、Returned 幂等/冲突/回查、墓碑及 key overlap/撤旧/回退。密钥和 JWT 仅在临时部署目录/内存，不提交或打印。
+Student `MistakeServiceAuthenticationHttpTests` 在真实 Kestrel 上对三条 `originals.hold` 路由逐条检查令牌拒绝矩阵与业务零调用、scope、Portal 匿名合同、缺 ring、配置失败与公钥轮换。[部署验证](../../../../../../tests/deployment/README.md) 的 `test-service-identity-mounts.py` 覆盖 Student 公钥挂载。密钥和 JWT 仅在临时目录/内存，不提交或打印。

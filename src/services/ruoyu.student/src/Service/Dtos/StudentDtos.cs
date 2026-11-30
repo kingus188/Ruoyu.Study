@@ -148,15 +148,6 @@ public class CheckImagesExistResponse
     public List<ImageExistenceInfoDto> Items { get; set; } = new();
 }
 
-public class ReturnedRecordOperationResponse
-{
-    public string OperationId { get; set; } = string.Empty;
-    public string StudentId { get; set; } = string.Empty;
-    public string UploadRecordId { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
-    public UploadRecordDto? Record { get; set; }
-}
-
 public class ResetUploadRecordStatusRequest
 {
     public int TargetStatus { get; set; }
@@ -179,26 +170,6 @@ public class RotateUploadImageRequest
 {
     public int ImageIndex { get; set; }
     public int Rotation { get; set; }
-}
-
-public class RemoveProcessedImagesRequest
-{
-    public List<string> ImagePaths { get; set; } = new();
-}
-
-public class RemoveProcessedImagesResponse
-{
-    public bool Success { get; set; }
-    public bool RecordDeleted { get; set; }
-    public int RemainingImageCount { get; set; }
-
-    /// <summary>
-    /// Failure classification (IKJEY6): "none" (no failure) or
-    /// "unknown_record" (the record does not exist and no removal tombstone
-    /// proves a prior completion — the caller must investigate the source
-    /// instead of retrying).
-    /// </summary>
-    public string ErrorKind { get; set; } = "none";
 }
 
 // ========== OSS DTOs ==========

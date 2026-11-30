@@ -43,13 +43,11 @@
 - `image_paths` 是否为空是判断"上传记录是否处理完毕"的业务层信号（非数据库约束，当所有图片被下游服务处理并移除后自动删除记录）
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id）
 - **状态定义**：Pending(1)=已上传等待分类, Processing(2)=分类过渡及轮询来源，不能推断最终分类完成, Returned(5)=被退回学生可修改/删除
-- **Processing 状态**：Mistake 服务轮询此状态的记录，获取标记为 "mistake" 的图片进行 VL 分析和错题创建
-- **自动删除**：当未取得来源快照的记录被 RemoveProcessedImages 全部移除后写墓碑并删除；显式取得的来源不能通过旧移除/重置解冻
+- **Processing 状态**：历史上由 Mistake 服务轮询；Emenda #23 起不再有外部轮询，Student 的扫描与处理后移除接口已删除
+- **自动删除**：过期记录由指纹清理任务按状态与保留期删除；对象只在没有任何当前记录引用同一精确键时删除
 
 ## 被引用关系
 
 - `image_fingerprint.upload_record_id` → 本表 `id`（ON DELETE SET NULL，指纹保留供懒验证/对账任务清理）
 
-`trg_upload_content_revision` 在每次 INSERT/UPDATE 维护内容身份；元数据更新与等价旧/新 JSON 表达保持原 UUID，写方自报 UUID 被忽略。字段不是授权、冻结或删除回执。
-
-`upload_source_snapshot.source_upload_id` 保留历史逻辑身份，不再FK当前record；未消费快照继续freeze，已消费归档允许当前继续处理；`trg_acquired_upload_source` 的条件内容/删除守卫见[来源快照](../../Integration/Mistake/SourceSnapshot.md)。
+`trg_upload_content_revision` 在每次 INSERT/UPDATE 维护内容身份；元数据更新与等价旧/新 JSON 表达保持原 UUID，写方自报 UUID 被忽略。字段不是授权、冻结或删除回执。 来源快照冻结守卫 `trg_acquired_upload_source`/`trg_active_source_truncate` 与扫描入态触发器 `trg_processing_entered_at` 已由 `RetireMistakeSourceIntegration` 删除。

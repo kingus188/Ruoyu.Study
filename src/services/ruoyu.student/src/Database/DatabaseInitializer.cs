@@ -25,8 +25,8 @@ public static class DatabaseInitializer
             await EnsureUploadRecordSchemaAsync(context, logger);
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             await context.Database.ExecuteSqlRawAsync(UploadContentRevisionSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(UploadSourceSnapshotSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(SourceHandoffSchema.Sql.Replace("{", "{{").Replace("}", "}}"), cancellationToken);
+            // The Mistake source integration is retired; also covers a legacy database whose history was stamped.
+            await context.Database.ExecuteSqlRawAsync(RetiredMistakeSourceSchema.DropSql, cancellationToken);
             // StorageReferences is retired (ADR-0030); also covers a legacy database whose history was stamped.
             await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LearningHandoffSchema.Sql, cancellationToken);
@@ -128,28 +128,6 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_hash_student_id ON image_fingerprint (hash, student_id);
                 CREATE INDEX IF NOT EXISTS IX_image_fingerprint_upload_record_id ON image_fingerprint (upload_record_id);",
 
-            "upload_record_removal_tombstone" => @"
-                CREATE TABLE IF NOT EXISTS upload_record_removal_tombstone (
-                    record_id uuid NOT NULL,
-                    removed_at timestamp with time zone NOT NULL,
-                    removed_image_count integer NOT NULL,
-                    CONSTRAINT PK_upload_record_removal_tombstone PRIMARY KEY (record_id)
-                );",
-
-            "returned_record_operation" => @"
-                CREATE TABLE IF NOT EXISTS returned_record_operation (
-                    operation_id character varying(128) NOT NULL,
-                    student_id character varying(36) NOT NULL,
-                    payload_digest character varying(64) NOT NULL,
-                    upload_record_id uuid NOT NULL,
-                    created_at timestamp with time zone NOT NULL,
-                    CONSTRAINT PK_returned_record_operation PRIMARY KEY (operation_id)
-                );",
-
-            // Stamped missing-table repair publishes the table and its guards atomically.
-            "upload_source_snapshot" => ("BEGIN; ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'; " +
-                UploadContentRevisionSchema.Sql + UploadSourceSnapshotSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
-            "source_handoff_receipt" => ("BEGIN;" + SourceHandoffSchema.Sql + "COMMIT;").Replace("{", "{{").Replace("}", "}}"),
             // Textbook listening (ADR-0022): the view is recreated on every startup after the table exists.
             "textbook_listening_session" => TextbookListeningSchema.TableSql,
             _ => null

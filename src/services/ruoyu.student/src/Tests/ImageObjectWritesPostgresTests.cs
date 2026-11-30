@@ -138,7 +138,7 @@ public sealed class ImageObjectWritesPostgresTests
         await context.SaveChangesAsync();
         first = (await service.GetUploadRecordAsync(first.Id, first.StudentId))!;
         var revision = first.ContentRevision;
-        foreach (var operation in new[] { "single", "many", "processed" })
+        foreach (var operation in new[] { "single", "many" })
         {
             var current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
             var path = current.ImagePaths[0].Path;
@@ -146,13 +146,12 @@ public sealed class ImageObjectWritesPostgresTests
             {
                 case "single": Assert.True((await service.RemoveImageFromRecordAsync(first.Id, "student-a", 0)).Success); break;
                 case "many": Assert.True((await service.RemoveImagesFromRecordAsync(first.Id, "student-a", new() { path })).Success); break;
-                case "processed": Assert.True((await service.RemoveProcessedImagesAsync(first.Id, new() { path })).Success); break;
             }
             current = (await service.GetUploadRecordAsync(first.Id, "student-a"))!;
             Assert.NotEqual(revision, current.ContentRevision);
             revision = current.ContentRevision;
         }
-        Assert.True((await service.RemoveProcessedImagesAsync(first.Id, new() { "already-removed" })).Success);
+        Assert.True((await service.RemoveImagesFromRecordAsync(first.Id, "student-a", new() { "already-removed" })).Success);
         Assert.Equal(revision, (await service.GetUploadRecordAsync(first.Id, "student-a"))!.ContentRevision);
         Assert.True(await service.RotateUploadImageAsync(first.Id, "student-a", 0, 0));
         Assert.Equal(revision, (await service.GetUploadRecordAsync(first.Id, "student-a"))!.ContentRevision);
@@ -412,8 +411,7 @@ public sealed class ImageObjectWritesPostgresTests
             var logger = new Mock<ILogger<ImageUploadDomainService>>();
             logger.Setup(x => x.Log(It.IsAny<LogLevel>(), It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception?>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>())).Callback(new InvocationAction(call => Observations.Add(call.Arguments[2].ToString()!)));
-            return new(record.Object, fingerprint.Object, new UploadRecordRemovalTombstoneRepository(context),
-                new ReturnedRecordOperationRepository(context), unit.Object, oss.Object, queue.Object, logger.Object,
+            return new(record.Object, fingerprint.Object, unit.Object, oss.Object, queue.Object, logger.Object,
                 new SourceObjectProtection(context, NullLogger<SourceObjectProtection>.Instance));
         }
 

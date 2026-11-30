@@ -22,7 +22,7 @@ public sealed class SharedOriginalHttpTests
     [Fact]
     public async Task RetiredWritesLeaveHistoricalRecordAndAttachedOriginalUnchanged()
     {
-        await using var f = await SourceSnapshotFixture.CreateAsync();
+        await using var f = await StudentPostgresFixture.CreateAsync();
         var history = await f.SeedAsync();
         await f.StartAsync();
         var client = f.Client!;
@@ -55,7 +55,7 @@ public sealed class SharedOriginalHttpTests
         Assert.Equal(storageCalls, f.Oss.Invocations.Count);
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_upload_record"));
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM image_fingerprint"));
-        Assert.Equal(0L, await f.ScalarAsync<long>("SELECT count(*) FROM returned_record_operation"));
+        Assert.True(await f.ScalarAsync<bool>("SELECT to_regclass('returned_record_operation') IS NULL"));
         Assert.True(await f.ScalarAsync<bool>("SELECT to_regclass('original_upload_hold') IS NULL"));
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM shared_original"));
         Assert.Equal(1L, await f.ScalarAsync<long>("SELECT count(*) FROM original_hold"));
@@ -70,7 +70,7 @@ public sealed class SharedOriginalHttpTests
     [Fact]
     public async Task UnavailableStorageNeverPublishesAndLostPutResponseDoesNotWriteAgain()
     {
-        await using var f = await SourceSnapshotFixture.CreateAsync(); await f.StartAsync();
+        await using var f = await StudentPostgresFixture.CreateAsync(); await f.StartAsync();
         var client = f.Client!; client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", f.Name);
         var chat = $"/api/students/student-a/conversations/{Guid.NewGuid()}/originals";
         int downloads=0;
@@ -92,7 +92,7 @@ public sealed class SharedOriginalHttpTests
     [Fact]
     public async Task ConcurrentChatAndJobHoldsDoNotSubmitAndOnlyTheirOwnerCanRead()
     {
-        await using var f = await SourceSnapshotFixture.CreateAsync();
+        await using var f = await StudentPostgresFixture.CreateAsync();
         await f.StartAsync();
         var conversation = Guid.NewGuid();
         var chat = $"/api/students/student-a/conversations/{conversation}/originals";
@@ -108,7 +108,7 @@ public sealed class SharedOriginalHttpTests
         Assert.Equal(Png, await f.Client.GetByteArrayAsync(chat + "/" + id));
         Assert.Equal(HttpStatusCode.NotFound,(await f.Client.GetAsync(chat.Replace("student-a", "student-b") + "/" + id)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await f.Client.GetAsync(chat.Replace(conversation.ToString(), Guid.NewGuid().ToString()) + "/" + id)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,(await f.SendAsync(HttpMethod.Get, job + "/" + id, "uploads.scan")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await f.SendAsync(HttpMethod.Get, job + "/" + id, "other.scope")).StatusCode);
         Assert.Equal(HttpStatusCode.OK,(await f.SendAsync(HttpMethod.Delete, job.Replace("student-a", "student-b") + "/" + id, "originals.hold")).StatusCode);
         Assert.Equal(Png, await (await f.SendAsync(HttpMethod.Get, job + "/" + id, "originals.hold")).Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.OK,(await f.SendAsync(HttpMethod.Delete, job + "/" + id, "originals.hold")).StatusCode);

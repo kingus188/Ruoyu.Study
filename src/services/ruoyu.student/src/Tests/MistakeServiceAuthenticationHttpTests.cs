@@ -7,13 +7,15 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Ruoyu.Study.Common.Oss;
-using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
@@ -23,15 +25,15 @@ namespace Ruoyu.Study.Student.Domain.Tests;
 
 public sealed class MistakeServiceAuthenticationHttpTests
 {
-    private static readonly (HttpMethod Method, string Path, string Scope)[] Routes =
+    private const string Scope = "originals.hold";
+    private const string Job = "/api/students/student-1/emenda-jobs/11111111-1111-1111-1111-111111111111/originals";
+
+    // Emenda holds, reads and releases a student's shared originals with its service identity.
+    private static readonly (HttpMethod Method, string Path)[] Routes =
     [
-        (HttpMethod.Get, "/api/uploads/processing/scan?pageSize=10", "uploads.scan"),
-        (HttpMethod.Get, "/api/uploads/returned/operation-1", "uploads.return"),
-        (HttpMethod.Post, "/api/uploads/11111111-1111-1111-1111-111111111111/remove-processed", "uploads.remove"),
-        (HttpMethod.Get, "/api/integrations/mistake/accounts/11111111-1111-1111-1111-111111111111/students", "accounts.read"),
-        (HttpMethod.Put, "/api/integrations/mistake/uploads/11111111-1111-1111-1111-111111111111/snapshots/22222222-2222-2222-2222-222222222222", "uploads.snapshot"),
-        (HttpMethod.Get, "/api/integrations/mistake/uploads/11111111-1111-1111-1111-111111111111/snapshots/22222222-2222-2222-2222-222222222222", "uploads.snapshot"),
-        (HttpMethod.Get, "/api/integrations/mistake/returns/operation-1/receipt", "uploads.return")
+        (HttpMethod.Post, Job),
+        (HttpMethod.Get, Job + "/22222222-2222-2222-2222-222222222222"),
+        (HttpMethod.Delete, Job + "/22222222-2222-2222-2222-222222222222")
     ];
 
     [Theory]
@@ -43,7 +45,7 @@ public sealed class MistakeServiceAuthenticationHttpTests
     {
         await using var fixture = await Fixture.CreateAsync();
         using var request = Request(HttpMethod.Post, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token(Scope));
         using var response = await fixture.Client.SendAsync(request);
         Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
         Assert.Equal(0, fixture.BusinessCalls);
@@ -69,13 +71,13 @@ public sealed class MistakeServiceAuthenticationHttpTests
     [InlineData("long-ttl")]
     [InlineData("invalid-iat")]
     [InlineData("malformed")]
-    public async Task EveryIntegrationRouteRejectsUntrustedTokensBeforeBusinessAccessAsync(string variant)
+    public async Task EveryOriginalsRouteRejectsUntrustedTokensBeforeBusinessAccessAsync(string variant)
     {
         await using var fixture = await Fixture.CreateAsync();
         foreach (var route in Routes)
         {
             using var request = Request(route.Method, route.Path);
-            var token = variant == "anonymous" ? null : fixture.Token(route.Scope, variant);
+            var token = variant == "anonymous" ? null : fixture.Token(Scope, variant);
             if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await fixture.Client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -84,7 +86,7 @@ public sealed class MistakeServiceAuthenticationHttpTests
     }
 
     [Fact]
-    public async Task EveryIntegrationRouteRequiresItsExplicitScopeAsync()
+    public async Task EveryOriginalsRouteRequiresTheHoldScopeAsync()
     {
         await using var fixture = await Fixture.CreateAsync();
         foreach (var route in Routes)
@@ -94,28 +96,30 @@ public sealed class MistakeServiceAuthenticationHttpTests
             using var response = await fixture.Client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.Equal(0, fixture.BusinessCalls);
-            using var proof = Request(HttpMethod.Get, "/proof/" + route.Scope);
-            proof.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token(route.Scope));
-            using var allowed = await fixture.Client.SendAsync(proof);
-            Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
         }
+        // An authorized hold reaches the handler, which reports intake as unavailable for an unlisted student.
+        using var allowed = Request(HttpMethod.Post, Job);
+        allowed.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token(Scope));
+        using var reached = await fixture.Client.SendAsync(allowed);
+        Assert.Equal(HttpStatusCode.NotFound, reached.StatusCode);
+        Assert.Equal(1, fixture.BusinessCalls);
     }
 
     [Fact]
-    public async Task CompatibilityWindowKeepsOldRoutesAndPortalAccountsWhileDedicatedAccountsStayProtectedAsync()
+    public async Task PortalRoutesStayAnonymousWhileOriginalsNeedAKeyRingAsync()
     {
-        await using var fixture = await Fixture.CreateAsync(strict: false);
-        using var scan = await fixture.Client.GetAsync(Routes[0].Path);
-        Assert.Equal(HttpStatusCode.OK, scan.StatusCode);
+        await using var fixture = await Fixture.CreateAsync();
         using var portal = await fixture.Client.GetAsync("/api/accounts/11111111-1111-1111-1111-111111111111/students");
         Assert.Equal(HttpStatusCode.OK, portal.StatusCode);
-        using var dedicated = await fixture.Client.GetAsync(Routes[4].Path);
-        Assert.Equal(HttpStatusCode.Unauthorized, dedicated.StatusCode);
         using var health = await fixture.Client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.NoContent, health.StatusCode);
-        await using var unconfigured = await Fixture.CreateAsync(strict: false, keys: []);
-        using var unavailable = await unconfigured.Client.GetAsync(Routes[4].Path);
-        Assert.Equal(HttpStatusCode.Unauthorized, unavailable.StatusCode);
+        await using var unconfigured = await Fixture.CreateAsync(keys: []);
+        using var anonymous = await unconfigured.Client.PostAsync(Job, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var request = Request(HttpMethod.Post, Job);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", unconfigured.Token(Scope));
+        using var noRing = await unconfigured.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Unauthorized, noRing.StatusCode);
         Assert.Equal(0, unconfigured.BusinessCalls);
     }
 
@@ -123,122 +127,31 @@ public sealed class MistakeServiceAuthenticationHttpTests
     public async Task PublicKeyOverlapWithdrawalAndRollbackUseFixedStartupTrustAsync()
     {
         await using var keys = new KeyFiles();
-        var old = keys.Token("uploads.scan", "old");
-        var next = keys.Token("uploads.scan", "next");
         foreach (var (ring, oldStatus, nextStatus) in new[]
         {
-            (new[] { "old", "next" }, HttpStatusCode.NoContent, HttpStatusCode.NoContent),
-            (new[] { "next" }, HttpStatusCode.Unauthorized, HttpStatusCode.NoContent),
-            (new[] { "old" }, HttpStatusCode.NoContent, HttpStatusCode.Unauthorized)
+            (new[] { "old", "next" }, HttpStatusCode.NotFound, HttpStatusCode.NotFound),
+            (new[] { "next" }, HttpStatusCode.Unauthorized, HttpStatusCode.NotFound),
+            (new[] { "old" }, HttpStatusCode.NotFound, HttpStatusCode.Unauthorized)
         })
         {
             await using var fixture = await Fixture.CreateAsync(keys: ring, keyFiles: keys);
-            foreach (var (token, status) in new[] { (old, oldStatus), (next, nextStatus) })
+            foreach (var (kid, status) in new[] { ("old", oldStatus), ("next", nextStatus) })
             {
-                using var request = Request(HttpMethod.Get, "/proof/uploads.scan");
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var request = Request(HttpMethod.Post, Job);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", keys.Token(Scope, kid));
                 using var response = await fixture.Client.SendAsync(request);
                 Assert.Equal(status, response.StatusCode);
             }
-            foreach (var (kid, status) in new[] { ("old", oldStatus), ("next", nextStatus) })
-            {
-                using var request = Request(HttpMethod.Get, Routes[^1].Path);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", keys.Token("uploads.return", kid));
-                using var response = await fixture.Client.SendAsync(request);
-                Assert.Equal(status == HttpStatusCode.NoContent ? HttpStatusCode.NotFound : status, response.StatusCode);
-            }
         }
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task ReceiptAlwaysRequiresServiceScopeRegardlessOfCompatibilityAndAcquisitionAsync(bool strict, bool snapshots)
-    {
-        await using var fixture = await Fixture.CreateAsync(strict: strict, snapshots: snapshots);
-        using var anonymous = await fixture.Client.GetAsync(Routes[^1].Path);
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(0, fixture.BusinessCalls);
-        using var forbiddenRequest = Request(HttpMethod.Get, Routes[^1].Path);
-        forbiddenRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.snapshot"));
-        using var forbidden = await fixture.Client.SendAsync(forbiddenRequest);
-        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        Assert.Equal(0, fixture.BusinessCalls);
-        using var allowedRequest = Request(HttpMethod.Get, Routes[^1].Path);
-        allowedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
-        using var allowed = await fixture.Client.SendAsync(allowedRequest);
-        Assert.Equal(HttpStatusCode.NotFound, allowed.StatusCode);
-        Assert.Equal(1, fixture.BusinessCalls);
-        await using var unconfigured = await Fixture.CreateAsync(strict: false, keys: []);
-        using var noRing = await unconfigured.Client.GetAsync(Routes[^1].Path);
-        Assert.Equal(HttpStatusCode.Unauthorized, noRing.StatusCode);
-        Assert.Equal(0, unconfigured.BusinessCalls);
-    }
-
-    [Theory]
-    [InlineData("bad%20id")]
-    [InlineData("%E4%B8%AD%E6%96%87")]
-    [InlineData("%20")]
-    [InlineData("operation-1%0A")]
-    [InlineData("operation-1%0D")]
-    public async Task ReceiptAuthenticatesBeforeValidatingOperationIdAsync(string operation)
-    {
-        await using var fixture = await Fixture.CreateAsync(strict: false);
-        var path = $"/api/integrations/mistake/returns/{operation}/receipt";
-        using var anonymous = await fixture.Client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using var request = Request(HttpMethod.Get, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
-        using var invalid = await fixture.Client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        Assert.Equal("{\"success\":false,\"errorKind\":\"invalid_operation_id\"}", await invalid.Content.ReadAsStringAsync());
-        Assert.Equal(0, fixture.BusinessCalls);
-    }
-
-    [Fact]
-    public async Task ReceiptDoesNotLeakDependencyFailureAndPassesRequestCancellationAsync()
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        fixture.ReturnedOperations.Setup(repo => repo.GetByOperationIdAsync("operation-1", It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("secret connection or payload"));
-        using var request = Request(HttpMethod.Get, Routes[^1].Path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
-        using var failure = await fixture.Client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
-        Assert.Equal("{\"success\":false,\"errorKind\":\"return_receipt_unavailable\"}", await failure.Content.ReadAsStringAsync());
-        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        fixture.ReturnedOperations.Setup(repo => repo.GetByOperationIdAsync("operation-1", It.IsAny<CancellationToken>()))
-            .Returns(async (string _, CancellationToken token) =>
-            {
-                entered.SetResult(token);
-                try { await Task.Delay(Timeout.Infinite, token); }
-                catch (OperationCanceledException) { cancelled.SetResult(); throw; }
-                return null;
-            });
-        using var cancellation = new CancellationTokenSource();
-        using var abortedRequest = Request(HttpMethod.Get, Routes[^1].Path);
-        abortedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.Token("uploads.return"));
-        var pending = fixture.Client.SendAsync(abortedRequest, cancellation.Token);
-        Assert.True((await entered.Task.WaitAsync(TimeSpan.FromSeconds(5))).CanBeCanceled);
-        cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
-        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(2, fixture.BusinessCalls);
     }
 
     [Fact]
     public void InvalidTrustFailsStartupWithOnlyConfigurationKeys()
     {
         using var keys = new KeyFiles();
-        var baseline = keys.Configuration(["old"], true);
+        var baseline = keys.Configuration(["old"]);
         foreach (var mutation in new Action<Dictionary<string, string?>>[]
         {
-            values => values["Student:Integration:Mistake:RequireAuthentication"] = "invalid",
-            values => values["Student:Integration:Mistake:SourceSnapshots:Enabled"] = "invalid",
-            values => { values["Student:Integration:Mistake:RequireAuthentication"] = "false"; values["Student:Integration:Mistake:SourceSnapshots:Enabled"] = "true"; values.Remove("Student:Integration:Mistake:PublicKeys:0:KeyId"); values.Remove("Student:Integration:Mistake:PublicKeys:0:PublicKeyPath"); },
             values => values["Student:Integration:Mistake:Issuer"] = "",
             values => values["Student:Integration:Mistake:Audience"] = " ",
             values => values["Student:Integration:Mistake:Subject"] = "",
@@ -247,7 +160,7 @@ public sealed class MistakeServiceAuthenticationHttpTests
             values => values["Student:Integration:Mistake:PublicKeys:0:PublicKeyPath"] = keys.WeakPath,
             values => values["Student:Integration:Mistake:PrivateKeyPath"] = keys.PrivatePath,
             values => { values["Student:Integration:Mistake:PublicKeys:1:KeyId"] = "old"; values["Student:Integration:Mistake:PublicKeys:1:PublicKeyPath"] = keys.PublicPath("old"); },
-            values => { values.Remove("Student:Integration:Mistake:PublicKeys:0:KeyId"); values.Remove("Student:Integration:Mistake:PublicKeys:0:PublicKeyPath"); }
+            values => values.Remove("Student:Integration:Mistake:PublicKeys:0:KeyId")
         })
         {
             var values = new Dictionary<string, string?>(baseline);
@@ -281,9 +194,9 @@ public sealed class MistakeServiceAuthenticationHttpTests
             using var weak = RSA.Create(1024);
             File.WriteAllText(WeakPath, weak.ExportSubjectPublicKeyInfoPem());
         }
-        public Dictionary<string, string?> Configuration(string[] kids, bool strict)
+        public Dictionary<string, string?> Configuration(string[] kids)
         {
-            var values = new Dictionary<string, string?> { [MistakeIntegrationTrust.Section + ":RequireAuthentication"] = strict.ToString() };
+            var values = new Dictionary<string, string?>();
             for (var index = 0; index < kids.Length; index++)
             {
                 values[$"{MistakeIntegrationTrust.Section}:PublicKeys:{index}:KeyId"] = kids[index];
@@ -332,46 +245,46 @@ public sealed class MistakeServiceAuthenticationHttpTests
         private readonly KeyFiles _keys;
         private readonly bool _ownsKeys;
         private readonly List<Mock> _mocks;
+        private readonly HandlerCounter _handlers;
         public HttpClient Client { get; }
-        public int BusinessCalls => _mocks.Sum(mock => mock.Invocations.Count);
-        public Mock<IReturnedRecordOperationRepository> ReturnedOperations => _mocks.OfType<Mock<IReturnedRecordOperationRepository>>().Single();
-        private Fixture(WebApplication app, KeyFiles keys, bool ownsKeys, List<Mock> mocks, HttpClient client)
-        { _app = app; _keys = keys; _ownsKeys = ownsKeys; _mocks = mocks; Client = client; }
+        public int BusinessCalls => _mocks.Sum(mock => mock.Invocations.Count) + _handlers.Count;
+        private Fixture(WebApplication app, KeyFiles keys, bool ownsKeys, List<Mock> mocks, HandlerCounter handlers, HttpClient client)
+        { _app = app; _keys = keys; _ownsKeys = ownsKeys; _mocks = mocks; _handlers = handlers; Client = client; }
         public string Token(string scope, string variant = "valid") => _keys.Token(scope, variant: variant);
-        public static async Task<Fixture> CreateAsync(bool strict = true, string[]? keys = null, KeyFiles? keyFiles = null, bool snapshots = false)
+        public static async Task<Fixture> CreateAsync(string[]? keys = null, KeyFiles? keyFiles = null)
         {
             var materials = keyFiles ?? new KeyFiles();
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production", ContentRootPath = materials.Directory });
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
-            var configuration = materials.Configuration(keys ?? ["old"], strict);
-            configuration[MistakeIntegrationTrust.Section + ":SourceSnapshots:Enabled"] = snapshots.ToString();
+            var configuration = materials.Configuration(keys ?? ["old"]);
             builder.Services.AddMistakeIntegrationAuthentication(new ConfigurationBuilder().AddInMemoryCollection(configuration).Build());
             var mocks = new List<Mock>();
             void Register<T>() where T : class { var mock = new Mock<T>(); mocks.Add(mock); builder.Services.AddSingleton(mock.Object); }
-            var records = new Mock<IImageUploadRecordRepository>();
-            records.Setup(repo => repo.GetDatabaseTimeAsync(It.IsAny<CancellationToken>())).ReturnsAsync(DateTimeOffset.UtcNow);
-            records.Setup(repo => repo.ScanProcessingAsync(It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-            builder.Services.AddSingleton(records.Object); mocks.Add(records);
+            Register<IImageUploadRecordRepository>();
             var mappings = new Mock<IStudentUserMappingRepository>();
             mappings.Setup(repo => repo.GetByUserIdAsync(It.IsAny<string>())).ReturnsAsync([]);
             builder.Services.AddSingleton(mappings.Object); mocks.Add(mappings);
             Register<IStudentProfileRepository>(); Register<IStudentOpenSubjectRepository>(); Register<IImageFingerprintRepository>();
-            Register<IUploadRecordRemovalTombstoneRepository>(); Register<IReturnedRecordOperationRepository>();
-            Register<IUploadSourceSnapshotRepository>(); Register<IUnitOfWork>(); Register<IOssService>(); Register<IUploadAnalysisQueue>();
+            Register<IUnitOfWork>(); Register<IOssService>(); Register<IUploadAnalysisQueue>();
             builder.Services.AddScoped<StudentProfileDomainService>(); builder.Services.AddScoped<StudentUserMappingDomainService>();
             builder.Services.AddScoped<StudentOpenSubjectDomainService>(); builder.Services.AddScoped<ImageUploadDomainService>();
             builder.Services.AddSingleton<ISourceObjectProtection>(new global::Ruoyu.Study.Student.Domain.Tests.TestSourceObjectProtection());
-            builder.Services.AddScoped<ProcessingUploadScanService>();
+            // The originals store is never reached without a database; unauthorized requests must not reach any handler.
+            builder.Services.AddDbContext<StudentDbContext>(options => options.UseNpgsql("Host=127.0.0.1;Port=9;Database=unreachable"));
+            builder.Services.AddSharedOriginals();
             var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization();
-            app.MapStudentHttpEndpoints(); app.MapImageUploadHttpEndpoints(); app.MapSourceSnapshotHttpEndpoints();
-            foreach (var scope in Routes.Select(route => route.Scope).Distinct())
-                app.MapGet("/proof/" + scope, () => Microsoft.AspNetCore.Http.Results.NoContent()).RequireMistakeScope(app.Services, scope, true);
+            var handlers = new HandlerCounter();
+            var counted = app.MapGroup("");
+            counted.AddEndpointFilter((context, next) => { Interlocked.Increment(ref handlers.Count); return next(context); });
+            counted.MapStudentHttpEndpoints(); counted.MapImageUploadHttpEndpoints(); counted.MapSharedOriginalEndpoints();
             app.MapGet("/health", () => Microsoft.AspNetCore.Http.Results.NoContent());
             await app.StartAsync();
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
-            return new Fixture(app, materials, keyFiles is null, mocks, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) });
+            return new Fixture(app, materials, keyFiles is null, mocks, handlers, new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) });
         }
         public async ValueTask DisposeAsync() { Client.Dispose(); await _app.DisposeAsync(); if (_ownsKeys) _keys.Dispose(); }
     }
+
+    private sealed class HandlerCounter { public int Count; }
 }

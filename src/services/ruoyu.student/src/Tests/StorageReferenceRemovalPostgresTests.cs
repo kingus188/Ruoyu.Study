@@ -23,7 +23,7 @@ public sealed class StorageReferenceRemovalPostgresTests
     [Fact]
     public async Task MigrationDropsANonEmptyTable_AndDownRecreatesIt()
     {
-        await using var fixture = await SourceSnapshotFixture.CreateAsync(initialize: false);
+        await using var fixture = await StudentPostgresFixture.CreateAsync(initialize: false);
         await using (var context = fixture.Context()) await context.Database.GetService<IMigrator>().MigrateAsync(Previous);
         await fixture.SqlAsync(Insert);
 
@@ -39,7 +39,7 @@ public sealed class StorageReferenceRemovalPostgresTests
     [Fact]
     public async Task StartupDropsTheTable_WhenHistoryIsStampedButTheTableRemains()
     {
-        await using var fixture = await SourceSnapshotFixture.CreateAsync();
+        await using var fixture = await StudentPostgresFixture.CreateAsync();
         await fixture.SqlAsync(RetiredStorageReferenceSchema.Sql);
         await fixture.SqlAsync(Insert);
         Assert.Equal("1", await fixture.ScalarAsync<string>($"SELECT count(*)::text FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\"='{Current}'"));

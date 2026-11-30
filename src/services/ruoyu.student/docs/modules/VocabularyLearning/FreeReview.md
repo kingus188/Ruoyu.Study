@@ -28,7 +28,7 @@ Free review requests each new question like a daily review: review mode for a ca
 
 ## 验证与启用
 
-真实动态Kestrel Student + 受控Lexarbor HTTP + 自有PG15场景在 `Tests/VocabularyFreeReviewPostgresTests.cs`；迁移/CHECK/FK/级联/无NULL Down与NULL拒绝在 `Tests/VocabularyFreeReviewMigrationPostgresTests.cs`。连接变量沿用 `STUDENT_SCAN_TEST_CONNECTION`，完整回归另需 `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` 指向同一自有PG15备份容器。隔离fixture验证不代替已部署完整端到端演示。
+真实动态Kestrel Student + 受控Lexarbor HTTP + 自有PG15场景在 `Tests/VocabularyFreeReviewPostgresTests.cs`；迁移/CHECK/FK/级联/无NULL Down与NULL拒绝在 `Tests/VocabularyFreeReviewMigrationPostgresTests.cs`。连接变量沿用 `STUDENT_SCAN_TEST_CONNECTION`。隔离fixture验证不代替已部署完整端到端演示。
 
 这两个新增PG/HTTP测试类使用现有xUnit的非并行collection，避免其服务与迁移负载影响同进程原500ms性能检查。完整Student仍运行默认 `dotnet test` 配置；不修改旧测试调度、性能数据或阈值，测试方法内的显式并发保持。
 

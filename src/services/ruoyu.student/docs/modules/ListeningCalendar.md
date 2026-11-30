@@ -34,4 +34,4 @@ Reports send zero registration when playback starts, cumulative progress at firs
 - Both Portal boundary suites cover login, student linkage/teacher scope, canonical forwarding, strict report fields and response whitelists.
 - `tests/frontend/listening-calendar.test.cjs`: both portal URLs, server dates, separate passes, old dates, failures and late student responses.
 
-Build/test Student in `src/` with the existing solution. PostgreSQL cases require `STUDENT_SCAN_TEST_CONNECTION`; full backup cases additionally require `STUDENT_SNAPSHOT_TEST_PG_CONTAINER`. Build both Portal solutions/frontends and run the focused frontend tests from the repository root. Deploy in the ADR order; controlled tests do not establish physical-device acceptance.
+Build/test Student in `src/` with the existing solution. PostgreSQL cases require `STUDENT_SCAN_TEST_CONNECTION`. Build both Portal solutions/frontends and run the focused frontend tests from the repository root. Deploy in the ADR order; controlled tests do not establish physical-device acceptance.
