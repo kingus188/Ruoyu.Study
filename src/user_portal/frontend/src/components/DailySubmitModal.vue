@@ -186,8 +186,6 @@ const handleFileChange = (e: Event) => {
       partId: null,
       status: 'pending',
       progress: 0,
-      hash: null,
-      duplicateHint: '',
     })
   }
 
