@@ -131,8 +131,8 @@ public class ImageClassificationWorker : BackgroundService
 
             if (record.ImagePaths == null || record.ImagePaths.Count == 0)
             {
-                _logger.LogInformation("Upload record {RecordId} has no images, marking as Completed", recordId);
-                await MarkCompletedAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
+                _logger.LogInformation("Upload record {RecordId} has no images, marking as Processing", recordId);
+                await MarkProcessingAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
                 return;
             }
 
@@ -165,7 +165,7 @@ public class ImageClassificationWorker : BackgroundService
                     _logger.LogWarning("Upload record {RecordId}: classification returned unsuccessful, keeping original paths", recordId);
                 }
 
-                await MarkCompletedAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
+                await MarkProcessingAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
             }
             catch (SourceFrozenException)
             {
@@ -185,7 +185,7 @@ public class ImageClassificationWorker : BackgroundService
         }
     }
 
-    private async Task MarkCompletedAsync(ImageUploadRecordModel record, IImageUploadRecordRepository repo, IUnitOfWork uow)
+    private async Task MarkProcessingAsync(ImageUploadRecordModel record, IImageUploadRecordRepository repo, IUnitOfWork uow)
     {
         for (int attempt = 0; attempt < 3; attempt++)
         {
