@@ -6,29 +6,41 @@ using System.Security.Cryptography;
 namespace WebApi.Services;
 
 /// <summary>Operation-local capabilities. Login credentials never leave the BFF.</summary>
-public sealed class AiTutorLearningLeases
+public sealed class AiTutorLearningLeases(Ruoyu.Study.MistakeBff.HttpClients.SharedOriginalsAccess originals)
 {
+    internal enum Operation { Chat, Resume, Detail }
+    internal const string SharedHeader = "X-Ruoyu-Shared-Originals";
+    internal Lease? ForRequest(HttpRequestMessage request, HttpContext context, string student, CancellationToken ct,
+        Guid? conversation, Operation operation)
+    {
+        if (operation == Operation.Detail && !originals.CanRead) return null;
+        var lease = Open(context, student, ct, conversation, operation);
+        request.Headers.Add(Header, lease.Token);
+        if (lease.CanAttach) request.Headers.Add(SharedHeader, "1");
+        return lease;
+    }
     internal const string Header = "X-Ruoyu-Learning-Token";
     private readonly ConcurrentDictionary<string, Lease> leases = new(StringComparer.Ordinal);
 
-    internal Lease Open(HttpContext context, string studentId, CancellationToken cancellation)
+    internal Lease Open(HttpContext context, string studentId, CancellationToken cancellation, Guid? conversation = null, Operation operation = Operation.Chat)
     {
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var expires = DateTimeOffset.UtcNow.AddMinutes(5);
         if (long.TryParse(context.User.FindFirstValue("exp"), NumberStyles.None, CultureInfo.InvariantCulture, out var expiry))
             expires = DateTimeOffset.FromUnixTimeSeconds(Math.Min(expiry, expires.ToUnixTimeSeconds()));
         var lease = new Lease(token, studentId, new ClaimsPrincipal(context.User), expires,
-            cancellation, () => leases.TryRemove(token, out _));
+            cancellation, () => leases.TryRemove(token, out _), conversation)
+        { CanReadOriginal = originals.CanRead, CanAttach = operation == Operation.Chat && originals.CanAttach(studentId), Detail = operation == Operation.Detail };
         leases[token] = lease;
         return lease;
     }
 
-    internal Lease? Find(HttpContext context)
+    internal Lease? Find(HttpContext context, bool original = false)
     {
         var value = context.Request.Headers[Header];
         if (value.Count != 1 || value[0] is not { Length: 64 } token || !leases.TryGetValue(token, out var lease)
             || lease.Cancellation.IsCancellationRequested || lease.Expires <= DateTimeOffset.UtcNow) return null;
-        return Interlocked.Increment(ref lease.Calls) <= 12 ? lease : null;
+        return (original ? Interlocked.Increment(ref lease.OriginalCalls) <= 96 : Interlocked.Increment(ref lease.Calls) <= 12) ? lease : null;
     }
 
     internal sealed class Lease : IDisposable
@@ -41,11 +53,21 @@ public sealed class AiTutorLearningLeases
         internal ClaimsPrincipal User { get; }
         internal DateTimeOffset Expires { get; }
         internal CancellationToken Cancellation { get; }
-        internal int Calls;
+        internal int Calls, OriginalCalls;
+        internal bool CanReadOriginal { get; init; }
+        internal bool CanAttach { get; init; }
+        internal bool Detail { get; init; }
+        private Guid? conversation;
+        private readonly object conversationLock = new();
+        internal bool Matches(Guid requested)
+        {
+            lock (conversationLock) return (conversation ??= requested) == requested;
+        }
 
         internal Lease(string token, string studentId, ClaimsPrincipal user,
-            DateTimeOffset expires, CancellationToken cancellation, Action close)
+            DateTimeOffset expires, CancellationToken cancellation, Action close, Guid? conversation)
         {
+            this.conversation = conversation;
             Token = token; StudentId = studentId; User = user;
             Expires = expires; this.close = close;
             lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellation);

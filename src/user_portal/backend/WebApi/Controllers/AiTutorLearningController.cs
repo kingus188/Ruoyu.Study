@@ -9,13 +9,13 @@ namespace WebApi.Controllers;
 
 [ApiController]
 [Route("api/ai-tutor/learning/mistakes")]
-public sealed class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
+public sealed partial class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
     AiTutorMistakeReader reader, AiTutorQuestionPreparer preparer, ILogger<AiTutorLearningController> logger) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
     public Task<IActionResult> ListAsync(int subject = 0, string? fromDate = null, string? toDate = null, int page = 1)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var today = AiTutorMistakeReader.Today;
             var from = ParseDate(fromDate, today.AddDays(-6));
@@ -26,7 +26,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
     [AllowAnonymous]
     [HttpGet("{id:guid}")]
     public Task<IActionResult> DetailAsync(Guid id)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
             return item is null ? NotFound() : Ok(AiTutorMistakeReader.Detail(item));
@@ -35,7 +35,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
     [AllowAnonymous]
     [HttpGet("{id:guid}/images/{index:int}")]
     public Task<IActionResult> ImageAsync(Guid id, int index)
-        => WithLeaseAsync(async (studentId, ct) =>
+        => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
             return item is null ? NotFound() : Ok(await reader.ImageAsync(item, index, ct));
@@ -44,7 +44,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
     [AllowAnonymous]
     [HttpPost("/api/ai-tutor/learning/questions/prepare")]
     public Task<IActionResult> PrepareQuestionsAsync()
-        => WithLeaseAsync(async (_, ct) =>
+        => WithLeaseAsync(async (_, _, ct) =>
         {
             if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
             var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
@@ -73,12 +73,15 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         }, ct);
     }
 
-    private async Task<IActionResult> WithLeaseAsync(Func<string, CancellationToken, Task<IActionResult>> action)
+    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action,
+        Permission permission = Permission.Learning)
     {
         Response.Headers.CacheControl = "no-store";
         if (Request.Headers.ContainsKey("Origin") || Request.Headers.ContainsKey("Sec-Fetch-Site")) return Unauthorized();
-        var lease = leases.Find(HttpContext);
+        var lease = leases.Find(HttpContext, original: permission != Permission.Learning);
         if (lease is null) return Unauthorized();
+        if (permission switch { Permission.Attach => !lease.CanAttach, Permission.ReadOriginal => !lease.CanReadOriginal,
+            _ => lease.Detail }) return StatusCode(403);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted, lease.Cancellation);
         budget.CancelAfter(TimeSpan.FromSeconds(15));
         var ct = budget.Token;
@@ -88,12 +91,12 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             if (student is null) return StudentAuthorizationService.StudentForbidden();
             var previousUser = HttpContext.User;
             HttpContext.User = lease.User;
-            try { return await action(student.Id, ct); }
+            try { return await action(lease, student.Id, ct); }
             finally { HttpContext.User = previousUser; }
-        }, ct);
+        }, ct, permission);
     }
 
-    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct)
+    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct, Permission permission = Permission.Learning)
     {
         try
         {
@@ -101,17 +104,18 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             ct.ThrowIfCancellationRequested();
             return result;
         }
+        catch (HttpRequestException ex) when (permission != Permission.Learning && ex.StatusCode == System.Net.HttpStatusCode.NotFound) { return NotFound(); }
         catch (ArgumentException) { return BadRequest(new { code = "INVALID_MISTAKE_QUERY" }); }
         catch (JsonException) { return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             HttpContext.RequestAborted.ThrowIfCancellationRequested();
-            return StatusCode(504, new { code = "MISTAKE_READ_TIMEOUT" });
+            return StatusCode(504, new { code = permission == Permission.Attach ? "ORIGINAL_ATTACH_OUTCOME_UNKNOWN" : "MISTAKE_READ_TIMEOUT" });
         }
         catch (Exception error)
         {
             logger.LogWarning("AI Tutor mistake operation failed: {Category}", error is MistakeFailureException ? "mistake" : "source");
-            return StatusCode(502, new { code = "MISTAKE_READ_UNAVAILABLE" });
+            return StatusCode(502, new { code = permission == Permission.Attach ? "ORIGINAL_ATTACH_OUTCOME_UNKNOWN" : "MISTAKE_READ_UNAVAILABLE" });
         }
     }
 

@@ -32,12 +32,14 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             if (bytes is null) return TooLarge();
             byte[]? body;
             bool reasoning;
+            Guid? conversation = null;
             try
             {
                 using var json = AiTutorJson.Parse(bytes);
                 var invalid = json.RootElement.ValueKind != JsonValueKind.Object;
                 reasoning = false;
                 body = resumeExecution.HasValue ? "{}"u8.ToArray() : AiTutorJson.ChatRequest(json.RootElement, out invalid, out reasoning);
+                if (!resumeExecution.HasValue && !invalid && Guid.TryParseExact(AiTutorJson.String(json.RootElement, "conversationId"), "D", out var id)) conversation = id;
                 if (invalid) return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request.");
                 if (!scoped && json.RootElement.TryGetProperty("conversationId", out _)) return Error(400, "INVALID_REQUEST", "A student is required for a saved conversation.");
             }
@@ -61,8 +63,8 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             }
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            using var lease = student is null ? null : learning.Open(context, student.Id, ct);
-            if (lease is not null) outbound.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
+            using var lease = student is null ? null : learning.ForRequest(outbound, context, student.Id, ct, conversation,
+                resumeExecution.HasValue ? AiTutorLearningLeases.Operation.Resume : AiTutorLearningLeases.Operation.Chat);
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             var identity = new Dictionary<string, string>();

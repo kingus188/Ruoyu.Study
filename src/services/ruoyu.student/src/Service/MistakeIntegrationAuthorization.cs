@@ -16,7 +16,7 @@ public static class MistakeIntegrationAuthorization
         services.AddAuthorization(options =>
         {
             options.FallbackPolicy = null;
-            foreach (var scope in new[] { "uploads.scan", "uploads.return", "uploads.remove", "accounts.read", "uploads.snapshot", "uploads.handoff" })
+            foreach (var scope in new[] { "uploads.scan", "uploads.return", "uploads.remove", "accounts.read", "uploads.snapshot", "uploads.handoff", "originals.hold" })
                 options.AddPolicy(Policy(scope), policy => policy.AddAuthenticationSchemes(Scheme)
                     .RequireAuthenticatedUser().RequireAssertion(context => context.User.FindAll("scope")
                         .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))

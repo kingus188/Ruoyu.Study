@@ -26,6 +26,8 @@ internal static class SourceObjectLocks
 
     internal static bool IsCapturable(string key) =>
         (key.StartsWith("uploads/", StringComparison.Ordinal) || key.StartsWith("mistakes/", StringComparison.Ordinal)) &&
+        // The legacy handoff requires a separate target copy and cannot acquire a shared original.
+        !key.StartsWith("uploads/originals/", StringComparison.OrdinalIgnoreCase) &&
         !key.StartsWith("uploads/staging/", StringComparison.Ordinal) &&
         !key.StartsWith("uploads/thumbnails/", StringComparison.Ordinal) &&
         !key.StartsWith("uploads/homework/", StringComparison.Ordinal) &&

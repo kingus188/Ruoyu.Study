@@ -9,7 +9,10 @@ public static class MistakeImages
     /// The prefix Emenda's retired conversation collection wrote to (mistake-http-v11). Its objects belong to no
     /// mistake any more and may hold other students' evidence, so Portal never signs or links them.
     /// </summary>
-    public static bool IsRetiredConversationPath(string path)
+    public static bool IsRetiredConversationPath(string path) => Under(path, "mistakes", "conversation");
+    public static bool IsSharedOriginalPath(string path) => Under(path, "uploads", "originals");
+
+    private static bool Under(string path, string root, string folder)
     {
         // Match the provider's decoded, separator-normalized namespace, including encoded aliases.
         for (var pass = 0; pass < 4; pass++)
@@ -25,8 +28,8 @@ public static class MistakeImages
             if (part == "..") { if (segments.Count > 0) segments.RemoveAt(segments.Count - 1); continue; }
             segments.Add(part);
         }
-        return segments.Count >= 2 && segments[0].Equals("mistakes", StringComparison.OrdinalIgnoreCase)
-            && segments[1].Equals("conversation", StringComparison.OrdinalIgnoreCase);
+        return segments.Count >= 2 && segments[0].Equals(root, StringComparison.OrdinalIgnoreCase)
+            && segments[1].Equals(folder, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

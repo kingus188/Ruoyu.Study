@@ -199,6 +199,8 @@ public static partial class OssHttpEndpoints
 
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             return StudentHttpResponse.BadRequest("object_path is required");
+        if (Domain.Services.SharedOriginalKeys.IsReservedOrUnsafe(request.ObjectPath))
+            return StudentHttpResponse.NotFound("Object not found.");
 
         var expirySeconds = request.ExpirySeconds > 0 ? request.ExpirySeconds : 3600;
         var size = string.IsNullOrWhiteSpace(request.Size) ? "full" : request.Size.ToLowerInvariant();

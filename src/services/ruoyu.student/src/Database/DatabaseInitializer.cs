@@ -30,6 +30,7 @@ public static class DatabaseInitializer
             // StorageReferences is retired (ADR-0030); also covers a legacy database whose history was stamped.
             await context.Database.ExecuteSqlRawAsync(RetiredStorageReferenceSchema.DropSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LearningHandoffSchema.Sql, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(SharedOriginalSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(TextbookListeningSchema.ViewSql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(ListeningCalendarSchema.Sql, cancellationToken);
             await context.Database.ExecuteSqlRawAsync(LegacyListeningCalendarSchema.Sql, cancellationToken);

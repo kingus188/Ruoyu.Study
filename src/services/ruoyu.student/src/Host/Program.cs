@@ -73,6 +73,7 @@ builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
+builder.Services.AddSharedOriginals();
 builder.Services.AddScoped<ProcessingUploadScanService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -163,6 +164,7 @@ app.UseAuthorization();
 
 app.MapStudentHttpEndpoints();
 app.MapImageUploadHttpEndpoints();
+app.MapSharedOriginalEndpoints();
 app.MapOssHttpEndpoints();
 app.MapSourceSnapshotHttpEndpoints();
 app.MapSourceHandoffHttpEndpoints();

@@ -24,6 +24,10 @@ _Avoid_: Slogan、Banner、Notification
 A batch of learning images saved by the legacy student upload flow. Student owns historical record queries and management. Emenda creates extraction tasks for new worksheet photos.
 _Avoid_: Mistake Item、Homework、Document File
 
+**Shared Original**:
+Exact image bytes registered for one Student, identified by a stable image ID and a server-computed SHA-256. A conversation and an Emenda job can independently hold the same original. Neither attachment creates or appends an Upload Record; historical records retain their existing paths.
+_Avoid_: Upload Record, public URL, access token
+
 **Image Fingerprint**:
 学习图片的内容身份，用于识别同一图片在采集生命周期中的重复出现。
 _Avoid_: Image Path、Upload Record

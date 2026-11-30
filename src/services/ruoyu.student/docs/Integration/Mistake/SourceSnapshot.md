@@ -69,7 +69,7 @@ Student 的全部正式源对象清理，包括 SafeDelete 的 staging caller、
 
 锁覆盖外部 Delete 全过程；IOssService 没有取消参数，Delete 一旦开始须等待真实调用结束再释放锁，不能因本地 WaitAsync 超时让后续发布与仍在执行的 Delete 重叠。检查失败、锁超时、取消或 Delete 拒绝/异常只保留对象。日志仅包含固定原因和路径派生短 ObjectId；快照路由不记录图片字节、完整 hash、JWT 或签名 URL。
 
-CreateReturnedRecord 对既有路径的下载至数据库 Save 使用相同路径 publication lease。若 Delete 先持锁，重新发布必须等它结束后重新下载，missing 时失败、零发布；若先发布则后续 Delete 检查当前引用并保留。新 GUID/COW 对象沿既有[失败保全](../../modules/ImageUpload/UploadRecordRevision.md)，未知 Save 结果不清理候选/输入。
+Student no longer creates returned records from existing paths. Historical return receipts remain readable. Rotation uses the existing [copy-on-write failure rules](../../modules/ImageUpload/UploadRecordRevision.md): an unknown commit outcome does not authorize deleting the candidate or source.
 
 应用对显式来源提前报告 source_frozen，数据库是 capture 竞争最终栅栏。指纹、record 和 removal tombstone 在同一 Save 中回滚；失败清 tracker。cleanup 查询排除尚未消费的active snapshot，遇到刚取得竞态跳过这条并继续；整批冻结不会无限重取。分类第二次 Save 遇 freeze 明确停止，不声称已改分类；启动 reset 只是元数据，不释放快照。
 

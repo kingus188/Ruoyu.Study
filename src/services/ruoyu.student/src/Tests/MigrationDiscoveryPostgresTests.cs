@@ -51,6 +51,7 @@ public sealed class MigrationDiscoveryPostgresTests
         "20261107000000_AddLoginQuotes",
         "20261107010000_DropStorageReferenceSnapshots",
         "20261119000000_AddLearningHandoff",
+        "20261130000000_AddSharedOriginal",
     };
 
     [Fact]
