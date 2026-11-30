@@ -8,7 +8,6 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '../..')
 const details = [
   ['src/ruoyu.common/frontend/shared/components/data/RecordDetail.vue', 'detail-drawer'],
-  ['src/ruoyu.common/frontend/shared/components/data/ReviewDetail.vue', 'review-detail-drawer'],
   ['src/ruoyu.common/frontend/shared/components/data/UploadRecordDetail.vue', 'detail-drawer'],
   ['src/user_portal/frontend/src/components/RecordDetail.vue', 'detail-drawer'],
 ]

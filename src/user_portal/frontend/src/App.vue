@@ -5,7 +5,6 @@
     role-name="学生"
     role-en="STUDENT"
     :user-name="'学生账号'"
-    :user-subtitle="selectedStudent?.name || '我的学习'"
     :account="userInfo?.username || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
@@ -114,7 +113,6 @@
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
-          role="student"
           role-name="学生"
           role-label="学生"
           :user-name="'学生账号'"
