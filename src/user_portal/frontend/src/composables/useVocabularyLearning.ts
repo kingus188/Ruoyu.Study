@@ -238,10 +238,7 @@ export function useVocabularyLearning() {
   async function submitLetters() { await answer(null, true) }
   // Keyboard shortcuts act only on the visible question of the open layer: 1-4 answer, Enter requests the next question.
   function shortcut(key: string): boolean {
-    const { audioLoading, audioMessage, playAudio, automaticAudio, clearAudio } = useQuestionAudio(
-    studentId, question, questionVisible, showsTargetWord, computed(() => !!result.value), request<VocabularyAudio>,
-  )
-  const current = question.value
+    const current = question.value
     if (!studying.value || !current || !questionVisible.value || loading.value || composing.value) return false
     const index = Number(key) - 1
     if (Number.isInteger(index) && index >= 0 && index < (current.options?.length ?? 0) && !isSpelling.value && !result.value && !expired.value && !answerLocked.value) {
