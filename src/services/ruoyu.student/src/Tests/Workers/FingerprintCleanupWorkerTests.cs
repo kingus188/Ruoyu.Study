@@ -258,6 +258,30 @@ public class FingerprintCleanupWorkerTests : IDisposable
     }
 
     [Fact]
+    public async Task ReconcileOrphanedFingerprints_ShouldTerminateWhenKeptOrphansStillMatch()
+    {
+        // Two orphans whose objects still exist. Each stays an orphan after validation, so a
+        // pass that re-reads its first batch would never end.
+        var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 1 };
+        var worker = CreateWorker(opts);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var low = first.CompareTo(second) < 0 ? first : second;
+        var high = low == first ? second : first;
+        await SeedFingerprintAsync(low, Sha256Hex([1]), "s1", null, "mistakes/s1/kept-a.jpg");
+        await SeedFingerprintAsync(high, Sha256Hex([2]), "s1", null, "mistakes/s1/kept-b.jpg");
+        _mockOssService.Setup(x => x.ObjectExistsAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        await worker.InvokeCleanupForTestingAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        var remaining = await _fingerprintRepo.GetOrphanedAsync(10);
+        Assert.Equal(2, remaining.Count);
+        Assert.Contains(remaining, row => row.Id == low);
+        Assert.Contains(remaining, row => row.Id == high);
+    }
+
+    [Fact]
     public async Task ReconcileSyntheticHashRows_ShouldRecomputeRealHashForReadableObjects()
     {
         var opts = new FingerprintCleanupOptions { IntervalHours = 1, BatchSize = 100 };
