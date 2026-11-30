@@ -119,7 +119,6 @@ builder.Services.AddScoped<AiTutorStateClient>();
 builder.Services.AddScoped<AiTutorMemoryClient>();
 builder.Services.AddSingleton<AiTutorLearningLeases>();
 builder.Services.AddScoped<AiTutorMistakeReader>();
-builder.Services.AddScoped<AiTutorMistakeWriter>();
 builder.Services.AddScoped<AiTutorQuestionPreparer>();
 builder.Services.AddScoped<AiTutorQuestionHistoryClient>();
 builder.Services.AddHttpClient(AiTutorMistakeReader.ImageClient, client => client.Timeout = TimeSpan.FromSeconds(10))
