@@ -19,7 +19,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
         canReadReviewBatch = EmendaEnabled, canReadOriginals = EmendaEnabled, canAdjustQuestion = EmendaEnabled,
-        canReanalyze = ReanalysisEnabled, canAddMistake = EmendaEnabled, canRemoveMistake = EmendaEnabled, canAnalyzeRegion = AnalysisEnabled
+        canReanalyze = ReanalysisEnabled, canRemoveMistake = EmendaEnabled
     } });
 
     private async Task<StudentInfo> StudentAsync(string? requested, CancellationToken ct)

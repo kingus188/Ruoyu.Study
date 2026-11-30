@@ -13,7 +13,6 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_REMOVE_UNAVAILABLE') return '识题服务暂未开放移除错题，请稍后再试。'
     if (error.code === 'EMENDA_REANALYSIS_UNAVAILABLE') return '按提示重新分析即将开放。'
     if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
-    if (error.code === 'EMENDA_CLARIFY_INSTRUCTION') return '未能确定是哪道题，请补充页码、题号或题干再试。'
     if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
     if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'

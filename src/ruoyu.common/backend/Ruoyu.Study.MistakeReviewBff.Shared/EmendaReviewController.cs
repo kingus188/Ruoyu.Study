@@ -82,8 +82,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
             {
                 enabled = EmendaEnabled, canUpload = false, canReview, canLegacyReanalyze = false,
                 canReadReviewBatch = canReview, reviewSubjects = assigned, canReadOriginals = canReview, canAdjustQuestion = canReview,
-                canReanalyze = canReview && ReanalysisEnabled, canAddMistake = canReview, canRemoveMistake = canReview,
-                canAnalyzeRegion = canReview && AnalysisEnabled
+                canReanalyze = canReview && ReanalysisEnabled, canRemoveMistake = canReview
             } });
         }
         catch (EmendaResourceException error) { return Failure(error.StatusCode, error.ErrorCode); }
