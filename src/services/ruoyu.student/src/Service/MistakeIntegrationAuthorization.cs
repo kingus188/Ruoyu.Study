@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +7,10 @@ namespace Ruoyu.Study.Student.Service;
 public static class MistakeIntegrationAuthorization
 {
     public const string Scheme = "MistakeService";
+
+    /// <summary>Emenda holds, reads and releases a student's shared originals for an extraction job.</summary>
+    public const string OriginalsHoldPolicy = Scheme + ":originals.hold";
+
     public static IServiceCollection AddMistakeIntegrationAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(MistakeIntegrationTrust.Read(configuration));
@@ -16,22 +19,11 @@ public static class MistakeIntegrationAuthorization
         services.AddAuthorization(options =>
         {
             options.FallbackPolicy = null;
-            foreach (var scope in new[] { "uploads.scan", "uploads.return", "uploads.remove", "accounts.read", "uploads.snapshot", "uploads.handoff", "originals.hold" })
-                options.AddPolicy(Policy(scope), policy => policy.AddAuthenticationSchemes(Scheme)
-                    .RequireAuthenticatedUser().RequireAssertion(context => context.User.FindAll("scope")
-                        .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                        .Contains(scope, StringComparer.Ordinal)));
+            options.AddPolicy(OriginalsHoldPolicy, policy => policy.AddAuthenticationSchemes(Scheme)
+                .RequireAuthenticatedUser().RequireAssertion(context => context.User.FindAll("scope")
+                    .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    .Contains("originals.hold", StringComparer.Ordinal)));
         });
         return services;
     }
-
-    public static RouteHandlerBuilder RequireMistakeScope(this RouteHandlerBuilder endpoint,
-        IServiceProvider services, string scope, bool always = false)
-    {
-        if (always || services.GetService<MistakeIntegrationTrust>()?.RequireAuthentication == true)
-            endpoint.RequireAuthorization(Policy(scope));
-        return endpoint;
-    }
-
-    private static string Policy(string scope) => "MistakeService:" + scope;
 }

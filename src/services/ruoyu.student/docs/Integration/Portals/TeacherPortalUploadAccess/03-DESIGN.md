@@ -30,8 +30,7 @@ src/services/ruoyu.student/docs/Integration/Portals/TeacherPortalUploadAccess/
 1. 教师在审核页面查看学生上传记录列表
 2. portal 调用 `GetUploadRecords(student_id, status, page, page_size)`
 3. 教师点击查看详情，portal 调用 `GetUploadRecord(record_id, student_id)`
-4. 教师退回记录，portal 调用 `MarkUploadRecordAsReturned(record_id, student_id, comments)`
-5. 审核完成后，portal 调用 `DeleteUploadRecordAfterReview(record_id, student_id)`
+4. 审核完成后，portal 调用 `DeleteUploadRecordAfterReview(record_id, student_id)`
 
 ## 错误处理
 

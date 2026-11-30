@@ -63,14 +63,6 @@
 | UT-39 | `RotateUploadImageAsync` 非法角度 | rotation=45 | 调用 | 返回 false；无仓储调用 | REQ-DELETE-04 |
 | UT-40 | `RotateUploadImageAsync` OSS 下载失败 | `IOssService.DownloadAsync` 抛 | 调用 | 返回 false；`logger.LogError` 被调用；指纹未变更 | N/A |
 
-#### UT-50 ~ UT-51：RemoveProcessedImagesAsync 图片迁移场景（REQ-DELETE-05）
-
-| # | 场景 | Given | When | Then | 验证 SPEC |
-|---|------|-------|------|------|-----------|
-| UT-50 | `RemoveProcessedImagesAsync` 全部图片已处理 | record.ImagePaths = [pA]；指纹表存在 1 条记录（upload_record_id=record.Id，oss_path=pA） | `RemoveProcessedImagesAsync(record.Id, [pA])` | `result.Success == true`；`RecordDeleted == true`；`RemainingImageCount == 0`；`DeleteAsync(record.Id)` 被调用一次；`RemoveByUploadRecordIdAsync` **未被调用**；`RemoveByOssPathAsync` **未被调用**；`UpdateAsync` **未被调用**；指纹保留（由 DB 外键 SET NULL 处理 upload_record_id） | REQ-DELETE-05，场景 M |
-| UT-51 | `RemoveProcessedImagesAsync` 部分图片已处理 | record.ImagePaths = [pA, pB]；指纹表存在 2 条记录 | `RemoveProcessedImagesAsync(record.Id, [pA])` | `result.Success == true`；`RecordDeleted == false`；`RemainingImageCount == 1`；`UpdateAsync(record)` 被调用一次（record.ImagePaths 仅剩 pB）；`RemoveByUploadRecordIdAsync` **未被调用**；`RemoveByOssPathAsync` **未被调用**；`DeleteAsync` **未被调用**；两条指纹均保留 | REQ-DELETE-05，场景 N |
-| UT-52 | `RemoveProcessedImagesAsync` 记录不存在 | mock `GetByIdAsync` 返回 null | 调用 | `result.Success == false`；任何仓储写操作均未被调用 | N/A |
-
 #### UT-41 ~ UT-45：预检与辅助
 
 | # | 场景 | Given | When | Then | 验证 SPEC |
@@ -132,7 +124,6 @@
 | UT-31 ~ UT-40 | REQ-DELETE-01 ~ 04 |
 | UT-41 ~ UT-45 | REQ-CHECK-01 ~ 04 |
 | UT-46 ~ UT-49 | REQ-CLIENTHASH-01 ~ 05 |
-| UT-50 ~ UT-52 | REQ-DELETE-05 |
 | IT-01 ~ IT-06 | REQ-DB-01 ~ 05, REQ-REPO-*, REQ-UPLOAD-06 |
 | EX-01 ~ EX-08 | 边界与异常路径 |
 

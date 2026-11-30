@@ -21,7 +21,7 @@ public sealed class ExtractionReviewScopeTests
         students.Setup(s => s.GetStudentsByIdentityAccountIdStrictAsync("teacher", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StudentsByAccountResult { Students = [new() { Id = Student }] });
         var controller = new MistakeReviewController(mistakes.Object, students.Object, subjects.Object,
-            NullLogger<MistakeReviewController>.Instance, Mock.Of<IHttpClientFactory>())
+            NullLogger<MistakeReviewController>.Instance)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "teacher")], "Test")) } }

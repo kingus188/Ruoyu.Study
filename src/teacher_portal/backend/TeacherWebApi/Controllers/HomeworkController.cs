@@ -266,19 +266,6 @@ public class HomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    [HttpGet("{id:guid}/process-history")]
-    public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
-    {
-        var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null)
-            return Forbidden("当前账号不具备教师权限");
-        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
-            return Forbidden("无权查看未管辖学生的作业记录");
-        var response = await _proxy.ForwardWithPathAsync(
-            "GET", $"api/homework/{id}/process-history", null, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
-    }
-
     [HttpPost("{id:guid}/annotations")]
     [RequestSizeLimit(2 * 1024 * 1024)]
     public async Task<IActionResult> SaveAnnotation(Guid id, CancellationToken ct)

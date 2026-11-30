@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Common.Oss;
 
 namespace Ruoyu.Study.Student.Database;
 
@@ -22,27 +21,5 @@ internal static class SourceObjectLocks
             var lockId = BinaryPrimitives.ReadInt64BigEndian(digest);
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockId})", cancellationToken);
         }
-    }
-
-    internal static bool IsCapturable(string key) =>
-        (key.StartsWith("uploads/", StringComparison.Ordinal) || key.StartsWith("mistakes/", StringComparison.Ordinal)) &&
-        // The legacy handoff requires a separate target copy and cannot acquire a shared original.
-        !key.StartsWith("uploads/originals/", StringComparison.OrdinalIgnoreCase) &&
-        !key.StartsWith("uploads/staging/", StringComparison.Ordinal) &&
-        !key.StartsWith("uploads/thumbnails/", StringComparison.Ordinal) &&
-        !key.StartsWith("uploads/homework/", StringComparison.Ordinal) &&
-        !key.Split('/').Any(segment => segment is ".." or "." or "") &&
-        !key.Any(character => character == '\0' || character == '\\' || char.IsControl(character)) &&
-        !ThumbnailHelper.IsThumbnailPath(key) && HasValidSurrogates(key);
-
-    private static bool HasValidSurrogates(string key)
-    {
-        for (var index = 0; index < key.Length; index++)
-        {
-            if (char.IsHighSurrogate(key[index]))
-            { if (++index == key.Length || !char.IsLowSurrogate(key[index])) return false; }
-            else if (char.IsLowSurrogate(key[index])) return false;
-        }
-        return true;
     }
 }

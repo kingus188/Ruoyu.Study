@@ -255,39 +255,9 @@ DeleteUploadRecordAsync(id, studentId, deleteOssFiles=true)
 
 > **说明**：删除路径不再显式调 `RemoveByUploadRecordIdAsync`，由数据库外键 SET NULL 处理。指纹保留后，其 `oss_path` 可能已失效（OSS 文件被删），后续由懒验证（3.6）或对账任务（3.7）清理。
 
-### 3.2.1 已处理图片清理路径（`RemoveProcessedImagesAsync`，图片迁移场景）
+### 3.2.1 已处理图片清理路径
 
-`UploadPollingWorker`（mistake 服务）在 VL 分析完成后，将图片从 `uploads/` 通过 `CopyObject + Delete` 迁移到 `mistakes/` 路径，然后调用本方法通知 student 服务清理上传记录。**注意：图片在 OSS 中仍然存在，仅是路径从 `uploads/` 变为 `mistakes/`，因此指纹必须保留**（REQ-DELETE-05）。
-
-```
-UploadPollingWorker (mistake) ──gRPC──▶ ImageUploadDomainService.RemoveProcessedImagesAsync(recordId, imagePaths)
-    │
-    │  imagePaths = 迁移前的 uploads/ 路径列表（OSS 中已不存在，已迁移到 mistakes/）
-    │
-    ├─ 1. record = IImageUploadRecordRepository.GetByIdAsync(recordId)
-    │     └─ record == null → return Success=false
-    │
-    ├─ 2. 拆分 record.ImagePaths：
-    │     ├─ remainingImagePaths = 未被 imagePaths 包含的条目
-    │     └─ imagesToDelete     = 被 imagePaths 包含的条目
-    │
-    ├─ 3a. 若 remainingImagePaths.Count == 0（全部图片已处理）：
-    │     ├─ IImageUploadRecordRepository.DeleteAsync(recordId)
-    │     │   └─ 数据库外键 ON DELETE SET NULL 自动将指纹 upload_record_id 置 NULL（指纹保留）
-    │     ├─ IUnitOfWork.SaveChangesAsync
-    │     ├─ SafeDeleteOssFilesAsync(imagesToDelete.Path)（幂等空操作，OSS 对象已迁移走）
-    │     └─ return { Success=true, RecordDeleted=true, RemainingImageCount=0 }
-    │
-    └─ 3b. 若 remainingImagePaths.Count > 0（部分图片已处理）：
-          ├─ record.ImagePaths = remainingImagePaths
-          ├─ record.UpdatedAt = UtcNow
-          ├─ IImageUploadRecordRepository.UpdateAsync(record)
-          ├─ IUnitOfWork.SaveChangesAsync
-          ├─ SafeDeleteOssFilesAsync(imagesToDelete.Path)（幂等空操作）
-          └─ return { Success=true, RecordDeleted=false, RemainingImageCount=remainingImagePaths.Count }
-```
-
-> **关键约束**：本方法**不得**调用 `IImageFingerprintRepository.RemoveByUploadRecordIdAsync` 或 `RemoveByOssPathAsync`。指纹的 `oss_path` 仍指向旧 `uploads/` 路径，但图片在新 `mistakes/` 路径下存在，由懒验证（3.6）或对账任务（3.7）通过前缀替换规则（REQ-LAZY-05）修正 `oss_path` 为 `mistakes/` 路径，确保后续去重仍能命中。
+已退役（2026-11-30）：`RemoveProcessedImagesAsync` 与 `/api/uploads/{recordId}/remove-processed` 随 Mistake 来源集成一并删除（Emenda #23 已删除调用方）。已有指纹的保留与懒验证仍按 REQ-LAZY / REQ-RECON 执行。
 
 ### 3.3 旋转图片路径
 

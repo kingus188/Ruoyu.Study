@@ -16,8 +16,6 @@ student_profile
 │         └── 1:1 → vocab_attempt (issued_question_id, CASCADE DELETE)
 └── 1:N → image_upload_record (student_id, 逻辑引用无外键)
               └── 1:N → image_fingerprint (upload_record_id, SET NULL)
-              └── logical → upload_source_snapshot (source_upload_id，历史不依赖current)
-                            └── 1:1 → source_handoff_receipt (snapshot_id, RESTRICT)
 
 image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id, 无外键)
 ```
@@ -38,8 +36,6 @@ image_upload_record ──(逻辑引用)──→ mistake_item (source_upload_id
 | vocab_issued_question | vocab_attempt | issued_question_id | CASCADE | 作答记录与题目一对一（主键兜底每题至多判分一次），随题目级联删除 |
 | student_profile | image_upload_record | student_id | 无外键 | 逻辑引用，需业务层处理 |
 | image_upload_record | image_fingerprint | upload_record_id | SET NULL | 保留指纹供懒验证/对账 |
-| image_upload_record | upload_source_snapshot | source_upload_id | 无current FK | active freeze /永久归档原键 |
-| upload_source_snapshot | source_handoff_receipt | snapshot_id | RESTRICT | 原消费历史永久保留 |
 | image_upload_record | mistake_item | source_upload_id | 无外键 | 跨服务引用，由 mistake 侧维护 |
 
 ## 跨服务引用

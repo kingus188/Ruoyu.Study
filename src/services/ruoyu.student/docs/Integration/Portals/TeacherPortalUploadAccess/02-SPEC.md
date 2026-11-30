@@ -8,7 +8,7 @@
 
 - FR-01：教师可通过 `GetUploadRecords` 查询特定学生的上传记录列表，支持按状态筛选和分页
 - FR-02：教师可通过 `GetUploadRecord` 获取单条上传记录的详情（含图片路径、状态、备注）
-- FR-03：教师可通过 `MarkUploadRecordAsReturned` 将记录标记为 RETURNED 状态，可附退回原因
+- FR-03：（已移除）原 `MarkUploadRecordAsReturned` 退回标记端点在旧审核流程退役后删除（2026-11-30）
 - FR-04：教师可通过 `DeleteUploadRecordAfterReview` 在审核后删除记录
 - FR-05：所有操作必须携带 `student_id`，student 校验记录归属防止越权
 - FR-06：无效的 `record_id` 格式返回 `InvalidArgument`

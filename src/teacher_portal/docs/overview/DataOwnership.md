@@ -13,8 +13,7 @@
 |------|----------|----------|------|
 | 用户身份信息 | Identity Service | gRPC GetToken / HTTP search | 登录时获取 Token 和用户信息，管理页搜索用户 |
 | 学生信息 | Student Service | gRPC GetStudentsByIdentityAccountId | 登录时获取关联学生列表 |
-| 错题条目 | Mistake Service | gRPC 各种查询 | 审核流程中查询和操作错题 |
-| 上传记录 | Student Service | gRPC MarkUploadRecordAsReturned 等 | 审核完成后清理上传记录 |
+| 错题条目 | Mistake Service | gRPC 各种查询 | 查询错题列表与详情 |
 | 图片文件 | Student/Mistake Service | gRPC GetPresignedUrl | 通过预签名 URL 读取和展示图片 |
 
 ## 禁止双写

@@ -21,17 +21,6 @@ public class ImageExistenceResultItem
     public string CreatedAt { get; set; } = string.Empty;
 }
 
-public class UploadRecordListResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public int Total { get; set; }
-    public int TotalPages { get; set; }
-    public int Page { get; set; }
-    public int PageSize { get; set; }
-    public List<UploadRecordItem> Data { get; set; } = new();
-}
-
 public class UploadRecordItem
 {
     public string Id { get; set; } = string.Empty;

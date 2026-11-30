@@ -13,7 +13,6 @@ using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
-using Ruoyu.Study.Student.Service;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -29,7 +28,8 @@ public sealed class ContentRevisionPostgresTests
         await using var context = db.Context();
         await context.GetService<IMigrator>().MigrateAsync(Previous);
         await db.ExecuteAsync("INSERT INTO image_upload_record(id,student_id,status,image_paths,image_rotations,comments,created_at,version) VALUES(@id,'s',2,'[\"A\"]','[90]','keep',now(),17)", new NpgsqlParameter("id", db.Id));
-        var before = await db.ScalarAsync("SELECT row_to_json(r)::text FROM image_upload_record r WHERE id=@id", new NpgsqlParameter("id", db.Id));
+        // The scan fence column is retired by a later migration in the chain.
+        var before = await db.ScalarAsync("SELECT (to_jsonb(r)-'processing_entered_at')::text FROM image_upload_record r WHERE id=@id", new NpgsqlParameter("id", db.Id));
         await context.Database.MigrateAsync();
         var revision = await db.RevisionAsync();
         Assert.NotEqual(Guid.Empty, revision);
@@ -188,10 +188,8 @@ public sealed class ContentRevisionPostgresTests
         model.Status=1; await repo.UpdateAsync(model); await context.SaveChangesAsync(); Assert.Equal(first,model.ContentRevision); Assert.Equal(1,model.Version);
         model.ImagePaths[0].Type="homework"; await repo.UpdateAsync(model); await context.SaveChangesAsync(); Assert.NotEqual(first,model.ContentRevision); Assert.Equal(2,model.Version);
         model.Status=2; await repo.UpdateAsync(model); await context.SaveChangesAsync();
-        var scan=await new ProcessingUploadScanService(repo).ScanAsync(null,50,CancellationToken.None);
-        Assert.Equal(model.ContentRevision.ToString(),Assert.Single(scan.Items).ContentRevision);
         Assert.Equal(model.ContentRevision,Assert.Single((await repo.GetListAsync("s",0,1,50)).Items).ContentRevision);
-        Assert.Equal(model.ContentRevision,Assert.Single((await repo.GetByStatusPagedAsync(2,1,50)).Items).ContentRevision);
+        Assert.Equal(model.ContentRevision,(await repo.GetByIdAsync(model.Id))!.ContentRevision);
     }
 
     [Fact]

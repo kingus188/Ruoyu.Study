@@ -135,7 +135,7 @@ No new configuration, migration, external implementation, login/SSO/JWT change o
 | `AuthController.SmsLogin` 整方法 | user（学生直接登录）与 teacher（含 DB 角色校验 + JWT 角色判断 + 关联 userId）业务分化大；仅抽内部子块 |
 | `user_portal MistakeController` | 与共享 `MistakeReviewController` 权限模型/响应 DTO 完全不同 |
 | `user_portal StudentController.GetOpenSubjects` | 仅学生有"开通科目"概念，业务独有 |
-| `user_portal AuthController.CheckTeacher`/`GetTeacherPortalConfig` | 学生侧反向查询教师身份 + SSO 跳转入口，业务独有 |
+| `user_portal AuthController.CheckTeacher` | 学生侧反向查询教师身份，业务独有 |
 | `teacher_portal SubjectController` | 已合并入 AdminController（含科目管理） |
 | `PortalAdminAuthControllerBase.ValidateAdminRequest` | P0/历史遗留的 `X-Admin-Key` 静态共享密钥认证；admin 端点现统一改用 JWT（`[Authorize(Roles="admin")]`），此基类已移除并删除该共享项 |
 

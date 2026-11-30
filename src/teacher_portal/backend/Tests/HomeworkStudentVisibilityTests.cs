@@ -212,7 +212,7 @@ public class HomeworkStudentVisibilityTests
     }
 
     [Fact]
-    public async Task ManagedStudent_OtherCreatorCannotEditOrDeleteButHistoryRemainsReadable()
+    public async Task ManagedStudent_OtherCreatorCannotEditOrDelete()
     {
         var homeworkId = Guid.NewGuid();
         var otherTeacherId = Guid.NewGuid();
@@ -227,13 +227,7 @@ public class HomeworkStudentVisibilityTests
         (await _controller.Delete(homeworkId, CancellationToken.None))
             .Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
 
-        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
-        (await _controller.GetHistory(homeworkId, CancellationToken.None))
-            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
-
-        _proxy.Paths.Should().Equal(
-            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
-            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}/process-history");
+        _proxy.Paths.Should().Equal($"api/homework/{homeworkId}", $"api/homework/{homeworkId}");
         _proxy.Paths.Should().OnlyContain(path => !path.Contains("teacherId=", StringComparison.Ordinal));
     }
 
@@ -297,7 +291,7 @@ public class HomeworkStudentVisibilityTests
             Paths.Add(path);
             if (content != null)
                 ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
-            return !HttpMethods.IsGet(method) || path.EndsWith("/process-history", StringComparison.Ordinal)
+            return !HttpMethods.IsGet(method)
                 ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent("{\"success\":true}"),

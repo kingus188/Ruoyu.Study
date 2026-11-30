@@ -17,9 +17,6 @@ public sealed class EmendaServiceOptions
         && value == value.Trim() && !value.Any(char.IsControl);
 
     public bool TaskReanalysisEnabled { get; set; }
-    public string TutorBaseUrl { get; set; } = "";
-    public string TutorAnalysisKey { get; set; } = "";
-    public bool RegionAnalysisEnabled => !string.IsNullOrWhiteSpace(TutorAnalysisKey);
 
     internal void Validate()
     {
@@ -29,10 +26,6 @@ public sealed class EmendaServiceOptions
                 || !AssertionValue(StudentAssertionAudience) || !AssertionValue(CallerName)))
             throw new InvalidOperationException("Student assertion configuration must be complete and valid.");
         if (!Enabled) return;
-        if (RegionAnalysisEnabled && (!Uri.TryCreate(TutorBaseUrl, UriKind.Absolute, out var tutor)
-            || tutor.Scheme is not ("http" or "https") || tutor.UserInfo.Length != 0 || tutor.Query.Length != 0 || tutor.Fragment.Length != 0
-            || TutorAnalysisKey.Length > 4096 || TutorAnalysisKey.Any(c => c < 33 || c > 126)))
-            throw new InvalidOperationException("Regional analysis requires a valid TutorBaseUrl and TutorAnalysisKey.");
         if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri)
             || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo)
             || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)

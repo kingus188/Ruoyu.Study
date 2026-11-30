@@ -98,10 +98,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("image_rotations");
 
-                    b.Property<DateTimeOffset?>("ProcessingEnteredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("processing_entered_at");
-
                     b.Property<string>("ReturnReason")
                         .HasColumnType("text")
                         .HasColumnName("return_reason");
@@ -133,124 +129,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
                     b.HasIndex("StudentId", "Status");
 
-                    b.HasIndex("Status", "CreatedAt", "Id");
-
                     b.ToTable("image_upload_record");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ReturnedRecordOperationEntity", b =>
-                {
-                    b.Property<string>("OperationId")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("operation_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("PayloadDigest")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("payload_digest");
-
-                    b.Property<string>("StudentId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .HasColumnType("character varying(36)")
-                        .HasColumnName("student_id");
-
-                    b.Property<Guid>("UploadRecordId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("upload_record_id");
-
-                    b.HasKey("OperationId");
-
-                    b.ToTable("returned_record_operation");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.SourceHandoffReceiptEntity", b =>
-                {
-                    b.Property<Guid>("ReceiptId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("receipt_id");
-
-                    b.Property<DateTimeOffset>("CommittedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("committed_at");
-
-                    b.Property<Guid>("ContentRevision")
-                        .HasColumnType("uuid")
-                        .HasColumnName("content_revision");
-
-                    b.Property<string>("GroupsDigest")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("groups_digest");
-
-                    b.Property<string>("OperationId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("operation_id");
-
-                    b.Property<string>("PayloadCanonical")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("payload_canonical");
-
-                    b.Property<string>("PayloadDigest")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("payload_digest");
-
-                    b.Property<bool>("RecordDeleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("record_deleted");
-
-                    b.Property<int>("RemainingImageCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("remaining_image_count");
-
-                    b.Property<Guid?>("ResultingContentRevision")
-                        .HasColumnType("uuid")
-                        .HasColumnName("resulting_content_revision");
-
-                    b.Property<Guid>("SnapshotId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("snapshot_id");
-
-                    b.Property<Guid>("SourceUploadId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("source_upload_id");
-
-                    b.Property<string>("StudentId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("student_id");
-
-                    b.PrimitiveCollection<string[]>("TargetKeys")
-                        .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("target_keys");
-
-                    b.Property<string>("Targets")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("targets");
-
-                    b.HasKey("ReceiptId");
-
-                    b.HasIndex("OperationId")
-                        .IsUnique();
-
-                    b.HasIndex("SnapshotId")
-                        .IsUnique();
-
-                    b.HasIndex("SourceUploadId", "ContentRevision")
-                        .IsUnique();
-
-                    b.ToTable("source_handoff_receipt");
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentOpenSubjectEntity", b =>
@@ -440,69 +319,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("textbook_listening_session");
                 });
 
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.UploadRecordRemovalTombstoneEntity", b =>
-                {
-                    b.Property<Guid>("RecordId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("record_id");
-
-                    b.Property<DateTimeOffset>("RemovedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("removed_at");
-
-                    b.Property<int>("RemovedImageCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("removed_image_count");
-
-                    b.HasKey("RecordId");
-
-                    b.ToTable("upload_record_removal_tombstone");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity", b =>
-                {
-                    b.Property<Guid>("SnapshotId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("snapshot_id");
-
-                    b.Property<DateTimeOffset>("AcquiredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("acquired_at");
-
-                    b.Property<string>("AcquiredBy")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("acquired_by");
-
-                    b.Property<Guid>("ContentRevision")
-                        .HasColumnType("uuid")
-                        .HasColumnName("content_revision");
-
-                    b.Property<string>("Manifest")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("manifest");
-
-                    b.PrimitiveCollection<string[]>("ObjectKeys")
-                        .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("object_keys");
-
-                    b.Property<Guid>("SourceUploadId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("source_upload_id");
-
-                    b.HasKey("SnapshotId");
-
-                    b.HasIndex("SourceUploadId", "ContentRevision")
-                        .IsUnique()
-                        .HasDatabaseName("uq_upload_source_snapshot_source_revision");
-
-                    b.ToTable("upload_source_snapshot");
-                });
-
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
                 {
                     b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", "UploadRecord")
@@ -511,15 +327,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UploadRecord");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.SourceHandoffReceiptEntity", b =>
-                {
-                    b.HasOne("Ruoyu.Study.Student.Database.Entities.UploadSourceSnapshotEntity", null)
-                        .WithMany()
-                        .HasForeignKey("SnapshotId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentOpenSubjectEntity", b =>

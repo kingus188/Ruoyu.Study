@@ -1,5 +1,6 @@
 namespace Ruoyu.Study.Student.Database;
 
+/// <summary>Retired by <see cref="RetiredMistakeSourceSchema"/>; kept only for the historical migrations.</summary>
 internal static class SourceHandoffSchema
 {
     internal const string Sql = """

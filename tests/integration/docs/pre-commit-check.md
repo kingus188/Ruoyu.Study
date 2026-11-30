@@ -192,7 +192,7 @@ With the student frontend dependencies installed, this stage checks native dialo
 
 The runner executes the complete Student test project once and verifies that its TRX contains passed tests. Lexarbor owns the scheduling, grading and vocabulary report implementations. Student covers its gateway and portal compatibility.
 
-Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance and `STUDENT_SNAPSHOT_TEST_PG_CONTAINER` for that same container. The snapshot tests use the Docker CLI to run `pg_dump` and restore into their own database. These fixtures create and drop databases, so use a test-owned instance.
+Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance. These fixtures create and drop databases, so use a test-owned instance.
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |

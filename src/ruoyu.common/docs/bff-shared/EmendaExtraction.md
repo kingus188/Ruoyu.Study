@@ -66,8 +66,6 @@ A mapped learner, an enrolled teacher, or an enrolled assistant with the linked 
 | `canReadOriginals` | Read an original belonging to the authorized upload. When the linked student's upload contains a question in an assigned subject, staff can read every original in upload order. Question content and crops require the question itself to match an assigned subject. Jobs without a matching recognized subject are excluded from the staff list and direct reads. |
 | `canAdjustQuestion` | POST `questions/{questionId}/adjust` with the inspected version, request key and an instruction for the selected pending incorrect or uncertain question. |
 | `canReanalyze` | POST `extractions/{jobId}/reanalyze` with a task-wide hint, request key and inspected version. |
-| `canAddMistake` | Legacy client compatibility. POST `extractions/{jobId}/add-mistake` with a request key and an instruction of 1–2000 characters after trimming. |
-| `canAnalyzeRegion` | POST `analyze-region` with the version, region, existing question ID, and an upright JPEG preview of the source page bounded to 1400 pixels on its longest side. The BFF authorizes the job, subject and source, supplies the trusted grade and forwards a single page and region hint to AI Tutor. It selects the overlapping prediction with greatest intersection-over-union within the allowed subject. No match, an error or generation alone produces no write. |
 | `canSupplement` | Reserved for supplemental-photo operations. |
 
 The BFF checks the student, subject and bound mistake, then adds the verified item ID to the instruction sent to Emenda’s single-question adjustment endpoint. Emenda checks the binding, version and pending status again before publishing under the same lock as confirmation. If confirmation wins, the portal refreshes the card and explains that the edit was discarded. If an edit wins, confirmation from a stale card refreshes the upload and requires a fresh explicit decision. Retrying an unchanged instruction after an uncertain response reuses its request key.
@@ -86,13 +84,7 @@ The portal sends `POST /api/emenda/extractions/{jobId}/reanalyze?studentId=...` 
 
 Emenda must combine the original pages, current extraction and hint within that same task. Apply changes only to eligible pending questions and newly recognized items in the authorized subjects. Preserve confirmed records, shared originals, and identifiers for existing questions. An earlier removal still permits recognition from the retained originals and creation of one pending mistake, as specified in [Emenda issue 55](https://github.com/philfanzhou/Emenda/issues/55). Serialize against removal and confirmation. An identical retry returns the original receipt. A new request on stale input returns 409. Return HTTP 200 with `{success:true,data:{jobId,studentId,requestKey,version}}` once the result is readable. A no-op retains the inspected version; a change increments it once. The portal presents the current result.
 
-### Compatibility contract for adding a single mistake
-
-Ruoyu calls `POST /api/intake/extractions/{jobId}/add-mistake` with `instruction`, `requestKey` and a server-derived `allowedSubjects` array. The request identifies the original pages through the job ID. Emenda must enforce the subject scope before writing, keep existing questions intact, and resolve an already collected question to its existing item. The same request key and instruction must replay the same result, including after a lost response. A matching recognized question retains its UUID and actual grading outcome. A newly collected correct question must have `includedByRequest: true` on its question view, an item ID and ordered crops.
-
-Ruoyu requires HTTP 200 with `{success:true,data:{jobId,studentId,requestKey,questionId,itemId,subject}}` after persistence. The receipt must match the caller’s job, student, request and permitted subject. An ambiguous instruction returns 422 so the user can clarify. When the upstream endpoint is unavailable, the portal keeps the text for retry. This contract requires an Emenda implementation before the workflow can operate against the live service.
-
-The portals apply no per-upload question-count limit when reading an extraction, consuming AI suggestions or saving a missing question. This includes saving question 33 on a record with 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
+The portals apply no per-upload question-count limit when reading an extraction or consuming AI suggestions. This includes a record with more than 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
 
 ## Configuration and deployment
 
@@ -104,7 +96,6 @@ Each participating BFF has the same independent section:
 | `EmendaService__BaseUrl` | Yes | Explicit operator-owned Emenda origin/base URL, not the old Mistake URL |
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
 | `EmendaService__TaskReanalysisEnabled` | Optional, default false | Enable after the task reanalysis endpoint passes paired acceptance. |
-| `EmendaService__TutorBaseUrl`, `EmendaService__TutorAnalysisKey` | For regional AI assistance | Configure the trusted AI Tutor origin and its server-only `X-Emenda-Analysis-Key` for `/api/v1/problems/analyze-images`. Manual changes use only Emenda. |
 | `EmendaService__StudentAssertionPrivateKeyPath` | For learner uploads | Readable, backend-only RSA private PEM file (2048 bits or stronger), mounted read-only; never send it or a signed assertion to the browser. Read-only staff clients may omit signing configuration. |
 | `EmendaService__StudentAssertionIssuer`, `EmendaService__StudentAssertionAudience` | With a signing key | Exact values registered in Emenda's caller-bound public-key trust configuration. |
 | `EmendaService__CallerName` | With a signing key | The stable caller name resolved by the existing Emenda API key; not a browser-supplied student or account claim. |
@@ -135,7 +126,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 
 | Route under `/api/emenda` | Learner | Staff | Behavior |
 |---|---|---|---|
-| `GET /options` | Yes | Yes | Enabled, upload/review, revision, regional AI capabilities and staff subject IDs |
+| `GET /options` | Yes | Yes | Enabled, upload/review and revision capabilities and staff subject IDs |
 | `GET /extractions?studentId=&page=` | Yes | Yes | Upstream page of at most 20; staff jobs filtered by recognized subject overlap and questions filtered to assigned subjects, with upstream `hasMore` preserved |
 | `POST /extractions` | Yes | No | Multipart `studentId` and ordered `images` only; verifies Account Mapping, signs the canonical student and forwards images only. Grade and content identity derive in Emenda. |
 | `GET /extractions/{job}?studentId=` | Yes | Yes | Check returned job student against the already-authorized student |

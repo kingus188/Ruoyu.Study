@@ -127,18 +127,8 @@ public class FingerprintCleanupWorker : BackgroundService
             {
                 // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
                 // the fingerprint itself is preserved for lazy validation / reconciliation.
-                try
-                {
-                    if (await uploadRecordRepo.IsSourceFrozenAsync(record.Id)) continue;
-                    await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
-                    await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
-                }
-                catch (SourceFrozenException)
-                {
-                    unitOfWork.DiscardChanges();
-                    _logger.LogInformation("Skipping acquired source {RecordId} during cleanup", record.Id);
-                    continue;
-                }
+                await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
 
                 if (record.ImagePaths.Count > 0)
                 {

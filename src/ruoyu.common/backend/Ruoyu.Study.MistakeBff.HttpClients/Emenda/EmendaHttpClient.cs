@@ -65,21 +65,6 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
 
     internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
 
-    public async Task<EmendaAddedMistake> AddMistakeAsync(EmendaJob job, Guid key, string instruction, int[] allowedSubjects, CancellationToken ct)
-    {
-        var receipt = await ReadAsync<EmendaAddedMistake>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/add-mistake",
-            JsonContent.Create(new { requestKey = key, instruction, allowedSubjects }), ct, checkResponse: response =>
-            {
-                if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_ADD_UNAVAILABLE");
-                if ((int)response.StatusCode == 403) throw Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-                if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_CLARIFY_INSTRUCTION");
-                if (response.IsSuccessStatusCode) Valid(response.StatusCode == System.Net.HttpStatusCode.OK);
-            });
-        Valid(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.RequestKey == key &&
-            receipt.QuestionId != Guid.Empty && receipt.ItemId != Guid.Empty && allowedSubjects.Contains(receipt.Subject));
-        return receipt;
-    }
-
     private sealed record ReanalysisReceipt(Guid JobId, string StudentId, Guid RequestKey, int Version);
 
     public async Task<int> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct)

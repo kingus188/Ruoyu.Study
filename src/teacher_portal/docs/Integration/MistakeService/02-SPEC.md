@@ -6,12 +6,6 @@
 - **响应**：uploads[] (sourceUploadId, studentId, subject, grade, pendingCount)
 - **失败**：502 Bad Gateway
 
-## GetMistakeItemsByUpload (HTTP)
-
-- **请求**：sourceUploadId (string)
-- **响应**：items[] (id, studentId, subject, grade, reviewStatus, type, sourceRegions[], createdAt)
-- **失败**：502 Bad Gateway
-
 ## GetMistakeItem (HTTP)
 
 - **请求**：id (string)
@@ -25,24 +19,6 @@
 - **失败**：502 Bad Gateway
 - **说明**：支持分页查询，参考 userportal 实现方式，分页参数与共享 HTTP 合同一致
 
-## ReviewMistakeItem (HTTP)
-
-- **请求**：id, reviewStatus (2=确认/3=退回), reviewerId, reviewComment, subject, grade
-- **响应**：success, sourceUploadId, studentId, removedImagePaths[]
-- **失败**：记录为失败 ID，继续处理
-
-## DeleteMistakeItem (HTTP)
-
-- **请求**：id (string)
-- **响应**：success (bool)
-- **失败**：502 Bad Gateway
-
-## AddMistakeItem (HTTP)
-
-- **请求**：studentId, subject, grade, sourceUploadId, sourceRegions[]
-- **响应**：success, id
-- **失败**：502 Bad Gateway
-
 ## ReanalyzeMistakeItem (HTTP, 异步 Job)
 
 - **请求**：id (string), reviewerId (string), studentId (string), teacherDescription (string, optional)
@@ -51,7 +27,7 @@
   - 本版本改造为**异步任务模型**：本 RPC **不再**同步调 VL；仅做校验 + 写库 + 返回 jobId
   - VL 调用由 Mistake 服务侧 `ReanalyzeJobHostedService` 后台调度（全局并发=2）
   - 结果通过 `GetReanalyzeJobs` / `GetActiveReanalyzeJobs` 查询
-- **BFF 科目权限检查**（与 ReviewItem 一致）：
+- **BFF 科目权限检查**：
   - 从 JWT 提取 `reviewerId`，查询教师分配的科目列表
   - 教师无科目 → `200 { success: false, message: "教师未分配科目" }`
   - 获取错题的 `subject`，教师无该科目权限 → `200 { success: false, message: "您没有该科目的操作权限" }`

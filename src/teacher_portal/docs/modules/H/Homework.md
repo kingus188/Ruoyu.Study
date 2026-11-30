@@ -119,9 +119,7 @@ all existing homework IDs, submissions, reviews, photos and batch metadata.
 New periodic tasks retain independent batch IDs; old multi-student batches and
 rows without a batch ID remain readable using the existing compatibility rules.
 
-`GET /api/admin/homework/teacher/periodic-tasks` remains a batch query for existing
-callers, separate from the current Homework page's student list. Progress and
-calendar routes require a managed `studentId`. A representative homework ID is
+Progress and calendar routes require a managed `studentId`. A representative homework ID is
 resolved to that student's row inside the batch, preserving historical photos.
 
 Clicking a check-in card opens `TaskProgressModal` with progress and

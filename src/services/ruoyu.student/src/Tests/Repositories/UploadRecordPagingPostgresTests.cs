@@ -9,7 +9,7 @@ public class UploadRecordPagingPostgresTests
     [Fact]
     public async Task GlobalPagesIncludeOlderUploadsAndOnlyMatchingProfilesAndStatus()
     {
-        await using var fixture = await SourceSnapshotFixture.CreateAsync();
+        await using var fixture = await StudentPostgresFixture.CreateAsync();
         await using var db = fixture.Context();
         var first = DateTimeOffset.UnixEpoch;
         var profile = new StudentProfileEntity { Name = "Student", CreatedAt = first };
