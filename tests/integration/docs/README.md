@@ -44,7 +44,7 @@ Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeCons
 
 已部署 StructaDoc 公共 layout 端点的可复现冒烟（活云检查，非自动化套件）见 Emenda 仓库的 StructaDoc 集成文档（消费方为外部仓库 Emenda，ADR-0031）。
 
-The [learning handoff rehearsal](../scripts/learning-handoff-rehearsal.py) exercises real Student and Lexarbor HTTP hosts with isolated databases named `learning_source_fixture` and `learning_target_fixture`. It uses synthetic learners, the operator DSNs, a fixture learning key and the service roots supplied in `STUDENT_FIXTURE_URL` and `LEXARBOR_FIXTURE_URL`.
+The [learning handoff rehearsal](https://github.com/philfanzhou/Studia/blob/main/tests/integration/scripts/learning-handoff-rehearsal.py) exercises real Student and Lexarbor HTTP hosts with isolated databases named `learning_source_fixture` and `learning_target_fixture`. It uses synthetic learners, the operator DSNs, a fixture learning key and the service roots supplied in `STUDENT_FIXTURE_URL` and `LEXARBOR_FIXTURE_URL`.
 
 ## Single-unit practice
 
