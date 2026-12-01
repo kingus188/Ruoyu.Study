@@ -90,7 +90,6 @@ public class AuthControllerTests : TestBase
     private IdentityTokenResponse CreateSuccessfulTokenResponse(
         string userId = "user-123",
         string username = "testteacher",
-        string phone = "13800138000",
         string[]? roles = null,
         string accessToken = "access-token-123",
         string refreshToken = "refresh-token-123")
