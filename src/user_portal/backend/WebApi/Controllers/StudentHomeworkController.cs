@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -195,9 +194,7 @@ public class StudentHomeworkController : ControllerBase
     private async Task<(JsonObject? normalized, string? studentId, string? errorCode)> NormalizeDailySubmitBodyAsync(
         CancellationToken ct)
     {
-        var body = await ReadRawBodyAsync(ct);
-
-        var result = HomeworkJsonParser.Parse(body, new[]
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("subDate", HomeworkJsonParser.FieldType.String),
@@ -205,7 +202,7 @@ public class StudentHomeworkController : ControllerBase
             // Legacy field from pages loaded before partIds; only exact staging paths are accepted.
             new HomeworkJsonParser.FieldDefinition("imagePaths", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("timezoneOffsetMinutes", HomeworkJsonParser.FieldType.Int),
-        });
+        }, ct);
 
         if (!result.IsValid || result.Normalized == null)
             return (null, null, "HOMEWORK_INVALID_REQUEST");
@@ -225,18 +222,6 @@ public class StudentHomeworkController : ControllerBase
         result.Normalized["subDate"] =
             parsedSubDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return (result.Normalized, result.StudentId, null);
-    }
-
-    /// <summary>
-    /// Reads the raw request body and returns null for an empty body.
-    /// </summary>
-    private async Task<string?> ReadRawBodyAsync(CancellationToken ct)
-    {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-        return string.IsNullOrWhiteSpace(body) ? null : body;
     }
 
     private static IActionResult BadRequestResult(string errorCode, string message)

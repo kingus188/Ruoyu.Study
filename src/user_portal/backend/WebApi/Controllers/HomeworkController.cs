@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -121,30 +120,16 @@ public class HomeworkController : ControllerBase
     /// </summary>
     private async Task<(JsonObject? normalized, string? studentId)> NormalizeSubmitBodyAsync(CancellationToken ct)
     {
-        var body = await ReadRawBodyAsync(ct);
-
-        var result = HomeworkJsonParser.Parse(body, new[]
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("partIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
-        });
+        }, ct);
 
         return result.IsValid
             ? (result.Normalized, result.StudentId)
             : (null, null);
-    }
-
-    /// <summary>
-    /// Reads the raw request body and returns null for an empty body.
-    /// </summary>
-    private async Task<string?> ReadRawBodyAsync(CancellationToken ct)
-    {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-        return string.IsNullOrWhiteSpace(body) ? null : body;
     }
 
     /// <summary>
