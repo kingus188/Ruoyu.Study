@@ -99,7 +99,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8333/
 ```bash
 docker exec -i ruoyu-postgres psql -U postgres <<'SQL'
 CREATE DATABASE ruoyu_identity;
-CREATE DATABASE ruoyu_study_student;
+-- Studia owns and provisions its existing learner database.
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_teacher;
 SQL
@@ -162,7 +162,7 @@ Deploy [Exercita](https://github.com/philfanzhou/Exercita/blob/main/docs/develop
 # 这些服务使用 Consul 配置，需要先 export CONSUL_TOKEN
 export CONSUL_TOKEN='<from-deployment-secret>'
 
-bash src/services/ruoyu.student/start.sh &
+curl -fsS "${STUDIA_READY_URL:-http://localhost:5005/health}"
 ```
 
 > Mistake 服务已按 ADR-0031 退役并转接外部仓库 Emenda（standalone 模式，接管 :5007 与既有 `ruoyu_study_mistake` 库）：部署入口是 `rebuild-and-test.sh` 的 3.2c 节（GHCR 镜像 + `EMENDA_*` 环境变量），不再有仓内 start 脚本。

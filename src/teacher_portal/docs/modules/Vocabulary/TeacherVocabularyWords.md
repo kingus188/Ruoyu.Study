@@ -1,6 +1,6 @@
 # Teacher view of a student's mastered and due words
 
-A teacher sees exactly which words a student has mastered, which meanings are due for review, and which are error-prone. The lists sit in the **学习情况** (learning status) tab of the student's drawer on the Daily roster. Mastered and due rules are owned by Student [WordList](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/WordList.md); error-prone words reuse [teacher error-prone words](./TeacherVocabularyErrorProne.md). The Portal computes no counts and writes nothing.
+A teacher sees exactly which words a student has mastered, which meanings are due for review, and which are error-prone. The lists sit in the **学习情况** (learning status) tab of the student's drawer on the Daily roster. Mastered and due rules are owned by Student [WordList](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/WordList.md); error-prone words reuse [teacher error-prone words](./TeacherVocabularyErrorProne.md). The Portal computes no counts and writes nothing.
 
 ## HTTP and security boundary
 

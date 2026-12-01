@@ -1,4 +1,4 @@
-"""Run: STUDENT_SCAN_TEST_CONNECTION='Host=/tmp/...;Username=verify;Database=postgres' python3 run.py /path/to/ai-tutor
+"""Run: STUDENT_SCAN_TEST_CONNECTION='Host=/tmp/...;Username=verify;Database=postgres' python3 run.py /path/to/ai-tutor /path/to/Ruoyu.Study.Student.Domain.Tests.dll
 
 Needs an owned local PostgreSQL 15 socket, restored .NET test projects and installed Node dependencies.
 No remote restore, persistent credentials or model provider. Temporary source copies are removed on exit.
@@ -22,7 +22,6 @@ import uuid
 HERE = Path(__file__).resolve().parent
 STUDY = HERE.parents[3]
 PROJECTS = {
-    'student': STUDY/'src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj',
     'portal': STUDY/'src/user_portal/backend/Tests/WebApi.Tests.csproj',
 }
 PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
@@ -83,14 +82,15 @@ def stop(process: subprocess.Popen[bytes]) -> None:
         _ = process.wait()
 
 
-def run(ai: Path) -> None:
+def run(ai: Path, studia_tests: Path) -> None:
+    if not studia_tests.is_file():
+        raise ValueError('Provide the built Studia test assembly for the shared-originals probe.')
     conn = os.environ.get('STUDENT_SCAN_TEST_CONNECTION','')
     if not re.fullmatch(r'Host=/[^;,\s]+;Username=[\w.-]+;Database=postgres', conn):
         raise ValueError('Use only the documented local Unix-socket connection form.')
     with ExitStack() as stack:
         d = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='shared42-integration-')))
         for name, folder in [('Shared42IntegratedProbe.ts', ai/'apps/server/test/fixtures'),
-                             ('Shared42IntegratedProbeStudent.cs', PROJECTS['student'].parent),
                              ('Shared42IntegratedProbePortal.cs', PROJECTS['portal'].parent)]:
             dest = folder/name
             with dest.open('xb') as file:  # never overwrite someone else's probe
@@ -110,6 +110,7 @@ def run(ai: Path) -> None:
             _ = stack.callback(stop, jobs[name])
 
         try:
+            launch('student', ['dotnet', 'vstest', studia_tests, '--TestCaseFilter:FullyQualifiedName~Shared42IntegratedProbeStudent'], studia_tests.parent)
             launch('node',['node','--import','tsx','apps/server/test/fixtures/Shared42IntegratedProbe.ts'],ai)
             for name, project in PROJECTS.items():
                 launch(name,['dotnet','test',project,'--no-build','--no-restore','-o',d/name,'--filter',
@@ -146,6 +147,6 @@ def run(ai: Path) -> None:
 
 
 if __name__ == '__main__':
-    if len(sys.argv)!=2 or not __debug__:
-        sys.exit('Usage: python3 run.py /path/to/ai-tutor (assertions required)')
-    run(Path(sys.argv[1]).resolve())
+    if len(sys.argv)!=3 or not __debug__:
+        sys.exit('Usage: python3 run.py /path/to/ai-tutor /path/to/Ruoyu.Study.Student.Domain.Tests.dll (assertions required)')
+    run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())

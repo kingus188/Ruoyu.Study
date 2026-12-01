@@ -1,8 +1,8 @@
 # Student textbook audio
 
-[Current listening calendar](../../../services/ruoyu.student/docs/modules/ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass. Student also includes accepted post-activation legacy sessions from unrefreshed browsers through compatibility records, without changing this Portal's forwarding contract.
+[Current listening calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md) supersedes the legacy elapsed-time reporting description below for the new browser. New reports measure content time per independent pass. Student also includes accepted post-activation legacy sessions from unrefreshed browsers through compatibility records, without changing this Portal's forwarding contract.
 
-The authenticated User Portal BFF exposes the Student [textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, ordering, Doctheca mappings, link lifetime and deployment requirements ([ADR-0021](../../../../docs/adr/0021-textbook-audio-from-doctheca.md)).
+The authenticated User Portal BFF exposes the Student [textbook audio contract](https://github.com/philfanzhou/Studia/blob/main/docs/modules/TextbookAudio.md) at the same `/api/textbook-audio` paths. That document owns the route fields, ordering, Doctheca mappings, link lifetime and deployment requirements ([ADR-0021](../../../../docs/adr/0021-textbook-audio-from-doctheca.md)).
 
 | GET path | Access |
 | --- | --- |
@@ -121,7 +121,7 @@ state follows the playing intent rather than the transient element state so
 the lock-screen notification does not flicker to paused between recordings,
 and position state is updated while playing. A suspended page runs no timers,
 so a streamed recording or fallback switch depends on the deployment link
-lifetime owned by the [Student textbook audio contract](../../../services/ruoyu.student/docs/modules/TextbookAudio.md#transport-link-lifetime-and-privacy)
+lifetime owned by the [Student textbook audio contract](https://github.com/philfanzhou/Studia/blob/main/docs/modules/TextbookAudio.md#transport-link-lifetime-and-privacy)
 and the [real deployment case](../../../../docs/deploy-test/TextbookAudio.md);
 a buffered recording does not depend on link expiry at the switch. If a
 background interruption pauses the element while the student still intends to

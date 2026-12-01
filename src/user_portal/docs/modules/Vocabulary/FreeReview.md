@@ -1,6 +1,6 @@
 # 学生无计划到期复习
 
-With no active plan, Today shows the due count. **开始学习** opens free review, **再来一组** is disabled, and students can set up books in **学习计划**. 历史 Completed/Ended 不影响入口。业务与判分契约见 Student [FreeReview](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
+With no active plan, Today shows the due count. **开始学习** opens free review, **再来一组** is disabled, and students can set up books in **学习计划**. 历史 Completed/Ended 不影响入口。业务与判分契约见 Student [FreeReview](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/FreeReview.md) 和 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，不生成计划日、计划进度或打卡；已有计划仍走[每日学习](./DailyLearning.md)。
 
 ## 授权 BFF
 
@@ -35,4 +35,4 @@ reviews/next遇409 Active已存在会有界刷新到既有今日流程；不会�
 
 `VocabularyFreeReviewBoundaryTests` 验证实际BFF HTTP授权、规范化、投影、错误与取消；原 answer 专项继续覆盖伪造题目。`node --test tests/frontend/vocabulary-learning.test.cjs` 执行实际 Vue composable/模板，原计划、统计/作业及登录测试继续回归。UserPortal Release build/test 与学生 npm ci/build 必须通过；受控手机/桌面浏览器使用[前端测试入口](../../../../../tests/frontend/README.md)。fixture 不访问真实下游，不代替部署联测。
 
-Portal无数据库迁移、新依赖或配置。先按 Student [升级与回退](../../../../services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退) 完成全部 Student schema 和二进制升级，再启用此入口。回滚可撤下 Portal 入口，不能因此回退含NULL计划题的Student schema或旧二进制；保留真实题目、作答、卡与日志。
+Portal无数据库迁移、新依赖或配置。先按 Student [升级与回退](https://github.com/philfanzhou/Studia/blob/main/docs/development/Deployment.md#自由复习升级与回退) 完成全部 Student schema 和二进制升级，再启用此入口。回滚可撤下 Portal 入口，不能因此回退含NULL计划题的Student schema或旧二进制；保留真实题目、作答、卡与日志。

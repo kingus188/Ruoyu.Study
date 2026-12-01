@@ -1,6 +1,6 @@
 # 学生词汇统计
 
-学生端“背单词 → 我的统计”提供词汇量、记忆阶段、全部到期复习和分页易错词义。统计不要求当前有计划，不改变每日学习或已判分结果。业务口径与历史覆盖唯一引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；具体响应分别引用 Student 的[概览](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/Overview.md)、[计划统计](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/PlanStats.md)、[易错词](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md)。
+学生端“背单词 → 我的统计”提供词汇量、记忆阶段、全部到期复习和分页易错词义。统计不要求当前有计划，不改变每日学习或已判分结果。业务口径与历史覆盖唯一引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；具体响应分别引用 Student 的[概览](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/Overview.md)、[计划统计](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/PlanStats.md)、[易错词](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/ErrorProne.md)。
 
 ## BFF 读取契约
 

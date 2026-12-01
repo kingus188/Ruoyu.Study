@@ -19,6 +19,8 @@ To reproduce, check out the matching ST-05 versions of Ruoyu.Study (base `f83974
 dotnet run --project tests/performance/roster/RosterBenchmark.csproj -c Release
 ```
 
+For the current runner, build the matching Studia benchmark participant with `dotnet build tests/RosterGateway -c Release` in Studia and set `STUDIA_ROSTER_GATEWAY_DLL` to the absolute path of its resulting RosterGateway.dll. The participant now runs in its own loopback process.
+
 For a different checkout location, pass `-p:LexarborRoot=/absolute/path/to/Lexarbor`. Pass `-- --baseline` to sample only the individual path.
 
 For a deployed comparison, set `ST05_TEACHER_TOKEN` to an authorized test teacher's bearer token in the environment. Set `ST05_ROSTER_URL` to the full HTTPS teacher roster URL (or use a loopback SSH tunnel). Run this API-only sampler once per flag setting and class, using the same quiet fixtures. It emits response digests, partial-response counts and complete-body times. Matching single digests across modes establish field and row-order parity. Multiple digests indicate that the payload changed during sampling. A denied request or unexpected class size stops the run. In Loki, group outbound HTTP send events by Teacher Portal instance and inbound roster request ID to count first-hop calls in the same window.

@@ -27,7 +27,6 @@ using Npgsql;
 using RosterBenchmark;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using Ruoyu.Study.Student.Service;
 using TeacherWebApi.Services;
 
 var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ST05_TEST_DATABASE")
@@ -101,21 +100,20 @@ static async Task RunAsync(string connection, bool baselineOnly)
     services.AddScoped<VocabularyPlanStatsService>();
     services.AddScoped<VocabularyErrorProneService>();
     services.AddSingleton<IVocabularyScopeEntryReader, FixtureBook>();
-    services.AddLearningGateway(connection);
-    config["Lexarbor:AllowInsecureHttp"] = "true";
-    config["Lexarbor:Learning:ApiKey"] = "synthetic-benchmark";
+    Uri? gatewayEndpoint = null;
+    int studentCalls = 0, providerCalls = 0;
     services.AddStudentHttpClient("http://localhost");
     services.AddHttpClient<IStudentHttpClient, StudentHttpClient>(client => client.BaseAddress = new Uri(config["Lexarbor:BaseUrl"]!));
     services.AddScoped<IStudentInfoFetcher, StudentInfoFetcher>();
     services.AddScoped<ListeningCalendarProxy>();
     services.AddSingleton<StudentStatisticsBudget>();
     services.AddTransient<StudentStatisticsHandler>();
-    services.AddHttpClient<VocabularyStatisticsProxyService>(client => client.BaseAddress = new Uri(config["Lexarbor:BaseUrl"]!))
+    services.AddHttpClient<VocabularyStatisticsProxyService>(client => client.BaseAddress = gatewayEndpoint!)
+        .AddHttpMessageHandler(() => new GatewayCounter(() => Interlocked.Increment(ref studentCalls)))
         .AddHttpMessageHandler<StudentStatisticsHandler>();
     services.AddScoped<DailyRosterService>();
     await using var app = builder.Build();
     var classSize = 4;
-    int studentCalls = 0, providerCalls = 0;
     app.Use(async (ctx, next) =>
     {
         if (ctx.Request.Path.StartsWithSegments("/learning/v1"))
@@ -132,7 +130,6 @@ static async Task RunAsync(string connection, bool baselineOnly)
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
-    app.MapLearningGateway();
     var provider = app.MapGroup("/learning/v1");
     provider.MapVocabularyOverview();
     provider.MapVocabularyRoster();
@@ -141,6 +138,23 @@ static async Task RunAsync(string connection, bool baselineOnly)
     provider.MapVocabularyPlanStats();
     await app.StartAsync();
     config["Lexarbor:BaseUrl"] = app.Urls.Single();
+    var gatewayAssembly = Environment.GetEnvironmentVariable("STUDIA_ROSTER_GATEWAY_DLL")
+        ?? throw new InvalidOperationException("Set STUDIA_ROSTER_GATEWAY_DLL to Studia's built RosterGateway.dll.");
+    var start = new ProcessStartInfo("dotnet")
+    {
+        UseShellExecute = false, CreateNoWindow = true,
+        RedirectStandardInput = true, RedirectStandardOutput = true
+    };
+    start.ArgumentList.Add(gatewayAssembly);
+    start.Environment["ConnectionStrings__Benchmark"] = connection;
+    start.Environment["Lexarbor__BaseUrl"] = app.Urls.Single();
+    start.Environment["Lexarbor__AllowInsecureHttp"] = "true";
+    start.Environment["Lexarbor__Learning__ApiKey"] = "synthetic-benchmark";
+    using var gateway = Process.Start(start) ?? throw new InvalidOperationException("Cannot launch Studia benchmark participant.");
+    // The child stops on stdin EOF, including when the benchmark exits on an exception.
+    using var gatewayInput = gateway.StandardInput;
+    var address = await gateway.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+    gatewayEndpoint = new Uri(address ?? throw new InvalidOperationException("Studia benchmark participant exited during startup."));
     using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 
     var jwt = new JwtSecurityToken("roster-benchmark", "teacher-benchmark",
@@ -191,6 +205,15 @@ static async Task RunAsync(string connection, bool baselineOnly)
             times.Sort();
             Console.WriteLine($"students={size} batch={mode} n={times.Count} p50={times[(int)Math.Ceiling(times.Count * .50) - 1]:F2}ms p95={times[(int)Math.Ceiling(times.Count * .95) - 1]:F2}ms");
         }
+    }
+}
+
+internal sealed class GatewayCounter(Action count) : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        count();
+        return base.SendAsync(request, ct);
     }
 }
 
