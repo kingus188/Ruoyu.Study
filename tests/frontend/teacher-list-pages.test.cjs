@@ -31,7 +31,7 @@ const homework = [
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
-function harness() {
+function harness({ readMistakeCount } = {}) {
   const storage = new Map(), cache = new Map(), requests = [], held = []
   let holdExtras = false, manage = true, calendar = null
   const scope = vue.effectScope()
@@ -70,6 +70,7 @@ function harness() {
       if (url.includes('/api/mistake/list')) {
         const params = new URL(url, 'http://fixture').searchParams
         const total = mistakeCounts[params.get('subject') ?? 'all']
+        if (params.get('pageSize') === '1' && readMistakeCount) return readMistakeCount(params, total)
         return json({ success: true, data: params.get('pageSize') === '1' ? [] : items.map(item => ({ ...item, status: 2 })), total, totalPages: 1 })
       }
       if (url.includes('enum-options')) return json({ subjects: [{ value: 2, displayName: '数学' }, { value: 3, displayName: '英语' }], grades: [], uploadStatuses: [], reviewStatuses: [] })
@@ -142,6 +143,51 @@ function rendered(render) {
   return { nodes, named, classed, text: nodes.filter(x => typeof x === 'string').join(' ') }
 }
 const textOf = node => collect(node).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean).join(' ')
+
+test('confirmed cards are visible while subject counts are pending, then the filter totals appear', async () => {
+  let releaseCount
+  const h = harness({ readMistakeCount: (params, total) => {
+    const response = json({ success: true, total })
+    if (params.get('subject') === '3') return new Promise(resolve => { releaseCount = () => resolve(response) })
+    return response
+  } })
+  try {
+    await h.login(); await h.enums()
+    const book = h.book()
+    const loading = book.ui.loadRecords()
+    await settle()
+    assert.equal(typeof releaseCount, 'function')
+    const view = book.render()
+    assert.equal(view.named('/RecordCard.vue').length, 2)
+    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 陈若愚')
+    assert.equal(view.classed('subject-tag-count').length, 0)
+    releaseCount()
+    await loading; await settle()
+    assert.deepEqual(book.render().classed('subject-tag-count').map(textOf), ['6', '4', '2'])
+  } finally { h.stop() }
+})
+
+test('a late count failure from the previous student preserves the current cards and counts', async () => {
+  let failOldCount
+  const h = harness({ readMistakeCount: (params, total) => {
+    if (params.get('studentId') === 'student-a' && params.get('subject') === '2') {
+      return new Promise(resolve => { failOldCount = () => resolve(json({ success: false })) })
+    }
+    return json({ success: true, total })
+  } })
+  try {
+    await h.login(); await h.enums()
+    const book = h.book()
+    void book.ui.loadRecords()
+    await settle()
+    h.auth.selectStudent(h.auth.students.value[1]); await settle()
+    failOldCount(); await settle()
+    const view = book.render()
+    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 林知夏')
+    assert.equal(view.named('/RecordCard.vue').length, 2)
+    assert.deepEqual(view.classed('subject-tag-count').map(textOf), ['6', '4', '2'])
+  } finally { h.stop() }
+})
 
 test('the 错题本 shows counted filters, a subject heading and the read-only note over compact cards', async () => {
   const h = harness()

@@ -485,8 +485,12 @@ const loadRecords = async () => {
   isLoading.value = true
   listError.value = ''
   try {
-    if (category === 'mistake') await Promise.all([loadMistakeRecords(context), loadSubjectCounts(context)])
-    else if (category === 'homework') await loadHomeworkRecords(context)
+    if (category === 'mistake') {
+      await loadMistakeRecords(context)
+      if (context.current()) void loadSubjectCounts(context)
+      return
+    }
+    if (category === 'homework') await loadHomeworkRecords(context)
     if (!context.current()) return
     const elapsed = Date.now() - startTime
     if (elapsed < MIN_LOADING_TIME) await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
