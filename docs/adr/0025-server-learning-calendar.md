@@ -30,7 +30,7 @@ Deploy Student migration/code first, both Portal BFFs second and frontends last.
 
 ## Authority
 
-- [Student listening calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md)
-- [Student vocabulary daily contract](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)
+- [Student listening calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md)
+- [Student vocabulary daily contract](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)
 - [Student Portal textbook audio](../../src/user_portal/docs/modules/TextbookAudio.md)
 - [Teacher listening calendar](../../src/teacher_portal/docs/modules/ListeningCalendar.md)

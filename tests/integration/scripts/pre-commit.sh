@@ -132,14 +132,6 @@ if ! python3 tests/documentation/test_check_docs.py; then
     exit 1
 fi
 
-# Exercise the actual runner with inert tools before any build or service access.
-if ! python3 -m unittest tests.integration.test_pre_commit; then
-    FAILED_STAGE="阶段 0: Pre-commit runner"
-    FAILED_ERROR="Student 测试分组与失败传播回归失败"
-    FAILED_SUGGESTIONS+=("运行 python3 -m unittest tests.integration.test_pre_commit")
-    exit 1
-fi
-
 # Local transport safety is mandatory even when remote E2E is skipped.
 if ! python3 -m unittest tests.e2e.test_admin_session; then
     FAILED_STAGE="阶段 0: 管理端 E2E transport"
@@ -188,7 +180,6 @@ echo "阶段 1: 代码编译验证"
 echo "=========================================="
 
 SOLUTIONS=(
-    "src/services/ruoyu.student/src/Ruoyu.Study.Student.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
     "tests/integration/Ruoyu.Study.IntegrationTests.sln"
@@ -296,7 +287,6 @@ else
         "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.AdminConsole.Shared.Tests/Ruoyu.Study.AdminConsole.Shared.Tests.csproj"
-        "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
         "src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj"
     )
 
@@ -311,13 +301,7 @@ else
             project_name=$(basename "$project" .csproj)
             echo ""
             echo "  测试: $project_name"
-            if [ "$project" = "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj" ]; then
-                # Require actual test results for the Student service.
-                test_command=(python3 tests/integration/scripts/run_student_tests.py "$CONFIGURATION")
-            else
-                test_command=(dotnet test "$project" --configuration "$CONFIGURATION" --no-build --verbosity minimal)
-            fi
-            if "${test_command[@]}"; then
+            if dotnet test "$project" --configuration "$CONFIGURATION" --no-build --verbosity minimal; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"
@@ -379,7 +363,6 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo "⚙️  Dockerfile 语法检查模式"
     echo ""
     for dockerfile in \
-        "src/services/ruoyu.student/src/Host/Dockerfile" \
         "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
         "src/user_portal/backend/WebApi/Dockerfile" \
         "src/user_portal/frontend/Dockerfile" \
@@ -412,7 +395,6 @@ else
     echo "步骤 3.1: 构建 API 服务镜像..."
 
     DOCKER_BUILD_SCRIPTS=(
-        "script/build-script/03-student.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"
     )

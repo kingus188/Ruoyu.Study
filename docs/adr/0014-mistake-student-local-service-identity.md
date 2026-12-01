@@ -2,7 +2,7 @@
 
 > 签发方自 [ADR-0031](./0031-retire-mistake-to-emenda.md) 起为外部仓库 Emenda 产品；wire 合同与 Student 信任环不变。下文为迁出前的记录。
 >
-> Student 侧的来源扫描、移除、退回回执、来源快照与交接接口及其数据表已于 2026-11-30 删除（Emenda #23 已删除对端，所有表为空）。该服务身份现在只授予 Emenda 持有共享原图的 `originals.hold` 能力（[共享原图](../../src/services/ruoyu.student/docs/modules/ImageUpload/ImageUploadSubmit.md)）；`RequireAuthentication`、`SourceSnapshots:Enabled`、`SourceHandoffsEnabled` 开关随之移除。
+> Student 侧的来源扫描、移除、退回回执、来源快照与交接接口及其数据表已于 2026-11-30 删除（Emenda #23 已删除对端，所有表为空）。该服务身份现在只授予 Emenda 持有共享原图的 `originals.hold` 能力（[共享原图](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ImageUpload/ImageUploadSubmit.md)）；`RequireAuthentication`、`SourceSnapshots:Enabled`、`SourceHandoffsEnabled` 开关随之移除。
 
 - 状态：Accepted
 - 日期：2026-10-02
@@ -13,7 +13,7 @@ Worker 没有最终用户上下文，Student 写回调与账户归属查询需�
 
 ## 决策
 
-Mistake Host 以部署 RSA 私钥逐请求签发 RS256 JWT，Student 只信任启动时加载的本地公钥 ring。双方固定 issuer、audience、服务 subject，按精确路由授予独立能力 scope；必须有 kid、iat、nbf、exp，RSA 至少 2048 位，寿命最多 60 秒、时钟偏差 5 秒。无 Authority、JWKS、远端取钥或新增认证数据库。详细 wire 合同与配置由 [Student 服务身份能力](../../src/services/ruoyu.student/docs/Integration/Mistake/ServiceIdentity.md) 承载。
+Mistake Host 以部署 RSA 私钥逐请求签发 RS256 JWT，Student 只信任启动时加载的本地公钥 ring。双方固定 issuer、audience、服务 subject，按精确路由授予独立能力 scope；必须有 kid、iat、nbf、exp，RSA 至少 2048 位，寿命最多 60 秒、时钟偏差 5 秒。无 Authority、JWKS、远端取钥或新增认证数据库。详细 wire 合同与配置由 [Student 服务身份能力](https://github.com/philfanzhou/Studia/blob/main/docs/Integration/Mistake/ServiceIdentity.md) 承载。
 
 私钥保存为部署目录外部文件，目录 0700、秘密 0600，通过 Docker 只读 bind mount 提供；env 只保存非秘密参数与路径。Student 仅挂载公钥。不新增 secret manager。轮换先扩大 Student ring，再切换 Mistake 签发钥匙，等待至少 65 秒后撤旧；ring 与签发配置均是重启后生效的快照。
 

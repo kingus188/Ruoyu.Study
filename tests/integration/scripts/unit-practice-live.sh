@@ -33,7 +33,7 @@ wait_for() {
 }
 
 dotnet publish tests/integration/src/Ruoyu.Study.MockIdentity -c Release -o "$work/identity" --nologo >/dev/null
-dotnet publish src/services/ruoyu.student/src/Host -c Release -o "$work/student" --nologo >/dev/null
+: "${STUDIA_TEST_IMAGE:?Set STUDIA_TEST_IMAGE to the released Studia image}"
 dotnet publish src/user_portal/backend/WebApi -c Release -o "$work/portal" --nologo >/dev/null
 npm --prefix src/user_portal/frontend run build > "$work/frontend-build.log" || { cat "$work/frontend-build.log"; exit 1; }
 docker network create "$stack" >/dev/null
@@ -72,10 +72,10 @@ store=$(curl -fsS -H "X-Api-Key: $learning_key" "$lex/learning/v1/storage" | jq 
 host_options=(-w /app -e CONSUL_HOST=127.0.0.1 -e CONSUL_PORT=1 -e CONSUL_RETRY_COUNT=0 -e CONSUL_ENABLE_CACHE=false -e Loki__Uri=http://127.0.0.1:1)
 run_host identity -v "$work/identity:/app:ro" -w /app -e Identity__BaseUrl=http://identity:5002 -e Identity__Issuer=http://identity:5002 \
     "$runtime" dotnet Ruoyu.Study.MockIdentity.dll
-run_host student "${host_options[@]}" -v "$work/student:/app:ro" -p 127.0.0.1::5005 \
+run_host student -e USE_LOCAL_OSS=1 "${host_options[@]}" -p 127.0.0.1::5005 \
     -e "ConnectionStrings__StudentDb=Host=db;Database=student;Username=postgres;Password=$password" \
     -e Lexarbor__BaseUrl=http://lex:5008 -e Lexarbor__AllowInsecureHttp=true -e "Lexarbor__ApiKey=$catalog_key" \
-    -e "Lexarbor__Learning__ApiKey=$learning_key" -e "Lexarbor__Learning__StoreId=$store" "$runtime" dotnet Ruoyu.Study.Student.Host.dll
+    -e "Lexarbor__Learning__ApiKey=$learning_key" -e "Lexarbor__Learning__StoreId=$store" "$STUDIA_TEST_IMAGE"
 wait_for curl -fsS "http://127.0.0.1:$(port student 5005)/health"
 sql student <<'SQL'
 INSERT INTO student_profile(id,name,grade,created_at,updated_at)

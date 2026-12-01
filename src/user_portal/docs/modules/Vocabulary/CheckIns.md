@@ -1,7 +1,7 @@
 # 学生背单词打卡日历
 
 “日常 → 背单词 → 今日”顶部显示打卡记录，用累计与连续天数鼓励学生坚持。业务口径唯一引用 Student
-[CheckIns](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/CheckIns.md) 与
+[CheckIns](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/CheckIns.md) 与
 [Vocabulary Learning 术语](../../../../../docs/contexts/vocabulary-learning/CONTEXT.md)（Cumulative Check-in Days、Check-in Streak），
 本门户不计算打卡状态。
 

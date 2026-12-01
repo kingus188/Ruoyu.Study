@@ -1,6 +1,6 @@
 # 教师查看学生易错词义与真实历史覆盖
 
-The error-prone component `VocabularyErrorProne` is mounted under 易错词 in the Daily drawer's 学习情况 tab ([teacher word lists](./TeacherVocabularyWords.md)); it reads the drawer's student and falls back to the current student only without one. 它分页显示服务端判定理由、生效阈值、真实作答/错误计数、英译中、中译英、填字母和词性选择正确率与最近作答，以及全局和本词义的状态/作答覆盖起点。即使没有进行中计划或计划已结束，也可查看历史。判定与未知历史语义唯一引用 Student [ErrorProne](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/ErrorProne.md)与 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#易错词与可验证历史)，前端不重新判定。
+The error-prone component `VocabularyErrorProne` is mounted under 易错词 in the Daily drawer's 学习情况 tab ([teacher word lists](./TeacherVocabularyWords.md)); it reads the drawer's student and falls back to the current student only without one. 它分页显示服务端判定理由、生效阈值、真实作答/错误计数、英译中、中译英、填字母和词性选择正确率与最近作答，以及全局和本词义的状态/作答覆盖起点。即使没有进行中计划或计划已结束，也可查看历史。判定与未知历史语义唯一引用 Student [ErrorProne](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/ErrorProne.md)与 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md#易错词与可验证历史)，前端不重新判定。
 
 ## HTTP 与安全边界
 

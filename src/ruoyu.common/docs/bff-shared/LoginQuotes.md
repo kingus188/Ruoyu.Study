@@ -4,7 +4,7 @@
 
 Consumers:
 
-- Student owns the student pool (`login_quote` in its database, raw SQL; [Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)) and uses the line rules and the generator; User Portal relays it.
+- Student owns the student pool (`login_quote` in its database, raw SQL; [Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md)) and uses the line rules and the generator; User Portal relays it.
 - Teacher Portal owns its pool in its database and uses the whole library: entity, store and routes ([Teacher](../../../teacher_portal/docs/modules/AdminConsole.md#login-quotes)).
 
 ## Contents

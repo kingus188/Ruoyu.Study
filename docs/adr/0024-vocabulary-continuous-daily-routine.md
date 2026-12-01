@@ -16,7 +16,7 @@
 
 现有 Active 计划就地继续使用，既有 PlanDay 名单、进度、完成时间、已发题目、作答、记忆卡和评分日志不重建、不清零。Completed/Ended 行仍是历史，累计打卡仍跨历史计划按日期去重。没有 Active 的学生首次进入今日学习时创建只复习的默认设置（每组 20），不改写历史结束状态；并发首次进入由既有部分唯一索引收敛到一份 Active。
 
-2026-10-28 维护决定：用户明确批准归并并清除多余旧设置时，已有 Active 保持参数和身份；只有旧设置时继承最近设置建立一份 Active。先保存最小历史日历/来源事实，迁移题目和每日进度，再移除旧设置及其配置变更；原始打卡日期和完成时刻不以新要求重评。历史有效区间和空档继续参与日历，词卡、首学来源、答题和评分事实保持。退役的 Homework VocabularyPlan 引用可在同次获批维护中清除。此例外取代“历史任务行永久保留”的要求，仅限显式维护，启动迁移不自动清理。见 [Consolidation](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/Consolidation.md)。
+2026-10-28 维护决定：用户明确批准归并并清除多余旧设置时，已有 Active 保持参数和身份；只有旧设置时继承最近设置建立一份 Active。先保存最小历史日历/来源事实，迁移题目和每日进度，再移除旧设置及其配置变更；原始打卡日期和完成时刻不以新要求重评。历史有效区间和空档继续参与日历，词卡、首学来源、答题和评分事实保持。退役的 Homework VocabularyPlan 引用可在同次获批维护中清除。此例外取代“历史任务行永久保留”的要求，仅限显式维护，启动迁移不自动清理。见 [Consolidation](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/Consolidation.md)。
 
 界面仅展示当前设置，移除最近已完成/已结束计划卡片，以及作业页的背单词卡片、统计补充和跳转。Student 不再查询最近终态计划；`GET …/plan` 暂留 `latestFinished: null` 给未刷新页面，新前端只依赖 `active`。教师概览只读取 overview，不额外加载终态计划。历史归档、历史状态解释及迁移链继续保留。旧客户端访问日志确认无调用后，才在后续明确的契约退役中移除这些空字段和拒绝壳。
 

@@ -8,7 +8,7 @@ Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous
 
 Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the page then shows the free-review card for due cards (no check-in) and points to the 学习计划 tab for setup. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the scope. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
 
-“背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
+“背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
 
 ## BFF
 
@@ -25,7 +25,7 @@ Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../..
 
 日期严格为 `yyyy-MM-dd`，偏移为 UTC 加到本地的分钟数（-720..840），用时为 0..86400000 毫秒。重复 query 或冲突大小写/同名 JSON 字段返回 400；等价 JSON 字段规范为唯一 camelCase。ID 当作不透明值，不由文本推断答案。
 
-Both next routes support the [seven Student question types](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#linked-word-family-questions). Choice questions include four `{optionId,text}` entries with
+Both next routes support the [seven Student question types](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md#linked-word-family-questions). Choice questions include four `{optionId,text}` entries with
 `id,kind,direction,prompt,options,expiresAt`. For part-of-speech choice the BFF also
 projects `anchorWord` and `partOfSpeech` for Review. The student sees the clue word, the
 English word class and a target slot that holds the definition, selects an option by touch or keys 1–4, and can
@@ -73,13 +73,13 @@ All daily/free next-question and answer responses have `Cache-Control: no-store`
 success, protocol failure and authentication/ownership/input failures (401/403/400). Audio
 keeps the same policy.
 
-today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最近一次教师修改参数的 UTC 时间，未被老师调整时为 null，口径见 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)）。
+today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最近一次教师修改参数的 UTC 时间，未被老师调整时为 null，口径见 [Student DailyLearning](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)）。
 
 预期 400/403/404/409/410/422/503 保留 HTTP 状态，已知 code 转 errorCode，消息固定且不含原文；其他状态、无效响应、超时与网络错误为 503。复用计划入口注册的无凭据 StudentVocabulary HttpClient 与 5 秒超时。
 
 发音先校验登录与学生关联，再转发服务端规范 studentId 与非空 GUID questionId；重复或非法 locale 返回400 `VOCAB_INVALID_REQUEST`。成功只投影 `locale/status/url/expiresAt`：口音须匹配请求，ready/stale 须为绝对 HTTP(S) URL 与合法时间，missing 两字段须为 null，缺失字段/非法类型/未知状态等返回503 `VOCAB_UNAVAILABLE`。额外词库/资源元数据丢弃。所有发音响应（含认证401、关联403及参数失败）均 `Cache-Control: no-store`。复用匿名 StudentVocabulary 客户端，不记录签名 URL。
 
-发音错误固定按 code 映射：409 `VOCAB_AUDIO_LOCKED` 为“作答后才能听这道题的发音”；503 `VOCAB_AUDIO_UNAVAILABLE` 为“发音暂不可用，请稍后再试”；400 `VOCAB_AUDIO_LOCALE_INVALID` 为“发音口音无效”。404及原有学习接口保留既有安全消息。底层权限、只读事件与数据不变保证引用 [Student 题目发音](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)，前端不另维护解锁状态。
+发音错误固定按 code 映射：409 `VOCAB_AUDIO_LOCKED` 为“作答后才能听这道题的发音”；503 `VOCAB_AUDIO_UNAVAILABLE` 为“发音暂不可用，请稍后再试”；400 `VOCAB_AUDIO_LOCALE_INVALID` 为“发音口音无效”。404及原有学习接口保留既有安全消息。底层权限、只读事件与数据不变保证引用 [Student 题目发音](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)，前端不另维护解锁状态。
 
 ## 页面
 

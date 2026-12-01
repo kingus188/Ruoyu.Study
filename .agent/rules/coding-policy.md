@@ -53,12 +53,6 @@
 - 优先稳定、已验证的技术栈。最低可行依赖和最低可行目标框架。
 - `<ProjectReference>` 引用，避免循环依赖和跨层反向引用。
 
-## 7. 项目补充规则
-
-### 7.1 `src/services/ruoyu.student`
-- 类名和文件名简短，避免重复模块名前缀。
-- 可见性：`private` > `internal` > `public`。单一职责。
-
 ---
 
 # 第二部分：前端 (Vue/TypeScript)

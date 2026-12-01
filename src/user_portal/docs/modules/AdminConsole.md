@@ -49,7 +49,7 @@ Rotating an image while the record is 处理中 is refused.
 
 ### Login quotes
 
-The student sign-in page shows one random enabled line from Student's pool ([Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)); the anonymous `GET /api/auth/login-quote` answers `{ text }`, null (the page shows its default line) when the pool is empty or Student does not answer within 2 seconds, with `no-store`. The page asks only while signed out.
+The student sign-in page shows one random enabled line from Student's pool ([Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md)); the anonymous `GET /api/auth/login-quote` answers `{ text }`, null (the page shows its default line) when the pool is empty or Student does not answer within 2 seconds, with `no-store`. The page asks only while signed out.
 
 | Console route | What it does |
 |---|---|

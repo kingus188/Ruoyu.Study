@@ -80,7 +80,6 @@
 ```bash
 python3 tests/documentation/check_docs.py
 python3 tests/documentation/test_check_docs.py
-python3 -m unittest tests.integration.test_pre_commit
 
 # 通过统一入口只运行阶段 0
 ./tests/integration/scripts/pre-commit.sh --docs-only
@@ -90,7 +89,6 @@ python3 -m unittest tests.integration.test_pre_commit
 [`baseline.json`](../../documentation/baseline.json)，新增问题不得写入基线。
 完整说明见[文档治理检查入口](../../documentation/README.md)。
 
-`python3 -m unittest tests.integration.test_pre_commit` runs the scheduling regression with Bash and Python, including native Windows Python under Git Bash. It copies both runners into a temporary checkout and uses a fake SDK process to exercise success, failure, missing or empty reports, skipped tests and the integration switches.
 
 The quick pre-commit also checks private session and textbook fixtures. On Windows, run it in WSL or in an MSYS2 shell with its POSIX `/usr/bin/python3`. For MSYS2, set `TMPDIR` to a directory on an ACL-enabled mount and use a symlink mode that preserves links (for example, `MSYS=winsymlinks:sys`). These checks exercise `O_NOFOLLOW` and owner-only file permissions.
 
@@ -117,7 +115,6 @@ The quick pre-commit also checks private session and textbook fixtures. On Windo
 
 | 序号 | 解决方案 / 项目路径 | 说明 |
 |------|-------------|------|
-| 1 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
 | 3 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
 | 4 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
 | 6 | `tests/integration/Ruoyu.Study.IntegrationTests.sln` | 集成测试基础设施（Mistake provider 套件已随服务退役删除，ADR-0031） |
@@ -141,7 +138,7 @@ The quick pre-commit also checks private session and textbook fixtures. On Windo
 
 ```bash
 # 后端编译
-for target in src/services/*/src/*.sln src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln \
+for target in src/user_portal/backend/*.sln src/teacher_portal/backend/*.sln \
     tests/integration/Ruoyu.Study.IntegrationTests.sln \
     src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj \
     src/ruoyu.common/test/Ruoyu.Study.MistakeBff.HttpClients.Tests/Ruoyu.Study.MistakeBff.HttpClients.Tests.csproj \
@@ -185,14 +182,7 @@ With the student frontend dependencies installed, this stage checks native dialo
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `src/ruoyu.common/test/` | 公共库测试 |
-| 2 | `src/services/ruoyu.student/test/` | 学生服务测试 |
 | 4 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
-
-#### Student verification
-
-The runner executes the complete Student test project once and verifies that its TRX contains passed tests. Lexarbor owns the scheduling, grading and vocabulary report implementations. Student covers its gateway and portal compatibility.
-
-Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance. These fixtures create and drop databases, so use a test-owned instance.
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -204,8 +194,6 @@ Provide `STUDENT_SCAN_TEST_CONNECTION` for a disposable PostgreSQL 15 instance. 
 ```bash
 dotnet test --configuration Release --verbosity normal
 
-# 仓库根目录：已有本次 Release 构建时，完整 Student 分组验收
-python3 tests/integration/scripts/run_student_tests.py Release
 
 # 标准快速入口
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
@@ -253,7 +241,6 @@ frontend bundles, administrator sign-in or a deployed proxy chain.
 | 序号 | 服务名称 | Dockerfile 路径 |
 |------|---------|----------------|
 | 1 | quantumzhou.identity | `scripts/2.identity/1.build/Dockerfile` |
-| 2 | ruoyu.study.student | `scripts/3.student/1.build/Dockerfile` |
 | 4 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
 | 6 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 
@@ -446,7 +433,6 @@ bash tests/e2e/run.sh 04-admin-bind-student.py
 
 ### 相关脚本
 - `tests/integration/scripts/pre-commit.sh` — pre-commit entry point. See the Windows runtime requirements above.
-- `tests/integration/scripts/run_student_tests.py` - Student 分组验收（阶段 2 由 pre-commit 调用）
 
 ---
 
@@ -501,7 +487,6 @@ bash tests/e2e/run.sh 04-admin-bind-student.py
 | 测试项目 | 结果 | 通过/总数 |
 |----------|------|-----------|
 | QuantumZhou.Identity.Tests | ✅ 成功 | 130/135 |
-| Ruoyu.Student.Domain.Tests | ✅ 成功 | 全部通过 |
 | ... | ... | ... |
 
 ---

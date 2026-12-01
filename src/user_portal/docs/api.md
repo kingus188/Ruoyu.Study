@@ -70,7 +70,7 @@ Authenticated `POST /api/ai-tutor/problems/recognize`, `POST /api/ai-tutor/probl
 
 **接口**: `GET /api/auth/login-quote`（匿名）
 
-学生登录页的激励语：从 Student 轮换池随机取一句启用的激励语，`{ success: true, data: { text } }`；池为空或 Student 不可用时 `text` 为 null，页面保留默认文案。`Cache-Control: no-store`。详见 [Login Quotes](../../services/ruoyu.student/docs/modules/LoginQuotes.md)。
+学生登录页的激励语：从 Student 轮换池随机取一句启用的激励语，`{ success: true, data: { text } }`；池为空或 Student 不可用时 `text` 为 null，页面保留默认文案。`Cache-Control: no-store`。详见 [Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md)。
 
 ### 获取当前用户信息
 

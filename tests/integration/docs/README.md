@@ -36,7 +36,7 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e
 ```
 
-Student 普通测试与三个 HTTP 性能方法按四个独立进程顺序执行，并校验实际测试记录；`--skip-integration` 不省略这些组。分组、覆盖计数与轻量 runner 回归命令见[提交前检查规格](./pre-commit-check.md#student-http-性能进程边界)。
+Studia runs its service and database tests in [provider CI](https://github.com/philfanzhou/Studia/actions/workflows/ci.yml).
 
 Mistake provider suite（真实入库/目标/退回/交接测试与 `MistakeConsumerHostModesTests`）已随仓内 Mistake 服务退役删除（ADR-0031）；其能力覆盖现由外部仓库 Emenda 的继承测试承担。本仓库保留共享 BFF consumer 套件（`Ruoyu.Study.MistakeBff.HttpClients.Tests`、`MistakeReviewBff.Shared.Tests`、`MistakeUploadBff.Shared.Tests` 与两 Portal 的 `MistakePortalBoundaryTests`），它们以 Mock/fixture 校验消费方行为，不依赖 provider Host。
 
@@ -51,7 +51,7 @@ The [learning handoff rehearsal](../scripts/learning-handoff-rehearsal.py) exerc
 Run the [live mobile check](../scripts/unit-practice-live.sh) from the repository root. Supply a Lexarbor image with the `/api/vocabulary-books/unit-practice` catalog route and unit practice modes ([Lexarbor PR #440](https://github.com/philfanzhou/Lexarbor/pull/440), merged as `59c954fd`). Install the User Portal frontend dependencies and make Playwright with Chromium available to Node. The script also uses Docker, the .NET 10 SDK, curl, jq and OpenSSL.
 
 ```sh
-LEXARBOR_TEST_IMAGE="$practice_image" ./tests/integration/scripts/unit-practice-live.sh
+STUDIA_TEST_IMAGE="$studia_image" LEXARBOR_TEST_IMAGE="$practice_image" ./tests/integration/scripts/unit-practice-live.sh
 ```
 
-The runner builds the production frontend and both .NET hosts, starts isolated PostgreSQL databases, and seeds a synthetic textbook with two populated units and one empty unit. The local identity fixture issues a signed token for a mapped student. The browser reaches the real BFF, Student and Lexarbor over HTTP, including catalog lookup, single-unit selection, replaying a submission, restoring progress after a page reload, first-pass scoring, notebook persistence, correction, and replacing a session. The seeded book has too few words for choice distractors, so the check also confirms that a choice session falls back to spelling and that a mixed session asks fill-in-letter questions. Fixture containers, database volumes and the network are removed on exit.
+The runner builds the production frontend, Portal and identity fixture and runs the selected Studia image, starts isolated PostgreSQL databases, and seeds a synthetic textbook with two populated units and one empty unit. The local identity fixture issues a signed token for a mapped student. The browser reaches the real BFF, Student and Lexarbor over HTTP, including catalog lookup, single-unit selection, replaying a submission, restoring progress after a page reload, first-pass scoring, notebook persistence, correction, and replacing a session. The seeded book has too few words for choice distractors, so the check also confirms that a choice session falls back to spelling and that a mixed session asks fill-in-letter questions. Fixture containers, database volumes and the network are removed on exit.

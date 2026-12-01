@@ -128,7 +128,7 @@ Active 与自由复习使用该学生同卡键最新签发快照的完整 bookId
 
 An answer commits the Attempt, AnsweredAt, FSRS card, review log and any applicable daily or extra-batch progress in one Student database transaction. A failure before commit rolls back all of those writes. Retry returns the first committed result or submits the answer again if the earlier transaction rolled back. Answers to a student's new-word meanings settle in sequence so the last answer can count the word even when concurrent requests cross a date boundary. Optimistic write conflicts retry the work from fresh database state. Distinct review questions on the same card can be rated in either order.
 
-NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写方、备份、升级 schema 与全部 Student 实例，确认新版本后才允许 Portal 消费新入口；混跑不兼容。停入口可保留新服务/schema/历史；Down 无 NULL 时才可恢复 NOT NULL，有 NULL 固定失败并保全数据，不允许静默删除题/作答以回退。具体维护顺序见 [Student 部署](../../src/services/ruoyu.student/docs/development/Deployment.md#自由复习升级与回退)。
+NULL题产生后旧 Student 二进制不能安全读取这些行。先停旧写方、备份、升级 schema 与全部 Student 实例，确认新版本后才允许 Portal 消费新入口；混跑不兼容。停入口可保留新服务/schema/历史；Down 无 NULL 时才可恢复 NOT NULL，有 NULL 固定失败并保全数据，不允许静默删除题/作答以回退。具体维护顺序见 [Student 部署](https://github.com/philfanzhou/Studia/blob/main/docs/development/Deployment.md#自由复习升级与回退)。
 
 ### 易错词与可验证历史
 
@@ -180,7 +180,7 @@ A committed Correct, Wrong or Unknown answer unlocks pronunciation, including fo
 用已存wordId/bookId/meaningId和一个合法locale匿名调用Lexarbor。合法单条ready/stale→四字段临时响应；
 合法missing或目标404→missing；其他上游状态、错误信封、非法字段/条目/口音、非JSON和网络/超时→固定503。
 请求取消在查题、HTTP或读正文阶段传播。所有路径只读，不写题目、Attempt、Card、PlanDay，不影响其他学习功能。
-详细接口、校验和错误码唯一记录在 [DailyLearning](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)。
+详细接口、校验和错误码唯一记录在 [DailyLearning](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)。
 
 敏感值：Lexarbor以S3配置签名→Student仅接受HTTP(S) URL→BFF四字段白名单→当前授权浏览器媒体请求。
 不记录URL到异常/日志，不缓存/持久化/storage/埋点；Student不抓取URL，BFF不代理音频下载，媒体请求不带BFF凭据。
