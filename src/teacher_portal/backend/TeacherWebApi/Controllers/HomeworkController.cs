@@ -363,15 +363,10 @@ public class HomeworkController : ControllerBase
             && string.Equals(student.Id, requested.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
     }
 
-    private async Task<HomeworkJsonParser.ParseResult> ParseBodyAsync(
+    private Task<HomeworkJsonParser.ParseResult> ParseBodyAsync(
         CancellationToken ct,
-        IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields)
-    {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        return HomeworkJsonParser.Parse(await reader.ReadToEndAsync(ct), fields, extractStudentId: false);
-    }
+        IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields) =>
+        HomeworkJsonParser.ParseRequestAsync(Request, fields, ct, extractStudentId: false);
 
     private static string? GetString(JsonObject value, string name)
         => value[name] is JsonValue item && item.TryGetValue<string>(out var result) ? result : null;

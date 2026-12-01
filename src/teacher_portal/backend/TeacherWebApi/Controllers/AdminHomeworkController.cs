@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -262,13 +261,8 @@ public class AdminHomeworkController : ControllerBase
     /// </summary>
     private async Task<ParsedPeriodicRequest> ParsePeriodicRequestAsync(CancellationToken ct)
     {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-
         // Normalize case variants and validate each present field before extracting values.
-        var result = HomeworkJsonParser.Parse(body, new[]
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
@@ -278,7 +272,7 @@ public class AdminHomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
             // Ignore the client teacherId value but still reject conflicting variants.
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
-        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray(), extractStudentId: false);
+        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray(), ct, extractStudentId: false);
 
         if (!result.IsValid || result.Normalized == null)
         {
