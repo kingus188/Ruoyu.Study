@@ -15,7 +15,7 @@ public record EmendaDisplayLinks(string DisplayUrl, string ThumbnailUrl, string 
                 if (url == resource + "?size=" + size) return local(size);
             throw new EmendaFailureException(502, "EMENDA_INVALID_RESPONSE");
         }
-        EmendaHttpClient.Valid(upstream.OriginalUrl == resource || upstream.OriginalUrl == resource + "?size=full");
+        EmendaHttpClient.RequireValidResponse(upstream.OriginalUrl == resource || upstream.OriginalUrl == resource + "?size=full");
         return new(Preview(upstream.DisplayUrl), Preview(upstream.ThumbnailUrl), Preview(upstream.DetailUrl),
             Preview(upstream.FullscreenUrl), local("full"));
     }
