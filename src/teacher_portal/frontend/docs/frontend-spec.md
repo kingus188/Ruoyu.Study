@@ -181,6 +181,7 @@ Open an upload for the selected student to inspect its recognized questions, req
 |------|------|
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
+| Loading | The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
 | 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除 |
