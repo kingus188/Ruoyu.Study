@@ -99,25 +99,25 @@ public sealed class AdminVocabularyNotebookController(
     /// teacher and the managed English student are verified before the photo is read or forwarded.
     /// </summary>
     [HttpPost("students/{studentId}/notebook/photo")]
-    [RequestSizeLimit(VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestSizeLimit(VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
     public async Task<IActionResult> PhotoAsync(string studentId, CancellationToken ct)
     {
         var (student, denied) = await VerifyAsync(studentId, ct);
         if (denied != null) return denied;
-        var photo = await VocabularyNotebookProxyService.ReadPhotoAsync(Request, ct);
+        var photo = await VocabularyNotebookPhoto.ReadAsync(Request, ct);
         if (photo == null) return VocabularyNotebookProxyService.Error(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return await notebook.SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, ct);
     }
 
     [HttpPut("students/{studentId}/notebook/photo")]
-    [RequestSizeLimit(VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestSizeLimit(VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
     public async Task<IActionResult> StartPhotoAsync(string studentId, CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (student, denied) = await VerifyAsync(studentId, ct);
         if (denied != null) return denied;
-        var photo = await VocabularyNotebookProxyService.ReadPhotoAsync(Request, ct);
+        var photo = await VocabularyNotebookPhoto.ReadAsync(Request, ct);
         if (photo == null) return VocabularyNotebookProxyService.Error(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return imports.Start(PhotoOwner(student), (services, token) => services.GetRequiredService<VocabularyNotebookProxyService>()
             .SendPhotoAsync($"students/{student}/notebook/photo", photo.Value, token), ct, importId, Request.Form.Files[0].FileName);
