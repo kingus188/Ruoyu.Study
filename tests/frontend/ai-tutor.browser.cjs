@@ -105,11 +105,6 @@ async function layout(page) {
     }), 'mobile tutoring covers the whole viewport and the portal shell is inert')
   }
 }
-async function exitTutor(page) {
-  await click(page, '[data-tutor-exit]')
-  if (await page.locator('[data-tutor-leave]').count()) await click(page, '[data-tutor-leave]')
-  await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
-}
 async function reset(page) { await click(page, '[data-tutor-new]'); await page.waitForFunction(() => !document.querySelector('.tutor-message')) }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
 async function screenshot(page, name) {

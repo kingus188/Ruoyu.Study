@@ -5,7 +5,6 @@ const { chromium } = require('playwright')
 const { createFixture } = require('./emenda-fixture.cjs')
 const baseline = process.env.BOOK_BASELINE === '1'
 const folder = process.env.BOOK_SCREENSHOTS
-const ids = ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222']
 const names = ['林知夏', '陈星宇']
 
 async function run() {
