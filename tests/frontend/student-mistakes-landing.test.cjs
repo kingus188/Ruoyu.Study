@@ -67,7 +67,7 @@ function harness() {
   return { auth, toasts, unlocks, requests, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
-    card: (record, emit) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record }), emit),
+    card: (record, emit) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record, canUpload: true }), emit),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -102,6 +102,37 @@ test('navigation has five destinations without 记录, and login lands on 错题
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
     assert.equal(app.render().named('/PortalShell.vue')[0].props['active-tab'], 'mistakes')
+  } finally { h.stop() }
+})
+
+test('Mistakes counts failed uploads across sources, pages and tabs for the current student', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const first = [{ id: 'front', status: 'Failed' }]
+    h.auth.apiFetch = async url => {
+      if (url === '/api/emenda/options') return json({ data: { enabled: true } })
+      if (url.includes('/api/emenda/extractions')) {
+        const second = url.includes('page=2')
+        return json({ success: true, data: second ? [{ id: 'older', status: 'Failed' }] : first, hasMore: !second })
+      }
+      return json({ success: true, data: [{ id: 'front', status: 'failed' }, { id: 'r', status: 'returned' }], totalPages: 1 })
+    }
+    const app = h.app(); await settle()
+    const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
+    app.ui.uploadStatuses.value = { extraction: first, legacy: [{ id: 'front', status: 'failed' }], nextExtraction: 2, nextLegacy: 0 }
+    await settle()
+    assert.equal(badge(), 3)
+    app.ui.setTab('me'); await settle()
+    assert.equal(badge(), 3)
+    app.ui.setTab('mistakes'); await settle()
+    app.ui.uploadStatuses.value = { extraction: [{ id: 'front', status: 'Queued' }], legacy: [], nextExtraction: 0, nextLegacy: 0 }
+    await settle()
+    assert.equal(badge(), 0)
+    app.ui.uploadStatuses.value = { extraction: first, legacy: [], nextExtraction: 0, nextLegacy: 0 }
+    assert.equal(badge(), 1)
+    h.auth.selectStudent({ id: 'other-student', name: 'Second' }); await settle()
+    assert.equal(badge(), 0)
   } finally { h.stop() }
 })
 
@@ -251,7 +282,7 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
       { id: 'fixture-failed', status: 'failed', type: 'upload', imageCount: 1 },
     ]
     view = compact.render()
-    assert.match(view.text, /2 条需要你处理/)
+    assert.doesNotMatch(view.text, /条需要你处理/)
     assert.equal(view.named('/UploadRecordCard.vue').length, 3)
 
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
@@ -325,13 +356,15 @@ test('upload cards show status, image count, time and the applicable action or r
     const older = new Date(2026, 9, 3, 8, 5)
     const cases = [
       { record: { id: 'q', type: 'extraction', status: 'pending', imageCount: 1, createdAt: today.toISOString() }, status: '等待处理', title: '1 张图片', time: '今天 10:24', activity: '排队中' },
-      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: 'AI 识别中', title: '3 张图片', time: '今天 10:24' },
+      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: '系统处理中', title: '3 张图片', time: '今天 10:24' },
       { record: { id: 'c', status: 'completed', imageCount: 2, createdAt: yesterday.toISOString() }, status: '待老师确认', title: '2 张图片', time: '昨天 16:40' },
       { record: { id: 'a', status: 'recognized', imageCount: 1, createdAt: today.toISOString() }, status: '识别完成', title: '1 张图片', time: '今天 10:24', activity: '去核对 ›' },
       { record: { id: 'u', status: 'unknown', imageCount: 1, createdAt: today.toISOString() }, status: '状态待确认', title: '1 张图片', time: '今天 10:24', activity: '查看结果 ›' },
       { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', action: '处理', event: 'view-detail' },
-      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '识别失败', title: '1 张图片', time: '10月3日 08:05', action: '重新拍摄', event: 'reupload' },
+      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '处理失败', title: '1 张图片', time: '10月3日 08:05', action: '重新上传照片', event: 'reupload' },
     ]
+    cases.push({record:{id:'failed-task', type:'extraction', status:'failed', imageCount:2, createdAt:today.toISOString()},
+      status:'处理失败', title:'2 张图片', time:'今天 10:24', action:'查看并处理', event:'view-detail'})
     cases.push({record:{id:'worksheet', type:'extraction', status:'recognized', imageCount:1, createdAt:today.toISOString()},
       status:'识别完成', title:'1 张图片', time:'今天 10:24', activity:'查看结果 ›'})
     for (const c of cases) {

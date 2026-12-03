@@ -41,18 +41,11 @@
           @click.stop="emit('view-detail', record)"
         >处理</button>
         <button
-          v-else-if="record.status === 'failed' && !reviewer"
+          v-else-if="record.status === 'failed'"
           type="button"
           class="upload-action"
-          @click.stop="emit('reupload', record)"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-            <polyline points="21 3 21 9 15 9"/>
-          </svg>
-          重新拍摄
-        </button>
-        <span v-else-if="reviewer && record.status === 'failed'" class="upload-activity">查看详情 ›</span>
+          @click.stop="record.type === 'extraction' || reviewer || !canUpload ? emit('view-detail', record) : emit('reupload', record)"
+        >{{ reviewer || !canUpload ? '查看详情' : record.type === 'extraction' ? '查看并处理' : '重新上传照片' }}</button>
         <span v-else-if="record.status === 'recognized'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
         <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
@@ -74,6 +67,7 @@ import { useAuth } from '@/composables/useAuth'
 const props = defineProps<{
   record: RecordItem
   reviewer?: boolean
+  canUpload?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -106,9 +100,9 @@ const STATUS_LABELS: Record<string, string> = {
   pending: '等待处理',
   recognized: '识别完成',
   unknown: '状态待确认',
-  processing: 'AI 识别中',
+  processing: '系统处理中',
   completed: '待老师确认',
-  failed: '识别失败',
+  failed: '处理失败',
   returned: '老师已退回',
 }
 

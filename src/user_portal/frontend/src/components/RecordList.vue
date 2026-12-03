@@ -44,18 +44,6 @@
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
-    <div v-if="activeCategory === 'pending' && attentionCount > 0" class="attention" role="status">
-      <span class="attention-icon" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 21V4M5 4h11l-2 4 2 4H5"/>
-        </svg>
-      </span>
-      <div>
-        <b>{{ attentionCount }} 条需要你处理</b>
-        <p>请查看退回原因或重新拍摄，再按页序提交整组照片。</p>
-      </div>
-    </div>
-
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
@@ -83,6 +71,7 @@
             v-for="(item, index) in displayRecords"
             :key="`${item.type}:${item.id}`"
             :record="item"
+            v-bind="activeCategory === 'pending' ? { canUpload: props.canUpload } : {}"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
             @view-images="openImageViewer"
@@ -160,6 +149,7 @@
 
     <UploadRecordDetail
       :visible="showUploadDetail"
+      :can-upload="props.canUpload"
       :record="selectedRecord"
       :detail-data="detailData"
       :loading="detailLoading"
@@ -200,6 +190,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
+import type { UploadStatuses } from '@/composables/useMistakeBadge'
 import type { EmendaJob } from '@shared/types/emenda'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
@@ -219,11 +210,14 @@ const emit = defineEmits<{
   (e: 'need-select-student'): void
   (e: 'reupload', status: string): void
   (e: 'open-extraction', id: string): void
+  (e: 'upload-statuses', snapshot: UploadStatuses): void
   (e: 'more-extractions'): void
 }>()
 
 const props = withDefaults(defineProps<{
   extractionJobs?: EmendaJob[]
+  canUpload?: boolean
+  extractionPage?: number
   extractionLoading?: boolean
   moreExtractions?: boolean
   category?: string
@@ -264,10 +258,17 @@ const displayRecords = computed<RecordItem[]>(() => {
 
   return [...extractions, ...recordList.value].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 })
-// 退回和识别失败的上传记录需要学生自己处理
-const attentionCount = computed(() =>
-  displayRecords.value.filter(r => r.status === 'returned' || r.status === 'failed').length
-)
+watch(() => {
+  if (activeCategory.value !== 'pending' || !props.extractionJobs) return
+  return {
+    extraction: props.extractionJobs.map(({ id, status }) => ({ id, status })),
+    legacy: recordList.value.map(({ id, status }) => ({ id, status })),
+    nextExtraction: props.moreExtractions ? (props.extractionPage ?? 1) + 1 : 0,
+    nextLegacy: currentPage.value < totalPages.value ? currentPage.value + 1 : 0,
+  }
+}, snapshot => {
+  if (snapshot) emit('upload-statuses', snapshot)
+}, { immediate: true })
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref<RecordItem | null>(null)
@@ -1059,41 +1060,6 @@ const handleDetailDelete = (record: RecordItem) => {
   .category-label {
     font-size: 14px;
   }
-}
-
-.attention {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 13px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-accent-red-border);
-  background: linear-gradient(120deg, var(--color-accent-red-bg), color-mix(in srgb, var(--color-surface-elevated) 70%, var(--color-accent-red-bg)));
-  color: #7e3527;
-}
-
-.attention-icon {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-accent-red) 12%, transparent);
-  color: var(--color-accent-red);
-}
-
-.attention b {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.attention p {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.55;
-  color: color-mix(in srgb, #7e3527 75%, var(--color-text-tertiary));
 }
 
 .list-stats {

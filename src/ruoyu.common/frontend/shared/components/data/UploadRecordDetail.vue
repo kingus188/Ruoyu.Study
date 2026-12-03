@@ -92,6 +92,10 @@
             <span v-if="displayRecord.grade || displayRecord.gradeName" class="tag">{{ displayRecord.grade || displayRecord.gradeName }}</span>
           </div>
 
+          <template v-if="showDelete && displayRecord.status === 'failed'">
+            <p class="detail-comments">这次上传未能生成识别结果。<template v-if="canUpload">请按页序重新上传整组照片。</template></p>
+            <button v-if="canUpload" type="button" class="detail-resubmit-btn" @click="emit('reupload', displayRecord)">重新上传照片</button>
+          </template>
           <div v-if="showDelete && canDelete" class="detail-actions">
             <button class="detail-delete-btn" @click="$emit('delete-record', record)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -125,6 +129,7 @@ const props = defineProps<{
   detailData: RecordItem | null
   loading: boolean
   showDelete: boolean
+  canUpload?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -179,7 +184,7 @@ const statusLabel = computed(() => {
   if (!r) return ''
   const map: Record<string, string> = {
     pending: '待系统处理',
-    processing: '待系统处理',
+    processing: '系统处理中',
     completed: '已完成',
     failed: '处理失败',
     returned: '已退回',
