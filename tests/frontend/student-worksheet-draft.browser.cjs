@@ -69,6 +69,28 @@ async function run() {
     }
     await page.goto('http://127.0.0.1:' + server.address().port)
     await signIn()
+    // A whole, valid PNG remains decodable with trailing bytes. Compare the uploaded
+    // blobs directly to exercise both sides of the per-file threshold.
+    const limit = 10 * 1024 * 1024
+    const exact = Buffer.concat([first.buffer, Buffer.alloc(limit - first.buffer.length)])
+    const over = Buffer.concat([exact, Buffer.alloc(1)])
+    const fileInput = upload.locator('input[type=file]')
+    await fileInput.setInputFiles([{...first,buffer:exact}, {...second,buffer:over}])
+    await submit.waitFor()
+    const files = await photos.evaluateAll(async images => Promise.all(images.map(async image => {
+      const blob = await (await fetch(image.src)).blob()
+      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+      return {size:blob.size, type:blob.type, hash:Array.from(new Uint8Array(digest), v=>v.toString(16).padStart(2,'0')).join('')}
+    })))
+    assert.equal(files[0].hash, require('node:crypto').createHash('sha256').update(exact).digest('hex'))
+    assert.equal(files[1].type,'image/jpeg')
+    assert.ok(files[1].size > 0 && files[1].size <= limit)
+    await fileInput.setInputFiles({name:'bad.png', mimeType:'image/png',buffer:Buffer.alloc(limit+1)})
+    await upload.getByRole('alert').waitFor()
+    assert.equal(await photos.count(),2)
+    page.once('dialog', dialog => dialog.accept())
+    await button('清空').click()
+    await checkEmpty()
     await pickAndSort()
     await screenshot('1-selected')
     await button('作业').click()
@@ -126,6 +148,31 @@ async function run() {
     await page.reload()
     await checkEmpty()
     assert.equal(submissions, 2)
+    const turns = []
+    const conversation = '22222222-2222-4222-8222-222222222222'
+    await page.route('**/api/ai-tutor/tutoring/chat?*', async route => {
+      const execution = route.request().headers()['x-client-execution-id']
+      turns.push(route.request().postDataJSON())
+      await route.fulfill({headers:{'Content-Type':'text/event-stream','X-Conversation-Id':conversation,'X-Execution-Id':execution},
+        body:'event: text\ndata: {"text":"Received."}\n\nevent: done\ndata: ' + JSON.stringify({conversationId:conversation,executionId:execution}) + '\n\n'})
+    })
+    await button('答疑').click()
+    const batch = Array.from({length:9}, (_,i)=>({name:'page-'+i+'.png',mimeType:'image/png',buffer:i===0 ? exact : i===8 ? over : first.buffer}))
+    await page.locator('[data-tutor-file]').setInputFiles(batch)
+    await page.locator('.tutor-preview').nth(8).waitFor()
+    const send = page.locator('[data-tutor-send]')
+    await send.click()
+    await page.getByText('Received.',{exact:true}).waitFor()
+    assert.equal(turns[0].turnSize,9)
+    assert.equal(turns[0].messages[0].image,'data:image/png;base64,' + exact.toString('base64'))
+    const compressed = turns[0].messages[8].image
+    assert.ok(compressed.startsWith('data:image/jpeg;base64,') && Buffer.from(compressed.split(',')[1],'base64').length <= limit)
+    await page.locator('#ai-tutor-input').fill('请再解释第一张图。')
+    await send.click()
+    await page.getByText('Received.',{exact:true}).nth(1).waitFor()
+    assert.equal(turns[1].conversationId,conversation)
+    assert.deepEqual(turns[1].messages,[{role:'user',content:'请再解释第一张图。'}])
+    console.log('Verified exact-threshold originals, oversized-file compression on both upload pages and a nine-photo follow-up.')
     console.log('Verified ordered draft restoration, manual retry, background admission, clear, student and account isolation, and reload.')
   } finally {
     await browser.close()

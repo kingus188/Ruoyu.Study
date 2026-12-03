@@ -38,7 +38,7 @@ public sealed partial class AiTutorLearningController(AiTutorLearningLeases leas
         => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
-            return item is null ? NotFound() : Ok(await reader.ImageAsync(item, index, ct));
+            return item is null ? NotFound() : new JsonResult(await reader.ImageAsync(item, index, ct), OriginalJson);
         });
 
     [AllowAnonymous]
@@ -47,7 +47,7 @@ public sealed partial class AiTutorLearningController(AiTutorLearningLeases leas
         => WithLeaseAsync(async (_, _, ct) =>
         {
             if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
-            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
+            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, AiTutorJson.ChatImageChars + 16 * 1024);
             if (bytes is null) return StatusCode(413);
             using var json = AiTutorJson.Parse(bytes);
             return Ok(preparer.Prepare(json.RootElement, ct));

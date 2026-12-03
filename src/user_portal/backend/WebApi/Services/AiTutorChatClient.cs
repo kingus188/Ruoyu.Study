@@ -36,7 +36,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             }
             if (!AiTutorJson.IsJson(request.ContentType, request.Headers.ContentEncoding.SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))))
                 return Error(415, "UNSUPPORTED_MEDIA_TYPE", "Use unencoded UTF-8 application/json.");
-            var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct);
+            var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct, AiTutorJson.ChatBytes);
             if (bytes is null) return TooLarge();
             byte[]? body;
             bool reasoning;
@@ -207,7 +207,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
         return SafeUpstream();
     }
     private static IActionResult SafeUpstream() => Error(502, "AI_TUTOR_UPSTREAM_ERROR", "AI Tutor returned an unavailable or invalid response.");
-    private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor request exceeds 8 MiB.");
+    private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor chat request exceeds 128 MiB.");
     private static ContentResult Error(int status, string code, string message)
     {
         var body = AiTutorJson.Serialize(new Dictionary<string, string> { ["code"] = code, ["message"] = message }, escapeUnicode: false)!;

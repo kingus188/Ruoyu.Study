@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using ImageMagick;
 using Ruoyu.Study.Common.Oss;
 using Microsoft.AspNetCore.Authorization;
@@ -10,6 +11,12 @@ namespace WebApi.Controllers;
 
 public sealed partial class AiTutorLearningController
 {
+    // Base64 '+' characters must stay literal to fit the provider's bounded callback.
+    private static readonly JsonSerializerOptions OriginalJson = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private enum Permission { Learning, ReadOriginal, Attach }
 
     [AllowAnonymous, HttpPost("/api/ai-tutor/learning/originals/attach")]
@@ -22,7 +29,7 @@ public sealed partial class AiTutorLearningController
     {
         if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
         var attaching = permission == Permission.Attach;
-        var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, attaching ? 6_100_000 : 1024);
+        var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, attaching ? AiTutorJson.ChatImageChars + 1024 : 1024);
         if (bytes is null) return StatusCode(413);
         using var json = AiTutorJson.Parse(bytes);
         var root = json.RootElement;
@@ -37,13 +44,13 @@ public sealed partial class AiTutorLearningController
         if (!Id(root, "imageId", out var imageId)) return BadRequest();
         var read = await originals.ReadAsync(studentId, conversation, imageId, ct);
         if (read.Bytes.Length == 0) throw new InvalidDataException("Missing shared original.");
-        return Ok(new { image = $"data:{read.Mime};base64,{Convert.ToBase64String(read.Bytes)}" });
+        return new JsonResult(new { image = $"data:{read.Mime};base64,{Convert.ToBase64String(read.Bytes)}" }, OriginalJson);
     }, permission);
 
     private static (byte[] Bytes, string Mime) DecodeOriginal(string image)
     {
         var separator = image.IndexOf(',');
-        if (image.Length > 6_000_000 || separator < 0) throw new ArgumentException("Invalid tutoring image.");
+        if (image.Length > AiTutorJson.ChatImageChars || separator < 0) throw new ArgumentException("Invalid tutoring image.");
         var media = image[..separator] switch
         {
             "data:image/jpeg;base64" => "image/jpeg",
@@ -55,7 +62,7 @@ public sealed partial class AiTutorLearningController
         try { bytes = Convert.FromBase64String(image[(separator + 1)..]); }
         catch (FormatException) { throw new ArgumentException("Invalid tutoring image."); }
         if (StudentSharedOriginals.ImageMedia(bytes) != media) throw new ArgumentException("Image content does not match its media type.");
-        try { using var decoded = GuardedImageDecoder.Load(bytes); }
+        try { using var decoded = GuardedImageDecoder.LoadQuestion(bytes); }
         catch (Exception error) when (error is MagickException or InvalidDataException or ArgumentException)
         { throw new ArgumentException("Invalid tutoring image."); }
         return (bytes, media);

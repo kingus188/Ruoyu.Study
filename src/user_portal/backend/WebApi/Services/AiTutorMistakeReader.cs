@@ -67,15 +67,17 @@ public sealed class AiTutorMistakeReader(IMistakeHttpClient mistakes, IHttpClien
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         var bytes = await AiTutorJson.ReadAsync(stream, response.Content.Headers.ContentLength, ct, 15 * 1024 * 1024)
             ?? throw new InvalidDataException("Source image exceeds the learning budget.");
-        using var image = GuardedImageDecoder.Load(bytes);
-        var originalWidth = image.Width;
-        var originalHeight = image.Height;
-        image.ResizeMax(2048, enlarge: false);
-        var jpeg = image.ToJpeg(80);
+        var mediaType = StudentSharedOriginals.ImageMedia(bytes);
+        if (mediaType is null)
+        {
+            // Historical gallery formats outside the tutoring contract need a native-size JPEG.
+            using var legacy = GuardedImageDecoder.Load(bytes);
+            bytes = legacy.ToJpeg();
+            mediaType = "image/jpeg";
+            if (bytes.Length > 15 * 1024 * 1024) throw new InvalidDataException("Converted source exceeds the transfer budget.");
+        }
         ct.ThrowIfCancellationRequested();
-        if (jpeg.Length > 1_500_000) throw new InvalidDataException("Source image exceeds the model budget.");
-        return new { source = Summary(item), index, region.BoundingBox, originalWidth, originalHeight,
-            mediaType = "image/jpeg", data = Convert.ToBase64String(jpeg) };
+        return new { source = Summary(item), index, region.BoundingBox, mediaType, data = Convert.ToBase64String(bytes) };
     }
 
     internal static object Summary(MistakeItemDto item)

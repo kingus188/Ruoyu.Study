@@ -140,7 +140,9 @@ public sealed class AiTutorSharedOriginalTests
             using var mismatch = await Callback(client, "originals/read", issued, new { conversationId = Guid.NewGuid(), imageId = ImageId });
             Assert.Equal(HttpStatusCode.Forbidden, mismatch.StatusCode);
             using var read = await Callback(client, "originals/read", issued, new { conversationId = Conversation, imageId = ImageId });
-            Assert.Equal(HttpStatusCode.OK, read.StatusCode); Assert.Equal(Image, (await read.Content.ReadFromJsonAsync<Dictionary<string,string>>())!["image"]);
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            Assert.Contains(Image, await read.Content.ReadAsStringAsync());
+            Assert.Equal(Image, (await read.Content.ReadFromJsonAsync<Dictionary<string,string>>())!["image"]);
             using var denied = await Callback(client, "originals/attach", issued, new { conversationId = Conversation, image = Image });
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
             return AiTutorFactory.Response($$"""{"id":"{{Conversation}}","title":"t","createdAt":"now","updatedAt":"now","messages":[]}""");

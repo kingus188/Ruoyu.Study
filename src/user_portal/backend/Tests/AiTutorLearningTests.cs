@@ -245,7 +245,7 @@ public sealed class AiTutorLearningTests
     }
 
     [Fact]
-    public async Task Image_ReadsOnlyOwnedSourceAndReturnsModelReadyBytesWithoutSignedUrl()
+    public async Task Image_ReadsOnlyOwnedSourceAndReturnsOriginalBytesWithoutSignedUrl()
     {
         using var f = Factory(); using var client = f.CreateClient(); using var lease = Open(f);
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake());
@@ -258,7 +258,8 @@ public sealed class AiTutorLearningTests
         var body = await response.Content.ReadAsStringAsync(); Assert.DoesNotContain("PRIVATE", body);
         using var parsed = JsonDocument.Parse(body);
         var bytes = Convert.FromBase64String(parsed.RootElement.GetProperty("data").GetString()!);
-        Assert.Equal(0xff, bytes[0]); Assert.Equal(0xd8, bytes[1]);
+        Assert.Equal("image/png", parsed.RootElement.GetProperty("mediaType").GetString());
+        Assert.Equal("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", Convert.ToBase64String(bytes));
         using var invalid = await client.SendAsync(Tool($"/{Item}/images/1", lease.Token)); Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Single(f.Images.Calls);
     }

@@ -1,3 +1,4 @@
+import { compressLargePhoto, maxPhotoBytes, stillTooLarge } from '../utils/chatWorksheetPhoto'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { createTutorSseDecoder } from '../utils/tutorSse'
 import { readQuestionMeta, type TutorQuestionMeta } from '../utils/tutorQuestionMeta'
@@ -28,11 +29,11 @@ export function serializeTutorRequest(messages: TutorTurn[], conversationId?: st
     if (points(message.content) > limit) throw new Error(message.role === 'user'
       ? '每次提问最多 2,000 个字符，请缩短后再发送。'
       : '这条完整回复超过后续对话的 20,000 字符限制，已保留显示，请开始新题。')
-    if (message.image !== undefined && (!prefixes.some(prefix => message.image!.startsWith(prefix)) || points(message.image) > 6000000))
-      throw new Error('图片须为 JPEG、PNG 或 WebP，编码后最多 6,000,000 个字符，请选择较小的图片。')
+    if (message.image !== undefined && (!prefixes.some(prefix => message.image!.startsWith(prefix)) || message.image.length > 4 * Math.ceil(maxPhotoBytes / 3) + 23))
+      throw new Error('图片须为 JPEG、PNG 或 WebP，每张最多 10 MiB，请选择较小的图片。')
   }
   const body = JSON.stringify({ messages: messages.map(({ role, content, image }) => ({ role, content, ...(image === undefined ? {} : { image }) })), reasoning: true, ...(conversationId ? { conversationId } : {}), ...(turnSize > 1 ? { turnSize } : {}) })
-  if (new TextEncoder().encode(body).byteLength > 8388608) throw new Error('完整对话和图片超过 8 MiB，请开始新题或选择较小的图片。')
+  if (new TextEncoder().encode(body).byteLength > 128 * 1024 * 1024) throw new Error('本次发送超过 128 MiB，请开始新题或选择较小的图片。')
   return body
 }
 
@@ -48,30 +49,6 @@ function responseError(status: number) {
 const utf8Media = (response: Response, media: string) => new RegExp(`^${media}(?:\\s*;\\s*charset\\s*=\\s*"?utf-8"?)?\\s*$`, 'i').test(response.headers.get('Content-Type') || '') && !response.headers.get('Content-Encoding')
 const unreadable = '答疑返回了无法读取的回复，请重试。'
 const wrongFormat = '请选择 JPEG、PNG 或 WebP 图片。'
-const cannotCompress = '当前浏览器无法压缩这张图片，请选择较小的图片。'
-const stillTooLarge = '图片压缩后仍然超过 6,000,000 个字符（约 4.5 MB），请选择较小的图片。'
-const maxImageEdge = 2560
-// One threshold-triggered compression attempt for over-budget files: decode with EXIF
-// orientation applied, cap the long edge without upscaling, re-encode as JPEG. Every
-// missing capability or failed step degrades to the plain cannot-compress rejection.
-async function compressImage(file: File): Promise<Blob> {
-  try {
-    if (typeof createImageBitmap !== 'function') throw new Error(cannotCompress)
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-    try {
-      const scale = Math.min(1, maxImageEdge / Math.max(bitmap.width, bitmap.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error(cannotCompress)
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-      if (!blob) throw new Error(cannotCompress)
-      return blob
-    } finally { bitmap.close() }
-  } catch { throw new Error(cannotCompress) }
-}
 const interrupted = '连接中断，本次内容未完成；可明确重试，未完成内容不会加入后续对话。'
 type TutorEvent = { type: 'reasoning' | 'text'; text: string }
 // One NDJSON line: thinking/answer text, a provider interruption, or an ignored future event type.
@@ -101,7 +78,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const available = computed(() => !disposed.value && !!sessionKey.value && (!studentId || !!studentId.value))
   const historyProblem = computed(() => {
     if (!history.value.length) return ''
-    try { serializeTutorRequest([...history.value, { role: 'user', content: '' }]); return '' } catch (failure) { return (failure as Error).message }
+    try { serializeTutorRequest([...history.value.map(({ role, content }) => ({ role, content })), { role: 'user', content: '' }]); return '' } catch (failure) { return (failure as Error).message }
   })
   const canSend = computed(() => available.value && !busy.value && historyReady.value && execution.value?.status !== 'running' && !historyProblem.value && (!!draft.value.trim() || previews.value.length > 0))
   const canRetry = computed(() => available.value && !busy.value && execution.value?.status !== 'running' && !historyProblem.value && !!retryInput.value)
@@ -252,8 +229,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const stagedPreviews: TutorPreview[] = []
     try {
       for (const file of files) {
-        const oversized = Math.ceil(file.size / 3) * 4 + `data:${file.type};base64,`.length > 6000000
-        const staged = oversized ? await compressImage(file) : file
+        const staged = file.size > maxPhotoBytes ? await compressLargePhoto(file) : file
         if (!current(own)) return
         const image = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader(); own.file = reader
@@ -262,10 +238,10 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
           reader.readAsDataURL(staged)
         })
         if (!current(own)) return
-        if (oversized && points(image) > 6000000) throw new Error(stillTooLarge)
+        if (image.length > 4 * Math.ceil(maxPhotoBytes / 3) + 23) throw new Error(stillTooLarge)
         const candidate = { url: '', name: file.name, image }
         const images = [...previews.value, ...stagedPreviews, candidate]
-        serializeTutorRequest([...history.value, ...imageTurns(images, draft.value)], undefined, images.length)
+        serializeTutorRequest([...(studentId ? [] : history.value), ...imageTurns(images, draft.value)], undefined, images.length)
         candidate.url = URL.createObjectURL(staged); stagedPreviews.push(candidate)
       }
       previews.value.push(...stagedPreviews); stagedPreviews.length = 0; phase.value = 'idle'
@@ -319,8 +295,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     memoryNotice.value = ''
     let body: string
     try {
-      body = serializeTutorRequest([...history.value, ...inputs], undefined, inputs.length)
-      if (studentId) body = resumeId ? '{}' : serializeTutorRequest(inputs, conversationId.value || undefined, inputs.length)
+      body = resumeId ? '{}' : serializeTutorRequest(studentId ? inputs : [...history.value, ...inputs], conversationId.value || undefined, inputs.length)
     } catch (failure) { error.value = (failure as Error).message; return }
     // A new question must never retain the previous answer's recovery target.
     if (studentId && !resumeId) execution.value = null

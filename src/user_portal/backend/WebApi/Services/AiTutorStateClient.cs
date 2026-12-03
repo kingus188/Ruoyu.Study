@@ -7,7 +7,7 @@ namespace WebApi.Services;
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
 public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
-    private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
+    private const int MaximumStateBytes = 2 * AiTutorJson.ChatBytes + 2 * AiTutorJson.MaxBytes;
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
         => ExecuteCoreAsync(context, "conversations", null, HttpMethod.Delete, false);
 
@@ -135,7 +135,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         if (message.TryGetProperty("image", out _))
         {
             var image = AiTutorJson.String(message, "image");
-            if (image is null || AiTutorJson.CodePoints(image) > 6_000_000 || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
+            if (image is null || image.Length > AiTutorJson.ChatImageChars || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
                 || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal) || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) throw new JsonException();
             var projected = Fields(message, "role", "content", "image");
             return projected[..^1] + metadata + "}";

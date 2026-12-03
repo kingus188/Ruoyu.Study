@@ -70,3 +70,5 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 - [ADR-0031: Retire the in-repo Mistake service and move to the external Emenda product](./docs/adr/0031-retire-mistake-to-emenda.md)
 - [ADR-0034: Retire the Assistant Portal](./docs/adr/0034-retire-assistant-portal.md)
 - [ADR-0032: Expand learned words through the Vocabulary Notebook](./docs/adr/0032-vocabulary-notebook-word-family.md)
+
+- [ADR-0038: Prepare model images in AI Tutor](./docs/adr/0038-tutor-model-image-preparation.md)

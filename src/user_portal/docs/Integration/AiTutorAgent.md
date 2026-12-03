@@ -224,7 +224,7 @@ BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段�
 
 ### 预算、兼容与验证
 
-生成输入及合并历史预算仍为 8 MiB。执行部分回答和完成答案各自序列化后最多 8 MiB，超限明确失败，保留最近合法部分，不提交完整回合。状态 JSON 的独立读取和投影上限为 16 MiB + 64 KiB，覆盖输入、回答及元数据，不因答案追加或重复 Unicode 转义而让合法图片历史无法读取。字节超限不静默截断原图或历史。
+Chat accepts 128 MiB per upload, with up to nine images per turn and 10 MiB per original. Owned follow-ups send only the new turn. AI Tutor enforces its separate retained-image budget and prepares model inputs, including historical photos. Each saved answer retains the 8 MiB limit. The BFF reads up to 272 MiB for combined conversation and execution detail. Enable support for 10 MiB shared originals in Studia and the matching ai-tutor provider before switching the portal.
 
 现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。
 

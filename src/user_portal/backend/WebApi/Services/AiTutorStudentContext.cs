@@ -28,7 +28,7 @@ internal static class AiTutorStudentContext
             fields["displayName"] = student.Name;
         var context = JsonSerializer.SerializeToUtf8Bytes(fields);
         var marker = body.Length == 2 ? "\"studentContext\":"u8 : ",\"studentContext\":"u8;
-        if (body.Length + marker.Length + context.Length > AiTutorJson.MaxBytes) return null;
+        if (body.Length + marker.Length + context.Length > AiTutorJson.ChatBytes) return null;
         var result = new byte[body.Length + marker.Length + context.Length];
         body.AsSpan(0, body.Length - 1).CopyTo(result);
         marker.CopyTo(result.AsSpan(body.Length - 1));

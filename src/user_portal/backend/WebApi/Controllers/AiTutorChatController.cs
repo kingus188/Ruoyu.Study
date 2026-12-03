@@ -10,7 +10,7 @@ namespace WebApi.Controllers;
 public sealed class AiTutorChatController(AiTutorChatClient client, AiTutorStateClient state) : ControllerBase
 {
     // Authorization finishes before the operation reads any request bytes.
-    [HttpPost("chat")]
+    [HttpPost("chat"), RequestSizeLimit(AiTutorJson.ChatBytes)]
     public Task<IActionResult> ChatAsync() => client.ExecuteAsync(HttpContext);
 
     [HttpGet("conversations")]

@@ -10,7 +10,7 @@ namespace Ruoyu.Study.MistakeBff.HttpClients;
 /// <summary>Dedicated Student transport: no browser credentials, redirects, cookies or retries.</summary>
 public sealed class StudentSharedOriginals(IHttpClientFactory factory)
 {
-    public const int MaxBytes = 4_500_000;
+    public const int MaxBytes = 10 * 1024 * 1024;
     internal const string ClientName = "StudentSharedOriginals";
     private record Envelope<T>(bool Success, T? Data);
     private record Attachment(Guid ImageId, string Sha256, string MimeType, int ByteLength);

@@ -15,7 +15,7 @@ const cannotCompress = '当前浏览器无法压缩这张图片，请选择较�
 function compressionStubs(bitmap = { width: 4096, height: 3072 }, encoded = { name: 'compressed.jpg', size: 1024 }) {
   const evidence = { decodes: [], draws: [], encodes: [], closed: 0 }
   const pendingDecodes = []
-  class Context { drawImage(...args) { evidence.draws.push(args) } }
+  class Context { fillRect() {} drawImage(...args) { evidence.draws.push(args) } }
   class Canvas {
     getContext(type) { return type === '2d' ? new Context() : null }
     toBlob(callback, type, quality) { evidence.encodes.push({ type, quality }); callback(encoded) }
@@ -46,10 +46,14 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
   const sse = {}, sseSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorSse.ts'), 'utf8')
   const sseCode = ts.transpileModule(sseSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${sseCode}\n})`, context)(sse)
+  const photo = {}
+  const photoSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/chatWorksheetPhoto.ts'), 'utf8')
+  const photoCode = ts.transpileModule(photoSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext('(function(exports){' + photoCode + '\n})', context)(photo)
   const meta = {}, metaSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorQuestionMeta.ts'), 'utf8')
   const metaCode = ts.transpileModule(metaSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${metaCode}\n})`, context)(meta)
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? vue : id === '../utils/tutorQuestionMeta' ? meta : sse, context.exports)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === '../utils/chatWorksheetPhoto' ? photo : id === 'vue' ? vue : id === '../utils/tutorQuestionMeta' ? meta : sse, context.exports)
   const apiFetch = (url, init) => { requests.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined }); const value = deferred(); responses.push(value); return value.promise }
   const student = selectedStudent === undefined ? undefined : vue.ref(selectedStudent)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch, student))
@@ -111,9 +115,9 @@ test('the full multi-image body is budgeted before staging, without dropping old
   const large = 'data:image/png;base64,' + 'A'.repeat(4300000)
   let pending = s.selectImages([image]); h.files[0].finish(large); await pending
   pending = s.selectImages([image]); h.files[1].finish(large); await pending
-  assert.match(s.error.value, /8 MiB/); assert.equal(s.previews.value.length, 1)
-  assert.equal(h.created.length, 1); assert.equal(h.requests.length, 0)
-  h.stop(); assert.equal(h.revoked.length, 1)
+  assert.equal(s.error.value, ''); assert.equal(s.previews.value.length, 2)
+  assert.equal(h.created.length, 2); assert.equal(h.requests.length, 0)
+  h.stop(); assert.equal(h.revoked.length, 2)
 })
 
 test('interrupted multi-image executions restore and explicitly resume the complete input batch', async () => {
@@ -512,15 +516,15 @@ test('inclusive Unicode, message, image and exact UTF-8 serialized byte boundari
   }
   assert.throws(() => h.serialize([]), /80/); assert.doesNotThrow(() => h.serialize(Array.from({ length: 80 }, () => user('')))); assert.throws(() => h.serialize(Array.from({ length: 81 }, () => user(''))), /80/)
   for (const prefix of ['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,']) {
-    assert.doesNotThrow(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000000 - prefix.length) }]))
-    assert.throws(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000001 - prefix.length) }]), /6,000,000/)
+    assert.doesNotThrow(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 23 - prefix.length) }]))
+    assert.throws(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 24 - prefix.length) }]), /10 MiB/)
   }
   for (const prefix of ['blob:x', 'data:image/svg+xml;base64,AAA', 'data:image/PNG;base64,AAA', 'https://example.test/a.png']) assert.throws(() => h.serialize([{ ...user(''), image: prefix }]), /JPEG/)
   const turns = [{ ...user('😀'), image: 'data:image/png;base64,' }, { ...user(''), image: 'data:image/png;base64,' }]
   const overhead = Buffer.byteLength(h.serialize(turns)), filler = 8388608 - overhead
   turns[0].image += 'A'.repeat(4500000); turns[1].image += 'A'.repeat(filler - 4500000)
   assert.equal(Buffer.byteLength(h.serialize(turns)), 8388608)
-  turns[1].image += 'A'; assert.throws(() => h.serialize(turns), /8 MiB/); h.stop()
+  turns[1].image += 'A'; assert.equal(Buffer.byteLength(h.serialize(turns)), 8388609); h.stop()
 })
 
 for (const status of [400, 401, 413, 415, 502, 503, 504]) test(`safe HTTP ${status} without injected gateway body or automatic retry`, async () => {
@@ -580,7 +584,7 @@ test('file cancellation, validation, stale preview errors, additions and disposa
   const h = harness(), s = h.state
   await s.selectImages([{ ...image, type: 'image/svg+xml' }])
   assert.equal(s.error.value, '请选择 JPEG、PNG 或 WebP 图片。', 'format rejection names only the format cause')
-  await s.selectImages([{ ...image, size: 4500000 }])
+  await s.selectImages([{ ...image, size: 10 * 1024 * 1024 + 1 }])
   assert.equal(s.error.value, cannotCompress, 'over-budget files without the compression capability keep the plain rejection')
   assert.equal(h.files.length, 0)
   let pending = s.selectImages([image]); h.files[0].finish(); await pending
@@ -608,7 +612,7 @@ test('in-budget files bypass compression entirely and keep the byte-for-byte Fil
 
 test('one over-budget file gets a single EXIF-oriented 2560px JPEG compression before staging', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
-  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }
   const pending = s.selectImages([big])
   assert.equal(stubs.evidence.decodes.length, 1, 'the decode starts immediately inside the image phase')
   stubs.resolveDecode(); await tick()
@@ -631,10 +635,10 @@ test('one over-budget file gets a single EXIF-oriented 2560px JPEG compression b
 test('a compression result that still exceeds the budget is rejected by cause and stages nothing', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
   const prefix = 'data:image/jpeg;base64,'
-  const pending = s.selectImages([{ name: 'huge.png', type: 'image/png', size: 9000000 }])
+  const pending = s.selectImages([{ name: 'huge.png', type: 'image/png', size: 11 * 1024 * 1024 }])
   stubs.resolveDecode({ width: 6000, height: 8000 }); await tick()
-  h.files[0].finish(prefix + 'A'.repeat(6000001 - prefix.length)); await pending
-  assert.equal(s.error.value, '图片压缩后仍然超过 6,000,000 个字符（约 4.5 MB），请选择较小的图片。')
+  h.files[0].finish(prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 24 - prefix.length)); await pending
+  assert.equal(s.error.value, '图片压缩后仍超过 10 MiB，请选择较小的图片。')
   assert.equal(s.previews.value.length, 0); assert.equal(h.created.length, 0); assert.equal(s.busy.value, false); assert.equal(s.phase.value, 'idle')
   assert.equal(h.requests.length, 0)
   h.stop()
@@ -642,18 +646,18 @@ test('a compression result that still exceeds the budget is rejected by cause an
 
 test('missing capability, failed decode and a null encoded blob all degrade to the same safe rejection', async () => {
   const plain = harness(), s = plain.state
-  await s.selectImages([{ name: 'big.jpg', type: 'image/jpeg', size: 4500000 }])
+  await s.selectImages([{ name: 'big.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   assert.equal(s.error.value, cannotCompress); assert.equal(plain.files.length, 0); assert.equal(s.previews.value.length, 0); assert.equal(s.busy.value, false)
   plain.stop()
   const failing = compressionStubs(), fh = harness('account-a:student-a', failing.globals)
-  const decode = fh.state.selectImages([{ name: 'big2.jpg', type: 'image/jpeg', size: 4500000 }])
+  const decode = fh.state.selectImages([{ name: 'big2.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   failing.pendingDecodes[0].reject(new TypeError('The source image could not be decoded.'))
   await decode
   assert.equal(fh.state.error.value, cannotCompress, 'engine decode failures never leak their raw message')
   assert.equal(fh.files.length, 0); assert.equal(fh.state.previews.value.length, 0)
   fh.stop()
   const nullBlob = compressionStubs({ width: 3000, height: 4000 }, null), nh = harness('account-a:student-a', nullBlob.globals)
-  const encode = nh.state.selectImages([{ name: 'big3.jpg', type: 'image/jpeg', size: 4500000 }])
+  const encode = nh.state.selectImages([{ name: 'big3.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   nullBlob.resolveDecode(); await tick(); await encode
   assert.equal(nh.state.error.value, cannotCompress); assert.equal(nh.created.length, 0)
   nh.stop()
@@ -661,7 +665,7 @@ test('missing capability, failed decode and a null encoded blob all degrade to t
 
 test('student change or disposal during compression discards the late result without touching the replacement', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
-  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }
   const pending = s.selectImages([big])
   h.owner.value = 'account-a:student-b'
   assert.equal(s.busy.value, false); assert.equal(s.previews.value.length, 0)

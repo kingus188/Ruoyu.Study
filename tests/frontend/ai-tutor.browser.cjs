@@ -69,7 +69,7 @@ async function open(width, height, empty = false, keyboard = false) {
     }
   }, { students, userInfo, empty, keyboard })
   await page.goto(base)
-  await page.getByRole('heading', { name: '错题', exact: true }).waitFor()
+  await page.getByRole('button', { name: '答疑', exact: true }).first().waitFor()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click())
   await page.locator('[data-ai-tutor]').waitFor()
@@ -228,7 +228,7 @@ async function screenshot(page, name) {
     check(chats.at(-1).messages[0].image.endsWith(png.toString('base64')) && Array.from(chats.at(-1).messages[1].content).length > 2000, 'photo and long assistant history retained')
     if (width === 390) {
       await reset(page)
-      // A photo whose PNG encoding exceeds the 6,000,000-code-point budget: smooth worksheet-like
+      // A PNG above the 10 MiB single-file threshold: smooth worksheet-like
       // content plus one incompressible noise band, so the re-encoded JPEG shrinks well below it.
       const oversized = await page.evaluate(() => {
         const canvas = document.createElement('canvas')
@@ -239,22 +239,22 @@ async function screenshot(page, name) {
         context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height)
         context.fillStyle = '#2c2620'; context.font = '600 120px sans-serif'
         for (let row = 0; row < 14; row++) context.fillText(`第 ${row + 1} 题 计算与证明 ${(row * 7) % 90 + 1}`, 160, 300 + row * 200)
-        const noise = context.getImageData(1400, 1800, 1600, 1100)
+        const noise = context.getImageData(0, 1200, 3500, 1600)
         for (let i = 0; i < noise.data.length; i += 4) {
           noise.data[i] = Math.random() * 256 | 0; noise.data[i + 1] = Math.random() * 256 | 0; noise.data[i + 2] = Math.random() * 256 | 0; noise.data[i + 3] = 255
         }
-        context.putImageData(noise, 1400, 1800)
+        context.putImageData(noise, 0, 1200)
         return new Promise(resolve => canvas.toBlob(blob => {
           const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob)
         }, 'image/png'))
       })
-      check(oversized.length > 6000000, 'synthetic photo starts beyond the encoded budget')
+      check(Buffer.from(oversized.split(',')[1], 'base64').length > 10 * 1024 * 1024, 'synthetic photo starts beyond the encoded budget')
       await page.locator('[data-tutor-file]').setInputFiles({ name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.from(oversized.split(',')[1], 'base64') })
       await page.locator('.tutor-preview img').waitFor()
       check(await page.locator('.tutor-preview span').innerText() === 'oversized.png', 'the compressed photo keeps its original name')
       await click(page, '[data-tutor-send]'); await settle(page)
       const sent = chats.at(-1).messages.at(-1).image
-      check(sent.startsWith('data:image/jpeg;base64,') && sent.length <= 6000000 && sent.length < oversized.length, 'an over-budget photo is automatically compressed into an in-budget JPEG before sending')
+      check(sent.startsWith('data:image/jpeg;base64,') && Buffer.from(sent.split(',')[1], 'base64').length <= 10 * 1024 * 1024 && sent.length < oversized.length, 'an over-budget photo is automatically compressed into an in-budget JPEG before sending')
       check(await page.evaluate(async url => {
         const decoded = await createImageBitmap(await (await fetch(url)).blob())
         const longest = Math.max(decoded.width, decoded.height); decoded.close()
@@ -355,7 +355,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
       check(await page.locator('[data-tutor-leave]').count() === 1, 'Escape asks to leave as well')
       await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
       check(await page.evaluate(() => !document.querySelector('.portal-shell').inert && document.body.style.overflow === ''), 'leaving restores the portal shell and page scrolling')
-      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'leaving returns to the previous destination')
+      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'leaving returns to the previous destination')
       await page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click())
       check(await page.locator('.tutor-message').count() === 0, 'leaving clears the conversation')
       await page.keyboard.press('Escape'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
@@ -364,7 +364,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
       await page.keyboard.press('Escape')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'desktop Escape keeps the in-page conversation')
       await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
-      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'the navigation rail stays usable beside the desktop tutor')
+      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'the navigation rail stays usable beside the desktop tutor')
       await page.locator('.rail-nav-item').filter({ hasText: '答疑' }).click()
       check(await page.locator('.tutor-message').count() === 0, 'leaving the desktop tutor clears the conversation')
     }
