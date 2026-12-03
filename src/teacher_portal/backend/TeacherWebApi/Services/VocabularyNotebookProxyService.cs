@@ -11,33 +11,11 @@ namespace TeacherWebApi.Services;
 /// </summary>
 public sealed class VocabularyNotebookProxyService(HttpClient client, IHttpClientFactory clients)
 {
-    /// <summary>The largest photo forwarded for photo import, matching Student's own bound.</summary>
-    public const int MaxPhotoBytes = 20 * 1024 * 1024;
-
     /// <summary>The Student client for photo import, whose preview waits for StructaDoc and Lexarbor.</summary>
     public const string PhotoClientName = "VocabularyNotebookPhoto";
 
     public Task<IActionResult> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct) =>
         SendAsync(client, method, path, body == null ? null : JsonContent.Create(body), ct);
-
-    /// <summary>
-    /// The one image of a photo import request: exactly one <c>file</c> part, JPEG or PNG by declared type, not empty and
-    /// not above MaxPhotoBytes; otherwise null. Student checks the bytes' signature.
-    /// </summary>
-    public static async Task<(byte[] Content, string ContentType)?> ReadPhotoAsync(HttpRequest request, CancellationToken ct)
-    {
-        if (!request.HasFormContentType) return null;
-        IFormCollection form;
-        try { form = await request.ReadFormAsync(ct); }
-        catch (Exception error) when (error is InvalidDataException or IOException or BadHttpRequestException) { return null; }
-        if (form.Files.Count != 1 || form.Files[0].Name != "file") return null;
-        var file = form.Files[0];
-        var type = (file.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
-        if (type is not ("image/jpeg" or "image/png") || file.Length is 0 or > MaxPhotoBytes) return null;
-        using var buffer = new MemoryStream((int)file.Length);
-        await file.CopyToAsync(buffer, ct);
-        return (buffer.ToArray(), type);
-    }
 
     /// <summary>Forwards a photo import preview on the long-running client; answers like SendAsync.</summary>
     public Task<IActionResult> SendPhotoAsync(string path, (byte[] Content, string ContentType) photo, CancellationToken ct)
