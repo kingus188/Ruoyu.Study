@@ -39,7 +39,7 @@
     </div>
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes' || worksheetSubmission" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
+      <MistakeBook v-if="workspaceMounted" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
@@ -49,9 +49,9 @@
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ jobs, openJob, listing, hasMore, loadMore }">
+        <template #processing="{ jobs, page, openJob, listing, hasMore, loadMore, options }">
           <RecordList category="pending" embedded compact-empty
-            :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
+            :can-upload="!!options?.canUpload" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
             @open-extraction="openJob" @more-extractions="loadMore"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
@@ -172,6 +172,7 @@ import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { useAuth } from './composables/useAuth'
+import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
 import { parseStudentLink, stripStudentLink, type StudentLink } from '@shared/utils/studentLink'
@@ -238,9 +239,16 @@ const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
 
+const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
+const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
+  () => isLoggedIn.value && studentLanding.value === 'ready' ? selectedStudent.value?.id : undefined,
+  () => userInfo.value?.userId, workspaceMounted, apiFetch,
+)
+
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
-  badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
+  badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
+  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
 })))
 const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)

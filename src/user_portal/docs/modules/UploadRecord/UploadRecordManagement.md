@@ -24,7 +24,7 @@ These routes use the signed-in student’s authorized `studentId` query paramete
 
 ## 前端呈现
 
-- Student uploads and Emenda extraction jobs use the same cards in the Processing list. Each accepted photo set adds one card. Failed cards open the complete-set picker. Returned records show the reason in their detail drawer and offer a complete-set submission.
+- Student uploads and Emenda extraction jobs use the same cards in the Processing list. Each accepted photo set adds one card. The Mistakes tab counts failed uploads for the selected student. Failed extraction cards open the task detail, where the student can retry with the original photos or choose replacements. Historical failed records open the complete-set picker from their card or detail. Returned records show the reason in their detail drawer and offer a complete-set submission.
 - Returned records retain the existing record and image deletion controls.
 - `returned` 记录展示 `returnReason`（教师退回原因），为空时展示 "教师已退回此记录，请重新上传"；不展示 `comments`，避免与错题根因混淆。其他状态不展示 `returnReason`。
 - 打开详情时若接口返回 `success=false`，前端提示 "该记录已被处理完成"，并从列表移除该记录。

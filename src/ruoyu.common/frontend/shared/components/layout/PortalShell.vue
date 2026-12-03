@@ -22,6 +22,8 @@
           type="button"
           class="rail-nav-item"
           :class="{ active: activeTab === tab.id }"
+          :aria-label="tab.badgeDescription ? tab.label : undefined"
+          :aria-description="tab.badgeDescription"
           :aria-current="activeTab === tab.id ? 'page' : undefined"
           @click="$emit('select', tab.id)"
         >
@@ -104,6 +106,8 @@
           type="button"
           class="tabbar-item"
           :class="{ active: activeTab === tab.id }"
+          :aria-label="tab.badgeDescription ? tab.label : undefined"
+          :aria-description="tab.badgeDescription"
           :aria-current="activeTab === tab.id ? 'page' : undefined"
           @click="$emit('select', tab.id)"
         >
@@ -159,6 +163,7 @@ export interface PortalTab {
   icon: string
   /** Pending count shown on the navigation item; hidden when absent or zero. */
   badge?: number
+  badgeDescription?: string
 }
 
 const props = withDefaults(defineProps<{

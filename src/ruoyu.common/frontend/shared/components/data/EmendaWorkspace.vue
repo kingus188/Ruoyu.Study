@@ -30,19 +30,30 @@
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
-          label="希望 AI 结合哪些信息重新分析这次上传？"
+          label="重新分析时，需要参考哪些信息？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected?.summary && !reviewQuestions.length }">
           <div class="record-results">
-            <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '正在识别' : '等待识别' }}</p>
-            <p v-if="selected?.status === 'Failed'" class="feedback error">识别失败。{{ selected.errorCode ? `错误代码：${selected.errorCode}` : '' }} <button v-if="!reviewer && options?.canUpload" type="button" :disabled="writing" @click="retry">重新识别</button> <button v-if="!reviewer && options?.canUpload" type="button" @click="reupload('failed')">重新选图</button></p>
+            <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
+            <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
+              <h3>处理失败</h3>
+              <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload">请稍后用原图重试，无需重新上传。</template></p>
+              <p v-else>这次上传未能生成识别结果。<template v-if="!reviewer && options?.canUpload">可以用原图再试一次，也可以更换照片后重新上传。</template></p>
+              <div v-if="!reviewer && options?.canUpload" class="recovery-actions">
+                <button class="primary" type="button" :disabled="writing || detailLoading" @click="retry">{{ writing ? '正在重试…' : '用原图重试' }}</button>
+                <button type="button" :disabled="writing || detailLoading" @click="reupload('failed')">更换照片</button>
+              </div>
+              <details v-if="selected.errorCode" class="failure-code">
+                <summary>错误信息</summary><code>{{ selected.errorCode }}</code>
+              </details>
+            </section>
             <p v-if="detailLoading && !reviewQuestions.length" role="status">正在读取识题结果…</p>
             <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
                   <span class="subject">{{ subjects[view.question.subject] || '未知学科' }} · {{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>
-                  <small v-if="view.question.outcome === 'unknown'">待核实 · AI 未能判定</small>
+                  <small v-if="view.question.outcome === 'unknown'">作答结果待核实</small>
                   <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                   <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
@@ -65,7 +76,7 @@
               </div>
               <p v-if="questionFeedback[view.question.id]" class="readback-warning" role="status">{{ questionFeedback[view.question.id] }}</p>
               <EmendaHintEditor v-if="panel === 'adjust-' + view.question.id && items[view.question.id]?.reviewStatus === 1"
-                v-model="drafts[view.question.id]" class="question-editor" :label="'希望 AI 怎样调整' + questionName(view) + '？'"
+                v-model="drafts[view.question.id]" class="question-editor" :label="'希望怎样调整' + questionName(view) + '？'"
                 placeholder="例如：请补上第二页最后一行验算。&#10;或者：我写的是 6，请重新核对。"
                 action="调整题目" :busy="writing" :submit="options?.canAdjustQuestion ? text => adjustQuestion(view, text) : undefined" @close="cancelPanel" />
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
@@ -301,6 +312,13 @@ summary { cursor: pointer; padding-block: 10px; }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
+.failed-task { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-high); }
+.failed-task h3 { color: var(--seal); }
+.failed-task p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.65; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.failure-code { margin-top: 14px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 13px; }
+.failure-code summary { width: fit-content; }
+.failure-code code { overflow-wrap: anywhere; }
 .question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .question-head { margin-bottom: 12px; }
 .readback-warning { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding: 6px 12px; background: var(--paper); border-radius: var(--radius-sm); font-size: 14px; }
@@ -350,6 +368,9 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
 @media (min-width: 960px) {
+  .extraction-dialog:has(.failed-task) { width: min(840px, calc(100% - 48px)); }
+  .extraction-dialog:has(.failed-task) .with-originals { grid-template-columns: minmax(240px, .85fr) minmax(0, 1.15fr); }
+  .extraction-dialog:has(.failed-task) :deep(.original-gallery .photo) { height: clamp(220px, 32dvh, 300px); }
   .question { padding: 20px 22px; }
   .recognition-summary { gap: 24px; }
   .task-hint { grid-column: 2; }

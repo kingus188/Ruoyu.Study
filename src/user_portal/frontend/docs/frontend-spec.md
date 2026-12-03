@@ -220,9 +220,9 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 分类来源 | 一级页由 PortalShell 切换；`category` 传入 RecordList，内部一级分类条在嵌入式模式下隐藏 |
 | 学科筛选 | 按学生已开通的学科标签按钮筛选错题记录（仅当学生已开通 ≥2 个学科时显示选择器；只有 1 个学科时不显示，查询时自动使用该唯一学科） |
 | 记录卡片 | 处理中用 `UploadRecordCard`（见下）；已确认错题用 `RecordCard`：缩略图 + 学科（彩色）+ 年级 + 时间 |
-| 需要处理提示 | 处理中列表有退回或识别失败的记录时，列表上方显示“N 条需要你处理”及处理说明 |
+| Failure reminder | The Mistakes tab shows the selected student’s failed upload count using the Homework badge style. Both extraction jobs and historical failed uploads count, including later pages. |
 | 查看详情 | 抽屉展示完整信息和图片 |
-| 重新拍摄 | 识别失败的记录在卡片上“重新拍摄”，沿用重新上传流程 |
+| Failure recovery | Open **查看并处理** for an extraction. Its detail offers **用原图重试** and **更换照片** when upload is available. Historical failed records offer **重新上传照片**. |
 | 删除 | 退回记录在详情抽屉中删除；卡片上不提供删除 |
 | 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，只把已不存在的记录（老师处理完后记录被删除）从 UI 局部移除；`completed`（待老师确认）记录保留并同步最新状态 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
@@ -233,11 +233,11 @@ The upload tile opens a single system image picker for multiple photos and also 
 | Status | Label | Student card footer |
 |--------|-------|---------------------|
 | pending | 等待处理 | Spinner with “排队中” for extractions or “识别中” for legacy uploads |
-| processing | AI 识别中 | — |
+| processing | 系统处理中 | — |
 | completed (Student UnderReview) | 待老师确认 | — |
 | recognized | 识别完成 | 查看结果 › for extractions, 去核对 › for historical uploads |
 | unknown | 状态待确认 | 查看结果 › |
-| failed | 识别失败 | 重新拍摄 |
+| failed | 处理失败 | 查看并处理 for extractions, 重新上传照片 for historical uploads |
 | returned | 老师已退回 | 处理 |
 
 The photo picker shows the selected count and the submission receipt shows the submitted count. Resubmission asks for the complete set in page order. Task details show the current status, any failure code and available recovery actions. The detail shows the processed total and mistake count across all subjects.
