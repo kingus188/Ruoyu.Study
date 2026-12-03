@@ -5,6 +5,9 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public EmendaResultCounts? Summary { get; internal init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Attempt { get; init; }
+
     internal EmendaJob WithPortalImages(bool list = false)
     {
         var upstream = $"/api/intake/extractions/{Id:D}";
@@ -16,6 +19,7 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
 
         return this with
         {
+            Attempt = !list && Status == "Failed" ? Attempt : null,
             Sources = Sources.Select(s => s with { Links = Links(s.Links, $"/sources/{s.Id:D}") }).ToList(),
             Questions = Questions.Select(q => q with
             {
@@ -30,6 +34,7 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
     public EmendaJob ForSubjects(IReadOnlySet<int> subjects) => this with
     {
         Questions = Questions.Where(view => subjects.Contains(view.Question.Subject)).ToList(),
+        Attempt = null,
         Summary = null
     };
 }

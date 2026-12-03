@@ -38,10 +38,11 @@
             <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
             <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
               <h3>处理失败</h3>
-              <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload">请稍后用原图重试，无需重新上传。</template></p>
-              <p v-else>这次上传未能生成识别结果。<template v-if="!reviewer && options?.canUpload">可以用原图再试一次，也可以更换照片后重新上传。</template></p>
+              <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload && !retryExhausted">请稍后用原图重试，无需重新上传。</template></p>
+              <p v-else>这次上传未能生成识别结果。<template v-if="!reviewer && options?.canUpload && !retryExhausted">可以用原图再试一次，也可以更换照片后重新上传。</template></p>
+              <p v-if="!reviewer && options?.canUpload && retryExhausted" role="status">自助分析次数已用完（5/5），请联系管理员用原图重试。</p>
               <div v-if="!reviewer && options?.canUpload" class="recovery-actions">
-                <button class="primary" type="button" :disabled="writing || detailLoading" @click="retry">{{ writing ? '正在重试…' : '用原图重试' }}</button>
+                <button class="primary" type="button" :disabled="writing || detailLoading || retryExhausted" @click="retry">{{ writing ? '正在重试…' : '用原图重试' }}</button>
                 <button type="button" :disabled="writing || detailLoading" @click="reupload('failed')">更换照片</button>
               </div>
               <details v-if="selected.errorCode" class="failure-code">
@@ -152,7 +153,7 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
   emit('saved')
   void focusSavedQuestion(id)
 })
