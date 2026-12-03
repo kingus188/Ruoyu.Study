@@ -48,6 +48,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
+  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
   const listPreview = ref<EmendaJob | null>(null)
   const displayedJob = computed(() => selected.value ?? listPreview.value)
   const questions = computed(() => (displayedJob.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
@@ -306,7 +307,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     }
   }
   async function retry() {
-    if (!selected.value || selected.value.status !== 'Failed' || props.reviewer || !options.value?.canUpload || writing.value) return
+    if (!selected.value || selected.value.status !== 'Failed' || retryExhausted.value || props.reviewer || !options.value?.canUpload || writing.value) return
     const generation = epoch, detail = detailEpoch, id = selected.value.id
     const key = retryKeys.get(id) || requestKey(); retryKeys.set(id, key)
     writing.value = true; error.value = ''
@@ -316,8 +317,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       retryKeys.delete(id)
       void loadJobs()
       await openJob(id, true)
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) writing.value = false }
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && cause.status === 409) {
+        await openJob(id, true)
+        if (!isCurrent(generation, detail) || retryExhausted.value || selected.value?.status !== 'Failed' || error.value) return
+      }
+      error.value = failureText(cause)
+    } finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   function canRemoveMistake(view: EmendaQuestionView) {
     const id = view.question.id, item = items.value[id]
@@ -490,5 +497,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

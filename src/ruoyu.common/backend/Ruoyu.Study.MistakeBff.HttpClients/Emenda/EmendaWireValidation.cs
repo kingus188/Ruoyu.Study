@@ -34,6 +34,7 @@ internal static class EmendaWireValidation
             // These fields are omitted by upstream compatibility serializers when absent.
             if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
                 || type == typeof(MistakeContentImageDto) && property.Name is "DisplayUrl" or "ThumbnailUrl" or "DetailUrl" or "FullscreenUrl" or "OriginalUrl"
+                || (type == typeof(EmendaJob) && property.Name == nameof(EmendaJob.Attempt))
                 || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")

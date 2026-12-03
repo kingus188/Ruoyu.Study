@@ -546,6 +546,21 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task FailedLearnerDetailPreservesAttemptsBeyondSelfServiceLimit()
+    {
+        var payload = JsonSerializer.SerializeToNode(Job(), Json)!.AsObject();
+        payload["status"] = "Failed";
+        payload["version"] = 0;
+        payload["questions"] = new JsonArray();
+        payload["attempt"] = 6;
+        using var handler = new Handler(_ => Response(payload));
+        using var http = new HttpClient(handler);
+        var current = await CreateClient(http, Options()).GetJobAsync(JobId);
+        current.Attempt.Should().Be(6);
+        current.ForSubjects(new HashSet<int> { 1 }).Attempt.Should().BeNull();
+    }
+
+    [Fact]
     public async Task IdentityStudentSubjectOutcomeAndOrder_AreValidated()
     {
         var question = Job().Questions[0];

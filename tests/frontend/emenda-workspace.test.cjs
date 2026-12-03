@@ -698,6 +698,23 @@ test('failed job retry is explicit and retains requestKey after uncertain failur
   assert.equal(writes.length, 2); assert.deepEqual(JSON.parse(writes[0].options.body), JSON.parse(writes[1].options.body)); p.dispose()
 })
 
+test('a stale retry refreshes the exhausted task and disables further writes', async () => {
+  let attempt = 4
+  const p = page((url, options) => {
+    if (options.method === 'POST') { attempt = 5; return fail(409, 'EMENDA_CONFLICT') }
+    return routes(url, options, { job: job({ status: 'Failed', version: 0, attempt, errorCode: 'analysis_provider_unavailable' }) })
+  })
+  await flush(); await p.ui.openJob('job1')
+  await p.ui.retry()
+  const failed = await p.html()
+  assert.match(failed, /自助分析次数已用完（5\/5）/)
+  assert.match(failed, /<button[^>]*disabled[^>]*>用原图重试/)
+  assert.doesNotMatch(failed, /请稍后用原图重试|数据已变化/)
+  await p.ui.retry()
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
+  p.dispose()
+})
+
 test('closing upload or logout aborts admission and discards its late response', async () => {
   const admission = deferred()
   const p = page((url, options) => options.method === 'POST' ? admission.promise : routes(url, options))

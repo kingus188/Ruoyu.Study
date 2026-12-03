@@ -222,7 +222,7 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 记录卡片 | 处理中用 `UploadRecordCard`（见下）；已确认错题用 `RecordCard`：缩略图 + 学科（彩色）+ 年级 + 时间 |
 | Failure reminder | The Mistakes tab shows the selected student’s failed upload count using the Homework badge style. Both extraction jobs and historical failed uploads count, including later pages. |
 | 查看详情 | 抽屉展示完整信息和图片 |
-| Failure recovery | Open **查看并处理** for an extraction. Its detail offers **用原图重试** and **更换照片** when upload is available. Historical failed records offer **重新上传照片**. |
+| Failure recovery | Open **查看并处理** for an extraction. Its detail offers **用原图重试** and **更换照片** when upload is available. After five analysis attempts, the original-photo retry is disabled and the detail directs the learner to an administrator. Historical failed records offer **重新上传照片**. |
 | 删除 | 退回记录在详情抽屉中删除；卡片上不提供删除 |
 | 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，只把已不存在的记录（老师处理完后记录被删除）从 UI 局部移除；`completed`（待老师确认）记录保留并同步最新状态 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
