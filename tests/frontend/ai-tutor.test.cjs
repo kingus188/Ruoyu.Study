@@ -130,7 +130,7 @@ test('interrupted multi-image executions restore and explicitly resume the compl
   const output = stream(h, 1, { 'Content-Type': 'text/event-stream', 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution })
   output.write(sseEvent('text', { text: 'Complete' }) + doneEvent()); output.end(); await retry
   assert.deepEqual(JSON.parse(JSON.stringify(s.history.value.slice(0, 2))), inputs)
-  assert.ok(s.messages.value.every(message => message.state === 'complete'))
+  assert.deepEqual(Array.from(s.messages.value, m => [m.content, m.state]), [['', 'complete'], ['Both', 'complete'], ['Partial', 'incomplete'], ['Complete', 'complete']])
   h.stop()
 })
 
@@ -228,7 +228,8 @@ test('SSE EOF without done stays incomplete and explicit retry targets the same 
   pending = s.retry(); assert.match(h.requests[1].url, /executions\/33333333-3333-3333-3333-333333333333\/resume\?studentId=student-a$/)
   assert.deepEqual(h.requests[1].body, {})
   output = savedStream(h); output.write(sseEvent('text', { text: '完整回答' }) + doneEvent()); output.end(); await pending
-  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 2)
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 3)
+  assert.equal(s.messages.value[1].content, '未完成'); assert.equal(s.messages.value[1].state, 'incomplete')
   assert.equal(s.history.value[1].content, '完整回答'); h.stop()
 })
 
@@ -269,6 +270,37 @@ test('saved history restores completed messages and partial execution separately
   assert.equal(s.messages.value.length, 0); assert.equal(s.execution.value, null); assert.equal(s.conversationId.value, null); h.stop()
 })
 
+test('leaving before headers remembers only the scoped ID; remount follows the same execution', async () => {
+  const items = new Map()
+  const globals = { crypto: require('node:crypto').webcrypto, sessionStorage: {
+    setItem: (k,v) => items.set(k,v), getItem: k => items.get(k), removeItem: k => items.delete(k)
+  } }
+  const h = harness('a:student-a', globals, 'student-a')
+  const pending = h.state.send('private question')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  assert.match(id, /^[0-9a-f-]{36}$/)
+  assert.deepEqual([...items.values()], [id])
+  h.advance(5000)
+  const statusFeed = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':id})
+  statusFeed.write(sseEvent('status', {retrying:true}))
+  await tick(); assert.match(h.state.status.value, /自动重试/)
+  h.stop()
+  assert.equal(h.requests.length, 2)
+  h.responses[0].reject(new TypeError('viewer left')); await pending
+
+  const again = harness('a:student-a', globals, 'student-a')
+  const opening = again.state.restorePending()
+  const run = {id, conversationId:savedConversation, status:'running', answer:'', input:{role:'user',content:'private question'}}
+  assert.match(again.requests[0].url, new RegExp(id))
+  again.responses[0].resolve(Response.json(run)); await tick()
+  again.responses[1].resolve(Response.json({id:savedConversation, messages:[], execution:run})); await opening
+  const feed = stream(again, 2, {'Content-Type':'text/event-stream','X-Execution-Id':id,'X-Conversation-Id':savedConversation})
+  feed.write(sseEvent('snapshot',{text:'first '}) + sseEvent('text',{text:'part'}))
+  await tick(); assert.equal(last(again), 'first part')
+  assert.equal(again.requests.some(r => r.init.method === 'POST'), false)
+  again.stop()
+})
+
 test('a delayed history response cannot enter a replacement student session', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), pending = h.state.refreshHistory()
   h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'
@@ -282,8 +314,47 @@ test('loaded running execution blocks the shared send entry, including Enter sub
   h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [], execution: { id: savedExecution, conversationId: savedConversation, status: 'running', answer: '部分', input: { role: 'user', content: '执行中的题目' } } }), { headers: { 'Content-Type': 'application/json' } }))
   await pending; s.draft.value = '不能抢占的新题目'
   assert.equal(s.canSend.value, false); await s.send()
-  assert.equal(h.requests.length, 1); assert.equal(s.execution.value.id, savedExecution)
-  assert.equal(s.messages.value[1].content, '部分'); h.stop()
+  assert.equal(h.requests.length, 2); assert.match(h.requests[1].url, /executions\/.+\/events/)
+  assert.equal(s.execution.value.id, savedExecution)
+  const feed = savedStream(h)
+  feed.write(sseEvent('snapshot', {text:'部分'}) + sseEvent('text', {text:'答案'}))
+  await tick(); assert.equal(s.messages.value[1].content, '部分答案'); assert.equal(s.phase.value, 'streaming')
+  feed.write(sseEvent('terminal', {status:'completed'})); feed.end()
+  await tick()
+  assert.match(h.requests[2].url, /conversations\//)
+  h.responses[2].resolve(Response.json({id:savedConversation,messages:[{role:'user',content:'执行中的题目'},{role:'assistant',content:'部分答案'}]}))
+  await tick(); assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length,2)
+  assert.equal(h.requests.some(r => r.init.method === 'POST'), false)
+  h.stop()
+})
+
+test('stop before response headers blocks resubmission until the original run is confirmed', async () => {
+  const h = harness('a:s', {crypto:require('node:crypto').webcrypto}, 's'), s = h.state
+  const sending = s.send('original')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  s.stop(); h.responses[0].reject(new TypeError('left')); await sending
+  s.draft.value = 'next'
+  assert.equal(s.canSend.value, false); assert.equal(s.canRetry.value, false)
+  await s.send(); await s.retry(); assert.equal(h.requests.length, 2)
+  h.responses[1].resolve(Response.json({id, conversationId:savedConversation, status:'cancelled', answer:''}))
+  await tick(); assert.equal(s.canRetry.value, true); assert.equal(s.execution.value.id, id)
+  h.stop()
+})
+
+test('history read failure after locating an admitted request never creates a second execution', async () => {
+  const h = harness('a:s', {crypto:require('node:crypto').webcrypto}, 's'), s = h.state
+  const sending = s.send('original')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  h.responses[0].reject(new TypeError('lost headers')); await sending
+  const run = {id, conversationId:savedConversation, status:'completed', answer:''}
+  h.responses[1].resolve(Response.json(run)); await tick()
+  h.responses[2].resolve(new Response('{}',{status:502})); await tick()
+  const retry = s.retry()
+  assert.equal(h.requests[3].init.method ?? 'GET', 'GET')
+  h.responses[3].resolve(Response.json(run)); await tick()
+  h.responses[4].resolve(Response.json({id:savedConversation,execution:run,messages:[{role:'user',content:'original'},{role:'assistant',content:'saved'}]}))
+  await retry; assert.equal(last(h),'saved')
+  assert.equal(h.requests.filter(r=>r.init.method==='POST').length,1); h.stop()
 })
 
 test('stop racing with a committed answer reloads server history before allowing the next question', async () => {

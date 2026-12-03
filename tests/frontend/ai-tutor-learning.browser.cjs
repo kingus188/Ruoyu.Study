@@ -11,6 +11,8 @@ let sourceStatus = 200, sourceReads = 0, browser, checks = 0
 const errors = [], chatRequests = []
 const assetId = '55555555-5555-4555-8555-555555555555'
 let savedMessages = []
+let reconnectRun
+const reconnectQuestion = "离开页面后继续解答"
 let conversationImages = false, failFollowup = false, imageReads = 0
 const imageEvidence = []
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
@@ -41,12 +43,28 @@ const server = http.createServer(async (req, res) => {
       for await (const part of req) parts.push(part)
       const body = JSON.parse(Buffer.concat(parts).toString('utf8'))
       chatRequests.push(body)
+      if (body.messages[0]?.content === reconnectQuestion) {
+        reconnectRun = {id:req.headers['x-client-execution-id'], conversationId:id, status:'running', answer:'', input:body.messages[0]}
+        return // The student leaves before the upstream sends a single byte.
+      }
       if (failFollowup && body.conversationId) { res.statusCode = 503; return json({ error: "Controlled follow-up failure" }) }
       const answer = body.turnSize === 2 ? '把两张照片的条件合起来即可解题。' : `请先尝试这道题。[查看错题来源](mistake:${id})`
       savedMessages = [...body.messages, { role: 'assistant', content: answer }]
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Conversation-Id': id, 'X-Execution-Id': executionId })
       res.end(`event: text\ndata: ${JSON.stringify({ text: answer })}\n\nevent: done\ndata: ${JSON.stringify({ conversationId: id, executionId })}\n\n`)
       return
+    }
+    if (reconnectRun && url.pathname.startsWith('/api/ai-tutor/tutoring/executions/' + reconnectRun.id)) {
+      assert.equal(req.method, 'GET'); assert.equal(url.searchParams.get('studentId'), student.id)
+      if (!url.pathname.endsWith('/events')) { const {viewer, ...run} = reconnectRun; return json(run) }
+      res.writeHead(200, {'Content-Type':'text/event-stream','X-Execution-Id':reconnectRun.id,'X-Conversation-Id':id})
+      res.write('event: snapshot\ndata: ' + JSON.stringify({text:reconnectRun.answer}) + '\n\n')
+      reconnectRun.viewer = res
+      return
+    }
+    if (reconnectRun && url.pathname.endsWith('/conversations/' + id)) {
+      const {viewer, ...execution} = reconnectRun
+      return json({id, messages: execution.status === 'completed' ? [execution.input,{role:'assistant',content:execution.answer}] : [], execution})
     }
     if (url.pathname === '/api/ai-tutor/tutoring/conversations') {
       assert.equal(req.method, 'GET')
@@ -86,6 +104,13 @@ const server = http.createServer(async (req, res) => {
     res.end(bytes)
   } catch { res.writeHead(404).end() }
 })
+async function waitForFixture(ready) {
+  const deadline = Date.now() + 5000
+  while (!ready()) {
+    assert.ok(Date.now() < deadline, 'tutor reconnect fixture timed out')
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+}
 function check(value, message) { assert.ok(value, message); checks++ }
 if (serveOnly) {
   server.listen(Number(process.env.PORT || 5189), '127.0.0.1', () => console.log(`Conversation fixture: http://127.0.0.1:${server.address().port}/ (synthetic data, production dist)`))
@@ -129,6 +154,26 @@ if (serveOnly) {
         await page.screenshot({ path: path.join(process.env.PROTOTYPE_SCREENSHOT_DIR, `history-${viewport.width}-${state}.png`), animations: 'disabled' })
       }
     }
+    await page.locator('[data-tutor-new]').click()
+    const beforeReconnect = chatRequests.length
+    await page.locator('#ai-tutor-input').fill(reconnectQuestion)
+    await page.locator('[data-tutor-send]').click()
+    await page.waitForFunction(() => Object.keys(sessionStorage).some(k => k.startsWith('tutor:execution:')))
+    await waitForFixture(() => reconnectRun)
+    await page.reload()
+    reconnectRun.answer = '已经写好的第一步。'
+    await page.getByRole('button', { name: '答疑', exact: true }).click()
+    await page.getByText(reconnectRun.answer, {exact:true}).waitFor()
+    await waitForFixture(() => reconnectRun.viewer)
+    reconnectRun.viewer.write('event: text\ndata: {"text":"第二步。"}\n\n')
+    reconnectRun.answer += '第二步。'
+    await page.getByText(reconnectRun.answer, {exact:true}).waitFor()
+    reconnectRun.status = 'completed'
+    reconnectRun.viewer.end('event: terminal\ndata: {"status":"completed","errorCode":null}\n\n')
+    await page.locator('[data-tutor-send]').waitFor()
+    assert.equal(chatRequests.length, beforeReconnect + 1)
+    assert.equal(await page.locator('.tutor-message--assistant').count(), 1)
+    reconnectRun = undefined
     await page.locator('[data-tutor-new]').click()
     await page.locator('#ai-tutor-input').fill('复习最近一周数学错题')
     await page.locator('[data-tutor-send]').click()

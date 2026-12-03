@@ -347,7 +347,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '' })
     if (width < 1024) {
       await click(page, '[data-tutor-exit]')
-      check(await page.getByRole('alertdialog', { name: '结束这次辅导？' }).isVisible(), 'leaving an active conversation asks once')
+      check(await page.getByRole('alertdialog', { name: '离开答疑？' }).isVisible(), 'leaving an active conversation asks once')
       check(await page.evaluate(() => ['.tutor-bar', '.tutor-stage', '.tutor-composer'].every(selector => document.querySelector(selector).inert)), 'the confirmation keeps keyboard focus out of the conversation behind it')
       await click(page, '[data-tutor-stay]')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'continuing keeps the conversation')

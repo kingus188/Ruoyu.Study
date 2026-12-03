@@ -37,6 +37,74 @@ public sealed class AiTutorStudentTests
         return response;
     }
 
+    [Fact]
+    public async Task ReconnectReadsOnlyTheAuthorizedExecutionAndRelaysEvents()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var path = $"executions/{Execution}/events";
+        using var forbidden = Request(path + "?studentId=other");
+        using var denied = await client.SendAsync(forbidden);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Handler.Calls);
+        f.Handler.Respond = (_, _) => Task.FromResult(Sse());
+        using var read = Request(path + "?studentId=" + Student);
+        using var response = await client.SendAsync(read);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("event: text", await response.Content.ReadAsStringAsync());
+        var call = Assert.Single(f.Handler.Calls);
+        Assert.EndsWith(path, call.Uri.AbsolutePath); Assert.Equal(HttpMethod.Get, call.Original.Method);
+        Assert.False(call.Headers.ContainsKey("X-Ruoyu-Learning-Token"));
+        Assert.StartsWith("ruoyu:student:", call.Headers["X-Agent-Owner"]);
+    }
+
+    [Fact]
+    public async Task ScopedSubmissionForwardsClientIdAndBusyOutcome()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        using var f = Factory(); using var client = f.CreateClient();
+        f.Handler.Respond = (_, _) => {
+            var result = AiTutorFactory.Response("{\"error\":{\"code\":\"UPSTREAM_BUSY\",\"message\":\"busy\"}}", 503);
+            result.Headers.Add("X-Execution-Id", id); result.Headers.Add("X-Conversation-Id", Conversation);
+            return Task.FromResult(result);
+        };
+        using var write = Request("chat?studentId=" + Student, HttpMethod.Post, "{\"messages\":[{\"role\":\"user\",\"content\":\"question\"}]}");
+        write.Headers.Add("X-Client-Execution-Id", id);
+        using var response = await client.SendAsync(write);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("UPSTREAM_BUSY", await response.Content.ReadAsStringAsync());
+        Assert.Equal(id, Assert.Single(f.Handler.Calls).Headers["X-Client-Execution-Id"]);
+    }
+
+    [Fact]
+    public async Task LeavingAfterUploadKeepsTheOptedInProviderRequestAliveUntilItFinishes()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Handler.Respond = async (_, ct) =>
+        {
+            entered.SetResult(ct);
+            await finish.Task.WaitAsync(ct);
+            return Sse();
+        };
+        using var request = Request("chat?studentId=" + Student, HttpMethod.Post, "{\"messages\":[{\"role\":\"user\",\"content\":\"question\"}]}");
+        request.Headers.Add("X-Client-Execution-Id", Guid.NewGuid().ToString("D"));
+        using var viewer = new CancellationTokenSource();
+        var pending = client.SendAsync(request, viewer.Token);
+        try
+        {
+            var provider = await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await viewer.CancelAsync();
+            Assert.False(provider.IsCancellationRequested);
+            Assert.Single(f.Handler.Calls);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            try { using var response = await pending.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (OperationCanceledException) when (viewer.IsCancellationRequested) { }
+        }
+    }
+
     private static string MemoryBody() => JsonSerializer.Serialize(new
     {
         id = Memory, content = "Known preference", kind = "fact", provenance = "conversation",

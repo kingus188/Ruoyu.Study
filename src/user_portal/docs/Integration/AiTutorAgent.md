@@ -262,3 +262,7 @@ python3 tests/documentation/check_docs.py
 ## Conversation question integration
 
 The BFF proxies owned question metadata and question-level assets that AI Tutor keeps in its conversation history (`conversations/{id}/questions`, `conversations/{id}/assets/{assetId}`). History and response metadata are projected from the trusted provider; browser chat bodies cannot supply authoritative annotations or owners. Conversation collection into Emenda, its collection key, authorization callback, operation status and history-clear stop barrier were retired with Emenda `mistake-http-v11`; see [Conversation collection (retired)](../modules/AiTutor/LearningTools.md#conversation-collection-retired).
+
+### Rejoining an admitted answer
+
+A student-scoped chat accepts a random UUID v4 in `X-Client-Execution-Id`. After a complete upload, the BFF keeps this opted-in provider operation and its bounded learning capability alive when the viewer leaves. Explicit stop targets that ID. A returning viewer uses authorized `GET executions/{id}/events` through the same BFF prefix. The BFF verifies the execution header and relays the SSE stream without buffering. A snapshot replaces partial text, text events append, status reports retries, and terminal prompts a fresh history read. An exhausted model overload returns `503 UPSTREAM_BUSY`; the original execution supports explicit resume. Roll out the matching Agent, BFF, then frontend.

@@ -95,7 +95,7 @@
               <p v-if="error" class="tutor-error" role="alert">{{ error }}</p>
               <p v-if="historyProblem && historyProblem !== error" class="tutor-error" role="status">{{ historyProblem }}</p>
               <button v-if="canRetry" type="button" class="tutor-retry" data-tutor-retry @click="retry">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>{{ execution?.status === 'completed' ? '同步历史' : execution ? '恢复回答' : '重试' }}
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>{{ execution?.status === 'completed' ? '同步历史' : execution ? '重试这道题' : '重试' }}
               </button>
               <template v-if="execution && !busy">
                 <button type="button" class="tutor-retry" @click="refreshExecution">更新执行状态</button>
@@ -138,11 +138,11 @@
 
       <div v-if="confirmingExit" class="tutor-confirm" @click.self="confirmingExit = false">
         <div class="tutor-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="tutor-confirm-title">
-          <h2 class="dialog-title" id="tutor-confirm-title">结束这次辅导？</h2>
-          <p>对话不会保存。</p>
+          <h2 class="dialog-title" id="tutor-confirm-title">离开答疑？</h2>
+          <p>{{ studentId ? '已提交的题目可从对话历史查看。正在生成的回答会继续，未发送的草稿将清除。' : '未保存的对话和草稿将清除。' }}</p>
           <div>
             <button ref="stayButton" type="button" class="tutor-confirm-stay" data-tutor-stay @click="confirmingExit = false">继续辅导</button>
-            <button type="button" class="tutor-confirm-leave" data-tutor-leave @click="leave">结束</button>
+            <button type="button" class="tutor-confirm-leave" data-tutor-leave @click="leave">离开</button>
           </div>
         </div>
       </div>
@@ -190,12 +190,18 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+  status, reset, restorePending, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
   toRef(props, 'sessionKey'), computed(() => props.studentId || null), conversationId, busy, apiFetch)
 async function viewQuestionImages(ids: string[]) { const images = await openQuestionImages(ids); if (images.length) viewSourceImages(images, 0) }
+function reconnectPending() { void restorePending(undefined, true) }
+onMounted(() => {
+  reconnectPending()
+  window.addEventListener('online', reconnectPending)
+})
+onUnmounted(() => window.removeEventListener('online', reconnectPending))
 const showHistory = ref(false)
 const showMemories = ref(false)
 async function toggleHistory() {
@@ -244,7 +250,7 @@ function submit() {
   return sending
 }
 function newQuestion() {
-  closeMistakeSource(); reset(); dragOver.value = false; awayFromLatest.value = false
+  closeMistakeSource(); forgetPending(); reset(); dragOver.value = false; awayFromLatest.value = false
   nextTick(() => { fitInput(); input.value?.focus({ preventScroll: true }) })
 }
 function requestExit() {

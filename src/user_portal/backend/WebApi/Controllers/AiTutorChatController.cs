@@ -25,6 +25,9 @@ public sealed class AiTutorChatController(AiTutorChatClient client, AiTutorState
     [HttpGet("executions/{id:guid}")]
     public Task<IActionResult> ExecutionAsync(Guid id) => state.ExecuteAsync(HttpContext, "executions", id);
 
+    [HttpGet("executions/{id:guid}/events")]
+    public Task<IActionResult> EventsAsync(Guid id) => client.ExecuteAsync(HttpContext, watchExecution: id);
+
     [HttpPost("executions/{id:guid}/stop")]
     public Task<IActionResult> StopAsync(Guid id) => state.ExecuteAsync(HttpContext, "executions", id, stop: true);
 
