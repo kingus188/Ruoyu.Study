@@ -136,6 +136,24 @@ test('Mistakes counts failed uploads across sources, pages and tabs for the curr
   } finally { h.stop() }
 })
 
+test('the badge retains a failed upload displaced onto the next page by a new upload', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const failed = { id: 'previous-last', status: 'Failed' }
+    let older = []
+    h.auth.apiFetch = async () => json({ success: true, data: older, hasMore: false })
+    const app = h.app(); await settle()
+    const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
+    const publish = extraction => { app.ui.uploadStatuses.value = { extraction, legacy: [], nextExtraction: 2, nextLegacy: 0 } }
+    publish([failed]); await settle()
+    assert.equal(badge(), 1)
+    older = [failed]
+    publish([{ id: 'new', status: 'Queued' }]); await settle()
+    assert.equal(badge(), 1)
+  } finally { h.stop() }
+})
+
 test('the homework tab shows the pending-submission count as its badge', async () => {
   const h = harness()
   try {

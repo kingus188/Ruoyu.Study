@@ -29,8 +29,10 @@ export function useMistakeBadge(student: () => string | undefined, account: () =
     const fullScan = ref(false)
     const rows = computed(() => uploadStatuses.value?.[source] ?? [])
     const firstPage = computed(() => !mounted.value ? 1 : uploadStatuses.value?.[extraction ? 'nextExtraction' : 'nextLegacy'] ?? 0)
+    // New uploads can shift a failure past the loaded pages without changing the next page number.
+    const loadedIds = computed(() => firstPage.value > 1 ? rows.value.map(row => row.id).join(',') : '')
     watch([student, account], () => { unseen.value = new Set(); fullScan.value = false }, { flush: 'sync' })
-    watch([student, account, firstPage, activation], ([studentId, , first], _, cleanup) => {
+    watch([student, account, firstPage, loadedIds, activation], ([studentId, , first], _, cleanup) => {
       if (!studentId || !first) {
         unseen.value = new Set()
         fullScan.value = false
