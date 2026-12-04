@@ -245,7 +245,9 @@ async function screenshot(page, name) {
     await layout(page)
     check(await page.locator('.tutor-material, .tutor-capture, .tutor-classroom-heading, .tutor-message-avatar').count() === 0, 'single conversation omits the old card/banner/avatar hierarchy')
     check(await page.locator('.tutor-intro').isVisible() && await page.locator('[data-tutor-example],.tutor-note,.tutor-example-row').count() === 0, 'empty state is one short question without example or disclaimer filler')
-    check(await page.getByRole('heading', { name: '答疑', exact: true }).isVisible(), 'tutoring navigation opens the real component')
+    check(await page.getByRole(width >= 1024 ? 'region' : 'dialog', { name: '答疑', exact: true }).isVisible() &&
+      !await page.locator('.tutor-bar').getByRole('heading').count(), 'the conversation has an accessible name without a duplicate visible title')
+    check(await page.getByRole('button', { name: '辅导记忆' }).count() === 0, 'the tutor header omits the memory action')
     check(await page.locator('[data-tutor-solution]').count() === 0, 'no detailed-answer unlock exists')
     check(await page.locator('[data-tutor-image]').count() === 1 && await page.locator('[data-tutor-file]').count() === 1, 'one image entry replaces separate photo and album buttons')
     check(await page.locator('[data-tutor-file]').getAttribute('capture') === null, 'the system picker offers both camera and album')
@@ -256,13 +258,19 @@ async function screenshot(page, name) {
     await page.locator('#ai-tutor-input').fill('Solve x + 1 = 3 with detailed steps.')
     await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-typing]').waitFor()
+    check(await page.locator('#ai-tutor-input').getAttribute('placeholder') === '还想问点什么？', 'the active conversation invites another question')
+    if (width >= 1024) {
+      const history = await page.locator('.tutor-history-toggle').boundingBox(), newChat = await page.locator('[data-tutor-new]').boundingBox()
+      check(Math.abs(history.y + history.height / 2 - newChat.y - newChat.height / 2) < 2, 'desktop history and new conversation share one toolbar')
+      if (width === 1440) check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'desktop conversation uses the wider reading column')
+    }
     check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
     check(await page.locator('[data-tutor-typing]').innerText().then(text => text.includes('正在等待解答') && text.includes('已等待')), 'waiting status and elapsed time are visible without reasoning output')
     check(await page.locator('[data-tutor-reasoning]').count() === 0, 'no summary is invented while waiting')
     if (width === 390) {
       await page.clock.fastForward(16000)
       check(await page.locator('[data-tutor-elapsed]').innerText().then(text => /已等待 1[6-9] 秒/.test(text)), 'elapsed time advances while the provider has sent no headers')
-      check(await page.locator('.tutor-wait-hint').isVisible(), 'a long wait offers an honest wait-or-stop choice')
+      check(!(await page.locator('.tutor-thread').innerText()).includes('停止生成'), 'a long wait does not repeat the stop control in the conversation')
       check(await page.locator('[data-tutor-stop]').isVisible(), 'stop remains available throughout a long wait')
     }
     await screenshot(page, `student-tutor-${width}-waiting`)
@@ -291,11 +299,13 @@ async function screenshot(page, name) {
     nextReply = { chunks: [event('reasoning', '先检查已知条件。'), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
     await page.locator('#ai-tutor-input').fill('Explain two questions'); await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-reasoning]').waitFor()
-    check(await page.locator('[data-tutor-reasoning] summary').innerText() === '思路摘要 · 正在接收', 'real summary events have a clear receiving label')
+    check(await page.locator('.tutor-reasoning-excerpt').innerText() === '先检查已知条件。', 'a real summary fragment previews inside the disclosure')
+    check(await page.locator('[data-tutor-reasoning] [data-tutor-elapsed]').isVisible() && !await page.locator('[data-tutor-typing]').count(), 'summary and elapsed time share one row')
     check(!(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open)), 'summary is compact by default')
     await click(page, '[data-tutor-reasoning] summary'); gates.shift()()
     await page.waitForFunction(() => document.querySelector('[data-tutor-reasoning] p')?.textContent.includes('再确认单位'))
     check(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open), 'incoming summary fragments preserve the reader expansion choice')
+    check(!await page.locator('.tutor-reasoning-excerpt').isVisible(), 'opening the full text hides the duplicate excerpt')
     await screenshot(page, `student-tutor-${width}-summary`)
     gates.shift()()
     await page.locator('.tutor-answer h3').nth(1).waitFor()
@@ -400,7 +410,7 @@ async function screenshot(page, name) {
 $$\frac{x+1}{2}=3$$
 
 \[
-` + Array.from({ length: 25 }, (_, i) => `x_{${i + 1}}`).join(' + ') + String.raw`
+` + Array.from({ length: 50 }, (_, i) => `x_{${i + 1}}`).join(' + ') + String.raw`
 \]
 
 | 项目 | 结果 |

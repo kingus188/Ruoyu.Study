@@ -424,6 +424,7 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
 @media (min-width: 1024px) {
   .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
   :global(.portal-view:has(.vocabulary-area)) { padding-block: clamp(14px, 2.5vh, 28px); }
+  :global(.portal-view:has(.ai-tutor.is-inline)) { padding: 8px clamp(20px, 2vw, 32px) 16px; }
 }
 
 /* Desktop study session: the card fills the content area; the heading and section tabs step aside. */

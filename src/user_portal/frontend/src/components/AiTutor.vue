@@ -9,29 +9,25 @@
       :style="desktop ? undefined : layerStyle"
       :role="desktop ? 'region' : 'dialog'"
       :aria-modal="desktop ? undefined : 'true'"
-      aria-labelledby="ai-tutor-title"
+      aria-label="答疑"
       tabindex="-1"
       data-ai-tutor
       :data-busy="busy"
     >
       <header class="tutor-bar" :inert="confirmingExit">
         <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
-        <span v-else class="tutor-icon" aria-hidden="true"></span>
-        <div class="tutor-title">
-          <h1 class="dialog-title" id="ai-tutor-title">答疑</h1>
-          <!-- Desktop keeps the portal top bar and its student switch. -->
-          <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
-            {{ studentName }}
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-        </div>
-        <button v-if="studentId" type="button" class="tutor-icon" aria-label="辅导记忆" title="辅导记忆" :aria-expanded="showMemories" :disabled="busy" @click="showMemories = !showMemories; showHistory = false">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4z"/></svg>
+        <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
+          {{ studentName }}
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button v-if="available && studentId" type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" :disabled="busy && !showHistory" @click="toggleHistory">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
+          <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
+          <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <span v-else class="tutor-icon" aria-hidden="true"></span>
       </header>
 
       <div v-if="!available" class="tutor-no-student" :inert="confirmingExit">
@@ -40,14 +36,6 @@
       </div>
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
-        <AiTutorMemories v-if="showMemories && studentId" :key="sessionKey || ''" :session-key="sessionKey" :student-id="studentId" @close="showMemories = false" @source="openMemorySource" />
-        <div v-if="studentId" class="tutor-column">
-          <button type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" :disabled="busy && !showHistory" @click="toggleHistory">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
-            <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
-            <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-        </div>
         <section v-if="showHistory" id="tutor-history-list" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
           <p v-if="busy" role="status">正在读取…</p>
           <p v-else-if="!conversations.length">还没有保存的对话。</p>
@@ -72,19 +60,26 @@
               </template>
               <template v-else>
                 <!-- Only real provider output creates a summary. The reader owns its expanded state. -->
-                <details v-if="message.reasoning" class="tutor-reasoning" data-tutor-reasoning>
-                  <summary>思路摘要<span v-if="!message.content && message.state === 'pending'"> · 正在接收</span></summary>
+                <details v-if="message.reasoning?.trim()" class="tutor-reasoning" data-tutor-reasoning>
+                  <summary>
+                    <svg class="tutor-reasoning-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h4l11-11-4-4L5 15v4ZM14 6l4 4"/></svg>
+                    <strong>思路摘要</strong>
+                    <template v-if="!message.content && message.state === 'pending'">
+                      <span class="tutor-reasoning-excerpt" aria-hidden="true">{{ message.reasoning.slice(0, 120) }}</span>
+                      <span class="tutor-elapsed" data-tutor-elapsed>{{ elapsedSeconds }} 秒</span>
+                    </template>
+                    <svg class="tutor-reasoning-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </summary>
                   <p>{{ message.reasoning }}</p>
                 </details>
-                <div v-if="!message.content && message.state === 'pending'" class="tutor-waiting" data-tutor-typing>
+                <div v-else-if="!message.content && message.state === 'pending'" class="tutor-waiting" data-tutor-typing>
                   <div class="tutor-waiting-line">
                     <span class="tutor-typing" aria-hidden="true"><i></i><i></i><i></i></span>
                     <span>{{ status }}</span>
                     <span class="tutor-elapsed" data-tutor-elapsed>已等待 {{ elapsedSeconds }} 秒</span>
                   </div>
-                  <p v-if="elapsedSeconds >= 15" class="tutor-wait-hint">等待时间较长，可以继续等待或停止生成。</p>
                 </div>
-                <AiTutorAnswer v-else-if="message.content" :content="message.content" :streaming="message.state === 'pending'" @source="openMistakeSource" />
+                <AiTutorAnswer v-if="message.content" :content="message.content" :streaming="message.state === 'pending'" @source="openMistakeSource" />
               </template>
               <small v-if="message.state === 'incomplete'">未完成 · 未加入后续对话</small>
             </article>
@@ -124,8 +119,8 @@
               <button type="button" class="tutor-attach" :disabled="busy || execution?.status === 'running'" aria-label="添加图片：拍照或从相册选择" title="拍照或选择图片" data-tutor-image @click="fileInput?.click()">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
               </button>
-              <label class="tutor-sr" for="ai-tutor-input">写下题目或继续追问</label>
-              <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="1" :placeholder="messages.length ? '继续追问…' : '写下题目，或添加图片'" aria-describedby="ai-tutor-input-help" @input="fitInput" @keydown="inputKeydown" @focus="syncViewport" />
+              <label class="tutor-sr" for="ai-tutor-input">输入你的问题</label>
+              <textarea id="ai-tutor-input" ref="input" v-model="draft" rows="1" :placeholder="messages.length ? '还想问点什么？' : '写下题目，或添加图片'" aria-describedby="ai-tutor-input-help" @input="fitInput" @keydown="inputKeydown" @focus="syncViewport" />
               <p id="ai-tutor-input-help" class="tutor-sr">每次提问最多 2,000 个字符。Enter 发送，Shift + Enter 换行。每次最多 9 张图片，支持 JPEG、PNG、WebP；单张编码后最多 6,000,000 字符，约 4.5 MB，超出的照片会自动压缩。完整对话和图片合计最多 8 MiB。</p>
               <button v-if="!busy" type="submit" class="tutor-send" :disabled="!canSend" aria-label="发送" data-tutor-send>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
@@ -162,7 +157,6 @@ import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
-import AiTutorMemories from './AiTutorMemories.vue'
 import RecordDetail from './RecordDetail.vue'
 import { useTutorMistakeSource } from '../composables/useTutorMistakeSource'
 
@@ -203,17 +197,12 @@ onMounted(() => {
 })
 onUnmounted(() => window.removeEventListener('online', reconnectPending))
 const showHistory = ref(false)
-const showMemories = ref(false)
 async function toggleHistory() {
   showHistory.value = !showHistory.value
-  if (showHistory.value) {
-    showMemories.value = false
-    await refreshHistory()
-  }
+  if (showHistory.value) await refreshHistory()
 }
 async function openConversation(id: string) { await loadConversation(id); if (!error.value) showHistory.value = false }
-async function openMemorySource(id: string) { await loadConversation(id); if (!error.value) showMemories.value = false }
-watch(() => props.sessionKey, () => { showMemories.value = false; showHistory.value = false })
+watch(() => props.sessionKey, () => { showHistory.value = false })
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
@@ -334,10 +323,12 @@ onUnmounted(() => {
 :global(.drawer-overlay:has(> .tutor-source-drawer)) { z-index: 70; }
 .ai-tutor { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart); }
 .tutor-column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 16px; }
-.tutor-bar { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 792px; margin: 0 auto; padding: 8px 8px 4px; }
+.tutor-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; width: 100%; max-width: 760px; margin: 0 auto; padding: 4px 16px 0; }
+.tutor-bar .tutor-icon { grid-area: 1 / 3; }
+.tutor-bar .tutor-student { grid-area: 1 / 2; justify-self: center; }
+.tutor-bar .tutor-history-toggle { grid-area: 2 / 1 / 3 / -1; }
 .tutor-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .tutor-icon:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
-.tutor-title { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; }
 .tutor-student { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .tutor-student:hover { color: var(--color-text-primary); }
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
@@ -365,13 +356,20 @@ onUnmounted(() => {
 .tutor-message-image { display: block; max-width: min(100%, 280px); margin-bottom: 8px; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: zoom-in; }
 .tutor-message-image img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; }
 .tutor-message small { margin-top: 8px; color: var(--color-text-tertiary); font-size: 12px; }
-.tutor-reasoning { margin-bottom: 6px; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.7; }
-.tutor-reasoning summary { width: fit-content; min-height: 32px; cursor: pointer; }
-.tutor-reasoning p { max-height: 220px; overflow-y: auto; padding-left: 12px; border-left: 2px solid var(--color-border); }
+.tutor-reasoning { max-width: 100%; margin-bottom: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.65; }
+.tutor-reasoning summary { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 36px; padding: 4px 8px; border-radius: 8px; cursor: pointer; list-style: none; }
+.tutor-reasoning summary::-webkit-details-marker { display: none; }
+.tutor-reasoning summary:hover, .tutor-reasoning summary:has(.tutor-elapsed) { background: var(--color-surface-subtle); }
+.tutor-reasoning summary strong, .tutor-reasoning summary svg { flex: none; }
+.tutor-reasoning summary strong { font-weight: 600; }
+.tutor-reasoning-icon { color: var(--color-brand); }
+.tutor-reasoning-excerpt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tutor-reasoning[open] .tutor-reasoning-excerpt { display: none; }
+.tutor-reasoning[open] .tutor-reasoning-chevron { transform: rotate(180deg); }
+.tutor-reasoning p { max-height: min(6.6em, 20vh); overflow-y: auto; margin: 4px 8px 8px 15px; padding-left: 14px; border-left: 2px solid var(--color-border); scrollbar-width: thin; }
 .tutor-waiting { color: var(--color-text-secondary); font-size: 13px; }
 .tutor-waiting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; }
 .tutor-elapsed { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tutor-wait-hint { margin-top: 4px; color: var(--color-text-tertiary); line-height: 1.7; }
 .tutor-typing { display: inline-flex; align-items: center; gap: 5px; height: 30px; }
 .tutor-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); animation: tutor-dot 1.2s ease-in-out infinite; }
 .tutor-typing i:nth-child(2) { animation-delay: .15s; }
@@ -419,13 +417,15 @@ button:disabled { cursor: default; }
 .is-short .tutor-bar { padding-block: 2px 0; }
 .is-short .tutor-student { display: none; }
 @media (min-width: 1024px) {
-  .tutor-bar { padding-top: 14px; }
   .tutor-confirm { align-items: center; }
   .tutor-message { font-size: 16px; }
 }
 /* Desktop: fill the portal content area beside the navigation rail instead of covering the screen. */
 .ai-tutor.is-inline { position: relative; inset: auto; z-index: auto; height: 100%; min-height: 420px; padding-top: 0; background: transparent; animation: none; }
-.ai-tutor.is-inline .tutor-bar { padding-top: 0; }
+.ai-tutor.is-inline .tutor-bar, .ai-tutor.is-inline .tutor-column { max-width: 1080px; padding-inline: 0; }
+.ai-tutor.is-inline .tutor-bar { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0; border-bottom: 1px solid var(--color-border); }
+.ai-tutor.is-inline .tutor-history-toggle { grid-area: 1 / 1; width: fit-content; border: 0; }
+.ai-tutor.is-inline .tutor-icon { grid-area: 1 / 2; }
 .ai-tutor.is-inline .tutor-composer { padding-bottom: 0; background: transparent; }
 @keyframes tutor-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes tutor-message-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

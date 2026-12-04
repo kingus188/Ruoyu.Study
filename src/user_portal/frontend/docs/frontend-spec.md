@@ -539,7 +539,7 @@ The tutor displays a collapsible conversation history list. See [history and dis
 
 对话历史面板使用现有色彩、字体和按钮样式，列出当前学生的会话，支持打开历史及查看未完成内容。运行中执行提供更新状态和停止，未完成执行可以明确恢复；Enter 与发送按钮遵守同一运行状态约束。SSE 以 `done` 确认本轮完成，停止恰逢服务端已保存时同步历史并保留新草稿。页面离开会清理本地上下文，已保存的服务端历史仍可重新打开。
 
-原有图片选择与压缩、详细答案、思路摘要、等待计时、流式光标、Markdown/公式安全渲染、跳转最新内容及无障碍交互继续沿用。独立的辅导记忆面板支持查看事实/推断、来源原文与对话、更新时间、更正和确认删除；更正/删除使用版本校验，学生/账号变化、退出及卸载清理请求和编辑状态。记忆处理异常提示不影响已保存回答；记忆不写浏览器存储或日志。[AI 辅导对话](../../docs/modules/AiTutor/Conversation.md) 定义页面行为，[Agent 接入合同](../../docs/Integration/AiTutorAgent.md#9-当前实现合同) 定义身份、持久化与流式协议。Portal 不新增数据库，发音能力保持独立。
+原有图片选择与压缩、详细答案、思路摘要、等待计时、流式光标、Markdown/公式安全渲染、跳转最新内容及无障碍交互继续沿用。记忆处理异常提示不影响已保存回答；记忆不写浏览器存储或日志。[AI 辅导对话](../../docs/modules/AiTutor/Conversation.md) 定义页面行为，[Agent 接入合同](../../docs/Integration/AiTutorAgent.md#9-当前实现合同) 定义身份、持久化与流式协议。Portal 不新增数据库，发音能力保持独立。
 
 ## Textbook audio
 
