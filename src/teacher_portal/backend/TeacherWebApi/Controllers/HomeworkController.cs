@@ -123,7 +123,7 @@ public class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        if (string.IsNullOrWhiteSpace(studentId)
+        if (!CanAccessSubject(homework) || string.IsNullOrWhiteSpace(studentId)
             || await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct) == null)
         {
             return Forbidden("无权查看未管辖学生的作业");
@@ -155,9 +155,13 @@ public class HomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return Forbidden("无权查看未管辖学生的作业");
 
+        var allowed = _subjectResolver.GetSubjectIds(User);
+        if (!TeacherListSubject.TrySelect(allowed, Request.Query["subject"], out var subject))
+            return Forbidden("当前教师未授权该学科");
+
         var query = new StringBuilder("api/admin/homework/teacher/tasks?studentId=")
-            .Append(Uri.EscapeDataString(canonicalStudentId));
-        foreach (var key in new[] { "subject", "status", "homeworkType", "page", "size" })
+            .Append(Uri.EscapeDataString(canonicalStudentId)).Append("&subject=").Append(subject);
+        foreach (var key in new[] { "status", "homeworkType", "page", "size" })
         {
             if (Request.Query.TryGetValue(key, out var value) && value.Count > 0)
                 query.Append('&').Append(key).Append('=').Append(Uri.EscapeDataString(value[0]!));
@@ -338,6 +342,10 @@ public class HomeworkController : ControllerBase
         return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
     }
 
+    private bool CanAccessSubject(JsonObject? homework) =>
+        homework?["subject"] is JsonValue value && value.TryGetValue<int>(out var subject)
+        && _subjectResolver.GetSubjectIds(User).Contains(subject);
+
     private async Task<JsonObject?> GetManagedHomeworkAsync(
         Guid homeworkId, Guid teacherId, CancellationToken ct)
     {
@@ -349,7 +357,7 @@ public class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        return !string.IsNullOrWhiteSpace(studentId)
+        return CanAccessSubject(homework) && !string.IsNullOrWhiteSpace(studentId)
                && await ResolveManagedStudentIdAsync(teacherId, studentId, ct) != null
             ? homework
             : null;

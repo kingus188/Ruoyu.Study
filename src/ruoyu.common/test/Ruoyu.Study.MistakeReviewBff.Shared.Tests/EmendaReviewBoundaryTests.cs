@@ -153,7 +153,9 @@ public sealed class EmendaReviewBoundaryTests
         Assert.Equal(503, Code(await Controller(true, true, 2).ReanalyzeAsync(_job, Student, body, default)));
         _reanalysisEnabled = true;
         var controller = Controller(true, true, 2);
-        var job = Job(Question(_question, 2), Question(Guid.NewGuid(), 3));
+        SetupJob(Question(_question, 2), Question(Guid.NewGuid(), 3));
+        Assert.Equal(403, Code(await controller.ReanalyzeAsync(_job, Student, body, default)));
+        var job = Job(Question(_question, 2));
         _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
         _client.Setup(c => c.ReanalyzeAsync(job, 1, key, "Read both pages together.",
             It.Is<int[]>(s => s.SequenceEqual(new[] { 2 })), default)).ReturnsAsync(2);
@@ -184,7 +186,7 @@ public sealed class EmendaReviewBoundaryTests
     [Theory]
     [InlineData(2, 3)]
     [InlineData(3, 2)]
-    public async Task MixedUploadShowsBothOriginalsAndOnlyAssignedQuestions(int assigned, int other)
+    public async Task MixedUploadHidesSharedAndUnassignedOriginalsWhileKeepingAssignedCrops(int assigned, int other)
     {
         var controller = Controller(true, true, assigned);
         var own = Question(_question, assigned);
@@ -196,21 +198,19 @@ public sealed class EmendaReviewBoundaryTests
         _client.Setup(c => c.ListJobsAsync(Student, 1, default)).ReturnsAsync([Job(), Job(foreign), job]);
         _client.Setup(c => c.GetJobAsync(_job, default)).ReturnsAsync(job);
         _client.Setup(c => c.WithResultSummaryAsync(job, default, It.Is<IReadOnlySet<int>>(s => s.SetEquals(new[] { assigned }))))
-            .ReturnsAsync(job with { Questions = [own] });
+            .ReturnsAsync(job.ForSubjects(new HashSet<int> { assigned }));
         var listed = Assert.Single(Data<List<EmendaJob>>(await controller.ListAsync(Student)));
         var detail = Data<EmendaJob>(await controller.GetAsync(_job, Student, default));
         foreach (var visible in new[] { listed, detail })
         {
             Assert.Equal(own, Assert.Single(visible.Questions));
-            Assert.Equal(job.Sources, visible.Sources);
+            Assert.Empty(visible.Sources);
         }
 
         foreach (var source in job.Sources)
         {
-            _client.Setup(c => c.ReadSourceAsync(_job, source.Id, default)).ReturnsAsync(new EmendaImage(original, "image/png"));
-            _client.Setup(c => c.ReadSourceVariantAsync(_job, source.Id, "thumbnail", default)).ReturnsAsync(new EmendaImage([1], "image/jpeg"));
-            Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, source.Id, Student, default));
-            Assert.IsType<FileContentResult>(await controller.SourceAsync(_job, source.Id, Student, default, "thumbnail"));
+            Assert.Equal(404, Code(await controller.SourceAsync(_job, source.Id, Student, default)));
+            Assert.Equal(404, Code(await controller.SourceAsync(_job, source.Id, Student, default, "thumbnail")));
         }
 
         _client.Setup(c => c.ReadCropVariantAsync(_job, _question, 1, 0, "small", default)).ReturnsAsync(new EmendaImage([2], "image/jpeg"));

@@ -207,6 +207,7 @@ public sealed class LoginOptionsBoundaryTests
             builder.UseEnvironment("Testing");
             builder.ConfigureTestServices(services =>
             {
+                services.AddHttpClient("TeacherPortal").ConfigurePrimaryHttpMessageHandler(() => new LearnerMembershipHandler());
                 services.AddHttpClient(IdentityLoginOptionsClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Handler);
                 services.RemoveAll<IStudentInfoFetcher>(); services.AddSingleton(Students.Object);
                 services.RemoveAll<IRoleStore>(); services.AddSingleton(Roles.Object);

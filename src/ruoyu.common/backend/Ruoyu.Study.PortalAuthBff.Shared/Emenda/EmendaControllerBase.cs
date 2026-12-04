@@ -32,6 +32,7 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
     protected bool ReanalysisEnabled => EmendaEnabled && options.TaskReanalysisEnabled;
     protected abstract Task<string> RevisionStudentAsync(string? requested, CancellationToken ct);
     protected virtual bool HasRevisionAccess(EmendaJob job) => true;
+    protected virtual bool CanReanalyze(EmendaJob job) => HasRevisionAccess(job);
     protected virtual bool CanEditSubject(int subject) => subject is >= 1 and <= 9;
 
     [HttpGet("extractions/{id:guid}/reviews")]

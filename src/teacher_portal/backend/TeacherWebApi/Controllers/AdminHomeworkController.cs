@@ -178,6 +178,9 @@ public class AdminHomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return ForbidResult("无权查看未管辖学生的打卡进度");
 
+        if (!await CanReadAssignmentAsync(id, canonicalStudentId, ct))
+            return ForbidResult("无权查看此作业");
+
         var path = $"api/admin/homework/{id}/students-progress"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
@@ -209,6 +212,9 @@ public class AdminHomeworkController : ControllerBase
             return ForbidResult("无权查看未管辖学生的打卡记录");
         }
 
+        if (!await CanReadAssignmentAsync(id, canonicalStudentId, ct))
+            return ForbidResult("无权查看此作业");
+
         var path = $"api/admin/homework/{id}/student-calendar"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
@@ -220,6 +226,16 @@ public class AdminHomeworkController : ControllerBase
     /// teacher, or null when the student is unknown or out of the teacher's scope.
     /// Matching is case-insensitive so client casing never changes the authorization outcome.
     /// </summary>
+    private async Task<bool> CanReadAssignmentAsync(Guid id, string studentId, CancellationToken ct)
+    {
+        using var response = await _proxy.ForwardWithPathAsync("GET", $"api/homework/{id}", null, ct);
+        if (!response.IsSuccessStatusCode) return false;
+        var data = (await response.Content.ReadFromJsonAsync<JsonObject>(ct))?["data"];
+        return data?["subject"] is JsonValue value && value.TryGetValue<int>(out var subject)
+            && _subjectResolver.GetSubjectIds(User).Contains(subject)
+            && string.Equals(data["studentId"]?.GetValue<string>(), studentId, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<string?> ResolveManagedStudentIdAsync(
         Guid teacherId, string requestedStudentId, CancellationToken ct)
     {

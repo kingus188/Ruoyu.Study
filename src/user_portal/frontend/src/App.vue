@@ -1,6 +1,5 @@
 <template>
   <PortalShell
-    v-slot="{ requestPortalSwitch }"
     role="student"
     role-name="学生"
     role-en="STUDENT"
@@ -8,7 +7,6 @@
     :account="userInfo?.username || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
-    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
@@ -32,8 +30,10 @@
     <div v-else-if="studentLanding !== 'ready'" class="ip-page">
       <section v-if="landingMessage" class="ip-panel access-message" role="status">
         <h2>{{ landingMessage }}</h2>
-        <p>{{ studentLanding === 'noAccess' ? '当前账号尚未关联学生，也未开通教师权限。' : '你仍处于登录状态，可以重新检查。' }}</p>
-        <button v-if="studentLanding !== 'noAccess'" type="button" @click="retryStudentLanding(!!pendingLink)">重试</button>
+        <p v-if="studentLanding === 'noLinkedLearner'">关联学生档案后即可使用学生功能。</p>
+        <p v-else>{{ studentLanding === 'noAccess' ? '当前账号尚未关联学生，也未开通教师权限。' : '你仍处于登录状态，可以重新检查。' }}</p>
+        <button v-if="studentLanding === 'noLinkedLearner'" type="button" @click="enterTeacherPortal()">进入教师端</button>
+        <button v-if="studentLanding !== 'noAccess'" type="button" @click="retryStudentLanding()">重试</button>
         <button type="button" @click="logout(); showLogin()">切换账号</button>
       </section>
     </div>
@@ -120,11 +120,9 @@
           :auth-method="userInfo?.authMethod || ''"
           :students="students"
           :current-student-id="selectedStudent?.id || null"
-          :show-teacher-entry="isTeacher"
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
-          @teacher-portal="requestPortalSwitch('teacher')"
           @logout="handleLogout"
         />
       </div>
@@ -201,11 +199,12 @@ const baseTabs = [
 
 const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, restoreSession, navigateToPortal, studentLanding, retryStudentLanding, pendingAction, isTeacher, logout, selectStudent,
+  showLogin, isRestoringSession, restoreSession, studentLanding, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
 const landingMessage = computed(() => ({
   ready: '', checking: '',
   noAccess: '当前账号暂无可用站点',
+  noLinkedLearner: '学生端已开通，尚未关联学生',
   lookupFailed: '暂时无法确认站点权限',
   switchFailed: '暂时无法进入教师站',
 })[studentLanding.value])
@@ -349,8 +348,8 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 // The mounted homework page publishes its badge from the list response it loads anyway, so the
 // count query only serves login/student changes made away from that page. Sign-out always runs
 // so the badge resets instead of surviving into the next session.
-watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => {
-  if (!isLoggedIn.value || activeTab.value !== 'homework') void refreshHomeworkBadge()
+watch(() => [isLoggedIn.value, studentLanding.value, selectedStudent.value?.id] as const, () => {
+  if (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework')) void refreshHomeworkBadge()
 }, { immediate: true })
 
 watch([isLoggedIn, studentLanding], ([newVal]) => {
@@ -371,10 +370,7 @@ const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
 }
-async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
-  try { await navigateToPortal(target, remember) }
-  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
-}
+
 </script>
 
 <style scoped>

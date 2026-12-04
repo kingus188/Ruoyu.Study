@@ -143,7 +143,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     requests.push({ method: req.method, path: url.pathname })
     if (url.pathname.startsWith('/api/ai-tutor/tutoring/')) return serveTutor(req, res, url, json)
-    if (url.pathname === '/api/auth/me') { json({ success: true, userInfo, students: req.headers['x-fixture-no-student'] ? [] : students, hasStudent: !req.headers['x-fixture-no-student'], studentLookupConfirmed: true }); return }
+    if (url.pathname === '/api/auth/me') { json({ success: true, userInfo, students: req.headers['x-fixture-no-student'] ? [] : students, hasStudent: !req.headers['x-fixture-no-student'], studentLookupConfirmed: true, isTeacher: false }); return }
     if (url.pathname === '/api/auth/check-teacher') { json({ success: true, isTeacher: false }); return }
     if (url.pathname === '/api/student/open-subjects') { json({ success: true, data: [{ subject: 2, subjectName: '数学' }] }); return }
     if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 2, displayName: '数学' }], grades: [] }); return }

@@ -111,6 +111,17 @@ public sealed class ConsoleTeachersController(
         return teacher is null ? AdminConsoleResults.NotFound("教师不存在，可能已被移除") : AdminConsoleResults.Ok(Present(teacher, null));
     }
 
+    [HttpPut("teachers/{userId}/student-access")]
+    public ObjectResult SetStudentAccess(string userId, [FromBody] SetStudentAccessRequest request)
+    {
+        if (!Guid.TryParse(userId, out _) || request.Enabled == null)
+            return AdminConsoleResults.Invalid("请选择账户并指定学生端权限");
+        if (!teachers.SetStudentPortalAccess(userId, request.Enabled.Value))
+            return AdminConsoleResults.NotFound("教师不存在，可能已被移除");
+        logger.LogInformation("Console set student portal access: UserId={UserId}, Enabled={Enabled}, Admin={Admin}", userId, request.Enabled, Admin());
+        return AdminConsoleResults.Ok();
+    }
+
     [HttpDelete("teachers/{userId}")]
     public ObjectResult Revoke(string userId)
     {
@@ -153,6 +164,7 @@ public sealed class ConsoleTeachersController(
     private static object Present(TeacherAccount t, ConsoleIdentityAccount? account) => new
     {
         t.Id,
+        t.StudentPortalEnabled,
         t.UserId,
         phone = string.IsNullOrWhiteSpace(t.Phone) ? account?.Phone : t.Phone,
         username = string.IsNullOrWhiteSpace(t.Username) ? account?.DisplayName ?? account?.Username : t.Username,
@@ -172,3 +184,5 @@ public sealed class ConsoleTeachersController(
 public sealed record GrantConsoleTeacherRequest(string? UserId, IReadOnlyList<int>? Subjects);
 
 public sealed record SetConsoleTeacherSubjectsRequest(IReadOnlyList<int>? Subjects);
+
+public sealed record SetStudentAccessRequest(bool? Enabled);

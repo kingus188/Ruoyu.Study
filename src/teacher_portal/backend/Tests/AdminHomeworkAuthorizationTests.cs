@@ -59,6 +59,8 @@ public class AdminHomeworkAuthorizationTests
             Content = new StringContent("{\"success\":true}"),
         };
 
+        public string? DetailStudentId { get; set; }
+
         public FakeHomeworkProxy() : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>()) { }
 
         public override Task<HttpResponseMessage> ForwardAsync(
@@ -73,6 +75,9 @@ public class AdminHomeworkAuthorizationTests
             string method, string path, HttpContent? content, CancellationToken cancellationToken)
         {
             ForwardPaths.Add(path);
+            if (path.StartsWith("api/homework/") && DetailStudentId != null)
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                    { Content = System.Net.Http.Json.JsonContent.Create(new { data = new { studentId = DetailStudentId, subject = 1 } }) });
             return Task.FromResult(NextResponse);
         }
     }
@@ -579,11 +584,30 @@ public class AdminHomeworkAuthorizationTests
             new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
         });
 
+        _fakeProxy.DetailStudentId = "s1";
         await _controller.GetStudentsProgress(Guid.NewGuid(), "S1", CancellationToken.None);
 
-        _fakeProxy.ForwardPaths.Should().HaveCount(1);
-        _fakeProxy.ForwardPaths[0].Should().Contain("studentId=s1");
-        _fakeProxy.ForwardPaths[0].Should().NotContain("teacherId=");
+        _fakeProxy.ForwardPaths.Should().HaveCount(2);
+        _fakeProxy.ForwardPaths[1].Should().Contain("studentId=s1");
+        _fakeProxy.ForwardPaths[1].Should().NotContain("teacherId=");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PeriodicHomeworkForAnotherSubjectDoesNotForwardProgressOrCalendar(bool calendar)
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, [2], [new() { Id = "s1", Name = "A" }]);
+        _fakeProxy.DetailStudentId = "s1"; // The persisted homework has subject 1.
+        var id = Guid.NewGuid();
+
+        var result = calendar
+            ? await _controller.GetStudentCalendar(id, "s1", CancellationToken.None)
+            : await _controller.GetStudentsProgress(id, "s1", CancellationToken.None);
+
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _fakeProxy.ForwardPaths.Should().Equal($"api/homework/{id}");
     }
 
     // Check-in calendar: the BFF gates on Teacher identity and managed students before any
@@ -651,11 +675,12 @@ public class AdminHomeworkAuthorizationTests
         });
 
         // Client casing must not change the outbound value: the canonical ID is forwarded.
+        _fakeProxy.DetailStudentId = canonicalStudentId;
         await _controller.GetStudentCalendar(
             homeworkId, canonicalStudentId.ToUpperInvariant(), CancellationToken.None);
 
-        _fakeProxy.ForwardPaths.Should().HaveCount(1);
-        var path = _fakeProxy.ForwardPaths[0];
+        _fakeProxy.ForwardPaths.Should().HaveCount(2);
+        var path = _fakeProxy.ForwardPaths[1];
         path.Should().StartWith($"api/admin/homework/{homeworkId}/student-calendar");
         path.Should().NotContain("teacherId=");
         path.Should().Contain($"studentId={canonicalStudentId}");

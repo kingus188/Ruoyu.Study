@@ -34,7 +34,7 @@ function createFixture() {
       requests.push({ path: url.pathname, method: req.method, studentId: url.searchParams.get('studentId') })
       if (url.pathname === '/api/auth/me' || url.pathname.endsWith('-login')) {
         const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })).toString('base64url')}.fixture`
-        json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo, students, hasStudent: true, isTeacher: false }); return
+        json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo, students, hasStudent: true, studentLookupConfirmed: true, isTeacher: false }); return
       }
       if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
       if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }

@@ -26,6 +26,17 @@ public class MistakeReviewSubjectRuleTests : TestBase
         UseSubjects(1, 2);
     }
 
+    [Theory]
+    [InlineData("3")]
+    [InlineData("invalid")]
+    public async Task ArchiveRejectsAnUnassignedOrInvalidSubjectBeforeQuerying(string subject)
+    {
+        using var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=" + subject);
+
+        await AssertSubjectForbiddenAsync(response);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
+    }
+
     // ========== GET /api/mistake/{id} ==========
 
     [Fact]

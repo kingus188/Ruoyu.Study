@@ -146,13 +146,13 @@ src/user_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单
    ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
    ├─ 错题（登录后默认）：WorksheetPhotoUpload + EmendaWorkspace→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 日常：DailyModules → 背单词（VocabularyLearning / (VocabularyPlans + VocabularyNotebook) / VocabularyStats）| 听课文（TextbookAudio）
-   └─ 我的：ProfilePanel（关联学生、改密、进入教师端、退出）
+   └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
 `RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 只用于错题页“处理中”区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
@@ -175,8 +175,8 @@ The student switcher selects a linked student. The shared mistake book displays 
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp，过期自动清除 |
 | 401 处理 | API 返回 401 时自动清除登录状态 |
-| 教师身份检测 | 登录后调用 `/api/auth/check-teacher` |
-| SSO 跳转教师门户 | 使用本站 access/refresh token，认证 JSON POST 至所选门户 SSO 端点 |
+| 教师身份检测 | Login and `/me` return current teacher membership |
+| SSO 跳转教师门户 | Automatic authenticated JSON POST to the teacher portal |
 
 **状态管理**（`useAuth` composable）：
 
@@ -306,10 +306,9 @@ Returned upload details offer deletion or a new complete-set extraction.
 
 ### 5. 教师门户跳转
 
-顶栏头像和桌面侧栏账号新增共享账号菜单，包含当前站点、已确认有权限的其他站点、个人中心与本站退出。普通学生不显示教职站点；教师身份检查未知、失败或冲突时不显示对应目标。所有目标统一以当前账号进行认证 JSON 交换，成功后安装目标会话并导航。桌面弹出菜单、手机底部面板；检查时机、身份隔离、键盘行为和验证方式统一见 [账号菜单与站点权限](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。
+Student login and session restoration read current teacher membership and the explicit student portal grant. Teacher-only accounts automatically enter `/teacher/`, including from reminders. A dual account with linked learners follows its saved browser default at sign-in. With no preference or when opening a student reminder, it stays in the student workspace. Its account menu can switch once or save the target as the default. The workspace stays closed during lookup or handoff.
 
-| 功能 | 说明 |
-|------|------|
+------|------|
 | 入口显示 | “我的”页保留原 `isTeacher=true` 教师入口；账号菜单另以当次新鲜检查结果过滤站点 |
 | SSO 跳转 | 共享切换函数发送认证 JSON 到目标端；账号与权限通过后保存目标凭据并导航 |
 

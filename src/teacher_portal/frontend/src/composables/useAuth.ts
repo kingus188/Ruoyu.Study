@@ -1,5 +1,3 @@
-import { switchPortal } from '@shared/utils/portalSwitch'
-import type { PortalRole } from '@shared/utils/portalAccess'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
@@ -164,8 +162,8 @@ export function useAuth() {
     }
     // 仅 1 个授权科目时不显示科目筛选条（见 RecordList.vue 的 v-if 条件），
     // 此时自动选中该唯一科目，查询时携带 subject 参数（与学生端单科目行为一致）。
-    if (teacherSubjects.value.length === 1 && selectedSubject.value == null) {
-      selectedSubject.value = teacherSubjects.value[0]
+    if (teacherSubjects.value.length > 0 && selectedSubject.value == null) {
+      selectedSubject.value = Math.min(...teacherSubjects.value)
     }
 
     initSelectedStudent()
@@ -252,9 +250,7 @@ export function useAuth() {
     return fetch(apiUrl(url), { ...options, headers })
   })
 
-  const navigateToPortal = async (target: PortalRole, remember: boolean) => {
-    if (!await switchPortal('teacher', target, userInfo.value?.userId || '', authToken.value || '', { remember })) showLogin()
-  }
+
 
   const restoreSession = async () => {
     teacherProfileConfirmed.value = false
@@ -326,8 +322,8 @@ export function useAuth() {
             selectedSubject.value = null
           }
           // 仅 1 个授权科目时自动选中（不显示科目筛选条，查询需携带 subject 参数）
-          if (teacherSubjects.value.length === 1 && selectedSubject.value == null) {
-            selectedSubject.value = teacherSubjects.value[0]
+          if (teacherSubjects.value.length > 0 && selectedSubject.value == null) {
+            selectedSubject.value = Math.min(...teacherSubjects.value)
           }
 
           initSelectedStudent()
@@ -387,7 +383,6 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     restoreSession,
-    navigateToPortal,
     setSelectedSubject,
   }
 }

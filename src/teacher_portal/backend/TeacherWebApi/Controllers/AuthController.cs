@@ -197,7 +197,11 @@ public class AuthController : PortalSsoControllerBase
     [Authorize]
     public async Task<IActionResult> CheckTeacher()
     {
-        return await CheckRoleCore();
+        var isTeacher = await CheckRequestedRoleAsync();
+        var callerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        var enabled = isTeacher && !string.IsNullOrWhiteSpace(callerId) && Request.Query["userId"] == callerId
+            && _teacherDb.HasStudentPortalAccess(callerId);
+        return Ok(new Dictionary<string, object> { ["isTeacher"] = isTeacher, ["studentPortalEnabled"] = enabled });
     }
 
     [HttpGet("me")]

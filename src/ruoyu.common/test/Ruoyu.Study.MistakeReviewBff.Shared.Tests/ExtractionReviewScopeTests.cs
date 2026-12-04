@@ -39,7 +39,7 @@ public sealed class ExtractionReviewScopeTests
         f.Controller.Request.QueryString = new QueryString("?studentId=" + unlinked);
         var page = new MistakeItemPageResult();
         page.Items.Add(new MistakeItemDto { Subject = 2, StudentId = unlinked, SourceKind = kind, SourceUploadId = source });
-        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(unlinked, 0, 0, MistakeReviewStatus.Confirmed, 1, 20, default))
+        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(unlinked, 2, 0, MistakeReviewStatus.Confirmed, 1, 20, default))
             .ReturnsAsync(page);
 
         Assert.IsType<ForbidResult>(await f.Controller.MistakeList(default));

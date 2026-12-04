@@ -18,16 +18,8 @@
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="!isHomeworkBoard && teacherSubjects.length > 1" class="subject-selector">
+    <div v-if="(isHomeworkBoard || isMistakeBook) && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
-        <button
-          class="subject-tag-btn"
-          :class="{ active: selectedSubject === null }"
-          @click="setSelectedSubject(null)"
-        >
-          全部
-          <span v-if="subjectCounts" class="subject-tag-count">{{ subjectCounts.all }}</span>
-        </button>
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
@@ -36,7 +28,7 @@
           @click="setSelectedSubject(option.value)"
         >
           {{ option.displayName }}
-          <span v-if="subjectCounts?.bySubject[option.value] != null" class="subject-tag-count">{{ subjectCounts.bySubject[option.value] }}</span>
+          <span v-if="subjectCounts?.[option.value] != null" class="subject-tag-count">{{ subjectCounts[option.value] }}</span>
         </button>
       </div>
     </div>
@@ -309,7 +301,7 @@ const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
 const homeworkProgress = ref<Record<string, StudentProgress>>({})
 
 // Mistake archive size per authorized subject, read as page totals; null until known.
-const subjectCounts = ref<{ all: number; bySubject: Record<number, number> } | null>(null)
+const subjectCounts = ref<Record<number, number> | null>(null)
 const sectionSubjectName = computed(() => selectedSubject.value == null
   ? '全部学科'
   : enumOptions.value.subjects.find(option => option.value === selectedSubject.value)?.displayName ?? '错题')
@@ -501,14 +493,14 @@ const loadRecords = async () => {
 
 defineExpose({ refresh: loadRecords, openCreateTask })
 
-/** Read the total for all subjects and each authorized subject; a failure only hides the numbers. */
+/** Read the total for each assigned subject; a failure only hides the numbers. */
 const loadSubjectCounts = async (context: ListRequest) => {
   const studentId = context.student
   if (!studentId) return
-  const pageTotal = async (subject?: number) => {
+  const pageTotal = async (subject: number) => {
     const params = new URLSearchParams({ page: '1', pageSize: '1' })
     params.append('studentId', studentId)
-    if (subject != null) params.append('subject', subject.toString())
+    params.append('subject', subject.toString())
     const response = await apiFetch(`/api/mistake/list?${params}`, { signal: context.signal })
     const result = await response.json()
     if (!result.success) throw new Error('Count unavailable.')
@@ -516,9 +508,9 @@ const loadSubjectCounts = async (context: ListRequest) => {
   }
   const subjects = teacherSubjects.value.length > 1 ? [...teacherSubjects.value] : []
   try {
-    const [all, ...perSubject] = await Promise.all([pageTotal(), ...subjects.map(subject => pageTotal(subject))])
+    const perSubject = await Promise.all(subjects.map(subject => pageTotal(subject)))
     if (!context.current()) return
-    subjectCounts.value = { all, bySubject: Object.fromEntries(subjects.map((subject, i) => [subject, perSubject[i]])) }
+    subjectCounts.value = Object.fromEntries(subjects.map((subject, i) => [subject, perSubject[i]]))
   } catch {
     if (context.current()) subjectCounts.value = null
   }
@@ -568,8 +560,7 @@ const loadHomeworkRecords = async (context: ListRequest) => {
   // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
     studentId: context.student,
-    // 作业页按状态而不是学科筛选；审核/错题页选中的学科不能遮蔽该生的任务。
-    subject: undefined,
+    subject: context.subject ?? undefined,
     page: context.page,
     size: pageSize.value,
   }, context.signal)

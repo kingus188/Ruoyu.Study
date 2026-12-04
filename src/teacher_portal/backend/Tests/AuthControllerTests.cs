@@ -447,6 +447,21 @@ public class AuthControllerTests : TestBase
         ((bool)payload["isTeacher"]).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("teacher-account", true)]
+    [InlineData("other-account", false)]
+    public async Task CheckTeacher_ExposesStudentGrantOnlyForAuthenticatedAccount(string caller, bool expected)
+    {
+        SetupHttpContextWithClaims([new(ClaimTypes.NameIdentifier, caller)]);
+        _controller.Request.QueryString = new QueryString("?userId=teacher-account");
+        _mockRoleStore.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _mockTeacherDbService.Setup(d => d.HasStudentPortalAccess("teacher-account")).Returns(true);
+
+        var response = AssertResult<OkObjectResult>(await _controller.CheckTeacher());
+        var payload = AssertValue<Dictionary<string, object>>(response);
+        Assert.Equal(expected, payload["studentPortalEnabled"]);
+    }
+
     // ========== GetCurrentUser (Me) tests ==========
 
     [Fact]

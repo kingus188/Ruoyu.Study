@@ -77,21 +77,14 @@ public class MistakeReviewController : ControllerBase
         if (pageSize <= 0) pageSize = 20;
         if (pageSize > 50) pageSize = 50;
 
-        var subjectParam = Request.Query["subject"].ToString();
-        int? selectedSubject = null;
-        if (!string.IsNullOrWhiteSpace(subjectParam) && int.TryParse(subjectParam, out var subjectVal))
-        {
-            if (subjectVal > 0 && reviewerSubjects.Contains(subjectVal))
-            {
-                selectedSubject = subjectVal;
-            }
-        }
+        if (!TeacherListSubject.TrySelect(reviewerSubjects, Request.Query["subject"], out var selectedSubject))
+            return SubjectForbidden();
 
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(
                 studentId,
-                selectedSubject ?? 0,
+                selectedSubject,
                 0,
                 MistakeReviewStatus.Confirmed,
                 page,
@@ -107,7 +100,7 @@ public class MistakeReviewController : ControllerBase
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
             var items = grpcResponse.Items
-                .Where(item => reviewerSubjects.Contains(item.Subject))
+                .Where(item => item.Subject == selectedSubject)
                 .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || !ExtractionReviewScope.IsExtraction(item))
                 .Select(item =>
             {

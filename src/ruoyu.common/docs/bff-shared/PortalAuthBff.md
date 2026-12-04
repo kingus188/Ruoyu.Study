@@ -333,28 +333,13 @@ public class EnumOptionsSettings
 
 ## 同域连续切换契约
 
-两端保留各自密码/短信登录表单，共用 `portalSwitch.ts`，在同一 origin 的 `/`、`/teacher/` 之间切换。
+Password and SMS login, session restoration and learner business operations read live Teaching Staff membership. Student login and `/me` return `isTeacher` and `studentPortalEnabled`. A teacher without the explicit grant receives an empty learner list and automatically enters `/teacher/`, including from reminders. Existing teachers start with the grant disabled. An administrator can enable it in Teacher Management for a specific linked account. A dual account with confirmed learner mappings may switch either way through its account menu. Checking the default-site option before a successful switch records the destination under the existing browser key `defaultPortal:<accountId>`. A one-time switch preserves the previous preference. Fresh sign-in follows an authorized default, or stays at the entry site if none applies. A student reminder or pending student action keeps a dual account at the student site. Restoring a session preserves the chosen site. With no mapped learner, the student site explains the missing mapping and offers a button to enter the Teacher Portal. An unavailable mapping lookup leaves the student workspace closed until retry.
 
-- 目标端分别接收 `POST /api/auth/sso`、`POST /teacher/api/auth/sso`（代理移除门户前缀）。请求为 JSON `{ refreshToken }`，携带当前门户的 `Authorization: Bearer`；旧匿名表单/HTML 返回契约由此替换。
-- 既有 JWT 中间件验证当前 access token。`PortalSwitchGrant` 通过既有 `IIdentityTokenExchange` 和目标端自己的 AppId/AppSecret 请求 SignaCore，交换结果必须属于同一个认证账号且包含完整凭据。客户端不能指定另一个账号或应用密钥。
-- SignaCore 每跳按凭据当前所属应用到目标应用的显式有向信任检查，同时检查账号、应用和目标准入。派生凭据可以继续交换；不同应用签发独立凭据，不轮换来源凭据。两端完整双向覆盖需要两条明确配置的信任；代码不假定部署已存在这些记录。
-- 教师同时要求最新目标角色和本地身份，复用普通登录的科目/学生初始化。学生目标必须有当前账号的有效学生关联；普通学生登录无关联时的原行为保持不变。前端菜单仅控制展示，目标后端始终再次检查权限。
-- The target returns the successful login result as non-cacheable JSON. A failed switch leaves the existing portal credentials intact. 跨站浏览器请求被拒绝；JSON/Bearer 不使用自动附带的 Cookie 认证。凭据只在请求/响应体中传递，不进 URL、日志或内联脚本。
-- 学生 access/refresh 分别使用 `authToken`/`userRefreshToken`，教师使用 `teacherAuthToken`/`teacherRefreshToken`。各端退出仅清除本站凭据。旧通用 `refreshToken` 可能被其他门户覆盖，不能用作迁移回退；缺少本站刷新凭据时要求本站重新登录一次。
-- 前端比对结果账号、目标权限和完整凭据后才替换目标登录状态；清除该目标旧学生/科目选择。请求期间源端退出/换账号或目标凭据变化会丢弃结果。失败保留源端和目标原会话；目标原为其他账号时只在成功后替换。存储写入失败尝试恢复旧值并停止导航。
-- 沿用 SignaCore 的现有有效期、同应用轮换和各应用独立撤销规则；本能力不增加全站退出。同一 Portal 内的自动续期见[会话续期契约](#会话续期契约)。
+Each switch posts the current bearer and refresh credentials to the destination SSO endpoint. The destination independently checks the same account and its current access. Student admission for teachers requires both the explicit grant and a linked learner. After success the browser replaces the current history entry and clears the source session credentials. A failed exchange preserves them for retry.
 
-The browser saves a default site under the authenticated account ID when the user opts in and the target SSO succeeds. A one-time switch preserves the previous choice. On a later password or SMS sign-in, a different default triggers one ordinary SSO request. The destination checks current teacher membership or student mapping before navigation. A 403 removes the matching default. An ambiguous or temporary failure keeps the preference and leaves the user signed in on the source site. Session restoration, SSO arrivals and explicit student reminder links keep their requested destination.
+The student BFF rejects teacher-only sessions with 403 before authenticated learner operations and inbound student SSO. Membership service failures return 503. Older membership replies without the explicit grant keep teachers restricted. Learner operations continue to enforce their student mappings. The grant permits student-mode actions for all learner profiles linked to this account. Revocation takes effect at the next protected request. Administrator console sessions use their independent policy.
 
-### Student sign-in without a linked student
-
-On an explicit student password or SMS sign-in with a confirmed empty mapping, the student site checks teacher membership. A confirmed teacher proceeds directly through the normal teacher SSO admission, even from a student reminder or with a saved student default. This path neither reads nor updates the default site, including on denial. The teacher landing page accepts an empty student list without a binding prompt.
-
-When both checks confirm absence, the student site offers account switching. An unavailable mapping or membership lookup leaves the source session open with a retry action. Retrying reads the authenticated account's mappings again. A failed teacher exchange also offers retry. Session restoration does not start this automatic exchange. Deploy the student BFF before the frontend so that an empty mapping can be confirmed.
-
-发布顺序：先部署允许多跳的 SignaCore，确认两条有向信任和目标准入，再同步发布两个 BFF 和前端。旧页面需要刷新以使用 JSON 请求。回滚时先回滚门户，再回滚 SignaCore；无需数据库迁移，回滚提供方会停止继续交换，不恢复已经撤销的权限。
-
-验证：共享认证测试、两个门户后端测试、两端 `npm run build`，以及仓库根的 `node --test tests/frontend/portal-switch.test.cjs tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs`。真实 SignaCore、三个真实 BFF 与生产前端的本机浏览器验收见[测试入口](../../../../tests/frontend/README.md#continuous-portal-switching)。
+Release the BFFs and matching frontends together. The student-to-teacher handoff requires the existing SignaCore trust between the two portal applications.
 
 ## 会话续期契约
 

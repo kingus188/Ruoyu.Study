@@ -1,0 +1,40 @@
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
+
+namespace WebApi.Services;
+
+internal sealed record TeacherMembership(bool IsTeacher, bool StudentPortalEnabled)
+{
+    public static async Task<TeacherMembership?> ReadAsync(IHttpClientFactory clients, string userId, string? phone,
+        string authorization, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(authorization)) return null;
+        using var client = clients.CreateClient("TeacherPortal");
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone ?? "")}");
+        request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        try
+        {
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) return null;
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("isTeacher", out var value)) return null;
+            if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            var enabled = result.TryGetProperty("studentPortalEnabled", out var grant) && grant.ValueKind == JsonValueKind.True;
+            return new(value.GetBoolean(), value.GetBoolean() && enabled);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    public static Task<TeacherMembership?> ReadCallerAsync(HttpContext context, IHttpClientFactory clients)
+    {
+        var user = context.User;
+        var id = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub") ?? "";
+        var phone = user.FindFirstValue("phone") ?? user.FindFirstValue("phone_number");
+        return ReadAsync(clients, id, phone, context.Request.Headers.Authorization.ToString(), context.RequestAborted);
+    }
+}
