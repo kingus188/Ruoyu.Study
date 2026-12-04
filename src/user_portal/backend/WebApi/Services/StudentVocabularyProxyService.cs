@@ -24,6 +24,7 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
         "VOCAB_NOTEBOOK_REMOVE_FORBIDDEN", "VOCAB_NOTEBOOK_ACTOR_INVALID", "VOCAB_NOTEBOOK_ITEM_NOT_REJECTED",
         "VOCAB_PRACTICE_INVALID", "VOCAB_PRACTICE_ANSWER_INVALID", "VOCAB_PRACTICE_EMPTY",
         "VOCAB_PRACTICE_ROUND_INVALID", "VOCAB_PRACTICE_CONFLICT", "VOCAB_PRACTICE_NOT_FOUND",
+        "SCREENING_INVALID", "SCREENING_CONFLICT", "SCREENING_NOT_FOUND", "SCREENING_BOOK_UNAVAILABLE", "SCREENING_EMPTY",
         "VOCAB_FAMILY_SOURCE_FORBIDDEN", "VOCAB_FAMILY_INVALID",
         "VOCAB_PHOTO_INVALID", "VOCAB_PHOTO_IMPORT_UNAVAILABLE"
     };
@@ -65,6 +66,11 @@ public sealed class StudentVocabularyProxyService(IHttpClientFactory clients)
                     && text != null && KnownCodes.Contains(text) ? text : "VOCAB_INVALID_REQUEST";
                 return Error(status, code, code switch
                 {
+                    "SCREENING_EMPTY" => "这本词书还没有可筛查的词，请选择其他词书",
+                    "SCREENING_BOOK_UNAVAILABLE" => "这本词书暂不可用，请重新选书",
+                    "SCREENING_CONFLICT" => "筛查进度已更新，请返回生词本继续当前任务",
+                    "SCREENING_NOT_FOUND" => "未找到筛查任务或题目，请返回生词本重新读取",
+                    "SCREENING_INVALID" => "筛查选项无效，请重新读取题目",
                     "VOCAB_PRACTICE_EMPTY" => "这个单元暂无可练习的词义，请选择其他单元",
                     "VOCAB_PRACTICE_CONFLICT" or "VOCAB_PRACTICE_NOT_FOUND" => "练习记录已变化，请重新读取最近的练习",
                     "VOCAB_PRACTICE_ANSWER_INVALID" => "请输入英文拼写，或选择不认识",

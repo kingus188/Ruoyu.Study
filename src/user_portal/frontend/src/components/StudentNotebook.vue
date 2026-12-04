@@ -7,6 +7,7 @@
         <span><strong>{{ summary.meanings.toLocaleString('zh-CN') }}</strong> 条释义</span>
       </p>
     </header>
+    <BookScreening :key="studentId" :student-id="studentId" :fetcher="fetcher" @changed="refreshAfterWrite" @session="value => emit('session', value)" />
     <div class="notebook-tools">
       <section class="add-words" aria-labelledby="add-words-title">
         <h3 id="add-words-title">添加生词</h3>
@@ -52,6 +53,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import VocabularyNotebook, { type NotebookItem } from '@shared/components/data/VocabularyNotebook.vue'
+import BookScreening from './BookScreening.vue'
+const emit = defineEmits<{ session: [boolean] }>()
 
 const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response> }>()
 const catalog = ref<InstanceType<typeof VocabularyNotebook> | null>(null)

@@ -92,7 +92,7 @@
           <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
           <div v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`" class="plan-settings">
             <VocabularyPlans :initial-edit="openScopeEditor" />
-            <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" />
+            <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" @session="vocabularySession = $event" />
           </div>
           <VocabularyStats v-else embedded />
         </section>
@@ -446,8 +446,17 @@ const dismissTip = () => {
 .ip-page.is-session { height: 100%; }
 .ip-page.is-session > :not(.vocabulary-area),
 .ip-page.is-session .vocabulary-tabs { display: none; }
+.ip-page.is-session .plan-settings > :deep(:not(.notebook-page)),
+.ip-page.is-session :deep(.notebook-page > :not(.screening)) { display: none; }
 .ip-page.is-session .vocabulary-area { flex: 1; min-height: 0; }
+.ip-page.is-session .plan-settings,
+.ip-page.is-session :deep(.notebook-page),
+.ip-page.is-session :deep(.screening),
+.ip-page.is-session :deep(.screening > .learning),
 .ip-page.is-session .vocabulary-area > .learning { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+
+.ip-page.is-session :deep(.screening),
+.ip-page.is-session :deep(.notebook-page) { padding: 0; margin: 0; border: 0; background: transparent; }
 
 .vocabulary-tabs {
   display: flex;

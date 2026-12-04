@@ -11,7 +11,7 @@ class LearningError extends Error {
 
 type StudyProgress = { label: string } & ({ done: number; total: number } | { text: string })
 
-export function useVocabularyLearning() {
+export function useVocabularyLearning(dailyEnabled = true) {
   const { isLoggedIn, selectedStudent, apiFetch, showLogin, openStudentSelector } = useAuth()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
   const today = ref<VocabularyToday | null>(null)
@@ -282,8 +282,8 @@ export function useVocabularyLearning() {
     composing.value = false
     letters.value = isSpelling.value ? (value?.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
-  watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
-  const dayRefresh = setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000)
+  if (dailyEnabled) watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
+  const dayRefresh = dailyEnabled ? setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000) : undefined
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
   return { extraBatch, canStartExtra, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }
