@@ -11,6 +11,7 @@ export interface Student {
 export interface TeacherUserInfo {
   userId: string
   phone: string
+  displayName?: string | null
   username?: string
   authMethod?: string
   roles?: string[]

@@ -1,5 +1,5 @@
 <template>
-  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :inert="menuOpen || immersive">
+  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
       <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
         <span class="rail-seal">若</span>
@@ -38,7 +38,7 @@
           <span class="rail-avatar">{{ avatarText }}</span>
           <span class="rail-account-copy">
             <b>{{ userName }}</b>
-            <small>{{ roleName }}</small>
+            <small>{{ role === 'teacher' ? subjectSummary : roleName }}</small>
           </span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
@@ -90,13 +90,18 @@
           @click="openAccountMenu"
         >
           <span class="account-avatar">{{ avatarText }}</span>
-          <span class="account-site-label">{{ roleName }}</span>
+          <span v-if="role === 'teacher'" class="teacher-identity">
+            <strong>{{ userName }}</strong>
+            <small :class="{ 'wide-subjects': teachingSubjects.length > 2 }">{{ subjectSummary }}</small>
+            <small v-if="teachingSubjects.length > 2" class="compact-subjects">任教 {{ teachingSubjects.length }} 科</small>
+          </span>
+          <span v-else class="account-site-label">{{ roleName }}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </header>
 
       <main class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
-        <slot />
+        <slot :request-portal-switch="requestPortalSwitch" />
       </main>
 
       <nav v-if="isAuthenticated" class="portal-tabbar" aria-label="底部导航">
@@ -121,21 +126,44 @@
       v-if="menuOpen && isAuthenticated && menuAnchor"
       :role="role"
       :user-name="userName"
+      :teaching-subjects="teachingSubjects"
+      :avatar-text="avatarText"
       :account="account"
-      :anchor="menuAnchor"
-      :account-id="accountId || ''"
+      :account-id="accountId"
       :auth-token="authToken || ''"
+      :anchor="menuAnchor"
       @close="menuOpen = false"
       @profile="$emit('select', 'me')"
       @logout="$emit('logout')"
+      @switch-portal="requestPortalSwitch"
     />
-
+    <ConfirmDialog
+      :visible="!!switchTarget"
+      :title="`切换到${targetLabel}站？`"
+      description="可以只切换这一次，也可以记住这个账号在此浏览器的默认站点。"
+      :confirm-text="rememberTarget ? '设为默认并切换' : '仅本次切换'"
+      confirm-btn-class="primary"
+      managed-focus
+      @cancel="switchTarget = null"
+      @confirm="confirmSwitch"
+    >
+      <template #extra>
+        <label class="default-portal-choice">
+          <input v-model="rememberTarget" type="checkbox">
+          下次登录时默认进入{{ targetLabel }}站
+        </label>
+      </template>
+    </ConfirmDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { switchPortal } from '../../utils/portalSwitch'
+import { useToast } from '../../composables/useToast'
+import type { PortalRole } from '../../utils/portalAccess'
 import { vPortalTouchFocus } from '../../utils/portalTouchFocus'
+import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PortalAccountMenu from './PortalAccountMenu.vue'
 
 export interface PortalTab {
@@ -152,6 +180,7 @@ const props = withDefaults(defineProps<{
   roleName: string
   roleEn: string
   userName: string
+  teachingSubjects?: string[]
   account?: string
   accountId?: string
   authToken?: string | null
@@ -166,6 +195,7 @@ const props = withDefaults(defineProps<{
   /** A full-screen page layer is open above the shell. */
   immersive?: boolean
 }>(), {
+  teachingSubjects: () => [],
   account: '',
   accountId: '',
   authToken: '',
@@ -182,9 +212,39 @@ const emit = defineEmits<{
   logout: []
 }>()
 
+const switchTarget = ref<PortalRole | null>(null)
+const rememberTarget = ref(false)
+const targetLabel = computed(() => switchTarget.value === 'teacher' ? '教师' : '学生')
+
+function requestPortalSwitch(target: PortalRole) {
+  if (!props.isAuthenticated || target === props.role) return
+  rememberTarget.value = false
+  switchTarget.value = target
+}
+
+const { showToast } = useToast()
+async function confirmSwitch() {
+  const target = switchTarget.value
+  if (!target) return
+  switchTarget.value = null
+  try {
+    if (!await switchPortal(props.role, target, props.accountId, props.authToken || '', { remember: rememberTarget.value }))
+      showToast('请重新登录后再切换站点', 'warning')
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : '切换失败，请重试', 'warning')
+  }
+}
+
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
-const accountMenuLabel = computed(() => `账号菜单，当前${props.roleName}`)
+const subjectSummary = computed(() => {
+  const subjects = props.teachingSubjects
+  if (!subjects.length) return '未分配学科'
+  if (subjects.length <= 2) return subjects.join('、')
+  return `${subjects.slice(0, 2).join('、')} 等 ${subjects.length} 科`
+})
+const accountMenuLabel = computed(() => props.role === 'teacher'
+  ? `账号菜单，${props.userName}，${subjectSummary.value}` : `账号菜单，当前${props.roleName}`)
 
 const openAccountMenu = (event: MouseEvent) => {
   if (!props.isAuthenticated) return
@@ -194,11 +254,12 @@ const openAccountMenu = (event: MouseEvent) => {
 
 watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.account, props.role, props.activeTab], () => {
   menuOpen.value = false
+  switchTarget.value = null
 })
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const badgeText = (count: number) => count > 99 ? '99+' : String(count)
-const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role] || '若'))
+const avatarText = computed(() => props.role === 'teacher' ? Array.from(props.userName)[0] || '教' : '学')
 const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
 
 const icons: Record<string, string> = {
@@ -412,6 +473,17 @@ const icons: Record<string, string> = {
 
 .account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); }
 .account-site-label { font-family: var(--font-sans); font-size: 11px; white-space: nowrap; }
+.teacher-identity { display: flex; flex-direction: column; gap: 2px; text-align: left; max-width: min(26vw, 15em); line-height: 1.15; }
+.teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
+.teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
+.teacher-identity .compact-subjects { display: none; }
+@media (max-width: 600px) {
+  .teacher-identity strong { font-size: 14px; }
+  .teacher-identity small { font-size: 10px; }
+  .teacher-identity .wide-subjects { display: none; }
+  .teacher-identity .compact-subjects { display: block; }
+}
 .topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
 .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 

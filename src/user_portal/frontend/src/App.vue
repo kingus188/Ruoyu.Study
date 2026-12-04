@@ -1,5 +1,6 @@
 <template>
   <PortalShell
+    v-slot="{ requestPortalSwitch }"
     role="student"
     role-name="学生"
     role-en="STUDENT"
@@ -120,6 +121,8 @@
           :auth-method="userInfo?.authMethod || ''"
           :students="students"
           :current-student-id="selectedStudent?.id || null"
+          :show-teacher-entry="dualPortalAccess"
+          @teacher-portal="requestPortalSwitch('teacher')"
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
@@ -199,7 +202,7 @@ const baseTabs = [
 
 const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, restoreSession, studentLanding, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
+  showLogin, isRestoringSession, restoreSession, studentLanding, dualPortalAccess, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
 const landingMessage = computed(() => ({
   ready: '', checking: '',

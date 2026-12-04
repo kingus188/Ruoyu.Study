@@ -178,6 +178,10 @@ async function open(width, height, empty = false, keyboard = false) {
     }
   }, { students, userInfo, empty, keyboard })
   await page.goto(base)
+  if (empty) {
+    await page.getByRole('heading', { name: '当前账号暂无可用站点' }).waitFor()
+    return page
+  }
   await page.getByRole('button', { name: '答疑', exact: true }).first().waitFor()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click())
@@ -296,12 +300,27 @@ async function screenshot(page, name) {
     const stablePrefix = '### 第 1 题\n\n第一题答案为 $x=2$。\n\n```text\n' + 'wide_equation_'.repeat(70) + '\n```\n\n'
       + '已完成的解释段落。\n\n'.repeat(16) + '### 第 2 题\n\n继续'
     const stableTail = '解答第二题，结果为 $y=3$。\n\n检查完毕。'
-    nextReply = { chunks: [event('reasoning', '先检查已知条件。'), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
-    await page.locator('#ai-tutor-input').fill('Explain two questions'); await click(page, '[data-tutor-send]')
+    const longExcerpt = '先整理题目给出的数量关系，再把每一步用到的条件写清楚。'.repeat(6) + '列出两个方程。'
+    const nextExcerpt = '接下来用代入法消去未知数，再检查结果是否满足原题。'
+    nextReply = { chunks: [event('reasoning', longExcerpt), event('reasoning', nextExcerpt), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
+    await page.locator('#ai-tutor-input').fill('这两道方程题该怎么解？'); await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-reasoning]').waitFor()
-    check(await page.locator('.tutor-reasoning-excerpt').innerText() === '先检查已知条件。', 'a real summary fragment previews inside the disclosure')
+    check(await page.locator('.tutor-reasoning-excerpt').innerText() === longExcerpt, 'a real summary fragment previews inside the disclosure')
     check(await page.locator('[data-tutor-reasoning] [data-tutor-elapsed]').isVisible() && !await page.locator('[data-tutor-typing]').count(), 'summary and elapsed time share one row')
     check(!(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open)), 'summary is compact by default')
+    const excerpt = page.locator('.tutor-reasoning-excerpt')
+    function excerptBounds(el) {
+      const row = el.getBoundingClientRect(), text = el.firstElementChild.getBoundingClientRect()
+      return { start: text.left - row.left, end: text.right - row.right, height: row.height, lines: text.height / row.height }
+    }
+    const before = await excerpt.evaluate(excerptBounds)
+    if (width === 390) await screenshot(page, 'folded-reasoning-before')
+    gates.shift()()
+    await page.waitForFunction(tail => document.querySelector('.tutor-reasoning-excerpt')?.textContent.endsWith(tail), nextExcerpt)
+    const after = await excerpt.evaluate(excerptBounds)
+    check(after.start < before.start && Math.abs(after.end) < 1 && after.height === before.height && after.lines === 1,
+      'appended text beyond 120 characters moves the folded single line left and keeps its end visible')
+    if (width === 390) await screenshot(page, 'folded-reasoning-after')
     await click(page, '[data-tutor-reasoning] summary'); gates.shift()()
     await page.waitForFunction(() => document.querySelector('[data-tutor-reasoning] p')?.textContent.includes('再确认单位'))
     check(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open), 'incoming summary fragments preserve the reader expansion choice')
@@ -547,7 +566,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
   check(await keyboard.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'keyboard photo cleanup releases its preview')
   await keyboard.close()
   const empty = await open(390, 844, true)
-  check(await empty.getByRole('heading', { name: '先选择一名学生' }).isVisible(), 'missing student empty state')
+  check(await empty.getByRole('button', { name: '答疑', exact: true }).count() === 0, 'an unmapped student cannot enter the tutor')
   check(await empty.locator('#ai-tutor-input').count() === 0, 'missing student cannot compose'); await empty.close()
   check(chats.every(body => Object.keys(body).every(key => ['conversationId','messages','reasoning'].includes(key)) && body.reasoning === true
     && body.messages.every(m => m.role === 'user')), 'real chat payloads contain only messages and the existing reasoning opt-in')
