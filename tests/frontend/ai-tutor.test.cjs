@@ -363,8 +363,10 @@ test('a silent stream and a dropped recovery feed reattach by snapshot without d
   assert.equal(h.requests[0].init.signal.aborted, true)
   await sending
   const feed = savedStream(h)
-  feed.write(sseEvent('snapshot', {reasoning:'先读题。',text:'第一步。'}))
-  await tick(); feed.end()
+  feed.write(sseEvent('snapshot', {text:'第一步。'}))
+  await tick()
+  assert.equal(s.messages.value[1].reasoning, '先读题。', 'a legacy answer-only snapshot preserves the visible summary')
+  feed.end()
   const resumeRead = await backoff.promise
   resumeRead(); await tick()
   assert.match(h.requests[2].url, /\/events\?studentId=s$/)

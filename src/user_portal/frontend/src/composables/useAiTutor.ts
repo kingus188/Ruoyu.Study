@@ -494,7 +494,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const previous = active
     if (!previous) {
       if (execution.value && execution.value.status !== 'running' && !uncertainId) return
-      return restorePending(uncertainId ?? bookmark(), true)
+      return restorePending(uncertainId ?? execution.value?.id ?? bookmark(), true)
     }
     if (previous.recoveryId) {
       cancel(previous); active = undefined; busy.value = false
@@ -539,7 +539,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
           if (event === 'snapshot') {
             if (data.reasoning !== undefined && typeof data.reasoning !== 'string') throw new Error(unreadable)
             priorSummary = answer.reasoning || priorSummary
-            answer.reasoning = data.reasoning ?? ''
+            // Older feeds snapshot only the answer. Keep the summary already received for this turn.
+            if (data.reasoning !== undefined) answer.reasoning = data.reasoning
             answer.content = data.text
           } else if (event === 'reasoning') answer.reasoning = (answer.reasoning ?? '') + data.text
           else answer.content += data.text
