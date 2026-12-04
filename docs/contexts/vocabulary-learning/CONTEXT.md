@@ -14,6 +14,10 @@ _Avoid_: Homework, Periodic Check-In
 The source of new words: one or more word books in order, each of which can be limited to certain units. Once the new words in the scope are learned, both groups are scheduled from already-learned words until a word book or unit is added. Scope Expansion means adding a book, adding a unit, or changing some units to the whole book; deleting, replacing a book and reordering are not expansions.
 _Avoid_: Book, Range
 
+**Book Screening**:
+
+Book screening is a learner-initiated, resumable task for discovering vocabulary notebook candidates in a whole book. Lexarbor owns one selected book per learner and preserves progress when a learner switches between unfinished books. It freezes one target meaning per distinct word, and records the initial answer separately from a recheck. Confirmed candidates enter the normal vocabulary notebook. Screening is independent of the daily schedule and check-in.
+
 **Vocabulary Notebook**:
 Each Student's single vocabulary notebook, to which the student or their English teacher adds meanings, either by searching or from a confirmed photo of a printed word list; meanings in it that are available to learn (not pending review) and have no Memory Card yet are learned first as new words. It is not a segment of the Plan Scope and does not count toward the plan's total word count or Learning Progress.
 _Avoid_: Plan Scope, Error-prone Meaning, custom word book

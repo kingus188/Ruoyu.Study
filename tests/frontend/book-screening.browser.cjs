@@ -1,0 +1,212 @@
+// Student production UI with a local synthetic vocabulary API.
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const path = require('node:path')
+const { chromium } = require('playwright')
+const root = path.resolve(__dirname, '../..')
+
+async function checkBatchReview(page, task) {
+  const candidates = Array.from({ length: 52 }, (_, index) => ({
+    taskId: index === 51 ? 'paused-task' : task.id, questionId: 'word-' + index,
+    bookName: index === 51 ? '常用短语' : task.bookName, word: ['maintain', 'keep up'][index - 50] ?? 'sample-' + index,
+    meaning: '保持', meaningId: 'meaning-' + index, outcome: index < 50 ? 'unknown' : 'wrong', review: null,
+  }))
+  const reviews = []
+  let failNext = false
+  const handler = async route => {
+    const req = route.request(), url = new URL(req.url()), body = req.postDataJSON()
+    const pending = candidates.filter(row => row.review !== 'correct')
+    const wrong = pending.filter(row => row.outcome === 'wrong' && !row.review)
+    const ok = data => route.fulfill({ json: { success: true, data } })
+    if (url.pathname.endsWith('/candidates')) {
+      const start = (Number(url.searchParams.get('page')) - 1) * 50
+      return ok({ total: pending.length, reviewable: wrong.length, items: pending.slice(start, start + 50) })
+    }
+    if (url.pathname.endsWith('/reviews/next')) {
+      if (failNext) { failNext = false; return route.fulfill({ status: 503, json: { success: false } }) }
+      const row = wrong[0]
+      return ok(row ? { remaining: wrong.length, task: { ...task, id: row.taskId, bookName: row.bookName }, question: {
+        questionId: 'retry-' + row.questionId, word: row.word, position: 1,
+        options: [{ optionId: 'yes', text: '保持' }, { optionId: 'no', text: '移动' }],
+      } } : { remaining: 0, question: null })
+    }
+    if (url.pathname.endsWith('/answers')) {
+      const row = candidates.find(r => 'retry-' + r.questionId === body.questionId)
+      assert(url.pathname.endsWith('/' + row.taskId + '/answers'))
+      if (!row.review) {
+        row.review = body.optionId === 'yes' ? 'correct' : 'wrong'
+        reviews.push(row.word)
+        if (reviews.length === 1) failNext = true
+      }
+      return ok(task)
+    }
+    return ok({ task, pending: pending.length })
+  }
+  await page.route('**/screening**', handler)
+  try {
+    await page.reload()
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByRole('tab', { name: '学习计划' }).click()
+    await page.getByRole('button', { name: /查看待加入的 52 个词/ }).click()
+    await page.getByRole('checkbox', { name: /sample-0.*保持.*想不起来/ }).waitFor()
+    await page.getByRole('button', { name: '下一页' }).click()
+    await page.getByRole('checkbox', { name: /maintain.*待复核/ }).waitFor()
+    assert(!(await page.locator('.screening').textContent()).includes('保持'))
+    assert.equal(await page.getByRole('checkbox', { name: /保持/ }).count(), 0)
+    await page.getByRole('button', { name: '上一页' }).click()
+    const start = count => page.getByRole('button', { name: '复核全部错词（' + count + '）' })
+    await start(2).click()
+    await page.getByRole('heading', { name: 'maintain' }).waitFor()
+    await page.getByRole('button', { name: '保持', exact: true }).click()
+    await page.getByRole('button', { name: '重试' }).click()
+    await page.getByRole('heading', { name: 'keep up' }).waitFor()
+    await page.getByRole('button', { name: '退出复核' }).click()
+    await start(1).click()
+    await page.getByRole('heading', { name: 'keep up' }).waitFor()
+    await page.getByRole('button', { name: '移动', exact: true }).click()
+    await page.getByText('待加入生词本 · 51').waitFor()
+    assert.equal(await page.getByRole('button', { name: /复核/ }).count(), 0)
+    await page.getByRole('button', { name: '下一页' }).click()
+    assert(await page.getByRole('checkbox', { name: /keep up.*保持.*已复核/ }).isChecked())
+    assert.deepEqual(reviews, ['maintain', 'keep up'])
+  } finally { await page.unroute('**/screening**', handler) }
+}
+
+async function main() {
+  const fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
+  let browser
+  try {
+    const base = await new Promise((resolve, reject) => {
+      fixture.stdout.on('data', b => { const url = String(b).match(/http:\/\/127\.0\.0\.1:\d+/); if (url) resolve(url[0]) })
+      fixture.once('exit', () => reject(Error('Fixture exited')))
+    })
+    browser = await chromium.launch()
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 844 } })
+      const studentId = '11111111-1111-1111-1111-111111111111'
+      await page.addInitScript(id => {
+        localStorage.setItem('authToken', 'eyJhbGciOiJub25lIn0.' + btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 })) + '.fixture')
+        localStorage.setItem('userData', JSON.stringify({ userInfo: { userId: 'fixture-account', username: 'fixture' },
+          students: [{ id, name: 'Fixture', isDefault: true }], hasStudent: true }))
+        localStorage.setItem('lastSelectedStudentId', id)
+      }, studentId)
+      const book = { id: 'gaokao', bookName: '高考必考词汇 3500' }
+      const other = { id: 'phrases', bookName: '常用短语' }
+      const saved = new Map()
+      let task, pending = 0, added = false, starts = 0
+      await page.route('**/catalog/books/unit-practice?*', route => route.fulfill({ json: { success: true, data: { books: [book, other] } } }))
+      const audioRequests = []
+      await page.route('**/questions/*/audio?*', route => {
+        const url = new URL(route.request().url())
+        assert.equal(url.searchParams.get('studentId'), studentId)
+        const locale = url.searchParams.get('locale')
+        audioRequests.push({ path: url.pathname, locale })
+        return route.fulfill({ json: { success: true, data: { locale, status: 'missing' } } })
+      })
+      await page.route('**/screening**', async route => {
+        const req = route.request()
+        const url = new URL(req.url())
+        const body = req.postDataJSON()
+        const ok = data => route.fulfill({ json: { success: true, data } })
+        if (url.pathname.endsWith('/candidates')) return ok({ total: pending, items: pending ? [
+          { taskId: task.id, questionId: 'q1', bookName: book.bookName, word: 'observe', meaning: '观察', meaningId: 'observe-1', outcome: 'unknown' }] : [] })
+        if (url.pathname.endsWith('/answers')) {
+          assert.equal(body.questionId, 'q' + (task.answered + 1))
+          if (body.unknown) pending++
+          task.answered++
+          return ok(task)
+        }
+        if (url.pathname.endsWith('/next')) return ok({ task, question: task.answered >= task.total ? null : {
+          questionId: 'q' + (task.answered + 1), word: task.bookId === other.id ? 'keep up' : task.answered === 0 ? 'observe' : 'maintain', position: task.answered + 1,
+          options: ['观察','保持','预测','扩大'].map((text,i) => ({ optionId: 'o'+i, text })) } })
+        if (req.method() === 'POST') {
+          assert.equal(body.previousTaskId, task?.id)
+          task = saved.get(body.bookId)
+          if (!task) {
+            starts++
+            const chosen = [book, other].find(b => b.id === body.bookId)
+            task = { id: body.taskId, bookId: chosen.id, bookName: chosen.bookName, total: 2, answered: 0, skipped: 0 }
+            saved.set(chosen.id, task)
+          }
+          return ok(task)
+        }
+        return ok({ task: task ?? null, pending })
+      })
+      await page.route('**/notebook/items?*', async route => {
+        assert.equal(route.request().postDataJSON().meaningId, 'observe-1')
+        added = true; pending = 0
+        await route.fulfill({ json: { success: true, data: {} } })
+      })
+      async function notebook() {
+        await page.goto(base)
+        await page.getByRole('button', { name: '日常', exact: true }).click()
+        await page.getByRole('tab', { name: '学习计划' }).click()
+      }
+      await notebook()
+      await page.getByRole('button', { name: '选择词书，开始筛查' }).click()
+      await page.locator('#screen-book').selectOption(book.id)
+      await page.getByRole('button', { name: '开始筛查', exact: true }).click()
+      await page.getByRole('heading', { name: 'observe' }).waitFor()
+      if (width >= 1024) assert(!(await page.getByRole('heading', { name: '添加生词' }).isVisible()))
+      else assert(await page.getByRole('dialog', { name: '单词筛查答题' }).evaluate(el => el.matches(':modal')))
+      assert.equal(await page.locator('.study-main.choice .options button').count(), 4)
+      await page.getByRole('button', { name: '播放英音' }).click()
+      await page.getByText('暂无发音').waitFor()
+      assert(audioRequests.some(r => r.path.endsWith('/q1/audio') && r.locale === 'en-GB'))
+      await page.getByRole('button', { name: '想不起来' }).click()
+      await page.getByRole('heading', { name: 'maintain' }).waitFor()
+      await page.getByRole('button', { name: '更换词书' }).click()
+      await page.locator('#screen-book').selectOption(other.id)
+      await page.getByRole('button', { name: '切换并继续' }).click()
+      await page.getByRole('heading', { name: 'keep up' }).waitFor()
+      await notebook()
+      await page.getByRole('heading', { name: other.bookName }).waitFor()
+      await page.getByRole('button', { name: '更换词书' }).click()
+      await page.locator('#screen-book').selectOption(book.id)
+      await page.getByRole('button', { name: '切换并继续' }).click()
+      await page.getByRole('heading', { name: 'maintain' }).waitFor()
+      await page.getByRole('button', { name: '退出筛查' }).click()
+      await notebook()
+      await page.getByRole('button', { name: '继续筛查 →' }).waitFor()
+      assert.equal(await page.getByRole('button', { name: '选择词书，开始筛查' }).count(), 0)
+      await page.getByRole('button', { name: '查看待加入的 1 个词' }).click()
+      assert(await page.getByRole('checkbox', { name: /observe/ }).isChecked())
+      await page.getByRole('button', { name: '加入所选 1 个词' }).click()
+      await page.getByText('暂无待加入的词').waitFor()
+      assert(added)
+      await page.getByRole('button', { name: '返回', exact: true }).click()
+      await page.getByRole('button', { name: '继续筛查 →' }).click()
+      await page.getByRole('heading', { name: 'maintain' }).waitFor()
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.keyboard.press('2')
+      await page.getByText('本书筛查完成').waitFor()
+      assert.equal(starts, 2)
+      if (process.env.VOCABULARY_SCREENSHOTS) {
+        // A larger saved example makes the progress visible at both viewport sizes.
+        task.total = 3500
+        task.answered = 126
+        pending = 1
+        await notebook()
+        const card = page.getByRole('region', { name: '单词筛查', exact: true })
+        await card.getByRole('button', { name: '继续筛查 →' }).waitFor()
+        const capture = async (name, target) => {
+          await page.evaluate(() => document.fonts.ready)
+          const options = { path: path.join(process.env.VOCABULARY_SCREENSHOTS, name + '-' + width + '.png'), animations: 'disabled' }
+          if (target) await target.screenshot(options)
+          else await page.screenshot(options)
+        }
+        await capture('screening-card', page.locator('.notebook-page'))
+        await card.getByRole('button', { name: '更换词书' }).click()
+        await page.locator('#screen-book').selectOption(other.id)
+        await capture('switch-book', page.locator('.notebook-page'))
+        await page.getByRole('button', { name: '返回', exact: true }).click()
+        await card.getByRole('button', { name: '继续筛查 →' }).click()
+        await page.getByRole('heading', { name: 'maintain' }).waitFor()
+        await capture('screening-question')
+      }
+      await checkBatchReview(page, task)
+      await page.close()
+    }
+  } finally { await browser?.close(); fixture.kill() }
+}
+main().catch(e => { console.error(e); process.exitCode = 1 })
