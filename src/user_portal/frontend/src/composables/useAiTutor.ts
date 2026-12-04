@@ -14,6 +14,7 @@ type ApiFetch = (url: string, options?: RequestInit) => Promise<Response>
 interface Operation {
   generation: number; owner: string | null; controller: AbortController
   runId?: string; observer?: AbortController; monitor?: ReturnType<typeof setInterval>
+  recoveryId?: string; probing?: boolean; lastEventAt?: number
   reader?: ReadableStreamDefaultReader<Uint8Array>; file?: FileReader
   waitTimer?: ReturnType<typeof setInterval>
 }
@@ -50,6 +51,13 @@ const utf8Media = (response: Response, media: string) => new RegExp(`^${media}(?
 const unreadable = '答疑返回了无法读取的回复，请重试。'
 const wrongFormat = '请选择 JPEG、PNG 或 WebP 图片。'
 const interrupted = '连接中断，本次内容未完成；可明确重试，未完成内容不会加入后续对话。'
+const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+export function pendingTutorExecution(session: string) {
+  try {
+    const id = sessionStorage.getItem('tutor:execution:' + session)
+    return uuid(id) ? id : null
+  } catch { return null }
+}
 type TutorEvent = { type: 'reasoning' | 'text'; text: string }
 // One NDJSON line: thinking/answer text, a provider interruption, or an ignored future event type.
 function tutorEvent(line: string): TutorEvent | undefined {
@@ -87,7 +95,6 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : ''))
   const current = (operation: Operation) => active === operation && operation.generation === generation && operation.owner === sessionKey.value && available.value && !operation.controller.signal.aborted
   const endpoint = (path: string) => `/api/ai-tutor/tutoring/${path}${studentId ? `?studentId=${encodeURIComponent(studentId.value || '')}` : ''}`
-  const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
   function readTurn(value: unknown): TutorTurn {
     const message = value as Partial<TutorTurn> | null
     if (!message || !['user', 'assistant'].includes(message.role || '') || typeof message.content !== 'string'
@@ -107,9 +114,9 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     if (operation?.waitTimer === undefined) return
     clearInterval(operation.waitTimer); operation.waitTimer = undefined
   }
-  function startWaitTimer(operation: Operation) {
-    elapsedSeconds.value = 0
-    const startedAt = performance.now()
+  function startWaitTimer(operation: Operation, elapsed = 0) {
+    elapsedSeconds.value = elapsed
+    const startedAt = performance.now() - elapsed * 1000
     operation.waitTimer = setInterval(() => {
       if (current(operation)) elapsedSeconds.value = Math.floor((performance.now() - startedAt) / 1000)
     }, 1000)
@@ -120,8 +127,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     try {
       if (id === null) sessionStorage.removeItem(key)
       else if (id) sessionStorage.setItem(key, id)
-      const saved = sessionStorage.getItem(key)
-      return uuid(saved) ? saved : null
+      return pendingTutorExecution(sessionKey.value)
     } catch { return null }
   }
   function newExecutionId() {
@@ -145,6 +151,26 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     if (operation.file?.readyState === 1) operation.file.abort()
     void operation.reader?.cancel().catch(() => {})
   }
+  function waitForConnection(ms: number, signal: AbortSignal) {
+    return new Promise<void>(resolve => {
+      const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
+      const timer = setTimeout(done, ms)
+      signal.addEventListener('abort', done, { once: true })
+      if (signal.aborted) done()
+    })
+  }
+  async function retryRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
+    const delays = [500, 1500, 4000]
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted()
+      try { return await read() }
+      catch (failure) {
+        const delay = delays[attempt]
+        if (!(failure instanceof TypeError) || delay === undefined) throw failure
+        await waitForConnection(delay, signal)
+      }
+    }
+  }
   // A stop or a reopened tab can reach the Agent while the uploaded images are still being admitted.
   async function admissionRead(request: () => Promise<Response>, signal: AbortSignal, wait: boolean) {
     let response = await request()
@@ -152,12 +178,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     for (const ms of [500, 1000, 2000]) {
       if (response.status !== 404 || signal.aborted) break
       await response.body?.cancel()
-      await new Promise<void>(resolve => {
-        const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
-        const timer = setTimeout(done, ms)
-        signal.addEventListener('abort', done, {once:true})
-        if (signal.aborted) done()
-      })
+      await waitForConnection(ms, signal)
       signal.throwIfAborted()
       response = await request()
     }
@@ -171,7 +192,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     for (const message of messages.value) if (message.state === 'pending') message.state = 'incomplete'
     phase.value = 'incomplete'; error.value = '已停止生成，未完成内容不会加入后续对话。'; announcement.value = '已停止生成。'
     cancel(operation)
-    const stopId = operation?.runId ?? (running?.status === 'running' ? running.id : null)
+    const stopId = operation?.runId ?? operation?.recoveryId ?? (running?.status === 'running' ? running.id : null)
     if (studentId && stopId) {
       error.value = '正在确认停止状态…'; announcement.value = error.value
       const owner = sessionKey.value, ownGeneration = generation
@@ -217,6 +238,14 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const value = { generation, owner: sessionKey.value, controller: new AbortController() }
     active = value; busy.value = true; error.value = ''; announcement.value = ''
     return value
+  }
+  function leavePage() {
+    conversations.value = []
+    // Keep the current viewer and its accumulated output during in-app navigation.
+    if (active && (phase.value === 'waiting' || phase.value === 'thinking' || phase.value === 'streaming')) {
+      draft.value = ''
+      releasePreview()
+    } else reset()
   }
   function imageTurns(images: TutorPreview[], text: string): TutorTurn[] {
     return images.length ? images.map((preview, index) => ({ role: 'user', content: index === images.length - 1 ? text : '', image: preview.image })) : [{ role: 'user', content: text }]
@@ -269,6 +298,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const response = await apiFetch(endpoint('executions/' + id + '/events'), { headers: { Accept: 'text/event-stream' }, signal })
     if (!response.ok || response.headers.get('X-Execution-Id') !== id || (expectedConversation && response.headers.get('X-Conversation-Id') !== expectedConversation) || !utf8Media(response, 'text/event-stream') || !response.body) {
       await response.body?.cancel()
+      if (response.status >= 500) throw new TypeError(responseError(response.status))
       throw new Error(responseError(response.status))
     }
     const reader = response.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true })
@@ -311,11 +341,20 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     // During a long header wait, the read-only feed can report a real SDK retry.
     let observing = false
     own.monitor = own.runId ? setInterval(() => {
-      if (!current(own) || observing || !own.runId) return
+      if (!current(own) || !own.runId) return
+      if (observing) {
+        if (performance.now() - own.lastEventAt! >= 30000) own.observer?.abort()
+        return
+      }
       observing = true
+      own.lastEventAt = performance.now()
       own.observer = new AbortController()
       void readEvents(own.runId, own.observer.signal, (event, data) => {
-        if (current(own) && event === 'status') retrying.value = data.retrying === true
+        if (!current(own)) return
+        own.lastEventAt = performance.now()
+        if (event === 'status') retrying.value = data.retrying === true
+        if (event === 'terminal' || event === 'reasoning' || event === 'text'
+          || event === 'snapshot' && (data.text || data.reasoning)) void reconnect()
       }).catch(() => {}).finally(() => { observing = false })
     }, 5000) : undefined
     const closeMonitor = () => { clearInterval(own.monitor); own.observer?.abort() }
@@ -353,6 +392,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       const sse = utf8Media(response, 'text/event-stream')
       if ((studentId ? !sse : !(events || utf8Media(response, 'text/plain'))) || !response.body) { void response.body?.cancel().catch(() => {}); throw new Error(unreadable) }
       own.reader = response.body.getReader()
+      if (own.runId) monitorConnection(own)
       const decoder = new TextDecoder('utf-8', { fatal: true })
       let pendingLine = ''
       let completed = false
@@ -386,6 +426,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
         const part = await own.reader.read()
         if (!current(own)) return
         if (part.done) { receive(decoder.decode(), true); break }
+        own.lastEventAt = performance.now()
         receive(decoder.decode(part.value, { stream: true }))
         if (displayed.content) { phase.value = 'streaming'; clearWaitTimer(own) }
         else if (displayed.reasoning) phase.value = 'thinking'
@@ -420,10 +461,11 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   async function restorePending(id = bookmark(), waitForUpload = false) {
     if (!id || !available.value || busy.value) return
     const own = operation()
+    own.recoveryId = id
     let conversation: string | undefined
     try {
       const signal = own.controller.signal
-      const response = await admissionRead(() => apiFetch(endpoint('executions/' + id), { headers: { Accept: 'application/json' }, signal }), signal, waitForUpload)
+      const response = await retryRead(() => admissionRead(() => apiFetch(endpoint('executions/' + id), { headers: { Accept: 'application/json' }, signal }), signal, waitForUpload), signal)
       if (!current(own)) return
       if (response.status === 404) {
         if (retryInput.value) error.value = '未查到已受理的答疑，可以重试这道题。'
@@ -437,41 +479,96 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       conversation = run.conversationId
     } catch { if (current(own)) error.value = '暂时无法连接，可从对话历史重新打开这道题。' }
     finally { if (current(own)) { busy.value = false; active = undefined } }
-    if (conversation && own.generation === generation && available.value) await loadConversation(conversation, true)
+    if (conversation && own.generation === generation && available.value) await loadConversation(conversation, true, id)
   }
 
-  async function follow(run: TutorExecution) {
+  function monitorConnection(own: Operation) {
+    own.lastEventAt = performance.now()
+    own.monitor = setInterval(() => {
+      // The recovery feed sends heartbeats every ten seconds, even during model silence.
+      if (current(own) && performance.now() - own.lastEventAt! >= 30000) void reconnect()
+    }, 10000)
+  }
+  async function reconnect() {
+    if (!available.value || stopCheck) return
+    const previous = active
+    if (!previous) {
+      if (execution.value && execution.value.status !== 'running' && !uncertainId) return
+      return restorePending(uncertainId ?? bookmark(), true)
+    }
+    if (previous.recoveryId) {
+      cancel(previous); active = undefined; busy.value = false
+      return restorePending(previous.recoveryId, true)
+    }
+    const id = previous.runId
+    if (!id || previous.probing) return
+    previous.probing = true
+    try {
+      let run = execution.value
+      if (run?.id !== id || run.status !== 'running') {
+        // The POST may still be uploading. Only replace it after the Agent confirms admission.
+        const signal = AbortSignal.any([previous.controller.signal, AbortSignal.timeout(10000)])
+        const result = await stateRequest('executions/' + id, previous, signal)
+        if (!current(previous)) return
+        run = readExecution(result)
+        // An explicit resume reuses the ID of the prior failed/stopped attempt.
+        if (run.id !== id || (run.status !== 'running' && run.status !== 'completed')) return
+      }
+      cancel(previous); active = undefined; busy.value = false
+      conversationId.value = run.conversationId; execution.value = run
+      if (run.status === 'running') void follow(run, elapsedSeconds.value)
+      else await loadConversation(run.conversationId, true, id)
+    } catch { /* An unconfirmed submission keeps its original upload and reader. */ }
+    finally { previous.probing = false }
+  }
+  async function follow(run: TutorExecution, elapsed = 0) {
     const own = operation()
     own.runId = run.id
     retrying.value = false
     const answer = messages.value[messages.value.length - 1]!
-    startWaitTimer(own)
+    let priorSummary = answer.reasoning
+    if (!answer.content) startWaitTimer(own, elapsed)
+    monitorConnection(own)
     let terminal = false
     try {
-      await readEvents(run.id, own.controller.signal, (event, data) => {
+      const accept = (event: string, data: Record<string, unknown>) => {
         if (!current(own)) return
-        if (event === 'snapshot' || event === 'text') {
+        own.lastEventAt = performance.now()
+        if (event === 'snapshot' || event === 'reasoning' || event === 'text') {
           if (typeof data.text !== 'string') throw new Error(unreadable)
-          answer.content = event === 'snapshot' ? data.text : answer.content + data.text
-          phase.value = answer.content ? 'streaming' : 'waiting'
+          if (event === 'snapshot') {
+            if (data.reasoning !== undefined && typeof data.reasoning !== 'string') throw new Error(unreadable)
+            priorSummary = answer.reasoning || priorSummary
+            answer.reasoning = data.reasoning ?? ''
+            answer.content = data.text
+          } else if (event === 'reasoning') answer.reasoning = (answer.reasoning ?? '') + data.text
+          else answer.content += data.text
+          phase.value = answer.content ? 'streaming' : answer.reasoning ? 'thinking' : 'waiting'
           if (answer.content) clearWaitTimer(own)
         } else if (event === 'status') retrying.value = data.retrying === true
-        else if (event === 'terminal') terminal = true
-      }, run.conversationId)
-      if (!terminal) throw new Error(interrupted)
+        else if (event === 'terminal') {
+          terminal = true
+          if (data.status === 'completed' && !answer.reasoning) answer.reasoning = priorSummary
+        }
+      }
+      await retryRead(async () => {
+        await readEvents(run.id, own.controller.signal, accept, run.conversationId)
+        if (!terminal) throw new TypeError(interrupted)
+      }, own.controller.signal)
     } catch {
       if (current(own)) error.value = '连接已断开，可点“更新执行状态”接回回答。'
     } finally {
+      clearInterval(own.monitor)
       clearWaitTimer(own)
       if (current(own)) {
         active = undefined; busy.value = false
-        if (terminal) await loadConversation(run.conversationId, true)
+        if (terminal) await loadConversation(run.conversationId, true, run.id)
       }
     }
   }
 
-  async function stateRequest(path: string, own: Operation) {
-    const response = await apiFetch(endpoint(path), { method: 'GET', headers: { Accept: 'application/json' }, signal: own.controller.signal })
+  async function stateRequest(path: string, own: Operation, signal = own.controller.signal) {
+    const response = await apiFetch(endpoint(path), { method: 'GET', headers: { Accept: 'application/json' }, signal })
     if (!current(own)) return undefined
     if (!response.ok) throw new Error(responseError(response.status))
     if (!utf8Media(response, 'application/json')) throw new Error(unreadable)
@@ -517,12 +614,14 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       if (current(own)) { active = undefined; busy.value = false; clearingHistory.value = false }
     }
   }
-  async function loadConversation(id: string, preserveInput = false) {
+  async function loadConversation(id: string, preserveInput = false, recoveryId?: string) {
     if (!studentId || !available.value || busy.value || !uuid(id)) return
     if (!preserveInput) reset()
     const own = operation()
+    own.recoveryId = recoveryId
     try {
-      const detail = await stateRequest(`conversations/${id}`, own)
+      const read = () => stateRequest(`conversations/${id}`, own)
+      const detail = recoveryId ? await retryRead(read, own.controller.signal) : await read()
       if (!current(own)) return
       if (!detail || detail.id !== id || !Array.isArray(detail.messages)) throw new Error(unreadable)
       const turns: TutorTurn[] = detail.messages.map(readTurn)
@@ -532,18 +631,22 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       conversationId.value = id; history.value = turns
       historyReady.value = true
       retryInput.value = null
+      const liveSummary = preserveInput && run && run.id === execution.value?.id
+        ? messages.value[messages.value.length - 1]?.reasoning : undefined
       messages.value = turns.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
+      const last = messages.value[messages.value.length - 1]
+      if (run?.status === 'completed' && liveSummary && last?.role === 'assistant') last.reasoning = liveSummary
       execution.value = run
       if (!preserveInput) bookmark(run && run.status !== 'completed' ? run.id : null)
       if (run && run.status !== 'completed') {
         const inputs = run.inputs ?? (run.input ? [run.input] : [])
         if (inputs.length) { retryInput.value = inputs; messages.value.push(...inputs.map(input => ({ ...input, id: ++messageId, state: 'incomplete' as const }))) }
-        messages.value.push({ role: 'assistant', content: run.answer, id: ++messageId, state: 'incomplete' })
+        messages.value.push({ role: 'assistant', content: run.answer, reasoning: liveSummary, id: ++messageId, state: 'incomplete' })
         if (run.status === 'running') {
           bookmark(run.id)
           const answer = messages.value[messages.value.length - 1]!
           answer.state = 'pending'
-          phase.value = run.answer ? 'streaming' : 'waiting'
+          phase.value = run.answer ? 'streaming' : liveSummary ? 'thinking' : 'waiting'
           void follow(run)
         } else {
           phase.value = 'incomplete'
@@ -566,5 +669,5 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   watch(sessionKey, () => { reset(); conversations.value = [] }, { flush: 'sync' })
   onScopeDispose(() => { reset(); disposed.value = true })
   return { busy, draft, messages, history, previews, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
-    reset, restorePending, forgetPending: () => bookmark(null), stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution }
+    reset, leavePage, restorePending, reconnect, forgetPending: () => bookmark(null), stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution }
 }

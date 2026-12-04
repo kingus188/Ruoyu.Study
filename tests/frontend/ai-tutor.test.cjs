@@ -34,9 +34,9 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
     finish(value = png) { this.result = value; this.readyState = 2; this.onload?.() }
     abort() { this.readyState = 2; this.aborted = true; this.onabort?.() }
   }
-  const context = vm.createContext({ exports: {}, AbortController, TextDecoder, TextEncoder, TypeError, Error, FileReader,
+  const context = vm.createContext({ exports: {}, AbortController, AbortSignal, TextDecoder, TextEncoder, TypeError, Error, FileReader,
     performance: { now: () => now },
-    setInterval: callback => { timers.set(++timerId, callback); return timerId }, clearInterval: id => timers.delete(id),
+    setTimeout, clearTimeout, setInterval: callback => { timers.set(++timerId, callback); return timerId }, clearInterval: id => timers.delete(id),
     URL: { createObjectURL: file => { created.push(file.name); return `blob:fixture-${created.length}` }, revokeObjectURL: url => revoked.push(url) },
     localStorage: { setItem: (...args) => effects.push(['storage', ...args]) }, sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
     console: { log: (...args) => effects.push(['log', ...args]), error: (...args) => effects.push(['log', ...args]) },
@@ -274,7 +274,27 @@ test('saved history restores completed messages and partial execution separately
   assert.equal(s.messages.value.length, 0); assert.equal(s.execution.value, null); assert.equal(s.conversationId.value, null); h.stop()
 })
 
-test('leaving before headers remembers only the scoped ID; remount follows the same execution', async () => {
+test('a turn can finish off page and its summary stays in memory until the student leaves the completed conversation', async () => {
+  const h = harness('a:student-a', {}, 'student-a'), s = h.state
+  const sending = s.send('题目')
+  s.draft.value = '未发送的追问'
+  s.leavePage()
+  assert.equal(s.draft.value, '')
+  assert.equal(h.requests[0].init.signal.aborted, false)
+  const output = savedStream(h)
+  output.write(sseEvent('reasoning', { text: '先列式' }) + sseEvent('text', { text: '答案' }) + doneEvent())
+  output.end(); await sending
+  await s.restorePending()
+  assert.equal(h.requests.length, 1)
+  assert.equal(s.messages.value[1].reasoning, '先列式')
+  assert.equal(s.history.value[1].content, '答案')
+  assert.equal(s.history.value[1].reasoning, undefined)
+  s.leavePage()
+  assert.equal(s.messages.value.length, 0)
+  h.stop()
+})
+
+test('reloading before headers remembers only the scoped ID; remount follows the same execution', async () => {
   const items = new Map()
   const globals = { crypto: require('node:crypto').webcrypto, sessionStorage: {
     setItem: (k,v) => items.set(k,v), getItem: k => items.get(k), removeItem: k => items.delete(k)
@@ -312,6 +332,88 @@ test('a delayed history response cannot enter a replacement student session', as
   await pending; assert.equal(h.state.conversations.value.length, 0); h.stop()
 })
 
+test('waking during upload preserves the POST until admission and ignores a late probe for a different student', async () => {
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
+  const sending = s.send('题目'), post = h.requests[0].init
+  const pending = s.reconnect()
+  await s.reconnect()
+  assert.equal(h.requests.length, 2)
+  h.responses[1].resolve(new Response('{}', { status: 404 }))
+  await pending
+  assert.equal(post.signal.aborted, false)
+  const waking = s.reconnect()
+  h.owner.value = 'a:other'; h.student.value = 'other'
+  h.responses[2].resolve(Response.json({id: post.headers['X-Client-Execution-Id'], conversationId: savedConversation, status:'running', answer:''}))
+  await waking
+  assert.equal(s.messages.value.length, 0)
+  assert.equal(h.requests.length, 3)
+  h.responses[0].reject(new TypeError('cancelled')); await sending; h.stop()
+})
+
+test('a silent stream and a dropped recovery feed reattach by snapshot without duplicating the question or text', async () => {
+  const backoff = deferred()
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto, setTimeout(callback, ms) {
+    assert.equal(ms, 500); backoff.resolve(callback)
+  } }, 's'), s = h.state
+  const sending = s.send('题目'), original = savedStream(h)
+  original.write(sseEvent('reasoning', { text:'先读题。' }))
+  await tick(); s.draft.value = '草稿'
+  h.advance(31000)
+  assert.match(h.requests[1].url, /\/events\?studentId=s$/)
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  await sending
+  const feed = savedStream(h)
+  feed.write(sseEvent('snapshot', {reasoning:'先读题。',text:'第一步。'}))
+  await tick(); feed.end()
+  const resumeRead = await backoff.promise
+  resumeRead(); await tick()
+  assert.match(h.requests[2].url, /\/events\?studentId=s$/)
+  const next = savedStream(h)
+  next.write(sseEvent('snapshot', {reasoning:'先读题。', text:'第一步。'}) + sseEvent('text',{text:'第二步。'}))
+  await tick()
+  assert.equal(last(h), '第一步。第二步。')
+  assert.equal(s.messages.value.length, 2)
+  assert.equal(s.draft.value, '草稿')
+  assert.equal(h.requests.filter(r => r.init.method === 'POST').length, 1)
+  h.stop()
+})
+
+test('an admitted upload can reattach before chat headers and stop targets the same execution', async () => {
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
+  const sending = s.send('题目'), id = h.requests[0].init.headers['X-Client-Execution-Id']
+  const run = {id, conversationId:savedConversation, status:'running', answer:''}
+  const waking = s.reconnect()
+  h.responses[1].resolve(Response.json(run)); await waking
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  assert.match(h.requests[2].url, new RegExp(id + '/events'))
+  const feed = stream(h, 2, {'Content-Type':'text/event-stream', 'X-Execution-Id':id, 'X-Conversation-Id':savedConversation})
+  feed.write(sseEvent('snapshot', {reasoning:'已接回', text:''}))
+  await tick()
+  assert.equal(s.messages.value[1].reasoning, '已接回')
+  h.responses[0].reject(new TypeError('old connection closed')); await sending
+  s.stop(); await s.reconnect()
+  assert.equal(h.requests.length, 4)
+  assert.match(h.requests[3].url, new RegExp(id + '/stop'))
+  h.responses[3].resolve(Response.json({...run,status:'cancelled'}))
+  await new Promise(resolve => setImmediate(resolve))
+  await s.reconnect(); assert.equal(h.requests.length, 4)
+  h.stop()
+})
+
+test('waking before resume is admitted leaves the explicit resume request running', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  const previous = {id:savedExecution, conversationId:savedConversation, status:'interrupted', answer:'', input:{role:'user', content:'题目'}}
+  const opening = s.loadConversation(savedConversation)
+  h.responses[0].resolve(Response.json({id:savedConversation, messages:[], execution:previous})); await opening
+  const resuming = s.retry()
+  const waking = s.reconnect()
+  h.responses[2].resolve(Response.json(previous)); await waking
+  assert.equal(h.requests[1].init.signal.aborted, false)
+  const output = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':savedExecution,'X-Conversation-Id':savedConversation})
+  output.write(sseEvent('text', {text:'答案'}) + doneEvent()); output.end(); await resuming
+  assert.equal(last(h), '答案'); h.stop()
+})
+
 test('loaded running execution blocks the shared send entry, including Enter submission', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
   const pending = s.loadConversation(savedConversation)
@@ -324,10 +426,10 @@ test('loaded running execution blocks the shared send entry, including Enter sub
   feed.write(sseEvent('snapshot', {text:'部分'}) + sseEvent('text', {text:'答案'}))
   await tick(); assert.equal(s.messages.value[1].content, '部分答案'); assert.equal(s.phase.value, 'streaming')
   feed.write(sseEvent('terminal', {status:'completed'})); feed.end()
-  await tick()
+  await new Promise(resolve => setImmediate(resolve))
   assert.match(h.requests[2].url, /conversations\//)
   h.responses[2].resolve(Response.json({id:savedConversation,messages:[{role:'user',content:'执行中的题目'},{role:'assistant',content:'部分答案'}]}))
-  await tick(); assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length,2)
+  await new Promise(resolve => setImmediate(resolve)); assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length,2)
   assert.equal(h.requests.some(r => r.init.method === 'POST'), false)
   h.stop()
 })

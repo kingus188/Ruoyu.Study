@@ -222,9 +222,13 @@ async function verifyReturn(page, reopen) {
   const run = [...executions.values()].at(-1)
   const before = chats.length
   assert.equal(run.status, 'running')
-  await Promise.all([page.waitForResponse(response =>
-    new URL(response.url()).pathname.endsWith('/executions/' + run.id + '/events') && response.ok()), reopen()])
-  await page.locator('.tutor-message--assistant').filter({ hasText: '理解条件' }).waitFor()
+  gates.shift()()
+  await reopen()
+  const summary = page.locator('.tutor-reasoning-excerpt')
+  await summary.filter({ hasText: '先读题。再列式。' }).waitFor()
+  gates.shift()()
+  await summary.filter({ hasText: '先读题。再列式。检查单位。' }).waitFor()
+  check(run.answer === '' && await page.locator('[data-tutor-stop]').isVisible(), 'thinking remains live before the first answer token')
   gates.shift()()
   await settle(page)
   await page.locator('.tutor-message--assistant').filter({ hasText: '答：x = 2。𠮷😀' }).waitFor()
@@ -497,8 +501,9 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')
     await page.waitForFunction(() => document.activeElement?.closest('[data-ai-tutor]'))
     check(true, 'focus stays inside the tutor after switching student')
-    nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
-    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
+    nextReply = { chunks: [event('reasoning', '先读题。'), event('reasoning', '再列式。'), event('reasoning', '检查单位。'), event('text', '答：x = 2。𠮷😀')] }
+    await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
+    await page.locator('.tutor-reasoning-excerpt').filter({ hasText: '先读题。' }).waitFor()
     await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '2000px'; el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
     await page.locator('[data-tutor-jump]').waitFor()
     await click(page, '[data-tutor-jump]')
