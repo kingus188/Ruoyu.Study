@@ -151,7 +151,7 @@
 <script setup lang="ts">
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
-import { useAiTutor } from '../composables/useAiTutor'
+import type { useAiTutor } from '../composables/useAiTutor'
 import { useTutorQuestions } from '../composables/useTutorQuestions'
 import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
@@ -171,7 +171,7 @@ const AiTutorAnswer = defineAsyncComponent({
   delay: 0,
 })
 
-const props = defineProps<{ sessionKey: string | null; studentName: string; studentId?: string | null }>()
+const props = defineProps<{ tutor: ReturnType<typeof useAiTutor>; sessionKey: string | null; studentName: string; studentId?: string | null }>()
 const emit = defineEmits<{ students: []; exit: [] }>()
 const { apiFetch } = useAuth()
 const { openModal, closeModal } = useModalManager()
@@ -184,18 +184,34 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, restorePending, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = useAiTutor(toRef(props, 'sessionKey'), apiFetch, props.studentId === undefined ? undefined : computed(() => props.studentId || null))
+  status, reset, restorePending, reconnect, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = props.tutor
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
   toRef(props, 'sessionKey'), computed(() => props.studentId || null), conversationId, busy, apiFetch)
 async function viewQuestionImages(ids: string[]) { const images = await openQuestionImages(ids); if (images.length) viewSourceImages(images, 0) }
-function reconnectPending() { void restorePending(undefined, true) }
+const network = (navigator as Navigator & { connection?: EventTarget }).connection
+let wakeTimer: ReturnType<typeof setTimeout> | undefined
+function wakeViewer() {
+  clearTimeout(wakeTimer)
+  if (document.visibilityState === 'visible' && navigator.onLine)
+    wakeTimer = setTimeout(() => { void reconnect() }, 100)
+}
+function pageShown(event: PageTransitionEvent) { if (event.persisted) wakeViewer() }
 onMounted(() => {
-  reconnectPending()
-  window.addEventListener('online', reconnectPending)
+  void restorePending(undefined, true)
+  document.addEventListener('visibilitychange', wakeViewer)
+  window.addEventListener('pageshow', pageShown)
+  window.addEventListener('online', wakeViewer)
+  network?.addEventListener('change', wakeViewer)
 })
-onUnmounted(() => window.removeEventListener('online', reconnectPending))
+onUnmounted(() => {
+  clearTimeout(wakeTimer)
+  document.removeEventListener('visibilitychange', wakeViewer)
+  window.removeEventListener('pageshow', pageShown)
+  window.removeEventListener('online', wakeViewer)
+  network?.removeEventListener('change', wakeViewer)
+})
 const showHistory = ref(false)
 async function toggleHistory() {
   showHistory.value = !showHistory.value
@@ -248,7 +264,7 @@ function requestExit() {
     nextTick(() => stayButton.value?.focus())
   } else emit('exit')
 }
-function leave() { confirmingExit.value = false; reset(); emit('exit') }
+function leave() { confirmingExit.value = false; emit('exit') }
 function imageChanged(event: Event) {
   const control = event.target as HTMLInputElement
   const files = Array.from(control.files || []); control.value = ''; selectImages(files)
@@ -307,7 +323,10 @@ onMounted(() => {
   window.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('scroll', syncViewport)
-  nextTick(() => root.value?.focus({ preventScroll: true }))
+  nextTick(() => {
+    if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
+    root.value?.focus({ preventScroll: true })
+  })
 })
 onUnmounted(() => {
   lockScroll(false)

@@ -102,6 +102,7 @@
         v-else-if="activeTab === 'tutor'"
         :key="tutorSessionKey || 'no-student'"
         :session-key="tutorSessionKey"
+        :tutor="tutor"
         :student-name="selectedStudent?.name || ''"
         :student-id="selectedStudent?.id || null"
         @students="openStudentSelector"
@@ -172,6 +173,7 @@ import TextbookAudio from './components/TextbookAudio.vue'
 import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
+import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
 import { useAuth } from './composables/useAuth'
 import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
@@ -253,7 +255,15 @@ const tabs = computed(() => baseTabs.map(tab => ({
   badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
 })))
 const tabBeforeTutor = ref<TabId>('mistakes')
-const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
+const tutorSessionKey = computed(() => isLoggedIn.value && studentLanding.value === 'ready' && selectedStudent.value && userInfo.value
+  ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
+const tutor = useAiTutor(tutorSessionKey, apiFetch, computed(() => selectedStudent.value?.id || null))
+watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
+  if (tab !== 'tutor' && previous !== 'tutor') return
+  if (tab !== 'tutor') tutor.leavePage()
+  // Track which page was visible independently of turns still running in the background.
+  window.history?.replaceState({ ...window.history.state, tutorSession: tab === 'tutor' ? session : null }, '')
+}, { flush: 'sync' })
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
@@ -293,7 +303,13 @@ const applyStudentLink = (): boolean => {
 
 void restoreSession().finally(() => {
   restoringForLink = false
-  applyStudentLink()
+  if (applyStudentLink() || !tutorSessionKey.value || activeTab.value !== 'mistakes') return
+  const session = window.history?.state?.tutorSession
+  const student = students.value.find(item => `${userInfo.value?.userId}:${item.id}` === session)
+  if (student && pendingTutorExecution(session)) {
+    if (student.id !== selectedStudent.value?.id) selectStudent(student)
+    activeTab.value = 'tutor'
+  }
 })
 
 const setTab = (tab: string) => {

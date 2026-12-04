@@ -12,6 +12,7 @@ const errors = [], chatRequests = []
 const assetId = '55555555-5555-4555-8555-555555555555'
 let savedMessages = []
 let reconnectRun
+let reconnectReasoning
 const reconnectQuestion = "离开页面后继续解答"
 let conversationImages = false, failFollowup = false, imageReads = 0
 const imageEvidence = []
@@ -45,7 +46,10 @@ const server = http.createServer(async (req, res) => {
       chatRequests.push(body)
       if (body.messages[0]?.content === reconnectQuestion) {
         reconnectRun = {id:req.headers['x-client-execution-id'], conversationId:id, status:'running', answer:'', input:body.messages[0]}
-        return // The student leaves before the upstream sends a single byte.
+        reconnectReasoning = '先看题目。'
+        res.writeHead(200, {'Content-Type':'text/event-stream','X-Execution-Id':reconnectRun.id,'X-Conversation-Id':id})
+        res.write('event: reasoning\ndata: ' + JSON.stringify({text:reconnectReasoning}) + '\n\n')
+        return
       }
       if (failFollowup && body.conversationId) { res.statusCode = 503; return json({ error: "Controlled follow-up failure" }) }
       const answer = body.turnSize === 2 ? '把两张照片的条件合起来即可解题。' : `请先尝试这道题。[查看错题来源](mistake:${id})`
@@ -58,7 +62,8 @@ const server = http.createServer(async (req, res) => {
       assert.equal(req.method, 'GET'); assert.equal(url.searchParams.get('studentId'), student.id)
       if (!url.pathname.endsWith('/events')) { const {viewer, ...run} = reconnectRun; return json(run) }
       res.writeHead(200, {'Content-Type':'text/event-stream','X-Execution-Id':reconnectRun.id,'X-Conversation-Id':id})
-      res.write('event: snapshot\ndata: ' + JSON.stringify({text:reconnectRun.answer}) + '\n\n')
+      res.write('event: snapshot\ndata: ' + JSON.stringify({text:reconnectRun.answer, reasoning:reconnectReasoning}) + '\n\n')
+      if (reconnectRun.status !== 'running') return res.end('event: terminal\ndata: ' + JSON.stringify({status:reconnectRun.status}) + '\n\n')
       reconnectRun.viewer = res
       return
     }
@@ -104,13 +109,6 @@ const server = http.createServer(async (req, res) => {
     res.end(bytes)
   } catch { res.writeHead(404).end() }
 })
-async function waitForFixture(ready) {
-  const deadline = Date.now() + 5000
-  while (!ready()) {
-    assert.ok(Date.now() < deadline, 'tutor reconnect fixture timed out')
-    await new Promise(resolve => setTimeout(resolve, 10))
-  }
-}
 function check(value, message) { assert.ok(value, message); checks++ }
 if (serveOnly) {
   server.listen(Number(process.env.PORT || 5189), '127.0.0.1', () => console.log(`Conversation fixture: http://127.0.0.1:${server.address().port}/ (synthetic data, production dist)`))
@@ -159,20 +157,46 @@ if (serveOnly) {
     await page.locator('#ai-tutor-input').fill(reconnectQuestion)
     await page.locator('[data-tutor-send]').click()
     await page.waitForFunction(() => Object.keys(sessionStorage).some(k => k.startsWith('tutor:execution:')))
-    await waitForFixture(() => reconnectRun)
+    const excerpt = page.locator('.tutor-reasoning-excerpt')
+    await excerpt.getByText('先看题目。', {exact:true}).waitFor()
+    await page.locator('#ai-tutor-input').fill('还没发送的草稿')
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    reconnectReasoning += '读完条件。'
+    await page.evaluate(() => {
+      delete document.visibilityState
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))
+    })
+    await excerpt.getByText(reconnectReasoning, {exact:true}).waitFor()
+    assert.equal(await page.locator('#ai-tutor-input').inputValue(), '还没发送的草稿')
+    await page.context().setOffline(true)
+    await page.waitForFunction(() => !navigator.onLine)
+    reconnectReasoning += '核对数据。'
+    await page.context().setOffline(false)
+    await excerpt.getByText(reconnectReasoning, {exact:true}).waitFor()
+    reconnectReasoning += '再列式。'
     await page.reload()
-    reconnectRun.answer = '已经写好的第一步。'
-    await page.getByRole('button', { name: '答疑', exact: true }).click()
+    await excerpt.getByText(reconnectReasoning, {exact:true}).waitFor()
+    reconnectRun.viewer.write('event: reasoning\ndata: {"text":"最后验算。"}\n\n')
+    reconnectReasoning += '最后验算。'
+    await excerpt.getByText(reconnectReasoning, {exact:true}).waitFor()
+    await page.reload()
+    await excerpt.getByText(reconnectReasoning, {exact:true}).waitFor()
+    reconnectRun.answer = '方程的解为二。'
+    reconnectRun.viewer.write('event: text\ndata: ' + JSON.stringify({text:reconnectRun.answer}) + '\n\n')
     await page.getByText(reconnectRun.answer, {exact:true}).waitFor()
-    await waitForFixture(() => reconnectRun.viewer)
-    reconnectRun.viewer.write('event: text\ndata: {"text":"第二步。"}\n\n')
-    reconnectRun.answer += '第二步。'
-    await page.getByText(reconnectRun.answer, {exact:true}).waitFor()
+    await page.context().setOffline(true)
+    await page.waitForFunction(() => !navigator.onLine)
     reconnectRun.status = 'completed'
-    reconnectRun.viewer.end('event: terminal\ndata: {"status":"completed","errorCode":null}\n\n')
+    reconnectReasoning = '' // A finished execution releases the server's live summary.
+    await page.context().setOffline(false)
     await page.locator('[data-tutor-send]').waitFor()
     assert.equal(chatRequests.length, beforeReconnect + 1)
     assert.equal(await page.locator('.tutor-message--assistant').count(), 1)
+    assert.equal(await page.locator('[data-tutor-reasoning] p').textContent(), '先看题目。读完条件。核对数据。再列式。最后验算。')
     reconnectRun = undefined
     await page.locator('[data-tutor-new]').click()
     await page.locator('#ai-tutor-input').fill('复习最近一周数学错题')
