@@ -1,4 +1,5 @@
 import type { EmendaRequestInit } from '@shared/types/emenda'
+import { hasDualPortalAccess } from '@shared/utils/portalAccess'
 import { switchPortal } from '@shared/utils/portalSwitch'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
@@ -23,6 +24,7 @@ const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
 type StudentLanding = 'ready' | 'checking' | 'noAccess' | 'noLinkedLearner' | 'lookupFailed' | 'switchFailed'
 const studentLanding = ref<StudentLanding>('ready')
+const dualPortalAccess = ref(false)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -191,6 +193,7 @@ export function useAuth() {
 
   const logout = () => {
     sessionGeneration++
+    dualPortalAccess.value = false
     studentLanding.value = 'ready'
     isLoggedIn.value = false
     userInfo.value = null
@@ -268,6 +271,7 @@ export function useAuth() {
   }
 
   async function resolveLanding(data: LoginResponse) {
+    dualPortalAccess.value = hasDualPortalAccess(data, userInfo.value?.userId || '')
     if (data.isTeacher === true && data.studentPortalEnabled !== true) {
       await enterTeacherPortal()
       return
@@ -406,6 +410,7 @@ export function useAuth() {
     restoreSession,
     studentLanding,
     retryStudentLanding,
+    dualPortalAccess,
     enterTeacherPortal,
   }
 }

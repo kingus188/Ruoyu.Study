@@ -3,8 +3,8 @@
     role="teacher"
     role-name="教师"
     role-en="TEACHER"
-    :user-name="'教师账号'"
-    :account="userInfo?.username || userInfo?.phone || ''"
+    :user-name="teacherName"
+    :teaching-subjects="subjectNames"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
     :tabs="tabs"
@@ -69,7 +69,7 @@
         <ProfilePanel
           role-name="教师"
           role-label="教师"
-          :user-name="'教师账号'"
+          :user-name="teacherName"
           :account="userInfo?.phone || ''"
           :auth-method="userInfo?.authMethod || ''"
           :students="students"
@@ -165,6 +165,17 @@ const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
 const showChangePassword = ref(false)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
+
+const teacherName = computed(() => {
+  const info = userInfo.value
+  const phoneNumber = /^(?:\+?86)?1\d{10}$/
+  const candidates = [info?.displayName, info?.username, info?.phone]
+    .map(value => value?.trim()).filter((value): value is string => !!value)
+  const name = candidates.find(value => !phoneNumber.test(value.replace(/[\s()-]/g, '')))
+  if (name) return name
+  const digits = candidates[0]?.replace(/\D/g, '')
+  return digits ? `教师 · ${digits.slice(-4)}` : '教师账号'
+})
 
 const SUBJECT_NAMES: Record<number, string> = { 1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治' }
 const subjectNames = computed(() => {

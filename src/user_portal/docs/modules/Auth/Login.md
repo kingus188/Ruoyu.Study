@@ -60,4 +60,4 @@ dotnet test Tests/WebApi.Tests.csproj --configuration Release
 
 ## Teacher accounts
 
-Password and SMS sign-in, restored sessions, student operation admission, and the teacher handoff follow the [portal access contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约). Only teachers with an explicit student portal grant and a linked learner can choose either site.
+Password and SMS sign-in, restored sessions, student operation admission, and the teacher handoff follow the [portal access contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约). Only teachers with an explicit student portal grant and a linked learner can choose either site. The account menu lists the available sites and marks the current one. Selecting the other site opens a confirmation for a one-time switch or a remembered default. The teacher entry in the student profile uses the same confirmation.

@@ -7,6 +7,6 @@ test('the account menu exposes site switching only after checking live dual acce
   const menu = fs.readFileSync(path.resolve(__dirname, '../../src/ruoyu.common/frontend/shared/components/layout/PortalAccountMenu.vue'), 'utf8')
   assert.match(menu, /perform\('profile'\)/)
   assert.match(menu, /perform\('logout'\)/)
-  assert.match(menu, /v-if="canSwitch"/)
+  assert.match(menu, /availableSites/)
   assert.match(menu, /readDualPortalAccess\(props.accountId, props.authToken/)
 })

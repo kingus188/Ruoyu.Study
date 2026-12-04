@@ -65,7 +65,7 @@
                     <svg class="tutor-reasoning-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h4l11-11-4-4L5 15v4ZM14 6l4 4"/></svg>
                     <strong>思路摘要</strong>
                     <template v-if="!message.content && message.state === 'pending'">
-                      <span class="tutor-reasoning-excerpt" aria-hidden="true">{{ message.reasoning.slice(0, 120) }}</span>
+                      <span class="tutor-reasoning-excerpt" aria-hidden="true"><span>{{ message.reasoning }}</span></span>
                       <span class="tutor-elapsed" data-tutor-elapsed>{{ elapsedSeconds }} 秒</span>
                     </template>
                     <svg class="tutor-reasoning-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -363,7 +363,8 @@ onUnmounted(() => {
 .tutor-reasoning summary strong, .tutor-reasoning summary svg { flex: none; }
 .tutor-reasoning summary strong { font-weight: 600; }
 .tutor-reasoning-icon { color: var(--color-brand); }
-.tutor-reasoning-excerpt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tutor-reasoning-excerpt { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; }
+.tutor-reasoning-excerpt > span { flex: none; }
 .tutor-reasoning[open] .tutor-reasoning-excerpt { display: none; }
 .tutor-reasoning[open] .tutor-reasoning-chevron { transform: rotate(180deg); }
 .tutor-reasoning p { max-height: min(6.6em, 20vh); overflow-y: auto; margin: 4px 8px 8px 15px; padding-left: 14px; border-left: 2px solid var(--color-border); scrollbar-width: thin; }

@@ -65,7 +65,13 @@
           <span class="account-copy"><b>修改密码</b><small>账号密码登录方式</small></span>
           <svg class="account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </button>
-
+        <button v-if="showTeacherEntry" type="button" class="account-row" @click="$emit('teacher-portal')">
+          <span class="account-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>
+          </span>
+          <span class="account-copy"><b>进入教师端</b><small>使用同一账号进入教师工作台</small></span>
+          <svg class="account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
         <button type="button" class="account-row account-row--danger" @click="$emit('logout')">
           <span class="account-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
@@ -103,18 +109,21 @@ const props = withDefaults(defineProps<{
   students?: ProfileStudent[]
   subjects?: string[]
   currentStudentId?: string | null
+  showTeacherEntry?: boolean
 }>(), {
   account: '',
   authMethod: '',
   students: () => [],
   subjects: () => [],
   currentStudentId: null,
+  showTeacherEntry: false,
 })
 
 defineEmits<{
   'open-students': []
   'select-student': [student: ProfileStudent]
   'change-password': []
+  'teacher-portal': []
   logout: []
 }>()
 

@@ -64,6 +64,7 @@ public class TeacherLoginMethodsTests
             result.HasStudent.Should().Be(count > 0);
             result.UserInfo!.UserId.Should().Be(UserId);
             result.UserInfo.AuthMethod.Should().Be(method);
+            result.UserInfo.DisplayName.Should().Be("Existing teacher");
             result.UserInfo.Subjects.Should().Equal(1, 2);
             result.UserInfo.SubjectsName.Should().NotBeEmpty();
             result.Students.Should().HaveCount(count);
@@ -316,7 +317,6 @@ public class TeacherLoginMethodsTests
         var fetcher = new Mock<IStudentInfoFetcher>();
         var db = new Mock<TeacherDbService>(Mock.Of<IServiceProvider>(), NullLogger<TeacherDbService>.Instance);
         db.Setup(x => x.IsTeacherByUserId(UserId)).Returns(true);
-        db.Setup(x => x.GetSubjectsByUserId(UserId)).Returns([]);
         exchange.Setup(x => x.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), cts.Token))
             .Returns<IdentityTokenRequest, CancellationToken>((_, _) =>
             {

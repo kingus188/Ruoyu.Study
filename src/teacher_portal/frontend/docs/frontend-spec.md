@@ -120,6 +120,8 @@ The shared mistake book uses the teacher palette. The confirmed archive and home
 
 ### 账号菜单
 
+The teacher's name and assigned subjects appear in the account button. One or two subjects appear in full. For three or more, larger screens show the first two and the total, and phones show the count. The menu lists every assigned subject and identifies the current site. The sidebar and profile use the same name. Accounts without a registered display name fall back to the login name, or the last four digits for a phone login.
+
 The shared account menu opens the profile and provides sign-out. It offers the student portal to a teacher with an explicit student portal grant and a confirmed learner mapping. Dual accounts can switch once or save the destination as their default for later sign-ins in this browser. Selecting a student inside the teacher workspace keeps teacher-mode subject restrictions.
 
 ### 未登录状态

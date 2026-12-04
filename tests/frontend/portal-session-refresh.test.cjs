@@ -239,12 +239,12 @@ function authHarness(p, handler, globals = {}) {
   const auth = load(path.join(root, `src/${p.dir}_portal/frontend/src/composables/useAuth.ts`)).useAuth()
   return { auth, storage, requests }
 }
-const me = () => json(200, { success: true, userInfo: { userId: 'account-1', authMethod: 'Password', subjects: [2] }, isTeacher: true, students: [], hasStudent: false })
+const me = p => json(200, { success: true, userInfo: { userId: 'account-1', authMethod: 'Password', subjects: [2] }, isTeacher: p.role === 'teacher', studentLookupConfirmed: true, students: [], hasStudent: false })
 
 for (const p of portals) {
   test(`${p.dir}: restore renews an expired access token through this Portal's refresh URL, then reads /me with it`, async () => {
     const renewed = jwt(7200)
-    const h = authHarness(p, url => url === p.refreshUrl ? json(200, { success: true, accessToken: renewed, refreshToken: 'rotated' }) : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+    const h = authHarness(p, url => url === p.refreshUrl ? json(200, { success: true, accessToken: renewed, refreshToken: 'rotated' }) : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me(p))
     h.storage.set(p.access, jwt(-10)); h.storage.set(p.refresh, 'stored-refresh')
     // Cached profile data is what restoreSession already uses to show the signed-in state.
     h.storage.set(p.data, JSON.stringify({ userInfo: { userId: 'account-1', authMethod: 'Password' }, students: [], hasStudent: false }))
@@ -258,7 +258,7 @@ for (const p of portals) {
 
   test(`${p.dir}: a refused refresh token clears only this Portal's credentials; a transient failure keeps them`, async () => {
     for (const [status, cleared] of [[401, true], [502, false]]) {
-      const h = authHarness(p, url => url === p.refreshUrl ? json(status, { success: false }) : me())
+      const h = authHarness(p, url => url === p.refreshUrl ? json(status, { success: false }) : me(p))
       h.storage.set(p.access, jwt(-10)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set('otherPortalToken', 'kept')
       await h.auth.restoreSession()
       assert.equal(h.requests.length, 1)
@@ -289,7 +289,7 @@ for (const p of portals) {
       const h = authHarness(p, url => url === p.refreshUrl
         ? new Promise(resolve => { answer = () => resolve(status === 200
           ? json(200, { success: true, accessToken: jwt(7200), refreshToken: 'rotated' }) : json(status, { success: false })) })
-        : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+        : url.includes('check-teacher') ? json(200, { isTeacher: false }) : me(p))
       h.storage.set(p.access, jwt(-10)); h.storage.set(p.refresh, 'stored-refresh')
       h.storage.set(p.data, JSON.stringify({ userInfo: { userId: 'account-1', authMethod: 'Password' }, students: [], hasStudent: false }))
       // A batched watcher sees what a render would: never the plain sign-in state between restoring and signed in.
@@ -311,7 +311,7 @@ for (const p of portals) {
 
   test(`${p.dir}: a still-valid access token or no stored credentials never leaves restore in progress`, async () => {
     for (const stored of [true, false]) {
-      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false }) : me())
+      const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false }) : me(p))
       if (stored) { h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh') }
       await h.auth.restoreSession()
       assert.equal(h.auth.isRestoringSession.value, false)
@@ -324,7 +324,7 @@ for (const p of portals) {
   test(`${p.dir}: without cached profile data a successful /me signs in and caches the profile; a failed /me stays signed out`, async () => {
     for (const [status, signedIn] of [[200, true], [502, false]]) {
       const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
-        : status === 200 ? me() : json(status, { success: false }))
+        : status === 200 ? me(p) : json(status, { success: false }))
       h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
       await h.auth.restoreSession()
       assert.equal(h.requests[0].url, p.me)
@@ -338,7 +338,7 @@ for (const p of portals) {
   test(`${p.dir}: a logout while /me is in flight is not undone by its late answer`, async () => {
     let answer
     const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
-      : new Promise(resolve => { answer = () => resolve(me()) }))
+      : new Promise(resolve => { answer = () => resolve(me(p)) }))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
     const restoring = h.auth.restoreSession()
     await vue.nextTick()
@@ -359,8 +359,8 @@ for (const p of portals) {
     const second = jwt(7200, 'account-2')
     const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
       : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
-        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: true, students: [], hasStudent: false })
-      : new Promise(resolve => { answer = () => resolve(me()) }))
+        userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: p.role === 'teacher', studentLookupConfirmed: true, students: [], hasStudent: false })
+      : new Promise(resolve => { answer = () => resolve(me(p)) }))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
     const restoring = h.auth.restoreSession()
     await vue.nextTick()

@@ -49,7 +49,7 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 
 User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”，内部站点键为 `student`（`PortalRole` / `PortalShell` 的 `role`）；`parent` 不再使用，留给今后可能单独提供的家长站点。
 
-Both menus provide profile and sign-out. The menu offers the other portal when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.
+Both menus provide profile and sign-out. The menu offers the other portal when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The site list marks the current portal. Choosing the other portal opens a confirmation dialog. Its optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.
 
 Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-out, and `teacher-only-login.browser.cjs` for teacher landing and recovery.
 
