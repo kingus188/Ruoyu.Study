@@ -36,6 +36,19 @@ public sealed class VocabularyScreeningBoundaryTests
         var content = await question.Content.ReadAsStringAsync();
         Assert.Contains("optionId", content);
         Assert.DoesNotContain("correct", content, StringComparison.OrdinalIgnoreCase);
+        factory.Handler.Data = JsonNode.Parse("""
+            {"items":[
+                {"outcome":"wrong","review":null,"meaningId":"m1","meaning":"hidden"},
+                {"outcome":"unknown","review":null,"meaning":"shown immediately"},
+                {"outcome":"wrong","review":"wrong","meaning":"shown after review"}
+            ]}
+            """)!.AsObject();
+        var candidates = await client.GetFromJsonAsync<JsonObject>(path + "/candidates");
+        var items = candidates!["data"]!["items"]!.AsArray();
+        Assert.False(items[0]!.AsObject().ContainsKey("meaning"));
+        Assert.Equal("m1", items[0]!["meaningId"]!.ToString());
+        Assert.Equal("shown immediately", items[1]!["meaning"]!.ToString());
+        Assert.Equal("shown after review", items[2]!["meaning"]!.ToString());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"{path}/{task}/answers",
             new { questionId = Guid.NewGuid(), unknown = true, optionId = Guid.NewGuid() })).StatusCode);
     }

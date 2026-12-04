@@ -6,7 +6,7 @@ import { newId } from '../utils/uuid'
 
 interface Task { id: string; bookId: string; bookName: string; total: number; answered: number; skipped: number }
 interface Question { questionId: string; position: number; word: string; options: { optionId: string; text: string }[] }
-interface Candidate { taskId: string; questionId: string; bookName: string; word: string; meaning: string; meaningId: string; outcome: string; review: string | null }
+interface Candidate { taskId: string; questionId: string; bookName: string; word: string; meaning?: string; meaningId: string; outcome: string; review: string | null }
 type Fetcher = (url: string, options?: RequestInit) => Promise<Response>
 
 export type BookScreeningSession = UnwrapNestedRefs<ReturnType<typeof useBookScreening>>

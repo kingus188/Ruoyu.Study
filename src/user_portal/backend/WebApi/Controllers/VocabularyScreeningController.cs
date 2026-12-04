@@ -57,6 +57,14 @@ public sealed class VocabularyScreeningController(StudentAuthorizationService au
         if (!Guid.TryParse(verified, out var canonical))
             return StudentVocabularyProxyService.ToResult(StudentVocabularyProxyService.Error(403, "VOCAB_FORBIDDEN", "无权访问该学生的筛查任务"));
         var result = await proxy.SendAsync(method, $"students/{canonical:D}/screening{suffix}", body, ct);
+        if (result.Status == 200 && result.Body["data"]?["items"] is JsonArray candidates)
+        {
+            foreach (var candidate in candidates.OfType<JsonObject>())
+            {
+                if (candidate["review"] == null && candidate["outcome"]?.ToString() != "unknown")
+                    candidate.Remove("meaning");
+            }
+        }
         if (result.Status == 200 && result.Body["data"] is JsonObject data && data["question"] is JsonObject q)
         {
             var options = q["options"] as JsonArray;
