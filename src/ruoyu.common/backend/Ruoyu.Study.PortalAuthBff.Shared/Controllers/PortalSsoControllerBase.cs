@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -105,10 +106,18 @@ public abstract class PortalSsoControllerBase : ControllerBase
     /// Returns a 200 with a JSON object whose single property is <see cref="RoleFieldName"/>
     /// (built via <see cref="Dictionary{TKey, TValue}"/> so the key can vary per portal).
     /// </summary>
-    protected async Task<IActionResult> CheckRoleCore()
+    protected async Task<IActionResult> CheckRoleCore() =>
+        Ok(new Dictionary<string, object> { [RoleFieldName] = await CheckRequestedRoleAsync() });
+
+    protected async Task<bool> CheckRequestedRoleAsync()
     {
         var userId = HttpContext.Request.Query["userId"].ToString();
         var phone = HttpContext.Request.Query["phone"].ToString();
+
+        // Password sign-in can provide a bearer identity without a phone in the exchange response.
+        var callerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(phone) && userId == callerId)
+            phone = User.FindFirstValue("phone") ?? User.FindFirstValue("phone_number") ?? string.Empty;
 
         var isRole = false;
         if (!string.IsNullOrWhiteSpace(userId))
@@ -120,8 +129,7 @@ public abstract class PortalSsoControllerBase : ControllerBase
             isRole = await RoleStore.IsRoleByPhoneAsync(phone);
         }
 
-        var payload = new Dictionary<string, object> { [RoleFieldName] = isRole };
-        return Ok(payload);
+        return isRole;
     }
 
 }

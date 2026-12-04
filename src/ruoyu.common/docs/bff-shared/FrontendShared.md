@@ -26,9 +26,9 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 
 | 组件 | props / emits | 用途 |
 |------|---------------|------|
-| `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、`teacherSsoAvailable`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout`、`teacher-portal` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
-| `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`teacherSsoAvailable`、`anchor`；emits：`close`、`profile`、`logout`、`teacher-portal` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
-| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`teacher-portal`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
+| `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
+| `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`anchor`；emits：`close`、`profile`、`logout` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
+| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 | `AccountSearch.vue`（`components/console/`） | `api`、`excludeIds`、`busyId?`、`searchPath?`；`pick` 事件 | 管理端 SignaCore 账户搜索框；类型与 `accountLabel` 在 `utils/consoleAccounts.ts` |
 | `LoginQuotesPanel.vue`（`components/console/`） | `api`、`readers?` | 管理端“激励语”标签页：AI 候选、手动添加、启停与删除；见 [LoginQuotes](./LoginQuotes.md) |
@@ -41,27 +41,17 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 - 教师：审核 / 错题 / 作业 / 单词 / 我的。
 - `>= 1024px`：左侧 rail 固定，主内容独立滚动；更窄为顶栏 + 底部一级导航，主内容 `.portal-view` 独立滚动并保留安全区。
 - 品牌名在任何宽度都完整显示为“若愚智库”：桌面 rail 与窄屏顶栏一致，窄屏空间不足时由学生姓名省略让位，不缩写品牌。
-- 顶栏头像与 rail 账号按钮打开同一个账号菜单；“个人中心”进入“我的”，“退出登录”调用当前门户原有退出方法。“我的”页的改密、退出及学生端原教师入口继续保留。
+- 顶栏头像与 rail 账号按钮打开同一个账号菜单；“个人中心”进入“我的”，“退出登录”调用当前门户原有退出方法。“我的”页的改密、退出继续保留。
 
 ### 账号菜单与站点权限
-
-Selecting another site in the account menu or the student profile opens the same confirmation dialog. Users can cancel, switch once, or select the checkbox to make the destination their default for future sign-ins in this browser. The shell emits `switch-portal(role, remember)` on confirmation. See the [switching contract](./PortalAuthBff.md#同域连续切换契约).
 
 两端均使用 `PortalAccountMenu`。顶栏账号入口只保留头像、当前站点文字与下拉箭头，沿用学生切换入口的轻量样式；默认、悬停和展开时均无外框、底色或阴影，保留至少 44px 的触摸高度和键盘焦点提示。桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
 
 User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”，内部站点键为 `student`（`PortalRole` / `PortalShell` 的 `role`）；`parent` 不再使用，留给今后可能单独提供的家长站点。
 
-当前站点始终作为非跳转项显示。其他站点必须通过 `utils/portalAccess.ts` 的本次检查才进入 DOM，不显示无权限、未知或禁用目标，也不从缓存、JWT 解码或其他站点的 localStorage 推断权限：
+Both menus provide profile and sign-out. The menu offers the other portal when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.
 
-- 每次打开先用本站 token 读取本站 `api/auth/me`（沿用 `apiUrl` 的根路径/相对路径），要求 `success` 为布尔 true 且返回 userId 与当前账号完全一致。
-- 教师只有在上述响应含有效关联学生 ID 时展示学生端 `/`。
-- The student portal checks `/api/auth/check-teacher` with the current account token before showing the teacher destination.
-- The account menu always shows the current portal. A student sees the teacher destination only after a positive teacher membership check.
-- 失败、非 200、非法 JSON、非布尔标志、账号不匹配和四秒检查超时均不增加目标。关闭、卸载、账号/token 改变时取消检查；迟到结果不能发布到新菜单。权限结果仅存在当前菜单内存中。
-
-切换采用现有同源部署入口 `/`、`/teacher/`。所有已授权目标统一调用共享认证 JSON 切换函数，使用当前门户自己的凭据；菜单可见性不替代目标后端身份、学科和学生授权。页面、学生选择和未提交内容不随站点迁移，凭据有效期与本站退出沿用现有规则。
-
-验证：两端各执行 `npm ci && npm run build`；仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再运行 `node tests/frontend/portal-account-menu.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`）。后者服务真实构建与受控同源响应，覆盖手机/桌面、两端多身份入口与教师往返、权限撤销、迟到取消、键盘、本站退出、已授权跳转及既有教师 SSO；不连接真实认证服务，不代替部署和物理手机验收。
+Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-out, and `teacher-only-login.browser.cjs` for teacher landing and recovery.
 
 ### 学生选择器
 

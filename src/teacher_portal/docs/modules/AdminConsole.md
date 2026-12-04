@@ -22,6 +22,7 @@ Teaching Staff owns the teacher records in `ruoyu_teacher`.
 | `POST /teacher/api/console/teachers` | Makes an account a teacher with at least one subject. SignaCore must know the account (`502 identity_unavailable` when it cannot answer), the account must be active and have a phone, because teacher records are unique by phone. The stored id, phone and name are SignaCore's. A legacy teacher added by that phone without an account is linked and gets the chosen subjects; a phone already bound to another account answers `409 phone_in_use`, an existing teacher `409 already_teacher`. |
 | `PUT /teacher/api/console/teachers/{userId}/subjects` | Replaces the subjects (at least one). The id is used as the record stores it. |
 | `DELETE /teacher/api/console/teachers/{userId}` | Revokes the teacher role. `DELETE …/teachers/by-phone/{phone}` removes only a legacy teacher with no account linked (`409 linked_teacher` otherwise). |
+| `PUT /teacher/api/console/teachers/{userId}/student-access` | Accepts `{"enabled":true}` or `{"enabled":false}`. In Teacher Management, select the student access cell to grant or revoke learner-mode access for every profile linked to that account. New and existing teachers start with access off. |
 | `GET /teacher/api/console/subjects` | The nine subjects. |
 
 ## Mistake items

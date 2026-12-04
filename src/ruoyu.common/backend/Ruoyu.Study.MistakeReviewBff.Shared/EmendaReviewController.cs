@@ -49,6 +49,12 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
 
     protected override bool HasRevisionAccess(EmendaJob job) => MatchesSubjects(job, Subjects());
 
+    protected override bool CanReanalyze(EmendaJob job)
+    {
+        var allowed = Subjects();
+        return job.Questions.Count > 0 && job.Questions.All(q => allowed.Contains(q.Question.Subject));
+    }
+
     private HashSet<int> Subjects()
     {
         try { return subjects.GetSubjectIds(User).Where(subject => subject is >= 1 and <= 9).ToHashSet(); }
@@ -125,7 +131,7 @@ public sealed class EmendaReviewController(IEmendaHttpClient client, EmendaServi
     public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
         var job = await RequireVisibleJobAsync(id, studentId, ct);
-        var image = job.Sources.SingleOrDefault(entry => entry.Id == source);
+        var image = job.ForSubjects(Subjects()).Sources.SingleOrDefault(entry => entry.Id == source);
         if (image == null) return Failure(404, "EMENDA_NOT_FOUND");
         return await SizedImageAsync(size,
             async () => VerifiedImage(await EmendaClient.ReadSourceAsync(id, source, ct), image.Length, image.Sha256, image.ContentType),

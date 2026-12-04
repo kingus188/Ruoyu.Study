@@ -34,7 +34,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/__evidence') return json({ imageReads, imageEvidence, chats: chatRequests.length })
   if (url.pathname.startsWith('/api/')) {
-    if (url.pathname === '/api/auth/me') return json({ success: true, userInfo, students: [student], hasStudent: true })
+    if (url.pathname === '/api/auth/me') return json({ success: true, userInfo, students: [student], hasStudent: true, studentLookupConfirmed: true, isTeacher: false })
     if (url.pathname === '/api/auth/check-teacher') return json({ isTeacher: false })
     if (url.pathname === '/api/enum-options') return json({ success: true, subjects: [{ value: 2, displayName: '数学' }], grades: [] })
     if (url.pathname === '/api/student/open-subjects') return json({ success: true, data: [{ subject: 2, subjectName: '数学' }] })

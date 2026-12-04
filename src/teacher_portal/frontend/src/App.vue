@@ -7,7 +7,6 @@
     :account="userInfo?.username || userInfo?.phone || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
-    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
     :is-authenticated="isLoggedIn"
@@ -120,7 +119,6 @@ import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
-import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
 import { useNavBadges } from './composables/useNavBadges'
 
@@ -141,7 +139,7 @@ const baseTabs = [
 
 const {
   isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
@@ -162,7 +160,6 @@ watch(canViewDaily, allowed => {
   if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'
 })
 const { loadEnumOptions } = useEnumOptions()
-const { showToast } = useToast()
 
 const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
 const showChangePassword = ref(false)
@@ -218,7 +215,7 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
@@ -234,10 +231,7 @@ watch(isLoggedIn, (signedIn) => {
   })
 }, { immediate: true })
 
-async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
-  try { await navigateToPortal(target, remember) }
-  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
-}
+
 </script>
 
 <style scoped>

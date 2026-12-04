@@ -107,7 +107,7 @@ src/teacher_portal/frontend/src/
 PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单（按权限显示切站目标）
+   ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单
    ├─ Mistakes: shared MistakeBook (upload history, pending questions and confirmed archive)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
    ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
@@ -120,7 +120,7 @@ The shared mistake book uses the teacher palette. The confirmed archive and home
 
 ### 账号菜单
 
-顶栏头像与侧栏账号打开共享账号菜单。当前站点始终显示；本站 `/me` 新鲜确认当前账号的有效学生关联后展示学生端。个人中心进入“我的”，退出沿用本站处理。桌面弹出、手机底部展开，完整权限/取消/焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。未登录时不显示账号菜单。
+The shared account menu opens the profile and provides sign-out. It offers the student portal to a teacher with an explicit student portal grant and a confirmed learner mapping. Dual accounts can switch once or save the destination as their default for later sign-ins in this browser. Selecting a student inside the teacher workspace keeps teacher-mode subject restrictions.
 
 ### 未登录状态
 
@@ -216,7 +216,7 @@ Open an upload for the selected student to inspect its recognized questions, req
 
 ### 4.1 作业本任务卡片
 
-作业页不再显示学科筛选和“共 N 条记录”统计行，请求作业列表时不带学科参数（审核、错题页选中的学科不影响作业页）。
+Teachers with multiple assigned subjects select a subject on the homework or confirmed mistakes page. Lists, totals and pending review counts are scoped to the selected subject.
 
 | 功能 | 说明 |
 |------|------|
@@ -569,3 +569,5 @@ overview does not hide independently available check-ins. Navigation badges refr
 student changes and completed reviews, not each tab switch; superseded badge requests are aborted.
 Pending-review list responses carry all authorized subject counts, so that list does not issue
 additional per-subject page-size-one queries.
+
+Teachers see crops for questions in their assigned subjects. The original worksheet image is available when it belongs to visible questions and contains no questions classified in an unassigned subject. Whole-task reanalysis requires access to every question.

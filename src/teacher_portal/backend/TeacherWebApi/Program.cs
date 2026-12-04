@@ -241,6 +241,16 @@ using (var scope = app.Services.CreateScope())
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         // A legacy database gets its migrations stamped without running; this recreates login_quote there.
         await DatabaseInitializer.InitializeAsync(db, loggerFactory, LoginQuoteModel.TableCreationSql);
+        // Older EnsureCreated databases can have all migration IDs stamped without applying column changes.
+        await db.Database.ExecuteSqlRawAsync("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
+                               AND table_name = 'teacher_accounts' AND column_name = 'student_portal_enabled') THEN
+                    ALTER TABLE teacher_accounts ADD COLUMN IF NOT EXISTS student_portal_enabled boolean NOT NULL DEFAULT false;
+                END IF;
+            END $$;
+            """);
     }
     else
     {

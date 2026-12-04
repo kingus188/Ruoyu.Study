@@ -11,7 +11,7 @@ Normal access, review and annotation rules are maintained in
 
 `RecordList.vue` uses `useHomework.fetchTeacherTasks` to request
 `GET /api/homework?studentId=...&page=...&size=...`. The BFF verifies managed-student
-access regardless of the creator. The page does not send a subject filter.
+access and the persisted subject assignment regardless of the creator. Lists, counts and pagination use one assigned subject at a time. The first assigned subject opens by default. Teachers can select another assigned subject on the page.
 The loaded page groups submitted Normal homework as awaiting review, pending
 Normal and check-in tasks as in progress, and reviewed Normal as reviewed.
 Changing students or signing out resets the status filter. Vocabulary homework
@@ -85,7 +85,7 @@ attachment collection with image preview and safe external links.
 
 The detail response supplies separate `canEdit` and `canDelete` capabilities.
 Only the original creator who still manages the student may edit or delete.
-Other managing teachers retain review, annotation and read access. Submitted
+Other teachers managing that student and assigned that subject retain review, annotation and read access. Submitted
 homework cannot be deleted, including check-in tasks with any daily submission.
 The server rechecks this even if a student submits after the teacher opens the
 confirmation dialog. Legacy rows with no known creator remain readable.
@@ -147,3 +147,5 @@ Run `npm run build` in the teacher frontend. In `backend`, run
 single-student IDs and authorization. Homework's domain, endpoint and repository
 checks cover persistence and historical batch compatibility. Controlled tests do
 not replace deployment validation of the desktop and mobile form.
+
+Periodic progress and calendar reads first check the assignment's subject and learner. Missing or forbidden assignments return 403. An unavailable or malformed assignment lookup returns 502 before any student activity is fetched.

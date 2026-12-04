@@ -82,9 +82,10 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import type { LoginCredentials, LoginMethod } from '@shared/types/auth'
 import { requestLoginOptions, requestSmsCode, SmsLoginDisabledError } from '@shared/utils/login'
-import { switchToDefaultPortal } from '@shared/utils/portalSwitch'
-import { useToast } from '@shared/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
+import { hasDualPortalAccess, readDualPortalAccess } from '@shared/utils/portalAccess'
+import { preferredPortal, switchPortal } from '@shared/utils/portalSwitch'
+import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
@@ -97,8 +98,8 @@ const props = withDefaults(defineProps<Props>(), {
   role: 'student'
 })
 
-const { showToast } = useToast()
 const auth = useAuth()
+const { showToast } = useToast()
 const { showLoginDialog, hideLogin, login } = auth
 
 // pendingAction is only available in user_portal's useAuth (Ref<PendingAction | null>).
@@ -315,19 +316,6 @@ const sendCode = async () => {
   }
 }
 
-async function followDefaultSite(accountId: string, token: string) {
-  const sameSession = () => !disposed && auth.isLoggedIn.value && auth.authToken.value === token
-    && auth.userInfo.value?.userId === accountId
-  if (!sameSession()) return
-
-  try {
-    if (await switchToDefaultPortal(props.role, accountId, token)) return
-    if (sameSession()) showToast('暂时无法进入默认站点，已留在本站', 'warning')
-  } catch (error) {
-    if (sameSession()) showToast(error instanceof Error ? error.message : '暂时无法进入默认站点，已留在本站', 'warning')
-  }
-}
-
 const handleLogin = async () => {
   if (disposed || isSubmitting.value || !showLoginDialog.value || (method.value === 'sms' && (!smsLoginEnabled.value || isSending.value))) return
   errorMessage.value = ''
@@ -348,12 +336,24 @@ const handleLogin = async () => {
   isSubmitting.value = true
 
   try {
-    // Successful login closes the drawer synchronously and clears any pending action.
     const stayOnSite = props.stayOnSite || !!pendingAction.value
     const data = await login(credentials, request.signal)
-    const canUseDefault = props.role !== 'student' || data.students?.length > 0
-    if (canUseDefault && !stayOnSite && data.userInfo && data.accessToken) {
-      await followDefaultSite(data.userInfo.userId, data.accessToken)
+    const accountId = data?.userInfo?.userId
+    const token = data?.accessToken
+    if (!stayOnSite && accountId && token && data.isTeacher === true) {
+      const sameSession = () => !disposed && auth.isLoggedIn.value && auth.userInfo.value?.userId === accountId && auth.authToken.value === token
+      try {
+        const target = preferredPortal(accountId)
+        if (target && target !== props.role && sameSession()) {
+          const allowed = props.role === 'student'
+            ? hasDualPortalAccess(data, accountId)
+            : await readDualPortalAccess(accountId, token, AbortSignal.timeout(4000))
+          if (allowed && sameSession() && !await switchPortal(props.role, target, accountId, token))
+            showToast('暂时无法进入默认站点，已留在本站', 'warning')
+        }
+      } catch {
+        if (sameSession()) showToast('暂时无法进入默认站点，已留在本站', 'warning')
+      }
     }
     if (!isCurrent(request, loginRequest, opened)) return
     closeLogin()

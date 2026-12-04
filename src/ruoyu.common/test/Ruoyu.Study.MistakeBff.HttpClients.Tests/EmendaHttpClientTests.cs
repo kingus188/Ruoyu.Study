@@ -852,7 +852,7 @@ public sealed class EmendaHttpClientTests
             var scoped = await client.WithResultSummaryAsync(job, default, new HashSet<int> { subject });
             Assert.Equal(new EmendaResultCounts(total, count, 0, 0, count), scoped.Summary);
             Assert.Equal(found ? new[] { target.Question.Id } : [], scoped.Questions.Select(q => q.Question.Id).ToArray());
-            Assert.Equal(job.Sources, scoped.Sources);
+            Assert.Empty(scoped.Sources); // Both subject groups use the same original.
         }
     }
 
@@ -919,6 +919,21 @@ public sealed class EmendaHttpClientTests
             groups = new[] { new { summary = new { subject = scenario == "wrong group subject" ? 2 : 1, total = 1, incorrect = scenario == "invalid count" ? 0 : 1 },
                 mistakes = new[] { new { questionId = scenario == "foreign" ? Guid.NewGuid() : QuestionId } } } } })));
         await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).WithResultSummaryAsync(job, default));
+    }
+
+    [Fact]
+    public void SubjectProjectionHidesSharedOriginalButKeepsTheAssignedQuestionAndItsCrop()
+    {
+        var job = Job();
+        var own = job.Questions.Single();
+        var other = own with { Question = own.Question with { Id = Guid.NewGuid(), Subject = 2 } };
+        var mixed = job with { Questions = [own, other] };
+
+        var projected = mixed.ForSubjects(new HashSet<int> { 1 });
+
+        projected.Questions.Should().Equal(own);
+        projected.Sources.Should().BeEmpty();
+        job.ForSubjects(new HashSet<int> { 1 }).Sources.Should().Equal(job.Sources);
     }
 
     private static EmendaJob Job()

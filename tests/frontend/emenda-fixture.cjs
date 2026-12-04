@@ -24,7 +24,7 @@ function job(studentId, failed = false) {
   return withImageLinks({ id: failed ? 'failed-job' : 'sample-job', studentId, grade: 8, status: failed ? 'Failed' : state.admission ? 'Queued' : 'Succeeded', summary: failed || state.admission ? undefined : {total:3,incorrect:2}, version: 2, errorCode: failed ? 'fixture_model_unavailable' : null, createdAt: '2026-11-17T08:00:00Z', updatedAt: '2026-11-17T08:05:00Z', sources: [{ id: 'source-2', width: 900, height: 1200 }, { id: 'source-1', width: 900, height: 1200 }], questions: failed || state.admission ? [] : [question('q1', '<b>12</b>'), question('q2', '12', 'correct'), question('q3', null, 'unknown')] })
 }
 function loginData(role) {
-  return { success: true, accessToken: token, refreshToken: 'synthetic-browser-fixture', userInfo: { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password', subjects: [3], subjectsName: '英语', roles: [role === 'user' ? 'student' : role] }, students, hasStudent: true, isTeacher: role === 'teacher' }
+  return { success: true, accessToken: token, refreshToken: 'synthetic-browser-fixture', userInfo: { userId: 'fixture-account', username: 'fixture-account', authMethod: 'Password', subjects: [3], subjectsName: '英语', roles: [role === 'user' ? 'student' : role] }, students, hasStudent: true, studentLookupConfirmed: true, isTeacher: role === 'teacher' }
 }
 function image(part) {
   const text = part ? 'Part 2: continue reading the question.' : 'Part 1: A photo can contain the beginning of one question.'

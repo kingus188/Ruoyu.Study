@@ -178,6 +178,8 @@ public class AdminHomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return ForbidResult("无权查看未管辖学生的打卡进度");
 
+        if (await CheckAssignmentAccessAsync(id, canonicalStudentId, ct) is { } failure) return failure;
+
         var path = $"api/admin/homework/{id}/students-progress"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
@@ -209,10 +211,37 @@ public class AdminHomeworkController : ControllerBase
             return ForbidResult("无权查看未管辖学生的打卡记录");
         }
 
+        if (await CheckAssignmentAccessAsync(id, canonicalStudentId, ct) is { } failure) return failure;
+
         var path = $"api/admin/homework/{id}/student-calendar"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    private async Task<IActionResult?> CheckAssignmentAccessAsync(Guid id, string studentId, CancellationToken ct)
+    {
+        JsonObject? assignment;
+        try
+        {
+            using var response = await _proxy.ForwardWithPathAsync("GET", $"api/homework/{id}", null, ct);
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound)
+                return ForbidResult("无权查看此作业");
+            if (!response.IsSuccessStatusCode) return StatusCode(StatusCodes.Status502BadGateway);
+            var body = await response.Content.ReadFromJsonAsync<JsonObject>(ct);
+            assignment = body?["data"] as JsonObject;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        if (assignment?["subject"] is not JsonValue value || !value.TryGetValue<int>(out var subject)
+            || assignment["studentId"] is not JsonValue owner || !owner.TryGetValue<string>(out var ownerId))
+            return StatusCode(StatusCodes.Status502BadGateway);
+        if (!_subjectResolver.GetSubjectIds(User).Contains(subject)
+            || !string.Equals(ownerId, studentId, StringComparison.OrdinalIgnoreCase))
+            return ForbidResult("无权查看此作业");
+        return null;
     }
 
     /// <summary>

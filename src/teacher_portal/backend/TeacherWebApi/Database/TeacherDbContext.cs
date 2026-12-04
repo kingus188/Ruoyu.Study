@@ -24,7 +24,8 @@ public class TeacherDbContext : DbContext
             entity.ToTable("teacher_accounts");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
-            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id").IsConcurrencyToken();
+            entity.Property(e => e.StudentPortalEnabled).HasColumnName("student_portal_enabled").HasDefaultValue(false);
             entity.Property(e => e.Phone).HasColumnName("phone");
             entity.Property(e => e.Username).HasColumnName("username");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");

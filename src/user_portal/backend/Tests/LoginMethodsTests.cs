@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -274,13 +275,54 @@ public class LoginMethodsTests : TestBase
                 return Task.FromCanceled<List<Ruoyu.Study.PortalAuthBff.Shared.Models.StudentInfo>>(cts.Token);
             });
         var controller = new AuthController(fetcher.Object, Mock.Of<IIdentitySmsService>(), exchange.Object,
-            Mock.Of<IHttpClientFactory>(), Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>(), NullLogger<AuthController>.Instance);
+            Factory.Services.GetRequiredService<IHttpClientFactory>(), NullLogger<AuthController>.Instance);
         Func<Task> act = () => method == "password"
             ? controller.PasswordLogin(new PasswordLoginRequest { Username = "login-name", Password = "password" }, cts.Token)
             : controller.SmsLogin(new SmsLoginRequest { Phone = "13800138000", Code = "123456" }, cts.Token);
         await act.Should().ThrowAsync<OperationCanceledException>();
         exchange.Verify(x => x.ExchangeAsync(It.Is<IdentityTokenRequest>(r => r.ClientType == "user"), cts.Token), Times.Once());
         fetcher.Verify(x => x.FetchStrictAsync("identity-account-id", cts.Token), cancelStudent ? Times.Once() : Times.Never());
+    }
+
+    [Theory]
+    [InlineData("password", false)]
+    [InlineData("sms", false)]
+    [InlineData("password", true)]
+    [InlineData("sms", true)]
+    public async Task TeacherLoginReturnsLearnerProfilesOnlyWithExplicitGrant(string method, bool enabled)
+    {
+        Factory.AllowedStudents = [new() { Id = "mapped-learner", Name = "Learner" }];
+        Factory.MockTeacherHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { isTeacher = true, studentPortalEnabled = enabled }) });
+        SetupIdentity(Success(method));
+        using var response = await Client.PostAsJsonAsync("/api/auth/" + method + "-login", Credentials(method));
+        response.EnsureSuccessStatusCode();
+        var login = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        login!.IsTeacher.Should().BeTrue();
+        login.StudentPortalEnabled.Should().Be(enabled);
+        login.HasStudent.Should().Be(enabled);
+        login.Students.Should().HaveCount(enabled ? 1 : 0);
+        login.RefreshToken.Should().NotBeNullOrEmpty();
+        Factory.FetcherCallCount.Should().Be(enabled ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(true, 403)]
+    [InlineData(null, 503)]
+    public async Task ProtectedStudentOperationsAndInboundSsoCheckLiveMembership(bool? teacher, int status)
+    {
+        SetupAuthenticatedClient();
+        Factory.MockTeacherHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => teacher.HasValue
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { isTeacher = teacher }) }
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        using var sso = await Client.PostAsJsonAsync("/api/auth/sso", new { refreshToken = "synthetic" });
+        using var homework = await Client.GetAsync("/api/homework?studentId=mapped-learner");
+        ((int)sso.StatusCode).Should().Be(status);
+        ((int)homework.StatusCode).Should().Be(status);
+        VerifyNoDownstreamCalls();
     }
 
     private void VerifyNoDownstreamCalls()

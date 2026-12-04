@@ -74,6 +74,19 @@ public sealed class ConsoleTeacherTests : IDisposable
         }
         Assert.Equal("test-app-secret", _factory.Identity.Requests.Single().Headers["X-Admin-AppSecret"]);
 
+        var db = _factory.Services.GetRequiredService<TeacherDbService>();
+        Assert.False(db.HasStudentPortalAccess(Account));
+        foreach (var enabled in new[] { true, false })
+        {
+            using var changed = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{Account}/student-access", new { enabled });
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+            Assert.Equal(enabled, db.HasStudentPortalAccess(Account));
+            using var listing = await Admin(HttpMethod.Get, "/teacher/api/console/teachers");
+            var row = (await Body(listing)).GetProperty("data").GetProperty("items")[0];
+            Assert.Equal(enabled, row.GetProperty("studentPortalEnabled").GetBoolean());
+        }
+
+
         using (var again = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 1 } }))
             Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
 

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Moq.Protected;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
@@ -59,9 +60,18 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public CustomWebApplicationFactory()
     {
+        SetLearnerMembership();
         // Program validates these settings before the test host can apply UseSetting.
         Environment.SetEnvironmentVariable("IdentityService__AppId", "test-app-id");
         Environment.SetEnvironmentVariable("IdentityService__AppSecret", "test-app-secret");
+    }
+
+    public void SetLearnerMembership()
+    {
+        MockTeacherHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                { Content = System.Net.Http.Json.JsonContent.Create(new { isTeacher = false }) });
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

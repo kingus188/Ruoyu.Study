@@ -37,6 +37,7 @@ public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
             builder.UseEnvironment("Testing");
             builder.ConfigureTestServices(services =>
             {
+                services.AddHttpClient("TeacherPortal").ConfigurePrimaryHttpMessageHandler(() => new LearnerMembershipHandler());
 
                 ConfigureBoundary(services, wire, student, logs, false);
                 // The boundary actor owns every student the shared scenarios use; the stub keeps

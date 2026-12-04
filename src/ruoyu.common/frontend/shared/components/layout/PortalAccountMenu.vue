@@ -21,30 +21,15 @@
           <CloseButton variant="quiet" aria-label="关闭账号菜单" @click="emit('close')" />
         </header>
 
-        <nav class="menu-sites" aria-label="切换站点">
-          <p class="menu-label">切换站点 <span>WORKSPACE</span></p>
-          <template v-for="site in availableSites" :key="site.role">
-            <component
-              :is="site.role === role ? 'div' : 'button'"
-              :type="site.role !== role ? 'button' : undefined"
-              class="menu-site"
-              :class="{ 'is-current': site.role === role }"
-              :aria-current="site.role === role ? 'page' : undefined"
-              @click="selectSite(site.role)"
-            >
-              <span class="site-icon" :class="`site-icon--${site.role}`" aria-hidden="true">{{ site.mark }}</span>
-              <span class="site-copy">
-                <b>{{ site.label }}</b>
-                <small>{{ site.description }}</small>
-              </span>
-              <span v-if="site.role === role" class="current-site">当前 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>
-              <svg v-else class="site-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-            </component>
-          </template>
-          <p v-if="checkingAccess" class="menu-access-status" role="status">正在检查可用站点…</p>
-        </nav>
-
         <div class="menu-actions">
+          <label v-if="canSwitch" class="default-site-choice">
+            <input v-model="remember" type="checkbox" :disabled="switching">
+            下次登录时默认进入{{ role === 'teacher' ? '学生站' : '教师站' }}
+          </label>
+          <button v-if="canSwitch" type="button" :disabled="switching" @click="enterOtherPortal">
+            {{ switching ? '正在切换…' : role === 'teacher' ? '进入学生端' : '进入教师端' }}
+          </button>
+          <p v-if="switchError" role="alert">{{ switchError }}</p>
           <button type="button" @click="perform('profile')">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>
             <span>个人中心</span>
@@ -62,12 +47,11 @@
 
 <script setup lang="ts">
 import CloseButton from '../common/CloseButton.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
-import { apiUrl } from '../../utils/url'
-import { resolvePortalAccess } from '../../utils/portalAccess'
-import type { PortalRole } from '../../utils/portalAccess'
+import { switchPortal } from '../../utils/portalSwitch'
+import { readDualPortalAccess, type PortalRole } from '../../utils/portalAccess'
 
 const props = defineProps<{
   role: PortalRole
@@ -82,67 +66,47 @@ const emit = defineEmits<{
   close: []
   profile: []
   logout: []
-  'switch-portal': [role: PortalRole]
 }>()
 
-const sites = [
-  { role: 'student' as const, label: '学生', mark: '学', description: '学习记录、作业与背单词', href: '/' },
-  { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
-]
 const currentSiteLabel = computed(() => ({ student: '学生', teacher: '教师' }[props.role]))
-const allowedRoles = ref<PortalRole[]>([props.role])
-const availableSites = computed(() => sites.filter(site => allowedRoles.value.includes(site.role)))
-const checkingAccess = ref(false)
 const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role]))
 const panel = ref<HTMLElement | null>(null)
 const position = ref<CSSProperties>({})
 const { openModal, closeModal } = useModalManager()
 let mounted = false
-let accessController: AbortController | null = null
-let accessTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelAccessCheck() {
-  accessController?.abort()
-  accessController = null
-  if (accessTimer !== null) clearTimeout(accessTimer)
-  accessTimer = null
-}
-
-watch(() => [props.accountId, props.authToken, props.role], async () => {
-  cancelAccessCheck()
-  allowedRoles.value = [props.role]
-  checkingAccess.value = true
-  const controller = new AbortController()
-  accessController = controller
-  accessTimer = setTimeout(() => controller.abort(), 4000)
-  try {
-    const roles = await resolvePortalAccess({
-      role: props.role, accountId: props.accountId, token: props.authToken,
-      meUrl: apiUrl('api/auth/me'), signal: controller.signal,
-    })
-    if (accessController === controller && !controller.signal.aborted) allowedRoles.value = roles
-  } catch { /* Aborted checks never publish an obsolete account's destinations. */ }
-  finally {
-    if (accessController === controller) {
-      if (accessTimer !== null) clearTimeout(accessTimer)
-      accessTimer = null
-      checkingAccess.value = false
-      await nextTick()
-      if (mounted) updatePosition()
-    }
-  }
-}, { immediate: true })
-
-function selectSite(role: PortalRole) {
-  if (role === props.role || !allowedRoles.value.includes(role)) return
-  emit('close')
-  emit('switch-portal', role)
-}
-
 function perform(action: 'profile' | 'logout') {
   emit('close')
   if (action === 'profile') emit('profile')
   else emit('logout')
+}
+
+const canSwitch = ref(false)
+const remember = ref(false)
+const switching = ref(false)
+const switchError = ref('')
+const accessCheck = new AbortController()
+
+async function checkAccess() {
+  if (!props.accountId || !props.authToken) return
+  try {
+    const allowed = await readDualPortalAccess(props.accountId, props.authToken, accessCheck.signal)
+    canSwitch.value = mounted && allowed
+    await nextTick()
+    if (mounted) updatePosition()
+  } catch { /* Keep profile and sign-out available if admission cannot be confirmed. */ }
+}
+
+async function enterOtherPortal() {
+  if (switching.value || !canSwitch.value) return
+  switching.value = true
+  switchError.value = ''
+  try {
+    const target = props.role === 'teacher' ? 'student' : 'teacher'
+    if (!await switchPortal(props.role, target, props.accountId, props.authToken, { remember: remember.value }))
+      switchError.value = '请重新登录后再切换站点'
+  } catch (error) {
+    switchError.value = error instanceof Error ? error.message : '切换失败，请重试'
+  } finally { switching.value = false }
 }
 
 function updatePosition() {
@@ -182,6 +146,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMounted(async () => {
   mounted = true
+  void checkAccess()
   openModal()
   document.addEventListener('keydown', handleKeydown, true)
   window.addEventListener('resize', updatePosition)
@@ -193,7 +158,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   mounted = false
-  cancelAccessCheck()
+  accessCheck.abort()
   document.removeEventListener('keydown', handleKeydown, true)
   window.removeEventListener('resize', updatePosition)
   closeModal()
@@ -212,23 +177,8 @@ onUnmounted(() => {
 .menu-avatar { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font-family: var(--font-display); font-size: 21px; }
 .menu-identity { min-width: 0; flex: 1; }
 .menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.menu-sites { padding: 16px 0; border-block: 1px solid var(--color-border); }
-.menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }
-.menu-label span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; }
-.menu-access-status { padding: 8px 12px 0; font-size: 12px; color: var(--color-text-secondary); }
-.menu-site { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 12px; border: 0; border-radius: var(--radius-md); background: transparent; text-align: left; text-decoration: none; color: var(--color-text-primary); }
-button.menu-site, a.menu-site { cursor: pointer; }
-.menu-site + .menu-site { margin-top: 4px; }
-.menu-site.is-current { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); }
-button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover { background: var(--color-surface-subtle); }
-.site-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-md); font-family: var(--font-display); font-size: 17px; }
-.site-icon--student { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
-.site-icon--teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
-.site-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.site-copy b { font-size: 14px; font-weight: 500; }
-.site-copy small { font-size: 11px; color: var(--color-text-secondary); }
-.current-site { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--color-brand); font-size: 11px; }
-.site-arrow { flex: none; color: var(--color-text-secondary); }
+.menu-actions button:hover { background: var(--color-surface-subtle); }
+.default-site-choice { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; }
 .menu-actions { padding-top: 10px; }
 .menu-actions button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); text-align: left; font-size: 13px; cursor: pointer; }
 .menu-actions button span { flex: 1; }
@@ -240,8 +190,6 @@ button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover { backgrou
   .account-menu { right: auto; bottom: auto; width: 332px; padding: 0 12px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .menu-handle { display: none; }
   .menu-header { padding: 8px 10px; }
-  .menu-site { min-height: 66px; padding: 10px; }
   .menu-actions button { min-height: 44px; }
 }
-@media (max-width: 359px) { .menu-site { gap: 9px; padding-inline: 9px; } }
 </style>

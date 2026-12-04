@@ -31,10 +31,19 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
         };
     }
 
-    public EmendaJob ForSubjects(IReadOnlySet<int> subjects) => this with
+    public EmendaJob ForSubjects(IReadOnlySet<int> subjects)
     {
-        Questions = Questions.Where(view => subjects.Contains(view.Question.Subject)).ToList(),
-        Attempt = null,
-        Summary = null
-    };
+        var visible = Questions.Where(view => subjects.Contains(view.Question.Subject)).ToList();
+        var sharedWithHidden = Questions.Where(view => !subjects.Contains(view.Question.Subject))
+            .SelectMany(view => view.Question.Regions).Select(region => region.SourceId).ToHashSet();
+        var visibleSources = visible.SelectMany(view => view.Question.Regions)
+            .Select(region => region.SourceId).ToHashSet();
+        return this with
+        {
+            Questions = visible,
+            Sources = Sources.Where(source => visibleSources.Contains(source.Id) && !sharedWithHidden.Contains(source.Id)).ToList(),
+            Attempt = null,
+            Summary = null
+        };
+    }
 }

@@ -44,7 +44,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (url.includes('api/auth/refresh')) return json({ success: false, code: 'SESSION_EXPIRED' }, 401)
       if (url.includes('check-teacher')) return json({ isTeacher: false })
       if (/\/api\/(?:mistake\/list|pending\/list)/.test(url)) return json({ success: true, data: [{ id: 'fixture-record', imageCount: 1, status: 'pending' }], total: 1, totalPages: 1 })
-      return json(loginData(url.includes('/me') ? restored : 'Password'))
+      return json({ ...loginData(url.includes('/me') ? restored : 'Password'), isTeacher: portal === 'teacher', studentLookupConfirmed: true })
     },
   })
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
@@ -57,6 +57,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name.endsWith('/useEnumOptions')) return { useEnumOptions: () => ({ enumOptions: vue.ref({ subjects: [] }), loadEnumOptions: async () => {} }) }
       // The Apps read navigation counts; this suite only covers the account entry.
       if (name.endsWith('/useNavBadges')) return { useNavBadges: () => ({ homeworkBadge: vue.ref(0), refreshBadges: async () => {}, publishHomeworkSubmittedCount: () => {} }) }
+      if (name.endsWith('/useMistakeBadge')) return { useMistakeBadge: () => ({ count: vue.ref(0), uploadStatuses: vue.ref({}) }) }
       if (name.endsWith('/useHomeworkBadge')) return { useHomeworkBadge: () => ({ pendingCount: vue.ref(0), refreshHomeworkBadge: async () => {}, publishPendingCount: () => {} }) }
       if (name.endsWith('/useHomework')) return { useHomework: () => ({ fetchTeacherTasks: async () => ({ success: false }) }) }
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }

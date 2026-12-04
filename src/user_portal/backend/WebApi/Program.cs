@@ -281,6 +281,39 @@ app.UseAdminConsole();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Student operations (including SSO into this portal) require a current non-staff account.
+// The separate administration console and the authentication handoff have their own policies.
+app.Use(async (context, next) =>
+{
+    var action = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
+    if (action != null && context.User.Identity?.IsAuthenticated == true
+        && context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() == null
+        && !context.Request.Path.StartsWithSegments("/api/console")
+        && !(action.ControllerTypeInfo.AsType() == typeof(WebApi.Controllers.AuthController)
+             && action.ActionName is "Me" or "CheckTeacher"))
+    {
+        if (string.IsNullOrWhiteSpace(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                                      ?? context.User.FindFirst("sub")?.Value))
+        {
+            context.Response.StatusCode = 403;
+            await context.Response.WriteAsJsonAsync(new { success = false, errorCode = "STUDENT_FORBIDDEN" });
+            return;
+        }
+        var membership = await WebApi.Services.TeacherMembership.ReadCallerAsync(context,
+            context.RequestServices.GetRequiredService<IHttpClientFactory>());
+        if (membership == null || (membership.IsTeacher && !membership.StudentPortalEnabled))
+        {
+            context.Response.StatusCode = membership != null ? 403 : 503;
+            context.Response.Headers.CacheControl = "no-store";
+            await context.Response.WriteAsJsonAsync(new { success = false,
+                errorCode = membership != null ? "TEACHER_PORTAL_REQUIRED" : "STAFF_LOOKUP_UNAVAILABLE" });
+            return;
+        }
+        context.Items[typeof(WebApi.Services.TeacherMembership)] = membership;
+    }
+    await next(context);
+});
+
 app.MapControllers();
 app.MapAdminConsoleAuth();
 

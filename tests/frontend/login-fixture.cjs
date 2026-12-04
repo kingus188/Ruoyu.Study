@@ -15,7 +15,7 @@ const capability = Object.fromEntries(['user', 'teacher'].map(key => [key, { sms
 const sending = Object.fromEntries(['user', 'teacher'].map(key => [key, { scenario: 'success', delay: 0 }]))
 const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ sub: 'fixture-id', exp: 4102444800 })).toString('base64url')}.fixture`
 function loginData(portal, method) {
-  return { success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', username: 'fixture-account', phone: '', authMethod: method, roles: [portal === 'user' ? 'student' : portal], subjects: [2], subjectsName: '英语', hasSubjects: true }, isTeacher: portal === 'teacher', students: [{ id: 'fixture-student', name: '验收学生', grade: 7, gradeName: '七年级', isDefault: true }], hasStudent: true }
+  return { success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', username: 'fixture-account', phone: '', authMethod: method, roles: [portal === 'user' ? 'student' : portal], subjects: [2], subjectsName: '英语', hasSubjects: true }, studentLookupConfirmed: true, isTeacher: portal === 'teacher', students: [{ id: 'fixture-student', name: '验收学生', grade: 7, gradeName: '七年级', isDefault: true }], hasStudent: true }
 }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')

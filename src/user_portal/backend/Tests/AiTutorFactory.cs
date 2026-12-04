@@ -68,6 +68,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(OriginalsConfiguration));
         builder.ConfigureTestServices(services =>
         {
+            services.AddHttpClient("TeacherPortal").ConfigurePrimaryHttpMessageHandler(() => new LearnerMembershipHandler());
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
             services.RemoveAll<IMistakeHttpClient>();
             services.AddSingleton(Mistakes.Object);

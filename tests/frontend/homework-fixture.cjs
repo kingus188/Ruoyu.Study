@@ -28,7 +28,7 @@ function createHomeworkFixture() {
     if (url.pathname === '/__homework_evidence') { json({ queries, clientErrors: fixture.clientErrors }); return }
     if (/\/api\/auth\/(password-login|sms-login|me|sso)$/.test(url.pathname)) {
       for await (const _ of req) { /* Never store credentials. */ }
-      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', students, hasStudent: true,
+      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', students, hasStudent: true, studentLookupConfirmed: true, isTeacher: false,
         userInfo: { userId: 'homework-fixture', username: 'fixture-account', authMethod: 'Password' } }); return
     }
     if (url.pathname === '/api/student/open-subjects') {

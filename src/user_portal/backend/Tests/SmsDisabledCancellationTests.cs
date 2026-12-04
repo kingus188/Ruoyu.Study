@@ -31,7 +31,7 @@ public sealed class SmsDisabledCancellationTests
                 if (phase == "failure") throw new HttpRequestException("private-error-canary");
                 return Task.FromResult(new IdentityTokenResponse { Success = false, Reason = IdentitySmsFailureReason.Disabled });
             });
-        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>(), NullLogger<AuthController>.Instance);
+        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), NullLogger<AuthController>.Instance);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.SmsLogin(new SmsLoginRequest { Phone = "13800138000", Code = "otp" }, cancellation.Token));
         exchange.Verify(x => x.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), cancellation.Token), phase == "before" ? Times.Never() : Times.Once());
         sms.VerifyNoOtherCalls(); students.VerifyNoOtherCalls(); roles.VerifyNoOtherCalls();
@@ -52,7 +52,7 @@ public sealed class SmsDisabledCancellationTests
         if (cancelledBefore) cancellation.Cancel();
         sms.Setup(x => x.SendAsync("13800138000", "user", cancellation.Token)).Returns(() =>
         { cancellation.Cancel(); return Task.FromResult(new IdentitySmsResult(false, Reason: IdentitySmsFailureReason.Disabled)); });
-        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>(), NullLogger<AuthController>.Instance);
+        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), NullLogger<AuthController>.Instance);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.SendSmsCode(new SmsSendCodeRequest { Phone = "13800138000" }, cancellation.Token));
         sms.Verify(x => x.SendAsync("13800138000", "user", cancellation.Token), cancelledBefore ? Times.Never() : Times.Once());
         exchange.VerifyNoOtherCalls(); students.VerifyNoOtherCalls(); roles.VerifyNoOtherCalls();
@@ -69,7 +69,7 @@ public sealed class SmsDisabledCancellationTests
 
         exchange.Setup(x => x.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new IdentityTokenResponse { Success = false, Reason = IdentitySmsFailureReason.Disabled, AccessToken = "private-token-canary" });
-        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>(), NullLogger<AuthController>.Instance);
+        var controller = new AuthController(students.Object, sms.Object, exchange.Object, Mock.Of<IHttpClientFactory>(), NullLogger<AuthController>.Instance);
         var response = await controller.SmsLogin(new SmsLoginRequest { Phone = "13800138000", Code = "otp" }, default);
         var result = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(response);
         result.StatusCode.Should().Be(403);

@@ -32,6 +32,7 @@ public class HomeworkStudentVisibilityTests
             Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
         _studentFetcher = new Mock<IStudentInfoFetcher>();
         _subjectResolver = new Mock<ISubjectResolver>();
+        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([2]);
         _proxy = new RecordingHomeworkProxy();
         _controller = new HomeworkController(
             _proxy,
@@ -88,6 +89,24 @@ public class HomeworkStudentVisibilityTests
     }
 
     [Fact]
+    public async Task OtherSubjectIsExcludedFromListDetailAndReview()
+    {
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = "student-1" }]);
+        _controller.Request.QueryString = new QueryString("?studentId=student-1&subject=3");
+        (await _controller.List(default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.Paths.Should().BeEmpty();
+
+        var id = Guid.NewGuid();
+        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+        _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
+        (await _controller.Get(id, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
+        (await _controller.Review(id, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.ForwardedBodies.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task List_UnmanagedStudent_IsForbiddenWithoutForwarding()
     {
         _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
@@ -114,6 +133,7 @@ public class HomeworkStudentVisibilityTests
                 ["success"] = true,
                 ["data"] = new JsonObject
                 {
+                    ["subject"] = 2,
                     ["id"] = homeworkId.ToString(),
                     ["studentId"] = "student-1",
                     ["teacherId"] = otherTeacherId.ToString(),
@@ -246,6 +266,7 @@ public class HomeworkStudentVisibilityTests
                 ["success"] = true,
                 ["data"] = new JsonObject
                 {
+                    ["subject"] = 2,
                     ["id"] = homeworkId.ToString(),
                     ["studentId"] = studentId,
                     ["teacherId"] = teacherId.ToString(),

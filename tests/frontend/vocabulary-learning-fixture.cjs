@@ -69,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, ...(url.pathname.endsWith('/audio') ? { locale: url.searchParams.get('locale') } : {}), method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
     if (url.pathname.endsWith('-login') || url.pathname === '/api/auth/me') {
-      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, isTeacher: false }); return
+      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, studentLookupConfirmed: true, isTeacher: false }); return
     }
     if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
     if (url.pathname === '/api/learning/clock') { ok({ today: '2026-10-11' }); return }

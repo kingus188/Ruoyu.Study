@@ -23,7 +23,7 @@
 4. 完整成功后，只以 SignaCore `userInfo.userId` 调用共享 `IStudentInfoFetcher.FetchAsync`。用户名和手机号不是学生关联的查询依据；不额外要求教师角色。
 5. 共享查询按现有账户映射返回学生 `id`、`name`、`grade`、`gradeName`、`isDefault`，0/1/多学生均保留顺序和默认学生标记，`hasStudent` 等于列表是否非空。Student 服务异常仍登录成功，返回 `students=[]`、`hasStudent=false`；请求取消向外传播，不降级为成功、不重试认证。
 
-`/me` 沿用 JWT 身份声明和同一学生查询。教师检测与教师门户配置/SSO 入口保持原行为，登录成功后的前端初始化由既有流程负责。
+Login and `/me` check teacher membership before resolving student associations. See [Teacher accounts](#teacher-accounts).
 
 共享令牌协议、应用头与配置、学生 HTTP 客户端和降级规则只在[共享认证文档](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)维护。本能力不改变账户配置、持久化、退出、SSO、数据库或部署配置；Token 续期见下方 Session renewal。
 
@@ -57,3 +57,7 @@ dotnet test Tests/WebApi.Tests.csproj --configuration Release
 ```
 
 仓库根执行 `python3 tests/documentation/check_docs.py`。快速仓库检查跳过本 Portal 的集成分类测试，不能替代以上直接测试。
+
+## Teacher accounts
+
+Password and SMS sign-in, restored sessions, student operation admission, and the teacher handoff follow the [portal access contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约). Only teachers with an explicit student portal grant and a linked learner can choose either site.
