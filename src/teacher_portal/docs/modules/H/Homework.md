@@ -147,3 +147,5 @@ Run `npm run build` in the teacher frontend. In `backend`, run
 single-student IDs and authorization. Homework's domain, endpoint and repository
 checks cover persistence and historical batch compatibility. Controlled tests do
 not replace deployment validation of the desktop and mobile form.
+
+Periodic progress and calendar reads first check the assignment's subject and learner. Missing or forbidden assignments return 403. An unavailable or malformed assignment lookup returns 502 before any student activity is fetched.

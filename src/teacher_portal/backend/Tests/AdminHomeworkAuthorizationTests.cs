@@ -610,6 +610,26 @@ public class AdminHomeworkAuthorizationTests
         _fakeProxy.ForwardPaths.Should().Equal($"api/homework/{id}");
     }
 
+    [Theory]
+    [InlineData(true, 503, "{}")]
+    [InlineData(false, 503, "{}")]
+    [InlineData(true, 200, "invalid-json")]
+    [InlineData(false, 200, "{\"data\":{}}")]
+    public async Task UnavailableAssignmentReturnsBadGatewayWithoutReadingStudentActivity(bool calendar, int upstreamStatus, string payload)
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, [1], [new() { Id = "s1", Name = "A" }]);
+        _fakeProxy.NextResponse = new HttpResponseMessage((System.Net.HttpStatusCode)upstreamStatus) { Content = new StringContent(payload) };
+        var id = Guid.NewGuid();
+
+        var result = calendar
+            ? await _controller.GetStudentCalendar(id, "s1", CancellationToken.None)
+            : await _controller.GetStudentsProgress(id, "s1", CancellationToken.None);
+
+        result.Should().BeOfType<StatusCodeResult>().Which.StatusCode.Should().Be(502);
+        _fakeProxy.ForwardPaths.Should().Equal($"api/homework/{id}");
+    }
+
     // Check-in calendar: the BFF gates on Teacher identity and managed students before any
     // of a student's uploaded images can be reached.
 
