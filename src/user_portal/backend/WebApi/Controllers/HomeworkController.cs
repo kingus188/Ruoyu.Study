@@ -48,6 +48,19 @@ public class HomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
+    [HttpGet("{id:guid}/worksheet")]
+    public async Task<IActionResult> DownloadWorksheet(Guid id, [FromQuery] string? studentId, CancellationToken ct)
+    {
+        var learner = await _authz.ValidateAsync(User, studentId, ct);
+        if (learner == null) return StudentAuthorizationService.Forbidden("无权下载该学生的作业");
+        using var response = await _proxy.ForwardWithPathAsync("GET",
+            $"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(learner)}", null, ct);
+        Response.Headers.CacheControl = "private, no-store";
+        if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode);
+        if (response.Content.Headers.ContentType?.MediaType != "application/pdf") return StatusCode(502);
+        return File(await response.Content.ReadAsByteArrayAsync(ct), "application/pdf");
+    }
+
     // GET /api/homework: list query.
     [HttpGet]
     public async Task<IActionResult> List(

@@ -2,6 +2,8 @@
 
 The student portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
 
+A question-bank worksheet appears as a named PDF download in the normal homework detail attachment list. It uses the active learner's authenticated homework download route.
+
 Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).

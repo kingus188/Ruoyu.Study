@@ -2,6 +2,8 @@
 
 The teacher portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
 
+The normal homework form keeps the question selection scoped to the chosen student and subject. Catalog and selected-list views share selection by question ID. The PDF preview displays the stored A4 pages and enables publication after rendering. See [teacher homework](../../docs/modules/H/Homework.md).
+
 Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview. The preview frame is sized by the layout. Each image fits in full, so switching between landscape and portrait keeps the controls and record details in place.
 
 ## Confirmed mistake book

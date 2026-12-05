@@ -19,7 +19,7 @@ namespace TeacherWebApi.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/homework")]
-public class HomeworkController : ControllerBase
+public partial class HomeworkController : ControllerBase
 {
     private readonly HomeworkProxyService _proxy;
     private readonly TeacherDbService _teacherDb;
@@ -52,6 +52,7 @@ public class HomeworkController : ControllerBase
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("worksheetId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
@@ -94,21 +95,42 @@ public class HomeworkController : ControllerBase
             outbound["deadline"] = value.ToString("O", CultureInfo.InvariantCulture);
         }
 
+        var worksheet = GetString(parsed.Normalized, "worksheetId");
         var homeworkId = Guid.NewGuid();
+        if (worksheet != null && (!Guid.TryParse(worksheet, out homeworkId) || homeworkId == Guid.Empty))
+            return BadRequestResult("WORKSHEET_INVALID", "无效的题单预览");
         outbound["id"] = homeworkId.ToString();
         try
         {
+            var published = false;
+            if (worksheet != null && parsed.Normalized["assignmentImagePartIds"] is JsonArray { Count: > 0 })
+            {
+                using var state = await _proxy.ForwardWithPathAsync("GET",
+                    $"api/homework/worksheets/{homeworkId}/publication-state?teacherId={teacherId}&studentId={Uri.EscapeDataString(canonicalStudentId)}&subject={subject}", null, ct);
+                if (state.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return ExpiredWorksheet();
+                if (!state.IsSuccessStatusCode) return await HomeworkProxyService.ToActionResultAsync(state);
+                var receipt = await state.Content.ReadFromJsonAsync<JsonObject>(ct);
+                if (receipt?["data"]?["published"] is not JsonValue value || !value.TryGetValue(out published))
+                    return StatusCode(502);
+            }
             var attachments = await HomeworkAssignmentAttachments.BuildAsync(parsed.Normalized, null,
                 homeworkId, canonicalStudentId, _studentClient, ct,
-                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentId, teacherId.Value, paths, ct));
+                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentId, teacherId.Value, paths, ct), published);
             if (attachments != null) outbound["attachments"] = attachments;
         }
         catch (ArgumentException ex) { return BadRequestResult(ex.Message, "Assignment attachments are invalid"); }
 
-        var response = await _proxy.ForwardAsync(
-            "POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct);
+        using var response = worksheet == null
+            ? await _proxy.ForwardAsync("POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct)
+            : await _proxy.ForwardWithPathAsync("POST", $"api/homework/worksheets/{homeworkId}/publish", HomeworkJsonParser.ToJsonContent(outbound), ct);
+        if (worksheet != null && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return ExpiredWorksheet();
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
+
+    private ConflictObjectResult ExpiredWorksheet() =>
+        Conflict(new { success = false, errorCode = "WORKSHEET_EXPIRED", message = "题单预览已失效，请重新生成。" });
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)

@@ -72,6 +72,28 @@ public class HomeworkStudentVisibilityTests
         body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_CleanedWorksheetRequiresFreshPreview(bool hasImage)
+    {
+        var worksheetId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = "student-1", Name = "Student" }]);
+        var missing = new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        if (hasImage) _proxy.NextResponse = missing;
+        else _proxy.WriteResponse = missing;
+        SetRequestBody(System.Text.Json.JsonSerializer.Serialize(new { studentId = "student-1", subject = 2,
+            title = "Practice", worksheetId, assignmentImagePartIds = hasImage ? new[] { "part-1" } : Array.Empty<string>() }));
+
+        var result = await _controller.Create(CancellationToken.None);
+
+        var conflict = result.Should().BeOfType<ConflictObjectResult>().Subject;
+        System.Text.Json.JsonSerializer.SerializeToNode(conflict.Value)!["errorCode"]!.GetValue<string>()
+            .Should().Be("WORKSHEET_EXPIRED");
+        _proxy.Paths.Should().ContainSingle().Which.Should().Contain(hasImage ? "/publication-state" : "/publish");
+    }
+
     [Fact]
     public async Task List_ManagedStudent_ForwardsCanonicalStudentIdWithoutTeacherFilter()
     {
@@ -251,6 +273,38 @@ public class HomeworkStudentVisibilityTests
         _proxy.Paths.Should().OnlyContain(path => !path.Contains("teacherId=", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task PreviewUsesUniqueIdsInSelectionOrderAndOnlyPrintableQuestionFields()
+    {
+        var learner = Guid.NewGuid().ToString();
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = learner, Name = "Learner" }]);
+        var ids = new[] {Guid.NewGuid(), Guid.NewGuid()};
+        var factory = new Mock<IHttpClientFactory>();
+        var handler = new CatalogBatch(ids);
+        factory.Setup(f => f.CreateClient("WorksheetCatalog")).Returns(() =>
+            new HttpClient(handler, false) { BaseAddress = new("https://catalog.invalid/") });
+        var selection = new HomeworkController.PreviewInput(learner, 2, "Practice", [ids[0], ids[1], ids[0]]);
+        await _controller.PreviewWorksheet(selection with { Subject = 3 }, factory.Object, default);
+        factory.VerifyNoOtherCalls();
+        await _controller.PreviewWorksheet(selection, factory.Object, default);
+        _proxy.Paths.Should().Equal("api/homework/worksheets/previews");
+        var data = JsonNode.Parse(_proxy.ForwardedBodies.Single())!;
+        data["questions"]!.AsArray().Select(q => q!["id"]!.GetValue<Guid>()).Should().Equal(ids);
+        data.ToJsonString().Should().NotContain("PRIVATE");
+    }
+
+    private sealed class CatalogBatch(Guid[] ids) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            body["ids"]!.AsArray().Select(i => i!.GetValue<Guid>()).Should().Equal(ids);
+            return new(System.Net.HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(new {
+                data = ids.Select(id => new { id, question = new { id, subject = 2, content = "Stem", correctAnswer = "PRIVATE", analysis = "PRIVATE" } }) }) };
+        }
+    }
+
     private void SetRequestBody(string json)
     {
         _controller.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
@@ -289,6 +343,8 @@ public class HomeworkStudentVisibilityTests
             Content = new StringContent("{\"success\":true}"),
         };
 
+        public HttpResponseMessage? WriteResponse { get; set; }
+
         public RecordingHomeworkProxy()
             : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>())
         {
@@ -313,7 +369,7 @@ public class HomeworkStudentVisibilityTests
             if (content != null)
                 ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
             return !HttpMethods.IsGet(method)
-                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                ? WriteResponse ?? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent("{\"success\":true}"),
                 }

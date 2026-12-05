@@ -34,7 +34,7 @@
         <p class="requirements-text">{{ assignmentInstructions }}</p>
       </div>
 
-      <HomeworkAttachments :attachments="homework.attachments" />
+      <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
 
       <!-- Submitted content -->
       <div v-if="homework.detail && (submittedTime || homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
@@ -161,6 +161,8 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/useAuth'
+const { apiFetch } = useAuth()
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { ref, computed, watch } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'

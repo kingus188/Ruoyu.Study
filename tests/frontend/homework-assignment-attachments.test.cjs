@@ -18,6 +18,7 @@ function component(filename, props, overrides = {}) {
   }
   const modules = name => {
     if (name === 'vue') return { ...vue, onBeforeUnmount: vue.onScopeDispose }
+    if (name === '@/composables/useEnumOptions') return { useEnumOptions: () => ({ enumOptions: vue.ref({ grades: [] }) }) }
     if (name === '@/composables/useHomework') return { useHomework: () => methods }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
     if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
@@ -25,7 +26,7 @@ function component(filename, props, overrides = {}) {
     if (name.endsWith('.vue')) return { default: { name, render: () => null } }
     throw new Error(`Unexpected import ${name}`)
   }
-  const context = vm.createContext({ URL, AbortController, FormData, console, Date })
+  const context = vm.createContext({ URL, URLSearchParams, AbortController, FormData, console, Date })
   function load(source) {
     const exports = {}
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -46,6 +47,39 @@ function component(filename, props, overrides = {}) {
 const teacher = name => path.join(frontend, 'src/components', name + '.vue')
 const homework = (extra = {}) => ({ id: 'assignment-1', title: 'Practice', homeworkType: 'Normal', canEdit: true,
   canDelete: true, assignmentVersion: 3, attachments: [{ kind: 'image', imagePath: 'old.jpg' }, { kind: 'link', url: 'https://example.org' }], ...extra })
+
+test('worksheet selection keeps each question ID once and invalidates the reviewed PDF on reorder or title change', async () => {
+  const props = vue.reactive({ studentId: 'student', studentName: 'Learner', studentGrade: '7', subject: 2,
+    subjectName: 'Math', title: 'Practice', disabled: false })
+  const snapshots = []
+  const c = component(teacher('WorksheetPicker'), props, {
+    apiFetch: async (url, options) => {
+      if (options.method === 'POST') {
+        snapshots.push(JSON.parse(options.body).ids)
+        return Response.json({ data: { worksheetId: 'preview-' + snapshots.length } })
+      }
+      return new Response('%PDF-', { headers: { 'Content-Type': 'application/pdf' } })
+    },
+  })
+  try {
+    c.ui.add({ id: 'question-a', grade: 7 })
+    c.ui.add({ id: 'question-b', grade: 6 })
+    c.ui.add({ id: 'question-a', grade: 7 })
+    await c.ui.preview()
+    assert.deepEqual(snapshots, [['question-a', 'question-b']])
+    assert.equal(c.ui.approved.value, false)
+    c.ui.approved.value = true
+    assert.deepEqual(c.events.at(-1), ['change', 2, 'preview-1'])
+    c.ui.move(1, -1)
+    assert.deepEqual(c.events.at(-1), ['change', 2, ''])
+    await c.ui.preview()
+    assert.deepEqual(snapshots[1], ['question-b', 'question-a'])
+    c.ui.approved.value = true
+    props.title = 'New title'
+    assert.deepEqual(c.events.at(-1), ['change', 2, ''])
+    assert.equal(c.ui.bytes.value, undefined)
+  } finally { c.stop() }
+})
 
 for (const type of ['Normal', 'PeriodicCheckIn']) {
   test(`${type}: editing preserves images and links, and a failure retains the draft for retry`, async () => {
