@@ -37,7 +37,7 @@
     <p v-if="listError" role="alert">{{ listError }} <button @click="loadList">重试作业</button></p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
-      <div v-if="isLoading" key="loading">
+      <div v-if="isLoading && !allItems.length" key="loading">
         <SkeletonCard :count="3" />
       </div>
       <div v-else-if="allItems.length === 0" key="empty">
@@ -120,7 +120,7 @@ import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
-const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, loadList, setStatus, goToPage,
+const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, loadList, refreshPage, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
 const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]
 const isRecent = (days: number) => {
@@ -206,6 +206,7 @@ onMounted(openLinkedHomework)
 // Expose refresh for parent components
 defineExpose({
   refresh: loadList,
+  refreshPage,
 })
 </script>
 

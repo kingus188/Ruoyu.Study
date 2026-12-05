@@ -44,12 +44,13 @@
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
+    <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
           {{ isLoading || props.extractionLoading ? '正在读取处理进度…' : '暂无上传记录。' }}
         </p>
-        <div v-else-if="isLoading && !props.compactEmpty" key="loading">
+        <div v-else-if="isLoading && !recordList.length && !props.compactEmpty" key="loading">
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
@@ -242,6 +243,8 @@ const { isLoggedIn, selectedStudent, apiFetch, showLogin } = useAuth()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
+const listError = ref('')
+let listVersion = 0
 const isLoading = ref(false)
 const isDeleting = ref(false)
 const totalCount = ref(0)
@@ -305,6 +308,7 @@ async function loadOpenSubjects() {
   const resp = await apiFetch(`/api/student/open-subjects?studentId=${encodeURIComponent(studentId)}`)
   if (resp.ok) {
     const json = await resp.json()
+    if (selectedStudent.value?.id !== studentId) return
     openSubjects.value = (json.data || []).map((s: any) => ({
       value: s.subject,
       displayName: s.subjectName
@@ -353,6 +357,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  listVersion++
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
 })
@@ -399,6 +404,7 @@ const emptyStateDesc = computed(() => {
 })
 
 watch(selectedStudent, () => {
+  recordList.value = []; totalCount.value = 0; totalPages.value = 0
   closeDetail()
   showImagePreview.value = false
   currentPage.value = 1
@@ -416,6 +422,7 @@ watch(selectedStudent, () => {
 })
 
 watch(selectedSubject, () => {
+  recordList.value = []; totalCount.value = 0; totalPages.value = 0
   currentPage.value = 1
   loadRecords()
 })
@@ -441,6 +448,7 @@ const setCategory = (category: string) => {
 
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
+  if (page !== currentPage.value) recordList.value = []
   currentPage.value = page
   loadRecords()
 }
@@ -452,35 +460,45 @@ function loadMoreUploads() {
 
 const MIN_LOADING_TIME = 250
 
-const loadRecords = async (append = false) => {
+const loadRecords = async (append = false, keepRows = false) => {
   // Homework tab delegates to HomeworkList which self-manages data loading
   if (activeCategory.value === 'homework') {
-    homeworkListRef.value?.refresh?.()
-    return
+    return homeworkListRef.value?.refresh()
   }
+  const version = ++listVersion
+  const current = () => version === listVersion
+  listError.value = ''
   const startTime = Date.now()
   isLoading.value = true
   try {
     if (activeCategory.value === 'pending') {
-      await loadPendingRecords(append)
+      await loadPendingRecords(append, keepRows, current)
     } else if (activeCategory.value === 'mistake') {
-      await loadMistakeRecords()
+      await loadMistakeRecords(current)
     }
     const elapsed = Date.now() - startTime
     if (elapsed < MIN_LOADING_TIME) {
       await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
     }
+  } catch {
+    if (current()) listError.value = '列表暂不可用，请重试'
   } finally {
-    isLoading.value = false
+    if (current()) isLoading.value = false
   }
 }
 
+async function refreshPage() {
+  if (activeCategory.value === 'homework') await homeworkListRef.value?.refreshPage()
+  else await loadRecords(false, true)
+}
+
 defineExpose({
+  refreshPage,
   refresh: loadRecords,
   totalCount,
 })
 
-const loadPendingRecords = async (append = false) => {
+const loadPendingRecords = async (append = false, keepRows = false, current = () => true) => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
     recordList.value = []
@@ -490,34 +508,32 @@ const loadPendingRecords = async (append = false) => {
   }
   const studentId = selectedStudent.value.id
   const target = append ? currentPage.value + 1 : currentPage.value
-  const params = new URLSearchParams({ page: String(target), pageSize: String(pageSize.value), studentId })
-
-  const response = await apiFetch(`/api/pending/list?${params}`)
-  const result = await response.json()
-  if (selectedStudent.value?.id !== studentId) return
-
-  if (result.success) {
-    const records: RecordItem[] = (result.data || []).map((item: RecordItem) => ({
-      ...item,
-      type: item.recordType || 'upload',
-      thumbnailUrl: item.thumbnailUrl || item.imageUrl,
-      imageCount: item.imageCount || 1,
-    }))
-    currentPage.value = target
-    if (append) {
-      const byId = new Map(recordList.value.map(record => [record.id, record]))
-      for (const record of records) byId.set(record.id, record)
-      recordList.value = Array.from(byId.values())
-    } else recordList.value = records
-    totalCount.value = result.total || 0
-    totalPages.value = result.totalPages || 0
-    // Batch check pending statuses to remove already-processed items
-    await checkPendingStatuses(records)
-  } else if (!append) {
-    recordList.value = []
-    totalCount.value = 0
-    totalPages.value = 0
+  const rows: RecordItem[] = []
+  let lastPage = target, total = 0, pages = 0
+  // "查看更多上传" accumulates pages. Refresh the displayed range before replacing it.
+  for (let page = keepRows && props.extractionJobs ? 1 : target; page <= lastPage; page++) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize.value), studentId })
+    const result = await (await apiFetch(`/api/pending/list?${params}`)).json()
+    if (!current() || selectedStudent.value?.id !== studentId) return
+    if (!result.success) throw new Error('Upload records unavailable')
+    rows.push(...(result.data || []))
+    total = result.total || 0
+    pages = result.totalPages || 0
+    lastPage = Math.min(target, Math.max(1, pages))
   }
+  const records = rows.map(item => ({
+    ...item,
+    type: item.recordType || 'upload',
+    thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+    imageCount: item.imageCount || 1,
+  }))
+  currentPage.value = lastPage
+  const byId = new Map((append ? recordList.value : []).map(record => [record.id, record]))
+  for (const record of records) byId.set(record.id, record)
+  recordList.value = Array.from(byId.values())
+  totalCount.value = total
+  totalPages.value = pages
+  await checkPendingStatuses(records, current)
 }
 
 /**
@@ -525,7 +541,7 @@ const loadPendingRecords = async (append = false) => {
  * 是否仍存在。只移除已不存在的记录（老师处理完后记录会被删除），避免用户看到僵尸条目；
  * completed 表示 AI 已识别、等待老师确认，必须保留。
  */
-const checkPendingStatuses = async (records = recordList.value) => {
+const checkPendingStatuses = async (records = recordList.value, current = () => true) => {
   const pendingItems = records.filter(
     r => r.status !== 'returned'
   )
@@ -540,7 +556,7 @@ const checkPendingStatuses = async (records = recordList.value) => {
       body: JSON.stringify({ ids: pendingItems.map(r => r.id) })
     })
     const result = await response.json()
-    if (!result.success || !result.data) return
+    if (!current() || !result.success || !result.data) return
 
     const statusById = new Map<string, { exists: boolean; status: string | null }>(
       (result.data as any[]).map((s: any) => [s.id, s])
@@ -570,7 +586,7 @@ const checkPendingStatuses = async (records = recordList.value) => {
   }
 }
 
-const loadMistakeRecords = async () => {
+const loadMistakeRecords = async (current: () => boolean) => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
     recordList.value = []
@@ -590,6 +606,7 @@ const loadMistakeRecords = async () => {
   const response = await apiFetch(`/api/mistake/list?${params}`)
   const result = await response.json()
 
+  if (!current()) return
   if (result.success) {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
@@ -603,11 +620,7 @@ const loadMistakeRecords = async () => {
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
-  } else {
-    recordList.value = []
-    totalCount.value = 0
-    totalPages.value = 0
-  }
+  } else throw new Error('Mistake records unavailable')
 }
 
 const confirmDelete = (item: RecordItem) => {

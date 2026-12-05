@@ -307,6 +307,7 @@ const error = computed(() => roster.value.error.value)
 const loading = computed(() => roster.value.loading.value)
 const hasRows = computed(() => roster.value.rows.value !== null)
 const reload = () => roster.value.load()
+defineExpose({ refresh: reload })
 
 const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)

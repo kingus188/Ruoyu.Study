@@ -653,3 +653,7 @@ submissions and safe HTTP(S) links open in a new tab. See
 ## Unit practice
 
 From the 单元突击 card on 今日, students can choose a single textbook unit and a question mode, then complete its words in one session. The mode picker sits above the start button and selects 选择 whenever the picker opens. Daily study and unit practice use the same responsive focus layer. Spelling questions render a full English spelling input, optional server hint and round progress. `VocabularyLearning.vue` maps generated choice and fill-in-letter questions to the daily question shape and renders them with the daily markup, keyboard shortcuts, letter inputs, pronunciation controls and scored feedback. Full-word spelling also unlocks target audio after grading. See [Unit practice](../../docs/modules/Vocabulary/UnitPractice.md) for modes, compatibility, resumption, summary and retry behavior.
+
+## Mobile pull to refresh
+
+Homework and the mistake book support the gesture. The mistake book refreshes upload history (including the loaded pages), recognition progress and the confirmed archive while preserving selected photos. Start a single-finger downward drag at the top of the main scroll area and release after the prompt changes to 松手刷新. A refresh keeps the current filters and selection. A second pull during the same refresh, scrolling back to the top, and gestures inside a dialog or drawer do not trigger another read.

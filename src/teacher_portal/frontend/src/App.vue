@@ -9,6 +9,7 @@
     :auth-token="authToken"
     :tabs="tabs"
     :active-tab="activeTab"
+    :refresh-page="refreshPage"
     :is-authenticated="isLoggedIn"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
@@ -32,7 +33,7 @@
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch">
         <template #archive="{ revision }">
-          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -58,7 +59,7 @@
           <span class="cn">每日学习 · 全班</span>
           <span lang="en">DAILY</span>
         </div>
-        <DailyBoard />
+        <DailyBoard ref="daily" />
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
@@ -161,7 +162,12 @@ watch(canViewDaily, allowed => {
 })
 const { loadEnumOptions } = useEnumOptions()
 
-const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
+const homeworkList = ref<InstanceType<typeof RecordList> | null>(null)
+const archive = ref<InstanceType<typeof RecordList> | null>(null)
+const daily = ref<InstanceType<typeof DailyBoard> | null>(null)
+const refreshPage = computed(() => ({
+  mistakes: archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
+})[activeTab.value])
 const showChangePassword = ref(false)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')

@@ -556,3 +556,7 @@ Pending-review list responses carry all authorized subject counts, so that list 
 additional per-subject page-size-one queries.
 
 Teachers see crops for questions in their assigned subjects. The original worksheet image is available when it belongs to visible questions and contains no questions classified in an unassigned subject. Whole-task reanalysis requires access to every question.
+
+## Mobile pull to refresh
+
+Homework, the confirmed mistake archive and the daily class board support the gesture. The board reloads only the selected vocabulary or listening module. Start a single-finger downward drag at the top of the main scroll area and release after the prompt changes to 松手刷新. A refresh keeps the current filters and selection. A second pull during the same refresh, scrolling back to the top, and gestures inside a dialog or drawer do not trigger another read.
