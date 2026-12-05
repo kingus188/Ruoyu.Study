@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
+using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -49,7 +51,8 @@ public class MistakeReviewController : ControllerBase
         });
 
     [HttpGet("list")]
-    public async Task<IActionResult> MistakeList(CancellationToken cancellationToken)
+    public async Task<IActionResult> MistakeList(CancellationToken cancellationToken,
+        [FromQuery, Range(0, GradeConstants.MaxValue)] int grade = 0)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
@@ -85,7 +88,7 @@ public class MistakeReviewController : ControllerBase
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(
                 studentId,
                 selectedSubject,
-                0,
+                grade,
                 MistakeReviewStatus.Confirmed,
                 page,
                 pageSize,

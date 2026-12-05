@@ -14,7 +14,7 @@ const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const json = data => new Response(JSON.stringify(data))
 const settle = async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setImmediate(r)); await vue.nextTick() } }
 const token = `e30.${Buffer.from(JSON.stringify({ sub: 'fixture-teacher', exp: 4102444800 })).toString('base64url')}.fixture`
-const students = [{ id: 'student-a', name: '陈若愚', isDefault: true }, { id: 'student-b', name: '林知夏' }]
+const students = [{ id: 'student-a', name: '陈若愚', grade: 8, isDefault: true }, { id: 'student-b', name: '林知夏', grade: 8 }]
 const loginData = { success: true, accessToken: token, refreshToken: 'fixture-refresh', isTeacher: true, hasStudent: true, students,
   userInfo: { userId: 'fixture-teacher', authMethod: 'Password', subjects: [2, 3] } }
 const items = [
