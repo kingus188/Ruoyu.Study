@@ -16,10 +16,6 @@
     >
       <header class="tutor-bar" :inert="confirmingExit">
         <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
-        <button v-if="studentName && !desktop" type="button" class="tutor-student" :aria-label="`当前学生 ${studentName}，切换学生`" @click="$emit('students')">
-          {{ studentName }}
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
         <button v-if="available && studentId" type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" :disabled="busy && !showHistory" @click="toggleHistory">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
           <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
@@ -171,7 +167,7 @@ const AiTutorAnswer = defineAsyncComponent({
   delay: 0,
 })
 
-const props = defineProps<{ tutor: ReturnType<typeof useAiTutor>; sessionKey: string | null; studentName: string; studentId?: string | null }>()
+const props = defineProps<{ tutor: ReturnType<typeof useAiTutor>; sessionKey: string | null; studentId?: string | null }>()
 const emit = defineEmits<{ students: []; exit: [] }>()
 const { apiFetch } = useAuth()
 const { openModal, closeModal } = useModalManager()
@@ -344,12 +340,9 @@ onUnmounted(() => {
 .tutor-column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 16px; }
 .tutor-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; width: 100%; max-width: 760px; margin: 0 auto; padding: 4px 16px 0; }
 .tutor-bar .tutor-icon { grid-area: 1 / 3; }
-.tutor-bar .tutor-student { grid-area: 1 / 2; justify-self: center; }
 .tutor-bar .tutor-history-toggle { grid-area: 2 / 1 / 3 / -1; }
 .tutor-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
 .tutor-icon:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
-.tutor-student { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
-.tutor-student:hover { color: var(--color-text-primary); }
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .tutor-history { flex: none; max-height: 45%; overflow: auto; overscroll-behavior-y: contain; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
 .tutor-history-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
@@ -435,7 +428,6 @@ button:disabled { cursor: default; }
 .is-short .tutor-intro { padding-bottom: 0; }
 .is-short .tutor-intro h2 { font-size: 22px; }
 .is-short .tutor-bar { padding-block: 2px 0; }
-.is-short .tutor-student { display: none; }
 @media (min-width: 1024px) {
   .tutor-confirm { align-items: center; }
   .tutor-message { font-size: 16px; }

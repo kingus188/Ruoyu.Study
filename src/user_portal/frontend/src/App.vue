@@ -103,7 +103,6 @@
         :key="tutorSessionKey || 'no-student'"
         :session-key="tutorSessionKey"
         :tutor="tutor"
-        :student-name="selectedStudent?.name || ''"
         :student-id="selectedStudent?.id || null"
         @students="openStudentSelector"
         @exit="activeTab = tabBeforeTutor"
