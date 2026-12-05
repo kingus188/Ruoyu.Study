@@ -7,10 +7,17 @@
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
   <slot name="records" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
-  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" @close="onDialogClose">
+  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header class="detail-head">
-      <div><h2 class="dialog-title">上传记录详情</h2><small v-if="selected">{{ formatTime(selected.createdAt) }} · {{ selected.sources.length }} 张原图</small></div>
-      <CloseButton variant="quiet" aria-label="关闭详情" autofocus @click="dismiss" />
+      <button class="back-button" type="button" aria-label="关闭详情" title="返回上传记录" autofocus @click="dismiss">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg>
+      </button>
+      <h2 class="dialog-title">上传记录详情</h2>
+      <small v-if="selected" class="detail-meta">
+        {{ formatTime(selected.createdAt) }} ·
+        <button v-if="showOriginals" type="button" class="original-link" @click="originals?.showPage()">{{ selected.sources.length }} 张原图</button>
+        <span v-else>{{ selected.sources.length }} 张原图</span>
+      </small>
     </header>
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
@@ -33,7 +40,7 @@
           label="重新分析时，需要参考哪些信息？"
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
-        <div class="record-layout" :class="{ 'with-originals': showOriginals, 'without-mistakes': selected?.summary && !reviewQuestions.length }">
+        <div class="record-layout" :class="{ 'with-originals': showOriginals }">
           <div class="record-results">
             <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
             <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
@@ -53,12 +60,18 @@
             <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
               <div class="question-head">
                 <div class="question-title">
+                  <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                   <span class="subject">{{ subjects[view.question.subject] || '未知学科' }} · {{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>
                   <small v-if="view.question.outcome === 'unknown'">作答结果待核实</small>
                   <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
-                  <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
                 </div>
                 <div class="question-tools">
+                  <button v-if="view.question.statement" type="button" class="statement-toggle"
+                    :aria-expanded="expandedStatements.has(view.question.id)" :aria-controls="'statement-' + view.question.id"
+                    @click="toggleStatement(view.question.id)">
+                    {{ expandedStatements.has(view.question.id) ? '收起题干' : '查看题干' }}
+                    <span class="disclosure-arrow" aria-hidden="true"></span>
+                  </button>
                   <button v-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
                     :aria-expanded="expandedConfirmed.has(view.question.id)" :aria-controls="expandedConfirmed.has(view.question.id) ? 'question-body-' + view.question.id : undefined"
                     @click="toggleConfirmed(view.question.id)">
@@ -70,7 +83,8 @@
                     :aria-expanded="panel === 'adjust-' + view.question.id" @click="togglePanel('adjust-' + view.question.id)">修改</button>
                 </div>
               </div>
-              <p v-if="!showQuestionBody(view) && view.question.statement" class="collapsed-statement">{{ view.question.statement }}</p>
+              <p v-if="view.question.statement" v-show="expandedStatements.has(view.question.id)"
+                :id="'statement-' + view.question.id" class="question-statement">{{ view.question.statement }}</p>
               <div v-if="items[view.question.id]?.reviewStatus === 2 && itemErrors[view.question.id]" class="readback-warning">
                 <span role="status">已收录到错题本，题目详情暂未刷新。</span>
                 <button type="button" @click="loadItem(view)">重新读取</button>
@@ -81,27 +95,28 @@
                 placeholder="例如：请补上第二页最后一行验算。&#10;或者：我写的是 6，请重新核对。"
                 action="调整题目" :busy="writing" :submit="options?.canAdjustQuestion ? text => adjustQuestion(view, text) : undefined" @close="cancelPanel" />
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
-              <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id">
-                <div class="question-evidence">
-                  <p class="question-statement">{{ view.question.statement || '暂无题干' }}</p>
+              <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id" class="question-body">
+                <div v-if="view.images.length || (showOriginals && questionPages(view).length)" class="question-evidence">
                   <EmendaQuestionCrops v-if="view.images.length" :key="displayedJob.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                   <div v-if="!view.images.length && showOriginals" class="source-pages">
                     <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
                   </div>
                 </div>
-                <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
-                <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
-                <MistakeAnswerAnalysis class="judgment" :outcome="view.question.outcome" :answer-label="reviewer ? '学生作答' : '我的作答'"
-                  :student-answer="view.question.studentAnswer" :reference-answer="view.question.referenceAnswer"
-                  :evidence="view.question.evidence" :explanation="items[view.question.id]?.reviewStatus === 2 ? view.question.explanation : undefined" />
-                <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
-                <p v-if="items[view.question.id]?.rootCause?.trim()" class="root-cause">错因：{{ items[view.question.id]?.rootCause }}</p>
-                <details v-if="items[view.question.id]?.reviewStatus !== 2 && view.question.explanation" class="analysis-details">
-                  <summary>查看解题过程</summary>
-                  <MistakeAnswerAnalysis :explanation="view.question.explanation" />
-                </details>
-                <p v-if="version > 0 && items[view.question.id]?.reviewStatus === 1 && !options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
+                <div class="question-analysis">
+                  <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
+                  <p v-if="items[view.question.id]?.reviewStatus === 1 && items[view.question.id]?.supplementReason" class="feedback">此题待补图：{{ items[view.question.id]!.supplementReason }}</p>
+                  <MistakeAnswerAnalysis v-if="view.question.evidence" :outcome="view.question.outcome" :evidence="view.question.evidence" />
+                  <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
+                  <p v-if="items[view.question.id]?.rootCause?.trim()" class="root-cause">错因：{{ items[view.question.id]?.rootCause }}</p>
+                  <details v-if="view.question.studentAnswer || view.question.referenceAnswer || view.question.explanation" class="analysis-details">
+                    <summary v-if="view.question.studentAnswer || view.question.referenceAnswer">{{ view.question.explanation ? '查看答案与解题过程' : '查看答案' }}</summary>
+                    <summary v-else>查看解题过程</summary>
+                    <MistakeAnswerAnalysis :answer-label="reviewer ? '学生作答' : '我的作答'" :student-answer="view.question.studentAnswer"
+                      :reference-answer="view.question.referenceAnswer" :explanation="view.question.explanation" />
+                  </details>
+                  <p v-if="version > 0 && items[view.question.id]?.reviewStatus === 1 && !options?.canReview" class="muted">当前门户尚未开放确认操作。</p>
+                </div>
                 <div v-if="items[view.question.id]?.reviewStatus === 1 && (panel === 'remove-' + view.question.id || panel === 'confirm-' + view.question.id)"
                   class="decision-check" :class="{ removing: panel === 'remove-' + view.question.id }" role="group" :aria-label="questionName(view) + '操作确认'"
                   @keydown.esc.stop.prevent="cancelPanel">
@@ -145,7 +160,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
-import CloseButton from '../common/CloseButton.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
@@ -185,6 +199,11 @@ function questionPages(view: EmendaQuestionView) {
   return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
 }
 const expandedConfirmed = ref(new Set<string>())
+const expandedStatements = ref(new Set<string>())
+function toggleStatement(id: string) {
+  if (expandedStatements.value.has(id)) expandedStatements.value.delete(id)
+  else expandedStatements.value.add(id)
+}
 const panel = ref('')
 const drafts = ref<Record<string, string>>({ task: '' })
 function questionName(view: EmendaQuestionView) { return view.question.questionNumber ? '第 ' + view.question.questionNumber + ' 题' : '这道题' }
@@ -220,6 +239,7 @@ function showQuestionBody(view: EmendaQuestionView) {
 watch([() => selected.value?.id, version], () => {
   panel.value = ''; drafts.value = { task: '' }
   expandedConfirmed.value.clear()
+  expandedStatements.value.clear()
 })
 const container = ref<HTMLDialogElement>()
 async function focusSavedQuestion(id: string) {
@@ -230,14 +250,19 @@ async function focusSavedQuestion(id: string) {
   question?.focus({ preventScroll: true })
   question?.scrollIntoView({ block: 'start' })
 }
+let listScrollTop = 0
 function showDetail(id: string) {
-  container.value?.showModal()
+  const detail = container.value
+  listScrollTop = detail?.closest('.portal-view')?.scrollTop ?? 0
+  detail?.show()
+  detail?.querySelector('.detail-body')?.scrollTo(0, 0)
   void openJob(id, false, jobs.value.find(job => job.id === id))
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {
   // A queued native close event may arrive after the next record has opened.
   if (!container.value?.open) {
+    container.value?.closest('.portal-view')?.scrollTo(0, listScrollTop)
     close()
     void loadJobs()
   }
@@ -256,28 +281,37 @@ function formatTime(value: string) { const date = new Date(value); return Number
 </script>
 
 <style scoped>
-.decision { margin-inline-start: auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; color:var(--color-brand); }
+.decision { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--color-brand); }
 .decision .primary { min-height:44px; }
 .extraction-dialog {
+  position: static;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
   overflow-wrap: anywhere;
   color: var(--ink);
-  background: var(--paper-high);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  background: transparent;
+  border: 0;
 }
-.extraction-dialog { margin: auto; width: min(900px, calc(100% - 48px)); max-height: 90dvh; padding: 0; box-shadow: var(--shadow-elevated); overflow: hidden; }
 .extraction-dialog[open] { display: flex; flex-direction: column; }
-.extraction-dialog::backdrop { background: rgb(24 34 28 / 54%); }
-:global(html:has(.extraction-dialog[open])) { overflow: hidden; }
 .detail-head, .question-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
-.detail-head { padding: 8px clamp(16px, 4vw, 32px); border-bottom: 1px solid var(--line); flex: none; }
-.detail-body { overflow: auto; overscroll-behavior: contain; padding: 20px clamp(14px, 4vw, 32px); background: var(--paper); }
+.detail-head { justify-content: start; flex: none; gap: 8px; min-height: 54px; }
+.detail-head h2 { font: 600 clamp(1.125rem, 1.6vw, 1.375rem)/1.35 var(--font-display); }
+.detail-meta { margin-inline-start: auto; }
+.detail-meta .original-link { padding: 0 2px; border: 0; background: transparent; color: var(--color-brand); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.detail-head .back-button { display: grid; place-items: center; width: 44px; padding: 0; border: 0; background: transparent; }
+.detail-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 3px 3px 20px; scrollbar-width: thin; }
 h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
 .muted, small, figcaption, .subject { font-size: 13px; color: var(--ink-muted); }
@@ -297,17 +331,16 @@ button:disabled { opacity: .54; cursor: not-allowed; }
   button:not(.close-btn):not(:disabled):hover { border-color: var(--color-brand); }
 }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.with-originals { display: grid; gap: 16px; margin-top: 14px; }
+.record-layout { margin-top: 10px; }
+.with-originals { display: grid; gap: 12px; }
 .record-results { min-width: 0; }
 .record-results:empty { display: none; }
 .with-originals .record-results > :first-child { margin-top: 0; }
 @media (min-width: 960px) {
-  .extraction-dialog:has(.with-originals) { width: min(1180px, calc(100% - 48px)); }
-  .with-originals { grid-template-columns: minmax(280px, .76fr) minmax(0, 1.24fr); align-items: start; }
-  .with-originals > .record-results { grid-area: 1 / 2; }
-  .with-originals > .original-gallery { grid-area: 1 / 1; position: sticky; top: 0; }
-  .extraction-dialog:has(.with-originals.without-mistakes) { width: min(660px, calc(100% - 48px)); }
-  .with-originals.without-mistakes { grid-template-columns: 1fr; }
+  .with-originals { grid-template-columns: minmax(0, 1fr) clamp(218px, 18vw, 300px); align-items: start; }
+  .with-originals > .original-gallery { grid-column: 2; position: sticky; top: 0; }
+  .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 340px); }
+  .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
 summary { cursor: pointer; padding-block: 10px; }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
@@ -320,30 +353,31 @@ summary { cursor: pointer; padding-block: 10px; }
 .failure-code { margin-top: 14px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 13px; }
 .failure-code summary { width: fit-content; }
 .failure-code code { overflow-wrap: anywhere; }
-.question { margin-top: 18px; padding: clamp(16px, 3vw, 26px); background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.question-head { margin-bottom: 12px; }
+.question { container-type: inline-size; margin-top: 10px; padding: 10px 16px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.question-head { margin-bottom: 6px; }
 .readback-warning { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding: 6px 12px; background: var(--paper); border-radius: var(--radius-sm); font-size: 14px; }
 .readback-warning button { color: var(--color-brand); }
 .question:has(.confirmed-toggle[aria-expanded=false]) .question-head { margin-bottom: 0; }
 .confirmed-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; background: transparent; color: var(--color-brand); }
 .confirmed-toggle > span:first-child { padding: 2px 8px; border-radius: 4px; background: var(--paper); color: var(--ink-muted); font-size: 13px; }
 .disclosure-arrow { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.confirmed-toggle[aria-expanded=true] .disclosure-arrow { transform: translateY(2px) rotate(225deg); }
-.question-tools { display: flex; flex: none; align-items: center; margin-inline-start: auto; }
+[aria-expanded=true] > .disclosure-arrow { transform: translateY(2px) rotate(225deg); }
+.question-tools { display: flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; }
+.statement-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 0; background: transparent; color: var(--color-brand); font-size: .875rem; }
 .remove-mistake { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #844133; border-color: #dbc8c0; background: var(--paper-high); }
 .remove-icon { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 50%; }
 .remove-icon::before { content: ''; width: 7px; height: 1.5px; background: currentColor; }
 .question-title { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.question-title .subject { color: var(--color-text-secondary); }
-.question-head h3 { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); font: 600 1rem/1.45 var(--font-sans); }
+.question-title .subject { color: var(--color-text-secondary); font-size: .8125rem; }
+.question-head h3 { font: 600 1.125rem/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 .question-number, .question-statement, .root-cause { white-space: pre-wrap; overflow-wrap: anywhere; }
-.recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 14px 18px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
+.recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 7px 14px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
 .recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
 .recognition-summary h3 b { font-size: 1.25rem; font-weight: 600; }
 .task-hint { grid-area: 1 / 2; color: #254c3c; background: #f3f5eb; }
 .summary-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; font-size: .8125rem; color: #e5eee4; }
-.collapsed-statement { margin: 7px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); font-size: .9375rem; }
-.judgment:not(:empty) { margin-top: 14px; }
+.question-analysis { min-width: 0; }
+.analysis-details :deep(.answers > div) { padding: 6px 10px; }
 .task-editor, .question-editor { margin: 8px 0 12px; }
 .adjust-trigger { font-weight: 600; color: var(--color-brand); }
 .source-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -356,31 +390,33 @@ summary { cursor: pointer; padding-block: 10px; }
 .commit { background: var(--color-brand); border-color: transparent; color: white; font-weight: 600; }
 .removing .commit { background: #864134; }
 .decision strong { font: 400 .875rem/1.5 var(--font-sans); }
-.decision { border-top: 1px solid var(--line); margin-top: 12px; padding: 12px 0 0; }
+.decision { border-top: 1px solid var(--line); padding-top: 6px; }
 .decision .primary { margin-inline-start: auto; min-width: 112px; }
-.question-evidence { display: grid; gap: 10px; }
-.question-statement { font: 400 1.0625rem/1.65 var(--font-display); white-space: pre-wrap; }
-.analysis-details { margin-top: 8px; border-block-start: 1px solid var(--line); }
+.question-body { display: grid; align-items: start; gap: 8px 18px; }
+.question-evidence { display: grid; gap: 6px; min-width: 0; }
+.question-body > .decision, .question-body > .decision-check { grid-column: 1 / -1; }
+@container (min-width: 540px) {
+  .question-body:has(.crop-parts) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+}
+.question-statement { max-width: 78ch; margin: 0 0 12px; padding: 8px 12px; border-inline-start: 2px solid var(--line); font: 400 1rem/1.75 var(--font-sans); }
+.analysis-details { margin-top: 4px; }
 .analysis-details summary { min-height: 44px; color: var(--color-brand); font-size: 14px; }
 .analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 
-.root-cause { margin: 6px 0 12px; font-size: 14px; }
+.root-cause { margin: 6px 0 0; font-size: 14px; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
 .emenda-discovery { margin-block: 16px; font-size: 14px; }
-@media (min-width: 960px) {
-  .extraction-dialog:has(.failed-task) { width: min(840px, calc(100% - 48px)); }
-  .extraction-dialog:has(.failed-task) .with-originals { grid-template-columns: minmax(240px, .85fr) minmax(0, 1.15fr); }
-  .extraction-dialog:has(.failed-task) :deep(.original-gallery .photo) { height: clamp(220px, 32dvh, 300px); }
-  .question { padding: 20px 22px; }
-  .recognition-summary { gap: 24px; }
-  .task-hint { grid-column: 2; }
+@media (min-width: 651px) {
+  .recognition-summary > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; }
 }
 @media (max-width: 650px) {
-  .extraction-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
-  .detail-head { padding: max(6px, env(safe-area-inset-top)) 12px 6px 16px; }
-  .detail-body { flex: 1; padding: 14px 12px max(18px, env(safe-area-inset-bottom)); }
-  .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px; }
+  .detail-head { min-height: 48px; gap: 3px; flex-wrap: wrap; }
+  .detail-head small { font-size: .75rem; }
+  .question-head { gap: 6px; }
+  .question-head h3 { font-size: 1.0625rem; }
+  .question { padding: 7px 10px 10px; }
+  .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 7px 12px; }
   .task-hint { grid-area: 1 / 2; justify-self: end; color: var(--color-brand); }
 }
 </style>

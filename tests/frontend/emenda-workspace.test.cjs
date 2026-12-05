@@ -674,7 +674,7 @@ test('confirmed question opens for inspection without a practice request or form
   p.ui.toggleConfirmed(p.ui.questions.value[0].question.id)
   const html = await p.html()
   assert.match(html, /Check the tense/)
-  assert.doesNotMatch(html, /class="analysis-details"/)
+  assert.match(html, /<details class="analysis-details"><summary>查看答案与解题过程<\/summary>/)
   assert.doesNotMatch(html, /写订正|本次文字订正|本次自评|订正记录/)
   assert.equal(p.calls.some(call => call.url.includes('/practices')), false)
   p.dispose()

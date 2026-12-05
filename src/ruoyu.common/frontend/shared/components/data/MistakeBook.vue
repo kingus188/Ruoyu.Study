@@ -1,5 +1,5 @@
 <template>
-  <div class="ip-page">
+  <div class="ip-page mistake-book">
     <div class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
     <slot name="select-student" />
     <EmendaWorkspace :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
@@ -50,6 +50,9 @@ const archiveRevision = ref(0)
 </script>
 
 <style scoped>
+.mistake-book:has(> .extraction-dialog[open]) { max-width: none; height: 100%; }
+.mistake-book:has(> .extraction-dialog[open]) > :deep(:not(.extraction-dialog)) { display: none; }
+:global(.portal-view:has(.mistake-book > .extraction-dialog[open])) { padding: 0 clamp(12px, 2vw, 32px); }
 .upload-grid { display:grid; gap:12px; }
 .paging { display:flex; justify-content:center; gap:12px; align-items:center; }
 .paging button { padding:6px 10px; }
