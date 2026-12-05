@@ -1,9 +1,18 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import { randomUUID } from 'node:crypto'
+
+const buildId = randomUUID()
 
 export default defineConfig({
-  plugins: [vue()],
+  define: { 'import.meta.env.VITE_PORTAL_BUILD_ID': JSON.stringify(buildId) },
+  plugins: [vue(), {
+    name: 'portal-release-manifest',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ buildId }) })
+    },
+  }],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),

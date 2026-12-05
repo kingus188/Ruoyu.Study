@@ -2,7 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { DESKTOP_QUERY, useMediaQuery } from './useMediaQuery'
 
 const threshold = 72
-const modal = 'dialog[open], [aria-modal="true"], .drawer-overlay, .global-confirm-overlay, .image-preview-overlay, .editor-overlay'
+export const portalModalSelector = 'dialog[open], [aria-modal="true"], .drawer-overlay, .global-confirm-overlay, .image-preview-overlay, .editor-overlay'
 
 /** The page owns its scroll surface. Dialogs and nested scrollers own their gestures. */
 export function usePullRefresh(view: Ref<HTMLElement | null>, action: () => (() => Promise<void>) | undefined) {
@@ -16,7 +16,7 @@ export function usePullRefresh(view: Ref<HTMLElement | null>, action: () => (() 
     let live = true
     const cancel = () => { origin = undefined; distance.value = 0 }
     const blocked = () => element.scrollTop > 0 || element.closest('[inert]') ||
-      Array.from(document.querySelectorAll(modal)).some(node => node.getClientRects().length)
+      Array.from(document.querySelectorAll(portalModalSelector)).some(node => node.getClientRects().length)
     function start(event: TouchEvent) {
       cancel()
       if (busy.value || event.touches.length !== 1 || blocked()) return

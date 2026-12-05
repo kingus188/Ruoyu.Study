@@ -1,5 +1,6 @@
 <template>
-  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'">
+  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'"
+    :data-defer-update="editing || showSubmit || saving || uploading || writingPhoto ? '' : undefined">
     <header v-if="!mode" class="notebook-head">
       <h2>补充生词</h2>
       <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>

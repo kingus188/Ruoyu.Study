@@ -398,3 +398,11 @@ const showSetDefaultAction = computed(() => {
 5. **UploadZone 的差异处理**：`need-select-student` 事件 + `pendingAction` 字段是 user_portal 独有功能（多学生时触发外部学生选择器）。需通过 props 控制，并保留两条模板分支。
 6. **无 UT 兜底**：三端前端均无 vitest 配置，抽取后依靠 `tests/e2e/` 的生产同构 E2E 测试 + 手动回归验证。涉及纯组件状态时仍应优先补 UT，避免把可隔离逻辑放入慢速 E2E。
 7. **`Student` 类型在三端字段不同**：user_portal 有 `taskType`/`returnReason`/`homeworkInfo`；teacher_portal/assistant_portal 有 `subjectName`。共享组件中应仅使用学生 ID 字段（`id`、`isDefault`、`name`），不依赖其他字段。
+
+## Frontend release notice
+
+Each Portal web build embeds its own build ID in the portal and console bundles and ships the same value in `version.json`. Serve the manifest from the web image with `Cache-Control: no-store` at `/version.json`, or `/teacher/version.json` behind the teacher prefix. Rollbacks use the restored image's ID. Existing open pages gain discovery after they first load a build with this feature.
+
+The four entries check on entry, when the page becomes visible, after a Vite preload error and every five minutes while visible. A failed check is silent. A changed ID enables an in-flow notice at the top of the content area once the page is idle at the top. Editing, modal operations, tutor and vocabulary sessions, worksheet drafts and submissions, audio playback and annotation suppress presentation. The 更新 action reloads the current URL. 稍后 dismisses that release for the entry in the current tab.
+
+After building both frontends, run `node --test tests/frontend/portal-update.browser.cjs` with the repository's external Playwright runtime.

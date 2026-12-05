@@ -11,6 +11,7 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :refresh-page="refreshPage"
+    :update-deferred="activeTab === 'tutor' || vocabularySession || !!worksheetDraft.length || !!worksheetSubmission"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
