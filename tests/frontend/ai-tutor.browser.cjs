@@ -256,6 +256,7 @@ async function screenshot(page, name) {
     check(await page.getByRole(width >= 1024 ? 'region' : 'dialog', { name: '答疑', exact: true }).isVisible() &&
       !await page.locator('.tutor-bar').getByRole('heading').count(), 'the conversation has an accessible name without a duplicate visible title')
     check(await page.getByRole('button', { name: '辅导记忆' }).count() === 0, 'the tutor header omits the memory action')
+    check(await page.locator('.tutor-bar').getByRole('button', { name: /学生/ }).count() === 0, 'the tutor header omits the student switch')
     check(await page.locator('[data-tutor-solution]').count() === 0, 'no detailed-answer unlock exists')
     check(await page.locator('[data-tutor-image]').count() === 1 && await page.locator('[data-tutor-file]').count() === 1, 'one image entry replaces separate photo and album buttons')
     check(await page.locator('[data-tutor-file]').getAttribute('capture') === null, 'the system picker offers both camera and album')
@@ -267,11 +268,17 @@ async function screenshot(page, name) {
     await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-typing]').waitFor()
     check(await page.locator('#ai-tutor-input').getAttribute('placeholder') === '还想问点什么？', 'the active conversation invites another question')
-    if (width >= 1024) {
-      const history = await page.locator('.tutor-history-toggle').boundingBox(), newChat = await page.locator('[data-tutor-new]').boundingBox()
-      check(Math.abs(history.y + history.height / 2 - newChat.y - newChat.height / 2) < 2, 'desktop history and new conversation share one toolbar')
-      if (width === 1440) check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'desktop conversation uses the wider reading column')
+    const historyButton = await page.locator('.tutor-history-toggle').boundingBox()
+    const newChat = await page.locator('[data-tutor-new]').boundingBox()
+    if (width < 1024) {
+      const exitButton = await page.locator('[data-tutor-exit]').boundingBox()
+      check(exitButton.y === newChat.y && historyButton.y >= newChat.y + newChat.height &&
+        historyButton.x === exitButton.x && historyButton.x + historyButton.width === newChat.x + newChat.width,
+        'mobile history spans the row below exit and new conversation')
+    } else {
+      check(Math.abs(historyButton.y + historyButton.height / 2 - newChat.y - newChat.height / 2) < 2, 'desktop history and new conversation share one toolbar')
     }
+    if (width === 1440) check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'desktop conversation uses the wider reading column')
     check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
     check(await page.locator('[data-tutor-typing]').innerText().then(text => text.includes('正在等待解答') && text.includes('已等待')), 'waiting status and elapsed time are visible without reasoning output')
     check(await page.locator('[data-tutor-reasoning]').count() === 0, 'no summary is invented while waiting')
@@ -494,9 +501,15 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     }
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Old student'); await click(page, '[data-tutor-send]')
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
-    check(await page.locator('.tutor-student').count() === (width >= 1024 ? 0 : 1), 'the tutor header repeats the student switch only where the portal top bar is hidden')
-    await page.locator(width >= 1024 ? '.student-switch' : '.tutor-student').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
-    check(true, 'the student selector opens above the tutor and accepts real pointer clicks')
+    if (width < 1024) {
+      await page.locator('[data-tutor-exit]').click()
+      await page.locator('[data-tutor-leave]').click()
+    }
+    await page.locator('.student-switch').click()
+    await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click()
+    await page.locator('.confirm-btn').click()
+    if (width < 1024) await page.getByRole('button', { name: '答疑', exact: true }).click()
+    await page.locator('.tutor-intro').waitFor()
     await page.waitForFunction(() => !document.querySelector('.tutor-message')); gates.shift()()
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')
     await page.waitForFunction(() => document.activeElement?.closest('[data-ai-tutor]'))
