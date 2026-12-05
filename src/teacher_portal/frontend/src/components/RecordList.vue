@@ -66,15 +66,7 @@
     <div v-if="isMistakeBook" class="section-head">
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
       <span v-if="archiveGrade" class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
-      <label v-if="selectedStudent" class="archive-grade">
-        年级
-        <select v-model="archiveGrade">
-          <option v-if="!archiveGrade" :value="0" disabled hidden>待选</option>
-          <option v-for="(label, index) in archiveGradeLabels" :key="label" :value="index + 1">
-            {{ label }}
-          </option>
-        </select>
-      </label>
+      <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
@@ -236,6 +228,7 @@ import { useNavBadges } from '@/composables/useNavBadges'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
+import ArchiveGradePicker from './ArchiveGradePicker.vue'
 import HomeworkCard from './HomeworkCard.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
@@ -903,28 +896,6 @@ const openImageViewer = (item: RecordItem) => {
   align-items: center;
   gap: 10px;
   margin-top: 2px;
-}
-
-.archive-grade {
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.archive-grade select {
-  box-sizing: border-box;
-  width: 4.5em;
-  min-height: 44px;
-  padding: 4px 8px;
-  color: var(--color-text-primary);
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: 16px;
 }
 
 .section-title {
