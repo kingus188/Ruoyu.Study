@@ -448,6 +448,7 @@ const setCategory = (category: string) => {
 
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
+  if (page !== currentPage.value) recordList.value = []
   currentPage.value = page
   loadRecords()
 }

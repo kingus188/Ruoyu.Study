@@ -33,7 +33,7 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
       const capture = async name => {
         if (folder) await page.screenshot({ animations: 'disabled', path: path.join(folder, role + '-' + name + '.png') })
       }
-      let gate, fail = false
+      let gate, fail = false, failArchivePage = false
       const reads = []
       const observed = /\/api\/(homework|mistake\/list|pending\/list|emenda\/extractions|admin\/(?:vocabulary|textbook-audio)\/roster)(?:\?|$)/
       await page.route(observed, async route => {
@@ -51,8 +51,11 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
           return route.fulfill({ json: { success: true, data: { items, pageMeta: { page: 1, size: 20, totalCount: 8, totalPages: 1 }, statusCounts: { 0: 8, 1: 8 } } } })
         }
         if (endpoint === 'mistake/list') {
-          const record = { id: 'record-1', subject: 3, subjectName: '英语', gradeName: '八年级', description: '一般过去时与时间状语的搭配', createdAt: new Date().toISOString() }
-          return route.fulfill({ json: { success: true, data: [record], total: 1, totalPages: 1 } })
+          const second = url.searchParams.get('page') === '2'
+          if (second && failArchivePage) return route.fulfill({ status: 503, json: { success: false } })
+          const record = { id: second ? 'record-2' : 'record-1', subject: 3, subjectName: '英语', gradeName: '八年级',
+            description: second ? '比较级的用法' : '一般过去时与时间状语的搭配', createdAt: new Date().toISOString() }
+          return route.fulfill({ json: { success: true, data: [record], total: 21, totalPages: 2 } })
         }
         return route.continue()
       })
@@ -110,6 +113,14 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         assert.equal(await status.count(), 0)
         assert.deepEqual(reads, [])
         await page.getByRole('button', { name: '关闭详情' }).click()
+        const archive = page.getByRole('region', { name: '错题本', exact: true })
+        failArchivePage = true
+        await archive.getByRole('button', { name: '2', exact: true }).click()
+        await archive.getByRole('alert').waitFor()
+        await archive.locator('.record-card').waitFor({ state: 'detached' })
+        failArchivePage = false
+        await archive.getByRole('button', { name: '重试', exact: true }).click()
+        await archive.getByText('比较级的用法').waitFor()
       }
       await nav.getByRole('button', { name: /作业/ }).click()
       await page.getByText('阅读理解练习', { exact: true }).first().waitFor()
