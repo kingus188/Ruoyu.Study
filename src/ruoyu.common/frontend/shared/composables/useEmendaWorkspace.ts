@@ -100,6 +100,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     pollsRemaining = 30
   }
   function reset() {
+    listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
@@ -141,7 +142,16 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (admission.value?.id === jobId) admission.value = null
     afterSave?.('', true)
   }
-  async function loadJobs(target = page.value, polling = false) {
+  let listRead: Promise<void> | undefined
+  function refreshUploads() {
+    return listRead ?? loadJobs()
+  }
+  function loadJobs(target = page.value, polling = false) {
+    const read = readJobs(target, polling)
+    listRead = read
+    return read.finally(() => { if (listRead === read) listRead = undefined })
+  }
+  async function readJobs(target: number, polling: boolean) {
     if (!visible.value || target < 1 || target > 100) return
     const generation = epoch, list = ++listEpoch
     clearTimeout(listPoll)
@@ -518,5 +528,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

@@ -10,6 +10,7 @@
     :auth-token="authToken"
     :tabs="tabs"
     :active-tab="activeTab"
+    :refresh-page="refreshPage"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
@@ -40,7 +41,7 @@
     </div>
 
     <template v-else>
-      <MistakeBook v-if="workspaceMounted" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
+      <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
@@ -51,13 +52,13 @@
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ jobs, page, openJob, listing, hasMore, loadMore, options }">
-          <RecordList category="pending" embedded compact-empty
+          <RecordList ref="uploads" category="pending" embedded compact-empty
             :can-upload="!!options?.canUpload" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
             @open-extraction="openJob" @more-extractions="loadMore"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">
-          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -66,7 +67,7 @@
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
         </div>
-        <RecordList
+        <RecordList ref="homework"
           category="homework"
           embedded
           @need-select-student="openStudentSelector"
@@ -241,6 +242,16 @@ const desktop = useMediaQuery(DESKTOP_QUERY)
 const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
+
+const mistakes = ref<InstanceType<typeof MistakeBook> | null>(null)
+const uploads = ref<InstanceType<typeof RecordList> | null>(null)
+const archive = ref<InstanceType<typeof RecordList> | null>(null)
+const homework = ref<InstanceType<typeof RecordList> | null>(null)
+async function refreshMistakes() {
+  await Promise.all([mistakes.value?.refreshUploads(), uploads.value?.refreshPage(), archive.value?.refreshPage()])
+}
+const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
+  : activeTab.value === 'homework' ? homework.value?.refreshPage : undefined)
 
 const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
 const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(

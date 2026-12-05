@@ -100,7 +100,15 @@
         </button>
       </header>
 
-      <main class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
+      <main ref="view" class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
+        <div v-if="busy || distance" class="pull-status" role="status"
+          :style="{ height: (busy ? 42 : distance / 2) + 'px' }">
+          <span class="pull-label">
+            <span v-if="busy" class="pull-spinner" aria-hidden="true"></span>
+            <span v-else class="pull-arrow" :class="{ ready }" aria-hidden="true">↓</span>
+            {{ busy ? '正在刷新…' : ready ? '松手刷新' : '下拉刷新' }}
+          </span>
+        </div>
         <slot :request-portal-switch="requestPortalSwitch" />
       </main>
 
@@ -159,6 +167,7 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { usePullRefresh } from '../../composables/usePullRefresh'
 import { switchPortal } from '../../utils/portalSwitch'
 import { useToast } from '../../composables/useToast'
 import type { PortalRole } from '../../utils/portalAccess'
@@ -194,6 +203,7 @@ const props = withDefaults(defineProps<{
   hideStudentSwitch?: boolean
   /** A full-screen page layer is open above the shell. */
   immersive?: boolean
+  refreshPage?: () => Promise<void>
 }>(), {
   teachingSubjects: () => [],
   account: '',
@@ -205,6 +215,9 @@ const props = withDefaults(defineProps<{
   hideStudentSwitch: false,
   immersive: false,
 })
+
+const view = ref<HTMLElement | null>(null)
+const { distance, busy, ready } = usePullRefresh(view, () => props.isAuthenticated ? props.refreshPage : undefined)
 
 const emit = defineEmits<{
   select: [tab: string]
@@ -486,6 +499,15 @@ const icons: Record<string, string> = {
 }
 .topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
 .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+.pull-status { display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.portal-view:has(> .pull-status) { overflow-anchor: none; }
+.pull-label { display: inline-flex; align-items: center; gap: 7px; color: var(--color-brand); font-size: 13px; font-weight: 600; }
+.pull-arrow { transition: transform .16s ease; }
+.pull-arrow.ready { transform: rotate(180deg); }
+.pull-spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pull-spin .75s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pull-arrow { transition: none; } .pull-spinner { animation: none; } }
 
 .portal-view--bare {
   display: flex;
