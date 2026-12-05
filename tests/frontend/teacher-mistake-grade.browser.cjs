@@ -69,12 +69,21 @@ async function verifyArchive(t, device, viewport) {
   await page.getByLabel('账号', { exact: true }).fill('fixture')
   await page.getByLabel('密码', { exact: true }).fill('fixture')
   await page.locator('button[type=submit]').click()
-  const gradeSelect = page.getByRole('combobox', { name: '年级', exact: true })
+  const gradeSelect = page.getByRole('button', { name: /^年级 / })
+  const menu = page.getByRole('listbox', { name: '年级' })
+  async function chooseGrade(grade) {
+    await gradeSelect.click()
+    await menu.getByRole('option', { name: gradeLabels[grade - 1], exact: true }).click()
+  }
+  async function visibleGrades() {
+    return menu.evaluate(el => [...el.children]
+      .filter(option => option.offsetTop >= el.scrollTop && option.offsetTop < el.scrollTop + el.clientHeight)
+      .map(option => option.textContent.trim()))
+  }
   const counts = page.locator('.subject-tag-count')
   async function verify(student, grade, totals) {
     await page.waitForFunction(expected => [...document.querySelectorAll('.subject-tag-count')].map(el => el.textContent.trim()).join(',') === expected, totals.join(','))
-    assert.equal(await gradeSelect.inputValue(), String(grade))
-    assert.equal((await gradeSelect.locator('option:checked').textContent()).trim(), gradeLabels[grade - 1])
+    assert.equal((await gradeSelect.innerText()).trim(), gradeLabels[grade - 1])
     assert.ok(reads.length >= 3)
     for (const query of reads) {
       assert.equal(query.get('studentId'), student)
@@ -100,22 +109,38 @@ async function verifyArchive(t, device, viewport) {
     await picker.getByRole('button', { name: '确认选择' }).click()
   }
   await verify('student-a', 8, [2, 1])
-  assert.deepEqual((await gradeSelect.locator('option').allTextContents()).map(label => label.trim()), gradeLabels)
   const initialWidth = (await gradeSelect.boundingBox()).width
   await page.getByText(rows[0].description).waitFor()
   await capture('default-grade')
-  await gradeSelect.selectOption('7')
+  await gradeSelect.click()
+  assert.deepEqual(await visibleGrades(), ['初二', '初一', '小六'])
+  assert.deepEqual((await menu.getByRole('option').allTextContents()).map(label => label.trim()), [...gradeLabels].reverse())
+  assert.equal(await menu.getByRole('option', { selected: true }).innerText(), '初二')
+  const overlayThumb = page.locator('.scroll-track span')
+  const usesOverlay = await menu.evaluate(el => el.clientWidth === el.offsetWidth)
+  if (usesOverlay) {
+    assert(await overlayThumb.isVisible())
+    assert(await overlayThumb.evaluate(el => el.offsetTop > 0 && el.offsetHeight < el.parentElement.clientHeight))
+  }
+  await capture('grade-menu')
+  await page.keyboard.press('Home')
+  assert.deepEqual(await visibleGrades(), ['高三', '高二', '高一'])
+  if (usesOverlay) await page.waitForFunction(() => document.querySelector('.scroll-track span')?.offsetTop === 0)
+  await page.keyboard.press('Escape')
+  assert.equal(await gradeSelect.getAttribute('aria-expanded'), 'false')
+  assert.equal(await gradeSelect.innerText(), '初二')
+  await chooseGrade(7)
   await verify('student-a', 7, [1, 0])
   await page.getByText(rows[3].description).waitFor()
   await capture('previous-grade')
-  await gradeSelect.selectOption('6')
+  await chooseGrade(6)
   await verify('student-a', 6, [21, 0])
   assert.equal((await gradeSelect.boundingBox()).width, initialWidth)
   await page.locator('.pagination').getByRole('button', { name: '2', exact: true }).click()
   await page.getByText('分数四则运算练习 21', { exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
   reads.length = 0
-  await gradeSelect.selectOption('7')
+  await chooseGrade(7)
   await verify('student-a', 7, [1, 0])
   await chooseStudent(students[1].name)
   await verify('student-b', 9, [0, 0])
@@ -123,6 +148,10 @@ async function verifyArchive(t, device, viewport) {
   await page.getByText('请选择年级', { exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
   assert.deepEqual(reads, [])
-  await gradeSelect.selectOption('1')
+  await chooseGrade(1)
   await verify('student-c', 1, [0, 0])
+  await gradeSelect.click()
+  assert.deepEqual(await visibleGrades(), ['小三', '小二', '小一'])
+  await page.getByRole('heading', { name: '数学' }).click()
+  assert.equal(await gradeSelect.getAttribute('aria-expanded'), 'false')
 }
