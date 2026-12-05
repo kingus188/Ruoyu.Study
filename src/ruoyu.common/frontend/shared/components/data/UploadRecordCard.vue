@@ -3,13 +3,14 @@
     class="upload-card"
     :class="`status-${record.status}`"
     role="button"
-    tabindex="0"
-    :aria-label="`查看上传记录，${statusLabel}`"
-    @click="emit('view-detail', record)"
-    @keydown.space.self.prevent="emit('view-detail', record)"
-    @keydown.enter.self.prevent="emit('view-detail', record)"
+    :tabindex="locked ? -1 : 0"
+    :aria-disabled="locked || undefined"
+    :aria-label="locked ? statusLabel : `查看上传记录，${statusLabel}`"
+    @click="!locked && emit('view-detail', record)"
+    @keydown.space.self.prevent="!locked && emit('view-detail', record)"
+    @keydown.enter.self.prevent="!locked && emit('view-detail', record)"
   >
-    <span ref="imageContainerRef" class="upload-thumb" @click.stop="emit('view-images', record)">
+    <span ref="imageContainerRef" class="upload-thumb" @click.stop="!locked && emit('view-images', record)">
       <template v-if="record.type === 'extraction'">
         <img v-if="thumbnail && thumbnail !== brokenThumbnail" :key="thumbnail" :src="thumbnail" alt="" @error="onThumbnailError" />
         <svg v-else-if="!record.thumbnailUrl || thumbnailFailed || thumbnail && thumbnail === brokenThumbnail" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -109,7 +110,13 @@ const STATUS_LABELS: Record<string, string> = {
   returned: '老师已退回',
 }
 
-const statusLabel = computed(() => STATUS_LABELS[props.record.status] || props.record.status)
+const locked = computed(() => props.record.type === 'extraction' &&
+  ['pending', 'processing', 'reanalysisQueued', 'reanalysisRunning'].includes(props.record.status))
+const adjustmentLabels: Record<string, string> = {
+  reanalysisQueued: '单题修改已排队', reanalysisRunning: '正在修改题目', reanalysisFailed: '单题修改失败',
+}
+const statusLabel = computed(() => (props.record.reanalysisScope === 'question' && adjustmentLabels[props.record.status])
+  || STATUS_LABELS[props.record.status] || props.record.status)
 
 const timeLabel = computed(() => {
   if (!props.record.createdAt) return ''
@@ -156,6 +163,8 @@ const timeLabel = computed(() => {
   background: var(--status-color);
   opacity: 0.8;
 }
+
+.upload-card[aria-disabled="true"] { cursor: default; }
 
 .upload-card.status-reanalysisQueued,
 .upload-card.status-reanalysisRunning,

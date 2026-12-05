@@ -22,8 +22,8 @@
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
-      <p v-if="detailLoading && !displayedJob" role="status">正在读取上传记录…</p>
-      <article v-if="displayedJob" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
+      <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
+      <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <div v-if="selected.summary">
             <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
@@ -42,9 +42,7 @@
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': showOriginals }">
           <div class="record-results">
-            <p v-if="selected?.reanalysisStatus === 'Failed'" class="feedback error" role="status">重新分析失败，已保留上次识别结果。</p>
-            <p v-else-if="selected?.reanalysisStatus === 'Queued' || selected?.reanalysisStatus === 'Running'" class="muted" role="status">{{ selected.reanalysisStatus === 'Queued' ? '重新分析已排队' : '正在重新分析' }}</p>
-            <p v-else-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
+            <p v-if="selected?.reanalysisStatus === 'Failed'" class="feedback error" role="status">{{ selected.reanalysisScope === 'question' ? '单题修改失败，已保留上次识别结果。' : '重新分析失败，已保留上次识别结果。' }}</p>
             <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
               <h3>处理失败</h3>
               <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload && !retryExhausted">请稍后用原图重试，无需重新上传。</template></p>
@@ -99,7 +97,7 @@
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id" class="question-body">
                 <div v-if="view.images.length || (showOriginals && questionPages(view).length)" class="question-evidence">
-                  <EmendaQuestionCrops v-if="view.images.length" :key="displayedJob.id + ':' + version + ':' + view.question.id"
+                  <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                   <div v-if="!view.images.length && showOriginals" class="source-pages">
                     <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
@@ -170,13 +168,16 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
   emit('saved')
   if (jobDeleted) dismiss()
   else void focusSavedQuestion(id)
-}, dismiss)
+}, () => {
+  if (container.value?.open) dismiss()
+  else void loadJobs()
+})
 const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
-const sourcePages = computed(() => new Map(displayedJob.value?.sources.map((source, index) => [source.id, index + 1])))
+const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
 function firstPage(view: EmendaQuestionView) {
   return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
 }
@@ -256,11 +257,14 @@ async function focusSavedQuestion(id: string) {
 }
 let listScrollTop = 0
 function showDetail(id: string) {
+  const job = jobs.value.find(row => row.id === id)
+  if (job && active(job)) return
   const detail = container.value
   listScrollTop = detail?.closest('.portal-view')?.scrollTop ?? 0
-  detail?.show()
-  detail?.querySelector('.detail-body')?.scrollTo(0, 0)
-  void openJob(id, false, jobs.value.find(job => job.id === id))
+  void openJob(id, false, () => {
+    detail?.show()
+    detail?.querySelector('.detail-body')?.scrollTo(0, 0)
+  })
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {

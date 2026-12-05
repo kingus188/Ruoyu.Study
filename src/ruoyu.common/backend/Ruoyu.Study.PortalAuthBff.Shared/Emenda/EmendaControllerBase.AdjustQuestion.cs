@@ -12,7 +12,7 @@ public abstract partial class EmendaControllerBase
         var instruction = body.Instruction?.Trim();
         if (body.ExpectedVersion < 1 || body.RequestKey == Guid.Empty || string.IsNullOrEmpty(instruction) || instruction.Length > 2000)
             return Failure(400, "EMENDA_INVALID_HINT");
-        var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
+        var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct, allowProcessing: true);
         var target = RequireQuestion(job.Questions, question);
         if (!CanEditSubject(target.Question.Subject)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
         if (job.Status != "Succeeded" || !target.Question.IsJudgedMistake() || target.ItemDeleted ||
@@ -22,7 +22,7 @@ public abstract partial class EmendaControllerBase
         // and verifies the live pending item again under the confirmation lock before publication.
         if (body.ExpectedVersion == job.Version && item.ReviewStatus != MistakeReviewStatus.PendingReview)
             return Failure(409, "EMENDA_REVIEW_REJECTED");
-        var version = await EmendaClient.AdjustQuestionAsync(job, target, body.ExpectedVersion, body.RequestKey, instruction, ct);
-        return Ok(new { success = true, data = new { jobId = id, questionId = question, version } });
+        var status = await EmendaClient.AdjustQuestionAsync(job, target, body.ExpectedVersion, body.RequestKey, instruction, ct);
+        return Accepted(new { success = true, data = new { jobId = id, questionId = question, requestKey = body.RequestKey, status } });
     }, ct);
 }

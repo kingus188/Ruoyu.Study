@@ -44,26 +44,21 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         EmendaWireValidation.Job(job); RequireValidResponse(job.Id == id); return job.WithPortalImages();
     }
 
-    public async Task<int> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct)
+    private sealed record AdjustmentReceipt(Guid JobId, string StudentId, Guid QuestionId, Guid ItemId, Guid RequestKey, string Status);
+
+    public async Task<string> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct)
     {
-        var question = target.Question;
-        var result = await ReadAsync<QuestionUpdateResult>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/questions/{question.Id:D}/adjust",
+        var questionId = target.Question.Id;
+        var receipt = await ReadAsync<AdjustmentReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/questions/{questionId:D}/adjustment-requests",
             JsonContent.Create(new { requestKey = key, expectedVersion, itemId = target.ItemId, instruction }), ct, checkResponse: response =>
             {
-                if ((int)response.StatusCode is 405 or 501) throw Failure(503, "EMENDA_ADJUST_UNAVAILABLE");
-                if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_ADJUST_SCOPE");
-                if (response.IsSuccessStatusCode) RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.OK);
+                if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_ADJUST_UNAVAILABLE");
+                if (response.IsSuccessStatusCode) RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.Accepted);
             });
-        RequireValidResponse(result.Id == job.Id && result.StudentId == job.StudentId && result.Version == (long)expectedVersion + 1);
-        if (result.Superseded) throw Failure(409, "EMENDA_ADJUST_SUPERSEDED");
-        var saved = result.Question ?? throw Failure(502, "EMENDA_INVALID_RESPONSE");
-        EmendaWireValidation.Questions([saved]);
-        RequireValidResponse(saved.Question.Id == question.Id && saved.Question.Subject == question.Subject &&
-            saved.Question.Outcome == question.Outcome && saved.Question.IsJudgedMistake() && !saved.ItemDeleted && saved.ItemId == target.ItemId);
-        return result.Version;
+        RequireValidResponse(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.QuestionId == questionId &&
+            receipt.ItemId == target.ItemId && receipt.RequestKey == key && receipt.Status is "Queued" or "Running" or "Succeeded" or "Failed");
+        return receipt.Status;
     }
-
-    internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
 
     private sealed record ReanalysisReceipt(Guid JobId, string StudentId, Guid RequestKey, string Status);
 

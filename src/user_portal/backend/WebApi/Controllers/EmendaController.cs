@@ -84,7 +84,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     public Task<IActionResult> RetryAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaRetryRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>
     {
         var student = await StudentAsync(studentId, ct);
-        await RequireJobAsync(id, student.Id, ct);
+        await RequireJobAsync(id, student.Id, ct, allowProcessing: true);
         if (body.RequestKey == Guid.Empty) return Failure(400, "EMENDA_INVALID_REQUEST");
         var job = await EmendaClient.RetryAsync(id, body.RequestKey, ct);
         if (job.Id != id || !string.Equals(job.StudentId, student.Id, StringComparison.OrdinalIgnoreCase))
@@ -95,7 +95,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     [HttpGet("extractions/{id:guid}/sources/{source:guid}")]
     public Task<IActionResult> SourceAsync(Guid id, Guid source, [FromQuery] string? studentId, CancellationToken ct, [FromQuery] string? size = null) => ExecuteEmendaAsync(async () =>
     {
-        var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct);
+        var job = await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct, allowProcessing: size == "thumbnail");
         var image = job.Sources.SingleOrDefault(image => image.Id == source);
         if (image is null) return Failure(404, "EMENDA_NOT_FOUND");
         return await SizedImageAsync(size,

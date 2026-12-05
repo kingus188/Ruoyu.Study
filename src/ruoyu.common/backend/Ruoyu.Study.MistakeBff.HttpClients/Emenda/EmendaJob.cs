@@ -8,6 +8,7 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? Attempt { get; init; }
 
+    public string? ReanalysisScope { get; init; }
     public string? ReanalysisStatus { get; init; }
 
     internal EmendaJob WithPortalImages(bool list = false)

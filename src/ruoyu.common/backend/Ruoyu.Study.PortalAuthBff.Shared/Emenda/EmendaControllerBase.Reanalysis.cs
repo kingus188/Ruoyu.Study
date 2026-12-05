@@ -12,7 +12,7 @@ public abstract partial class EmendaControllerBase
             var instruction = body.Instruction?.Trim();
             if (body.ExpectedVersion < 1 || body.RequestKey == Guid.Empty || string.IsNullOrEmpty(instruction) || instruction.Length > 2000)
                 return Failure(400, "EMENDA_INVALID_REQUEST");
-            var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct);
+            var job = await RequireJobAsync(id, await RevisionStudentAsync(studentId, ct), ct, allowProcessing: true);
             if (!CanReanalyze(job)) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
             if (job.Status != "Succeeded" || job.Sources.Count == 0 || body.ExpectedVersion > job.Version) return Failure(409, "EMENDA_CONFLICT");
             var subjects = Enumerable.Range(1, 9).Where(CanEditSubject).ToArray();

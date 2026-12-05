@@ -6,6 +6,7 @@ export interface EmendaOptions {
   reviewSubjects?: number[]
 }
 export interface EmendaJob {
+  reanalysisScope?: 'question' | 'upload' | null
   reanalysisStatus?: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | null
   attempt?: number | null
   summary?: {total: number; incorrect: number; collected?: number; uncertain?: number; requested?: number} | null
@@ -33,5 +34,6 @@ export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promis
 export interface UploadCardRecord {
   [key: string]: unknown
   id: string; type?: string; status: string; createdAt: string; imageCount: number
+  reanalysisScope?: 'question' | 'upload' | null
   thumbnailUrl?: string; returnReason?: string
 }

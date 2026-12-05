@@ -70,7 +70,7 @@ test('staff list failures stay separate from detail errors and clear on refresh'
   p.dispose()
 })
 
-for (const reviewer of [true, false]) test(`shows list text before detail and reads reviews once (staff=${reviewer})`, async () => {
+for (const reviewer of [true, false]) test(`waits for an available detail before exposing questions and reads reviews once (staff=${reviewer})`, async () => {
   const detail = deferred(), reviews = deferred(), listed = job({questions:[q(), q('q2')]})
   const p = page((url, options) => {
     if (url.endsWith('/options')) return ok({ enabled:true, canReview:true, canReadReviewBatch:true })
@@ -81,9 +81,8 @@ for (const reviewer of [true, false]) test(`shows list text before detail and re
   await flush()
   p.ui.showDetail('job1')
   const preview = await p.html()
-  assert.match(preview, /Choose the answer/)
-  assert.match(preview, /data-question-id="q2"/)
-  assert.doesNotMatch(preview, />\s*确认\s*<|正在读取上传记录/)
+  assert.doesNotMatch(preview, /Choose the answer|data-question-id="q2"/)
+  assert.doesNotMatch(preview, />\s*确认\s*</)
   assert.ok(!p.calls.some(c => /\/(reviews|images|sources|mistake)[/?]/.test(c.url)))
   detail.resolve(ok(job({ questions:[q('q2')] }))); await flush()
   assert.doesNotMatch(await p.html(), /data-question-id="q1"/)
@@ -328,43 +327,35 @@ test('one accepted set appears immediately, survives stale reads and advances in
   assert.equal(p.timers.size, 0); p.dispose()
 })
 
-for (const [role, view] of [['learner', 'list'], ['learner', 'detail'], ['teacher', 'list']]) test(`returning to the ${role} ${view} reads a long-running job once after polling expires`, async () => {
-  const running = job({ status: 'Running', questions: [] }), finished = job({ questions: [] })
-  const response = deferred()
-  let resume = false
-  const p = page((url, options) => resume ? response.promise : routes(url, options, { job: running }), { reviewer: role === 'teacher' })
+for (const reviewer of [false, true]) test('a long-running upload stays locked and reopens after list polling observes completion', async () => {
+  let record = job({ status:'Running', questions:[] })
+  const p = page((url, opts) => routes(url, opts, { job:record }), {reviewer})
   await flush()
-  if (view === 'detail') await p.ui.openJob(running.id)
-  for (let round = 0; round < 30; round++) {
+  for (let round = 0; round < 32; round++) {
     for (const [id, callback] of [...p.timers]) { p.timers.delete(id); callback() }
     await flush()
   }
-  assert.equal(p.timers.size, 0)
-  const before = p.calls.length
-  const changeVisibility = value => { p.document.visibilityState = value; p.document.dispatchEvent(new Event('visibilitychange')) }
-  resume = true
-  changeVisibility('hidden')
-  assert.equal(p.calls.length, before)
-  changeVisibility('visible')
-  changeVisibility('hidden')
-  changeVisibility('visible')
-  const reads = p.calls.slice(before)
-  assert.equal(reads.length, 1)
-  const base = role === 'teacher' ? 'api/emenda/extractions' : '/api/emenda/extractions'
-  assert.equal(reads[0].url, base + (view === 'detail' ? '/job1?studentId=student-a' : '?studentId=student-a&page=1'))
-  assert.equal(reads[0].options.method ?? 'GET', 'GET')
-  response.resolve(ok(view === 'detail' ? finished : [finished]))
+  p.ui.showDetail(record.id); await flush()
+  assert.equal(p.ui.selected.value, null)
+  assert.equal(p.calls.filter(c => c.url.includes('/job1?')).length, 0)
+  record = job({ questions:[] })
+  for (const [id, callback] of [...p.timers]) { p.timers.delete(id); callback() }
   await flush()
-  assert.equal(p.ui.jobs.value[0].status, 'Succeeded')
-  if (view === 'detail') assert.equal(p.ui.selected.value.status, 'Succeeded')
-  assert.equal(p.ui.notice.value, '')
-  changeVisibility('hidden')
-  changeVisibility('visible')
-  // Completed list rows recheck review progress on the next visit.
-  assert.equal(p.calls.length, before + (view === 'list' ? 2 : 1))
-  await flush()
+  p.ui.showDetail(record.id); await flush()
+  assert.equal(p.ui.selected.value?.id, record.id)
   p.dispose()
-  assert.equal(require('node:events').getEventListeners(p.document, 'visibilitychange').length, 0)
+})
+
+test('an open upload returns to the list when a different session queues a correction', async () => {
+  const record = job()
+  const p = page((url, opts) => routes(url, opts, {job:record}))
+  await flush(); await p.ui.openJob(record.id)
+  record.reanalysisStatus = 'Running'
+  for (const [id, callback] of [...p.timers]) { p.timers.delete(id); callback() }
+  await flush()
+  assert.equal(p.ui.selected.value, null)
+  assert.equal(p.ui.jobs.value[0].reanalysisStatus, 'Running')
+  p.dispose()
 })
 
 test('late discovery JSON and finally cannot overwrite a new student/session', async () => {

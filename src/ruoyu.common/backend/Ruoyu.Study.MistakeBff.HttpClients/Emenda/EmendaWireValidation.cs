@@ -34,10 +34,9 @@ internal static class EmendaWireValidation
             // These fields are omitted by upstream compatibility serializers when absent.
             if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
                 || type == typeof(MistakeContentImageDto) && property.Name is "DisplayUrl" or "ThumbnailUrl" or "DetailUrl" or "FullscreenUrl" or "OriginalUrl"
-                || (type == typeof(EmendaJob) && property.Name is nameof(EmendaJob.Attempt) or nameof(EmendaJob.ReanalysisStatus))
+                || (type == typeof(EmendaJob) && property.Name is nameof(EmendaJob.Attempt) or nameof(EmendaJob.ReanalysisStatus) or nameof(EmendaJob.ReanalysisScope))
                 || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
-                || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "JobDeleted" or "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
@@ -60,6 +59,7 @@ internal static class EmendaWireValidation
         RequireValidResponse(job.Id != Guid.Empty && !string.IsNullOrWhiteSpace(job.StudentId) && job.StudentId.Length <= 36
             && !job.StudentId.Any(char.IsControl) && job.Grade is >= 0 and <= 12
             && job.Status is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed"
+            && job.ReanalysisScope is null or "upload" or "question"
             && (job.ReanalysisStatus is null || job.Status == "Succeeded" && job.ReanalysisStatus is "Queued" or "Running" or "Succeeded" or "Failed")
             && job.Version >= 0 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt
             && job.Sources.Count is >= 1 and <= EmendaHttpClient.MaxUploadImages && job.Sources.Select(s => s.Id).Distinct().Count() == job.Sources.Count);

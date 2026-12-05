@@ -77,6 +77,20 @@ public sealed class EmendaBoundaryTests : IDisposable
                 [new("mistakes/extractions/crop.png", 10, 10, SourceId, region, 3, Hash([1, 2, 3]))])]);
     }
 
+    [Theory]
+    [InlineData("Staging", null)]
+    [InlineData("Queued", null)]
+    [InlineData("Running", null)]
+    [InlineData("Succeeded", "Queued")]
+    [InlineData("Succeeded", "Running")]
+    public async Task ProcessingUploadRejectsDetailAndSiblingRemoval(string status, string? activity)
+    {
+        JobResponse(Job() with { Status = status, ReanalysisStatus = activity });
+        var portal = Controller();
+        Assert.Equal(409, Code(await portal.GetAsync(JobId, Student, default)));
+        Assert.Equal(409, Code(await portal.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+    }
+
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     [Theory]

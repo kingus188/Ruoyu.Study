@@ -160,7 +160,7 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 3. Reviewing questions in an upload
 
-Open an upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
+Open an available upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
 
 ### 4. 错题本
 

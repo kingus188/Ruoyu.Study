@@ -31,7 +31,7 @@ async function run() {
     }
     const initialCrop = await renderedCrop({...q12,y1:q12.y1-.055})
     const completeCrop = await renderedCrop(q12)
-    let adjustmentStarted, releaseAdjustment, adjustmentWrites
+    let adjustmentStarted, releaseAdjustment, adjustmentWrites, processing
     let missingCrop = await renderedCrop(q13)
     let version, questions, reviews, savedBy, reviewWrites, crops
     function question(n, statement, answer, evidence, r) {
@@ -40,6 +40,7 @@ async function run() {
         itemId:'item-'+n, itemDeleted:false, images:[{sourceId:r.sourceId,width:650,height:150}] }
     }
     function reset() {
+      processing = false
       adjustmentStarted = Promise.withResolvers(); releaseAdjustment = Promise.withResolvers(); adjustmentWrites = 0
       version=2; crops=new Map([['q12',initialCrop]]); reviews=new Map([['q12',1]]); savedBy=[]; reviewWrites=0
       questions=[question(12,'解方程：3(x − 2) = 12。','x = 14/3','展开括号时漏乘了常数项。',{...q12,y1:q12.y1-.055})]
@@ -53,7 +54,13 @@ async function run() {
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
         if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:true, canReview:true, canReadOriginals:true,
           canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true })
+        const busy = () => route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_PROCESSING'}})
+        if (pathname.endsWith('/extractions') && processing) {
+          const result = await (await route.fetch()).json()
+          return ok(result.data.map(row => ({...row, reanalysisScope:'question', reanalysisStatus:'Running'})))
+        }
         if (pathname.endsWith('/sample-job')) {
+          if (processing) return busy()
           const result=await (await route.fetch()).json()
           return ok(withImageLinks({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]}))
         }
@@ -62,6 +69,7 @@ async function run() {
         if (pathname.includes('/images/') && view) return route.fulfill({contentType:'image/png',body:crops.get(id)})
         if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:id === 'q12' ? '没有把分配律用到括号里的每一项。' : ''})
         if (request.method()!=='POST') return route.continue()
+        if (processing) return busy()
         const body=request.postDataJSON()
         if (pathname.endsWith('/reanalyze')) {
           assert.deepEqual(Object.keys(body).sort(), ['expectedVersion','instruction','requestKey'])
@@ -86,10 +94,8 @@ async function run() {
           adjustmentStarted.resolve()
           await releaseAdjustment.promise
           if (reviews.get(id) !== 1 || body.expectedVersion !== version) return conflict()
-          view.question.regions = [q12]
-          crops.set(id, completeCrop)
-          adjustmentWrites++
-          return ok({jobId:'sample-job',questionId:id,version:++version})
+          processing = true
+          return route.fulfill({status:202,json:{success:true,data:{jobId:'sample-job',questionId:id,requestKey:body.requestKey,status:'Queued'}}})
         }
         if (pathname.endsWith('/remove-mistake')) {
           if (reviews.get(id) !== 1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
@@ -294,12 +300,20 @@ async function run() {
     await captureRace(learner,learnerCard,'race-2-student-confirmed')
     await startEdit()
     releaseAdjustment.resolve()
-    await learnerCard.getByText('本次修改已保存。').waitFor()
+    await learner.p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+    const locked = learner.p.locator('.upload-card[aria-disabled=true]').first()
+    await locked.getByText('正在修改题目', {exact:true}).waitFor()
+    await locked.dispatchEvent('click')
+    await locked.locator('.upload-thumb').dispatchEvent('click')
+    await locked.dispatchEvent('keydown', {key:'Enter'})
+    assert.equal(await learner.p.locator('dialog.extraction-dialog[open]').count(), 0)
     await confirmTeacher()
-    await parentCard.getByText('这道题已修改，请核对最新题图后再确认。').waitFor()
-    assert.equal(adjustmentWrites,1); assert.equal(version,3); assert.equal(reviewWrites,0)
-    assert.equal(crops.get('q12'),completeCrop); assert.equal(reviews.get('q12'),1)
-    await captureRace(parent,parentCard,'race-3-parent-review')
+    await parent.p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+    assert.equal(reviewWrites,0)
+    questions[0].question.regions = [q12]; crops.set('q12',completeCrop)
+    adjustmentWrites++; version++; processing = false
+    await parent.open()
+    assert.equal(crops.get('q12'),completeCrop)
     await confirmTeacher()
     await parentCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
     assert.equal(reviewWrites,1)

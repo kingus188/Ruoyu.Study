@@ -136,16 +136,15 @@ async function main() {
       await page.locator('button[type=submit]').click()
       await page.locator('.upload-card.status-recognized img').evaluate(img => img.decode())
       reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
-      await page.locator('.upload-card.status-recognized').first().click()
+      await Promise.all([
+        page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/sample-job')),
+        page.locator('.upload-card.status-recognized').first().click()
+      ])
       const dialog = page.locator('.extraction-dialog[open]')
       try {
-        await dialog.getByRole('button', { name: '查看题干' }).first().waitFor()
-        assert.equal(await dialog.locator('.question-statement').first().isVisible(), false)
-        await dialog.getByRole('button', { name: '查看题干' }).first().click()
-        await dialog.getByText(/Read the passage and choose the correct answer/).first().waitFor()
+        assert.equal(await dialog.count(), 0, 'The detail must stay closed until the server allows access')
         assert.equal(reviewReads, 0)
         assert.equal(cropReads.length, 0)
-        assert.equal(await dialog.getByRole('button', { name: '确认', exact:true }).count(), 0)
       } finally { releaseDetail() }
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
       const gallery = dialog.getByRole('region', { name: '原图', exact: true })
