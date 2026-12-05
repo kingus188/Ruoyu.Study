@@ -17,7 +17,7 @@ public abstract partial class EmendaControllerBase
             if (job.Status != "Succeeded" || job.Sources.Count == 0 || body.ExpectedVersion > job.Version) return Failure(409, "EMENDA_CONFLICT");
             var subjects = Enumerable.Range(1, 9).Where(CanEditSubject).ToArray();
             if (subjects.Length == 0) return Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
-            var version = await EmendaClient.ReanalyzeAsync(job, body.ExpectedVersion, body.RequestKey, instruction, subjects, ct);
-            return Ok(new { success = true, data = new { jobId = id, version } });
+            var status = await EmendaClient.ReanalyzeAsync(job, body.ExpectedVersion, body.RequestKey, instruction, subjects, ct);
+            return Accepted(new { success = true, data = new { jobId = id, requestKey = body.RequestKey, status } });
         }, ct);
 }

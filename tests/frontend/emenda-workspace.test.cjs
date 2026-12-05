@@ -578,7 +578,7 @@ test('removal preserves the card on failure and releases crop URLs only after su
 })
 
 for (const command of ['remove-mistake', 'reanalyze']) {
-  test(command + ' shows a refresh error when the updated result cannot be read', async () => {
+  test(command + ' keeps detail open when the readback or admission receipt is invalid', async () => {
     for (const refresh of ['unavailable', 'stale']) {
       let committed = false
       const p = page((url, options) => {
@@ -602,17 +602,15 @@ for (const command of ['remove-mistake', 'reanalyze']) {
   })
 }
 
-test('task reanalysis retries the same instruction safely and includes a correct answer without changing its outcome', async () => {
+test('task reanalysis preserves the hint on admission failure and closes on a matching receipt', async () => {
   const data = job({ questions: [] }), requests = []
   const p = page((url, options) => {
     if (url.endsWith('/options')) return ok({enabled:true, canReanalyze:true})
     if (url.includes('/reanalyze?')) {
       requests.push(JSON.parse(options.body))
       if (requests.length === 1) return fail(503, 'EMENDA_REANALYSIS_UNAVAILABLE')
-      const included = q('q1', '6', {includedByRequest:true})
-      included.question.outcome = 'correct'
-      data.questions.push(included)
-      return ok({jobId:data.id, version:++data.version})
+      data.reanalysisStatus = 'Queued'
+      return ok({ jobId:data.id, requestKey:requests[1].requestKey, status:'Queued' }, {}, 202)
     }
     return routes(url, options, {job:data})
   })
@@ -626,7 +624,10 @@ test('task reanalysis retries the same instruction safely and includes a correct
   assert.deepEqual(requests[0], requests[1])
   assert.deepEqual(Object.keys(requests[0]).sort(), ['expectedVersion','instruction','requestKey'])
   assert.equal(requests[0].instruction, instruction)
-  assert.match(await p.html(), /主动收录 · 作答正确/); p.dispose()
+  assert.equal(p.ui.selected.value, null)
+  assert.equal(p.ui.jobs.value[0].reanalysisStatus, 'Queued')
+  assert.equal(p.ui.active(p.ui.jobs.value[0]), true)
+  p.dispose()
 })
 
 test('review requires a positive current revision and sends it without refreshing', async () => {
@@ -696,6 +697,21 @@ test('failed job retry is explicit and retains requestKey after uncertain failur
   assert.match(failed, /更换照片/)
   await p.ui.retry(); await p.ui.retry(); const writes = p.calls.filter(call => call.options.method === 'POST')
   assert.equal(writes.length, 2); assert.deepEqual(JSON.parse(writes[0].options.body), JSON.parse(writes[1].options.body)); p.dispose()
+})
+
+test('failed upload retries the originals immediately and closes only after acceptance', async () => {
+  const pending = deferred()
+  const failed = job({ status:'Failed', version:0, questions:[] })
+  const p = page((url, opts) => opts.method === 'POST' ? pending.promise : routes(url, opts, {job:failed}))
+  await flush(); await p.ui.openJob(failed.id)
+  const submission = p.ui.retry()
+  assert.equal(p.ui.selected.value.id, failed.id)
+  assert.deepEqual(Object.keys(JSON.parse(p.calls.at(-1).options.body)), ['requestKey'])
+  pending.resolve(ok({...failed, status:'Queued'}))
+  await submission
+  assert.equal(p.ui.selected.value, null)
+  assert.equal(p.ui.jobs.value[0].status, 'Queued')
+  p.dispose()
 })
 
 test('a stale retry refreshes the exhausted task and disables further writes', async () => {

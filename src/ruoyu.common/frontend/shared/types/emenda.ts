@@ -6,6 +6,7 @@ export interface EmendaOptions {
   reviewSubjects?: number[]
 }
 export interface EmendaJob {
+  reanalysisStatus?: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | null
   attempt?: number | null
   summary?: {total: number; incorrect: number; collected?: number; uncertain?: number; requested?: number} | null
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null

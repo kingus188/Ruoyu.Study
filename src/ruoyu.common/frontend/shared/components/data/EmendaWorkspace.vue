@@ -33,7 +33,7 @@
             </p>
           </div>
           <h3 v-else>题目统计暂时无法读取</h3>
-          <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing"
+          <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
@@ -42,7 +42,9 @@
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': showOriginals }">
           <div class="record-results">
-            <p v-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
+            <p v-if="selected?.reanalysisStatus === 'Failed'" class="feedback error" role="status">重新分析失败，已保留上次识别结果。</p>
+            <p v-else-if="selected?.reanalysisStatus === 'Queued' || selected?.reanalysisStatus === 'Running'" class="muted" role="status">{{ selected.reanalysisStatus === 'Queued' ? '重新分析已排队' : '正在重新分析' }}</p>
+            <p v-else-if="selected && active(selected)" class="muted" role="status">{{ selected.status === 'Running' ? '系统正在处理照片，完成后可在上传记录中查看结果。' : '照片已提交，正在等待处理。' }}</p>
             <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
               <h3>处理失败</h3>
               <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload && !retryExhausted">请稍后用原图重试，无需重新上传。</template></p>
@@ -172,7 +174,7 @@ const { options, visible, discoveryError, error, listError, notice, jobs, page, 
   emit('saved')
   if (jobDeleted) dismiss()
   else void focusSavedQuestion(id)
-})
+}, dismiss)
 const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
 const sourcePages = computed(() => new Map(displayedJob.value?.sources.map((source, index) => [source.id, index + 1])))
 function firstPage(view: EmendaQuestionView) {

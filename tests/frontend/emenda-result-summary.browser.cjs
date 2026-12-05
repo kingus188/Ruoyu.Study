@@ -43,7 +43,8 @@ async function run() {
       return { ...page, itemId: null, images: [], question: { ...page.question, id: 'q' + n, questionNumber: String(n), outcome: 'correct' } }
     })
     const confirmed = new Set()
-    let found = false
+    let found = false, queued = false, initialStatus = 'Failed'
+    let rejectHint = true
     const hint = '第12题和第15题也做错了，请补进来。'
     const errors = []
     async function portal() {
@@ -63,20 +64,33 @@ async function run() {
             return list ? ok([]) : route.fulfill({status:404,json:{success:false}})
           }
           const candidates = found ? questions : []
-          const job = { id: 'sample-job', studentId: url.searchParams.get('studentId'), grade: 7, status: 'Succeeded',
-            createdAt: '2026-11-28T02:30:00Z', updatedAt: '2026-11-28T02:31:00Z', version: found ? 2 : 1,
+          const job = { id: 'sample-job', studentId: url.searchParams.get('studentId'), grade: 7, status: initialStatus,
+            createdAt: '2026-11-28T02:30:00Z', updatedAt: '2026-11-28T02:31:00Z', version: initialStatus === 'Succeeded' ? (found ? 2 : 1) : 0,
+            reanalysisStatus: queued ? 'Queued' : null,
             questions: list ? recognized.map(view => candidates.find(q => q.question.id === view.question.id) ?? view) : candidates,
             sources: [12, 15].map(n => ({ id: 'source-' + n, width: 740, height: 1080 })) }
           withImageLinks(job)
           return list ? route.fulfill({ json: { success: true, data: [job], hasMore: false } }) : ok({ ...job, summary: { total, incorrect: found ? questions.length : 0 } })
+        }
+        if (endpoint.endsWith('/retry')) {
+          assert.equal(initialStatus, 'Failed')
+          assert.deepEqual(Object.keys(route.request().postDataJSON()), ['requestKey'])
+          initialStatus = 'Queued'
+          return ok(withImageLinks({id:'sample-job', studentId:url.searchParams.get('studentId'), status:initialStatus,
+            grade:7, version:0, sources:[{id:'source-12'}, {id:'source-15'}], questions:[], createdAt:'2026-11-28T02:30:00Z',
+            updatedAt:'2026-11-28T02:31:00Z'}))
         }
         if (endpoint.endsWith('/reanalyze')) {
           const body = route.request().postDataJSON()
           assert.equal(body.expectedVersion, 1)
           assert.equal(body.instruction, hint)
           assert(!found)
-          found = true
-          return ok({ jobId: 'sample-job', version: 2 })
+          if (rejectHint) {
+            rejectHint = false
+            return route.fulfill({status:503, json:{success:false, errorCode:'EMENDA_UNAVAILABLE'}})
+          }
+          queued = true
+          return route.fulfill({ status:202, json:{success:true, data:{jobId:'sample-job', requestKey:body.requestKey, status:'Queued'}} })
         }
         if (endpoint.includes('/sources/')) return route.fulfill({ contentType: 'image/png', body: endpoint.endsWith('source-12') ? math : english })
         const target = questions.find(q => endpoint.includes('/questions/' + q.question.id + '/'))
@@ -135,11 +149,27 @@ async function run() {
       return { p, open, dialog, inspect }
     }
     const student = await portal()
+    const upload = student.p.locator('.upload-card')
+    await upload.getByText('处理失败', {exact:true}).click()
+    assert.equal(await student.dialog.getByRole('textbox').count(), 0)
+    await student.dialog.getByRole('button', {name:'用原图重试'}).click()
+    await student.dialog.waitFor({state:'hidden'})
+    await upload.getByText('排队中', {exact:true}).waitFor()
+    initialStatus = 'Succeeded'
     await student.open()
     await student.inspect()
     await student.dialog.getByRole('button', {name:'重新分析'}).click()
+    const submitHint = student.dialog.getByRole('button', {name:'开始分析'})
+    assert(await submitHint.isDisabled())
     await student.dialog.locator('.task-editor textarea').fill(hint)
+    await submitHint.click()
+    await student.dialog.getByRole('alert').waitFor()
+    assert.equal(await student.dialog.locator('.task-editor textarea').inputValue(), hint)
     await student.dialog.getByRole('button', {name:'开始分析'}).click()
+    await student.dialog.waitFor({state:'hidden'})
+    await student.p.locator('.upload-card').getByText('重新分析已排队').waitFor()
+    found = true; queued = false
+    await student.open()
     await student.dialog.getByRole('heading', {name:'识别 6 题 · 收录 2 题'}).waitFor()
     await student.inspect()
     for (const view of questions) {

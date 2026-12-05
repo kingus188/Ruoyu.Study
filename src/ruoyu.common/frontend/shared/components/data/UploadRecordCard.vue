@@ -33,7 +33,7 @@
       </span>
       <span class="upload-title">{{ record.imageCount || 1 }} 张图片</span>
       <span v-if="record.status === 'returned'" class="upload-desc">{{ record.returnReason || '教师已退回此记录，请重新上传' }}</span>
-      <span v-if="record.status !== 'processing' && record.status !== 'completed'" class="upload-foot">
+      <span v-if="!['processing', 'completed', 'reanalysisQueued', 'reanalysisRunning'].includes(record.status)" class="upload-foot">
         <button
           v-if="record.status === 'returned'"
           type="button"
@@ -46,7 +46,7 @@
           class="upload-action"
           @click.stop="record.type === 'extraction' || reviewer || !canUpload ? emit('view-detail', record) : emit('reupload', record)"
         >{{ reviewer || !canUpload ? '查看详情' : record.type === 'extraction' ? '查看并处理' : '重新上传照片' }}</button>
-        <span v-else-if="record.status === 'recognized'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
+        <span v-else-if="record.status === 'recognized' || record.status === 'reanalysisFailed'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
         <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
           <span class="upload-spinner" aria-hidden="true"></span>
@@ -97,6 +97,9 @@ const handleImgError = (e: Event) => {
 
 // The BFF maps Student UnderReview to "completed": the AI is done and a teacher still has to confirm.
 const STATUS_LABELS: Record<string, string> = {
+  reanalysisQueued: '重新分析已排队',
+  reanalysisRunning: '正在重新分析',
+  reanalysisFailed: '重新分析失败',
   pending: '等待处理',
   recognized: '识别完成',
   unknown: '状态待确认',
@@ -154,6 +157,8 @@ const timeLabel = computed(() => {
   opacity: 0.8;
 }
 
+.upload-card.status-reanalysisQueued,
+.upload-card.status-reanalysisRunning,
 .upload-card.status-processing,
 .upload-card.status-pending {
   --status-color: var(--color-accent-blue);
@@ -173,6 +178,7 @@ const timeLabel = computed(() => {
   --status-border: var(--color-accent-orange-border);
 }
 
+.upload-card.status-reanalysisFailed,
 .upload-card.status-failed {
   --status-color: var(--color-accent-red);
   --status-bg: var(--color-accent-red-bg);
