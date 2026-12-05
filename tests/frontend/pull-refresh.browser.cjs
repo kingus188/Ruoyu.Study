@@ -17,7 +17,8 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
     await t.test(role, async t => {
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
       t.after(() => server.close())
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN', reducedMotion: 'reduce' })
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN',
+        reducedMotion: role === 'student' ? 'reduce' : 'no-preference' })
       page.setDefaultTimeout(8000)
       t.after(() => page.close())
       const cdp = await page.context().newCDPSession(page)
@@ -90,6 +91,28 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         assert.deepEqual(reads.toSorted(), expected.toSorted())
       }
       await page.locator('.record-card').first().waitFor()
+      await idle()
+      await top()
+      reads.length = 0
+      const firstCard = page.locator('.record-card').first()
+      const cardTop = () => firstCard.evaluate(card => card.getBoundingClientRect().top)
+      const restingTop = await cardTop()
+      await drag(100)
+      await status.filter({ hasText: '松手刷新' }).waitFor()
+      const readyTop = await cardTop()
+      await touch('touchMove', [{ x: 34, y: 350 }])
+      const stretchedTop = await cardTop()
+      await touch('touchMove', [{ x: 34, y: 500 }])
+      const farTop = await cardTop()
+      assert.ok(readyTop > restingTop && stretchedTop > readyTop && farTop > stretchedTop)
+      assert.ok(farTop - restingTop >= 150, 'a 400px pull moves the content at least 150px')
+      assert.ok(farTop - stretchedTop < stretchedTop - readyTop, 'equal extra pulls move the page progressively less')
+      await touch('touchMove', [{ x: 34, y: 140 }])
+      await status.filter({ hasText: '下拉刷新' }).waitFor()
+      await touch('touchEnd')
+      await status.waitFor({ state: 'detached' })
+      assert.equal(await cardTop(), restingTop)
+      assert.deepEqual(reads, [], 'pulling back below the threshold cancels the refresh')
       await verify('mistakes', role === 'teacher' ? ['mistake/list'] : ['emenda/extractions', 'pending/list', 'mistake/list'])
       if (role === 'student') {
         // A visibility refresh can already be reading the same upload list.

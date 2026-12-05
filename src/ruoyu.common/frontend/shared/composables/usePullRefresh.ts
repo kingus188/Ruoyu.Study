@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { DESKTOP_QUERY, useMediaQuery } from './useMediaQuery'
 
 const threshold = 72
+const stretchRange = 900
 export const portalModalSelector = 'dialog[open], [aria-modal="true"], .drawer-overlay, .global-confirm-overlay, .image-preview-overlay, .editor-overlay'
 
 /** The page owns its scroll surface. Dialogs and nested scrollers own their gestures. */
@@ -10,6 +11,11 @@ export function usePullRefresh(view: Ref<HTMLElement | null>, action: () => (() 
   const distance = ref(0)
   const busy = ref(false)
   const ready = computed(() => distance.value >= threshold)
+  const pullHeight = computed(() => {
+    const extra = Math.max(0, distance.value - threshold)
+    // Match the initial drag speed at the threshold, then gradually increase resistance.
+    return (Math.min(distance.value, threshold) + extra / (1 + extra / stretchRange)) / 2
+  })
   watch([view, action, desktop], ([element, refresh, wide], _, onCleanup) => {
     if (!element || !refresh || wide) return
     let origin: Touch | undefined
@@ -37,7 +43,7 @@ export function usePullRefresh(view: Ref<HTMLElement | null>, action: () => (() 
       if (Math.max(Math.abs(dy), dx) < 5 && !distance.value) return
       if (dy <= 0 || dx >= dy || !event.cancelable) return cancel()
       event.preventDefault()
-      distance.value = Math.min(dy, 112)
+      distance.value = dy
     }
     const end = async (event: TouchEvent) => {
       const released = event.changedTouches[0]
@@ -63,5 +69,5 @@ export function usePullRefresh(view: Ref<HTMLElement | null>, action: () => (() 
       element.removeEventListener('touchcancel', cancel)
     })
   }, { immediate: true })
-  return { distance, busy, ready }
+  return { distance, pullHeight, busy, ready }
 }
