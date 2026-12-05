@@ -19,15 +19,17 @@ const loginData = { success: true, accessToken: token, refreshToken: 'fixture-re
   userInfo: { userId: 'fixture-teacher', authMethod: 'Password', subjects: [2, 3] } }
 const items = [
   { id: 'item-1', studentId: 'student-a', subject: 2, subjectName: '数学', grade: 8, gradeName: '初二', imageCount: 2, createdAt: '2026-10-20T08:00:00Z', description: '移项时没有变号。' },
-  { id: 'item-2', studentId: 'student-b', studentName: '林知夏', subject: 3, subjectName: '英语', grade: 7, gradeName: '初一', imageCount: 1, createdAt: '2026-10-19T08:00:00Z' },
+  { id: 'item-2', studentId: 'student-a', subject: 3, subjectName: '英语' },
+  { id: 'item-3', studentId: 'student-a', subject: 2, subjectName: '数学' },
+  { id: 'item-4', studentId: 'student-b', subject: 2, subjectName: '数学' },
 ]
 
-const mistakeCounts = { all: 6, 2: 4, 3: 2 }
 const homework = [
-  { id: 'hw-pending', homeworkType: 'Normal', status: 1, subject: 3, title: 'Reading', gradingType: 'Percentage', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' },
+  { id: 'hw-pending', homeworkType: 'Normal', status: 1, subject: 2, title: 'Fractions', gradingType: 'Percentage', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' },
   { id: 'hw-submitted', homeworkType: 'Normal', status: 2, subject: 2, title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' },
   { id: 'hw-reviewed', homeworkType: 'Normal', status: 3, subject: 2, title: 'Geometry', gradingType: 'Points', maxScore: 100, createdAt: '2026-10-09T08:00:00Z' },
-  { id: 'hw-checkin', homeworkType: 'PeriodicCheckIn', subject: 3, title: 'Morning reading', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' },
+  { id: 'hw-checkin', homeworkType: 'PeriodicCheckIn', subject: 2, title: 'Daily arithmetic', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' },
+  { id: 'hw-english', homeworkType: 'Normal', status: 1, subject: 3, title: 'Reading', createdAt: '2026-10-16T08:00:00Z' },
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
@@ -47,11 +49,12 @@ function harness({ readMistakeCount } = {}) {
       if (/\/api\/homework\?/.test(url)) {
         const params = new URL(url, 'http://fixture').searchParams
         const status = params.get('status')
-        const rows = homework.filter(item => !status || String(item.status) === status)
-        const statusCounts = homework
+        const scoped = homework.filter(item => item.subject === Number(params.get('subject')))
+        const rows = scoped.filter(item => !status || String(item.status) === status)
+        const statusCounts = scoped
           .filter(item => item.homeworkType === 'Normal')
           .reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
-        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: 'student-a' })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
+        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId') })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
       }
       const extra = () => {
         const detail = url.match(/\/api\/homework\/([^/?]+)$/)
@@ -69,9 +72,11 @@ function harness({ readMistakeCount } = {}) {
         { planId: 'plan-2', missing: false, studentId: 'student-a', status: 'Ended', totalWords: 100, learnedWords: 100, learningProgress: 1, checkInDays: 9, elapsedDays: 10, checkInRate: 0.9, previouslyLearnedWords: 0 }] })
       if (url.includes('/api/mistake/list')) {
         const params = new URL(url, 'http://fixture').searchParams
-        const total = mistakeCounts[params.get('subject') ?? 'all']
+        const scoped = items.filter(item => item.studentId === params.get('studentId') && item.subject === Number(params.get('subject')))
+        const total = scoped.length
         if (params.get('pageSize') === '1' && readMistakeCount) return readMistakeCount(params, total)
-        return json({ success: true, data: params.get('pageSize') === '1' ? [] : items.map(item => ({ ...item, status: 2 })), total, totalPages: 1 })
+        const size = Number(params.get('pageSize')), offset = (Number(params.get('page')) - 1) * size
+        return json({ success: true, data: scoped.slice(offset, offset + size).map(item => ({ ...item, status: 2 })), total, totalPages: Math.ceil(total / size) })
       }
       if (url.includes('enum-options')) return json({ subjects: [{ value: 2, displayName: '数学' }, { value: 3, displayName: '英语' }], grades: [], uploadStatuses: [], reviewStatuses: [] })
       return json(loginData)
@@ -159,11 +164,11 @@ test('confirmed cards are visible while subject counts are pending, then the fil
     assert.equal(typeof releaseCount, 'function')
     const view = book.render()
     assert.equal(view.named('/RecordCard.vue').length, 2)
-    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 陈若愚')
+    assert.equal(textOf(view.classed('section-count')[0]), '共 2 道 · 陈若愚')
     assert.equal(view.classed('subject-tag-count').length, 0)
     releaseCount()
     await loading; await settle()
-    assert.deepEqual(book.render().classed('subject-tag-count').map(textOf), ['6', '4', '2'])
+    assert.deepEqual(book.render().classed('subject-tag-count').map(textOf), ['2', '1'])
   } finally { h.stop() }
 })
 
@@ -183,9 +188,9 @@ test('a late count failure from the previous student preserves the current cards
     h.auth.selectStudent(h.auth.students.value[1]); await settle()
     failOldCount(); await settle()
     const view = book.render()
-    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 林知夏')
-    assert.equal(view.named('/RecordCard.vue').length, 2)
-    assert.deepEqual(view.classed('subject-tag-count').map(textOf), ['6', '4', '2'])
+    assert.equal(textOf(view.classed('section-count')[0]), '共 1 道 · 林知夏')
+    assert.deepEqual(view.named('/RecordCard.vue').map(card => card.props.record.id), ['item-4'])
+    assert.deepEqual(view.classed('subject-tag-count').map(textOf), ['1', '0'])
   } finally { h.stop() }
 })
 
@@ -195,9 +200,9 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
     await h.login(); await h.enums()
     const book = h.book(); await book.ui.loadRecords(); await settle()
     let view = book.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 6', '数学 4', '英语 2'])
-    assert.equal(textOf(view.classed('section-title')[0]), '全部学科')
-    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 陈若愚')
+    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['数学 2', '英语 1'])
+    assert.equal(textOf(view.classed('section-title')[0]), '数学')
+    assert.equal(textOf(view.classed('section-count')[0]), '共 2 道 · 陈若愚')
     assert.equal(view.named('/RecordCard.vue').length, 2, 'confirmed mistakes keep the compact card')
     assert.equal(view.named('/ReviewQueueCard.vue').length, 0)
     assert.equal(view.classed('queue-summary').length, 0)
@@ -206,24 +211,24 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
 
     const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')
-    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3', null].sort())
+    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3'])
 
-    h.auth.setSelectedSubject(2); await settle()
-    await book.ui.loadRecords(); await settle()
+    view.classed('subject-tag-btn')[1].props.onClick(); await settle()
     view = book.render()
-    assert.equal(textOf(view.classed('section-title')[0]), '数学')
-    assert.equal(textOf(view.classed('section-count')[0]), '共 4 道 · 陈若愚')
+    assert.equal(textOf(view.classed('section-title')[0]), '英语')
+    assert.equal(textOf(view.classed('section-count')[0]), '共 1 道 · 陈若愚')
+    assert.deepEqual(view.named('/RecordCard.vue').map(card => card.props.record.id), ['item-2'])
   } finally { h.stop() }
 })
 
-test('作业 groups tasks by status under counted status filters, without a subject filter', async () => {
+test('homework groups tasks by status within the selected teaching subject', async () => {
   const h = harness()
   try {
     await h.login(); await h.enums()
     h.auth.setSelectedSubject(2); await settle()
     const board = h.board(); await board.ui.loadRecords(); await settle()
     let view = board.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'], 'status filters replace the subject filter')
+    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['数学', '英语', '全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
     assert.deepEqual(view.classed('group-header').map(textOf), ['待批阅 1', '进行中 2', '已批阅 1'])
     const groups = view.classed('homework-group').map(group => collect(group).filter(x => x?.type?.name?.endsWith('/HomeworkCard.vue')).map(card => card.props.item.id))
     assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin'], ['hw-reviewed']])
@@ -231,7 +236,7 @@ test('作业 groups tasks by status under counted status filters, without a subj
     assert.equal(view.classed('list-note').length, 0, 'homework does not show retired vocabulary instructions')
 
     const list = h.requests.find(url => /\/api\/homework\?/.test(url))
-    assert.equal(new URL(list, 'http://fixture').searchParams.get('subject'), null, 'the review page subject does not filter homework')
+    assert.equal(new URL(list, 'http://fixture').searchParams.get('subject'), '2')
 
     // Background reads: details only for submitted and reviewed work, progress for the check-in.
     const extras = h.requests.filter(url => /\/api\/homework\/[^/?]+$/.test(url) || url.includes('students-progress')).map(url => url.replace(/^.*\/api\//, ''))
@@ -244,6 +249,10 @@ test('作业 groups tasks by status under counted status filters, without a subj
     board.ui.homeworkFilter.value = 'reviewed'; await settle()
     view = board.render()
     assert.deepEqual(view.classed('group-header').map(textOf), ['已批阅 1'])
+    view.classed('subject-tag-btn').find(button => textOf(button) === '全部 4').props.onClick()
+    view.classed('subject-tag-btn').find(button => textOf(button) === '英语').props.onClick()
+    await settle()
+    assert.deepEqual(board.render().named('/HomeworkCard.vue').map(card => card.props.item.id), ['hw-english'])
   } finally { h.stop() }
 })
 
@@ -454,7 +463,7 @@ test('the shell shows a badge only for a positive count and caps it at 99+', asy
   const h = harness()
   try {
     const tabs = [{ id: 'review', label: '审核', icon: 'review', badge: 7 }, { id: 'homework', label: '作业', icon: 'homework', badge: 120 }, { id: 'me', label: '我的', icon: 'me', badge: 0 }]
-    const view = h.shell({ role: 'teacher', roleName: '教师', roleEn: 'TEACHER', tabs, activeTab: 'review', isAuthenticated: true }).render()
+    const view = h.shell({ role: 'teacher', roleName: '教师', roleEn: 'TEACHER', userName: '王老师', teachingSubjects: ['数学', '英语'], tabs, activeTab: 'review', isAuthenticated: true }).render()
     assert.deepEqual(view.classed('rail-badge').map(textOf), ['7', '99+'])
     assert.deepEqual(view.classed('tabbar-badge').map(textOf), ['7', '99+'])
   } finally { h.stop() }

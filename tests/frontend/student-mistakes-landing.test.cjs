@@ -18,7 +18,8 @@ const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const json = data => new Response(JSON.stringify(data))
 const plain = value => JSON.parse(JSON.stringify(value))
 const settle = async () => { await new Promise(r => setImmediate(r)); await vue.nextTick() }
-const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] }, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
+const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] },
+  isTeacher: false, studentLookupConfirmed: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
 
 function harness() {
   const storage = new Map(), cache = new Map(), toasts = [], requests = []
