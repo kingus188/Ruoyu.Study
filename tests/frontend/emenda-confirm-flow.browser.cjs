@@ -74,7 +74,7 @@ async function run() {
           if (correct) added.question.outcome = 'correct'
           questions.push(added); crops.set('q13', missingCrop); reviews.set('q13', 1)
           version++; savedBy.push(role)
-          return ok({jobId:'sample-job',version})
+          return route.fulfill({status:202,json:{success:true,data:{jobId:'sample-job',requestKey:body.requestKey,status:'Queued'}}})
         }
         const conflict = () => route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_CONFLICT'}})
         if (body.expectedVersion !== version) return conflict()
@@ -201,9 +201,10 @@ async function run() {
       await addDialog.getByRole('textbox').fill(role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
       await capture('add-instruction')
       await addDialog.getByRole('button',{name:'开始分析'}).click()
+      await p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+      await portal.open()
       await card(13).waitFor()
       assert.equal(await card(13).locator('.root-cause').count(), 0)
-      await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
       if (role === 'parent') {
         const summary = p.getByRole('region', { name: '识别结果概览' })

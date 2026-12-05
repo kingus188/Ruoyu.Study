@@ -65,22 +65,22 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
 
     internal sealed record QuestionUpdateResult(Guid Id, string StudentId, int Version, EmendaQuestionView? Question, bool Superseded);
 
-    private sealed record ReanalysisReceipt(Guid JobId, string StudentId, Guid RequestKey, int Version);
+    private sealed record ReanalysisReceipt(Guid JobId, string StudentId, Guid RequestKey, string Status);
 
-    public async Task<int> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct)
+    public async Task<string> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct)
     {
         if (!options.TaskReanalysisEnabled) throw Failure(503, "EMENDA_UNAVAILABLE");
-        var receipt = await ReadAsync<ReanalysisReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/reanalyze",
+        var receipt = await ReadAsync<ReanalysisReceipt>(HttpMethod.Post, $"{Extractions}/{job.Id:D}/reanalysis-requests",
             JsonContent.Create(new { expectedVersion, requestKey, instruction, allowedSubjects }), ct, checkResponse: response =>
             {
                 if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_REANALYSIS_UNAVAILABLE");
                 if ((int)response.StatusCode == 403) throw Failure(403, "EMENDA_SUBJECT_FORBIDDEN");
                 if ((int)response.StatusCode == 422) throw Failure(422, "EMENDA_INVALID_HINT");
-                if (response.IsSuccessStatusCode) RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.OK);
+                if (response.IsSuccessStatusCode) RequireValidResponse(response.StatusCode == System.Net.HttpStatusCode.Accepted);
             });
         RequireValidResponse(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.RequestKey == requestKey &&
-            (receipt.Version == expectedVersion || (long)receipt.Version == (long)expectedVersion + 1));
-        return receipt.Version;
+            receipt.Status is "Queued" or "Running" or "Succeeded" or "Failed");
+        return receipt.Status;
     }
 
     internal sealed record RemovalReceipt(Guid JobId, string StudentId, Guid QuestionId, Guid ItemId, int Version, bool CleanupComplete);

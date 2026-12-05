@@ -749,13 +749,14 @@ public sealed class EmendaHttpClientTests
     }
 
     [Theory]
-    [InlineData(200, 0, true, 200)]
-    [InlineData(200, 1, true, 200)]
-    [InlineData(200, 2, true, 502)]
-    [InlineData(200, 1, false, 502)]
-    [InlineData(405, 1, true, 503)]
-    [InlineData(409, 1, true, 409)]
-    public async Task ReanalysisValidatesTaskReceiptAndCurrentVersion(int status, int increment, bool matchingKey, int expected)
+    [InlineData(202, "Queued", true, 202)]
+    [InlineData(202, "Succeeded", true, 202)]
+    [InlineData(202, "Unknown", true, 502)]
+    [InlineData(202, "Running", false, 502)]
+    [InlineData(200, "Queued", true, 502)]
+    [InlineData(405, "Queued", true, 503)]
+    [InlineData(409, "Queued", true, 409)]
+    public async Task ReanalysisRequiresBoundAdmissionReceipt(int status, string state, bool matchingKey, int expected)
     {
         var job = Job();
         var key = Guid.NewGuid();
@@ -763,7 +764,7 @@ public sealed class EmendaHttpClientTests
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/reanalyze", request.RequestUri!.AbsolutePath);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/reanalysis-requests", request.RequestUri!.AbsolutePath);
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
             var body = json.RootElement;
             Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
@@ -771,11 +772,11 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(instruction, body.GetProperty("instruction").GetString());
             Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
             return Response(new { jobId = JobId, studentId = Student, requestKey = matchingKey ? key : Guid.NewGuid(),
-                version = job.Version + increment }, (HttpStatusCode)status);
+                status = state }, (HttpStatusCode)status);
         }));
         var client = CreateClient(http, new() { Enabled = true, TaskReanalysisEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var run = () => client.ReanalyzeAsync(job, job.Version, key, instruction, [2], default);
-        if (expected == 200) Assert.Equal(job.Version + increment, await run());
+        if (expected == 202) Assert.Equal(state, await run());
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(run)).StatusCode);
     }
 

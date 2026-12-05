@@ -44,7 +44,7 @@ export function isRecognizedMistake(view: EmendaQuestionView) {
 export function isRequestedCorrect(view: EmendaQuestionView) {
   return view.question.outcome === 'correct' && view.includedByRequest === true
 }
-export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, jobDeleted?: boolean) => void) {
+export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, jobDeleted?: boolean) => void, onAdmitted?: () => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
@@ -75,7 +75,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const adjustmentKeys = new Map<string, { instruction: string; key: string; version: number; itemId: string }>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
-  const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
+  const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status) ||
+    job.reanalysisStatus === 'Queued' || job.reanalysisStatus === 'Running'
   const isCurrent = (generation: number, detail?: number) => !disposed && generation === epoch && (detail === undefined || detail === detailEpoch)
   const base = () => `${props.reviewer ? 'api' : '/api'}/emenda`
   const studentQuery = () => `studentId=${encodeURIComponent(props.studentId)}`
@@ -207,7 +208,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (!isCurrent(generation, detail)) return
       selected.value = result.data
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
-      if (!active(result.data)) await loadReviews(result.data, generation, detail)
+      if (result.data.status === 'Succeeded') await loadReviews(result.data, generation, detail)
       if (isCurrent(generation, detail)) schedulePoll(generation, detail)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
@@ -330,17 +331,27 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation)) uploading.value = false
     }
   }
+  function showAdmittedJob(job: EmendaJob) {
+    ++listEpoch
+    jobs.value = jobs.value.map(row => row.id === job.id ? job : row)
+    for (const [number, rows] of learnerPages) {
+      learnerPages.set(number, rows.map(row => row.id === job.id ? job : row))
+    }
+    if (unlisted.has(job.id)) unlisted.set(job.id, job)
+    close()
+    onAdmitted?.()
+  }
   async function retry() {
     if (!selected.value || selected.value.status !== 'Failed' || retryExhausted.value || props.reviewer || !options.value?.canUpload || writing.value) return
     const generation = epoch, detail = detailEpoch, id = selected.value.id
     const key = retryKeys.get(id) || requestKey(); retryKeys.set(id, key)
     writing.value = true; error.value = ''
     try {
-      await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
+      const result = await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
       if (!isCurrent(generation, detail)) return
+      if (result.data?.id !== id || result.data.studentId !== props.studentId) throw new RequestFailure(502)
       retryKeys.delete(id)
-      void loadJobs()
-      await openJob(id, true)
+      showAdmittedJob(result.data)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && cause.status === 409) {
@@ -405,22 +416,20 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function reanalyze(text: string) {
     const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || !job.sources.length || !options.value?.canReanalyze || writing.value || !instruction || instruction.length > 2000) return
+    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || !instruction || instruction.length > 2000) return
     const generation = epoch, detail = detailEpoch
     const prior = reanalysisKeys.get(job.id)
     const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()
     reanalysisKeys.set(job.id, { instruction, key, version: job.version })
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ jobId: string; version: number }>(`${jobUrl(job.id)}/reanalyze?${studentQuery()}`, {
+      const result = await json<{ jobId: string; requestKey: string; status: NonNullable<EmendaJob['reanalysisStatus']> }>(`${jobUrl(job.id)}/reanalyze?${studentQuery()}`, {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version, instruction, requestKey: key })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      if (result.data?.jobId !== job.id || ![job.version, job.version + 1].includes(result.data.version)) throw new RequestFailure(502)
+      if (result.data?.jobId !== job.id || result.data.requestKey !== key || !['Queued', 'Running', 'Succeeded', 'Failed'].includes(result.data.status)) throw new RequestFailure(502)
       reanalysisKeys.delete(job.id)
-      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
-      notice.value = '已按补充提示重新分析本次上传。'
-      afterSave?.('')
+      showAdmittedJob({ ...job, reanalysisStatus: result.data.status })
     } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
     finally { if (isCurrent(generation, detail)) writing.value = false }
   }
