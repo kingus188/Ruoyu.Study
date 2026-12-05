@@ -377,7 +377,8 @@ async function main() {
         if (item === archived) await checkGallery('student')
         else assert.equal(await drawer.locator('.gallery-controls').count(), 0)
         const enlarge = drawer.getByRole('button', { name: '放大第 1 张图片' })
-        assert.equal((await enlarge.innerText()).trim(), '')
+        assert.equal(await enlarge.locator('img').count(), 1)
+        assert.equal(await drawer.locator('.detail-image-wrapper svg').count(), 0)
         if (item === archived) {
           assert(archiveSizes.includes('small'))
           assert(!archiveSizes.includes('full'))
@@ -407,6 +408,16 @@ async function main() {
           assert.equal(await panel.locator('.original-action').count(), 0)
           await capture('original-loaded-' + width)
           assert(archiveSizes.includes(null))
+          assert(await panel.getByRole('button', { name: '缩小' }).isDisabled())
+          const { x, y, width: imageWidth, height } = await panel.locator('.preview-image-container').boundingBox()
+          const startX = x + imageWidth / 2
+          const startY = y + height / 2
+          await page.mouse.move(startX, startY)
+          await page.mouse.down()
+          await page.mouse.move(startX - 90, startY, { steps: 5 })
+          await page.mouse.up()
+          await panel.getByText('2 / 2', { exact: true }).waitFor()
+          assert(await panel.getByRole('button', { name: '缩小' }).isDisabled())
         }
         if (width === 390) await page.getByRole('button', { name: '关闭大图' }).click()
         else await page.keyboard.press('Escape')

@@ -38,15 +38,15 @@
         <div
           ref="imageContainerRef"
           class="preview-image-container"
-          @mousedown="handleMouseDown"
-          @mousemove="handleMouseMove"
-          @mouseup="handleMouseUp"
-          @mouseleave="handleMouseUp"
+          @pointerdown="handlePointerDown"
+          @pointermove="handlePointerMove"
+          @pointerup="handlePointerUp"
+          @lostpointercapture="handleCaptureLost"
           @wheel="handleWheel"
           @touchstart="handleTouchStart"
           @touchmove="handleTouchMove"
           @touchend="handleTouchEnd"
-          @touchcancel="handleTouchEnd"
+          @touchcancel="endGesture"
         >
           <div class="preview-image-wrapper">
             <!-- One transformed stage carries every layer, so a gesture frame writes a single transform. -->
@@ -130,6 +130,7 @@ import { useFrameTransform, type ViewTransform } from '@shared/composables/useFr
 
 const props = withDefaults(defineProps<{
   inline?: boolean
+  galleryGestures?: boolean
   visible?: boolean
   imageUrls?: string[]
   thumbnailUrls?: string[]
@@ -178,9 +179,10 @@ function resetOriginal() {
   originalState.value = 'preview'
 }
 
-const minScale = 0.5
+const minScale = computed(() => props.galleryGestures ? 1 : 0.5)
 const maxScale = 5
 const zoomStep = 0.25
+const swipeDistance = 64
 
 // Live pan/zoom. Gestures change it on every move and draw it straight onto the stage once per frame;
 // the reactive `scale` (toolbar state, overlay sharpness) and the pan reset follow when the gesture ends.
@@ -191,6 +193,8 @@ const stage = useFrameTransform(stageRef)
 
 type Point = { x: number; y: number }
 let gesture: 'none' | 'drag' | 'pinch' = 'none'
+let capturedPointer: number | null = null
+let canSwipe = false
 let containerCenter: Point = { x: 0, y: 0 }
 let dragStart = { pointerX: 0, pointerY: 0, x: 0, y: 0 }
 let pinchStart = { distance: 1, imageX: 0, imageY: 0, scale: 1 }
@@ -267,7 +271,7 @@ const handleOverlayClick = (e: MouseEvent) => {
   }
 }
 
-const clampScale = (value: number) => Math.min(maxScale, Math.max(minScale, value))
+const clampScale = (value: number) => Math.min(maxScale, Math.max(minScale.value, value))
 
 /** Settles the view: an unzoomed image recentres, and the transform is written at once (animated). */
 const commitView = () => {
@@ -317,8 +321,9 @@ const handleWheel = (e: WheelEvent) => {
   zoomAround(nextScale, e.clientX - containerCenter.x, e.clientY - containerCenter.y)
 }
 
-const beginDrag = (pointerX: number, pointerY: number) => {
+const beginDrag = (pointerX: number, pointerY: number, allowSwipe = true) => {
   gesture = 'drag'
+  canSwipe = allowSwipe && props.galleryGestures === true
   dragStart = { pointerX, pointerY, x: view.x, y: view.y }
   isGesturing.value = true
 }
@@ -367,19 +372,49 @@ const endGesture = () => {
   commitView()
 }
 
-const handleMouseDown = (e: MouseEvent) => {
-  if (e.button !== 0) return
+const finishDrag = (clientX: number, clientY: number) => {
+  const dx = clientX - dragStart.pointerX
+  const dy = clientY - dragStart.pointerY
+  view.x = dragStart.x + dx
+  view.y = dragStart.y + dy
+  if (canSwipe && imageContainerRef.value && stageRef.value) {
+    const panLimit = Math.max(0, (stageRef.value.offsetWidth * view.scale - imageContainerRef.value.clientWidth) / 2)
+    const boundedX = Math.max(-panLimit, Math.min(panLimit, view.x))
+    const overshoot = (view.x - boundedX) * Math.sign(dx)
+    const target = currentIndex.value - Math.sign(dx)
+    if (Math.abs(dx) >= swipeDistance && Math.abs(dx) > Math.abs(dy) && overshoot >= swipeDistance
+      && target >= 0 && target < imageCount.value) {
+      currentIndex.value = target
+    }
+    view.x = boundedX
+  }
+  endGesture()
+}
+
+// Touch events own multi-finger gestures. Capture mouse/pen drags through release outside the image.
+const handlePointerDown = (e: PointerEvent) => {
+  if (e.pointerType === 'touch' || e.button !== 0 || gesture !== 'none') return
+  capturedPointer = e.pointerId
+  imageContainerRef.value?.setPointerCapture(e.pointerId)
   beginDrag(e.clientX, e.clientY)
 }
 
-const handleMouseMove = (e: MouseEvent) => {
-  if (gesture !== 'drag') return
+const handlePointerMove = (e: PointerEvent) => {
+  if (e.pointerId !== capturedPointer || gesture !== 'drag') return
   e.preventDefault()
   dragTo(e.clientX, e.clientY)
 }
 
-const handleMouseUp = () => {
-  if (gesture === 'drag') endGesture()
+const handlePointerUp = (e: PointerEvent) => {
+  if (e.pointerId !== capturedPointer) return
+  capturedPointer = null
+  if (gesture === 'drag') finishDrag(e.clientX, e.clientY)
+}
+
+const handleCaptureLost = (e: PointerEvent) => {
+  if (e.pointerId !== capturedPointer) return
+  capturedPointer = null
+  endGesture()
 }
 
 const handleTouchStart = (e: TouchEvent) => {
@@ -396,8 +431,10 @@ const handleTouchMove = (e: TouchEvent) => {
 
 // Lifting a finger hands the gesture over to the fingers still down instead of freezing the image.
 const handleTouchEnd = (e: TouchEvent) => {
+  if (gesture === 'none') return
   if (e.touches.length >= 2) beginPinch(e.touches)
-  else if (e.touches.length === 1) beginDrag(e.touches[0].clientX, e.touches[0].clientY)
+  else if (e.touches.length === 1) beginDrag(e.touches[0].clientX, e.touches[0].clientY, false)
+  else if (gesture === 'drag' && e.changedTouches.length) finishDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY)
   else endGesture()
 }
 

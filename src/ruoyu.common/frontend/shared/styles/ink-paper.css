@@ -132,30 +132,6 @@ h2 {
 .record-photo-zoom:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
 .record-photo-zoom .photo-zoom-icon.badge { inset: 5px 5px auto auto; }
 
-/* Confirmed mistake drawers use the original circular zoom affordance. */
-.record-detail-zoom {
-  top: 6px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  color: var(--color-surface-elevated);
-}
-.record-detail-zoom::before {
-  content: "";
-  position: absolute;
-  box-sizing: border-box;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
-  backdrop-filter: blur(6px);
-}
-.record-detail-zoom .photo-zoom-icon { position: relative; }
-@media (hover: hover) {
-  .detail-image-wrapper:not(:hover) .record-detail-zoom:not(:focus-visible) { opacity: 0; }
-}
-
 .dialog-title {
   font: 400 .875rem/1.5 var(--font-sans);
   letter-spacing: normal;

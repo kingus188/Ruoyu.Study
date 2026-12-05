@@ -81,14 +81,15 @@ function rendered(render) {
   const classes = node => typeof node?.props?.class === 'string' ? node.props.class.split(' ') : []
   return { classed: cls => nodes.filter(x => classes(x).includes(cls)), classes }
 }
-const touches = (...points) => ({ touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), preventDefault: () => {} })
+const touches = (...points) => ({ touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), changedTouches: [], preventDefault: () => {} })
+const release = (clientX, clientY) => ({ touches: [], changedTouches: [{ clientX, clientY }] })
 const css = (x, y, scale) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`
 
 async function open(h, extra = {}) {
   const props = vue.reactive({ visible: false, imageUrls: ['/a-full.jpg', '/b-full.jpg'], thumbnailUrls: ['/a-thumb.jpg', '/b-thumb.jpg'], initialIndex: 0, ...extra })
   const p = h.preview(props)
-  const stage = { style: {} }
-  p.ui.imageContainerRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }
+  const stage = { style: {}, offsetWidth: 360 }
+  p.ui.imageContainerRef.value = { clientWidth: 400, setPointerCapture: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }
   props.visible = true
   await flush()
   p.ui.stageRef.value = stage
@@ -135,7 +136,6 @@ test('releasing an unzoomed drag snaps back and a pending frame cannot overwrite
     await flush()
     const stage = p.view().classed('preview-stage')[0]
     assert.ok(!p.view().classes(stage).includes('is-gesturing'), 'the recentre animates')
-    assert.match(fs.readFileSync(previewFile, 'utf8'), /@touchcancel="handleTouchEnd"/, 'a cancelled touch settles the same way')
   } finally { h.stop() }
 })
 
@@ -166,6 +166,74 @@ test('pinch zooms around the fingers and the remaining finger keeps panning afte
     p.ui.zoomOut(); p.ui.zoomOut(); p.ui.zoomOut(); p.ui.zoomOut()
     assert.equal(p.ui.scale.value, 1)
     assert.equal(p.stage.style.transform, css(0, 0, 1), 'zooming back out recentres the picture')
+  } finally { h.stop() }
+})
+
+test('mistake previews stop at the fitted size for buttons, wheel and pinch', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    p.ui.zoomIn()
+    p.ui.zoomOut()
+    p.ui.zoomOut()
+    assert.equal(p.ui.scale.value, 1)
+    assert.ok(p.view().classed('toolbar-btn').find(button => button.props['aria-label'] === '缩小').props.disabled)
+    p.ui.handleWheel({ deltaY: 1, clientX: 80, clientY: 70, preventDefault() {} })
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
+    p.ui.handleTouchStart(touches([100, 400], [300, 400]))
+    p.ui.handleTouchMove(touches([175, 400], [225, 400]))
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
+    p.ui.handleTouchEnd(touches([225, 400]))
+    p.ui.handleTouchEnd(release(50, 400))
+    assert.equal(p.ui.currentIndex.value, 0, 'finishing a pinch never turns into a swipe')
+  } finally { h.stop() }
+})
+
+test('a touch swipe selects one adjacent image on release and stops at either end', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    async function swipe(dx, dy = 0) {
+      p.ui.handleTouchStart(touches([200, 400]))
+      p.ui.handleTouchMove(touches([200 + dx, 400 + dy]))
+      p.ui.handleTouchEnd(release(200 + dx, 400 + dy))
+      await flush()
+      return p.ui.currentIndex.value
+    }
+    assert.equal(await swipe(100), 0)
+    assert.equal(await swipe(-63), 0)
+    assert.equal(await swipe(-80, 120), 0)
+    p.ui.handleTouchStart(touches([200, 400]))
+    p.ui.handleTouchMove(touches([80, 400]))
+    p.view().classed('preview-image-container')[0].props.onTouchcancel(touches())
+    p.ui.handleTouchEnd(release(80, 400))
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.equal(await swipe(-64), 1)
+    assert.equal(await swipe(-100), 1)
+    assert.equal(await swipe(100), 0)
+  } finally { h.stop() }
+})
+
+test('a mouse drag pans a zoomed mistake before an edge swipe selects the next image', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    for (let i = 0; i < 4; i++) p.ui.zoomIn()
+    const down = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 300, clientY: 400 }
+    const drag = dx => {
+      p.ui.handlePointerDown(down)
+      p.ui.handlePointerUp({ ...down, clientX: 300 + dx })
+    }
+    drag(-150)
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.equal(p.stage.style.transform, css(-150, 0, 2))
+    drag(-40)
+    assert.equal(p.stage.style.transform, css(-160, 0, 2), 'short overshoot settles at the edge')
+    drag(-80)
+    await flush()
+    assert.equal(p.ui.currentIndex.value, 1)
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
   } finally { h.stop() }
 })
 
