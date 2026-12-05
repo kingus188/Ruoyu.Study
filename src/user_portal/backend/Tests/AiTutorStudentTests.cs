@@ -260,6 +260,27 @@ public sealed class AiTutorStudentTests
     }
 
     [Fact]
+    public async Task DeleteConversation_VerifiesStudentAndProjectsTheRequestedId()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var path = $"conversations/{Conversation}";
+        using var denied = await client.SendAsync(Request(path + "?studentId=other", HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Handler.Calls);
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response($"{{\"id\":\"{Conversation}\",\"extra\":true}}"));
+        using var success = await client.SendAsync(Request(path + "?studentId=" + Student, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
+        Assert.Equal($"{{\"id\":\"{Conversation}\"}}", await success.Content.ReadAsStringAsync());
+        var call = Assert.Single(f.Handler.Calls);
+        Assert.Equal(HttpMethod.Delete, call.Original.Method);
+        Assert.Equal("/prefix/api/v1/tutoring/" + path, call.Uri.AbsolutePath);
+        Assert.StartsWith("ruoyu:student:", call.Headers["X-Agent-Owner"]);
+        Assert.False(call.Headers.ContainsKey("X-Ruoyu-Learning-Token")); Assert.Empty(call.Body);
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response($"{{\"id\":\"{Execution}\"}}"));
+        using var mismatch = await client.SendAsync(Request(path + "?studentId=" + Student, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.BadGateway, mismatch.StatusCode);
+    }
+
+    [Fact]
     public async Task ClearHistory_UsesVerifiedOwnerAndOnlyProjectsDeletedCount()
     {
         using var f = Factory(); using var client = f.CreateClient();

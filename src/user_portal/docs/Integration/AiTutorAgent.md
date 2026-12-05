@@ -184,6 +184,7 @@ Chat JSON projects only `messages`, `reasoning`, optional `model`, UUID
 | POST | `/chat` | 首轮发本轮消息；续聊追加 `conversationId`，由 AI Tutor 读取历史 |
 | GET | `/conversations` | 获取该学生的会话；包含可查询的未完成首轮 |
 | DELETE | `/conversations` | Soft-delete all conversations for the verified student; return `{ "deletedCount": n }` |
+| DELETE | `/conversations/{id}` | Hide one conversation for the verified student and return its `{ "id": "…" }`. An active turn in this conversation returns 409. A hidden, missing or foreign conversation returns 404. The same retention rules apply as for clearing history. |
 | GET | `/conversations/{id}` | 读取完成消息、原图和最近一次启动的执行状态 |
 | GET | `/executions/{id}` | 查询所属执行状态和未完成输入/部分回答 |
 | POST | `/executions/{id}/stop` | 停止指定执行；已经完成时返回真实完成状态 |

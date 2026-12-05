@@ -11,6 +11,9 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
         => ExecuteCoreAsync(context, "conversations", null, HttpMethod.Delete, false);
 
+    public Task<IActionResult> DeleteConversationAsync(HttpContext context, Guid id)
+        => ExecuteCoreAsync(context, "conversations", id, HttpMethod.Delete, false);
+
     public Task<IActionResult> ExecuteAsync(HttpContext context, string resource, Guid? id = null, bool stop = false)
         => ExecuteCoreAsync(context, resource, id, stop ? HttpMethod.Post : HttpMethod.Get, stop);
 
@@ -30,7 +33,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-            using var lease = id.HasValue ? learning.ForRequest(request, context, student.Id, ct,
+            using var lease = id.HasValue && method != HttpMethod.Delete ? learning.ForRequest(request, context, student.Id, ct,
                 resource == "conversations" ? id : null, AiTutorLearningLeases.Operation.Detail) : null;
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -53,7 +56,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
                 }
                 return Upstream();
             }
-            var content = method == HttpMethod.Delete ? Cleared(root) : resource == "executions" ? Execution(root)
+            var content = method == HttpMethod.Delete ? (id.HasValue ? Fields(root, "id") : Cleared(root)) : resource == "executions" ? Execution(root)
                 : id.HasValue ? Conversation(root) : Array(root, Summary);
             if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
             if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();

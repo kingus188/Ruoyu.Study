@@ -16,7 +16,7 @@
     >
       <header class="tutor-bar" :inert="confirmingExit">
         <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
-        <button v-if="available && studentId" type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" :disabled="busy && !showHistory" @click="toggleHistory">
+        <button v-if="available && studentId" type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" @click="toggleHistory">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
           <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
           <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -32,12 +32,16 @@
       </div>
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
-        <section v-if="showHistory" id="tutor-history-list" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="busy">
-          <p v-if="busy" role="status">正在读取…</p>
-          <p v-else-if="!conversations.length">还没有保存的对话。</p>
-          <button v-for="item in conversations" :key="item.id" type="button" class="tutor-history-item" :disabled="busy" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
-            <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
-          </button>
+        <section v-if="showHistory" id="tutor-history-list" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="!!historyAction">
+          <p v-if="historyError" class="tutor-error" role="alert">{{ historyError }}</p>
+          <p v-if="historyAction === 'list'" role="status">正在读取…</p>
+          <p v-else-if="!conversations.length && !historyError">还没有保存的对话。</p>
+          <div v-for="item in conversations" :key="item.id" class="tutor-history-row">
+            <button type="button" class="tutor-history-item" :disabled="busy || !!historyAction" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
+              <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
+            </button>
+            <button type="button" class="tutor-history-action" :aria-label="`删除对话：${item.title}`" :disabled="!canDeleteConversation" @click="removeFromHistory(item.id)">删除</button>
+          </div>
         </section>
         <div ref="thread" class="tutor-thread" role="log" aria-label="答疑对话" aria-live="off" tabindex="0" @scroll="trackScroll">
           <div class="tutor-column">
@@ -180,7 +184,7 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, restorePending, reconnect, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution } = props.tutor
+  status, reset, restorePending, reconnect, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, refreshHistory, loadConversation, refreshExecution, deleteConversation, canDeleteConversation, historyAction, historyError } = props.tutor
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
@@ -209,6 +213,10 @@ onUnmounted(() => {
   network?.removeEventListener('change', wakeViewer)
 })
 const showHistory = ref(false)
+async function removeFromHistory(id: string) {
+  const wasCurrent = id === conversationId.value
+  if (await deleteConversation(id) && wasCurrent && !conversationId.value) showHistory.value = false
+}
 async function toggleHistory() {
   showHistory.value = !showHistory.value
   if (showHistory.value) await refreshHistory()
@@ -349,7 +357,9 @@ onUnmounted(() => {
 .tutor-history-toggle:hover:not(:disabled), .tutor-history-item:hover:not(:disabled) { background: var(--color-surface-subtle); }
 .tutor-history-toggle span { margin-left: auto; }
 .tutor-history-toggle[aria-expanded="true"] .tutor-history-chevron { transform: rotate(180deg); }
-.tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
+.tutor-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; border-bottom: 1px solid var(--color-border); }
+.tutor-history-action { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
+.tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
 .tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tutor-history-item time { flex: none; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 @media (max-width: 540px) {

@@ -75,7 +75,10 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const retrying = ref(false)
   const memoryNotice = ref('')
   const clearingHistory = ref(false)
+  const historyAction = ref<'list' | 'delete' | null>(null), historyError = ref('')
+  let historyController: AbortController | undefined
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
+  const canDeleteConversation = computed(() => !historyAction.value && (!busy.value || ['waiting', 'thinking', 'streaming'].includes(phase.value)))
   const elapsedSeconds = ref(0)
   const conversationId = ref<string | null>(null), execution = ref<TutorExecution | null>(null), conversations = ref<TutorConversation[]>([])
   const historyReady = ref(true)
@@ -88,8 +91,9 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     if (!history.value.length) return ''
     try { serializeTutorRequest([...history.value.map(({ role, content }) => ({ role, content })), { role: 'user', content: '' }]); return '' } catch (failure) { return (failure as Error).message }
   })
-  const canSend = computed(() => available.value && !busy.value && historyReady.value && execution.value?.status !== 'running' && !historyProblem.value && (!!draft.value.trim() || previews.value.length > 0))
-  const canRetry = computed(() => available.value && !busy.value && execution.value?.status !== 'running' && !historyProblem.value && !!retryInput.value)
+  const canStartTurn = computed(() => available.value && !busy.value && historyAction.value !== 'delete' && execution.value?.status !== 'running')
+  const canSend = computed(() => canStartTurn.value && historyReady.value && !historyProblem.value && (!!draft.value.trim() || previews.value.length > 0))
+  const canRetry = computed(() => canStartTurn.value && !historyProblem.value && !!retryInput.value)
   const status = computed(() => !historyReady.value ? '回答已保存，需先同步历史' : phase.value === 'image' ? '正在准备图片…' : phase.value === 'waiting' ? (retrying.value ? '服务暂时未能回复，正在自动重试…' : '正在等待解答…')
     : phase.value === 'thinking' ? '正在接收思路摘要…' : phase.value === 'streaming' ? '正在接收详细解答…' : phase.value === 'incomplete' ? '本次回复未完成 · 可明确重试'
       : historyProblem.value || (phase.value === 'complete' ? '回复已接收 · 可以继续追问' : ''))
@@ -240,6 +244,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     return value
   }
   function leavePage() {
+    cancelHistoryRequest()
     conversations.value = []
     // Keep the current viewer and its accumulated output during in-app navigation.
     if (active && (phase.value === 'waiting' || phase.value === 'thinking' || phase.value === 'streaming')) {
@@ -319,7 +324,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   }
 
   async function send(text = draft.value, supplied?: TutorTurn[], resumeId?: string) {
-    if (!available.value || busy.value || !historyReady.value || execution.value?.status === 'running') return
+    if (!canStartTurn.value || !historyReady.value) return
     const inputs = supplied ?? imageTurns(previews.value, text)
     if (!inputs.some(input => input.content.trim() || input.image)) return
     memoryNotice.value = ''
@@ -575,19 +580,58 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     if (!utf8Media(response, 'application/json')) throw new Error(unreadable)
     return response.json()
   }
-  async function refreshHistory() {
-    if (!studentId || !available.value || busy.value) return
-    const own = operation()
+  function cancelHistoryRequest() {
+    historyController?.abort()
+    historyController = undefined; historyAction.value = null; historyError.value = ''
+  }
+  // Browsing history must not detach a different conversation's live answer.
+  async function withHistoryRequest(action: 'list' | 'delete', run: (signal: AbortSignal) => Promise<void>) {
+    if (!studentId?.value || !available.value || historyAction.value || clearingHistory.value) return false
+    const controller = new AbortController()
+    historyController = controller; historyAction.value = action; historyError.value = ''
     try {
-      const rows: unknown = await stateRequest('conversations', own)
-      if (!current(own)) return
+      await run(controller.signal)
+      return !controller.signal.aborted
+    } catch (failure) {
+      if (!controller.signal.aborted) historyError.value = (failure as Error).message
+      return false
+    } finally {
+      if (historyController === controller) { historyController = undefined; historyAction.value = null }
+    }
+  }
+  async function refreshHistory() {
+    return withHistoryRequest('list', async signal => {
+      const response = await apiFetch(endpoint('conversations'), { method: 'GET', headers: { Accept: 'application/json' }, signal })
+      if (!response.ok) throw new Error(responseError(response.status))
+      if (!utf8Media(response, 'application/json')) throw new Error(unreadable)
+      const rows: unknown = await response.json()
+      if (signal.aborted) return
       if (!Array.isArray(rows) || rows.some(item => !uuid(item?.id) || typeof item.title !== 'string' || typeof item.createdAt !== 'string' || typeof item.updatedAt !== 'string')) throw new Error(unreadable)
       conversations.value = rows.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
-    } catch (failure) { if (current(own)) error.value = (failure as Error).message }
-    finally { if (current(own)) { active = undefined; busy.value = false } }
+    })
+  }
+  async function deleteConversation(id: string) {
+    if (!uuid(id) || !canDeleteConversation.value) return false
+    return withHistoryRequest('delete', async signal => {
+      const unconfirmed = '删除结果未确认，请重新打开对话历史后核对。'
+      const response = await apiFetch(endpoint(`conversations/${id}`), { method: 'DELETE', headers: { Accept: 'application/json' }, signal })
+        .catch(() => { throw new Error(unconfirmed) })
+      if (response.status === 409) throw new Error('该对话正在生成回答，请先停止再删除。')
+      if (!utf8Media(response, 'application/json')) throw new Error(unconfirmed)
+      const result = await response.json().catch(() => null)
+      if (signal.aborted) return
+      const alreadyHidden = response.status === 404 && result?.error?.code === 'CONVERSATION_NOT_FOUND'
+      if (!alreadyHidden && (!response.ok || result?.id !== id)) throw new Error(unconfirmed)
+      conversations.value = conversations.value.filter(item => item.id !== id)
+      if (conversationId.value === id) {
+        if (execution.value?.id === bookmark()) bookmark(null)
+        reset(true)
+      }
+      announcement.value = '已从对话历史中删除。'
+    })
   }
   async function clearHistory() {
-    if (!studentId || !available.value || busy.value) return false
+    if (!studentId || !available.value || busy.value || historyAction.value) return false
     if (execution.value?.status === 'running') { error.value = '仍有回答正在生成，请先停止再清除。'; return false }
     const own = operation()
     clearingHistory.value = true
@@ -616,7 +660,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     }
   }
   async function loadConversation(id: string, preserveInput = false, recoveryId?: string) {
-    if (!studentId || !available.value || busy.value || !uuid(id)) return
+    if (!studentId || !available.value || busy.value || !uuid(id) || (historyAction.value === 'delete' && !preserveInput)) return
     if (!preserveInput) reset()
     const own = operation()
     own.recoveryId = recoveryId
@@ -667,8 +711,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     if (canRetry.value && retryInput.value) return send('', retryInput.value, studentId ? execution.value?.id : undefined)
   }
   function refreshExecution() { if (conversationId.value) return loadConversation(conversationId.value, true) }
-  watch(sessionKey, () => { reset(); conversations.value = [] }, { flush: 'sync' })
-  onScopeDispose(() => { reset(); disposed.value = true })
+  watch(sessionKey, () => { cancelHistoryRequest(); reset(); conversations.value = [] }, { flush: 'sync' })
+  onScopeDispose(() => { cancelHistoryRequest(); reset(); disposed.value = true })
   return { busy, draft, messages, history, previews, error, memoryNotice, announcement, phase, elapsedSeconds, available, canSend, canRetry, historyProblem, status,
-    reset, leavePage, restorePending, reconnect, forgetPending: () => bookmark(null), stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution }
+    reset, leavePage, restorePending, reconnect, forgetPending: () => bookmark(null), stop, send, retry, selectImages, previewFailed, removeImage, conversationId, execution, conversations, clearingHistory, clearHistory, refreshHistory, loadConversation, refreshExecution, deleteConversation, canDeleteConversation, historyAction, historyError }
 }
