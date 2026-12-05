@@ -14,6 +14,8 @@ Both Portal BFFs read the display links provided by Emenda and bind them to the 
 
 Mouse and touch users see the current preview and a loading spinner while the original is being read. The original-image button disappears once the browser loads the original and offers a retry if the read fails.
 
+In mistake details and question crop galleries, the whole image is a keyboard-accessible button. The fullscreen preview opens at its minimum zoom, with the image fitted to the available space. Drag left for the next image or right for the previous one. Release after a predominantly horizontal drag of at least 64 CSS pixels past the image's pan limit to change images. At either end of the gallery, dragging farther leaves the current image selected.
+
 Legacy mistake images keep the temporary signing redirect. Managed images stay on the session-authenticated image routes with student ownership and teacher subject checks. Full extraction reads retain length and SHA-256 verification. The BFF uses only supported variants of the expected Emenda image resource. For older v11 responses that omit display links, the BFF supplies the same four stages during rollout.
 
 ## 当前 v2 行为（2026-11-22）
@@ -56,7 +58,7 @@ The learner’s task list previews the first original in upload order using its 
 
 Opening an authorized upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
-upload order. A magnifier marks the original and question crop previews. Tapping the image or activating its button with the keyboard opens the shared zoom and pan viewer.
+upload order. A magnifier marks the original page preview. Tapping either a page or a question crop, or activating it with the keyboard, opens the shared zoom and pan viewer.
 The gallery loads a 400px image for the selected page and 200px thumbnails for the visible strip. Enlarging a page or crop opens the 800px preview. Reading the original requires a second action in the viewer.
 
 The learner portal opens each extraction task in the Mistakes page content area. The back button returns to the upload list. On wider screens, review cards use the main column and the original pages sit in a compact side panel. Where a card has enough width, its question and crop appear beside the answer comparison and analysis. On phones the card stacks these sections, with a small crop preview beside its page controls and the original pages after the questions. The original-page count in the header jumps to the gallery. Selecting a preview opens the zoom viewer.

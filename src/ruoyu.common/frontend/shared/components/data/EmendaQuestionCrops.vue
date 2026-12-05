@@ -10,7 +10,7 @@
     </RecordPhotoGallery>
     <p v-if="enlarged[active]?.error" role="alert">大图加载失败，请再次点图重试。</p>
     <dialog ref="lightbox" class="part-dialog" aria-label="错题裁图大图" @close="viewing = false">
-      <ImagePreview inline :visible="viewing" :initial-index="active" :image-urls="fullscreenUrls" :thumbnail-urls="previews"
+      <ImagePreview inline gallery-gestures :visible="viewing" :initial-index="active" :image-urls="fullscreenUrls" :thumbnail-urls="previews"
         :original-urls="originalUrls" :load-original="i => loadCrop(view.question.id, i, 'originalUrl')"
         @update:index="active = $event" @update:visible="lightbox?.close()" />
     </dialog>

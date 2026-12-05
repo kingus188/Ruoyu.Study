@@ -1,13 +1,10 @@
 <template>
   <section class="record-photos" aria-label="题目图片">
     <div class="detail-image-wrapper">
-      <template v-if="images[index]">
-        <MistakeImage :src="images[index]" :alt="`第 ${index + 1} 张题图`" @click="emit('preview', index)" />
-        <button type="button" class="record-photo-zoom record-detail-zoom" :aria-label="`放大第 ${index + 1} 张图片`"
-          title="查看大图" @click="emit('preview', index)">
-          <PhotoZoomIcon />
-        </button>
-      </template>
+      <button v-if="images[index]" type="button" class="preview-photo" :aria-label="`放大第 ${index + 1} 张图片`"
+        title="查看大图" @click="emit('preview', index)">
+        <MistakeImage :src="images[index]" :alt="`第 ${index + 1} 张题图`" />
+      </button>
       <slot v-else name="unavailable" :index="index" />
       <button v-if="canDelete" type="button" class="delete-photo" aria-label="删除当前图片" @click="emit('delete', index)">×</button>
     </div>
@@ -40,7 +37,6 @@
 import { ref, watch, type ObjectDirective } from 'vue'
 import { observeImage } from '../../composables/useLazyImage'
 import MistakeImage from '../common/MistakeImage.vue'
-import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 
 const props = defineProps<{ images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
 const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number]; thumbnailVisible: [index: number] }>()
@@ -114,13 +110,22 @@ watch(index, () => {
   border-radius: 10px;
   background: var(--paper);
 }
-.detail-image-wrapper img {
+.preview-photo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: zoom-in;
+}
+.preview-photo:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
+.preview-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .gallery-controls {
   display: flex;
