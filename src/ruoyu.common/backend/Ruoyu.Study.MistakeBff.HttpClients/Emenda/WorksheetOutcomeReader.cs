@@ -8,7 +8,7 @@ public sealed class WorksheetOutcomeReader(IEmendaHttpClient client, EmendaServi
         if (!options.Enabled || item.SourceKind != MistakeSourceKind.Extraction ||
             !item.SourceUploadId.StartsWith("extract:", StringComparison.Ordinal) ||
             !Guid.TryParseExact(item.SourceUploadId.AsSpan(8), "N", out var jobId) ||
-            !Guid.TryParse(item.QuestionId, out var questionId) || !Guid.TryParse(item.Id, out var itemId)) return null;
+            !Guid.TryParse(item.Id, out var itemId)) return null;
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(2));
@@ -17,7 +17,7 @@ public sealed class WorksheetOutcomeReader(IEmendaHttpClient client, EmendaServi
             var job = await client.GetJobAsync(jobId, budget.Token);
             if (job.Id != jobId || !string.Equals(job.StudentId, item.StudentId, StringComparison.OrdinalIgnoreCase)) return null;
             var view = job.Questions.FirstOrDefault(q => q.ItemId == itemId && !q.ItemDeleted &&
-                q.Question.Id == questionId && q.Question.Subject == item.Subject);
+                q.Question.Subject == item.Subject);
             if (view is null || (view.Question.Outcome == "correct" && !view.IncludedByRequest)) return null;
             return view.Question.Outcome;
         }

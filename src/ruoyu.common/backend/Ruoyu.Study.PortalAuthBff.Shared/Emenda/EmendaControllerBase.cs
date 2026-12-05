@@ -85,7 +85,6 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         if (item is null) throw new EmendaResourceException(404, "EMENDA_NOT_FOUND");
         if (!Guid.TryParse(item.Id, out var actualItem) || actualItem != itemId ||
             !string.Equals(item.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase) ||
-            !Guid.TryParse(item.QuestionId, out var actualQuestion) || actualQuestion != questionId ||
             item.SourceUploadId != $"extract:{job.Id:N}" || item.Subject != question.Question.Subject)
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
         return item;

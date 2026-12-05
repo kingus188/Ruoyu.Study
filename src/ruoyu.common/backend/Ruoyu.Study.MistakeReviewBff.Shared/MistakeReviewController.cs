@@ -176,6 +176,7 @@ public class MistakeReviewController : ControllerBase
             // Extraction pictures moved here from the Emenda routes; keep their staff-to-student association.
             if (!await ExtractionReviewScope.AllowsItemAsync(item, User, _studentClient, ct))
                 return StatusCode(StatusCodes.Status403Forbidden, new { success = false, errorCode = "EMENDA_FORBIDDEN" });
+            if (ExtractionReviewScope.IsExtraction(item) && item.ReviewStatus != MistakeReviewStatus.Confirmed) return NotFound();
             var image = await MistakeImages.ReadAsync(emenda, item, index, display, ct);
             return File(image.Bytes, image.MediaType);
         }
@@ -209,6 +210,7 @@ public class MistakeReviewController : ControllerBase
 
             if (!await ExtractionReviewScope.AllowsItemAsync(grpcResponse, User, _studentClient, cancellationToken)) return Forbid();
 
+            if (ExtractionReviewScope.IsExtraction(grpcResponse) && grpcResponse.ReviewStatus != MistakeReviewStatus.Confirmed) return NotFound();
             var images = MistakeImages.ForDisplay(grpcResponse);
 
             var data = new

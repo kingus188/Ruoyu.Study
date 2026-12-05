@@ -48,22 +48,22 @@ public sealed class EmendaHttpClientTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task BatchReviewsUseOneUploadReadAndValidateVisibleBindings(bool wrongItem)
+    public async Task BatchReviewsUseOneUploadReadAndValidateVisibleBindings(bool wrongSubject)
     {
         var job = Job();
         var view = job.Questions.Single();
-        var entry = new { id = wrongItem ? Guid.NewGuid() : view.ItemId, studentId = job.StudentId,
-            subject = view.Question.Subject, sourceUploadId = $"extract:{job.Id:N}", questionId = view.Question.Id,
+        var entry = new { id = view.ItemId, studentId = job.StudentId,
+            subject = wrongSubject ? 0 : view.Question.Subject, sourceUploadId = $"extract:{job.Id:N}", questionId = "",
             sourceKind = MistakeSourceKind.Extraction, reviewStatus = 2, rootCause = "Fixture" };
         var calls = 0;
         using var http = new HttpClient(new Handler(req =>
         {
             calls++;
             Assert.Equal($"/prefix/api/mistakes/by-upload/extract:{job.Id:N}", req.RequestUri!.AbsolutePath);
-            return Response(new { items = new[] { entry, entry with { questionId = Guid.NewGuid(), subject = 3 } } });
+            return Response(new { items = new[] { entry, entry with { id = Guid.NewGuid(), subject = 3 } } });
         }));
         var client = CreateClient(http, Options());
-        if (wrongItem)
+        if (wrongSubject)
             await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetReviewItemsAsync(job, default));
         else
             Assert.Equal(new EmendaReviewItem(view.ItemId!.Value, 2, "Fixture"),
@@ -185,7 +185,7 @@ public sealed class EmendaHttpClientTests
         var item = new MistakeItemDto
         {
             Id = ItemId.ToString(), StudentId = Student, Subject = 1, Grade = grade,
-            QuestionId = QuestionId.ToString(), SourceUploadId = $"extract:{JobId:N}",
+            QuestionId = hasText ? Guid.NewGuid().ToString() : "", SourceUploadId = $"extract:{JobId:N}",
             ReviewStatus = MistakeReviewStatus.PendingReview, SourceKind = MistakeSourceKind.Extraction, Content = content,
             SourceRegions = [new MistakeSourceRegionDto { SourceImagePath = "private/crop.png", BoundingBox = null }]
         };
@@ -196,12 +196,14 @@ public sealed class EmendaHttpClientTests
             if (request.Method == HttpMethod.Get) return Response(item);
             request.RequestUri.AbsolutePath.Should().EndWith($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/review");
             reviewPayload = request.Content!.ReadAsStringAsync();
-            return Response(new ReviewMistakeItemResult { Success = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
+            var legacy = new { success = true, errorMessage = "", studentId = Student, sourceUploadId = item.SourceUploadId, removedImagePaths = Array.Empty<string>() };
+            if (!hasText) return Response(legacy);
+            return Response(new ReviewMistakeItemResult { Success = true, JobDeleted = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
         });
         using var http = new HttpClient(handler);
         var client = CreateClient(http, Options());
         var result = await client.GetMistakeAsync(ItemId);
-        result!.QuestionId.Should().Be(QuestionId.ToString());
+        result!.QuestionId.Should().Be(item.QuestionId);
         result.Grade.Should().Be(grade);
         result.SourceKind.Should().Be(MistakeSourceKind.Extraction);
         var route = $"/api/mistake/{ItemId}/images/0?studentId={Student}";
@@ -211,7 +213,9 @@ public sealed class EmendaHttpClientTests
         expectedImage.FullscreenUrl = route + "&size=medium";
         expectedImage.OriginalUrl = route;
         result.Content.Should().BeEquivalentTo(content);
-        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null)).Success.Should().BeTrue();
+        var receipt = await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null);
+        receipt.Success.Should().BeTrue();
+        receipt.JobDeleted.Should().Be(hasText);
         using var payload = JsonDocument.Parse(await reviewPayload!);
         payload.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);

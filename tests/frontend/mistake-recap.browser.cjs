@@ -32,20 +32,22 @@ async function run() {
         page.setDefaultTimeout(7000)
         const errors = []
         page.on('pageerror', error => errors.push(error.message))
-        let confirmed = false
+        let confirmed = teacher
         const record = { id:'item-q1', subject:2, subjectName:'数学', gradeName:'初一', createdAt:'2026-11-29T01:20:00Z',
           questionText, imageUrls:['/worksheet.png'], thumbnailUrls:['/worksheet.png'], thumbnailUrl:'/worksheet.png', imageUrl:'/worksheet.png' }
         const answerLabel = teacher ? '学生作答' : '我的作答'
         await page.route('**/api/emenda/**', async route => {
           const url = new URL(route.request().url()).pathname
           const ok = data => route.fulfill({json:{success:true,data}})
+          assert(!teacher, 'The teacher page must not request an extraction task')
+          if (url.endsWith('/extractions') && confirmed) return ok([])
           if (url.endsWith('/options')) return ok({enabled:true,canReview:true,canUpload:!teacher,canReadOriginals:true,
             canAdjustQuestion:true,canRemoveMistake:true,canReanalyze:true,reviewSubjects:teacher?[2]:undefined})
           if (url.includes('/sources/') || url.includes('/images/')) return route.fulfill({contentType:'image/png',body:url.includes('/sources/')?sheet:crop})
           if (url.endsWith('/review')) {
             assert.equal(route.request().postDataJSON().reviewStatus, 2)
             confirmed = true
-            return ok({success:true})
+            return ok({success:true,jobDeleted:true})
           }
           if (url.endsWith('/mistake')) return ok({id:'item-q1',reviewStatus:confirmed?2:1,rootCause})
           if (url.endsWith('/sample-job')) {
@@ -67,27 +69,25 @@ async function run() {
         await page.getByLabel('账号',{exact:true}).fill('fixture-account')
         await page.getByLabel('密码',{exact:true}).fill('fixture-password')
         await page.locator('button[type=submit]').click()
-        const dialog = page.locator('.extraction-dialog')
-        await page.locator('.upload-card.status-recognized').first().click()
-        const card = dialog.locator('[data-question-id=q1]')
-        await card.getByText(answerLabel,{exact:true}).waitFor()
-        await card.getByText(referenceAnswer,{exact:true}).waitFor()
-        await card.getByText(evidence,{exact:true}).waitFor()
-        assert.equal(await card.getByText(explanation).isVisible(),false)
-        if (teacher) await dialog.getByText('任教学科待确认 1').waitFor()
         async function capture(stage) {
           await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].filter(i=>i.currentSrc).map(i=>i.decode().catch(()=>{}))) })
           assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
           if (folder) await page.screenshot({animations:'disabled',path:path.join(folder,role+'-'+device+'-'+stage+'.png')})
         }
-        await capture('review')
-        await card.getByRole('button',{name:'确认',exact:true}).click()
-        await card.getByRole('button',{name:'确定收录',exact:true}).click()
-        await card.locator('.confirmed-toggle').waitFor()
-        await card.locator('.collapsed-statement').filter({hasText:questionText}).waitFor()
-        await dialog.getByRole('heading',{name:'识别 4 题 · 收录 1 题'}).waitFor()
-        if (teacher) await dialog.getByText('任教学科待确认 0').waitFor()
-        await dialog.getByRole('button',{name:'关闭详情'}).click()
+        if (!teacher) {
+          const dialog = page.locator('.extraction-dialog')
+          await page.locator('.upload-card.status-recognized').first().click()
+          const card = dialog.locator('[data-question-id=q1]')
+          await card.locator('.analysis-details summary').click()
+          await card.getByText(answerLabel,{exact:true}).waitFor()
+          await card.getByText(referenceAnswer,{exact:true}).waitFor()
+          await card.getByText(evidence,{exact:true}).waitFor()
+          await card.getByText(explanation, {exact:true}).waitFor()
+          await capture('review')
+          await card.getByRole('button',{name:'确认',exact:true}).click()
+          await card.getByRole('button',{name:'确定收录',exact:true}).click()
+          await dialog.waitFor({state:'hidden'})
+        }
         const archive = page.locator('[aria-labelledby=confirmed-heading] .record-card').first()
         await archive.focus()
         await page.keyboard.press('Enter')

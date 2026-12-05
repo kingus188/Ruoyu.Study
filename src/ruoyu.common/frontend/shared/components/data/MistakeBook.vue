@@ -2,7 +2,7 @@
   <div class="ip-page mistake-book">
     <div class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
     <slot name="select-student" />
-    <EmendaWorkspace :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
+    <EmendaWorkspace v-if="!reviewer" :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
       :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++" @reupload="emit('reupload', $event)">
       <template #upload="upload"><slot name="upload" v-bind="upload" /></template>
       <template #records="records">

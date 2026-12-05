@@ -1,4 +1,4 @@
-// Exercise both built portals against the same versioned worksheet and shared review state.
+// Two linked family sessions exercise version conflicts and older review receipts without jobDeleted.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -45,13 +45,13 @@ async function run() {
       questions=[question(12,'解方程：3(x − 2) = 12。','x = 14/3','展开括号时漏乘了常数项。',{...q12,y1:q12.y1-.055})]
     }
     reset()
-    for (const [role,width,height] of [['user',390,844],['teacher',320,640]]) {
+    for (const [role,width,height] of [['user',390,844],['parent',320,640]]) {
       const p = await browser.newPage({viewport:{width,height},deviceScaleFactor:1.5,locale:'zh-CN',hasTouch:true})
       p.setDefaultTimeout(8000); p.on('pageerror', e=>errors.push(e.message))
       await p.route('**/api/emenda/**',async route=>{
         const pathname=new URL(route.request().url()).pathname
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
-        if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:role==='user', canReview:true, canReadOriginals:true,
+        if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:true, canReview:true, canReadOriginals:true,
           canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true })
         if (pathname.endsWith('/sample-job')) {
           const result=await (await route.fetch()).json()
@@ -67,7 +67,7 @@ async function run() {
           assert.deepEqual(Object.keys(body).sort(), ['expectedVersion','instruction','requestKey'])
           assert.equal(body.instruction, role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
           assert.equal(body.expectedVersion,version)
-          const correct = role === 'teacher'
+          const correct = role === 'parent'
           const added = question(13, '解方程：2x + 5 = 17。', correct ? 'x = 6' : 'x = 11',
             correct ? '原作答与参考答案相同。' : '移项时符号出错。', q13)
           added.includedByRequest = true
@@ -105,7 +105,7 @@ async function run() {
         }
         return route.continue()
       })
-      await p.goto(base+(role==='user'?'/':'/'+role+'/'))
+      await p.goto(base+'/')
       await p.locator('.login-landing-btn').click()
       await p.getByLabel('账号',{exact:true}).fill('fixture-account')
       await p.getByLabel('密码',{exact:true}).fill('fixture-password')
@@ -120,7 +120,7 @@ async function run() {
     for (const portal of portals) {
       reset()
       const {role,p}=portal
-      if (role === 'teacher') {
+      if (role === 'parent') {
         await paper.locator('article').nth(2).locator('.work').evaluate(node => { node.innerHTML = '解：2x = 17 − 5 = 12<br>　　　x = 6' })
         original = await paper.screenshot()
         missingCrop = await renderedCrop(q13)
@@ -134,7 +134,7 @@ async function run() {
 
       await portal.open()
       await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
-      const countHeading = count => p.getByRole('heading',{name:(role === 'teacher' ? '任教学科识别' : '识别')+' 3 题 · 收录 '+count+' 题',exact:true})
+      const countHeading = count => p.getByRole('heading',{name:('识别')+' 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
       const savedCause = '错因：没有把分配律用到括号里的每一项。'
       await card(12).getByText(savedCause, {exact:true}).waitFor()
@@ -170,7 +170,7 @@ async function run() {
       await retryRead.waitFor()
       assert.equal(await confirm(card(12)).count(), 0)
       if (output) {
-        await p.setViewportSize(role === 'teacher' ? { width: 1280, height: 900 } : mobile)
+        await p.setViewportSize(role === 'parent' ? { width: 1280, height: 900 } : mobile)
         await retryRead.scrollIntoViewIfNeeded()
         await p.locator('dialog.extraction-dialog[open]').screenshot({
           path: path.join(output, role + '-confirmed-read-failure.png'), animations: 'disabled'
@@ -205,7 +205,7 @@ async function run() {
       assert.equal(await card(13).locator('.root-cause').count(), 0)
       await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
-      if (role === 'teacher') {
+      if (role === 'parent') {
         const summary = p.getByRole('region', { name: '识别结果概览' })
         await summary.getByText('判错 1', { exact: true }).waitFor()
         await summary.getByText('主动收录 1', { exact: true }).waitFor()
@@ -253,13 +253,13 @@ async function run() {
       assert(!crops.has('q12')); assert.equal(questions.length,0)
       console.log(role+': inline prompts, pending-only removal, task reanalysis and shared confirmation passed')
     }
-    const [learner, teacher] = portals
-    await teacher.p.setViewportSize({width:1280,height:900})
+    const [learner, parent] = portals
+    await parent.p.setViewportSize({width:1280,height:900})
     const learnerCard = learner.p.locator('[data-question-id=q12]')
-    const teacherCard = teacher.p.locator('[data-question-id=q12]')
+    const parentCard = parent.p.locator('[data-question-id=q12]')
     async function startEdit() {
       reset()
-      await Promise.all([learner.open(), teacher.open()])
+      await Promise.all([learner.open(), parent.open()])
       await learnerCard.getByRole('button',{name:'修改',exact:true}).click()
       await learnerCard.getByRole('textbox').first().fill('请把解答的最后一行也裁进来。')
       await learnerCard.getByRole('button',{name:'调整题目',exact:true}).click()
@@ -267,8 +267,8 @@ async function run() {
       await learnerCard.getByRole('button',{name:'处理中…'}).waitFor()
     }
     async function confirmTeacher() {
-      await teacherCard.getByRole('button',{name:'确认',exact:true}).click()
-      await teacherCard.getByRole('button',{name:'确定收录'}).click()
+      await parentCard.getByRole('button',{name:'确认',exact:true}).click()
+      await parentCard.getByRole('button',{name:'确定收录'}).click()
     }
     async function captureRace(portal, card, file) {
       if (!output) return
@@ -283,7 +283,7 @@ async function run() {
     await startEdit()
     await captureRace(learner,learnerCard,'race-1-student-editing')
     await confirmTeacher()
-    await teacherCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
+    await parentCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
     releaseAdjustment.resolve()
     await learnerCard.getByText('这道题已确认，本次修改未应用。').waitFor()
     assert(await learnerCard.getByRole('button',{name:/已确认.*展开/}).isVisible())
@@ -295,12 +295,12 @@ async function run() {
     releaseAdjustment.resolve()
     await learnerCard.getByText('本次修改已保存。').waitFor()
     await confirmTeacher()
-    await teacherCard.getByText('这道题已修改，请核对最新题图后再确认。').waitFor()
+    await parentCard.getByText('这道题已修改，请核对最新题图后再确认。').waitFor()
     assert.equal(adjustmentWrites,1); assert.equal(version,3); assert.equal(reviewWrites,0)
     assert.equal(crops.get('q12'),completeCrop); assert.equal(reviews.get('q12'),1)
-    await captureRace(teacher,teacherCard,'race-3-teacher-review')
+    await captureRace(parent,parentCard,'race-3-parent-review')
     await confirmTeacher()
-    await teacherCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
+    await parentCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
     assert.equal(reviewWrites,1)
     console.log('Confirmation-first and adjustment-first races passed across two signed-in sessions.')
     for (const {p} of portals) await p.unrouteAll({behavior:'wait'})

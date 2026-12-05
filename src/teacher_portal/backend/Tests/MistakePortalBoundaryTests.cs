@@ -16,6 +16,23 @@ namespace TeacherWebApi.Tests;
 
 public sealed class MistakePortalBoundaryTests : MistakePortalBoundaryScenarios
 {
+    [Xunit.Fact]
+    public async Task TeacherCannotAccessUploadTasksAsync()
+    {
+        var wire = new MistakeBoundaryWire();
+        using var session = Open(wire);
+        var root = "/api/emenda/extractions";
+        var job = $"{root}/{Guid.NewGuid()}";
+        foreach (var path in new[] { root, job, $"{job}/sources/{Guid.NewGuid()}", $"{job}/reviews" })
+        {
+            using var response = await session.Client.GetAsync(path);
+            Xunit.Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+        }
+        using var review = await session.Client.PostAsync($"{job}/questions/{Guid.NewGuid()}/review", null);
+        Xunit.Assert.Equal(System.Net.HttpStatusCode.NotFound, review.StatusCode);
+        Xunit.Assert.Equal(0, wire.Calls);
+    }
+
     protected override bool IsUser => false;
     protected override BoundarySession Open(MistakeBoundaryWire wire)
     {

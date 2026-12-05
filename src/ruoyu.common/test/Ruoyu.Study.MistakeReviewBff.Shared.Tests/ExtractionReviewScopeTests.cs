@@ -46,15 +46,16 @@ public sealed class ExtractionReviewScopeTests
     }
 
     [Theory]
-    [InlineData(Student, 200)]
-    [InlineData("unlinked", 403)]
-    public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, int expected)
+    [InlineData(Student, MistakeReviewStatus.Confirmed, 200)]
+    [InlineData(Student, MistakeReviewStatus.PendingReview, 404)]
+    [InlineData("unlinked", MistakeReviewStatus.Confirmed, 403)]
+    public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, MistakeReviewStatus status, int expected)
     {
         var f = Fixture();
         var id = Guid.NewGuid();
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(id.ToString("D"), It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
         {
-            Id = id.ToString("D"), StudentId = student, Subject = 2, SourceUploadId = OwnUpload,
+            ReviewStatus = status, Id = id.ToString("D"), StudentId = student, Subject = 2, SourceUploadId = OwnUpload,
             SourceRegions = [new() { SourceImagePath = "mistakes/extractions/job/versions/key/crop.png" }]
         });
         var emenda = new Mock<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>(MockBehavior.Strict);

@@ -2,26 +2,9 @@
 
 Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview. The preview frame is sized by the layout. Each image fits in full, so switching between landscape and portrait keeps the controls and record details in place.
 
-## Independent Emenda review
+## Confirmed mistake book
 
-See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
-
-Completed **上传记录** cards open the recognition result. The detail shows **任教学科识别 X 题 · 收录 Y 题** using the Emenda summary groups for the teacher’s assigned subjects. A correct answer explicitly collected by request has a card and can be confirmed in an assigned subject. Every listed question counts once, including uncertain answers and correct answers collected on request. The list and detail responses contain only questions in the teacher’s assigned subjects. A zero-mistake result retains the task hint.
-
-On a completed upload with original images, **重新分析** opens a text field beneath the result summary. A hint applies to the original pages and current results of the whole upload. **修改** opens a separate field beneath the selected pending mistake’s heading (an incorrect answer or a question the AI could not judge). If the question is confirmed during editing, the portal shows its confirmed status and the result of the edit next to the question. If an edit precedes a stale confirmation, the reviewer must inspect the refreshed card and confirm again. Unavailable AI operations display **即将开放**. Ordered crops use the confirmed-record gallery with selectable thumbnails. All pending cards use **移除** and **确认**. Each opens an inline explanation with **取消** and either **确定移除** or **确定收录**. Removing a correct answer collected on request reduces the collection count by one and preserves the recognized question and its answer. These actions require a verified pending item in scope. Confirmed cards remain available for inspection.
-
-The Mistakes page opens the selected student’s uploads in the shared `EmendaWorkspace`. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
-
-The BFF lists uploads of the linked student that contain a question in an assigned subject. The card previews the first original. Inside the upload, teachers can page through and enlarge every original. Candidate details, crops and pending counts use the teacher’s assigned subjects. Review and removal remain subject-scoped. The workspace displays ordered authenticated crops, printed question numbers as safe text (including duplicates and HTML-looking labels), result evidence, and separately fetched current item status and root cause. Current-version confirmation is an explicit per-question write; refresh the item after success. Do not return the whole upload.
-
-Review controls exist only for a pending item in the current positive version. Writes carry the inspected job revision in `expectedVersion`; upstream serializes its check with content revisions and returns a conflict rather than approving unseen content. Confirmation is terminal until an explicit content revision returns the item to pending. Per-question read sequences invalidate pre-write item refreshes so late responses cannot overwrite the saved state or current root-cause draft.
-
-Session/account/token/student changes and unmount cancel requests and polling, invalidate late fetch/JSON/blob/finally completions, clear forms and revoke object URLs. Closing details independently cancels its reads/writes and releases images. Selected queued/running jobs poll read-only at four-second intervals for at most 30 reads; pagination stops at page 100. No failed write is automatically replayed. Existing queue counts remain independent.
-
-Behavioral tests, multi-Portal loopback fixture commands, prerequisites and evidence limitations are specified in the [student frontend Emenda section](../../../user_portal/frontend/docs/frontend-spec.md#independent-emenda-workspace). Build this Portal before opening the fixture's `/teacher/` route; check desktop and 375px layouts, student switching during delayed requests, per-question confirmation, current crops and disabled options. Browser fixture data is synthetic and cannot establish deployed subject authorization or real extraction accuracy.
-
-
-Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is a student's detail drawer on the 日常 → 听课文 class roster. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+Teachers can read confirmed mistakes for their linked students and assigned subjects. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
 ## Continuous daily vocabulary (current)
 
@@ -108,7 +91,7 @@ PortalShell（共享布局）
 ├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单
-   ├─ Mistakes: shared MistakeBook (upload history, pending questions and confirmed archive)
+   ├─ Mistakes: shared MistakeBook (confirmed archive)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
    ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）

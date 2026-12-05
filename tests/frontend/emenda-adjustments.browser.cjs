@@ -21,7 +21,7 @@ async function run() {
     const continuation = await worksheet.screenshot()
     const secondBox = await worksheet.locator('#second-part').boundingBox()
     const second = await worksheet.locator('#second-part').screenshot()
-    for (const [role,width,height] of [['user',390,844],['teacher',320,700],['user',1440,960],['teacher',1280,850]]) {
+    for (const [role,width,height] of [['user',390,844],['user',320,700],['user',1440,960],['user',1280,850]]) {
       const page = await browser.newPage({ viewport:{width,height}, hasTouch:width<600, locale:'zh-CN' })
       const writes = [], errors = []
       page.on('pageerror', e => errors.push(e.message))

@@ -7,6 +7,6 @@
 | 11 | 23 + 19 写成 32 | 答错 | 产生一条待审核错题，参考答案为 42 |
 | 12 | 5 × 4 写成 20 | 答对 | 保留分析结果，无待审核错题 |
 | 13 | 长方形周长写成 11 cm | 答错 | 两页合成一道题，两张裁图按页序显示，只产生一条待审核错题，参考答案为 22 cm |
-| 14 | 7 + 8 的作答被涂抹 | 无法判断 | 保留分析结果，无待审核错题 |
+| 14 | 7 + 8 的作答被涂抹 | 无法判断 | 产生一条待审核错题，由家长或学生核对 |
 
-The teacher reviews both crops for question 13 and confirms its root cause. After signing in again, the student can read the confirmed cause. Question 11 stays pending.
+The learner reviews both crops for question 13 and confirms the mistake. After signing in again, the student can read the confirmed cause. Question 11 stays pending.

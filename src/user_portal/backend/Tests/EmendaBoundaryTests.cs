@@ -195,7 +195,7 @@ public sealed class EmendaBoundaryTests : IDisposable
     {
         _client.Setup(c => c.GetMistakeAsync(ItemId, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
         {
-            Id = ItemId.ToString(), StudentId = student, QuestionId = QuestionId.ToString(), Subject = 2, Grade = 7,
+            Id = ItemId.ToString(), StudentId = student, QuestionId = "", Subject = 2, Grade = 7,
             ReviewStatus = status, SourceUploadId = $"extract:{JobId:N}"
         });
     }
