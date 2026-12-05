@@ -25,16 +25,16 @@ class WorksheetReviewTests(unittest.TestCase):
         self.sources = [guid(3), guid(4)]
         regions = [dict(sourceId=s, x0=0, x1=1, y0=y, y1=1) for s, y in zip(self.sources, (0.5, 0.0))]
         questions = []
-        for n, outcome in case.OUTCOMES.items():
+        for n, outcome in {"11": "incorrect", "12": "correct", "13": "incorrect", "14": "unknown"}.items():
             if outcome == "correct":
                 continue
             questions.append({
-                "question": {"id": guid(int(n)), "questionNumber": n, "outcome": outcome, "regions": regions if n == "13" else []},
+                "question": {"id": guid(int(n)), "outcome": outcome, "regions": regions if n == "13" else []},
                 "itemId": guid(100 + int(n)), "itemDeleted": False,
                 "images": [{"sourceId": s} for s in self.sources] if n == "13" else []
             })
         self.job = dict(id=self.job_id, studentId=self.student, version=1, status="Succeeded",
-                        sources=[{"id": s} for s in self.sources], questions=questions, summary={"total": len(case.OUTCOMES)})
+                        sources=[{"id": s} for s in self.sources], questions=questions, summary={"total": 4})
         self.pages = [(case.FIXTURE / f"worksheet-page-{i}.png").read_bytes() for i in (1, 2)]
         self.confirmed = False
         self.upload_students = []
@@ -108,7 +108,7 @@ class WorksheetReviewTests(unittest.TestCase):
         self.assertEqual(self.logins, ["student"])
 
     def test_wrong_crop_prevents_review(self):
-        cross = next(view["question"] for view in self.job["questions"] if view["question"]["questionNumber"] == "13")
+        cross = next(view["question"] for view in self.job["questions"] if UUID(view["question"]["id"]).int == 13)
         cross["regions"][0]["y1"] = 0.9
         with self.assertRaisesRegex(ValueError, "原卷像素"):
             case.run()

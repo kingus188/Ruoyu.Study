@@ -4,6 +4,8 @@ The User Portal displays each question’s recognized subject and grade next to 
 
 ## Family upload access
 
+The worksheet snapshot binds its question ID to the mistake item ID. The mistake item’s own `questionId` links to the question catalog and may be empty. Batch reads join on item ID and return the snapshot’s question IDs.
+
 Only the User Portal exposes extraction tasks to linked family accounts. The Teacher Portal exposes the confirmed mistake book through its item endpoints. On final confirmation, Emenda returns `data.jobDeleted: true`. The User Portal closes the detail, removes cached copies of the job and refreshes the upload list and mistake book. The remaining task-level endpoints and capabilities described below apply to the User Portal.
 
 ## Portal image delivery

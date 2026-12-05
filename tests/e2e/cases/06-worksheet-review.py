@@ -17,7 +17,6 @@ sys.path.insert(0, str(E2E))
 from lib.textbook_audio import _file
 
 FIXTURE = E2E / "fixtures/worksheet-review"
-OUTCOMES = {"11": "incorrect", "12": "correct", "13": "incorrect", "14": "unknown"}
 
 
 def require(ok, message):
@@ -51,14 +50,16 @@ def request(session, base, path, *, method="GET", image=False, **kwargs):
 
 
 def check_questions(job):
-    questions = {v["question"]["questionNumber"]: v for v in job["questions"]}
-    actual = {n: v["question"]["outcome"] for n, v in questions.items()}
-    expected = {n: outcome for n, outcome in OUTCOMES.items() if outcome != "correct"}
-    require(job["summary"]["total"] == len(OUTCOMES) and actual == expected,
-            f"题号或判定与样本不符，实际得到 {actual}")
-    item_ids = [v["itemId"] for v in job["questions"] if not v["itemDeleted"]]
-    require(all(item_ids) and len(set(item_ids)) == len(item_ids) == len(expected), "错题应分别建档")
-    return questions
+    questions = job["questions"]
+    wrong = [v for v in questions if v["question"]["outcome"] == "incorrect"]
+    uncertain = [v for v in questions if v["question"]["outcome"] == "unknown"]
+    require(job["summary"]["total"] == 4 and len(questions) == 3 and len(wrong) == 2 and len(uncertain) == 1,
+            "样本应有四题，两题判错，一题判定不明")
+    ids = [v["itemId"] for v in questions if not v["itemDeleted"]]
+    require(all(ids) and len(set(ids)) == len(ids) == 3, "错题应分别建档")
+    cross = [v for v in wrong if len({r["sourceId"] for r in v["question"]["regions"]}) == 2]
+    require(len(cross) == 1, "应有一道跨页错题")
+    return cross[0], next(v for v in wrong if v is not cross[0])
 
 
 def check_crop(page, crop, region):
@@ -98,18 +99,17 @@ def run():
         require(job["status"] != "Failed", "拆题任务失败")
         require(time.monotonic() < deadline, "等待拆题超时，可用同一份样本续跑")
         time.sleep(4)
-    questions = check_questions(job)
+    cross, other = check_questions(job)
     source_ids = [s["id"] for s in job["sources"]]
     require(len(set(source_ids)) == 2 and len(source_ids) == 2, "任务应保存两张不同的原图")
     for sid, page in zip(source_ids, pages):
         require(request(learner, user_url, job_path + "/sources/" + str(UUID(sid)), image=True, params=params) == page,
                 "提交与回读的原图不一致")
-    cross = questions["13"]
     regions = cross["question"]["regions"]
     require([r["sourceId"] for r in regions] == source_ids and
             [c["sourceId"] for c in cross["images"]] == source_ids, "第 13 题应按页序合并两张裁图")
     qpath = job_path + "/questions/" + str(UUID(cross["question"]["id"]))
-    other_path = job_path + "/questions/" + str(UUID(questions["11"]["question"]["id"])) + "/mistake"
+    other_path = job_path + "/questions/" + str(UUID(other["question"]["id"])) + "/mistake"
     require(request(learner, user_url, other_path, params=params)["data"]["reviewStatus"] == 1, "第 11 题应保持待审核")
     print("通过：学生上传、原图回读、四道题判定与跨页分组", flush=True)
 

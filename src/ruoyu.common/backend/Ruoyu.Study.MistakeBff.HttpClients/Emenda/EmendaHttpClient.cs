@@ -236,7 +236,6 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         RequireValidResponse(Guid.TryParse(item.Id, out var actual) && actual == id && !string.IsNullOrWhiteSpace(item.StudentId)
             && item.StudentId.Length <= 36 && item.Subject is >= 1 and <= 9 && item.Grade is >= 0 and <= 12
             && (int)item.ReviewStatus is >= 1 and <= 3
-            && Guid.TryParse(item.QuestionId, out var question) && question != Guid.Empty
             && item.SourceKind == MistakeSourceKind.Extraction
             && item.SourceUploadId.StartsWith("extract:", StringComparison.Ordinal)
             && Guid.TryParseExact(item.SourceUploadId[8..], "N", out var source) && source != Guid.Empty);

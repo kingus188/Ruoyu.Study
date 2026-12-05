@@ -39,7 +39,7 @@ internal static class EmendaWireValidation
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(QuestionUpdateResult) && property.Name == "Question")
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
-                || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
+                || (type == typeof(ReviewMistakeItemResult) && property.Name is "JobDeleted" or "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
                 if (!value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var optional) || optional.ValueKind == JsonValueKind.Null) continue;
             }
