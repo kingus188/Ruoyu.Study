@@ -109,6 +109,7 @@
             {{ busy ? '正在刷新…' : ready ? '松手刷新' : '下拉刷新' }}
           </span>
         </div>
+        <PortalUpdateNotice :scroll-area="view" :blocked="updateDeferred || immersive || menuOpen || !!switchTarget || busy || !!distance" />
         <slot :request-portal-switch="requestPortalSwitch" />
       </main>
 
@@ -174,6 +175,7 @@ import type { PortalRole } from '../../utils/portalAccess'
 import { vPortalTouchFocus } from '../../utils/portalTouchFocus'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PortalAccountMenu from './PortalAccountMenu.vue'
+import PortalUpdateNotice from './PortalUpdateNotice.vue'
 
 export interface PortalTab {
   id: string
@@ -203,6 +205,7 @@ const props = withDefaults(defineProps<{
   hideStudentSwitch?: boolean
   /** A full-screen page layer is open above the shell. */
   immersive?: boolean
+  updateDeferred?: boolean
   refreshPage?: () => Promise<void>
 }>(), {
   teachingSubjects: () => [],
@@ -511,11 +514,13 @@ const icons: Record<string, string> = {
 
 .portal-view--bare {
   display: flex;
+  flex-direction: column;
 }
 
 .portal-view--bare > * {
   margin: auto;
 }
+.portal-view--bare > .release-notice { margin: 4px auto 16px; }
 
 .portal-view {
   flex: 1;

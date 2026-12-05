@@ -65,7 +65,7 @@
           </template>
         </div>
       </template>
-      <section v-if="selectedTrack" ref="playerPanel" class="audio-player" aria-label="当前录音播放器">
+      <section v-if="selectedTrack" ref="playerPanel" class="audio-player" data-defer-update aria-label="当前录音播放器">
         <div class="player-title"><span>正在听</span><h3>{{ audioTitle(selectedTrack.fileName) }}</h3><p>{{ selectedTrack.nodePath }}</p></div>
         <div class="player-transport">
           <button type="button" :disabled="!canPrevious || !!loading" @click="previous">上一首</button>

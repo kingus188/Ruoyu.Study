@@ -1,5 +1,7 @@
 # User Portal 前端 Spec
 
+The student portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
+
 Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).

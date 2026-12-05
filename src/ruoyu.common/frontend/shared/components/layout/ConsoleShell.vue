@@ -16,6 +16,7 @@
 
     <main class="console-main">
       <p v-if="notice" class="console-notice" role="status">{{ notice }}</p>
+      <PortalUpdateNotice :blocked="busy || state === 'loading'" />
 
       <section v-if="state === 'loading'" class="console-card console-quiet" aria-busy="true">正在确认登录状态…</section>
 
@@ -41,6 +42,7 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import PortalUpdateNotice from './PortalUpdateNotice.vue'
 import { useConsoleSession } from '@shared/composables/useConsoleSession'
 
 const props = defineProps<{

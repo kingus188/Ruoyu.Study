@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section :data-defer-update="busy || generating || manual || theme || candidates.length ? '' : undefined">
     <div class="cx-page-head">
       <div>
         <h1>登录页激励语</h1>

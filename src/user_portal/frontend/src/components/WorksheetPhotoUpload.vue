@@ -1,5 +1,6 @@
 <template>
   <section ref="panel" class="mistake-capture ip-panel" tabindex="-1" aria-labelledby="capture-heading"
+    :data-defer-update="preparing || busy || files.length ? '' : undefined"
     @dragover.prevent @drop.prevent="addPhotos(Array.from($event.dataTransfer?.files || []))">
     <header class="mistake-capture-head">
       <div>
