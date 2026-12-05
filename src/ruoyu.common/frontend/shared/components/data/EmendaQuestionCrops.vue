@@ -65,8 +65,15 @@ watch(() => enlarged.value[active.value]?.error, error => { if (error && lightbo
 </script>
 <style scoped>
 .crop-parts { min-width: 0; }
-.crop-parts :deep(.detail-image-wrapper) { aspect-ratio: var(--crop-aspect); min-height: 106px; max-height: 44svh; }
+.crop-parts :deep(.detail-image-wrapper) { aspect-ratio: var(--crop-aspect); min-height: 74px; max-height: 112px; }
 .crop-parts :deep(.record-photos) { margin-bottom: 0; }
+@media (max-width: 650px) {
+  .crop-parts :deep(.record-photos) { display: flex; align-items: center; gap: 8px; }
+  .crop-parts :deep(.detail-image-wrapper) { flex: 0 0 44%; height: 76px; min-height: 0; }
+  .crop-parts :deep(.gallery-controls) { flex: 1; min-width: 0; margin: 0; flex-direction: column; gap: 0; }
+  .crop-parts :deep(.thumbnail-strip) { max-width: 100%; }
+  .crop-parts :deep(.thumbnail-item) { width: 48px; }
+}
 .placeholder { height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink-muted); font-size: 14px; }
 [role=alert] { color: var(--seal); font-size: 14px; }
 .part-dialog { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; overflow: hidden; background: #0e1724; }
