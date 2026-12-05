@@ -74,6 +74,12 @@ upgrade. Normal was already a single-student API; deploy the new frontend to
 remove its former repeated-request behavior. Deploy Homework and Teacher BFF
 before the frontend so all periodic callers are protected by server validation.
 
+## Question-bank worksheets
+
+For a single student's normal homework, enter the assignment title and open the question bank. The catalog starts at the student's grade where available. Select up to 100 questions for the assignment subject across grades and filter by type, level, tag or text. Repeated question IDs remain selected once. The selected list permits reordering and removal.
+
+Preview the A4 PDF before publication. Changing the title, selection or order requires reviewing a new PDF. The receipt expires after 24 hours. Assignment details offer a download of the reviewed file. The teacher BFF requires `WorksheetCatalog:Url` (Quaestura's base URL) and the matching `WorksheetCatalog:ReaderKey`. It checks the managed student and teaching subject, resolves all selected IDs again and projects only printable fields. See [ADR-0039](../../../../../docs/adr/0039-question-bank-homework-worksheets.md).
+
 ## Attachments and assignment management
 
 Normal and check-in creation share an attachment editor: up to 9 teacher images

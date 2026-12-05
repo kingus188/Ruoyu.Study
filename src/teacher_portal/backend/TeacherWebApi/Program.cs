@@ -90,6 +90,15 @@ builder.Services.AddHttpClient("IdentityService", client =>
 // BFF 是唯一鉴权边界：controller [Authorize] 拦截未认证请求，不透传 JWT 给 homework 服务。
 // homework 服务信任 BFF，不做鉴权。teacherId 由 BFF 从 JWT claims 读取后注入 body。
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("WorksheetCatalog", client =>
+{
+    if (Uri.TryCreate(builder.Configuration["WorksheetCatalog:Url"], UriKind.Absolute, out var uri)
+        && !string.IsNullOrWhiteSpace(builder.Configuration["WorksheetCatalog:ReaderKey"]))
+    {
+        client.BaseAddress = new Uri(uri.ToString().TrimEnd('/') + "/internal/v1/worksheet-catalog/");
+        client.DefaultRequestHeaders.Add("X-Worksheet-Reader", builder.Configuration["WorksheetCatalog:ReaderKey"]);
+    }
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["HomeworkService:Url"] ?? "http://localhost:5009");

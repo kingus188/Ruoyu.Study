@@ -81,6 +81,28 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         return req?.Content?.ReadAsStringAsync().Result;
     }
 
+    [Fact]
+    public async Task WorksheetDownloadRequiresTheSelectedLearnerAndPreservesPdfBytes()
+    {
+        var student = MakeStudent(Guid.NewGuid().ToString());
+        using var client = CreateClient("worksheet-account", [student]);
+        var id = Guid.NewGuid();
+        var denied = await client.GetAsync($"/api/homework/{id}/worksheet?studentId={Guid.NewGuid()}");
+        denied.StatusCode.Should().Be(System.Net.HttpStatusCode.Forbidden);
+        _factory.HomeworkHandler.Requests.Should().BeEmpty();
+        var pdf = Encoding.ASCII.GetBytes("%PDF-1.7 fixture");
+        _factory.HomeworkHandler.Responder = _ =>
+        {
+            var content = new ByteArrayContent(pdf);
+            content.Headers.ContentType = new("application/pdf");
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content };
+        };
+        var allowed = await client.GetAsync($"/api/homework/{id}/worksheet?studentId={student.Id}");
+        allowed.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        (await allowed.Content.ReadAsByteArrayAsync()).Should().Equal(pdf);
+        _factory.HomeworkHandler.Requests.Single().RequestUri!.PathAndQuery.Should().Be($"/api/homework/worksheets/{id}/download?studentId={student.Id}");
+    }
+
     // Associated-student success paths.
 
     [Fact]

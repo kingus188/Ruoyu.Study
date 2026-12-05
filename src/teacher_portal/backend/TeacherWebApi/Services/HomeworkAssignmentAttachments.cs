@@ -15,7 +15,7 @@ public static class HomeworkAssignmentAttachments
 
     public static async Task<JsonArray?> BuildAsync(JsonObject input, JsonObject? existing,
         Guid homeworkId, string studentId, IStudentHttpClient? studentClient, CancellationToken ct,
-        Func<List<string>, Task>? registerUploads = null)
+        Func<List<string>, Task>? registerUploads = null, bool published = false)
     {
         if (!Fields.Any(field => input.ContainsKey(field.CanonicalName))) return null;
         var old = existing?["attachments"] as JsonArray ?? new JsonArray();
@@ -41,13 +41,16 @@ public static class HomeworkAssignmentAttachments
                 throw new ArgumentException("HOMEWORK_INVALID_STUDENT_ID");
             if (studentClient == null) throw new InvalidOperationException("Student client is required");
             var expected = parts.Select(part => $"uploads/homework_assignments/{homeworkId:D}/{canonicalStudent:D}/{Guid.ParseExact(part, "N"):N}.jpg").ToList();
-            if (registerUploads == null) throw new InvalidOperationException("Durable upload registration is required");
-            await registerUploads(expected);
-            var result = await studentClient.PromoteHomeworkAssignmentImagesAsync(studentId, homeworkId.ToString(), parts, ct);
-            if (!result.Success) throw new ArgumentException("HOMEWORK_IMAGE_PROMOTION_FAILED");
-            if (!result.ImagePaths.SequenceEqual(expected, StringComparer.Ordinal))
-                throw new ArgumentException("HOMEWORK_IMAGE_PROMOTION_FAILED");
-            paths = paths.Concat(result.ImagePaths).Distinct(StringComparer.Ordinal).ToList();
+            if (!published)
+            {
+                if (registerUploads == null) throw new InvalidOperationException("Durable upload registration is required");
+                await registerUploads(expected);
+                var result = await studentClient.PromoteHomeworkAssignmentImagesAsync(studentId, homeworkId.ToString(), parts, ct);
+                if (!result.Success || !result.ImagePaths.SequenceEqual(expected, StringComparer.Ordinal))
+                    throw new ArgumentException("HOMEWORK_IMAGE_PROMOTION_FAILED");
+            }
+            // A published worksheet verifies these deterministic references against its original receipt.
+            paths = paths.Concat(expected).Distinct(StringComparer.Ordinal).ToList();
         }
         var attachments = new JsonArray();
         foreach (var path in paths) attachments.Add(new JsonObject { ["kind"] = "image", ["imagePath"] = path });

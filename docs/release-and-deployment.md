@@ -1,6 +1,6 @@
 # Release and Deployment Policy
 
-This is the operational contract for Ruoyu.Study and the companion services deployed with it: Studia, SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda, Exercita and AI Tutor. Quaestura joins a deployment only when explicitly included; it is not a current platform dependency. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
+This is the operational contract for Ruoyu.Study and the companion services deployed with it: Studia, SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda, Exercita and AI Tutor. Teacher question-bank worksheets also require Quaestura and a private SeaweedFS S3 bucket. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
 
 ## Release boundaries
 
@@ -77,6 +77,7 @@ Do not populate unknown versions, hosts or acceptance results with guesses. A mi
 | Change | Ordering and acceptance boundary |
 |---|---|
 | Authentication | SignaCore and exact registered clients/callbacks before dependent Portal authentication; verify sign-in, sign-out and administrator isolation |
+| Question-bank homework worksheets | Provision a private SeaweedFS bucket. Deploy Quaestura with the worksheet reader key and Exercita with storage credentials, renderer and allowed image origins. Configure the matching key and catalog URL on Teacher Portal, then release both portal APIs and frontends. Verify that the preview and the student's authorized download are byte-identical and a different student cannot download. Roll back portal entry points before removing service support. Retain published objects and metadata. |
 | Worksheet extraction | StructaDoc and AI Tutor analysis endpoint before Emenda, then Portal BFF and frontend; verify an authorized fixture through extraction, review and student visibility |
 | AI tutoring | AI Tutor before User Portal; verify trusted student ownership, streaming, saved history and recovery |
 | Vocabulary | Compatible Lexarbor database/image/authentication before Student; verify lookup and the changed learning flow |

@@ -7,6 +7,7 @@ export type TaskType = 'normal' | 'periodic' | 'vocabulary'
 export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
 export interface NormalHomeworkPayload {
+  worksheetId?: string
   studentId: string
   subject: number
   title: string
@@ -180,6 +181,7 @@ export function useHomework() {
     const response = await apiFetch('/api/homework', {
       method: 'POST',
       body: JSON.stringify({
+        worksheetId: payload.worksheetId,
         studentId: payload.studentId,
         subject: payload.subject,
         title: payload.title,

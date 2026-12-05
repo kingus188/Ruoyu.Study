@@ -11,6 +11,10 @@ submission date and time (`detail.submittedAt`) in the student's device time
 zone, to the minute. Appending a submission refreshes this time. Pending work
 and older records without a valid timestamp omit the time row.
 
+## Assigned worksheet
+
+A normal assignment with a question-bank worksheet displays a PDF download in its attachments. The download runs through the authenticated portal for the selected learner and returns the A4 PDF reviewed by the teacher. The learner can print it and submit work through the usual assignment action.
+
 ## 教师批注
 
 教师在任一原图上保存过批注后，学生打开作业详情看到的就是“原图 + 教师当前批注”：缩略图和全屏预览都在原图上叠加 `detail.annotations` 中该图的当前 Annotation Document，预览缩放、拖动时批注随图片同步变换并保持清晰。批注随教师保存实时生效，与作业是否已“完成批阅”无关；没有批注的图片（包括批阅后追加上传的图片）显示原图，周期打卡照片不叠加批注。
