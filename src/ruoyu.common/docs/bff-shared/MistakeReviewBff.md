@@ -40,7 +40,7 @@ public interface ISubjectResolver
 
 | 端点 | 科目规则 |
 |---|---|
-| `list` | Results are limited to the reviewer’s authorized subjects. |
+| `list` | Results are limited to the selected authorized subject. The optional integer query parameter `grade` filters confirmed items before counting and pagination. Values 1 through 12 select a grade. Zero or omission includes all grades. Invalid values return HTTP 400. |
 | `GET /api/mistake/{id}` | 读取错题后，科目不在授权科目内返回 403 `MISTAKE_SUBJECT_FORBIDDEN` |
 
 `MISTAKE_SUBJECT_FORBIDDEN` 的响应体固定为 `{ "success": false, "errorCode": "MISTAKE_SUBJECT_FORBIDDEN", "message": "您没有该科目的查看权限" }`。未分配任何科目的教职人员调用 `{id}` 时直接返回该 403，不调用 Mistake。

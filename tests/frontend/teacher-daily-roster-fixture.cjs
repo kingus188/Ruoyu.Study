@@ -8,12 +8,12 @@ const identity = { id: '11111111-1111-1111-1111-111111111111', userId: '11111111
 const token = `e30.${Buffer.from(JSON.stringify({ sub: identity.id, exp: 4102444800 })).toString('base64url')}.fixture`
 const id = n => `2222222${n}-2222-2222-2222-222222222222`
 const students = [
-  { id: id(1), name: '陈语', gradeName: '八年级', isDefault: true },
-  { id: id(2), name: '林悦', gradeName: '八年级' },
-  { id: id(3), name: '张昊然', gradeName: '八年级' },
-  { id: id(4), name: '王思远', gradeName: '八年级' },
-  { id: id(5), name: '李沐', gradeName: '九年级' },
-  { id: id(6), name: '赵子舟', gradeName: '七年级' },
+  { id: id(1), name: '陈语', grade: 8, gradeName: '八年级', isDefault: true },
+  { id: id(2), name: '林悦', grade: 8, gradeName: '八年级' },
+  { id: id(3), name: '张昊然', grade: 8, gradeName: '八年级' },
+  { id: id(4), name: '王思远', grade: 8, gradeName: '八年级' },
+  { id: id(5), name: '李沐', grade: 9, gradeName: '九年级' },
+  { id: id(6), name: '赵子舟', grade: 7, gradeName: '七年级' },
 ]
 const shift = (date, days) => { const [y, m, d] = date.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10) }
 // Per student: plan settings, totals and the last 8 days (oldest first) as c=checkedIn m=missed n=noPlan, the last being today.

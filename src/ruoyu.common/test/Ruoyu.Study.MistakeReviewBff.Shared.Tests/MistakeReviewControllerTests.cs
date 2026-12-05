@@ -29,8 +29,10 @@ public class MistakeReviewControllerTests : TestBase
 
     // ========== GET /api/mistake/list ==========
 
-    [Fact]
-    public async Task MistakeList_WithStudentId_ReturnsList()
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("&grade=8", 8)]
+    public async Task MistakeList_WithStudentId_PassesGradeBeforePagination(string gradeQuery, int expectedGrade)
     {
         // Arrange
         SetupAuthenticatedClient();
@@ -38,14 +40,14 @@ public class MistakeReviewControllerTests : TestBase
 
         var grpcResponse = new MistakeItemPageResult
         {
-            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 11 },
         };
         grpcResponse.Items.Add(new MistakeItemDto
         {
             Id = "item-1",
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 1,
+            Subject = 2,
+            Grade = 8,
             SourceUploadId = "upload-1",
             ReviewStatus = MistakeReviewStatus.Confirmed,
             CreatedAt = "2024-01-01",
@@ -53,23 +55,31 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<MistakeReviewStatus>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
+                "student-1", 2, expectedGrade, MistakeReviewStatus.Confirmed, 2, 10,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(grpcResponse);
 
         // Act
-        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=2&page=2&pageSize=10" + gradeQuery);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("item-1");
         body.Should().Contain("\"success\":true");
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("13")]
+    [InlineData("invalid")]
+    public async Task MistakeList_InvalidGrade_RejectsBeforeQuery(string grade)
+    {
+        SetupAuthenticatedClient();
+        ResetMistakeMock();
+        using var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&grade=" + grade);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
     }
 
     [Fact]

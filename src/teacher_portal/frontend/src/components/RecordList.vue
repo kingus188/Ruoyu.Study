@@ -65,7 +65,16 @@
 
     <div v-if="isMistakeBook" class="section-head">
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
-      <span class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <span v-if="archiveGrade" class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <label v-if="selectedStudent" class="archive-grade">
+        年级
+        <select v-model="archiveGrade">
+          <option v-if="!archiveGrade" :value="0" disabled hidden>待选</option>
+          <option v-for="(label, index) in archiveGradeLabels" :key="label" :value="index + 1">
+            {{ label }}
+          </option>
+        </select>
+      </label>
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
@@ -74,6 +83,13 @@
         <div v-if="isLoading" key="loading">
           <SkeletonCard :count="3" />
         </div>
+        <EmptyState
+          v-else-if="isMistakeBook && selectedStudent && !archiveGrade"
+          key="choose-grade"
+          icon="inbox"
+          title="请选择年级"
+          description="选择年级后即可查看该学生的错题。"
+        />
         <EmptyState
           v-else-if="recordList.length === 0 && isHomeworkBoard"
           key="empty-homework"
@@ -258,7 +274,7 @@ const listError = ref('')
 let listGeneration = 0
 let listController: AbortController | null = null
 let disposed = false
-interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; page: number }
+interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; grade: number; page: number }
 const invalidateList = () => { listGeneration++; listController?.abort(); listController = null; isLoading.value = false }
 const clearStudentData = () => {
   closeDetail()
@@ -275,6 +291,17 @@ const activeCategory = ref(props.category)
 
 const isMistakeBook = computed(() => activeCategory.value === 'mistake')
 const isHomeworkBoard = computed(() => activeCategory.value === 'homework')
+const archiveGradeLabels = ['小一', '小二', '小三', '小四', '小五', '小六', '初一', '初二', '初三', '高一', '高二', '高三']
+const studentGrade = computed(() => {
+  const grade = Number(selectedStudent.value?.grade)
+  return Number.isInteger(grade) && grade >= 1 && grade <= archiveGradeLabels.length ? grade : 0
+})
+const gradeOverride = ref<number | null>(null)
+const archiveGrade = computed({
+  get: () => isMistakeBook.value ? gradeOverride.value ?? studentGrade.value : 0,
+  set: (grade: number) => { gradeOverride.value = grade },
+})
+watch(() => selectedStudent.value?.id, () => { gradeOverride.value = null }, { flush: 'sync' })
 
 // Homework groups: submitted, ongoing (pending work and check-ins), and reviewed.
 type HomeworkGroup = 'submitted' | 'ongoing' | 'reviewed'
@@ -424,9 +451,9 @@ const emptyStateDesc = computed(() => {
   return map[activeCategory.value] || ''
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, (next, previous) => {
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value, archiveGrade.value] as const, (next, previous) => {
   invalidateList()
-  if (!next[0] || next[1] !== previous?.[1]) clearStudentData()
+  if (!next[0] || next[1] !== previous?.[1] || next[3] !== previous?.[3]) clearStudentData()
   currentPage.value = 1
   if (next[0]) {
     const generation = listGeneration
@@ -464,14 +491,16 @@ const MIN_LOADING_TIME = 250
 const loadRecords = async () => {
   invalidateList()
   if (!isLoggedIn.value || !selectedStudent.value || disposed) { clearStudentData(); return }
+  if (isMistakeBook.value && !archiveGrade.value) return
   const controller = new AbortController()
   listController = controller
   const generation = listGeneration
   const student = selectedStudent.value?.id ?? null
   const subject = selectedSubject.value
+  const grade = archiveGrade.value
   const page = currentPage.value
   const category = activeCategory.value
-  const context: ListRequest = { signal: controller.signal, student, subject, page,
+  const context: ListRequest = { signal: controller.signal, student, subject, grade, page,
     current: () => !disposed && !controller.signal.aborted && isLoggedIn.value && generation === listGeneration &&
       student === (selectedStudent.value?.id ?? null) && subject === selectedSubject.value && page === currentPage.value && category === activeCategory.value }
   const startTime = Date.now()
@@ -500,6 +529,7 @@ const loadSubjectCounts = async (context: ListRequest) => {
   if (!studentId) return
   const pageTotal = async (subject: number) => {
     const params = new URLSearchParams({ page: '1', pageSize: '1' })
+    params.set('grade', String(context.grade))
     params.append('studentId', studentId)
     params.append('subject', subject.toString())
     const response = await apiFetch(`/api/mistake/list?${params}`, { signal: context.signal })
@@ -523,6 +553,7 @@ const loadMistakeRecords = async (context: ListRequest) => {
     pageSize: pageSize.value.toString(),
   })
   if (context.student) params.append('studentId', context.student)
+  params.set('grade', String(context.grade))
   if (context.subject != null) {
     params.append('subject', context.subject.toString())
   }
@@ -868,9 +899,32 @@ const openImageViewer = (item: RecordItem) => {
 
 .section-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   margin-top: 2px;
+}
+
+.archive-grade {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.archive-grade select {
+  box-sizing: border-box;
+  width: 4.5em;
+  min-height: 44px;
+  padding: 4px 8px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 16px;
 }
 
 .section-title {
