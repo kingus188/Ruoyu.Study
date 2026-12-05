@@ -108,7 +108,7 @@ public partial class HomeworkController : ControllerBase
                 using var state = await _proxy.ForwardWithPathAsync("GET",
                     $"api/homework/worksheets/{homeworkId}/publication-state?teacherId={teacherId}&studentId={Uri.EscapeDataString(canonicalStudentId)}&subject={subject}", null, ct);
                 if (state.StatusCode == System.Net.HttpStatusCode.NotFound)
-                    return Conflict(new { success = false, errorCode = "WORKSHEET_EXPIRED", message = "题单预览已失效，请重新生成。" });
+                    return ExpiredWorksheet();
                 if (!state.IsSuccessStatusCode) return await HomeworkProxyService.ToActionResultAsync(state);
                 var receipt = await state.Content.ReadFromJsonAsync<JsonObject>(ct);
                 if (receipt?["data"]?["published"] is not JsonValue value || !value.TryGetValue(out published))
@@ -124,8 +124,13 @@ public partial class HomeworkController : ControllerBase
         using var response = worksheet == null
             ? await _proxy.ForwardAsync("POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct)
             : await _proxy.ForwardWithPathAsync("POST", $"api/homework/worksheets/{homeworkId}/publish", HomeworkJsonParser.ToJsonContent(outbound), ct);
+        if (worksheet != null && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return ExpiredWorksheet();
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
+
+    private ConflictObjectResult ExpiredWorksheet() =>
+        Conflict(new { success = false, errorCode = "WORKSHEET_EXPIRED", message = "题单预览已失效，请重新生成。" });
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)

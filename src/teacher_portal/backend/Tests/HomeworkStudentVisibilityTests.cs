@@ -72,6 +72,28 @@ public class HomeworkStudentVisibilityTests
         body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_CleanedWorksheetRequiresFreshPreview(bool hasImage)
+    {
+        var worksheetId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = "student-1", Name = "Student" }]);
+        var missing = new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        if (hasImage) _proxy.NextResponse = missing;
+        else _proxy.WriteResponse = missing;
+        SetRequestBody(System.Text.Json.JsonSerializer.Serialize(new { studentId = "student-1", subject = 2,
+            title = "Practice", worksheetId, assignmentImagePartIds = hasImage ? new[] { "part-1" } : Array.Empty<string>() }));
+
+        var result = await _controller.Create(CancellationToken.None);
+
+        var conflict = result.Should().BeOfType<ConflictObjectResult>().Subject;
+        System.Text.Json.JsonSerializer.SerializeToNode(conflict.Value)!["errorCode"]!.GetValue<string>()
+            .Should().Be("WORKSHEET_EXPIRED");
+        _proxy.Paths.Should().ContainSingle().Which.Should().Contain(hasImage ? "/publication-state" : "/publish");
+    }
+
     [Fact]
     public async Task List_ManagedStudent_ForwardsCanonicalStudentIdWithoutTeacherFilter()
     {
@@ -321,6 +343,8 @@ public class HomeworkStudentVisibilityTests
             Content = new StringContent("{\"success\":true}"),
         };
 
+        public HttpResponseMessage? WriteResponse { get; set; }
+
         public RecordingHomeworkProxy()
             : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>())
         {
@@ -345,7 +369,7 @@ public class HomeworkStudentVisibilityTests
             if (content != null)
                 ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
             return !HttpMethods.IsGet(method)
-                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                ? WriteResponse ?? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent("{\"success\":true}"),
                 }
