@@ -127,6 +127,7 @@
                   <template v-else>
                     <strong>将{{ questionName(view) }}收录到错题本？</strong>
                     <p>收录后，无法再从本次上传中移除这道题。</p>
+                    <p v-if="pendingCount === 1">全部错题入库后，本次上传和原图会自动清理，题目裁图保存在错题本。</p>
                   </template>
                   <div class="check-actions">
                     <button type="button" data-panel-focus @click="cancelPanel">取消</button>
@@ -167,9 +168,10 @@ import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWork
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, id => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
   emit('saved')
-  void focusSavedQuestion(id)
+  if (jobDeleted) dismiss()
+  else void focusSavedQuestion(id)
 })
 const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
 const sourcePages = computed(() => new Map(displayedJob.value?.sources.map((source, index) => [source.id, index + 1])))

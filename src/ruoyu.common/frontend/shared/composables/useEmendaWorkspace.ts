@@ -44,7 +44,7 @@ export function isRecognizedMistake(view: EmendaQuestionView) {
 export function isRequestedCorrect(view: EmendaQuestionView) {
   return view.question.outcome === 'correct' && view.includedByRequest === true
 }
-export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
+export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, jobDeleted?: boolean) => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
@@ -131,6 +131,16 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     }
     jobs.value = Array.from(rows.values())
   }
+  function forgetJob(jobId: string) {
+    ++listEpoch
+    unlisted.delete(jobId)
+    for (const [number, rows] of learnerPages) {
+      learnerPages.set(number, rows.filter(row => row.id !== jobId))
+    }
+    updateLearnerRows()
+    if (admission.value?.id === jobId) admission.value = null
+    afterSave?.('', true)
+  }
   async function loadJobs(target = page.value, polling = false) {
     if (!visible.value || target < 1 || target > 100) return
     const generation = epoch, list = ++listEpoch
@@ -189,7 +199,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
       if (!active(result.data)) await loadReviews(result.data, generation, detail)
       if (isCurrent(generation, detail)) schedulePoll(generation, detail)
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && cause.status === 404) forgetJob(id)
+      else error.value = failureText(cause)
+    }
     finally {
       if (isCurrent(generation, detail)) { listPreview.value = null; detailLoading.value = false }
     }
@@ -460,9 +474,13 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
+      const result = await json<{ success?: boolean; jobDeleted?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
       if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
+      if (result.data.jobDeleted && selected.value) {
+        forgetJob(selected.value.id)
+        return
+      }
       items.value = { ...items.value, [id]: { ...item, reviewStatus: 2 } }
       questionFeedback.value[id] = ''
       notice.value = '审核已保存。'
@@ -471,7 +489,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) {
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)
-        if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
+        if (cause instanceof RequestFailure && cause.status === 404 && selected.value) {
+          // A second family session may already have confirmed the last question.
+          await openJob(selected.value.id, true)
+        } else if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
           await refreshQuestionConflict(selected.value.id, question, 'review', generation, detail)
         }
       }

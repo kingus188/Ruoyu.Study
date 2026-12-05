@@ -196,7 +196,7 @@ public sealed class EmendaHttpClientTests
             if (request.Method == HttpMethod.Get) return Response(item);
             request.RequestUri.AbsolutePath.Should().EndWith($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/review");
             reviewPayload = request.Content!.ReadAsStringAsync();
-            return Response(new ReviewMistakeItemResult { Success = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
+            return Response(new ReviewMistakeItemResult { Success = true, JobDeleted = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
         });
         using var http = new HttpClient(handler);
         var client = CreateClient(http, Options());
@@ -211,7 +211,9 @@ public sealed class EmendaHttpClientTests
         expectedImage.FullscreenUrl = route + "&size=medium";
         expectedImage.OriginalUrl = route;
         result.Content.Should().BeEquivalentTo(content);
-        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null)).Success.Should().BeTrue();
+        var receipt = await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null);
+        receipt.Success.Should().BeTrue();
+        receipt.JobDeleted.Should().BeTrue();
         using var payload = JsonDocument.Parse(await reviewPayload!);
         payload.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);

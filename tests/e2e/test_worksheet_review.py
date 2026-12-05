@@ -26,16 +26,18 @@ class WorksheetReviewTests(unittest.TestCase):
         regions = [dict(sourceId=s, x0=0, x1=1, y0=y, y1=1) for s, y in zip(self.sources, (0.5, 0.0))]
         questions = []
         for n, outcome in case.OUTCOMES.items():
+            if outcome == "correct":
+                continue
             questions.append({
                 "question": {"id": guid(int(n)), "questionNumber": n, "outcome": outcome, "regions": regions if n == "13" else []},
-                "itemId": guid(100 + int(n)) if outcome == "incorrect" else None, "itemDeleted": False,
+                "itemId": guid(100 + int(n)), "itemDeleted": False,
                 "images": [{"sourceId": s} for s in self.sources] if n == "13" else []
             })
         self.job = dict(id=self.job_id, studentId=self.student, version=1, status="Succeeded",
-                        sources=[{"id": s} for s in self.sources], questions=questions)
+                        sources=[{"id": s} for s in self.sources], questions=questions, summary={"total": len(case.OUTCOMES)})
         self.pages = [(case.FIXTURE / f"worksheet-page-{i}.png").read_bytes() for i in (1, 2)]
         self.confirmed = False
-        self.source_keys = []
+        self.upload_students = []
         self.can_review = True
         self.reviews = 0
         self.logins = []
@@ -57,12 +59,12 @@ class WorksheetReviewTests(unittest.TestCase):
     def request(self, role, base, path, method="GET", **kwargs):
         self.assertEqual(role, base)
         if path.endswith("/options"):
-            return {"data": {"canUpload": role == "student", "canReview": role == "teacher" and self.can_review}}
+            return {"data": {"canUpload": role == "student", "canReview": role == "student" and self.can_review}}
         if path.endswith("/extractions") and method == "POST":
             self.assertEqual(role, "student")
             self.assertEqual(kwargs["data"]["studentId"], self.student)
             self.assertEqual([chunk[1][1] for chunk in kwargs["files"]], self.pages)
-            self.source_keys.append(kwargs["data"]["sourceKey"])
+            self.upload_students.append(kwargs["data"]["studentId"])
             return {"data": {"id": self.job_id}}
         self.assertEqual(kwargs["params"], {"studentId": self.student})
         if path.endswith(self.job_id):
@@ -70,7 +72,7 @@ class WorksheetReviewTests(unittest.TestCase):
         if "/sources/" in path:
             return self.pages[self.sources.index(path.split("/")[-1])]
         if "/images/" in path:
-            self.assertEqual(role, "teacher")
+            self.assertEqual(role, "student")
             i = int(path.split("/")[-1])
             with Image.open(io.BytesIO(self.pages[i])) as source:
                 crop = source.crop((0, 0 if i else source.height // 2, source.width, source.height))
@@ -79,15 +81,15 @@ class WorksheetReviewTests(unittest.TestCase):
                 return data.getvalue()
         if path.endswith("/mistake"):
             is_control = UUID(path.split("/")[-2]).int == 11
-            return {"data": {"reviewStatus": 2 if self.confirmed and not is_control else 1, "rootCause": case.ROOT_CAUSE}}
+            return {"data": {"reviewStatus": 2 if self.confirmed and not is_control else 1, "rootCause": "stored cause"}}
         if path.endswith("/review"):
-            self.assertEqual((role, method, kwargs["json"]["expectedVersion"]), ("teacher", "POST", 1))
+            self.assertEqual((role, method, kwargs["json"]["expectedVersion"]), ("student", "POST", 1))
             self.confirmed = True
             self.reviews += 1
             return {"data": {}}
         self.fail("Unexpected fixture request " + path)
 
-    def test_resume_after_teacher_denial_then_replay(self):
+    def test_resume_after_review_denial_then_replay(self):
         self.can_review = False
         with self.assertRaisesRegex(ValueError, "审核权限"):
             case.run()
@@ -95,18 +97,19 @@ class WorksheetReviewTests(unittest.TestCase):
         self.can_review = True
         case.run()
         case.run()
-        self.assertEqual(len(set(self.source_keys)), 1)
+        self.assertEqual(len(set(self.upload_students)), 1)
         self.assertEqual(self.reviews, 1)
-        self.assertEqual(self.logins[-3:], ["student", "teacher", "student"])
+        self.assertEqual(set(self.logins), {"student"})
 
-    def test_unknown_misclassified_stops_before_teacher_login(self):
+    def test_unknown_misclassified_stops_before_review(self):
         self.job["questions"][-1]["question"]["outcome"] = "incorrect"
         with self.assertRaisesRegex(ValueError, "判定"):
             case.run()
         self.assertEqual(self.logins, ["student"])
 
     def test_wrong_crop_prevents_review(self):
-        self.job["questions"][2]["question"]["regions"][0]["y1"] = 0.9
+        cross = next(view["question"] for view in self.job["questions"] if view["question"]["questionNumber"] == "13")
+        cross["regions"][0]["y1"] = 0.9
         with self.assertRaisesRegex(ValueError, "原卷像素"):
             case.run()
         self.assertFalse(self.confirmed)

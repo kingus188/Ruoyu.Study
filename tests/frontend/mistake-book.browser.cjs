@@ -36,7 +36,7 @@ async function run() {
           }
           await page.route('**/worksheet.png*', route => route.fulfill({contentType:'image/png',body:photo}))
           await page.route(/\/extractions\/[^/]+\/(sources|questions\/[^/]+\/images)\//, route => route.fulfill({contentType:'image/png',body:photo}))
-          let failList = !baseline && role === 'teacher' && device === 'desktop'
+          let failList = !baseline && role === 'student' && device === 'desktop'
           await page.route('**/api/emenda/extractions?*', async route => {
             if (failList) return route.fulfill({status:502,json:{success:false}})
             const body = await (await route.fetch()).json()
@@ -52,6 +52,7 @@ async function run() {
           })
           const queueRequests = []
           page.on('request', request => {
+            if (role === 'teacher' && request.url().includes('/api/emenda/')) queueRequests.push(request.url())
             if (/\/mistake\/pending-(?:items|reviews)/.test(request.url())) queueRequests.push(request.url())
           })
           await page.goto('http://127.0.0.1:'+server.address().port+(role==='teacher'?'/teacher/':'/'))
@@ -65,7 +66,8 @@ async function run() {
             failList = false
             await page.getByRole('alert').getByRole('button',{name:'重试'}).click()
           }
-          await page.locator('.upload-card.status-recognized').first().waitFor()
+          if (role === 'student') await page.locator('.upload-card.status-recognized').first().waitFor()
+          else assert.equal(await page.getByRole('region', {name:'上传记录'}).count(), 0)
           await page.locator('.record-card').first().waitFor()
           const capture = async suffix => {
             await page.evaluate(async () => {await document.fonts.ready; await Promise.all([...document.images].filter(i=>i.currentSrc).map(i=>i.decode().catch(()=>{})))})
@@ -80,7 +82,7 @@ async function run() {
             }
             assert.equal(await page.getByLabel('按学生筛选').count(), 0)
           }
-          if (!baseline && count === 2) {
+          if (!baseline && count === 2 && role === 'student') {
             const picker = page.getByRole('dialog', {name:'切换学生'})
             await page.locator('.student-switch').click()
             await picker.waitFor()

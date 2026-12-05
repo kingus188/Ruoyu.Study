@@ -1,5 +1,4 @@
-"""Run the two-page worksheet through the learner and teacher Portal APIs."""
-import hashlib
+"""Run the two-page worksheet through the learner Portal API."""
 import io
 import json
 import math
@@ -19,7 +18,6 @@ from lib.textbook_audio import _file
 
 FIXTURE = E2E / "fixtures/worksheet-review"
 OUTCOMES = {"11": "incorrect", "12": "correct", "13": "incorrect", "14": "unknown"}
-ROOT_CAUSE = "长方形周长应取两条不同边长之和的两倍。"
 
 
 def require(ok, message):
@@ -55,12 +53,11 @@ def request(session, base, path, *, method="GET", image=False, **kwargs):
 def check_questions(job):
     questions = {v["question"]["questionNumber"]: v for v in job["questions"]}
     actual = {n: v["question"]["outcome"] for n, v in questions.items()}
-    require(len(job["questions"]) == len(OUTCOMES) and actual == OUTCOMES,
+    expected = {n: outcome for n, outcome in OUTCOMES.items() if outcome != "correct"}
+    require(job["summary"]["total"] == len(OUTCOMES) and actual == expected,
             f"题号或判定与样本不符，实际得到 {actual}")
-    wrong = [v["itemId"] for n, v in questions.items() if OUTCOMES[n] == "incorrect"]
-    require(all(wrong) and len(set(wrong)) == 2, "两道错题应分别建档")
-    require(all(not v["itemDeleted"] and (bool(v["itemId"]) == (OUTCOMES[n] == "incorrect"))
-                for n, v in questions.items()), "答对或无法判断的题不应建错题档案")
+    item_ids = [v["itemId"] for v in job["questions"] if not v["itemDeleted"]]
+    require(all(item_ids) and len(set(item_ids)) == len(item_ids) == len(expected), "错题应分别建档")
     return questions
 
 
@@ -73,7 +70,7 @@ def check_crop(page, crop, region):
                math.ceil(region["x1"] * w), math.ceil(region["y1"] * h))
         expected = original.crop(box).convert("RGB")
         require(shown.size == expected.size and shown.convert("RGB").tobytes() == expected.tobytes(),
-                "教师裁图与原卷像素不一致")
+                "学生裁图与原卷像素不一致")
 
 
 def run():
@@ -81,17 +78,16 @@ def run():
     require(filename, "缺少专用测试账号文件 E2E_WORKSHEET_ACCOUNTS_FILE")
     accounts = json.loads(_file(filename, private=True).read_bytes())
     student = str(UUID(accounts["student"]["studentId"]))
-    user_url, teacher_url = os.environ["E2E_USER_URL"], os.environ["E2E_TEACHER_URL"]
+    user_url = os.environ["E2E_USER_URL"]
     learner, identity = login(user_url, accounts["accounts"]["student"])
     require(student in [s["id"] for s in identity["students"]], "账号未绑定指定测试学生")
     params = {"studentId": student}
     path = "/api/emenda/extractions"
     require(request(learner, user_url, "/api/emenda/options")["data"]["canUpload"], "学生端未启用拆题")
     pages = [(FIXTURE / f"worksheet-page-{i}.png").read_bytes() for i in (1, 2)]
-    fingerprint = hashlib.sha256(student.encode() + b"".join(hashlib.sha256(p).digest() for p in pages))
     files = [("images", (f"page-{i}.png", p, "image/png")) for i, p in enumerate(pages, start=1)]
     admitted = request(learner, user_url, path, method="POST",
-                       data={**params, "sourceKey": "qa-" + fingerprint.hexdigest()[:48]}, files=files)["data"]
+                       data=params, files=files)["data"]
     job_path = path + "/" + str(UUID(admitted["id"]))
     deadline = time.monotonic() + 900
     while True:
@@ -117,27 +113,26 @@ def run():
     require(request(learner, user_url, other_path, params=params)["data"]["reviewStatus"] == 1, "第 11 题应保持待审核")
     print("通过：学生上传、原图回读、四道题判定与跨页分组", flush=True)
 
-    teacher, _ = login(teacher_url, accounts["accounts"]["teacher"])
-    require(request(teacher, teacher_url, "/api/emenda/options")["data"]["canReview"], "教师未取得审核权限")
-    inspected = request(teacher, teacher_url, job_path, params=params)["data"]
-    require(inspected["version"] == job["version"] and cross in inspected["questions"], "教师看到的题目或版本不一致")
+    require(request(learner, user_url, "/api/emenda/options")["data"]["canReview"], "学生未取得审核权限")
+    inspected = request(learner, user_url, job_path, params=params)["data"]
+    require(inspected["version"] == job["version"] and cross in inspected["questions"], "学生看到的题目或版本不一致")
     for i, (region, page) in enumerate(zip(regions, pages)):
         # Points on Q13's printed prompt and student answer on the two fixture pages.
         x, y = ((0.25, 0.672), (0.25, 0.345))[i]
         require(region["x0"] <= x <= region["x1"] and region["y0"] <= y <= region["y1"],
                 "第 13 题裁图缺少题干或卷面答案")
         image_path = f"{qpath}/images/{inspected['version']}/{i}"
-        check_crop(page, request(teacher, teacher_url, image_path, image=True, params=params), region)
-    item = request(teacher, teacher_url, qpath + "/mistake", params=params)["data"]
+        check_crop(page, request(learner, user_url, image_path, image=True, params=params), region)
+    item = request(learner, user_url, qpath + "/mistake", params=params)["data"]
     if item["reviewStatus"] == 1:
-        request(teacher, teacher_url, qpath + "/review", method="POST", params=params,
-                json={"expectedVersion": inspected["version"], "reviewStatus": 2, "rootCause": ROOT_CAUSE})
+        request(learner, user_url, qpath + "/review", method="POST", params=params,
+                json={"expectedVersion": inspected["version"], "reviewStatus": 2})
     confirmed = request(learner, user_url, qpath + "/mistake", params=params)["data"]
-    require(confirmed["reviewStatus"] == 2 and confirmed["rootCause"] == ROOT_CAUSE, "学生未读到本次审核结果")
+    require(confirmed["reviewStatus"] == 2 and confirmed["rootCause"] == item["rootCause"], "学生未读到本次审核结果")
     fresh, _ = login(user_url, accounts["accounts"]["student"])
-    require(request(fresh, user_url, qpath + "/mistake", params=params)["data"]["rootCause"] == ROOT_CAUSE, "错因未保留")
+    require(request(fresh, user_url, qpath + "/mistake", params=params)["data"]["rootCause"] == item["rootCause"], "错因未保留")
     require(request(fresh, user_url, other_path, params=params)["data"]["reviewStatus"] == 1, "审核误更新了第 11 题")
-    print("通过：教师核对两张裁图并确认，学生重新登录后读到已确认的错因")
+    print("通过：学生核对两张裁图并确认，学生重新登录后读到已确认的错因")
 
 
 if __name__ == "__main__":
