@@ -138,6 +138,48 @@ test('interrupted multi-image executions restore and explicitly resume the compl
   h.stop()
 })
 
+test('single deletion while another chat streams preserves its viewer, draft and remaining history', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const sending = s.send('A'), stream = savedStream(h)
+  stream.write(sseEvent('text', { text: '继续生成' })); await tick()
+  const history = s.refreshHistory()
+  h.responses[1].resolve(Response.json([savedConversation, other].map(id => ({ id, title: id, createdAt: '', updatedAt: '' }))))
+  await history
+  s.draft.value = '未发送的追问'
+  const removing = s.deleteConversation(other)
+  assert.equal(h.requests[2].init.method, 'DELETE')
+  assert.equal(h.requests[2].url, '/api/ai-tutor/tutoring/conversations/' + other + '?studentId=s')
+  h.responses[2].resolve(Response.json({ id: other }))
+  assert.equal(await removing, true); assert.equal(s.busy.value, true)
+  assert.deepEqual(Array.from(s.conversations.value, c => c.id), [savedConversation])
+  assert.equal(s.draft.value, '未发送的追问'); assert.equal(h.requests[0].init.signal.aborted, false)
+  stream.write(doneEvent()); stream.end(); await sending
+  assert.equal(s.conversationId.value, savedConversation)
+  assert.equal(s.history.value.at(-1).content, '继续生成')
+  const current = s.deleteConversation(savedConversation)
+  h.responses[3].resolve(Response.json({ id: savedConversation }))
+  assert.equal(await current, true); assert.equal(s.conversationId.value, null)
+  assert.equal(s.messages.value.length, 0); assert.equal(s.draft.value, '未发送的追问')
+  h.stop()
+})
+
+test('a failed or stale delete cannot remove local history for a different conversation or student', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  s.conversations.value = [{ id: savedConversation }]
+  for (const response of [Response.json({ id: savedExecution }), Response.json({}, { status: 409 })]) {
+    const deleting = s.deleteConversation(savedConversation)
+    h.responses.at(-1).resolve(response)
+    assert.equal(await deleting, false); assert.equal(s.conversations.value.length, 1)
+  }
+  const pending = s.deleteConversation(savedConversation)
+  h.owner.value = 'a:new'; h.student.value = 'new'
+  s.conversations.value = [{ id: savedConversation }]
+  h.responses.at(-1).resolve(Response.json({ id: savedConversation }))
+  assert.equal(await pending, false); assert.equal(s.conversations.value.length, 1)
+  h.stop()
+})
+
 test('clearing saved history uses the student boundary, prevents duplicate writes and keeps unsent input', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
   s.conversations.value = [{ id: savedConversation, title: 'old', createdAt: '', updatedAt: '' }]

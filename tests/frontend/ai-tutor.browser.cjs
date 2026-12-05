@@ -101,13 +101,19 @@ async function serveTutor(req, res, url, json) {
   const [resource, id, action] = url.pathname.slice('/api/ai-tutor/tutoring/'.length).split('/')
   if (resource === 'chat') return startChat(req, res, studentId, json)
   if (resource === 'conversations') {
+    if (req.method === 'DELETE' && id) {
+      const target = conversations.get(id)
+      if (target?.studentId !== studentId || target.hidden) return json({ error: { code: 'CONVERSATION_NOT_FOUND' } }, 404)
+      target.hidden = true
+      return json({ id })
+    }
     assert.equal(req.method, 'GET')
     if (!id) {
-      const rows = [...conversations.values()].filter(c => c.studentId === studentId)
-      return json(rows.map(c => ({ id: c.id, title: 'Fixture', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' })))
+      const rows = [...conversations.values()].filter(c => c.studentId === studentId && !c.hidden)
+      return json(rows.map(c => ({ id: c.id, title: c.title || 'Fixture', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' })))
     }
     const conversation = conversations.get(id)
-    return conversation?.studentId === studentId
+    return conversation?.studentId === studentId && !conversation.hidden
       ? json({ id, messages: conversation.messages, execution: conversation.execution }) : json({}, 404)
   }
   const run = executions.get(id)
@@ -246,6 +252,21 @@ async function screenshot(page, name) {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
+  for (const width of [390, 1440]) {
+    const page = await open(width, 900)
+    await send(page, '第一道练习')
+    const target = conversations.get([...executions.values()].at(-1).conversationId)
+    target.title = '第一道练习'
+    await page.locator('#ai-tutor-input').fill('未提交的草稿')
+    await page.locator('.tutor-history-toggle').click()
+    const remove = page.getByRole('button', { name: '删除对话：第一道练习', exact: true })
+    await remove.click()
+    await page.locator('.tutor-intro').waitFor()
+    check(target.hidden && target.messages.length === 2 && await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'single deletion opens a fresh chat and retains the draft')
+    await page.locator('.tutor-history-toggle').click()
+    await page.getByText('还没有保存的对话。', { exact: true }).waitFor()
+    await page.close()
+  }
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
     const page = await open(width, height)
     await noOverflow(page)

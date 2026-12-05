@@ -4,7 +4,9 @@ The signed-in student portal’s “答疑” page submits real questions and JP
 
 ## Input, history and display
 
-The “对话历史” list starts collapsed. Expanding it loads the selected student's conversations. Each entry shows its title and last update date and time in the browser's local time zone, including seconds. Collapsing the list preserves the open conversation and draft. Selecting an entry opens the saved conversation and collapses the list. History controls are limited to browsing and opening conversations.
+The “对话历史” list starts collapsed. Expanding it loads the selected student's conversations. Each entry shows its title and last update date and time in the browser's local time zone, including seconds. Collapsing the list preserves the open conversation and draft. Selecting an entry opens the saved conversation and collapses the list.
+
+Selecting “删除” on a row immediately requests deletion of that conversation. On success, the conversation disappears from the student's history across linked accounts and devices. The system retains messages, images and execution records. Deleting the open conversation returns to a new chat with any unsent draft or photos. Deleting another conversation preserves the current answer stream and input. An active answer must finish or be stopped before its own conversation can be deleted.
 
 The [AiTutor component](../../../frontend/src/components/AiTutor.vue) uses [useAiTutor](../../../frontend/src/composables/useAiTutor.ts). A fatal streaming UTF-8 decoder preserves split characters; the [SSE decoder](../../../frontend/src/utils/tutorSse.ts) handles CR/LF/CRLF, comments, multiline data and event boundaries independently of network reads. `reasoning` accumulates as display-only thinking, `text` as the answer, `error` marks an incomplete reply, and `done` must match the response conversation/execution IDs. A closed stream without `done`, malformed data or a missing ID never commits local history. The current student page does not downgrade to text or NDJSON; the composable retains that mode only for older callers without a student reference.
 
