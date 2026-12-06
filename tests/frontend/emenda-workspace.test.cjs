@@ -593,7 +593,8 @@ for (const command of ['remove-mistake', 'reanalyze']) {
   })
 }
 
-test('task reanalysis preserves the hint on admission failure and closes on a matching receipt', async () => {
+for (const instruction of ['', '虽然第6题做对了，但是我依然想加入错题本'])
+test('task reanalysis retries the same request and accepts optional hint: ' + instruction, async () => {
   const data = job({ questions: [] }), requests = []
   const p = page((url, options) => {
     if (url.endsWith('/options')) return ok({enabled:true, canReanalyze:true})
@@ -607,8 +608,6 @@ test('task reanalysis preserves the hint on admission failure and closes on a ma
   })
   await flush(); await p.ui.openJob('job1')
   assert.match(await p.html(), /重新分析/)
-  await p.ui.reanalyze('   '); assert.equal(requests.length, 0)
-  const instruction = '虽然第6题做对了，但是我依然想加入错题本'
   await p.ui.reanalyze(instruction); assert.ok(p.ui.error.value)
   await p.ui.reanalyze(instruction)
   assert.equal(requests.length, 2)
