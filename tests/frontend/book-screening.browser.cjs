@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process')
 const path = require('node:path')
 const { chromium } = require('playwright')
 const root = path.resolve(__dirname, '../..')
+const screeningApi = '**/api/vocabulary/students/*/screening**'
 
 async function checkBatchReview(page, task) {
   const candidates = Array.from({ length: 52 }, (_, index) => ({
@@ -42,7 +43,7 @@ async function checkBatchReview(page, task) {
     }
     return ok({ task, pending: pending.length })
   }
-  await page.route('**/screening**', handler)
+  await page.route(screeningApi, handler)
   try {
     await page.reload()
     await page.getByRole('button', { name: '日常', exact: true }).click()
@@ -69,7 +70,7 @@ async function checkBatchReview(page, task) {
     await page.getByRole('button', { name: '下一页' }).click()
     assert(await page.getByRole('checkbox', { name: /keep up.*保持.*已复核/ }).isChecked())
     assert.deepEqual(reviews, ['maintain', 'keep up'])
-  } finally { await page.unroute('**/screening**', handler) }
+  } finally { await page.unroute(screeningApi, handler) }
 }
 
 async function checkGuideSharing(guide, browser, base, width) {
@@ -122,6 +123,20 @@ async function checkGuideSharing(guide, browser, base, width) {
   }
 }
 
+async function openScreeningFromGuide(page, base, section, action) {
+  await page.goto(base + '/guides/book-screening.html')
+  const shortcut = page.locator(section).getByRole('link', { name: '去单词筛查', exact: true })
+  await page.locator('#demo').evaluate(img => img.decode())
+  await shortcut.click()
+  const card = page.getByRole('region', { name: '单词筛查', exact: true })
+  await card.getByRole('button', { name: action, exact: true }).waitFor()
+  assert.equal(await page.getByRole('tab', { name: '学习计划' }).getAttribute('aria-selected'), 'true')
+  assert(await card.evaluate(el => {
+    const bounds = el.getBoundingClientRect()
+    return el === document.activeElement && bounds.top >= 0 && bounds.bottom <= window.innerHeight
+  }))
+}
+
 async function main() {
   const fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
   let browser
@@ -153,7 +168,7 @@ async function main() {
         audioRequests.push({ path: url.pathname, locale })
         return route.fulfill({ json: { success: true, data: { locale, status: 'missing' } } })
       })
-      await page.route('**/screening**', async route => {
+      await page.route(screeningApi, async route => {
         const req = route.request()
         const url = new URL(req.url())
         const body = req.postDataJSON()
@@ -209,6 +224,7 @@ async function main() {
       assert(await guide.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await checkGuideSharing(guide, browser, base, width)
       await guide.close()
+      await openScreeningFromGuide(page, base, 'header', '选择词书，开始筛查')
       await page.getByRole('button', { name: '选择词书，开始筛查' }).click()
       await page.locator('#screen-book').selectOption(book.id)
       await page.getByRole('button', { name: '开始筛查', exact: true }).click()
@@ -232,8 +248,7 @@ async function main() {
       await page.getByRole('button', { name: '切换并继续' }).click()
       await page.getByRole('heading', { name: 'maintain' }).waitFor()
       await page.getByRole('button', { name: '退出筛查' }).click()
-      await notebook()
-      await page.getByRole('button', { name: '继续筛查 →' }).waitFor()
+      await openScreeningFromGuide(page, base, 'footer', '继续筛查 →')
       assert.equal(await page.getByRole('button', { name: '选择词书，开始筛查' }).count(), 0)
       await page.getByRole('button', { name: '查看待加入的 1 个词' }).click()
       assert(await page.getByRole('checkbox', { name: /observe/ }).isChecked())
