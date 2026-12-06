@@ -164,11 +164,11 @@ import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
-import { isJudgedMistake, isRecognizedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
+import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
   emit('saved')
   if (jobDeleted) dismiss()
   else void focusSavedQuestion(id)
@@ -177,11 +177,6 @@ const { options, visible, discoveryError, error, listError, notice, jobs, page, 
   else void loadJobs()
 })
 const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
-const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
-function firstPage(view: EmendaQuestionView) {
-  return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
-}
-const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstPage(a) - firstPage(b)))
 const outcomes = computed(() => {
   const summary = selected.value?.summary
   if (summary?.uncertain !== undefined && summary.requested !== undefined) {
@@ -228,9 +223,9 @@ async function togglePanel(key: string) {
 async function commitDecision(view: EmendaQuestionView) {
   const key = panel.value
   if (writing.value || items.value[view.question.id]?.reviewStatus !== 1) return
-  panel.value = ''
   if (key === 'remove-' + view.question.id) await removeMistake(view.question.id)
   if (key === 'confirm-' + view.question.id && !itemErrors.value[view.question.id]) await review(view)
+  if (panel.value === key) await cancelPanel()
 }
 function toggleConfirmed(id: string) {
   if (expandedConfirmed.value.has(id)) expandedConfirmed.value.delete(id)
@@ -243,6 +238,8 @@ function showQuestionBody(view: EmendaQuestionView) {
 }
 watch([() => selected.value?.id, version], () => {
   panel.value = ''; drafts.value = { task: '' }
+})
+watch(() => selected.value?.id, () => {
   expandedConfirmed.value.clear()
   expandedStatements.value.clear()
 })
@@ -252,8 +249,13 @@ async function focusSavedQuestion(id: string) {
   if (!container.value?.open) return
   const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
     ?? container.value.querySelector<HTMLElement>('.recognition-summary')
-  question?.focus({ preventScroll: true })
-  question?.scrollIntoView({ block: 'start' })
+  const body = question?.closest<HTMLElement>('.detail-body')
+  if (!question || !body) return
+  question.focus({ preventScroll: true })
+  const card = question.getBoundingClientRect(), viewport = body.getBoundingClientRect()
+  if (card.bottom <= viewport.top || card.top >= viewport.bottom) {
+    question.scrollIntoView({ block: 'nearest' })
+  }
 }
 let listScrollTop = 0
 function showDetail(id: string) {

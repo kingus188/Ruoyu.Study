@@ -260,6 +260,56 @@ async function run() {
       assert(!crops.has('q12')); assert.equal(questions.length,0)
       console.log(role+': inline prompts, pending-only removal, task reanalysis and shared confirmation passed')
     }
+    // Check the viewport deep inside a mobile upload, including the network read after removal.
+    const student = portals[0]
+    for (const [action, number, focus] of [['移除', 19, 20], ['确认', 19, 19], ['移除', 24, 23]]) {
+      reset()
+      for (let n = 13; n <= 24; n++) {
+        questions.push(question(n, '题目 ' + n, '作答', '判定依据', q13))
+        crops.set('q' + n, completeCrop); reviews.set('q' + n, 1)
+      }
+      await student.open()
+      const page = student.p, scroller = page.locator('dialog[open] .detail-body')
+      const card = page.locator('[data-question-id=q' + number + ']')
+      await card.getByRole('button', {name:action, exact:true}).click()
+      const commit = card.getByRole('button', {name:action === '确认' ? '确定收录' : '确定移除'})
+      await commit.scrollIntoViewIfNeeded()
+      // Leave room above a visible question so that forcing it to the top would be observable.
+      await card.evaluate(el => {
+        const body = el.closest('.detail-body')
+        if (body.clientHeight > el.clientHeight + 110)
+          body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 100
+      })
+      const offset = el => el.getBoundingClientRect().top - el.closest('.detail-body').getBoundingClientRect().top
+      const oldTop = await card.evaluate(offset)
+      const before = await scroller.evaluate(el => el.scrollTop)
+      assert(before > 1000)
+      const started = Promise.withResolvers(), resume = Promise.withResolvers()
+      if (action === '移除') {
+        await page.route('**/extractions/sample-job?*', async route => {
+          started.resolve(); await resume.promise; await route.fallback()
+        }, {times:1})
+      }
+      await commit.click()
+      if (action === '移除') {
+        await started.promise
+        const visible = await card.isVisible(), during = await scroller.evaluate(el => el.scrollTop)
+        resume.resolve()
+        await page.getByText('已移除这道错题，并清理了关联题图。').waitFor()
+        assert(visible, 'keep the current question visible while fetching the updated upload')
+        assert(Math.abs(during - before) < 80)
+      }
+      const id = 'q' + focus
+      await page.waitForFunction(id => document.activeElement?.getAttribute('data-question-id') === id, id)
+      if (action === '确认') {
+        assert(oldTop > 50, 'the test begins with the card below the top of the viewport')
+        assert(Math.abs(await card.evaluate(offset) - oldTop) < 60, 'a visible confirmation must not snap to the top')
+      }
+      assert(await page.locator('[data-question-id=' + id + ']').evaluate(el => {
+        const rect = el.getBoundingClientRect(), body = el.closest('.detail-body').getBoundingClientRect()
+        return rect.bottom > body.top && rect.top < body.bottom
+      }))
+    }
     const [learner, parent] = portals
     await parent.p.setViewportSize({width:1280,height:900})
     const learnerCard = learner.p.locator('[data-question-id=q12]')
