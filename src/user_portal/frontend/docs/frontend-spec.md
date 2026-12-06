@@ -2,6 +2,8 @@
 
 The student portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
 
+The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. The guide includes a text walkthrough and an opt-in GIF captured from the screening UI using sample vocabulary. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab.
+
 A question-bank worksheet appears as a named PDF download in the normal homework detail attachment list. It uses the active learner's authenticated homework download route.
 
 Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in

@@ -2,7 +2,10 @@
   <section class="screening" aria-label="单词筛查">
     <template v-if="s.view === 'card'">
       <div class="heading"><strong>单词筛查</strong>
-        <button v-if="s.active" class="link" :disabled="s.busy" @click="s.pick">更换词书</button>
+        <div class="heading-links">
+          <a href="/guides/book-screening.html" target="_blank" rel="noopener" aria-label="单词筛查使用说明" title="单词筛查使用说明"><span aria-hidden="true">?</span></a>
+          <button v-if="s.active" class="link" :disabled="s.busy" @click="s.pick">更换词书</button>
+        </div>
       </div>
       <template v-if="s.task">
         <h3>{{ s.task.bookName }}</h3>
@@ -70,6 +73,7 @@ onBeforeUnmount(() => emit('session', false))
 </script>
 
 <style scoped>
+.heading-links {display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading-links a {display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--color-primary,#315d49);text-decoration:none}.heading-links a span {display:grid;place-items:center;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;font:600 14px/1 sans-serif}
 .screening { margin:16px clamp(16px,3vw,24px) 0; padding:16px; border:1px solid var(--color-border); border-radius:12px; background:color-mix(in srgb,var(--color-primary,#315d49) 8%,var(--color-surface-elevated)); display:grid; gap:12px; min-width:0 }
 .heading,.actions,.progress-text,.candidate { display:flex; align-items:center; justify-content:space-between; gap:10px }
 .actions { flex-wrap:wrap }.heading strong { font-size:.95rem }
