@@ -50,6 +50,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
+  const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
+  function firstPage(view: EmendaQuestionView) {
+    return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
+  }
+  const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstPage(a) - firstPage(b)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
@@ -201,11 +206,20 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       const result = await json<EmendaJob>(`${jobUrl(id)}?${studentQuery()}`, {}, signal)
       if (!isCurrent(generation, detail)) return
       if (active(result.data)) { showAdmittedJob(result.data); return }
+      if (refresh && selected.value?.id === id && selected.value.version !== result.data.version) {
+        // Crops use versioned keys. Original pages remain valid for the open upload.
+        for (const [key, image] of Object.entries(images.value)) {
+          if (!key.startsWith('crop:')) continue
+          if (image.url) { URL.revokeObjectURL(image.url); urls.delete(image.url) }
+          delete images.value[key]
+        }
+      }
       selected.value = result.data
       onReadable?.()
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
       if (result.data.status === 'Succeeded') await loadReviews(result.data, generation, detail)
       if (isCurrent(generation, detail)) scheduleListRefresh()
+      return isCurrent(generation, detail)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && cause.status === 404) forgetJob(id)
@@ -221,18 +235,19 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
     if (images.value[key]?.loading || images.value[key]?.url) return
     images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
+    const pending = images.value[key]
     try {
       // Staff deployments can live under /teacher/. Keep the BFF path relative to that mount.
       const path = props.reviewer && url.startsWith('/api/') ? url.slice(1) : url
       const response = await props.fetcher(path, { signal: detailController.signal })
       if (!response.ok) throw new RequestFailure(response.status)
       const blob = await response.blob()
-      if (!isCurrent(generation, detail)) return
+      if (!isCurrent(generation, detail) || images.value[key] !== pending) return
       if (!blob.type.startsWith('image/')) throw new RequestFailure(502)
       const objectUrl = URL.createObjectURL(blob); urls.add(objectUrl)
       images.value = { ...images.value, [key]: { url: objectUrl, error: '', loading: false } }
     } catch (cause) {
-      if (isCurrent(generation, detail)) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
+      if (isCurrent(generation, detail) && images.value[key] === pending) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
     }
   }
   async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
@@ -367,8 +382,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
   async function reloadAfterMutation(jobId: string, committedVersion: number, generation: number, detail: number) {
-    await openJob(jobId)
-    if (!isCurrent(generation, detail + 1) || selected.value?.id !== jobId) return false
+    if (!await openJob(jobId, true) || !isCurrent(generation, detail) || selected.value?.id !== jobId) return false
     if (selected.value.version < committedVersion) {
       error.value = '最新结果尚未同步，请重新打开本次上传核对。'
       return false
@@ -380,7 +394,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const target = job?.questions.find(view => view.question.id === id)
     if (!job || !target || writing.value || detailLoading.value || !canRemoveMistake(target)) return
     const generation = epoch, detail = detailEpoch
-    const cards = job.questions.filter(isRecognizedMistake)
+    const cards = reviewQuestions.value
     const index = cards.indexOf(target)
     const nextId = (cards[index + 1] ?? cards[index - 1])?.question.id ?? ''
     writing.value = true; removingId.value = id; removalError.value = null; notice.value = ''; error.value = ''
@@ -390,7 +404,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
       if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
-      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
+      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) {
+        if (isCurrent(generation, detail) && selected.value?.id === job.id)
+          itemErrors.value[id] = error.value || '题目已移除，请重新读取结果。'
+        return
+      }
       if (selected.value?.questions.some(view => view.question.id === id && isRecognizedMistake(view))) {
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
@@ -400,8 +418,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
-        await openJob(job.id)
-        if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
+        if (await openJob(job.id, true) && isCurrent(generation, detail) && selected.value?.id === job.id) {
           notice.value = isRequestedCorrect(target) && items.value[id]?.reviewStatus === 2
             ? '这道题已确认收录。' : '题目状态已变化，已重新读取本次上传。'
           afterSave?.(selected.value?.questions.some(view => view.question.id === id) ? id : nextId)
@@ -530,5 +547,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

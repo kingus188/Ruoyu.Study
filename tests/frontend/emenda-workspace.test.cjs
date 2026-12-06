@@ -99,7 +99,7 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   const first = deferred(), j = job({ questions: [q('q1', '<img src=x onerror=alert(1)>'), q('q2', '<img src=x onerror=alert(1)>'), q('q3', null)] })
   const p = page((url, options) => url.includes('/q1/images/2/0?') ? first.promise : routes(url, options, { job: j }))
   await flush(); const opening = p.ui.openJob('job1'); await flush()
-  assert.equal(p.ui.questions.value[0].images[0].sourceId, 's2')
+  assert.equal(p.ui.reviewQuestions.value[0].images[0].sourceId, 's2')
   assert.equal(p.calls.filter(call => call.url.includes('/images/')).length, 0)
   const loading = p.ui.loadCrop('q1', 0)
   await p.ui.loadCrop('q1', 1)
@@ -411,7 +411,7 @@ for (const reviewer of [true, false]) test(`authorized portal confirms once (sta
     return routes(url, options, state)
   }, { reviewer })
   await flush(); await p.ui.openJob('job1'); assert.ok(p.calls.every(call => call.url.startsWith(reviewer ? 'api/emenda/' : '/api/emenda/')))
-  const view = p.ui.questions.value[0]
+  const view = p.ui.reviewQuestions.value[0]
   assert.match(await p.html(), />\s*确认\s*</)
   assert.doesNotMatch(await p.html(), /退回此题|整组重交/)
   await p.ui.review(view)
@@ -437,7 +437,7 @@ test('a successful confirmation collapses the card before the detail read finish
   })
   await flush()
   await p.ui.openJob('job1')
-  const review = p.ui.review(p.ui.questions.value[0])
+  const review = p.ui.review(p.ui.reviewQuestions.value[0])
   await flush()
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
   assert.equal(p.ui.items.value.q1.rootCause, 'Tense')
@@ -446,7 +446,7 @@ test('a successful confirmation collapses the card before the detail read finish
   await review
   assert.match(await p.html(), /已收录到错题本，题目详情暂未刷新/)
   p.props.fetcher = async () => ok(null)
-  await p.ui.loadItem(p.ui.questions.value[0])
+  await p.ui.loadItem(p.ui.reviewQuestions.value[0])
   assert.equal(p.ui.items.value.q1.reviewStatus, 2)
   assert.match(await p.html(), /已收录到错题本，题目详情暂未刷新/)
   p.dispose()
@@ -456,7 +456,7 @@ test('legacy options never submit unimplemented adjustment APIs or learner confi
   const p = page((url, options) => url.endsWith('/options') ? ok({ enabled:true, canUpload:true, canReview:false }) : routes(url, options))
   await flush(); await p.ui.openJob('job1')
   assert.doesNotMatch(await p.html(), /修改裁图|添加裁图|>调整这道题</)
-  await p.ui.review(p.ui.questions.value[0])
+  await p.ui.review(p.ui.reviewQuestions.value[0])
   assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
   assert.match(await p.html(), /当前门户尚未开放确认操作/); p.dispose()
 })
@@ -488,7 +488,7 @@ test('a lost adjustment receipt can be retried without reapplying an edit to a c
   })
   await flush()
   await p.ui.openJob('job1')
-  const adjust = () => p.ui.adjustQuestion(p.ui.questions.value[0], ' Include the last line. ')
+  const adjust = () => p.ui.adjustQuestion(p.ui.reviewQuestions.value[0], ' Include the last line. ')
   await adjust()
   await adjust()
   assert.equal(requests.length, 2)
@@ -622,7 +622,7 @@ test('task reanalysis retries the same request and accepts optional hint: ' + in
 
 test('review requires a positive current revision and sends it without refreshing', async () => {
   const p = page((url, options) => options.method === 'POST' ? fail(409, 'CONFLICT') : routes(url, options), { reviewer: true })
-  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
+  await flush(); await p.ui.openJob('job1'); const view = p.ui.reviewQuestions.value[0]
   p.ui.selected.value.version = 0
   await p.ui.review(view, 2); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
   p.ui.selected.value.version = 2
@@ -642,7 +642,7 @@ for (const timing of ['during', 'after']) test(`late same-detail item reload ${t
     }
     return routes(url, options)
   }, { reviewer: true })
-  await flush(); await p.ui.openJob('job1'); const view = p.ui.questions.value[0]
+  await flush(); await p.ui.openJob('job1'); const view = p.ui.reviewQuestions.value[0]
   delaying = true; const reload = p.ui.loadItem(view); await flush()
   const reviewing = p.ui.review(view, 2); await flush()
   if (timing === 'after') {
@@ -662,7 +662,7 @@ for (const timing of ['during', 'after']) test(`late same-detail item reload ${t
 test('confirmed question opens for inspection without a practice request or form', async () => {
   const p = page((url, options) => routes(url, options, { reviewStatus: 2 }))
   await flush(); await p.ui.openJob('job1')
-  p.ui.toggleConfirmed(p.ui.questions.value[0].question.id)
+  p.ui.toggleConfirmed(p.ui.reviewQuestions.value[0].question.id)
   const html = await p.html()
   assert.match(html, /Check the tense/)
   assert.match(html, /<details class="analysis-details"><summary>查看答案与解题过程<\/summary>/)
@@ -673,7 +673,7 @@ test('confirmed question opens for inspection without a practice request or form
 
 for (const receipt of [{success:false}, {}]) test(`review requires explicit success in receipt ${JSON.stringify(receipt)}`, async () => {
   const p = page((url, options) => options.method === 'POST' ? ok(receipt) : routes(url, options), { reviewer: true })
-  await flush(); await p.ui.openJob('job1'); await p.ui.review(p.ui.questions.value[0], 2)
+  await flush(); await p.ui.openJob('job1'); await p.ui.review(p.ui.reviewQuestions.value[0], 2)
   assert.equal(p.ui.items.value.q1.reviewStatus, 1)
   assert.equal(p.ui.notice.value, ''); assert.match(p.ui.error.value, /暂不可用/); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
 })
