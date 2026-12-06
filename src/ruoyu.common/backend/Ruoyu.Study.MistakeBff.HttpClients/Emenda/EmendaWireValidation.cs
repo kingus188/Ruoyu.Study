@@ -31,6 +31,8 @@ internal static class EmendaWireValidation
             if (type == typeof(EmendaJob) && property.Name == nameof(EmendaJob.Summary)) continue;
             if ((type == typeof(EmendaQuestion) || type == typeof(EmendaQuestionView)) && property.Name == nameof(EmendaQuestion.IncludedByRequest) && !value.TryGetProperty("includedByRequest", out _))
                 continue;
+            if (type == typeof(RemovalReceipt) && property.Name == nameof(RemovalReceipt.JobDeleted) && !value.TryGetProperty("jobDeleted", out _))
+                continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
                 || type == typeof(MistakeContentImageDto) && property.Name is "DisplayUrl" or "ThumbnailUrl" or "DetailUrl" or "FullscreenUrl" or "OriginalUrl"

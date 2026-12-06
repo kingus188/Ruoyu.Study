@@ -117,7 +117,7 @@ public sealed class EmendaBoundaryTests : IDisposable
             Assert.Equal(409, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         }
         ItemResponse(MistakeReviewStatus.PendingReview);
-        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         Assert.Equal(200, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         Assert.Equal(503, Code(await Controller(enabled: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);

@@ -10,7 +10,7 @@ Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).
 
-Confirming the last collected question closes the upload detail, removes the upload from the list and refreshes the confirmed mistake book. Confirmed items keep their question images.
+Confirming or removing the last pending question closes the upload detail, removes the upload from the list and refreshes the confirmed mistake book. Confirmed items keep their question images.
 
 ## Default worksheet extraction
 

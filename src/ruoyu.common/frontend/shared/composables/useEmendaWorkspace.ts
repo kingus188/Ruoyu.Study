@@ -142,7 +142,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     for (const [number, rows] of learnerPages) {
       learnerPages.set(number, rows.filter(row => row.id !== jobId))
     }
-    updateLearnerRows()
+    if (props.reviewer) jobs.value = jobs.value.filter(job => job.id !== jobId)
+    else updateLearnerRows()
+    listing.value = false
     if (admission.value?.id === jobId) admission.value = null
     afterSave?.('', true)
   }
@@ -399,11 +401,15 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const nextId = (cards[index + 1] ?? cards[index - 1])?.question.id ?? ''
     writing.value = true; removingId.value = id; removalError.value = null; notice.value = ''; error.value = ''
     try {
-      const result = await json<{ questionId: string; version: number }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
+      const result = await json<{ questionId: string; version: number; jobDeleted?: boolean }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
       if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
+      if (result.data.jobDeleted === true) {
+        forgetJob(job.id)
+        return
+      }
       if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) {
         if (isCurrent(generation, detail) && selected.value?.id === job.id)
           itemErrors.value[id] = error.value || '题目已移除，请重新读取结果。'

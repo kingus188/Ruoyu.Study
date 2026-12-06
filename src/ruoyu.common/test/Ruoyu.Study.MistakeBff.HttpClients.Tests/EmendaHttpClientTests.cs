@@ -721,13 +721,14 @@ public sealed class EmendaHttpClientTests
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
     private static EmendaHttpClient CreateClient(HttpClient http, EmendaServiceOptions options) => new(http, options, new EmendaStudentAssertionSigner(options));
     [Theory]
+    [InlineData(200, true, true, 200, true)]
     [InlineData(200, true, true, 200)]
     [InlineData(200, false, true, 502)]
     [InlineData(200, true, false, 502)]
     [InlineData(202, true, true, 502)]
     [InlineData(405, true, true, 503)]
     [InlineData(409, false, true, 409)]
-    public async Task RemoveMistakeRequiresBoundReceiptAndCompletedCleanup(int status, bool cleaned, bool matchesTarget, int expected)
+    public async Task RemoveMistakeRequiresBoundReceiptAndCompletedCleanup(int status, bool cleaned, bool matchesTarget, int expected, bool final = false)
     {
         var job = Job();
         var target = job.Questions.Single();
@@ -739,12 +740,14 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(job.Version, json.RootElement.GetProperty("expectedVersion").GetInt32());
             Assert.Equal(target.ItemId, json.RootElement.GetProperty("itemId").GetGuid());
             Assert.Equal((int)MistakeReviewStatus.PendingReview, json.RootElement.GetProperty("expectedReviewStatus").GetInt32());
-            return Response(new { jobId = JobId, studentId = Student, questionId = matchesTarget ? QuestionId : Guid.NewGuid(),
-                itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }, (HttpStatusCode)status);
+            var body = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(new { jobId = JobId, studentId = Student,
+                questionId = matchesTarget ? QuestionId : Guid.NewGuid(), itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }))!;
+            if (final) body["jobDeleted"] = true;
+            return Response(body, (HttpStatusCode)status);
         }));
         var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var remove = () => client.RemoveMistakeAsync(job, target, default);
-        if (expected == 200) await remove();
+        if (expected == 200) Assert.Equal(final, await remove());
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(remove)).StatusCode);
     }
 
