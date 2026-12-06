@@ -1,5 +1,6 @@
 <template>
-  <BookScreeningGuide v-if="guideVisible" />
+  <WorksheetUploadGuide v-if="guideVisible && guidePage === 'worksheet-upload'" />
+  <BookScreeningGuide v-else-if="guideVisible" />
   <PortalShell
     v-else
     v-slot="{ requestPortalSwitch }"
@@ -27,7 +28,7 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      :description="guidePage ? '登录后将打开《用单词筛查整理生词本》。' : '登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。'"
+      :description="guidePage ? `登录后将打开《${guideTitle}》。` : '登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。'"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -149,7 +150,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" :stay-on-site="guidePage || !!pendingLink" />
+    <LoginDialog role="student" :stay-on-site="!!guidePage || !!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector />
     <ToastDisplay />
@@ -178,7 +179,7 @@ import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
-import { isScreeningGuidePage, useAuth } from './composables/useAuth'
+import { currentGuide, useAuth } from './composables/useAuth'
 import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
@@ -281,7 +282,9 @@ watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
-const guidePage = isScreeningGuidePage()
+const guidePage = currentGuide()
+const guideTitle = guidePage === 'worksheet-upload' ? '上传错题并收录到错题本' : '用单词筛查整理生词本'
+const WorksheetUploadGuide = defineAsyncComponent(() => import('./components/WorksheetUploadGuide.vue'))
 const guideVisible = computed(() => guidePage && isLoggedIn.value && ['ready', 'noAccess', 'noLinkedLearner'].includes(studentLanding.value))
 const BookScreeningGuide = defineAsyncComponent(() => import('./components/BookScreeningGuide.vue'))
 const showChangePassword = ref(false)
@@ -307,6 +310,10 @@ const applyStudentLink = (): boolean => {
   // An account linked to several students switches to the one the reminder is about.
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
   if (target && target.id !== selectedStudent.value?.id) selectStudent(target)
+  if (link.go === 'worksheet-upload') {
+    activeTab.value = 'mistakes'
+    return true
+  }
   if (link.go === 'homework') {
     linkedHomeworkId.value = link.id ?? null
     activeTab.value = 'homework'

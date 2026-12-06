@@ -4,6 +4,8 @@ The student portal and its administration console share the [frontend release no
 
 The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. The guide includes a text walkthrough and an opt-in GIF captured from the screening UI using sample vocabulary. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab. Both the header and footer link to the screening card under Daily → Vocabulary → Learning plan. Following either link focuses the card in the same tab so the learner can select a book or resume saved progress.
 
+The worksheet upload card and the guide directory both link to `/guides/worksheet-upload.html`. This signed-in article follows the same sharing and opt-in animation behavior. It covers page order, admission, recognition, corrections, confirmation and recovery. Its action returns to the Mistakes tab.
+
 A question-bank worksheet appears as a named PDF download in the normal homework detail attachment list. It uses the active learner's authenticated homework download route.
 
 Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
