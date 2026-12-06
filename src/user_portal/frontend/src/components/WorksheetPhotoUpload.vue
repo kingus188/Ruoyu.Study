@@ -8,7 +8,7 @@
         <h2 id="capture-heading">{{ heading }}</h2>
         <p>{{ mode ? '请按页序重新选齐整组照片。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
       </div>
-      <span class="mistake-capture-seal" aria-hidden="true">采</span>
+      <a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a>
     </header>
 
     <input ref="picker" hidden type="file" accept="image/jpeg,image/png" multiple @change="picked">
@@ -156,7 +156,7 @@ defineExpose({ startResubmission })
 .mistake-capture-kicker, small { color: var(--ink-muted); font-size: 12px; }
 h2 { font: 600 clamp(18px, 3vw, 22px)/1.4 var(--font-display); margin: 4px 0; }
 p { font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
-.mistake-capture-seal { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 1px solid var(--seal); border-radius: 7px; color: var(--seal); transform: rotate(4deg); font: 18px var(--font-display); }
+.capture-guide { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--seal); border-radius: 50%; color: var(--seal); font-weight: 650; text-decoration: none; }
 button { font: inherit; cursor: pointer; color: inherit; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }

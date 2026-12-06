@@ -41,6 +41,7 @@ export default defineConfig({
       // The administration console (ADR-0030) is its own page, so student bundles never load it.
       input: {
         index: resolve(__dirname, 'index.html'),
+        worksheetGuide: resolve(__dirname, 'guides/worksheet-upload.html'),
         screeningGuide: resolve(__dirname, 'guides/book-screening.html'),
         console: resolve(__dirname, 'console/index.html'),
       },

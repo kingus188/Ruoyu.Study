@@ -27,7 +27,12 @@ const studentLanding = ref<StudentLanding>('ready')
 const dualPortalAccess = ref(false)
 
 // Shared guides keep the reader on the article through password, SMS and session restoration.
-export const isScreeningGuidePage = () => window.location?.pathname === '/guides/book-screening.html'
+export function currentGuide() {
+  switch (window.location?.pathname) {
+    case '/guides/book-screening.html': return 'book-screening'
+    case '/guides/worksheet-upload.html': return 'worksheet-upload'
+  }
+}
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -275,7 +280,7 @@ export function useAuth() {
 
   async function resolveLanding(data: LoginResponse) {
     dualPortalAccess.value = hasDualPortalAccess(data, userInfo.value?.userId || '')
-    if (data.isTeacher === true && data.studentPortalEnabled !== true && !isScreeningGuidePage()) {
+    if (data.isTeacher === true && data.studentPortalEnabled !== true && !currentGuide()) {
       await enterTeacherPortal()
       return
     }

@@ -5,7 +5,7 @@
  * the same convention `portalSwitch` relies on, so a link is `<origin>/?go=...`.
  * A link only chooses where to land: signing in and every permission check stay unchanged.
  */
-const TARGETS = ['vocabulary', 'listening', 'homework', 'book-screening'] as const
+const TARGETS = ['vocabulary', 'listening', 'homework', 'book-screening', 'worksheet-upload'] as const
 export type StudentLinkTarget = typeof TARGETS[number]
 
 export interface StudentLink {
