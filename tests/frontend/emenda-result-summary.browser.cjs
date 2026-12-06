@@ -160,7 +160,7 @@ async function run() {
     await student.inspect()
     await student.dialog.getByRole('button', {name:'重新分析'}).click()
     const submitHint = student.dialog.getByRole('button', {name:'开始分析'})
-    assert(await submitHint.isDisabled())
+    assert(await submitHint.isEnabled())
     await student.dialog.locator('.task-editor textarea').fill(hint)
     await submitHint.click()
     await student.dialog.getByRole('alert').waitFor()

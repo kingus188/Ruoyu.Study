@@ -415,7 +415,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function reanalyze(text: string) {
     const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || !instruction || instruction.length > 2000) return
+    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > 2000) return
     const generation = epoch, detail = detailEpoch
     const prior = reanalysisKeys.get(job.id)
     const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()

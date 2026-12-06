@@ -5,16 +5,16 @@
     </label>
     <div class="hint-footer">
       <button type="button" :disabled="busy" @click="emit('close')">收起</button>
-      <button type="submit" class="send" :disabled="!submit || busy || !draft.trim()">{{ busy ? '处理中…' : action }}<span v-if="!submit"> · 即将开放</span></button>
+      <button type="submit" class="send" :disabled="!submit || busy || (!allowEmpty && !draft.trim())">{{ busy ? '处理中…' : action }}<span v-if="!submit"> · 即将开放</span></button>
     </div>
   </form>
 </template>
 <script setup lang="ts">
 const draft = defineModel<string>({ default: '' })
-const props = defineProps<{ label: string; placeholder: string; action: string; busy: boolean; submit?: (text: string) => Promise<void> }>()
+const props = defineProps<{ label: string; placeholder: string; action: string; busy: boolean; allowEmpty?: boolean; submit?: (text: string) => Promise<void> }>()
 const emit = defineEmits<{ close: [] }>()
 function send() {
-  if (props.submit && !props.busy && draft.value.trim()) void props.submit(draft.value.trim())
+  if (props.submit && !props.busy && (props.allowEmpty || draft.value.trim())) void props.submit(draft.value.trim())
 }
 </script>
 <style scoped>

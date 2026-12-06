@@ -31,6 +31,31 @@ public sealed class EmendaHttpBoundaryTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("  Check page two  ")]
+    public async Task WholeWorksheetForwardsOnlyTheCurrentOptionalHint(string? hint)
+    {
+        var jobId = Guid.NewGuid();
+        var key = Guid.NewGuid();
+        var job = new EmendaJob(jobId, Student, 7, "Succeeded", 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+            [new(Guid.NewGuid(), "original.png", "image/png", 3, "hash", 10, 10, 1)], []);
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        upstream.Setup(c => c.GetJobAsync(jobId, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        upstream.Setup(c => c.ReanalyzeAsync(job, 1, key, hint == null ? "" : hint.Trim(),
+            It.Is<int[]>(s => s.Length == 9), It.IsAny<CancellationToken>())).ReturnsAsync("Queued");
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        using var factory = Configure(fixture, upstream, new EmendaServiceOptions { Enabled = true, TaskReanalysisEnabled = true });
+        using var client = factory.CreateClient();
+        SignIn(client);
+        var body = new Dictionary<string, object> { ["expectedVersion"] = 1, ["requestKey"] = key };
+        if (hint is not null) body.Add("instruction", hint);
+        using var response = await client.PostAsJsonAsync($"/api/emenda/extractions/{jobId}/reanalyze?studentId={Student}", body);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        upstream.VerifyAll();
+    }
+
     [Fact]
     public async Task HistoricalExtractionRouteIsAbsent()
     {
