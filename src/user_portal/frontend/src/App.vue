@@ -1,5 +1,7 @@
 <template>
+  <BookScreeningGuide v-if="guideVisible" />
   <PortalShell
+    v-else
     v-slot="{ requestPortalSwitch }"
     role="student"
     role-name="学生"
@@ -25,7 +27,7 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。"
+      :description="guidePage ? '登录后将打开《用单词筛查整理生词本》。' : '登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。'"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -130,6 +132,7 @@
           @change-password="showChangePassword = true"
           @logout="handleLogout"
         />
+        <a class="guide-entry" href="/guides/index.html" target="_blank" rel="noopener">使用指南<span aria-hidden="true">↗</span></a>
       </div>
     </template>
 
@@ -146,7 +149,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" :stay-on-site="!!pendingLink" />
+    <LoginDialog role="student" :stay-on-site="guidePage || !!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector />
     <ToastDisplay />
@@ -154,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, nextTick } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from 'vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
@@ -175,7 +178,7 @@ import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
 import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
-import { useAuth } from './composables/useAuth'
+import { isScreeningGuidePage, useAuth } from './composables/useAuth'
 import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
@@ -278,6 +281,9 @@ watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
+const guidePage = isScreeningGuidePage()
+const guideVisible = computed(() => guidePage && isLoggedIn.value && ['ready', 'noAccess', 'noLinkedLearner'].includes(studentLanding.value))
+const BookScreeningGuide = defineAsyncComponent(() => import('./components/BookScreeningGuide.vue'))
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
@@ -379,7 +385,7 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 // count query only serves login/student changes made away from that page. Sign-out always runs
 // so the badge resets instead of surviving into the next session.
 watch(() => [isLoggedIn.value, studentLanding.value, selectedStudent.value?.id] as const, () => {
-  if (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework')) void refreshHomeworkBadge()
+  if (!guidePage && (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework'))) void refreshHomeworkBadge()
 }, { immediate: true })
 
 watch([isLoggedIn, studentLanding], ([newVal]) => {
@@ -404,6 +410,7 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
+.guide-entry { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 10px 16px; margin-top: 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-primary); text-decoration: none; }
 .plan-settings { display: grid; gap: 14px; }
 
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }

@@ -72,6 +72,56 @@ async function checkBatchReview(page, task) {
   } finally { await page.unroute('**/screening**', handler) }
 }
 
+async function checkGuideSharing(guide, browser, base, width) {
+  const expected = base + '/guides/book-screening.html'
+  await guide.goto(expected + '?source=example#walkthrough')
+  await guide.bringToFront()
+  await guide.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+  const copy = guide.getByRole('button', { name: '复制分享链接' })
+  await copy.click()
+  await guide.getByText('分享链接已复制', { exact: true }).waitFor()
+  const shared = await guide.evaluate(() => navigator.clipboard.readText())
+  assert.equal(shared, expected)
+
+  await guide.evaluate(() => {
+    document.execCommand = () => false
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+  })
+  await copy.click()
+  const manual = guide.getByRole('textbox', { name: '请长按或选中下方链接复制' })
+  assert.equal(await manual.inputValue(), shared)
+  assert(await manual.evaluate(input => input.selectionStart === 0 && input.selectionEnd === input.value.length))
+
+  const guest = await browser.newPage({ viewport: { width, height: 844 } })
+  try {
+    if (width >= 1024) {
+      // A teacher opening the article stays here through both sign-in and session restoration.
+      await guest.route(/\/api\/auth\/(?:[^/]+-login|me)$/, async route => {
+        const response = await route.fetch()
+        const account = await response.json()
+        await route.fulfill({ json: { ...account, isTeacher: true, studentPortalEnabled: false, students: [], hasStudent: false } })
+      })
+    }
+    await guest.goto(shared)
+    const invitation = guest.getByText('登录后将打开《用单词筛查整理生词本》。')
+    await invitation.waitFor()
+    const article = guest.getByRole('heading', { name: '用单词筛查整理生词本', exact: true })
+    assert.equal(await article.count(), 0)
+    await guest.reload()
+    await guest.locator('.login-landing-btn').click()
+    await guest.getByLabel('账号', { exact: true }).fill('fixture-account')
+    await guest.getByLabel('密码', { exact: true }).fill('fixture-password')
+    await guest.getByLabel('密码', { exact: true }).press('Enter')
+    await article.waitFor()
+    assert.equal(guest.url(), shared)
+    await guest.reload()
+    await article.waitFor()
+    assert.equal(guest.url(), shared)
+  } finally {
+    await guest.context().close()
+  }
+}
+
 async function main() {
   const fixture = spawn(process.execPath, ['tests/frontend/vocabulary-fixture.cjs'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
   let browser
@@ -143,6 +193,22 @@ async function main() {
         await page.getByRole('tab', { name: '学习计划' }).click()
       }
       await notebook()
+      const guideOpened = page.waitForEvent('popup')
+      const help = page.getByRole('link', { name: '单词筛查使用说明', exact: true })
+      assert.equal(await help.innerText(), '?')
+      await help.click()
+      const guide = await guideOpened
+      await guide.getByRole('heading', { name: '用单词筛查整理生词本' }).waitFor()
+      await guide.getByRole('button', { name: '播放动图' }).click()
+      await guide.waitForFunction(() => {
+        const image = document.querySelector('#demo')
+        return image.src.endsWith('.gif') && image.complete && image.naturalWidth > 0
+      })
+      await guide.getByRole('button', { name: '停止动图' }).click()
+      assert(await guide.locator('#demo').evaluate(img => img.src.endsWith('.png')))
+      assert(await guide.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await checkGuideSharing(guide, browser, base, width)
+      await guide.close()
       await page.getByRole('button', { name: '选择词书，开始筛查' }).click()
       await page.locator('#screen-book').selectOption(book.id)
       await page.getByRole('button', { name: '开始筛查', exact: true }).click()
@@ -205,6 +271,14 @@ async function main() {
         await capture('screening-question')
       }
       await checkBatchReview(page, task)
+      await page.getByRole('button', { name: '我的', exact: true }).click()
+      const directoryOpened = page.waitForEvent('popup')
+      await page.getByRole('link', { name: '使用指南' }).click()
+      const directory = await directoryOpened
+      await directory.getByRole('heading', { name: '使用指南' }).waitFor()
+      await directory.getByRole('link', { name: /用单词筛查整理生词本/ }).click()
+      await directory.getByRole('heading', { name: '用单词筛查整理生词本' }).waitFor()
+      await directory.close()
       await page.close()
     }
   } finally { await browser?.close(); fixture.kill() }
