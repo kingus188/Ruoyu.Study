@@ -13,6 +13,8 @@ async function run() {
   const browser = await chromium.launch()
   const output = process.env.EMENDA_SCREENSHOT_DIR
   if (output) fs.mkdirSync(output, { recursive: true })
+  let resumeList
+  const finalListRead = new Promise(resolve => { resumeList = resolve })
   try {
     const paper = await browser.newPage({ viewport: { width: 740, height: 1080 } })
     await paper.goto(pathToFileURL(path.join(__dirname, 'fixtures/emenda-worksheet.html')).href)
@@ -61,6 +63,7 @@ async function run() {
         if (endpoint.endsWith('/extractions') || endpoint.endsWith('/sample-job')) {
           const list = endpoint.endsWith('/extractions')
           if (confirmed.size === questions.length) {
+            if (list) await finalListRead
             return list ? ok([]) : route.fulfill({status:404,json:{success:false}})
           }
           const candidates = found ? questions : []
@@ -101,7 +104,7 @@ async function run() {
         if (endpoint.endsWith('/review')) {
           assert.equal(route.request().postDataJSON().reviewStatus, 2)
           confirmed.add(id)
-          return ok({ success: true, jobDeleted: confirmed.size === questions.length })
+          return ok({ success: true, jobDeleted: false, jobArchived: confirmed.size === questions.length })
         }
         if (endpoint.endsWith('/mistake')) return ok({ id: target.itemId, reviewStatus: confirmed.has(id) ? 2 : 1 })
         return route.continue()
@@ -182,9 +185,11 @@ async function run() {
     }
     await student.dialog.waitFor({state:'hidden'})
     await student.p.locator('.upload-card').waitFor({state:'hidden'})
+    resumeList()
     assert.equal(confirmed.size, 2)
     assert.deepEqual(errors, [])
   } finally {
+    resumeList()
     await browser.close()
     await new Promise(resolve => server.close(resolve))
   }

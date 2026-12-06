@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -117,8 +118,11 @@ public sealed class EmendaBoundaryTests : IDisposable
             Assert.Equal(409, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         }
         ItemResponse(MistakeReviewStatus.PendingReview);
-        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        Assert.Equal(200, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).ReturnsAsync((true, false));
+        var response = Assert.IsType<OkObjectResult>(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default));
+        var receipt = JsonSerializer.SerializeToElement(response.Value).GetProperty("data");
+        Assert.True(receipt.GetProperty("jobArchived").GetBoolean());
+        Assert.False(receipt.GetProperty("jobDeleted").GetBoolean());
         Assert.Equal(503, Code(await Controller(enabled: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
     }

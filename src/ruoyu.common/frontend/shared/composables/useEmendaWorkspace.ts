@@ -44,7 +44,13 @@ export function isRecognizedMistake(view: EmendaQuestionView) {
 export function isRequestedCorrect(view: EmendaQuestionView) {
   return view.question.outcome === 'correct' && view.includedByRequest === true
 }
-export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, jobDeleted?: boolean) => void, onReturnToList?: () => void) {
+type JobReceipt = { jobArchived?: boolean; jobDeleted?: boolean }
+
+function closesUpload(receipt: JobReceipt) {
+  return receipt.jobArchived === true || receipt.jobDeleted === true
+}
+
+export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, uploadClosed?: boolean) => void, onReturnToList?: () => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
@@ -401,12 +407,12 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const nextId = (cards[index + 1] ?? cards[index - 1])?.question.id ?? ''
     writing.value = true; removingId.value = id; removalError.value = null; notice.value = ''; error.value = ''
     try {
-      const result = await json<{ questionId: string; version: number; jobDeleted?: boolean }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
+      const result = await json<JobReceipt & { questionId: string; version: number }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
       if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
-      if (result.data.jobDeleted === true) {
+      if (closesUpload(result.data)) {
         forgetJob(job.id)
         return
       }
@@ -419,7 +425,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
       }
-      notice.value = isRequestedCorrect(target) ? '已移除，原题和作答已保留。' : '已移除这道错题，并清理了关联题图。'
+      notice.value = isRequestedCorrect(target) ? '已移除，原题和作答已保留。' : '这道错题已从本次清单移除。'
       afterSave?.(nextId)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
@@ -518,10 +524,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ success?: boolean; jobDeleted?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
+      const result = await json<JobReceipt & { success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
       if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
-      if (result.data.jobDeleted && selected.value) {
+      if (closesUpload(result.data) && selected.value) {
         forgetJob(selected.value.id)
         return
       }

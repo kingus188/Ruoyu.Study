@@ -255,7 +255,7 @@ async function run() {
       await portal.open()
       await remove(card(12)).click()
       await card(12).getByRole('button',{name:'确定移除'}).click()
-      await p.getByText('已移除这道错题，并清理了关联题图。').waitFor()
+      await p.getByText('这道错题已从本次清单移除。').waitFor()
       await card(12).waitFor({state:'detached'})
       assert(!crops.has('q12')); assert.equal(questions.length,0)
       console.log(role+': inline prompts, pending-only removal, task reanalysis and shared confirmation passed')
@@ -295,7 +295,7 @@ async function run() {
         await started.promise
         const visible = await card.isVisible(), during = await scroller.evaluate(el => el.scrollTop)
         resume.resolve()
-        await page.getByText('已移除这道错题，并清理了关联题图。').waitFor()
+        await page.getByText('这道错题已从本次清单移除。').waitFor()
         assert(visible, 'keep the current question visible while fetching the updated upload')
         assert(Math.abs(during - before) < 80)
       }

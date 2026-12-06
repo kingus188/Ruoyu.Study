@@ -122,12 +122,12 @@
                   @keydown.esc.stop.prevent="cancelPanel">
                   <template v-if="panel === 'remove-' + view.question.id">
                     <strong>从本次清单移除{{ questionName(view) }}？</strong>
-                    <p>{{ isRequestedCorrect(view) ? '这道题会从错题清单移除，原题和作答会保留。' : '这道题及其裁图将从本次上传中移除，上传原图会保留。' }}</p>
+                    <p>{{ isRequestedCorrect(view) ? '这道题会从错题清单移除，原题和作答会保留。' : '这道题将从本次错题清单移除。' }}</p>
                   </template>
                   <template v-else>
                     <strong>将{{ questionName(view) }}收录到错题本？</strong>
                     <p>收录后，无法再从本次上传中移除这道题。</p>
-                    <p v-if="pendingCount === 1">全部错题入库后，本次上传和原图会自动清理，题目裁图保存在错题本。</p>
+                    <p v-if="pendingCount === 1">处理完最后一道错题后，本次上传将从列表移除。已收录的题图仍可在错题本查看。</p>
                   </template>
                   <div class="check-actions">
                     <button type="button" data-panel-focus @click="cancelPanel">取消</button>
@@ -168,9 +168,9 @@ import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../c
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, jobDeleted) => {
+const { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
-  if (jobDeleted) dismiss()
+  if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
 }, () => {
   if (container.value?.open) dismiss()
