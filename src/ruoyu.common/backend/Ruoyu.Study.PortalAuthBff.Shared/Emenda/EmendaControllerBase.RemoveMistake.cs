@@ -21,7 +21,7 @@ public abstract partial class EmendaControllerBase
             return Failure(409, "EMENDA_CONFLICT");
         if (target.ItemId == null || (await RequireMistakeAsync(job, question, ct)).ReviewStatus != MistakeReviewStatus.PendingReview)
             return Failure(409, "EMENDA_REVIEW_REJECTED");
-        await EmendaClient.RemoveMistakeAsync(job, target, ct);
-        return Ok(new { success = true, data = new { questionId = question, version = job.Version + 1 } });
+        var jobDeleted = await EmendaClient.RemoveMistakeAsync(job, target, ct);
+        return Ok(new { success = true, data = new { questionId = question, version = job.Version + 1, jobDeleted } });
     }, ct);
 }
