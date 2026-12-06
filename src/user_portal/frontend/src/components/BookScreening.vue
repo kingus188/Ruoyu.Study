@@ -1,5 +1,5 @@
 <template>
-  <section class="screening" aria-label="单词筛查">
+  <section id="book-screening" class="screening" aria-label="单词筛查" tabindex="-1">
     <template v-if="s.view === 'card'">
       <div class="heading"><strong>单词筛查</strong>
         <div class="heading-links">

@@ -289,7 +289,7 @@ const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const vocabPageRef = ref<HTMLElement | null>(null)
 
-// A teacher reminder link (?go=...) lands once, after signing in when needed. The parameters are
+// A student link (?go=...) lands once, after signing in when needed. The parameters are
 // removed from the address at once so a reload or a shared screenshot does not repeat them.
 const pendingLink = ref<StudentLink | null>(parseStudentLink(window.location.search))
 if (pendingLink.value) {
@@ -313,8 +313,18 @@ const applyStudentLink = (): boolean => {
     return true
   }
   vocabularySession.value = false
-  dailyModule.value = link.go
   activeTab.value = 'daily'
+  if (link.go === 'book-screening') {
+    dailyModule.value = 'vocabulary'
+    vocabularySection.value = 'plans'
+    void nextTick(() => {
+      const card = document.getElementById('book-screening')
+      card?.focus({ preventScroll: true })
+      card?.scrollIntoView({ block: 'center' })
+    })
+  } else {
+    dailyModule.value = link.go
+  }
   return true
 }
 

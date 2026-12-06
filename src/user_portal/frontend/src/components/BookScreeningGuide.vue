@@ -14,7 +14,10 @@
       <header>
         <h1>用单词筛查整理生词本</h1>
         <p class="intro">从一本词书里挑出还不熟的词，核对后再加入自己的生词本。</p>
-        <a class="demo-jump" href="#walkthrough">看操作动图 ↓</a>
+        <div class="guide-actions">
+          <a class="screening-link" :href="screeningUrl">去单词筛查</a>
+          <a class="demo-jump" href="#walkthrough">看操作动图 ↓</a>
+        </div>
       </header>
       <div class="guide-layout">
         <article aria-label="单词筛查步骤">
@@ -48,6 +51,7 @@
           <figcaption>橙色框标出这一步要点击的按钮。<a href="screening-demo.gif" download>保存 GIF</a></figcaption>
         </figure>
       </div>
+      <footer><a class="screening-link" :href="screeningUrl">去单词筛查</a></footer>
     </main>
   </div>
 </template>
@@ -55,11 +59,13 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { copyText } from '@shared/utils/shareActions'
+import { buildStudentLink } from '@shared/utils/studentLink'
 
 const playing = ref(false)
 const copyState = ref<'' | 'copied' | 'manual'>('')
 const urlField = ref<HTMLInputElement>()
 const shareUrl = new URL(window.location.pathname, window.location.origin).href
+const screeningUrl = buildStudentLink(window.location.origin, { go: 'book-screening' })
 
 async function share() {
   copyState.value = await copyText(shareUrl) ? 'copied' : 'manual'

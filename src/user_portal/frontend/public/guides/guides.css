@@ -16,6 +16,10 @@ body.guide-surface { margin: 0; }
 .guide-surface h2 { font-size: 1.18rem; line-height: 1.45; }
 .guide-surface .intro { margin: 12px 0 28px; color: #506057; }
 .guide-surface .demo-jump { display: none; }
+.guide-surface .guide-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin: 12px 0 22px; }
+.guide-surface a.screening-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 18px; border-radius: 8px; background: #2d5643; color: white; font-weight: 650; text-decoration: none; }
+.guide-surface a.screening-link:hover { background: #214333; }
+.guide-surface footer { margin-top: 24px; padding-top: 18px; border-top: 1px solid #c9d1c6; }
 .guide-surface .guide-layout { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(270px, .84fr); gap: clamp(28px, 6vw, 64px); align-items: start; }
 .guide-surface article section { border-top: 1px solid #ced4ca; padding: 17px 0 19px; }
 .guide-surface article p, .guide-surface aside { margin-top: 6px; }
@@ -40,7 +44,7 @@ body.guide-surface { margin: 0; }
   .guide-surface main { padding: 16px 18px 40px; }
   .guide-surface h1 { margin-top: 23px; }
   .guide-surface .intro { margin-bottom: 4px; }
-  .guide-surface .demo-jump { display: inline-block; padding: 6px 0; margin-bottom: 12px; }
+  .guide-surface .demo-jump { display: inline-block; padding: 6px 0; }
   .guide-surface .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .guide-surface figure { width: min(100%, 420px); justify-self: center; }
 }
