@@ -111,6 +111,7 @@ public class MistakeItemPageResult
 
 public class ReviewMistakeItemResult
 {
+    public bool JobArchived { get; set; }
     public bool JobDeleted { get; set; }
     public string? OperationId { get; set; }
     public string? ReturnState { get; set; }

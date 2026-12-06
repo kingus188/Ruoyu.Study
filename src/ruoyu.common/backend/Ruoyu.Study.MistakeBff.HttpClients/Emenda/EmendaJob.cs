@@ -20,6 +20,18 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
             EmendaDisplayLinks.ForPortal(links, upstream + path,
                 size => portal + path + student + (size == "full" ? "" : "&size=" + size), list);
 
+        EmendaDisplayLinks CropLinks(EmendaQuestionView question, EmendaDisplayLinks? links, int index)
+        {
+            if (question.ItemId is Guid itemId && links is not null)
+            {
+                var itemPath = $"/api/mistakes/{itemId:D}/images/{index}";
+                if (links.OriginalUrl == itemPath || links.OriginalUrl == itemPath + "?size=full")
+                    return EmendaDisplayLinks.ForPortal(links, itemPath,
+                        size => $"/api/mistake/{itemId:D}/images/{index}" + student + (size == "full" ? "" : "&size=" + size), list);
+            }
+            return Links(links, $"/questions/{question.Question.Id:D}/images/{Version}/{index}");
+        }
+
         return this with
         {
             Attempt = !list && Status == "Failed" ? Attempt : null,
@@ -28,7 +40,7 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
             {
                 Images = q.Images.Select((crop, i) => crop with
                 {
-                    Links = Links(crop.Links, $"/questions/{q.Question.Id:D}/images/{Version}/{i}")
+                    Links = CropLinks(q, crop.Links, i)
                 }).ToList()
             }).ToList()
         };

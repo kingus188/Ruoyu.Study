@@ -78,9 +78,9 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         return receipt.Status;
     }
 
-    internal sealed record RemovalReceipt(Guid JobId, string StudentId, Guid QuestionId, Guid ItemId, int Version, bool CleanupComplete, bool JobDeleted = false);
+    internal sealed record RemovalReceipt(Guid JobId, string StudentId, Guid QuestionId, Guid ItemId, int Version, bool CleanupComplete, bool JobDeleted = false, bool JobArchived = false);
 
-    public async Task<bool> RemoveMistakeAsync(EmendaJob job, EmendaQuestionView target, CancellationToken ct)
+    public async Task<(bool JobArchived, bool JobDeleted)> RemoveMistakeAsync(EmendaJob job, EmendaQuestionView target, CancellationToken ct)
     {
         if (target.ItemId is not Guid itemId) throw Failure(409, "EMENDA_REVIEW_REJECTED");
         var questionId = target.Question.Id;
@@ -92,7 +92,7 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             });
         RequireValidResponse(receipt.JobId == job.Id && receipt.StudentId == job.StudentId && receipt.QuestionId == questionId &&
             receipt.ItemId == target.ItemId && receipt.Version == job.Version + 1 && receipt.CleanupComplete);
-        return receipt.JobDeleted;
+        return (receipt.JobArchived, receipt.JobDeleted);
     }
 
     public async Task<EmendaJob> UploadAsync(string studentId, IReadOnlyList<IFormFile> images, CancellationToken ct = default)

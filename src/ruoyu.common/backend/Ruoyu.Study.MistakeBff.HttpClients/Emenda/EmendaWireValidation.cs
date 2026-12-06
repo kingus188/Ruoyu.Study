@@ -31,7 +31,9 @@ internal static class EmendaWireValidation
             if (type == typeof(EmendaJob) && property.Name == nameof(EmendaJob.Summary)) continue;
             if ((type == typeof(EmendaQuestion) || type == typeof(EmendaQuestionView)) && property.Name == nameof(EmendaQuestion.IncludedByRequest) && !value.TryGetProperty("includedByRequest", out _))
                 continue;
-            if (type == typeof(RemovalReceipt) && property.Name == nameof(RemovalReceipt.JobDeleted) && !value.TryGetProperty("jobDeleted", out _))
+            if ((type == typeof(RemovalReceipt) || type == typeof(ReviewMistakeItemResult))
+                && property.Name is "JobDeleted" or "JobArchived"
+                && !value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out _))
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
@@ -40,7 +42,7 @@ internal static class EmendaWireValidation
                 || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
-                || (type == typeof(ReviewMistakeItemResult) && property.Name is "JobDeleted" or "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
+                || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
                 if (!value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var optional) || optional.ValueKind == JsonValueKind.Null) continue;
             }

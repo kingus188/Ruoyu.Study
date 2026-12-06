@@ -543,12 +543,13 @@ test('withdrawal refreshes a requested correct answer when another reviewer conf
   p.dispose()
 })
 
-for (const reviewer of [false, true]) test(`final removal drops only the finished upload (staff=${reviewer})`, async () => {
+for (const flag of ['jobArchived', 'jobDeleted'])
+for (const reviewer of [false, true]) test(`final removal drops only the finished upload (${flag}, staff=${reviewer})`, async () => {
   const data = job()
   const p = page((url, options) => {
     if (url.endsWith('/options')) return ok({ enabled:true, canRemoveMistake:true })
     if (url.includes('/extractions?')) return ok([data, job({ id:'other' })])
-    if (url.includes('/remove-mistake?')) return ok({ questionId:'q1', version:data.version + 1, jobDeleted:true })
+    if (url.includes('/remove-mistake?')) return ok({ questionId:'q1', version:data.version + 1, [flag]:true })
     return routes(url, options, { job:data })
   }, { reviewer })
   await flush(); await p.ui.openJob('job1')
