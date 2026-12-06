@@ -30,7 +30,7 @@ Open the pending word list at any time. The student-facing API omits the Chinese
 
 请求体只保留 `word`、`meaningId`、`partOfSpeech`、`meaning` 四个字段（大小写重复的字段视为非法），BFF 固定注入 `actor: {type: "student"}`，转发不带用户凭据。Student 的生词本错误码保留并换成固定中文提示（例如 `VOCAB_NOTEBOOK_REMOVE_FORBIDDEN` → 老师加入的词只能由老师移除），其余失败统一为 503。
 
-For the photo, the student is verified first; then a request that is not multipart, has another part name or count, another type, or no bytes answers 400 `VOCAB_PHOTO_INVALID` (请上传一张 20 MB 以内的 JPG 或 PNG 图片) without calling Student. The photo is forwarded on a client with a 300-second timeout, because Student waits for StructaDoc and Lexarbor; nginx gives this exact path a 300-second location. `VOCAB_PHOTO_IMPORT_UNAVAILABLE` (503) maps to 拍照导入暂时不可用，请稍后再试，或搜索单词加入.
+For the photo, the student is verified first; then a request that is not multipart, has another part name or count, another type, or no bytes answers 400 `VOCAB_PHOTO_INVALID` (请上传一张 20 MB 以内的 JPG 或 PNG 图片) without calling Student. The photo is forwarded on a client with a 300-second timeout, because Student waits for Lexarbor to recognize the photo; nginx gives this exact path a 300-second location. `VOCAB_PHOTO_IMPORT_UNAVAILABLE` (503) maps to 拍照导入暂时不可用，请稍后再试，或搜索单词加入.
 
 For resubmit, `itemId` must be a GUID and the body keeps only `word`, `partOfSpeech` and `meaning`; `word` and `meaning` are required. An invalid request answers 400 without calling Student. `VOCAB_NOTEBOOK_ITEM_NOT_REJECTED` (409, the word no longer needs resubmitting) maps to 这个词已不需要重新提交，请刷新.
 
