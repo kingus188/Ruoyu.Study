@@ -21,6 +21,7 @@
             </div>
             <template v-if="today.dayCompleted">
               <p class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+              <p v-if="dailyAvailable" class="hint">今日任务还没做完，可以点「开始学习」接着做，也会计入今天的词数。</p>
               <p v-if="canStartExtra" class="hint">{{ today.extraReviewBatch?.completedAt === null
                 ? `上次复习到 ${today.extraReviewBatch.completed} / ${today.extraReviewBatch.required}，点「再来一组」继续。`
                 : `再来一组可复习最多 ${today.extraReviewBatchSize} 个已学词。` }}</p>
@@ -45,7 +46,7 @@
             <p v-if="loading" class="loading" role="status">正在读取…</p>
           </template>
           <div class="modes-row">
-            <button :disabled="loading || !dailyAvailable" :data-recommended="dailyAvailable || undefined" @click="start('daily')">开始学习</button>
+            <button :disabled="loading || !dailyAvailable" :data-recommended="(noPlan ? dailyAvailable : recommended === 'new' || recommended === 'review') || undefined" @click="start('daily')">开始学习</button>
             <button :disabled="loading || !canStartExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再来一组</button>
           </div>
         </div>
@@ -63,7 +64,7 @@
              untouchable during that lag. -->
         <div v-if="focusOpen && !desktop" class="study-backdrop" aria-hidden="true"></div>
         <component :is="screening && !desktop ? 'dialog' : 'div'" v-if="focusOpen" ref="layer" @cancel.prevent="exitFocus" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" :aria-label="screening ? '单词筛查答题' : practice.page === 'closed' ? '背单词' : '单元突击'" tabindex="-1" :style="desktop ? undefined : layerStyle">
-          <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" />
+          <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" :daily="practiceDaily" />
           <template v-else>
           <header class="study-head">
             <CloseButton variant="quiet" class="study-exit" :aria-label="screening?.reviewing ? '退出复核' : screening ? '退出筛查' : practicing ? '退出单元突击' : '退出背单词'" @click="exitFocus" />
@@ -232,9 +233,10 @@ const linkAsks: Record<string, string> = {
   FormFill: '拼出对应的词形',
   PartOfSpeechChoice: '选出同一词族中对应的词',
 }
-const { extraBatch, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
+const { extraBatch, dailyAvailable, dailyWords: practiceDaily, followPractice, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
 const practice = reactive(useUnitPractice(studentId))
 const practiceEntry = ref<HTMLButtonElement | null>(null)
+followPractice(() => practice.page)
 watch(() => practice.page, async page => {
   await nextTick()
   if (page === 'closed') practiceEntry.value?.focus({ preventScroll: true })
@@ -347,7 +349,6 @@ const link = computed(() => {
     meaning: value.direction === 'FormFill' || value.direction === 'PartOfSpeechChoice' ? value.prompt : null,
   }
 })
-const dailyAvailable = computed(() => noPlan.value ? !!reviews.value?.allDue : recommended.value === 'new' || recommended.value === 'review')
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
   && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
 // The allocation includes reviews that fill empty new-word slots.
@@ -452,8 +453,11 @@ function optionMark(optionId: string) {
   if (qResult.value) return qResult.value.correctOptionId === optionId ? 'correct' : qSelected.value === optionId ? 'wrong' : ''
   return qSelected.value === optionId ? 'selected' : ''
 }
+// Optional daily work after a word-count check-in can still stop for a specific reason; name it before the day.
 const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组复习已完成'
   : finished.value === 'no-reviewable-words' ? '暂无可复习的词'
+  : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题'
+  : finished.value === 'scope-exhausted' && today.value?.dayCompleted ? '计划范围内的新词已学完'
   : !noPlan.value && mode.value !== 'extra' && (today.value?.dayCompleted || ['daily-learning-completed', 'daily-reviews-completed', 'new-words-completed'].includes(finished.value ?? '')) ? '今日学习已完成'
   : finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')

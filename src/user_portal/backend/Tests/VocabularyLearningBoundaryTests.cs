@@ -214,12 +214,13 @@ public sealed class VocabularyLearningBoundaryTests
     [Theory]
     [InlineData("2026-10-15T06:00:00.1234567+00:00")]
     [InlineData(null)]
-    public async Task TodayPassesLearningGroupsAndTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
+    public async Task TodayPassesLearningGroupsDailyWordsAndTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
     {
         using var f = new VocabularyFactory(); using var c = Client(f);
         f.Handler.Data = new JsonObject { ["planId"] = Question, ["localDate"] = "2026-10-11", ["newWords"] = new JsonObject { ["target"] = 20, ["learned"] = 3 },
             ["learning"] = new JsonObject { ["required"] = 20, ["completed"] = 3, ["fillReviewRequired"] = 17, ["fillReviewCompleted"] = 0 },
             ["review"] = new JsonObject { ["inScopeRequired"] = 1, ["inScopeCompleted"] = 0, ["allDue"] = 5 }, ["dayCompleted"] = false, ["completedAt"] = null,
+            ["dailyWords"] = new JsonObject { ["counted"] = 23, ["target"] = 21 },
             ["canLearnExtra"] = false, ["teacherAdjustedAt"] = adjustedAt };
         var response = await c.GetAsync($"/api/vocabulary/students/{Student}/today?{DateQuery}");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -231,6 +232,8 @@ public sealed class VocabularyLearningBoundaryTests
         data["newWords"]!["learned"]!.GetValue<int>().Should().Be(3);
         data["learning"]!["required"]!.GetValue<int>().Should().Be(20);
         data["learning"]!["fillReviewRequired"]!.GetValue<int>().Should().Be(17);
+        data["dailyWords"]!["counted"]!.GetValue<int>().Should().Be(23);
+        data["dailyWords"]!["target"]!.GetValue<int>().Should().Be(21);
         f.Handler.Requests.Single().Path.Should().Be($"/api/vocabulary/students/{Student}/today?{DateQuery}");
         f.Handler.Requests.Single().HasCredentials.Should().BeFalse();
     }

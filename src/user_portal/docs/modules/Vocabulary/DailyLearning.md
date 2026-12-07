@@ -83,9 +83,9 @@ today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最
 
 ## 页面
 
-The Today card and study header share one word counter. The numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`. For older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
+The Today card and study header share one word counter: `dailyWords.counted / dailyWords.target`, the day's Daily Word Count and Daily Word Target ([ADR-0040](../../../../../docs/adr/0040-daily-word-count-check-in.md)). The count includes finished words of both groups, extra-batch words and Unit Practice words answered correctly, once per word. It keeps rising after the target, for example 80 / 50, while the bar stops at full. When a Lexarbor build without `dailyWords` answers, the numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`; for still older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
 
-Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. The second opens a review batch after check-in. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
+Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. After the check-in, unfinished daily words stay available through **开始学习** as optional work and still count. The second opens a review batch after check-in. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
 
 ### 专注答题层
 
@@ -93,7 +93,7 @@ The study layer is full-screen on phones and tablets below 1024 px. While a fill
 
 The learner answers the learning group first, including any fill reviews. The next question automatically comes from the assigned review group when needed. Answer feedback, keyboard navigation and round statistics continue across the boundary. Leaving and returning resumes the remaining assignment using the server snapshot.
 
-Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and extra words.
+Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and includes extra-batch words.
 
 一屏只显示一道题：选择题的作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与完整词形保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口或桌面卡片内题目空间不足时，先按题目区实际高度收紧间距与选项高度，内容仍放不下时只滚动题目区域，题干开头保持可达，选项滚动或聚焦后与底部裁切边界保留留白，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
 
