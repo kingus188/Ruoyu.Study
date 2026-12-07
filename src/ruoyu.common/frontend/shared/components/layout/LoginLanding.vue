@@ -98,7 +98,7 @@ defineEmits<{ login: [] }>()
   max-width: 12em;
   margin-top: 26px;
   font-family: var(--font-display);
-  font-size: clamp(39px, 4vw, 54px);
+  font-size: clamp(30px, 3.1vw, 40px);
   line-height: 1.42;
   white-space: pre-line;
   font-weight: 500;
@@ -203,7 +203,7 @@ defineEmits<{ login: [] }>()
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 500px;
+  min-height: clamp(220px, calc(100dvh - 280px), 500px);
   margin: 12px;
   overflow: hidden;
   border-radius: calc(var(--radius-xl) - 7px);
@@ -303,12 +303,23 @@ defineEmits<{ login: [] }>()
   }
 
   .login-landing-content { padding: 42px; }
-  .login-landing h1 { font-size: clamp(35px, 4.4vw, 43px); }
+  .login-landing h1 { font-size: clamp(28px, 3.6vw, 34px); }
 }
 
 @media (max-width: 900px) and (min-width: 768px) {
   .login-landing-content { padding: 36px 32px; }
-  .login-landing h1 { font-size: clamp(31px, 4vw, 34px); }
+  .login-landing h1 { font-size: clamp(26px, 3.2vw, 30px); }
+}
+
+@media (min-width: 768px) and (max-height: 640px) {
+  .login-landing-content { padding-top: 28px; padding-bottom: 28px; }
+  .login-landing h1 { margin-top: 18px; }
+  .login-landing-copy { margin-top: 12px; }
+  .login-landing-actions { margin-top: 22px; }
+  .login-landing-btn { height: 48px; }
+  .visual-book { width: min(58%, 190px); transform: none; }
+  .visual-note,
+  .visual-caption { display: none; }
 }
 
 @media (max-width: 767px) {
@@ -321,14 +332,14 @@ defineEmits<{ login: [] }>()
 
   .login-landing-content { padding: 32px 28px 27px; }
   .login-landing-overline { font-size: 8px; }
-  .login-landing h1 { margin-top: 21px; font-size: clamp(27px, 7.4vw, 34px); line-height: 1.45; }
+  .login-landing h1 { margin-top: 21px; font-size: clamp(23px, 6.2vw, 28px); line-height: 1.45; }
   .login-landing-copy { margin-top: 17px; font-size: 13px; line-height: 1.85; }
   .login-landing-actions { margin-top: 26px; }
   .login-landing-btn { min-width: 180px; height: 50px; }
   .login-landing-visual { min-height: 240px; margin: 0 9px 9px; }
   .visual-index { top: 19px; left: 21px; font-size: 7px; }
   .visual-seal { top: 16px; right: 19px; width: 29px; height: 29px; font-size: 13px; }
-  .visual-book { width: 205px; transform: translateY(-5px); }
+  .visual-book { width: 205px; transform: translateY(-14px); }
   .visual-note { bottom: 39px; font-size: 12px; }
   .visual-caption { bottom: 18px; font-size: 6px; }
 }
