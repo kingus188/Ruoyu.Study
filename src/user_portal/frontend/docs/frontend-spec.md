@@ -154,7 +154,7 @@ src/user_portal/frontend/src/
 
 ```
 PortalShell（共享布局）
-├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
+├─ 未登录：LoginLanding（极简欢迎页） + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单
    ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注

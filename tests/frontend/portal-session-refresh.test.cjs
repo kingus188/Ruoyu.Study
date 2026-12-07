@@ -409,7 +409,7 @@ test('LoginLanding disables sign-in and says the session is being restored while
   assert.doesNotMatch(button(idle), /disabled/)
   assert.match(button(idle), /aria-busy="false"/)
   assert.match(button(idle), />登录并继续</)
-  assert.match(idle, /账号由学校或平台统一配置/)
+  assert.doesNotMatch(idle, /账号由学校或平台统一配置/)
 
   const busy = await render(true)
   assert.match(button(busy), /disabled/)
