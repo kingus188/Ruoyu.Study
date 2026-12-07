@@ -35,7 +35,7 @@ const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unit
 
 function harness({ readMistakeCount } = {}) {
   const storage = new Map(), cache = new Map(), requests = [], held = []
-  let holdExtras = false, manage = true, calendar = null
+  let holdExtras = false, manage = true, calendar = null, failList = false
   const scope = vue.effectScope()
   const context = vm.createContext({ Response, Headers, FormData, AbortController, DOMException, Error, URLSearchParams, URL, atob, btoa, console, Promise,
     // Only the list's short minimum-loading delay runs; longer timers (request timeouts) never fire.
@@ -47,6 +47,7 @@ function harness({ readMistakeCount } = {}) {
     fetch: async url => {
       url = String(url); requests.push(url)
       if (/\/api\/homework\?/.test(url)) {
+        if (failList) return json({ success: false, message: 'fixture list failure' })
         const params = new URL(url, 'http://fixture').searchParams
         const status = params.get('status')
         const scoped = homework.filter(item => item.subject === Number(params.get('subject')))
@@ -71,6 +72,7 @@ function harness({ readMistakeCount } = {}) {
         { planId: 'plan-1', missing: false, studentId: 'student-a', status: 'Active', totalWords: 360, learnedWords: 214, learningProgress: 214 / 360, checkInDays: 15, elapsedDays: 17, checkInRate: 15 / 17, previouslyLearnedWords: 12 },
         { planId: 'plan-2', missing: false, studentId: 'student-a', status: 'Ended', totalWords: 100, learnedWords: 100, learningProgress: 1, checkInDays: 9, elapsedDays: 10, checkInRate: 0.9, previouslyLearnedWords: 0 }] })
       if (url.includes('/api/mistake/list')) {
+        if (failList) return json({ success: false, message: 'fixture list failure' })
         const params = new URL(url, 'http://fixture').searchParams
         const scoped = items.filter(item => item.studentId === params.get('studentId') && item.subject === Number(params.get('subject')))
         const total = scoped.length
@@ -119,7 +121,7 @@ function harness({ readMistakeCount } = {}) {
     shell: props => component(path.join(shared, 'components/layout/PortalShell.vue'), vue.reactive(props)),
     board: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'homework', embedded: true, viewMode: 'list' })),
     homeworkCard: props => component(path.join(frontend, 'src/components/HomeworkCard.vue'), vue.reactive(props)),
-    hold: () => { holdExtras = true }, held: () => held.length,
+    hold: () => { holdExtras = true }, held: () => held.length, failList: () => { failList = true },
     setManage: value => { manage = value }, setCalendar: value => { calendar = value },
     review: props => component(path.join(frontend, 'src/components/NormalHomeworkReviewModal.vue'), vue.reactive(props)),
     contextTags: props => component(path.join(frontend, 'src/components/HomeworkContextTags.vue'), vue.reactive(props)),
@@ -466,5 +468,42 @@ test('the shell shows a badge only for a positive count and caps it at 99+', asy
     const view = h.shell({ role: 'teacher', roleName: '教师', roleEn: 'TEACHER', userName: '王老师', teachingSubjects: ['数学', '英语'], tabs, activeTab: 'review', isAuthenticated: true }).render()
     assert.deepEqual(view.classed('rail-badge').map(textOf), ['7', '99+'])
     assert.deepEqual(view.classed('tabbar-badge').map(textOf), ['7', '99+'])
+  } finally { h.stop() }
+})
+
+
+test('a failed list read shows the retry line without the empty state', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.failList()
+    const book = h.book(); await book.ui.loadRecords(); await settle()
+    let view = book.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.match(view.text, /重试列表/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty archive')
+
+    h.auth.setSelectedSubject(2); await settle()
+    const board = h.board(); await board.ui.loadRecords(); await settle()
+    view = board.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty homework board')
+    assert.doesNotMatch(view.text, /当前筛选下没有任务/, 'a failed read does not claim the filter has no tasks')
+
+    // A later failed refresh keeps the loaded page, so an empty filter on that page still explains itself.
+    const stale = harness()
+    try {
+      await stale.login(); await stale.enums()
+      stale.auth.setSelectedSubject(3); await settle()
+      const kept = stale.board(); await kept.ui.loadRecords(); await settle()
+      assert.equal(kept.render().named('/HomeworkCard.vue').length, 1)
+      stale.failList()
+      await kept.ui.loadRecords(); await settle()
+      kept.ui.homeworkFilter.value = 'submitted'; await settle()
+      const staleView = kept.render()
+      assert.match(staleView.text, /列表暂不可用，请重试/)
+      assert.equal(staleView.named('/HomeworkCard.vue').length, 0, 'the kept page has no submitted task')
+      assert.match(staleView.text, /当前筛选下没有任务/, 'a kept page still explains an empty filter')
+    } finally { stale.stop() }
   } finally { h.stop() }
 })

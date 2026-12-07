@@ -83,14 +83,14 @@
           description="选择年级后即可查看该学生的错题。"
         />
         <EmptyState
-          v-else-if="recordList.length === 0 && isHomeworkBoard"
+          v-else-if="recordList.length === 0 && isHomeworkBoard && !listError"
           key="empty-homework"
           icon="inbox"
           title="当前学生暂无作业"
           description="可以新建通用作业或打卡任务。"
         />
         <EmptyState
-          v-else-if="recordList.length === 0"
+          v-else-if="recordList.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
@@ -115,7 +115,7 @@
               />
             </div>
           </section>
-          <p v-if="homeworkGroups.length === 0" class="homework-filter-empty">当前筛选下没有任务</p>
+          <p v-if="homeworkGroups.length === 0 && (recordList.length > 0 || !listError)" class="homework-filter-empty">当前筛选下没有任务</p>
         </div>
         <TransitionGroup
           v-else
