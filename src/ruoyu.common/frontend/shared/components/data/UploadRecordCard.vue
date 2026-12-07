@@ -109,7 +109,6 @@ const STATUS_LABELS: Record<string, string> = {
   failed: '处理失败',
   returned: '老师已退回',
 }
-
 const locked = computed(() => props.record.type === 'extraction' &&
   ['pending', 'processing', 'reanalysisQueued', 'reanalysisRunning'].includes(props.record.status))
 const adjustmentLabels: Record<string, string> = {
@@ -136,32 +135,32 @@ const timeLabel = computed(() => {
   --status-color: var(--color-text-tertiary);
   --status-bg: var(--color-surface-subtle);
   --status-border: var(--color-border);
+  position: relative;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
   height: 100%;
-  padding: 12px;
-  position: relative;
+  /* Upload record cards fill their grid row; other lists keep their own sizing. */
+  align-self: stretch;
+  padding: 12px 14px 12px 16px;
   overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
   text-align: left;
   cursor: pointer;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-rest);
   transition: border-color 0.2s var(--ease-out-quart), transform 0.3s var(--ease-out-quart), box-shadow 0.3s var(--ease-out-quart);
 }
 
 .upload-card::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
+  inset: 10px auto 10px 0;
+  width: 3px;
   border-radius: 2px;
   background: var(--status-color);
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .upload-card[aria-disabled="true"] { cursor: default; }
@@ -200,7 +199,7 @@ const timeLabel = computed(() => {
 }
 
 @media (hover: hover) {
-  .upload-card:hover {
+  .upload-card:not([aria-disabled="true"]):hover {
     transform: translateY(-1px);
     border-color: var(--color-border-hover);
     box-shadow: var(--shadow-hover);
@@ -210,12 +209,12 @@ const timeLabel = computed(() => {
 .upload-thumb {
   position: relative;
   flex: none;
-  width: 82px;
-  height: 76px;
+  width: 68px;
+  height: 88px;
   overflow: hidden;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
+  border-radius: 10px;
+  background: var(--paper);
 }
 
 .worksheet-icon { position: absolute; inset: 0; margin: auto; color: var(--ink-muted); }
@@ -224,6 +223,7 @@ const timeLabel = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: top center;
 }
 
 .upload-thumb-badge {
@@ -232,7 +232,7 @@ const timeLabel = computed(() => {
   bottom: 5px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(24, 33, 29, 0.7);
+  background: rgba(24, 33, 29, 0.72);
   color: #fffdf8;
   font-family: var(--font-mono);
   font-size: 9px;
@@ -244,13 +244,14 @@ const timeLabel = computed(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .upload-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 8px;
 }
 
 .upload-status {
@@ -258,13 +259,13 @@ const timeLabel = computed(() => {
   align-items: center;
   gap: 5px;
   flex: none;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-full);
   border: 1px solid var(--status-border);
   background: var(--status-bg);
   color: var(--status-color);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   line-height: 1.5;
 }
 
@@ -280,12 +281,13 @@ const timeLabel = computed(() => {
   margin-left: auto;
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .upload-title {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.4;
   color: var(--color-text-primary);
@@ -296,7 +298,7 @@ const timeLabel = computed(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--color-text-tertiary);
 }
@@ -306,6 +308,7 @@ const timeLabel = computed(() => {
   align-items: center;
   gap: 7px;
   margin-top: auto;
+  padding-top: 2px;
 }
 
 .upload-action {
@@ -313,15 +316,21 @@ const timeLabel = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 9px;
   border: 1px solid var(--color-border-hover);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+
+.upload-action:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
 }
 
 .upload-action.primary {
@@ -330,13 +339,19 @@ const timeLabel = computed(() => {
   color: #fffdf8;
 }
 
+.upload-action.primary:hover:not(:disabled) {
+  border-color: var(--color-brand-light);
+  background: var(--color-brand-light);
+}
+
 .upload-activity {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: var(--color-accent-blue);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-brand);
 }
 
 .upload-spinner {
@@ -357,7 +372,7 @@ const timeLabel = computed(() => {
 }
 
 @media (min-width: 1024px) {
-  .upload-card { padding: 14px; }
-  .upload-thumb { width: 94px; height: 86px; }
+  .upload-card { padding: 14px 16px 14px 18px; }
+  .upload-thumb { width: 76px; height: 98px; }
 }
 </style>
