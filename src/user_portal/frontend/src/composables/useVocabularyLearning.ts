@@ -72,7 +72,8 @@ export function useVocabularyLearning(dailyEnabled = true) {
   })
   const dailyProgress = computed(() => {
     const value = today.value
-    if (value?.dailyWords) return { label: '今日学习进度', done: value.dailyWords.counted, total: value.dailyWords.target }
+    // A day without assigned words is never checked in, so its credits get no counter of their own.
+    if (value?.dailyWords?.target) return { label: '今日学习进度', done: value.dailyWords.counted, total: value.dailyWords.target }
     const learning = value?.learning
     const newWords = newWordProgress.value
     return { label: '今日学习进度',
@@ -158,6 +159,26 @@ export function useVocabularyLearning(dailyEnabled = true) {
   }
   async function refresh() {
     await run((controller, id, valid) => snapshot(controller, id, valid), refresh)
+  }
+  // Today's Daily Word Count for the unit practice summary; absent without a target or on a Lexarbor build without dailyWords.
+  const dailyWords = computed(() => {
+    const value = today.value
+    return value?.dailyWords?.target && !noPlan.value
+      ? { done: value.dailyWords.counted, total: value.dailyWords.target, checkedIn: value.dayCompleted } : null
+  })
+  // Unit practice credits today's word count: re-read today when its summary opens and after it closes. A read
+  // already in flight may predate the last answers, so another read follows it.
+  let practiceRefresh = false
+  function followPractice(page: () => string) {
+    watch(page, (current, previous) => {
+      if (current !== 'summary' && (current !== 'closed' || previous === 'closed')) return
+      if (loading.value) practiceRefresh = true
+      else void refresh()
+    })
+    watch(loading, busy => {
+      if (busy || !practiceRefresh) return
+      practiceRefresh = false; void refresh()
+    })
   }
   async function next(selectedMode: VocabularyMode = mode.value) {
     if (loading.value || noPlan.value && !reviews.value || (question.value && !result.value && !expired.value && (!noPlan.value || freeQuestion.value))) return
@@ -262,6 +283,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
     loading.value = false; error.value = ''; notice.value = ''; expired.value = false; selectedOption.value = null; answerLocked.value = false
   }
   function reset() {
+    practiceRefresh = false
     clearSession()
     today.value = null; reviews.value = null; noPlan.value = false
   }
@@ -291,5 +313,5 @@ export function useVocabularyLearning(dailyEnabled = true) {
   const dayRefresh = dailyEnabled ? setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000) : undefined
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
   const dailyAvailable = computed(() => noPlan.value ? !!reviews.value?.allDue : !!today.value && !!dailyMode(today.value))
-  return { extraBatch, canStartExtra, dailyAvailable, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  return { extraBatch, canStartExtra, dailyAvailable, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, dailyWords, followPractice, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

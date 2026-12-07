@@ -233,19 +233,16 @@ const linkAsks: Record<string, string> = {
   FormFill: '拼出对应的词形',
   PartOfSpeechChoice: '选出同一词族中对应的词',
 }
-const { extraBatch, dailyAvailable, refresh, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
+const { extraBatch, dailyAvailable, dailyWords: practiceDaily, followPractice, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
 const practice = reactive(useUnitPractice(studentId))
 const practiceEntry = ref<HTMLButtonElement | null>(null)
-// Unit practice credits today's word count: re-read today when its summary opens and after it closes.
-watch(() => practice.page, async (page, previous) => {
-  if (page === 'summary' || page === 'closed' && previous !== 'closed') void refresh()
+followPractice(() => practice.page)
+watch(() => practice.page, async page => {
   await nextTick()
   if (page === 'closed') practiceEntry.value?.focus({ preventScroll: true })
   if (page === 'pick' || page === 'summary') layer.value?.focus({ preventScroll: true })
 })
 const practicing = computed(() => practice.page === 'answer')
-const practiceDaily = computed(() => today.value && !noPlan.value
-  ? { done: dailyProgress.value.done, total: dailyProgress.value.total, checkedIn: today.value.dayCompleted } : null)
 const audioMessage = computed(() => props.screening ? props.screening.audio.audioMessage : practicing.value ? practice.audio.audioMessage : dailyAudioMessage.value)
 const audioLoading = computed(() => props.screening ? props.screening.audio.audioLoading : practicing.value ? practice.audio.audioLoading : dailyAudioLoading.value)
 function playAudio(locale: 'en-US' | 'en-GB') {
@@ -456,8 +453,11 @@ function optionMark(optionId: string) {
   if (qResult.value) return qResult.value.correctOptionId === optionId ? 'correct' : qSelected.value === optionId ? 'wrong' : ''
   return qSelected.value === optionId ? 'selected' : ''
 }
+// Optional daily work after a word-count check-in can still stop for a specific reason; name it before the day.
 const finishedTitle = computed(() => finished.value === 'extra-batch-completed' ? '本组复习已完成'
   : finished.value === 'no-reviewable-words' ? '暂无可复习的词'
+  : finished.value === 'no-reviewable-due-cards' ? '暂时无法出题'
+  : finished.value === 'scope-exhausted' && today.value?.dayCompleted ? '计划范围内的新词已学完'
   : !noPlan.value && mode.value !== 'extra' && (today.value?.dayCompleted || ['daily-learning-completed', 'daily-reviews-completed', 'new-words-completed'].includes(finished.value ?? '')) ? '今日学习已完成'
   : finished.value === 'scope-exhausted' ? '计划范围内的新词已学完'
   : finished.value === 'no-due-reviews' ? (answered.value ? '到期复习已完成' : '当前没有到期复习')

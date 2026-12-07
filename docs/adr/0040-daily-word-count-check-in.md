@@ -52,7 +52,7 @@ Check-ins are not labelled by source. Calendars, streaks and check-in rates incl
 
 ## Data and migration
 
-- Lexarbor learner storage version 10 adds a credit table keyed by learner, Beijing date and word. Daily-group progress stays in the Plan Day; the table only stores credits from Unit Practice and Extra Review Batches. The count for a day is the union of both.
+- Lexarbor learner storage version 10 adds a credit table keyed by learner, Beijing date and word. Daily-group progress and words learned in Extra Learning Batches stay in the Plan Day, as before; the table only stores credits from Unit Practice and Extra Review Batches. The count for a day is the union of both.
 - Version 10 also stores each Unit Practice target's word key. Targets in sessions started before the upgrade get the key derived from their saved spelling.
 - No credit is backfilled. Earlier Unit Practice answers have no answer date, and extra review answers before the upgrade remain counted only in their batch. Existing Plan Days, check-in dates, streaks and rates are not changed.
 - The upgrade is additive and runs per learner schema on its first request, in one transaction, like earlier versions. A host that supports only version 9 refuses version 10. Roll back by restoring the pre-upgrade backup or roll forward.

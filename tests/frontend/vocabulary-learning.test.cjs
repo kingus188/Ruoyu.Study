@@ -1012,6 +1012,42 @@ test('older snapshots without dailyWords keep the group counter and close daily 
  assert.doesNotMatch(await rendered(h.state),/今日任务还没做完/);h.dispose()
 })
 
+test('a day without assigned words or without dailyWords gives unit practice no count of its own',async()=>{
+ let words={counted:12,target:0}
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:0,learned:0},review:{inScopeRequired:0,inScopeCompleted:0,allDue:0},
+  dailyWords:words}):basic(url,o))
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:0,total:0});assert.equal(h.state.dailyWords.value,null)
+ words=undefined;await h.state.refresh();assert.equal(h.state.dailyWords.value,null)
+ words={counted:3,target:2};await h.state.refresh();assert.deepEqual({...h.state.dailyWords.value},{done:3,total:2,checkedIn:false});h.dispose()
+})
+
+test('unit practice re-reads today when its summary opens and after it closes, after any read in flight',async()=>{
+ let hold=null
+ const h=harness((url,o)=>url.includes('/today?')&&hold?hold.then(()=>basic(url,o)):basic(url,o))
+ await flush()
+ const reads=()=>h.requests.filter(r=>r.url.includes('/today?')).length
+ const page=vue.ref('closed');h.state.followPractice(()=>page.value)
+ const before=reads()
+ page.value='pick';await flush();page.value='answer';await flush();assert.equal(reads(),before)
+ page.value='summary';await flush();assert.equal(reads(),before+1)
+ page.value='closed';await flush();assert.equal(reads(),before+2)
+ // The summary opens while the periodic read is in flight; a second read follows it.
+ let release;hold=new Promise(r=>release=r)
+ void h.state.refresh();await flush();assert.equal(reads(),before+3)
+ page.value='pick';await flush();page.value='summary';await flush();assert.equal(reads(),before+3)
+ hold=null;release();await flush();assert.equal(reads(),before+4);h.dispose()
+})
+
+test('optional daily work after the check-in names the reason it stopped',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),review:{inScopeRequired:1,inScopeCompleted:0,allDue:5},
+  dailyWords:{counted:3,target:2},dayCompleted:true,canLearnExtra:true}):url.includes('/questions/next?')?response({status:'done',reason:'no-reviewable-due-cards'}):basic(url,o))
+ await flush();await h.state.start('daily')
+ assert.equal(h.state.finished.value,'no-reviewable-due-cards')
+ const html=layer(await rendered(h.state))
+ assert.match(html,/<h2>暂时无法出题<\/h2>/);assert.doesNotMatch(html,/今日学习已完成/);h.dispose()
+})
+
 test('the unit practice summary shows today\'s word count and the check-in only when today is known',async()=>{
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/UnitPracticePanel.vue'),'utf8')
  const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0)
