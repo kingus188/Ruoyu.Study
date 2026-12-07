@@ -62,10 +62,10 @@ One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-ti
 _Avoid_: Daily Submission, Periodic Check-In
 
 **Extra Review Batch**:
-A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor chooses distinct already-learned words in review order, including early reviews if needed. Each answered word counts once in this batch, updates its memory card and adds to that day's Daily Word Count. Short batches show the actual available count. The daily assignment stays unchanged.
+A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor chooses distinct already-learned words in review order, including early reviews if needed, but never a card still unfinished in today's review group. Each answered word counts once in this batch, updates its memory card and adds to that day's Daily Word Count. Short batches show the actual available count. The daily assignment stays unchanged.
 
 **Extra Learning Batch** (legacy API):
-A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds its learned words to that day's Daily Word Count.
+A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day, skipping today's unlearned new words; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds its learned words to that day's Daily Word Count.
 _Avoid_: Plan Day, Free Review
 
 **Daily Word Target**:

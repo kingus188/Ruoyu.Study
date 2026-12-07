@@ -39,7 +39,7 @@ A Plan Day is checked in once its **Daily Word Count** reaches its **Daily Word 
 
 ### After the check-in
 
-Unfinished daily tasks stay available as optional work and still count when done. Extra batches keep their existing availability rules.
+Unfinished daily tasks stay available as optional work and still count when done. Extra batches keep their existing availability rules, and they skip today's unfinished group words: an Extra Learning Batch does not select today's unlearned new words, and an Extra Review Batch does not ask today's unfinished review cards. A card is therefore never rated twice on one day.
 
 ### Display
 
