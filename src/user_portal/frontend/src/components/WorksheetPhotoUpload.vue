@@ -208,7 +208,7 @@ h2 {
 p {
   font-size: 13.5px;
   line-height: 1.65;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .capture-steps {
@@ -266,7 +266,7 @@ p {
 .capture-guide::after {
   content: "";
   position: absolute;
-  inset: -11px;
+  inset: -12px;
 }
 
 button { font: inherit; cursor: pointer; color: inherit; }
