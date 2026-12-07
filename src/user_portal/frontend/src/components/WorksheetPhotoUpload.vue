@@ -240,6 +240,7 @@ p {
 }
 
 .capture-guide {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
@@ -258,6 +259,13 @@ p {
 .capture-guide:hover {
   background: var(--seal);
   color: var(--paper-high);
+}
+
+/* The visible badge stays small; its touch area is 44px. */
+.capture-guide::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
 }
 
 button { font: inherit; cursor: pointer; color: inherit; }
