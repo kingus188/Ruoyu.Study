@@ -55,18 +55,26 @@ Independent review of existing due Memory Cards when there is no active plan; th
 _Avoid_: New Learning, Plan Day, Session
 
 **Unit Practice**:
-A learner-selected practice session covering one textbook unit in one question mode: choice, mixed or spelling. The learner answers the entire scope, then reviews first-pass results and retries outstanding misses in the same mode. Lexarbor owns the session separately from daily scheduling and check-ins. See the [single-unit practice contract](../../../src/user_portal/docs/modules/Vocabulary/UnitPractice.md).
+A learner-selected practice session covering one textbook unit in one question mode: choice, mixed or spelling. The learner answers the entire scope, then reviews first-pass results and retries outstanding misses in the same mode. Lexarbor owns the session separately from daily scheduling and Memory Cards. Each word answered correctly adds to that day's Daily Word Count ([ADR-0040](../../adr/0040-daily-word-count-check-in.md)). See the [single-unit practice contract](../../../src/user_portal/docs/modules/Vocabulary/UnitPractice.md).
 
 **Plan Day / Check-in Day**:
-One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two task lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. An unavailable new-word slot can be filled by another eligible new word. A day counts as checked in only when it has actual tasks and both groups are complete; days without tasks are not checked in automatically.
+One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two task lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. An unavailable new-word slot can be filled by another eligible new word. A day with actual tasks is checked in once its Daily Word Count reaches its Daily Word Target; days without tasks are not checked in automatically.
 _Avoid_: Daily Submission, Periodic Check-In
 
 **Extra Review Batch**:
-A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor chooses distinct already-learned words in review order, including early reviews if needed. Each answered word counts once in this batch and updates its memory card. Short batches show the actual available count. The daily assignment and check-in are independent.
+A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor chooses distinct already-learned words in review order, including early reviews if needed. Each answered word counts once in this batch, updates its memory card and adds to that day's Daily Word Count. Short batches show the actual available count. The daily assignment stays unchanged.
 
 **Extra Learning Batch** (legacy API):
-A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds no new check-in.
+A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds its learned words to that day's Daily Word Count.
 _Avoid_: Plan Day, Free Review
+
+**Daily Word Target**:
+The number of words assigned to a Plan Day across both groups, normally the plan's daily amount. The split between the groups is how the day is scheduled, not a separate requirement.
+_Avoid_: Words per Group, Plan Scope
+
+**Daily Word Count**:
+The number of distinct words credited on one Beijing date: finished words of the day's two groups, words from extra batches and Unit Practice words answered correctly. Each word counts once per date and the count can exceed the Daily Word Target.
+_Avoid_: Vocabulary Size, Learning Progress
 
 **Cumulative Check-in Days**:
 The number of distinct Beijing-time dates on which the Student checked in across all plans (active, ended and historically completed); switching plans does not reset it, and multiple plans on the same day count as one day.

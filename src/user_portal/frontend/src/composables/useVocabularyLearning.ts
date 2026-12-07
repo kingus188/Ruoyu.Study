@@ -49,6 +49,9 @@ export function useVocabularyLearning(dailyEnabled = true) {
     ? value.learning.completed < value.learning.required
     : value.newWords.learned < value.newWords.target && !value.newWords.exhausted
   const reviewRemaining = (value: VocabularyToday) => value.review.inScopeCompleted < value.review.inScopeRequired
+  // After the check-in, unfinished daily words stay available as optional work and still count.
+  const dailyMode = (value: VocabularyToday): VocabularyMode | null =>
+    learningRemaining(value) ? 'new' : reviewRemaining(value) ? 'review' : null
   const canStartExtra = computed(() => !!today.value?.canLearnExtra &&
     (today.value.extraReviewBatchSize ?? 0) > 0)
   // Suggest the next step only on the start screen; backlog does not extend bounded daily groups.
@@ -69,6 +72,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
   })
   const dailyProgress = computed(() => {
     const value = today.value
+    if (value?.dailyWords) return { label: '今日学习进度', done: value.dailyWords.counted, total: value.dailyWords.target }
     const learning = value?.learning
     const newWords = newWordProgress.value
     return { label: '今日学习进度',
@@ -157,7 +161,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
   }
   async function next(selectedMode: VocabularyMode = mode.value) {
     if (loading.value || noPlan.value && !reviews.value || (question.value && !result.value && !expired.value && (!noPlan.value || freeQuestion.value))) return
-    if (noPlan.value || (selectedMode === 'new' && today.value && !learningRemaining(today.value) && reviewRemaining(today.value) && !today.value.dayCompleted)) selectedMode = 'review'
+    if (noPlan.value || (selectedMode === 'new' && today.value && !learningRemaining(today.value) && reviewRemaining(today.value))) selectedMode = 'review'
     clearAudio()
     mode.value = selectedMode
     if (selectedMode === 'extra' && !extraBatchId) {
@@ -182,7 +186,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
             return
           }
           refreshedAfterIssue = true
-          if (!today.value.dayCompleted && reviewRemaining(today.value)) {
+          if (reviewRemaining(today.value)) {
             selectedMode = 'review'
             mode.value = 'review'
             data = await fetchQuestion()
@@ -264,8 +268,9 @@ export function useVocabularyLearning(dailyEnabled = true) {
   // A mode entry (or the completion view's continue) opens the layer and starts a new round.
   async function start(selectedMode: VocabularyMode | 'daily') {
     if (selectedMode === 'daily') {
-      if (!noPlan.value && recommended.value !== 'new' && recommended.value !== 'review') return
-      selectedMode = recommended.value === 'new' ? 'new' : 'review'
+      const daily = today.value ? dailyMode(today.value) : null
+      if (!noPlan.value && !daily) return
+      selectedMode = daily ?? 'review'
     }
     if (!studentId.value || loading.value || noPlan.value && !reviews.value?.allDue || !noPlan.value && (!today.value || selectedMode === 'extra' && !canStartExtra.value)) return
     clearSession()
@@ -285,5 +290,6 @@ export function useVocabularyLearning(dailyEnabled = true) {
   if (dailyEnabled) watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
   const dayRefresh = dailyEnabled ? setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000) : undefined
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
-  return { extraBatch, canStartExtra, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
+  const dailyAvailable = computed(() => noPlan.value ? !!reviews.value?.allDue : !!today.value && !!dailyMode(today.value))
+  return { extraBatch, canStartExtra, dailyAvailable, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }
 }

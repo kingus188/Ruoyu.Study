@@ -981,3 +981,49 @@ test('plain HTTP can start an extra batch without crypto.randomUUID',async()=>{
  assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
  assert.equal(h.state.error.value,'');h.dispose()
 })
+
+test('the daily word count comes from dailyWords, keeps rising past the target and leaves unfinished words optional',async()=>{
+ const modes=[]
+ const h=harness((url,o)=>{
+  if(url.includes('/today?'))return response({...snapshot(),
+   newWords:{target:25,learned:5,exhausted:false},
+   learning:{required:25,completed:5,fillReviewRequired:0,fillReviewCompleted:0},
+   review:{inScopeRequired:25,inScopeCompleted:0,allDue:40},
+   dailyWords:{counted:80,target:50},dayCompleted:true,completedAt:'2026-10-11T10:00:00Z',canLearnExtra:true})
+  if(url.includes('/questions/next?'))modes.push(JSON.parse(o.body).mode)
+  return basic(url,o)
+ })
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:80,total:50})
+ assert.equal(h.state.dailyAvailable.value,true);assert.equal(h.state.recommended.value,'extra')
+ const html=await rendered(h.state)
+ assert.match(html,/今日学习进度<\/span><b>80 \/ 50<\/b>/);assert.match(html,/width:100%/)
+ assert.match(html,/今天已打卡/);assert.match(html,/今日任务还没做完，可以点「开始学习」接着做/)
+ assert.match(html,/<button>开始学习<\/button>/);assert.match(html,/<button data-recommended="true">再来一组<\/button>/)
+ await h.state.start('daily');assert.deepEqual(modes,['new']);h.dispose()
+})
+
+test('older snapshots without dailyWords keep the group counter and close daily work after the check-in',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(true),
+  learning:{required:1,completed:1,fillReviewRequired:0,fillReviewCompleted:0}}):basic(url,o))
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:2,total:2})
+ assert.equal(h.state.dailyAvailable.value,false)
+ assert.doesNotMatch(await rendered(h.state),/今日任务还没做完/);h.dispose()
+})
+
+test('the unit practice summary shows today\'s word count and the check-in only when today is known',async()=>{
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/UnitPracticePanel.vue'),'utf8')
+ const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0)
+ const script=compiler.compileScript(parsed.descriptor,{id:'practice-ssr',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{practiceModes:[]},context.exports)
+ const p=vue.reactive({page:'summary',books:[],busy:false,error:'',retryAction:null,outstanding:0,membershipReady:true,added:new Set(),unavailable:new Set(),
+  modeLabel:()=>'选择',unitLabel:()=>'Unit 1',open(){},close(){},
+  session:{bookId:'book',unitId:'one',mode:'choice',round:1,total:3,firstPassCorrect:3,mistakes:[],roundAnswered:3,roundTotal:3}})
+ const render=daily=>renderToString(vue.createSSRApp(context.exports.default,{p,daily}))
+ assert.match(await render({done:32,total:50,checkedIn:false}),/今日已背 32 \/ 50 词<\/small>/)
+ assert.match(await render({done:52,total:50,checkedIn:true}),/今日已背 52 \/ 50 词 · ✓ 今日已打卡<\/small>/)
+ assert.doesNotMatch(await render(null),/今日已背/)
+})

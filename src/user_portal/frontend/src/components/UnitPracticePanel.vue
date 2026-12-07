@@ -33,6 +33,7 @@
         <h2>{{ p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2><p>{{ scope }} · {{ p.modeLabel(p.session.mode) }}</p>
         <div class="cover"><span>首轮答对</span><div><strong>{{ p.session.firstPassCorrect }}</strong> / {{ p.session.total }} 题</div>
           <small>已订正 {{ p.session.mistakes.length - p.outstanding }} 题 · 待订正 {{ p.outstanding }} 题</small>
+          <small v-if="daily" class="daily-words" role="status">今日已背 {{ daily.done }} / {{ daily.total }} 词{{ daily.checkedIn ? ' · ✓ 今日已打卡' : '' }}</small>
         </div>
         <div class="mistakes">
           <div class="section"><h3>首轮错词</h3><small>{{ p.session.mistakes.length }} 个词义</small></div>
@@ -75,7 +76,11 @@
 <script setup lang="ts">
 import { computed, type UnwrapNestedRefs } from 'vue'
 import { practiceModes, type useUnitPractice } from '../composables/useUnitPractice'
-const { p } = defineProps<{ p: UnwrapNestedRefs<ReturnType<typeof useUnitPractice>> }>()
+// daily: today's word count and check-in; null without a plan or before today is read.
+const { p, daily = null } = defineProps<{
+  p: UnwrapNestedRefs<ReturnType<typeof useUnitPractice>>
+  daily?: { done: number; total: number; checkedIn: boolean } | null
+}>()
 const scope = computed(() => {
   if (!p.session) return ''
   const title = p.books.find(b => b.id === p.session!.bookId)?.bookName
@@ -102,6 +107,7 @@ p { margin:4px 0 12px; }
 .cover select { display:block; width:100%; margin-top:6px; font:600 20px var(--font-display); color:inherit; background:transparent; padding:4px 0; border:0; }
 .cover option { color:var(--color-text-primary); background:var(--color-surface-elevated); }
 .cover label,.cover small { color:inherit; font-size:13px; }
+.cover .daily-words { display:block; margin-top:6px; font-weight:600; }
 .cover strong { font:48px var(--font-display); }
 .section { margin:20px 0 10px; }
 .section h3 { margin:0; }

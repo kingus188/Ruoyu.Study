@@ -4,6 +4,7 @@
 - 日期：2026-10-27
 - 上下文：Vocabulary Learning / Homework / Teaching Staff
 - 部分被取代：可选新词范围、只复习设置和首次进入建默认设置已由 [ADR-0026](./0026-vocabulary-plan-requires-book.md) 取代。
+- Partially superseded: the check-in condition in rule 6 ("有实际任务且两组完成才打卡") is replaced by the daily word count in [ADR-0040](./0040-daily-word-count-check-in.md).
 - 取代范围：ADR-0019 中的 Homework 引用、必须选择新词范围、范围内到期复习与结束计划规则。其余身份边界、词库主责、出题、判分、记忆调度与历史统计规则继续适用。
 
 ## 决策

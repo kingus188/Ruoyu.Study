@@ -21,6 +21,7 @@
             </div>
             <template v-if="today.dayCompleted">
               <p class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+              <p v-if="dailyAvailable" class="hint">今日任务还没做完，可以点「开始学习」接着做，也会计入今天的词数。</p>
               <p v-if="canStartExtra" class="hint">{{ today.extraReviewBatch?.completedAt === null
                 ? `上次复习到 ${today.extraReviewBatch.completed} / ${today.extraReviewBatch.required}，点「再来一组」继续。`
                 : `再来一组可复习最多 ${today.extraReviewBatchSize} 个已学词。` }}</p>
@@ -45,7 +46,7 @@
             <p v-if="loading" class="loading" role="status">正在读取…</p>
           </template>
           <div class="modes-row">
-            <button :disabled="loading || !dailyAvailable" :data-recommended="dailyAvailable || undefined" @click="start('daily')">开始学习</button>
+            <button :disabled="loading || !dailyAvailable" :data-recommended="(noPlan ? dailyAvailable : recommended === 'new' || recommended === 'review') || undefined" @click="start('daily')">开始学习</button>
             <button :disabled="loading || !canStartExtra" :data-recommended="recommended === 'extra' || undefined" @click="start('extra')">再来一组</button>
           </div>
         </div>
@@ -63,7 +64,7 @@
              untouchable during that lag. -->
         <div v-if="focusOpen && !desktop" class="study-backdrop" aria-hidden="true"></div>
         <component :is="screening && !desktop ? 'dialog' : 'div'" v-if="focusOpen" ref="layer" @cancel.prevent="exitFocus" class="study" :class="{ 'is-inline': desktop }" :data-compact-fill="compactFill || undefined" :role="desktop ? 'region' : 'dialog'" :aria-modal="desktop ? undefined : 'true'" :aria-label="screening ? '单词筛查答题' : practice.page === 'closed' ? '背单词' : '单元突击'" tabindex="-1" :style="desktop ? undefined : layerStyle">
-          <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" />
+          <UnitPracticePanel v-if="practice.page === 'pick' || practice.page === 'summary'" :p="practice" :daily="practiceDaily" />
           <template v-else>
           <header class="study-head">
             <CloseButton variant="quiet" class="study-exit" :aria-label="screening?.reviewing ? '退出复核' : screening ? '退出筛查' : practicing ? '退出单元突击' : '退出背单词'" @click="exitFocus" />
@@ -232,15 +233,19 @@ const linkAsks: Record<string, string> = {
   FormFill: '拼出对应的词形',
   PartOfSpeechChoice: '选出同一词族中对应的词',
 }
-const { extraBatch, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
+const { extraBatch, dailyAvailable, refresh, dailyProgress, canStartExtra, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, canSubmitLetters, submitLetters, audioLoading: dailyAudioLoading, audioMessage: dailyAudioMessage, playAudio: playDailyAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, next, answer, shortcut, retry } = useVocabularyLearning(!props.screening)
 const practice = reactive(useUnitPractice(studentId))
 const practiceEntry = ref<HTMLButtonElement | null>(null)
-watch(() => practice.page, async page => {
+// Unit practice credits today's word count: re-read today when its summary opens and after it closes.
+watch(() => practice.page, async (page, previous) => {
+  if (page === 'summary' || page === 'closed' && previous !== 'closed') void refresh()
   await nextTick()
   if (page === 'closed') practiceEntry.value?.focus({ preventScroll: true })
   if (page === 'pick' || page === 'summary') layer.value?.focus({ preventScroll: true })
 })
 const practicing = computed(() => practice.page === 'answer')
+const practiceDaily = computed(() => today.value && !noPlan.value
+  ? { done: dailyProgress.value.done, total: dailyProgress.value.total, checkedIn: today.value.dayCompleted } : null)
 const audioMessage = computed(() => props.screening ? props.screening.audio.audioMessage : practicing.value ? practice.audio.audioMessage : dailyAudioMessage.value)
 const audioLoading = computed(() => props.screening ? props.screening.audio.audioLoading : practicing.value ? practice.audio.audioLoading : dailyAudioLoading.value)
 function playAudio(locale: 'en-US' | 'en-GB') {
@@ -347,7 +352,6 @@ const link = computed(() => {
     meaning: value.direction === 'FormFill' || value.direction === 'PartOfSpeechChoice' ? value.prompt : null,
   }
 })
-const dailyAvailable = computed(() => noPlan.value ? !!reviews.value?.allDue : recommended.value === 'new' || recommended.value === 'review')
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
   && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
 // The allocation includes reviews that fill empty new-word slots.
