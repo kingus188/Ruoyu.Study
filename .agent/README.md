@@ -17,4 +17,8 @@
 - Trae: `.trae/rules/00-baseline.md` points to `AGENTS.md`.
 - Codex: reads `AGENTS.md` directly.
 
+## Gitee API token
+
+Pull request and merge automation on Gitee uses the API v5 token stored outside the repository at `~/.gitee/token` (plain text, token only). Read it with `TOKEN=$(cat ~/.gitee/token)` and pass it as the `access_token` parameter; never print, commit or copy its value into the repository. The git credential helper stores the website password, not an API token — do not rely on `git credential fill` for API calls.
+
 General design, debugging, testing, review and verification workflows come from user instructions and the Skills available in the current environment; no duplicate prompts are maintained in this directory.
