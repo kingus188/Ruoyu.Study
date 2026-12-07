@@ -218,7 +218,7 @@ p {
   margin-top: 6px;
   list-style: none;
   font-size: 12.5px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .capture-steps li {
@@ -322,7 +322,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .upload-zone-copy small {
   font-size: 12px;
   line-height: 1.55;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .upload-zone-cta {
