@@ -61,11 +61,8 @@
         <span>{{ errorMessage }}</span>
       </div>
 
-      <div class="login-footer">
-        <p v-if="method === 'password'" class="login-footer-text">
-          使用已设置的账号和密码登录<span v-if="role !== 'student'"><br>{{ config.footerAccount }}</span>
-        </p>
-        <p v-else-if="role === 'student'" class="login-footer-text">
+      <div v-if="method === 'sms'" class="login-footer">
+        <p v-if="role === 'student'" class="login-footer-text">
           使用手机号和验证码登录<br>
           登录即表示同意<a href="#">用户协议</a>和<a href="#">隐私政策</a>
         </p>
