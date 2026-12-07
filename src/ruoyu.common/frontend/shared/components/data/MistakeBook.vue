@@ -6,7 +6,7 @@
       :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++" @reupload="emit('reupload', $event)">
       <template #upload="upload"><slot name="upload" v-bind="upload" /></template>
       <template #records="records">
-        <section class="workspace-section" aria-labelledby="processing-heading">
+        <section class="workspace-section workspace-section--records" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
             <h2 id="processing-heading">上传记录</h2>
           </div>
@@ -79,6 +79,21 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads() })
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.03em;
+}
+
+/* The upload records section carries a rule under its heading; the confirmed archive keeps the plain heading. */
+.workspace-section--records {
+  gap: 14px;
+}
+
+.workspace-section--records .workspace-section-head {
+  align-items: center;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.workspace-section--records .workspace-section-head h2 {
+  font-size: 20px;
 }
 
 .page-overline {
