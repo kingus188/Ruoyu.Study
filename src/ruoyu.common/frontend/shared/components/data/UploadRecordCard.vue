@@ -164,8 +164,9 @@ const timeLabel = computed(() => {
 .upload-card::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 10px auto 10px 0;
   width: 3px;
+  border-radius: 2px;
   background: var(--status-color);
   opacity: 0.85;
 }

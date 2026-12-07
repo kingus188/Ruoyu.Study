@@ -176,6 +176,7 @@ defineExpose({ startResubmission })
 
 .mistake-capture-copy {
   position: relative;
+  flex: 1;
   min-width: 0;
   display: grid;
   gap: 6px;
