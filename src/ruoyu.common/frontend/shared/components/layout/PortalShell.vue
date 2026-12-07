@@ -526,6 +526,8 @@ const icons: Record<string, string> = {
 
 .portal-view--bare > * {
   margin: auto;
+  /* A short viewport must scroll the landing card, not shrink it until overflow: hidden clips its content. */
+  flex: none;
 }
 .portal-view--bare > .release-notice { margin: 4px auto 16px; }
 
