@@ -308,6 +308,16 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
     assert.doesNotMatch(view.text, /暂无上传记录/)
+
+    const compactArchive = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
+    compactArchive.ui.isLoading.value = true
+    view = compactArchive.render()
+    assert.match(view.text, /正在读取错题/)
+    assert.equal(view.named('/EmptyState.vue').length, 0)
+    compactArchive.ui.isLoading.value = false
+    view = compactArchive.render()
+    assert.match(view.text, /还没有收录错题/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'the archive section stays compact while empty')
   } finally { h.stop() }
 })
 

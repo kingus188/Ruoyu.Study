@@ -34,13 +34,16 @@
       </button>
     </div>
 
-    <p v-if="listError" role="alert">{{ listError }} <button @click="loadList">重试作业</button></p>
+    <p v-if="listError" class="homework-error" role="alert">
+      <span>{{ listError }}</span>
+      <button type="button" class="homework-error-retry" @click="loadList">重试作业</button>
+    </p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
       <div v-if="isLoading && !allItems.length" key="loading">
         <SkeletonCard :count="3" />
       </div>
-      <div v-else-if="allItems.length === 0" key="empty">
+      <div v-else-if="allItems.length === 0 && !listError" key="empty">
         <EmptyState
           icon="inbox"
           title="当前条件下没有作业"
@@ -230,6 +233,36 @@ defineExpose({
 .homework-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
 .homework-shortcuts .filter-btn { min-height: 34px; font-size: 12px; }
 .homework-range-error { margin: 6px 0 0; color: var(--color-accent-red); font-size: 12px; }
+
+.homework-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 24%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent-red) 5%, var(--color-surface-elevated));
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.homework-error-retry {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 32%, transparent);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-accent-red);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.homework-error-retry:hover {
+  background: color-mix(in srgb, var(--color-accent-red) 8%, transparent);
+}
 @media (max-width: 420px) {
   .homework-filter-row--range { display: block; }
   .homework-filter-row--range .homework-filter-label { display: block; padding: 0; margin-bottom: 9px; }

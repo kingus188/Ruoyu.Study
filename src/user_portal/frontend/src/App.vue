@@ -62,7 +62,7 @@
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">
-          <RecordList ref="archive" :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded compact-empty @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 

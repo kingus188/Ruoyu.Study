@@ -159,13 +159,13 @@ PortalShell（共享布局）
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单
    ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
-   ├─ 错题（登录后默认）：WorksheetPhotoUpload + EmendaWorkspace→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded)
+   ├─ 错题（登录后默认）：WorksheetPhotoUpload + EmendaWorkspace→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded, compact-empty)
    ├─ 作业：RecordList(category="homework", embedded)
    ├─ 日常：DailyModules → 背单词（VocabularyLearning / (VocabularyPlans + VocabularyNotebook) / VocabularyStats）| 听课文（TextbookAudio）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 只用于错题页“处理中”区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
@@ -301,7 +301,7 @@ Returned upload details offer deletion or a new complete-set extraction.
   line. They retain the “今天待打卡 / 今天已打卡” hint, the seven-day calendar ending
   today, completion counts and the “查看日历” action.
 
-列表接口不含提交图片、评分和打卡日历，`useHomeworkList` 在列表返回后于后台读取：打卡任务读 `GET /api/student/homework/{id}/calendar`，已提交和已批阅的普通作业读 `GET /api/homework/{id}`。这些请求互不阻塞列表，失败只让该卡片少显示对应内容；切换学生、退出、刷新或卸载时取消并拒绝迟到响应。
+列表接口不含提交图片、评分和打卡日历，`useHomeworkList` 在列表返回后于后台读取：打卡任务读 `GET /api/student/homework/{id}/calendar`，已提交和已批阅的普通作业读 `GET /api/homework/{id}`。这些请求互不阻塞列表，失败只让该卡片少显示对应内容；切换学生、退出、刷新或卸载时取消并拒绝迟到响应。列表本身读取失败时显示一条带“重试作业”按钮的错误条，不再同时显示空状态插图。
 
 ### 4. 学生选择器
 
