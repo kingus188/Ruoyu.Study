@@ -48,7 +48,7 @@
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
-          {{ isLoading || props.extractionLoading ? '正在读取处理进度…' : '暂无上传记录。' }}
+          {{ compactEmptyText }}
         </p>
         <div v-else-if="isLoading && !recordList.length && !props.compactEmpty" key="loading">
           <SkeletonCard :count="3" />
@@ -375,6 +375,14 @@ const visiblePages = computed(() => {
     pages.push(i)
   }
   return pages
+})
+
+const compactEmptyText = computed(() => {
+  if (isLoading.value || props.extractionLoading) {
+    return activeCategory.value === 'mistake' ? '正在读取错题…' : '正在读取处理进度…'
+  }
+  if (activeCategory.value === 'mistake') return '还没有收录错题，核对上传结果后，确认收录的题目会出现在这里。'
+  return '暂无上传记录。'
 })
 
 const emptyStateIcon = computed(() => {
