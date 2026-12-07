@@ -172,6 +172,7 @@ Open an available upload for the selected student to inspect its recognized ques
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
 | Grade filter | Opening the archive or switching students selects the learner’s current profile grade. On desktop and mobile, the selector initially shows the selected grade and the next two lower grades in descending order. Near 小一 it shows the lowest three grades. A slim scroll indicator shows the position within the grade list. Teachers can scroll or use the arrow keys to reach any of the twelve grades. If the profile has no valid grade, the teacher selects a grade before the archive loads. Changing the grade returns to page one. The list, total and subject counts all use the selected grade, including after a pull-to-refresh. |
 | Loading | The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
+| 列表读取失败 | 就地显示「列表暂不可用，请重试」与「重试列表」按钮，并且不显示「暂无错题记录」空状态（读取失败不等于没有错题）；已有记录时保留当前页并显示错误行 |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
 | 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除 |
@@ -213,6 +214,7 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 | 状态筛选 | “全部 / 待批阅 / 进行中 / 已批阅”，数量按当前已加载的一页统计；切换学生或退出后回到“全部” |
 | 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。组标题带细分隔线和条数，桌面两列、手机一列 |
 | Card | `HomeworkCard` matches the student cards: a status color strip, subject/status labels and the latest assignment date (`assignedAt ?? createdAt`). |
+| 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
 | 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
 | Check-in task | Latest assignment date in the header, start date on a separate line, student count and daily frequency, the current student's completion ratio and progress bar, duration and calendar/progress actions. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
