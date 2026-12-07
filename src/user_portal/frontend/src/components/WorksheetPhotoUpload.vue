@@ -189,7 +189,7 @@ defineExpose({ startResubmission })
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .mistake-capture-kicker::before {

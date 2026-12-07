@@ -238,7 +238,7 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | Returned upload | The detail drawer opens the complete-set photo picker. |
 
-**Upload record cards.** Each card shows a thumbnail, image count, upload time and status. Multiple images add an “N 图” badge to the thumbnail. A 2px status strip runs along the left edge. Selecting the card opens the upload details. Returned records also show the teacher’s reason or the fallback “教师已退回此记录，请重新上传”.
+**Upload record cards.** Each card shows a thumbnail, image count, upload time and status. Multiple images add an “N 图” badge to the thumbnail. A 3px status strip runs along the left edge, inset from the card's rounded corners. Selecting the card opens the upload details. Returned records also show the teacher’s reason or the fallback “教师已退回此记录，请重新上传”.
 
 | Status | Label | Student card footer |
 |--------|-------|---------------------|
