@@ -36,6 +36,4 @@ export interface UploadCardRecord {
   id: string; type?: string; status: string; createdAt: string; imageCount: number
   reanalysisScope?: 'question' | 'upload' | null
   thumbnailUrl?: string; returnReason?: string
-  /** Whole-upload counts shown on the card; mirrors the detail header wording. */
-  summary?: { total: number; incorrect: number; collected?: number; uncertain?: number; requested?: number } | null
 }

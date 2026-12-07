@@ -33,7 +33,6 @@
         <span class="upload-time">{{ timeLabel }}</span>
       </span>
       <span class="upload-title">{{ record.imageCount || 1 }} 张图片</span>
-      <span v-if="metaLine" class="upload-meta">{{ metaLine }}</span>
       <span v-if="record.status === 'returned'" class="upload-desc">{{ record.returnReason || '教师已退回此记录，请重新上传' }}</span>
       <span v-if="!['processing', 'completed', 'reanalysisQueued', 'reanalysisRunning'].includes(record.status)" class="upload-foot">
         <button
@@ -117,13 +116,6 @@ const adjustmentLabels: Record<string, string> = {
 }
 const statusLabel = computed(() => (props.record.reanalysisScope === 'question' && adjustmentLabels[props.record.status])
   || STATUS_LABELS[props.record.status] || props.record.status)
-
-// The whole-upload summary mirrors the detail header: 识别 X 题 · 收录 Y 题.
-const metaLine = computed(() => {
-  const summary = props.record.summary
-  if (!summary || typeof summary.total !== 'number') return ''
-  return typeof summary.collected === 'number' ? `识别 ${summary.total} 题 · 收录 ${summary.collected} 题` : `识别 ${summary.total} 题`
-})
 
 const timeLabel = computed(() => {
   if (!props.record.createdAt) return ''
@@ -299,12 +291,6 @@ const timeLabel = computed(() => {
   font-weight: 600;
   line-height: 1.4;
   color: var(--color-text-primary);
-}
-
-.upload-meta {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--color-text-tertiary);
 }
 
 .upload-desc {
