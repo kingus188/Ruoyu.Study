@@ -28,7 +28,7 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      :description="guidePage ? `登录后将打开《${guideTitle}》。` : '登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。'"
+      :description="guidePage ? `登录后将打开《${guideTitle}》。` : '一个安静、专注，陪你持续成长的学习空间。'"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />

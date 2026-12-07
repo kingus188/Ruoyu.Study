@@ -29,7 +29,7 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 | `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
 | `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`anchor`；emits：`close`、`profile`、`logout` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
 | `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；emits：`open-students`、`select-student`、`change-password`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。 |
-| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的纸面欢迎页；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
+| `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的极简欢迎页，以排版、留白和书本线稿呈现品牌；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 | `AccountSearch.vue`（`components/console/`） | `api`、`excludeIds`、`busyId?`、`searchPath?`；`pick` 事件 | 管理端 SignaCore 账户搜索框；类型与 `accountLabel` 在 `utils/consoleAccounts.ts` |
 | `LoginQuotesPanel.vue`（`components/console/`） | `api`、`readers?` | 管理端“激励语”标签页：AI 候选、手动添加、启停与删除；见 [LoginQuotes](./LoginQuotes.md) |
 | `ConsoleDialog.vue` | `open`、`title`、`width?`、`locked?`；默认 slot 与 `footer` slot；`close` 事件 | 管理端对话框：遮罩点击与 Esc 关闭，`locked` 时保存中不可关闭。 |

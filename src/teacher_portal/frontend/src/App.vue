@@ -23,7 +23,7 @@
       v-if="!isLoggedIn"
       overline="TEACHER PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后查看已入库的错题、批阅作业、查看打卡进度，并为学生安排背单词计划。"
+      description="一个安静、专注，连接每一次教与学的空间。"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
