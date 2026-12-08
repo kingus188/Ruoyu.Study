@@ -1063,3 +1063,10 @@ test('the unit practice summary shows today\'s word count and the check-in only 
  assert.match(await render({done:52,total:50,checkedIn:true}),/今日已背 52 \/ 50 词 · ✓ 今日已打卡<\/small>/)
  assert.doesNotMatch(await render(null),/今日已背/)
 })
+// The Today header shows the server learning date (ADR-0025) and the capped percentage; a malformed date shows no subtitle.
+for (const [localDate, subtitle] of [['2026-10-11','10 月 11 日 · 周日'],['2026-03-02','3 月 2 日 · 周一'],['not-a-date',null]]) test(`Today header date for ${localDate}`,async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),localDate}):basic(url,o));await flush()
+ const html=await rendered(h.state)
+ if(subtitle)assert.ok(html.includes(`<small class="card-date">${subtitle}</small>`),subtitle);else assert.doesNotMatch(html,/class="card-date"/)
+ assert.match(html,/class="card-percent"[^>]*>0<small>%<\/small>/);h.dispose()
+})

@@ -11,7 +11,9 @@
         <div class="daily-tasks">
           <div v-if="today && !noPlan" class="card progress">
             <div class="card-head">
-              <h2>今日任务</h2>
+              <span class="card-icon card-icon--book" aria-hidden="true"></span>
+              <div class="card-title"><h2>今日任务</h2><small v-if="taskDate" class="card-date">{{ taskDate }}</small></div>
+              <span v-if="dailyProgress.total" class="card-percent" aria-hidden="true">{{ percent(dailyProgress.done, dailyProgress.total) }}<small>%</small></span>
             </div>
             <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
             <div class="meter">
@@ -33,7 +35,8 @@
           </div>
           <div v-if="noPlan" class="card progress free-review">
             <div class="card-head">
-              <h2>自由复习</h2>
+              <span class="card-icon card-icon--review" aria-hidden="true"></span>
+              <div class="card-title"><h2>自由复习</h2></div>
             </div>
             <p>还没有背单词计划。可以先复习到期词，也可以在「学习计划」设置词书。</p>
             <p v-if="reviews" class="due-count"><b>{{ reviews.allDue }}</b>全部到期复习</p>
@@ -52,8 +55,8 @@
         </div>
         <button ref="practiceEntry" type="button" class="practice-entry" @click="practice.open">
           <span class="practice-book" aria-hidden="true"><i></i></span>
-          <span class="entry-copy"><strong>单元突击</strong><small>选一个教材单元，集中练习</small></span>
-          <span class="entry-arrow" aria-hidden="true">→</span>
+          <span class="entry-copy"><span class="entry-kicker" aria-hidden="true">UNIT SPRINT</span><strong>单元突击</strong><small>选一个教材单元，集中练习</small></span>
+          <span class="entry-arrow" aria-hidden="true"></span>
         </button>
       </div>
       <!-- Phones and tablets: keep the fixed layer outside PortalShell's scrolling/clipping containers on iOS.
@@ -351,6 +354,13 @@ const link = computed(() => {
 })
 const noTaskToday = computed(() => !!today.value && !today.value.dayCompleted && today.value.review.inScopeRequired === 0
   && (today.value.learning ? today.value.learning.required === 0 : !!today.value.newWords.exhausted && today.value.newWords.learned === 0))
+// The server's learning date (ADR-0025), shown as a quiet subtitle; device time never chooses the day.
+const taskDate = computed(() => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today.value?.localDate ?? '')
+  if (!match) return ''
+  const weekday = '日一二三四五六'[new Date(Date.UTC(+match[1]!, +match[2]! - 1, +match[3]!)).getUTCDay()]
+  return `${Number(match[2])} 月 ${Number(match[3])} 日 · 周${weekday}`
+})
 // The allocation includes reviews that fill empty new-word slots.
 const reviewRequired = computed(() => !today.value ? 0
   : (today.value.learning?.fillReviewRequired ?? 0) + today.value.review.inScopeRequired)
@@ -574,16 +584,42 @@ onUnmounted(() => {
 /* The study layer teleports out of .learning on phones, so both carry the token. */
 .learning, .study { --font-latin: 'Inter', var(--font-sans); }
 .learning { width: 100%; color: var(--color-text-primary); }
-.today { display: flex; flex-direction: column; gap: 12px; }
-.daily-tasks { display: grid; gap: 12px; min-width: 0; }
-button.practice-entry { display: flex; align-items: center; gap: 14px; padding: 14px 18px; text-align: left; color: var(--color-brand); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-lg); }
-.practice-book { position: relative; flex: none; width: 32px; height: 40px; border-radius: 3px 5px 5px 3px; background: var(--color-brand); border-left: 4px double var(--color-surface-elevated); box-shadow: inset 0 -3px var(--color-accent-green-border); transform: rotate(-7deg); }
+.today { display: flex; flex-direction: column; gap: 14px; }
+/* Today's tasks: one panel holds the plan card, its messages and both study actions. */
+.daily-tasks { position: relative; display: grid; gap: 16px; min-width: 0; padding: 22px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-rest); }
+.daily-tasks > .card { padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; gap: 14px; }
+.card-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--paper-high); background: var(--color-brand); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 10px 20px -14px var(--color-brand); }
+.card-icon::before { content: ''; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.card-icon--book { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z'/%3E%3Cpath d='M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5'/%3E%3C/svg%3E"); }
+.card-icon--review { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E"); }
+.card-title { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.card-title h2 { font-family: var(--font-display); font-size: 20px; letter-spacing: .04em; line-height: 1.35; }
+.card-date { font-size: 12px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.card-percent { flex: none; font-family: var(--font-display); font-size: 34px; font-weight: 600; line-height: 1; color: var(--color-brand); font-variant-numeric: tabular-nums; }
+.card-percent small { margin-left: 2px; font-family: var(--font-sans); font-size: 14px; font-weight: 600; color: var(--color-text-tertiary); }
+.daily-tasks .meter { gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent); }
+.daily-tasks .meter-label { align-items: baseline; }
+.daily-tasks .meter-label b { font-size: 15px; }
+.daily-tasks .bar { height: 10px; background: color-mix(in srgb, var(--color-border) 70%, transparent); box-shadow: inset 0 1px 2px rgba(32, 43, 38, .06); }
+.daily-tasks .bar i { min-width: 0; background: linear-gradient(90deg, var(--color-brand), var(--color-brand-lighter)); }
+.daily-tasks .meter .hint { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
+.daily-tasks .meter .hint::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--color-brand-lighter); }
+.free-review .due-count { padding: 12px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent); }
+button.practice-entry { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 18px; text-align: left; color: var(--color-brand); background: radial-gradient(130% 120% at 100% 100%, color-mix(in srgb, var(--color-brand) 14%, transparent), transparent 55%), var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-xl); overflow: hidden; isolation: isolate; transition: border-color .2s var(--ease-out-quart), box-shadow .25s var(--ease-out-quart), transform .25s var(--ease-out-quart); }
+button.practice-entry::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-radial-gradient(circle at 115% 120%, transparent 0 17px, color-mix(in srgb, var(--color-brand) 13%, transparent) 18px, transparent 19px 26px); mask-image: linear-gradient(115deg, transparent 45%, black 95%); }
+button.practice-entry:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-brand) 45%, transparent); box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+.practice-book { position: relative; flex: none; width: 32px; height: 40px; border-radius: 3px 5px 5px 3px; background: var(--color-brand); border-left: 4px double var(--color-surface-elevated); box-shadow: inset 0 -3px var(--color-accent-green-border), 6px 8px 14px -8px rgba(32, 43, 38, .5); transform: rotate(-7deg); transition: transform .35s var(--ease-spring); }
+button.practice-entry:active:not(:disabled) { transform: translateY(0) scale(0.99); box-shadow: var(--shadow-active); }
+button.practice-entry:hover .practice-book { transform: rotate(-2deg) translateY(-2px); }
 .practice-book::before { content: ''; position: absolute; left: 6px; top: 12px; width: 12px; height: 6px; border-block: 1px solid var(--color-surface-elevated); }
 .practice-book i { position: absolute; top: 0; right: 4px; width: 6px; height: 10px; background: var(--color-accent-yellow-border); clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
-.entry-copy { display: grid; gap: 3px; }
-.entry-copy strong { font: 600 19px var(--font-display); }
+.entry-copy { display: grid; gap: 3px; min-width: 0; }
+.entry-kicker { display: none; font: 600 10px var(--font-sans); letter-spacing: .18em; color: var(--color-brand-lighter); }
+.entry-copy strong { font: 600 19px var(--font-display); letter-spacing: .04em; }
 .entry-copy small { font: 13px var(--font-sans); color: var(--color-text-secondary); }
-.entry-arrow { margin-left: auto; font-size: 21px; }
+.entry-arrow { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-left: auto; border-radius: var(--radius-full); color: var(--paper-high); background: var(--color-brand); transition: transform .25s var(--ease-out-quart); }
+button.practice-entry:hover .entry-arrow { transform: translateX(3px); }
+.entry-arrow::before { content: ''; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14m-6-6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14m-6-6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .card { padding: 20px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); display: flex; flex-direction: column; gap: 12px; }
 h2 { font-size: 17px; font-weight: 600; } p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 .empty { align-items: flex-start; }
@@ -617,9 +653,16 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .message.error { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
-.modes-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.modes-row button { padding: 12px 8px; font-size: 13px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-.modes-row button[data-recommended] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }
+.modes-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.modes-row button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 10px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; letter-spacing: .04em; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.modes-row button:not([data-recommended]):not(:disabled) { color: var(--color-brand); border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-border)); }
+.modes-row button:not([data-recommended]):hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated)); border-color: var(--color-brand); }
+.modes-row button:disabled { color: var(--color-text-muted); background: var(--color-surface-subtle); border-color: transparent; opacity: 1; }
+.modes-row button[data-recommended] { background: var(--color-brand); border-color: var(--color-brand); color: var(--paper-high); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 12px 22px -14px var(--color-brand); }
+.modes-row button[data-recommended]:hover:not(:disabled) { background: var(--color-brand-light); }
+.modes-row button[data-recommended]:disabled { opacity: .6; box-shadow: none; }
+.modes-row button[data-recommended]::after { content: '→'; font-weight: 400; transition: transform .25s var(--ease-out-quart); }
+.modes-row button[data-recommended]:hover:not(:disabled)::after { transform: translateX(3px); }
 
 /* Focus study layer: covers the app chrome and the today card, one question per screen,
    with the answer slot fixed in the thumb zone. */
@@ -774,10 +817,16 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .free-review .due-count { grid-column: 2; grid-row: 1; }
   .free-review .due-count b { font-size: 25px; }
   .today > .checkins { grid-column: 1 / -1; }
-  button.practice-entry { position: relative; align-items: flex-start; flex-direction: column; justify-content: center; gap: 18px; padding: 24px; }
-  .entry-arrow { position: absolute; right: 22px; bottom: 22px; }
-  .entry-copy { padding-right: 18px; }
-  .entry-copy strong { font-size: 23px; }
+  .today { gap: 18px; }
+  button.practice-entry { align-items: flex-start; flex-direction: column; justify-content: space-between; gap: 22px; padding: 26px; }
+  .practice-book { width: 46px; height: 58px; border-left-width: 6px; }
+  .practice-book::before { left: 9px; top: 18px; width: 18px; height: 8px; }
+  .practice-book i { right: 6px; width: 8px; height: 14px; }
+  .entry-kicker { display: block; margin-bottom: 4px; }
+  .entry-arrow { position: absolute; right: 24px; bottom: 24px; width: 44px; height: 44px; }
+  .entry-copy { padding-right: 56px; }
+  .entry-copy strong { font-size: 26px; }
+  .daily-tasks { padding: 26px 28px; }
   .study.is-inline { --desk-pad: clamp(18px, 2.4vw, 36px); position: relative; inset: auto; z-index: auto; flex: 1; min-height: 0; height: auto; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
   .study-head { max-width: none; padding: 16px var(--desk-pad); border-bottom: 1px solid var(--color-border); }
   .study-progress { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 24px; }
@@ -802,6 +851,8 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { button.practice-entry, .practice-book, .entry-arrow, .modes-row button::after { transition: none; transform: none !important; } }
+@media (max-width: 480px) { .daily-tasks { padding: 18px 16px 16px; gap: 14px; } .card-icon { width: 40px; height: 40px; border-radius: 12px; } .card-percent { font-size: 28px; } .daily-tasks .meter { padding: 12px 14px; } }
 .practice-meta,.practice-hint { color:var(--color-text-secondary); font-size:13px; }
 .practice-input { width:min(100%,380px); box-sizing:border-box; align-self:center; min-height:52px; text-align:center; font:500 20px var(--font-latin); color:var(--color-text-primary); background:var(--color-surface-elevated); border:1px solid var(--color-border-hover); border-radius:var(--radius-md); }
 .practice-input:focus-visible { outline:2px solid var(--color-brand); }
