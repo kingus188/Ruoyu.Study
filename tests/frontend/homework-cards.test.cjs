@@ -58,14 +58,17 @@ test('both homework types show the refreshed assignment date with a fallback for
   }
 })
 
-test('normal pending card shows deadline, grading, 尚未提交 and 去提交', async () => {
+test('normal pending card shows deadline, grading, its status once and a 去提交 call to action', async () => {
   const deadline = new Date(); deadline.setDate(deadline.getDate() + 1); deadline.setHours(22, 0, 0, 0)
-  const html = text(await renderCard({ item: { ...base, id: 'n', subject: 2, title: '课后练习', homeworkType: 'Normal', status: 1, deadline: deadline.toISOString(), gradingType: 'Points', maxScore: 120, detail: null } }))
-  assert.match(html, /数学/); assert.match(html, /待提交/)
+  const raw = await renderCard({ item: { ...base, id: 'n', subject: 2, title: '课后练习', homeworkType: 'Normal', status: 1, deadline: deadline.toISOString(), gradingType: 'Points', maxScore: 120, detail: null } })
+  const html = text(raw)
+  assert.match(html, /数学/)
   assert.match(html, /120 分制/)
   assert.match(html, /截止 明天 22:00/)
-  assert.match(html, /尚未提交/); assert.match(html, /去提交/)
-  assert.doesNotMatch(html, /已过截止/)
+  assert.equal((html.match(/待提交/g) || []).length, 1, 'the status appears once, in the footer')
+  assert.match(raw, /class="hw-status status-pending"/)
+  assert.match(raw, /class="hw-cta">去提交/)
+  assert.doesNotMatch(html, /尚未提交|查看详情|已过截止/)
 })
 
 test('normal cards label grading compactly and retain the legacy Points default', async () => {
@@ -86,15 +89,17 @@ test('overdue unsubmitted work is marked, reviewed work shows its score, images 
   const item = { ...base, id: 'r', subject: 3, title: '阅读理解', homeworkType: 'Normal', status: 3, gradingType: 'Percentage', deadline: new Date(Date.now() - 86400e3).toISOString(), detail: null }
   let html = text(await renderCard({ item, detail: { imagePaths: ['a', 'b', 'a', 'c'], gradeValue: 86, reviewedAt: reviewedAt.toISOString() } }))
   assert.match(html, /86% 正确率/); assert.match(html, /昨天 批阅/)
-  assert.match(html, /已提交 3 张图片/, 'repeated paths count once')
-  assert.match(html, /查看详情/); assert.doesNotMatch(html, /已过截止/, 'reviewed work is never overdue')
+  assert.match(html, /已批阅 · 3 张图片/, 'repeated paths count once')
+  assert.match(html, /查看详情/); assert.doesNotMatch(html, /已过截止|去提交/, 'reviewed work is never overdue')
 
   html = text(await renderCard({ item: { ...item, gradingType: 'Points', maxScore: 150 }, detail: { imagePaths: ['a'], gradeValue: 120 } }))
   assert.match(html, /120 \/ 150 分/)
   html = text(await renderCard({ item: { ...item, gradingType: 'CommentOnly' }, detail: { imagePaths: ['a'], gradeValue: 1 } }))
   assert.match(html, /仅评语/); assert.doesNotMatch(html, /正确率|不打分/)
   const raw = await renderCard({ item })
-  assert.match(text(raw), /已提交/); assert.doesNotMatch(raw, /hw-score/, 'no score is invented before the detail arrives')
+  assert.match(text(raw), /已批阅/); assert.doesNotMatch(text(raw), /张图片/); assert.doesNotMatch(raw, /hw-score/, 'no score is invented before the detail arrives')
+  const submitted = text(await renderCard({ item: { ...item, status: 2 }, detail: { imagePaths: ['a', 'b'] } }))
+  assert.match(submitted, /已提交 · 2 张图片/); assert.match(submitted, /查看详情/)
 })
 
 test('check-in card shows the window, the seven days ending today and the checked-in count', async () => {
@@ -134,6 +139,18 @@ const items = [
   { id: 'checkin', homeworkType: 'PeriodicCheckIn', status: 1 },
 ]
 const listResponse = () => ok({ items, pageMeta: { page: 1, size: 20, totalCount: items.length, totalPages: 1 } })
+
+test('the list toolbar keeps one date range line above underline status tabs', () => {
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkList.vue'), 'utf8')
+  const template = sfc.slice(0, sfc.indexOf('<script'))
+  assert(template.indexOf('class="homework-range"') < template.indexOf('class="status-tabs"'), 'dates come first, the status tabs sit right above the cards')
+  assert.match(template, /aria-label="开始日期"[^>]*aria-describedby="homework-range-help homework-range-error"/)
+  assert.match(template, /id="homework-range-help"[^>]*>单次最多查询 90 天</)
+  assert.match(template, /class="homework-shortcuts" role="group" aria-label="快捷日期范围"/)
+  assert.match(template, /class="status-tabs" role="group" aria-label="作业状态"/)
+  assert.match(template, /class="status-tab"[\s\S]*?:aria-pressed="selectedStatus === opt.value"/)
+  assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
+})
 
 test('date helpers use local calendar days and individual offsets across DST', () => {
   const previous = process.env.TZ
