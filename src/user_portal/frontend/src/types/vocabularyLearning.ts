@@ -38,6 +38,7 @@ export interface VocabularyQuestion {
 }
 export type VocabularyNext = ({ status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }) & { extraBatch?: VocabularyExtraBatch | null }
 export interface VocabularyAnswer {
+  extraBatch?: VocabularyExtraBatch
   questionId: string
   result: 'Correct' | 'Wrong' | 'Unknown'
   correctOptionId: string | null

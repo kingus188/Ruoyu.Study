@@ -212,6 +212,28 @@ public sealed class VocabularyLearningBoundaryTests
         f.Handler.Requests.Last().Body!["studentId"]!.GetValue<string>().Should().Be(Student);
     }
     [Theory]
+    [InlineData(1, true)]
+    [InlineData(3, false)]
+    public async Task AnswerProjectsUsableBatchProgressWithoutDiscardingTheGradeAsync(int completed, bool usable)
+    {
+        using var f = new VocabularyFactory(); using var c = Client(f);
+        f.Handler.Data = new JsonObject {
+            ["questionId"] = Question, ["result"] = "Correct", ["correctOptionId"] = Option,
+            ["rating"] = "Good", ["dueAt"] = "2026-10-12T12:00:00Z",
+            ["extraBatch"] = new JsonObject { ["id"] = Other, ["target"] = 2, ["required"] = 2,
+                ["completed"] = completed, ["completedAt"] = null, ["internal"] = "private" }
+        };
+        using var response = await c.PostAsync($"/api/vocabulary/questions/{Question}/answer?studentId={Student}", Json(Answer));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var text = await response.Content.ReadAsStringAsync();
+        text.Should().NotContain("private");
+        var data = JsonNode.Parse(text)!["data"]!.AsObject();
+        data["result"]!.GetValue<string>().Should().Be("Correct");
+        data.ContainsKey("extraBatch").Should().Be(usable);
+        if (usable) data["extraBatch"]!["completed"]!.GetValue<int>().Should().Be(completed);
+    }
+
+    [Theory]
     [InlineData("2026-10-15T06:00:00.1234567+00:00")]
     [InlineData(null)]
     public async Task TodayPassesLearningGroupsDailyWordsAndTeacherAdjustedAtThroughUnchangedAsync(string? adjustedAt)
