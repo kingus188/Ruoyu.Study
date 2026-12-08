@@ -54,6 +54,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
+  const startingId = ref(''), startError = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
   const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
@@ -114,6 +115,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
+    startingId.value = ''; startError.value = ''
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
     page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); adjustmentKeys.clear(); uploadError.value = ''
@@ -350,14 +352,39 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation)) uploading.value = false
     }
   }
-  function showAdmittedJob(job: EmendaJob) {
+  function replaceJob(job: EmendaJob) {
     ++listEpoch
     jobs.value = jobs.value.map(row => row.id === job.id ? job : row)
     for (const [number, rows] of learnerPages) {
       learnerPages.set(number, rows.map(row => row.id === job.id ? job : row))
     }
     if (unlisted.has(job.id)) unlisted.set(job.id, job)
+  }
+  function showAdmittedJob(job: EmendaJob) {
+    replaceJob(job)
     returnToList()
+  }
+  // Uploads wait in AwaitingStart; analysis begins only when the learner starts it from the upload list.
+  async function start(id: string) {
+    if (props.reviewer || !options.value?.canStart || startingId.value) return
+    if (jobs.value.find(row => row.id === id)?.status !== 'AwaitingStart') return
+    const generation = epoch
+    startingId.value = id; startError.value = ''
+    try {
+      const result = await json<EmendaJob>(`${jobUrl(id)}/start?${studentQuery()}`, { method: 'POST' })
+      if (!isCurrent(generation)) return
+      if (result.data?.id !== id || result.data.studentId !== props.studentId) throw new RequestFailure(502)
+      replaceJob(result.data)
+    } catch (cause) {
+      if (!isCurrent(generation)) return
+      if (cause instanceof RequestFailure && cause.status === 404) { forgetJob(id); return }
+      startError.value = `未能开始分析。${failureText(cause)}`
+    } finally {
+      if (isCurrent(generation)) {
+        startingId.value = ''
+        void loadJobs()
+      }
+    }
   }
   function returnToList() {
     close()
@@ -559,5 +586,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingId, startError, start, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

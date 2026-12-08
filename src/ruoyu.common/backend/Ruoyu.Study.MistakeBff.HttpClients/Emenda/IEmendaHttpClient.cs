@@ -11,6 +11,8 @@ public interface IEmendaHttpClient
     Task<string> AdjustQuestionAsync(EmendaJob job, EmendaQuestionView target, int expectedVersion, Guid key, string instruction, CancellationToken ct);
     Task<string> ReanalyzeAsync(EmendaJob job, int expectedVersion, Guid requestKey, string instruction, int[] allowedSubjects, CancellationToken ct);
     Task<(bool JobArchived, bool JobDeleted)> RemoveMistakeAsync(EmendaJob job, EmendaQuestionView target, CancellationToken ct);
+    /// <summary>Queues an upload waiting in AwaitingStart; an already started job is returned unchanged.</summary>
+    Task<EmendaJob> StartAsync(Guid id, CancellationToken ct = default);
     Task<EmendaJob> RetryAsync(Guid id, Guid requestKey, CancellationToken ct = default);
     Task<EmendaImage> ReadSourceAsync(Guid job, Guid source, CancellationToken ct = default);
     Task<EmendaImage> ReadCropAsync(Guid job, Guid question, int version, int index, CancellationToken ct = default);

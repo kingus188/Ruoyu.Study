@@ -72,11 +72,12 @@
             v-for="(item, index) in displayRecords"
             :key="`${item.type}:${item.id}`"
             :record="item"
-            v-bind="activeCategory === 'pending' ? { canUpload: props.canUpload } : {}"
+            v-bind="activeCategory === 'pending' ? { canUpload: props.canUpload, canStart: props.canStart, starting: item.type === 'extraction' && item.id === props.startingExtraction } : {}"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
             @view-images="openImageViewer"
             @reupload="handleReupload"
+            @start="(item: { id: string }) => emit('start-extraction', item.id)"
             @delete="confirmDelete"
           />
         </TransitionGroup>
@@ -212,6 +213,7 @@ const emit = defineEmits<{
   (e: 'need-select-student'): void
   (e: 'reupload', status: string): void
   (e: 'open-extraction', id: string): void
+  (e: 'start-extraction', id: string): void
   (e: 'upload-statuses', snapshot: UploadStatuses): void
   (e: 'more-extractions'): void
 }>()
@@ -219,6 +221,8 @@ const emit = defineEmits<{
 const props = withDefaults(defineProps<{
   extractionJobs?: EmendaJob[]
   canUpload?: boolean
+  canStart?: boolean
+  startingExtraction?: string
   extractionPage?: number
   extractionLoading?: boolean
   moreExtractions?: boolean

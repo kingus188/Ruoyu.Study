@@ -47,7 +47,7 @@
       <span>{{ percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…' }}</span>
     </div>
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
-    <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。</p>
+    <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。在下方上传记录中点击「分析」开始识别。</p>
     <div v-if="files.length" class="capture-actions">
       <button type="button" :disabled="preparing || busy || files.length >= 30" @click="picker?.click()">继续选图</button>
       <button type="button" :disabled="preparing || busy" @click="clearPhotos">清空</button>

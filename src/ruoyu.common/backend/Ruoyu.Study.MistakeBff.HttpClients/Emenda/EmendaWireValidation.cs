@@ -62,7 +62,7 @@ internal static class EmendaWireValidation
     {
         RequireValidResponse(job.Id != Guid.Empty && !string.IsNullOrWhiteSpace(job.StudentId) && job.StudentId.Length <= 36
             && !job.StudentId.Any(char.IsControl) && job.Grade is >= 0 and <= 12
-            && job.Status is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed"
+            && job.Status is "Staging" or "AwaitingStart" or "Queued" or "Running" or "Succeeded" or "Failed"
             && job.ReanalysisScope is null or "upload" or "question"
             && (job.ReanalysisStatus is null || job.Status == "Succeeded" && job.ReanalysisStatus is "Queued" or "Running" or "Succeeded" or "Failed")
             && job.Version >= 0 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt

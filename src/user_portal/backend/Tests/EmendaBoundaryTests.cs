@@ -263,6 +263,35 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
+    public async Task StartForwardsOnlyTheOwnedStudentsJob()
+    {
+        var controller = Controller();
+        JobResponse(Job("other-student") with { Status = "AwaitingStart", Version = 0, Questions = [] });
+        Assert.Equal(403, Code(await controller.StartAsync(JobId, Student, default)));
+        _client.Verify(c => c.StartAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        var waiting = Job() with { Status = "AwaitingStart", Version = 0, Questions = [] };
+        JobResponse(waiting);
+        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(waiting with { Status = "Queued" });
+        var started = Assert.IsType<OkObjectResult>(await controller.StartAsync(JobId, Student, default));
+        Assert.Contains("Queued", JsonSerializer.Serialize(started.Value));
+        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(Job("other-student") with { Status = "Queued" });
+        Assert.Equal(502, Code(await controller.StartAsync(JobId, Student, default)));
+    }
+
+    [Fact]
+    public async Task AwaitingStartJobHasNoDetailOrCropsUntilStarted()
+    {
+        var controller = Controller();
+        JobResponse(Job() with { Status = "AwaitingStart", Version = 0, Questions = [] });
+        var detail = Assert.IsType<ObjectResult>(await controller.GetAsync(JobId, Student, default));
+        Assert.Equal(409, detail.StatusCode);
+        Assert.Contains("EMENDA_NOT_STARTED", JsonSerializer.Serialize(detail.Value));
+        Assert.Equal(409, Code(await controller.CropAsync(JobId, QuestionId, 0, 0, Student, default)));
+        _client.Verify(c => c.WithResultSummaryAsync(It.IsAny<EmendaJob>(), It.IsAny<CancellationToken>(), It.IsAny<IReadOnlySet<int>?>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CropRejectsOldRevisionForeignQuestionAndInvalidPartBeforeBytes()
     {
         var controller = Controller();

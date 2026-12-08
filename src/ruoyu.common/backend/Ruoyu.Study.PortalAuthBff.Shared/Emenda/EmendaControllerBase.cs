@@ -67,7 +67,9 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         var job = await client.GetJobAsync(id, ct);
         if (job.Id != id || !string.Equals(job.StudentId, studentId, StringComparison.OrdinalIgnoreCase))
             throw new EmendaResourceException(403, "EMENDA_FORBIDDEN");
-        if (!allowProcessing && (job.Status is "Staging" or "Queued" or "Running" || job.ReanalysisStatus is "Queued" or "Running"))
+        if (allowProcessing) return job;
+        if (job.Status == "AwaitingStart") throw new EmendaResourceException(409, "EMENDA_NOT_STARTED");
+        if (job.Status is "Staging" or "Queued" or "Running" || job.ReanalysisStatus is "Queued" or "Running")
             throw new EmendaResourceException(409, "EMENDA_PROCESSING");
         return job;
     }

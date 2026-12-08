@@ -68,7 +68,7 @@ function harness() {
   return { auth, toasts, unlocks, requests, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
-    card: (record, emit) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record, canUpload: true }), emit),
+    card: (record, emit, extra = {}) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record, canUpload: true, ...extra }), emit),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -374,6 +374,40 @@ test('extraction cards lazily preview the first original and fall back to the wo
     noSource.ui.imgState.shouldLoad.value = true
     assert.equal(hasIcon(noSource), true)
     assert.equal(calls.length, 2)
+  } finally { h.stop() }
+})
+
+test('an upload waiting for analysis starts only from its 分析 button and cannot open details', async () => {
+  const h = harness()
+  try {
+    const job = { id: 'waiting', studentId: 'fixture-student', createdAt: '2026-11-19T10:00:00Z', status: 'AwaitingStart', sources: [{}, {}] }
+    const list = h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtraction: 'other' })
+    const [listed] = list.render().named('/UploadRecordCard.vue')
+    assert.deepEqual(plain([listed.props.record.status, listed.props.canStart, listed.props.starting]), ['awaitingStart', true, false])
+    assert.equal(h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtraction: 'waiting' })
+      .render().named('/UploadRecordCard.vue')[0].props.starting, true)
+
+    const events = []
+    const record = listed.props.record
+    const view = h.card(record, (name, payload) => events.push([name, payload.id]), { canStart: true }).render()
+    assert.match(view.text, /待分析/)
+    const root = view.nodes.find(x => String(x?.props?.class).startsWith('upload-card status-awaitingStart'))
+    assert.equal(root.props['aria-disabled'], true)
+    root.props.onClick()
+    const [button] = view.nodes.filter(x => x?.type === 'button')
+    assert.equal(collect(button.children).filter(x => typeof x === 'string').join('').trim(), '分析')
+    assert.equal(button.props.disabled, undefined)
+    button.props.onClick({ stopPropagation: () => {} })
+    assert.deepEqual(events, [['start', 'waiting']])
+
+    const busy = h.card(record, () => {}, { canStart: true, starting: true }).render().nodes.find(x => x?.type === 'button')
+    assert.equal(busy.props.disabled, true)
+    assert.match(collect(busy.children).filter(x => typeof x === 'string').join(''), /正在开始/)
+    for (const extra of [{ canStart: false }, { canStart: true, reviewer: true }]) {
+      const readOnly = h.card(record, () => {}, extra).render()
+      assert.equal(readOnly.nodes.filter(x => x?.type === 'button').length, 0)
+      assert.match(readOnly.text, /等待开始分析/)
+    }
   } finally { h.stop() }
 })
 

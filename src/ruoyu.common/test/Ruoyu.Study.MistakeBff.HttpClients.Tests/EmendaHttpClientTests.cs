@@ -693,6 +693,29 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task Start_PostsWithoutBodyAndAcceptsAwaitingAndStartedJobs()
+    {
+        var status = "Queued";
+        using var handler = new Handler(request =>
+        {
+            request.Method.Should().Be(HttpMethod.Post);
+            request.RequestUri!.AbsolutePath.Should().Be($"/prefix/api/intake/extractions/{JobId:D}/start");
+            request.Content.Should().BeNull();
+            return Response(Job() with { Status = status, Version = 0, Questions = [] });
+        });
+        using var http = new HttpClient(handler);
+        var client = CreateClient(http, Options());
+        (await client.StartAsync(JobId)).Status.Should().Be("Queued");
+        status = "AwaitingStart";
+        (await client.StartAsync(JobId)).Status.Should().Be("AwaitingStart");
+        status = "Paused";
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.StartAsync(JobId));
+        handler.Calls.Should().Be(3);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.StartAsync(Guid.Empty));
+        handler.Calls.Should().Be(3);
+    }
+
+    [Fact]
     public async Task InvalidInputs_DoNotMakeRequests()
     {
         using var handler = new Handler(_ => Response(Job())); using var http = new HttpClient(handler);
