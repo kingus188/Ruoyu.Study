@@ -66,7 +66,11 @@ wrap at both ends; they are disabled only when the queue has at most one
 recording, and no action crosses into another Unit. Duration comes from media
 metadata; before it arrives the player shows `--:--`. Controls use native
 labeled buttons, selects, checkboxes and range input, with visible keyboard
-focus.
+focus. The transport buttons draw icons but keep their words (“上一首”,
+“播放”, “暂停”, “停止”, “下一首”) as accessible names and tooltips; whichever of
+播放 and 暂停 fits the current state is the larger filled button. The range
+input and the playing row share one fill showing how much of the recording has
+played, and “自动连播” and “单曲循环” render as switches.
 
 The last explicit choice (book, and lesson if any) is remembered per student
 in this browser's `localStorage` under `textbookAudio:lastChoice:{studentId}`
@@ -134,8 +138,12 @@ screen and maps its play, pause, previous, next (wrapping inside the Unit) and
 seek controls to the player; leaving clears it.
 
 After a lesson is chosen or resumed, the picker folds into one line with the
-book, the lesson path and “更换”; the playlist follows and, below 768 px, a
-compact player stays docked above the tab bar. Reopening the picker keeps it
+book, the lesson path and “更换”; the playlist follows. From 1100 px the
+player sits beside the playlist and stays in view while the page scrolls;
+below 768 px a compact player stays docked above the tab bar. The loop is
+explained once, in one short line under the heading; the Unit step only adds
+that a Section or single recording starts mid-Unit, and the player carries no
+explanatory note. Reopening the picker keeps it
 open through later playback advances, and the picker marks the node of the
 recording that is currently playing.
 
