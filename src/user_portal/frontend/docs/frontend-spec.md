@@ -109,13 +109,16 @@ src/user_portal/frontend/src/
 │   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
 │   ├── RecordCard.vue               # 已确认错题 / 任务卡片（user_portal 独有：task 分支）
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
-│   ├── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
+│   ├── HomeworkSubmitPanel.vue      # Normal homework submit/append panel inside the detail drawer
+│   ├── CheckInSubmitPanel.vue       # Today's check-in panel inside the detail drawer
+│   ├── UploadThumbGrid.vue          # Numbered upload thumbnails with state, retry and remove
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
 │   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
 │   ├── useTutorMemories.ts           # 按学生隔离的记忆读取、版本化维护与取消
 │   ├── useTextbookAudio.ts            # 独立目录读取、链接续签与媒体清理
 │   ├── useVocabularyPlans.ts        # 计划/词库请求与取消竞态
+│   ├── useHomeworkSubmission.ts     # Homework submit and check-in drafts shared by panel and footer
 │   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
 │   └── useModalManager.ts           # 模态框管理
 ├── types/
@@ -660,6 +663,28 @@ CommentOnly reviews show the comment directly; missing numeric results stay empt
 and an actual zero is retained. No review panel appears without a comment or
 numeric result. Existing image limits and check-in rules apply; the seven calendar
 columns fit narrow screens without widening the drawer.
+
+Submitting never opens a second drawer. “提交作业”, “继续上传”, “今日签到” and a
+click on today in the calendar expand a panel inside the detail drawer, under
+the deadline line and above the review and requirements. The panel fades in and
+is scrolled into view only when needed. While it is open, the footer shows a
+one-line summary above “取消” and the submit or “签到” button. The summary says
+what is missing, what will be sent, or how many pictures failed. Cancelling,
+closing the drawer, or switching panels asks before discarding chosen pictures
+or a note. Closing is locked while a submission is in flight. After success the
+panel collapses and the detail reloads.
+
+The homework panel is titled “提交作业” for first submissions and “继续上传” when
+appending. Appending names how many pictures are already in and that a review
+stays. With no pictures yet, it shows one “拍照或选择图片” dropzone; desktop pointers
+may also drop pictures on it. The note shows a 500-character count. The check-in
+panel shows the date and keeps separate “拍照” and “相册” buttons; its photos upload
+as soon as they are chosen. Both panels use `UploadThumbGrid`. Pictures are
+numbered after the ones already submitted, so the numbers match the detail. Each
+shows its upload state: a spinner while sending, a check when sent, or a red
+“上传失败 · 点按重试” cover that re-sends only that picture. Its remove button is
+24px with a 40px touch target. The submit button reads “上传中 N/M” while homework
+pictures are sent and stays disabled while a retry or check-in upload is running.
 
 Shared `HomeworkAttachments` labels images “附件” and links “相关链接”, with counts,
 contained image thumbnails, keyboard-accessible full-image preview, and labelled

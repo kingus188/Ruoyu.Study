@@ -2,6 +2,16 @@
 
 `POST /api/student/homework/{id}/daily-submit` 提交周期性打卡任务当天的图片。`id` 是该学生自己的打卡作业 ID（PeriodicCheckIn 每个学生一行）。图片转正规则遵循 [ADR-0005](../../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)。
 
+## Student panel
+
+“今日签到”, or a click on today in the calendar, expands a check-in panel inside the
+homework detail drawer. The student can take a photo or choose up to 9 from the
+album. Each photo is staged through `/api/image/upload-part` as soon as it is
+chosen. A failed photo can be retried in place or removed. “签到” stays disabled
+until every photo is staged. If the sign-in fails, the photos are staged again
+before the next attempt. Verification:
+`node --test tests/frontend/student-homework-submit.test.cjs`.
+
 ## 请求体
 
 ```json
