@@ -661,7 +661,7 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .modes-row button[data-recommended] { background: var(--color-brand); border-color: var(--color-brand); color: var(--paper-high); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 12px 22px -14px var(--color-brand); }
 .modes-row button[data-recommended]:hover:not(:disabled) { background: var(--color-brand-light); }
 .modes-row button[data-recommended]:disabled { opacity: .6; box-shadow: none; }
-.modes-row button[data-recommended]::after { content: '→'; font-weight: 400; transition: transform .25s var(--ease-out-quart); }
+.modes-row button[data-recommended]::after { content: '→' / ''; font-weight: 400; transition: transform .25s var(--ease-out-quart); }
 .modes-row button[data-recommended]:hover:not(:disabled)::after { transform: translateX(3px); }
 
 /* Focus study layer: covers the app chrome and the today card, one question per screen,
