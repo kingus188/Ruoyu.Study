@@ -61,7 +61,7 @@ number of blanks, judges and owns replay; the BFF forwards the letters unchanged
 validated owner. Retry returns the saved Student result rather than judging locally.
 
 Successful answer data is limited to `questionId,result,correctOptionId,rating,dueAt`, plus
-`correctWord` for a fill answer. The question ID must match the requested nonempty GUID;
+`correctWord` for a fill answer and optional `extraBatch` progress for an extra-review answer. The question ID must match the requested nonempty GUID;
 result is `Correct|Wrong|Unknown`, rating is `Again|Hard|Good|Easy`, and dueAt is a valid date-time.
 Fill answers require a nonempty string correctWord and explicit `correctOptionId:null`;
 choice answers require a nonempty GUID correctOptionId and no correctWord field. Missing,
@@ -128,7 +128,7 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 
 ## 有限继续学习批次
 
-**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The portal requests `mode: "extra-review"`. The batch targets the daily total (50 for a 25+25 plan) and counts distinct previously learned words. Due words come first, then early reviews. The independent batch counter uses the actual available count, even when all new words in scope have been learned. Answers update memory scheduling.
+**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The portal requests `mode: "extra-review"`. The batch targets the daily total (50 for a 25+25 plan) and counts distinct previously learned words. Due words come first, then early reviews. The independent batch counter uses the actual available count, even when all new words in scope have been learned. Answers update memory scheduling. The layer takes batch progress directly from issuance and from a matching answer snapshot. Older providers, missing or unusable answer progress, and mismatched batch IDs fall back to the Today read. Completion and exit refresh Today. A transient refresh failure after grading keeps the score visible and lets the student continue or retry the progress read.
 
 After the last word, **本组完成** requests the final status. On `extra-batch-completed` the summary shows the actual completed batch size, including a short batch. With no eligible cards, the portal displays 暂无可复习的词. Another batch requires an explicit **再来一组**. The button is enabled only when the provider advertises `extraReviewBatchSize`. Legacy `extra` batches are kept separate.
 

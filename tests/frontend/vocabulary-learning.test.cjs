@@ -119,7 +119,7 @@ test('score survives failed today refresh and next failure, retry refresh does n
   if(url.includes('/next?')&&nextFails)return response(null,503)
   if(url.includes('/answer?'))refreshFails=true
   return basic(url,options)
- });await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.ok(h.state.error.value)
+ });await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.match(h.state.error.value,/答案已保存，进度刷新失败/)
  refreshFails=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
  nextFails=true;await h.state.next();assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.question.value.id,'question');h.dispose()
 })
@@ -925,10 +925,11 @@ test('extra batches resume server word progress, stop at twenty and require an e
     :{status:'question',question:{...question,id:'extra-'+(++issued),kind:'Review'},extraBatch:{...batch}})
   }
   batch.completed++;if(batch.completed===20)batch.completedAt='2026-10-26T12:00:00Z'
-  return response({...score('Correct'),questionId:'extra-'+issued})
+  return response({...score('Correct'),questionId:'extra-'+issued,extraBatch:{...batch}})
  });await flush();assert.equal(h.state.canStartExtra.value,true)
  await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:7,total:20})
  await h.state.answer('a');assert.equal(h.state.progress.value[0].done,8)
+ assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,1)
  await h.state.exit();await h.state.start('extra');assert.equal(h.state.progress.value[0].done,8)
  while(batch.completed<20){await h.state.answer('a');if(batch.completed<20)await h.state.next()}
  assert.equal(h.state.progress.value[0].done,20);assert.match(layer(await rendered(h.state)),/>本组完成<\/button>/)
@@ -938,6 +939,26 @@ test('extra batches resume server word progress, stop at twenty and require an e
  const before=issued;await h.state.next('extra');assert.equal(issued,before)
  const completedId=batch.id;await h.state.start('extra');assert.notEqual(batch.id,completedId)
  assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:0,total:20});h.dispose()
+})
+
+test('a mismatched answer batch falls back to Today and a refresh failure still allows the next word', async () => {
+ const batch = {id:'batch-1',target:2,required:2,completed:0,completedAt:null}
+ let scored = false
+ const h = harness((url, options) => {
+  if (url.includes('/today?')) return scored ? response(null,503) : response({...snapshot(true),extraReviewBatch:batch})
+  if (url.includes('/next?')) return response({status:'question',question:{...question,id:scored?'q2':'q1'},extraBatch:{...batch,completed:scored?1:0}})
+  if (url.includes('/answer?')) { scored = true; return response({...score('Correct'),questionId:'q1',extraBatch:{...batch,id:'another-batch'}}) }
+  return basic(url, options)
+ })
+ await flush(); await h.state.start('extra'); await h.state.answer('a')
+ assert.match(h.state.error.value,/答案已保存/)
+ assert.equal(h.state.extraBatch.value.id,batch.id)
+ await h.state.next()
+ assert.equal(h.state.question.value.id,'q2')
+ assert.equal(h.state.extraBatch.value.completed,1)
+ assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,2)
+ h.dispose()
 })
 
 test('extra issuance retry keeps the same batch request id and server progress',async()=>{

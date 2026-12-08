@@ -155,9 +155,26 @@ public sealed class VocabularyLearningController(
             var safe = new JsonObject();
             foreach (var key in new[] { "questionId", "result", "correctOptionId", "rating", "dueAt" }) safe[key] = data[key]?.DeepClone();
             if (fill) safe["correctWord"] = data["correctWord"]!.DeepClone();
+            // An unusable optional snapshot must not turn a committed grade into a failed answer.
+            if (ProjectBatch(data["extraBatch"]) is { } batch
+                && batch["completed"]!.GetValue<int>() > 0
+                && (batch["completedAt"] is not null) == (batch["completed"]!.GetValue<int>() == batch["required"]!.GetValue<int>()))
+                safe["extraBatch"] = batch;
             return safe;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or JsonException) { return null; }
+    }
+
+    private static JsonObject? ProjectBatch(JsonNode? node)
+    {
+        if (node is not JsonObject batch || !Guid.TryParse(Text(batch["id"]), out var id) || id == Guid.Empty
+            || batch["target"] is not JsonValue targetValue || !targetValue.TryGetValue<int>(out var target) || target < 1
+            || batch["required"] is not JsonValue requiredValue || !requiredValue.TryGetValue<int>(out var required) || required < 0 || required > target
+            || batch["completed"] is not JsonValue completedValue || !completedValue.TryGetValue<int>(out var completed) || completed < 0 || completed > required
+            || !batch.ContainsKey("completedAt") || batch["completedAt"] != null && (completed != required
+                || !DateTimeOffset.TryParse(Text(batch["completedAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return null;
+        return new JsonObject { ["id"] = id.ToString(), ["target"] = target, ["required"] = required,
+            ["completed"] = completed, ["completedAt"] = batch["completedAt"]?.DeepClone() };
     }
 
     private static JsonObject? ProjectNext(JsonNode? node, bool freeReview, string? mode)
@@ -177,12 +194,10 @@ public sealed class VocabularyLearningController(
             if (mode == "extra-review" && data["extraBatch"] is null) return null;
             if (safe != null && mode is ("extra" or "extra-review") && data["extraBatch"] != null)
             {
-                if (data["extraBatch"] is not JsonObject batch || !Guid.TryParse(Text(batch["id"]), out var id) || id == Guid.Empty
-                    || batch["target"] is not JsonValue targetValue || !targetValue.TryGetValue<int>(out var target) || target < 1
-                    || batch["required"] is not JsonValue requiredValue || !requiredValue.TryGetValue<int>(out var required) || required < 0 || required > target
-                    || batch["completed"] is not JsonValue completedValue || !completedValue.TryGetValue<int>(out var completed) || completed < 0 || completed > required
-                    || !batch.ContainsKey("completedAt") || batch["completedAt"] != null && (completed != required
-                        || !DateTimeOffset.TryParse(Text(batch["completedAt"]), CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return null;
+                var batch = ProjectBatch(data["extraBatch"]);
+                if (batch is null) return null;
+                var completed = batch["completed"]!.GetValue<int>();
+                var required = batch["required"]!.GetValue<int>();
                 if (Text(data["reason"]) == "extra-batch-completed" && (completed != required || batch["completedAt"] is null)) return null;
                 if (mode == "extra-review")
                 {
@@ -196,8 +211,7 @@ public sealed class VocabularyLearningController(
                         };
                     if (!valid) return null;
                 }
-                safe["extraBatch"] = new JsonObject { ["id"] = id.ToString(), ["target"] = target, ["required"] = required,
-                    ["completed"] = completed, ["completedAt"] = batch["completedAt"]?.DeepClone() };
+                safe["extraBatch"] = batch;
             }
             return safe;
         }

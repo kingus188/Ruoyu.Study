@@ -111,6 +111,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
   }
   function failureMessage(failure: unknown) {
     if (failure instanceof LearningError) {
+      if (failure.code === 'PROGRESS_REFRESH_FAILED') return '答案已保存，进度刷新失败，可以继续答题'
       if (failure.code === 'VOCAB_STUDENT_NOT_FOUND') return '学生不存在，请重新选择学生'
       if (failure.code === 'VOCAB_PLAN_NOT_FOUND') return '还没有背单词计划，请先设置词书'
       if (failure.status === 410) return '题目已过期，请获取下一题'
@@ -157,8 +158,17 @@ export function useVocabularyLearning(dailyEnabled = true) {
       }
     }
   }
+  async function refreshProgress(controller: AbortController, id: string, valid: () => boolean) {
+    try {
+      await snapshot(controller, id, valid)
+    } catch (failure) {
+      if (result.value && (!(failure instanceof LearningError) || failure.status >= 500))
+        throw new LearningError(503, 'PROGRESS_REFRESH_FAILED')
+      throw failure
+    }
+  }
   async function refresh() {
-    await run((controller, id, valid) => snapshot(controller, id, valid), refresh)
+    await run(refreshProgress, refresh)
   }
   // Today's Daily Word Count for the unit practice summary; absent without a target or on a Lexarbor build without dailyWords.
   const dailyWords = computed(() => {
@@ -237,6 +247,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
         selectedOption.value = null; answerLocked.value = false; expired.value = false; notice.value = ''
         finished.value = data.reason
       }
+      if (selectedMode === 'extra' && data.status === 'question' && data.extraBatch) return
       if (!refreshedAfterIssue) await snapshot(controller, id, valid)
     }, () => question.value && !result.value && !expired.value ? refresh() : next(selectedMode))
   }
@@ -256,8 +267,11 @@ export function useVocabularyLearning(dailyEnabled = true) {
       automaticAudio()
       answered.value++
       if (scored.result === 'Correct') answeredCorrect.value++
-      // Refresh failure must retain the committed answer and its correct option.
-      await snapshot(controller, id, valid)
+      if (mode.value === 'extra' && scored.extraBatch && scored.extraBatch.id === extraBatchId) {
+        extraBatch.value = scored.extraBatch
+        return
+      }
+      await refreshProgress(controller, id, valid)
     }, () => result.value ? refresh() : answer())
   }
   async function submitLetters() { await answer(null, true) }
