@@ -3,7 +3,6 @@
     <span class="hw-head">
       <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
       <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-pill">打卡任务</span>
-      <span v-else class="hw-pill" :class="`status-${statusKey}`">{{ statusLabel }}</span>
       <span v-if="item.homeworkType === 'Normal'" class="hw-pill grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
       <span class="hw-time">{{ headTime }}</span>
     </span>
@@ -43,8 +42,9 @@
         <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
       </span>
       <span class="hw-foot">
-        <span class="meta">{{ submissionText }}</span>
-        <span class="hw-link">{{ item.status === 1 ? '去提交' : '查看详情' }} <ChevronIcon /></span>
+        <span class="hw-status" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}<template v-if="imageCount"> · {{ imageCount }} 张图片</template></span>
+        <span v-if="item.status === 1" class="hw-cta">去提交 <ChevronIcon /></span>
+        <span v-else class="hw-link">查看详情 <ChevronIcon /></span>
       </span>
     </template>
   </button>
@@ -141,11 +141,7 @@ const scoreText = computed(() => {
 const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率' : `/ ${props.item.maxScore ?? 100} 分`)
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
-const submissionText = computed(() => {
-  const count = new Set(props.detail?.imagePaths ?? []).size
-  if (count > 0) return `已提交 ${count} 张图片`
-  return props.item.status === 1 ? '尚未提交' : '已提交'
-})
+const imageCount = computed(() => new Set(props.detail?.imagePaths ?? []).size)
 
 const todayIso = computed(() => ymd(new Date()))
 const submittedDates = computed(() => new Set((props.calendar?.submissions ?? []).filter(s => s.status === 'submitted').map(s => s.date.slice(0, 10))))
@@ -272,11 +268,8 @@ const handleClick = () => {
   white-space: nowrap;
 }
 .hw-pill.small { height: 19px; padding: 0 6px; font-size: 10px; }
-.hw-pill.ok,
-.hw-pill.status-reviewed { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.hw-pill.warn,
-.hw-pill.status-pending { border-color: var(--color-accent-yellow-border); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.hw-pill.status-submitted { border-color: var(--color-accent-blue-border); background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.hw-pill.ok { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.hw-pill.warn { border-color: var(--color-accent-yellow-border); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 
 .hw-title {
   font-family: var(--font-display);
@@ -319,6 +312,33 @@ const handleClick = () => {
   border-top: 1px dashed var(--color-border);
 }
 .hw-foot .meta { font-size: 11px; color: var(--color-text-tertiary); }
+
+.hw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--color-text-secondary); }
+.hw-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.hw-status.status-pending { color: var(--color-accent-yellow); }
+.hw-status.status-submitted { color: var(--color-accent-blue); }
+.hw-status.status-reviewed { color: var(--color-accent-green); }
+
+/* Pending work is the one thing to act on: its call to action reads as a button. */
+.hw-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 9px 0 13px;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease-out-quart);
+}
+@media (hover: hover) {
+  .homework-card:hover .hw-cta { background: color-mix(in srgb, var(--color-brand) 86%, black); }
+}
 .hw-foot .meta b { font-family: var(--font-mono); font-weight: 500; color: var(--color-text-primary); }
 
 .hw-score {
