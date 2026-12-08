@@ -51,6 +51,35 @@ public sealed class EmendaHttpClientTests
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
     }
 
+    [Fact]
+    public async Task PrimaryImageIsOptionalAndCanOnlyLinkToTheQuestionsAuthorizedMistake()
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        var first = view.Images.Single();
+        var secondRegion = first.Region with { X0 = 0.2, X1 = 0.5 };
+        var itemPath = $"/api/mistakes/{view.ItemId}/images/0";
+        EmendaDisplayLinks Links(string path) => new(path + "?size=thumbnail", path + "?size=thumbnail",
+            path + "?size=small", path + "?size=medium", path);
+        var updated = view with
+        {
+            Question = view.Question with { Regions = [first.Region, secondRegion] },
+            Images = [first, first with { Region = secondRegion }],
+            PrimaryImage = new("composite.png", 80, 110, 160, first.Sha256, Links(itemPath))
+        };
+        var fixture = job with { Questions = [updated] };
+        using var http = new HttpClient(new Handler(_ => Response(fixture)));
+        var client = CreateClient(http, Options());
+        var active = Assert.Single((await client.GetJobAsync(job.Id)).Questions);
+        Assert.Equal(2, active.Images.Count);
+        Assert.Equal($"/api/mistake/{view.ItemId}/images/0?studentId={Student}&size=medium", active.PrimaryImage?.Links.FullscreenUrl);
+        fixture = job with { Questions = [updated with { PrimaryImage = null }] };
+        Assert.Null(Assert.Single((await client.GetJobAsync(job.Id)).Questions).PrimaryImage);
+        fixture = job with { Questions = [updated with { PrimaryImage = updated.PrimaryImage! with
+            { Links = Links($"/api/mistakes/{Guid.NewGuid()}/images/0") } }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
