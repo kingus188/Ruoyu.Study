@@ -41,7 +41,14 @@ public sealed record EmendaJob(Guid Id, string StudentId, int Grade, string Stat
                 Images = q.Images.Select((crop, i) => crop with
                 {
                     Links = CropLinks(q, crop.Links, i)
-                }).ToList()
+                }).ToList(),
+                PrimaryImage = q.PrimaryImage is { Links: { } links } primary && q.ItemId is { } itemId && !q.ItemDeleted
+                    ? primary with
+                    {
+                        Links = EmendaDisplayLinks.ForPortal(links, $"/api/mistakes/{itemId:D}/images/0",
+                            size => $"/api/mistake/{itemId:D}/images/0" + student + (size == "full" ? "" : "&size=" + size), list)
+                    }
+                    : null
             }).ToList()
         };
     }

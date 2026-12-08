@@ -1,0 +1,58 @@
+// Real User Portal build with synthetic API responses; no learner data or live services.
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const { createFixture } = require('./emenda-fixture.cjs')
+
+async function run() {
+  const { server } = createFixture()
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const browser = await chromium.launch()
+    try {
+      for (const width of [390, 1366]) {
+        const page = await browser.newPage({ viewport: { width, height: 844 }, locale: 'zh-CN' })
+        const raw = [], main = [], errors = []
+        page.on('pageerror', error => errors.push(error.message))
+        await page.route('**/sample-job?*', async route => {
+          const response = await route.fetch()
+          const body = await response.json()
+          const v = body.data.questions[0]
+          const url = '/api/mistake/' + v.itemId + '/images/0?studentId=' + body.data.studentId
+          v.primaryImage = { width: 600, height: 410, links: {
+            displayUrl: url + '&size=small', detailUrl: url + '&size=small',
+            thumbnailUrl: url + '&size=thumbnail', fullscreenUrl: url + '&size=medium', originalUrl: url
+          } }
+          await route.fulfill({ json: body })
+        })
+        await page.route('**/q1/images/**', route => { raw.push(route.request().url()); return route.continue() })
+        await page.route('**/api/mistake/item-q1/images/0?*', route => {
+          const size = new URL(route.request().url()).searchParams.get('size') || 'full'
+          main.push(size)
+          return route.fulfill({ contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="410"><rect width="600" height="410" fill="white"/><text x="15" y="35">Question 12</text><text x="15" y="175">Diagram</text><text x="15" y="380">Student work</text></svg>' })
+        })
+        await page.goto('http://127.0.0.1:' + server.address().port)
+        await page.locator('.login-landing-btn').click()
+        await page.getByLabel('账号', { exact: true }).fill('fixture-account')
+        await page.getByLabel('密码', { exact: true }).fill('fixture-password')
+        await page.locator('button[type=submit]').click()
+        await page.locator('.upload-card.status-recognized').first().click()
+        const card = page.locator('.extraction-dialog[open] [data-question-id=q1]')
+        await card.scrollIntoViewIfNeeded()
+        const tile = card.getByRole('button', { name: '放大第 1 张图片' })
+        await tile.click()
+        const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
+        await enlarged.locator('.preview-image-highres.highres-loaded').waitFor()
+        assert.equal(await enlarged.getByRole('button', { name: '下一张', exact: true }).count(), 0)
+        await enlarged.getByRole('button', { name: '查看原图' }).click()
+        await enlarged.locator('img[alt="原图"].highres-loaded').waitFor()
+        assert(main.includes('medium') && main.includes('full'))
+        assert.deepEqual(raw, [])
+        assert.deepEqual(errors, [])
+        await page.close()
+        console.log('Primary image only at width', width)
+      }
+    } finally { await browser.close() }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }
+}
+run().catch(error => { console.error(error); process.exitCode = 1 })

@@ -37,6 +37,7 @@ internal static class EmendaWireValidation
                 continue;
             // These fields are omitted by upstream compatibility serializers when absent.
             if ((type == typeof(EmendaSource) || type == typeof(EmendaCrop)) && property.Name == "Links"
+                || type == typeof(EmendaQuestionView) && property.Name == nameof(EmendaQuestionView.PrimaryImage)
                 || type == typeof(MistakeContentImageDto) && property.Name is "DisplayUrl" or "ThumbnailUrl" or "DetailUrl" or "FullscreenUrl" or "OriginalUrl"
                 || (type == typeof(EmendaJob) && property.Name is nameof(EmendaJob.Attempt) or nameof(EmendaJob.ReanalysisStatus) or nameof(EmendaJob.ReanalysisScope))
                 || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
@@ -94,6 +95,11 @@ internal static class EmendaWireValidation
                 && q.Regions.Count is >= 1 and <= 32
                 && (view.Images.Count == q.Regions.Count || q.Outcome != "incorrect" && view.Images.Count == 0)
                 && (view.ItemId == null || view.ItemId != Guid.Empty));
+            if (view.PrimaryImage is { } primary)
+                RequireValidResponse(view.Images.Count > 1 && view.ItemId.HasValue && !view.ItemDeleted &&
+                    !string.IsNullOrWhiteSpace(primary.Path) && primary.Length is > 0 and <= 64 * 1024 * 1024 &&
+                    primary.Width is > 0 and <= 8192 && primary.Height is > 0 and <= 8192 &&
+                    (long)primary.Width * primary.Height <= 16_000_000 && Digest(primary.Sha256));
             if (view.IncludedByRequest && !view.ItemDeleted) RequireValidResponse(view.ItemId.HasValue && view.Images.Count == q.Regions.Count);
             if (q.Outcome != "unknown") RequireValidResponse(!string.IsNullOrWhiteSpace(q.StudentAnswer) && !string.IsNullOrWhiteSpace(q.ReferenceAnswer) && !string.IsNullOrWhiteSpace(q.Evidence));
             for (var index = 0; index < q.Regions.Count; index++)

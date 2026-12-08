@@ -271,7 +271,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     }
   }
   async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
-    const url = questions.value.find(q => q.question.id === question)?.images[index]?.links?.[purpose]
+    const view = questions.value.find(q => q.question.id === question)
+    const image = view?.primaryImage ? (index === 0 ? view.primaryImage : undefined) : view?.images[index]
+    const url = image?.links?.[purpose]
     if (url) await loadImage(cropKey(question, index, purpose), url)
   }
   async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
