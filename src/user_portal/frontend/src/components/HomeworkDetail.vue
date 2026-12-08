@@ -21,12 +21,23 @@
 
     <div v-else-if="homework" class="detail-content">
       <!-- Basic info -->
-      <div v-if="homework.deadline" class="detail-deadline">
+      <p v-if="homework.deadline" class="detail-deadline" :class="deadlineHint && `is-${deadlineHint.tone}`">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>
           <polyline points="12 6 12 12 16 14"/>
         </svg>
-        {{ formatDeadline }} 截止
+        <span>{{ formatDeadline }} 截止</span>
+        <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
+      </p>
+
+      <!-- The outcome leads once the teacher has reviewed, so phones see it without scrolling. -->
+      <div v-if="showReview" class="detail-section review-section">
+        <h3 class="section-heading">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          教师批阅
+        </h3>
+        <p v-if="reviewResult" class="review-result"><span class="review-result-label">{{ reviewResult.label }}</span><strong class="review-result-value">{{ reviewResult.value }}</strong><span class="review-result-unit">{{ reviewResult.unit }}</span></p>
+        <p v-if="homework.detail?.reviewComments" class="review-comments">{{ homework.detail.reviewComments }}</p>
       </div>
 
       <div v-if="assignmentInstructions" class="detail-section">
@@ -43,25 +54,22 @@
           提交时间 <time :datetime="homework.detail.submittedAt">{{ submittedTime }}</time>
         </p>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
-          <HomeworkAnnotationThumbnail
-            v-for="(path, idx) in homework.detail.imagePaths"
-            :key="idx"
-            class="image-thumb"
-            :image-url="resolveImageUrl(path)"
-            :document-json="annotationFor(path)?.documentJson"
-            :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
-            @click="openImagePreview(idx)"
-          />
+          <div v-for="(path, idx) in homework.detail.imagePaths" :key="idx" class="image-item">
+            <HomeworkAnnotationThumbnail
+              class="image-thumb"
+              :image-url="resolveImageUrl(path)"
+              :document-json="annotationFor(path)?.documentJson"
+              :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
+              @click="openImagePreview(idx)"
+            />
+            <span class="image-index" aria-hidden="true">{{ idx + 1 }}</span>
+            <span v-if="annotationFor(path)" class="image-mark" aria-hidden="true">批注</span>
+          </div>
         </div>
-        <p v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-comments">
-          {{ homework.detail.submissionComments || homework.detail.comments }}
-        </p>
-      </div>
-
-      <div v-if="homework.status === 3 && homework.detail && (reviewResultText || homework.detail.reviewComments)" class="detail-section review-section">
-        <h3 class="section-heading">教师批阅</h3>
-        <p v-if="reviewResultText" class="review-result">{{ reviewResultText }}</p>
-        <p v-if="homework.detail.reviewComments" class="review-comments">{{ homework.detail.reviewComments }}</p>
+        <div v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-note">
+          <span class="submitted-note-label">我的留言</span>
+          <p class="submitted-comments">{{ homework.detail.submissionComments || homework.detail.comments }}</p>
+        </div>
       </div>
 
       <!-- Calendar (PeriodicCheckIn only) -->
@@ -108,19 +116,23 @@
             {{ checkInLabel }}
           </button>
         </template>
-        <template v-else>
+        <template v-else-if="normalImageCount < MAX_TOTAL_IMAGE_COUNT">
+          <!-- Appending is secondary to the existing result, so it is outlined and shows the remaining quota. -->
+          <p v-if="homework.status !== 1" class="upload-quota">已上传 <b>{{ normalImageCount }}</b> / {{ MAX_TOTAL_IMAGE_COUNT }} 张</p>
           <button
-            v-if="normalImageCount < MAX_TOTAL_IMAGE_COUNT"
-            class="action-btn primary"
+            class="action-btn"
+            :class="homework.status === 1 ? 'primary' : 'outline'"
             @click="showSubmitModal = true"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
             {{ homework.status === 1 ? '提交作业' : '继续上传' }}
           </button>
-          <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
         </template>
+        <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
       </div>
     </template>
 
@@ -233,14 +245,21 @@ const gradingDescription = computed(() => {
   if (gradingType.value === 'CommentOnly') return '仅评语'
   return `${maxScore.value} 分制`
 })
-const reviewResultText = computed(() => {
-  if (gradingType.value === 'CommentOnly') return ''
+/** The result is split so the number can lead visually; its text still reads as one phrase. */
+const reviewResult = computed(() => {
+  if (gradingType.value === 'CommentOnly') return null
   const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
-  if (value === undefined || value === null) return ''
+  if (value === undefined || value === null) return null
   return gradingType.value === 'Percentage'
-    ? `正确率：${value}%`
-    : `得分：${value} / ${maxScore.value} 分`
+    ? { label: '正确率：', value: String(value), unit: '%' }
+    : { label: '得分：', value: String(value), unit: ` / ${maxScore.value} 分` }
 })
+const reviewResultText = computed(() =>
+  reviewResult.value ? `${reviewResult.value.label}${reviewResult.value.value}${reviewResult.value.unit}` : ''
+)
+const showReview = computed(() =>
+  homework.value?.status === 3 && !!homework.value.detail && !!(reviewResult.value || homework.value.detail.reviewComments)
+)
 
 const statusKey = computed(() => {
   if (!homework.value) return 'pending'
@@ -258,6 +277,24 @@ const formatDeadline = computed(() => {
   if (!homework.value?.deadline) return ''
   const date = new Date(homework.value.deadline)
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+})
+
+const DAY_MS = 86_400_000
+/** Same overdue rule as the list card; pending work also counts down in calendar days. */
+const deadlineHint = computed<{ text: string, tone: 'overdue' | 'soon' | 'later' } | null>(() => {
+  const value = homework.value?.deadline
+  const status = homework.value?.status
+  if (!value || status === 3) return null
+  const deadline = new Date(value)
+  if (!Number.isFinite(deadline.getTime())) return null
+  const now = new Date()
+  if (deadline.getTime() < now.getTime()) return { text: '已过截止', tone: 'overdue' }
+  if (status !== 1) return null
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOfDay(deadline) - startOfDay(now)) / DAY_MS)
+  if (days === 0) return { text: '今天截止', tone: 'soon' }
+  if (days === 1) return { text: '明天截止', tone: 'soon' }
+  return { text: `还剩 ${days} 天`, tone: 'later' }
 })
 
 const localDateStr = (d: Date): string => {
@@ -470,10 +507,35 @@ watch(() => props.homeworkId, (val) => {
 
 .detail-deadline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px 7px;
+  margin: 0;
   font-size: 12px;
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.deadline-hint {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.detail-deadline.is-soon .deadline-hint {
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
+}
+
+.detail-deadline.is-overdue { color: var(--color-accent-red); }
+.detail-deadline.is-overdue .deadline-hint {
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
 }
 
 .section-heading {
@@ -512,17 +574,69 @@ watch(() => props.homeworkId, (val) => {
   gap: 8px;
 }
 
+.image-item {
+  position: relative;
+  min-width: 0;
+}
+
 .image-grid .image-thumb {
+  width: 100%;
   border: 1px solid var(--color-border);
+  transition: border-color 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
+}
+
+.image-grid .image-thumb:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-1px);
+}
+
+.image-index, .image-mark {
+  position: absolute;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.image-index {
+  left: 6px;
+  background: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
+  color: var(--color-surface-elevated);
+  font-variant-numeric: tabular-nums;
+}
+
+.image-mark {
+  right: 6px;
+  background: var(--color-accent-red);
+  color: var(--color-surface-elevated);
+}
+
+.submitted-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--color-border);
+}
+
+.submitted-note-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 .submitted-comments {
   font-size: 14px;
   color: var(--color-text-secondary);
-  line-height: 1.6;
-  padding: 12px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
+  line-height: 1.7;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -530,8 +644,29 @@ watch(() => props.homeworkId, (val) => {
 
 .detail-actions {
   display: flex;
+  align-items: center;
   width: 100%;
-  gap: 10px;
+  gap: 12px;
+}
+
+.upload-quota {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-quota b {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.upload-quota + .action-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 148px;
 }
 
 .requirements-text {
@@ -544,13 +679,41 @@ watch(() => props.homeworkId, (val) => {
 }
 
 .review-section {
-  padding: 16px;
+  gap: 10px;
+  padding: 16px 18px 18px;
   border: 1px solid var(--color-accent-green-border);
   background: var(--color-accent-green-bg);
   border-radius: 12px;
 }
-.review-result { margin: 0; font-size: 18px; font-weight: 600; color: var(--color-brand); }
-.review-comments { margin: 0; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-secondary); }
+.review-section .section-heading { margin: 0; color: var(--color-accent-green); font-size: 13px; gap: 6px; }
+/* Inline spans (not flex) keep the result readable as one phrase, e.g. “正确率：0%”. */
+.review-result {
+  margin: 0;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.review-result-label { font-size: 13px; margin-right: 2px; }
+.review-result-value {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--color-brand);
+}
+.review-result-unit { font-size: 14px; margin-left: 2px; }
+.review-comments {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+}
+.review-result + .review-comments {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-accent-green-border);
+}
 
 .image-limit-tip {
   margin: 0;
@@ -587,6 +750,17 @@ watch(() => props.homeworkId, (val) => {
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
+}
+
+.action-btn.outline {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  border: 1px solid color-mix(in srgb, var(--color-brand) 45%, var(--color-border));
+}
+
+.action-btn.outline:hover {
+  background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated));
+  border-color: var(--color-brand);
 }
 
 .action-btn.secondary:hover {
