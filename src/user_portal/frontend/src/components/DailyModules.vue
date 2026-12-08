@@ -34,7 +34,7 @@ const modules = [
 .daily-modules {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
   max-width: 760px;
   margin: 0;
   padding: 0;
@@ -46,30 +46,39 @@ const modules = [
 }
 
 .daily-module {
+  position: relative;
   width: 100%;
   height: 100%;
   font: inherit;
   text-align: left;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
   row-gap: 2px;
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
+  box-shadow: var(--shadow-rest);
 }
 
 button.daily-module {
   cursor: pointer;
-  transition: border-color 0.2s var(--ease-out-quart);
+  transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.25s var(--ease-out-quart), transform 0.25s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
 }
 
 button.daily-module:hover {
   border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-1px);
+}
+
+button.daily-module:active {
+  transform: translateY(0) scale(0.99);
+  box-shadow: var(--shadow-active);
 }
 
 button.daily-module:focus-visible {
@@ -77,15 +86,32 @@ button.daily-module:focus-visible {
   outline-offset: 3px;
 }
 
+/* The current module reads as selected: brand ring, tinted paper and a filled icon. */
 .daily-module.active,
 button.daily-module.active:hover {
-  border-color: color-mix(in srgb, var(--color-brand) 55%, transparent);
-  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
+  box-shadow: inset 0 0 0 1px var(--color-brand), 0 10px 24px -20px color-mix(in srgb, var(--color-brand) 80%, transparent);
+  transform: none;
+}
+
+.daily-module.active::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent);
 }
 
 .daily-module.soon {
   border-style: dashed;
-  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
+  background: transparent;
+  box-shadow: none;
   color: var(--color-text-tertiary);
 }
 
@@ -93,16 +119,23 @@ button.daily-module.active:hover {
   grid-row: span 2;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-tertiary);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated));
+  color: var(--color-brand);
+  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
 
 .daily-module.active .daily-module-icon {
   background: var(--color-brand);
-  color: var(--color-surface-elevated);
+  color: var(--paper-high);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+
+.daily-module.soon .daily-module-icon {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
 }
 
 .daily-module-icon :deep(svg) {
@@ -112,16 +145,16 @@ button.daily-module.active:hover {
 
 .daily-module-name {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .daily-module-sub {
   overflow: hidden;
-  font-size: 11px;
-  color: var(--color-text-muted);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -130,7 +163,21 @@ button.daily-module.active:hover {
   color: var(--color-text-secondary);
 }
 
+.daily-module.soon .daily-module-sub {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
 @media (max-width: 1023px) {
+  .daily-modules {
+    gap: 8px;
+  }
+
   .daily-module {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 4px;
@@ -139,7 +186,18 @@ button.daily-module.active:hover {
 
   .daily-module-icon {
     grid-row: auto;
+    width: 36px;
+    height: 36px;
     margin-bottom: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.daily-module,
+  button.daily-module:hover,
+  button.daily-module:active {
+    transition: none;
+    transform: none;
   }
 }
 </style>
