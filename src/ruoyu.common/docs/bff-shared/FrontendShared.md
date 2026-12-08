@@ -387,7 +387,7 @@ const showSetDefaultAction = computed(() => {
 | `RecordList.vue` | 三端 tabs 不同（4/3/5）、内嵌组件差异大、useAuth 解构差异大（5/8/10 个字段）、学生科目筛选来源不同；强行抽取会引入 5+ props 和 3+ slots，违背"组件职责单一"原则 |
 | `RecordCard.vue` | 前次调研已确认差异过大（user 有 task 分支/processing 徽章/3 个 action 按钮；teacher/assistant 依赖 useReanalyzePolling；状态文案与 RecordItem 类型字段不同） |
 | `UploadSuccess.vue` | user + assistant 本地，仅 Portal 独有逻辑 |
-| `PreviewGrid.vue` | user + assistant 本地，仅 Portal 独有逻辑 |
+| `UploadThumbGrid.vue` | user_portal only: the homework submit and check-in panels share it |
 
 ### 风险点
 

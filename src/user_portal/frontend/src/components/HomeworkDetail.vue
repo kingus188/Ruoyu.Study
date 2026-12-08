@@ -1,5 +1,11 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="680px" drawer-class="homework-detail-drawer" @close="handleClose">
+  <BaseDrawer
+    :visible="visible"
+    max-width="680px"
+    drawer-class="homework-detail-drawer"
+    :dismissal-locked="!!composer && activeDraft.isSubmitting"
+    @close="handleClose"
+  >
     <template #header>
       <div class="detail-heading">
         <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
@@ -29,6 +35,12 @@
         <span>{{ formatDeadline }} 截止</span>
         <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
       </p>
+
+      <!-- Submitting expands here, with the requirements right below, instead of opening a second drawer. -->
+      <Transition name="composer">
+        <HomeworkSubmitPanel v-if="composer === 'normal'" ref="composerRef" :draft="normalDraft" />
+        <CheckInSubmitPanel v-else-if="composer === 'checkin'" ref="composerRef" :draft="checkInDraft" :date="checkInDate" />
+      </Transition>
 
       <!-- The outcome leads once the teacher has reviewed, so phones see it without scrolling. -->
       <div v-if="showReview" class="detail-section review-section">
@@ -87,8 +99,24 @@
     </div>
 
     <template v-if="homework && !loading && (homework.homeworkType === 'Normal' || homework.status !== 3)" #footer>
+      <!-- While a panel is open the footer sends it; the summary says what is missing or what failed. -->
+      <div v-if="composer" class="detail-actions is-composing">
+        <p class="composer-summary" :class="{ 'is-error': activeDraft.isError }" aria-live="polite">{{ activeDraft.submitSummary }}</p>
+        <div class="composer-buttons">
+          <button type="button" class="action-btn secondary composer-cancel" :disabled="activeDraft.isSubmitting" @click="cancelComposer">取消</button>
+          <button
+            type="button"
+            class="action-btn primary composer-submit"
+            :disabled="!activeDraft.canSubmitNow"
+            @click="activeDraft.submit()"
+          >
+            <span v-if="activeDraft.isSubmitting" class="btn-spinner" aria-hidden="true"></span>
+            {{ activeDraft.submitLabel }}
+          </button>
+        </div>
+      </div>
       <!-- Normal homework always allows appending until the 30-image total is reached. -->
-      <div class="detail-actions">
+      <div v-else class="detail-actions">
         <template v-if="homework.homeworkType === 'PeriodicCheckIn'">
           <!-- 今天已打卡：只允许回看照片，不再提供提交入口 -->
           <button
@@ -122,7 +150,7 @@
           <button
             class="action-btn"
             :class="homework.status === 1 ? 'primary' : 'outline'"
-            @click="showSubmitModal = true"
+            @click="openComposer('normal')"
           >
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -135,23 +163,6 @@
         <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
       </div>
     </template>
-
-    <!-- Submit Modal -->
-    <SubmitModal
-      :visible="showSubmitModal"
-      :homework="homework"
-      @close="showSubmitModal = false"
-      @submitted="handleSubmitSuccess"
-    />
-
-    <!-- Daily Submit Modal -->
-    <DailySubmitModal
-      :visible="showDailyModal"
-      :homework-id="homework?.id || ''"
-      :date="dailyDate"
-      @close="showDailyModal = false"
-      @submitted="handleDailySubmitSuccess"
-    />
 
     <!-- Image Preview -->
     <ImagePreview
@@ -176,15 +187,16 @@
 import { useAuth } from '@/composables/useAuth'
 const { apiFetch } = useAuth()
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, reactive, nextTick } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import CalendarGrid from './CalendarGrid.vue'
-import SubmitModal from './SubmitModal.vue'
-import DailySubmitModal from './DailySubmitModal.vue'
+import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
+import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
+import { useNormalSubmission, useCheckInSubmission } from '@/composables/useHomeworkSubmission'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 import HomeworkAnnotationOverlay from '@shared/components/data/HomeworkAnnotationOverlay.vue'
@@ -204,9 +216,13 @@ const { showToast } = useToast()
 
 const homework = ref<HomeworkView | null>(null)
 const loading = ref(false)
-const showSubmitModal = ref(false)
-const showDailyModal = ref(false)
-const dailyDate = ref('')
+/** Which submission panel is expanded inside the drawer. */
+const composer = ref<'normal' | 'checkin' | null>(null)
+const checkInDate = ref('')
+const composerRef = ref<{ $el?: unknown } | null>(null)
+const normalDraft = reactive(useNormalSubmission(homework, () => handleSubmitSuccess()))
+const checkInDraft = reactive(useCheckInSubmission(computed(() => homework.value?.id ?? ''), checkInDate, () => handleDailySubmitSuccess()))
+const activeDraft = computed(() => composer.value === 'checkin' ? checkInDraft : normalDraft)
 const calendarRef = ref<InstanceType<typeof CalendarGrid> | null>(null)
 /** 由 CalendarGrid 加载完成后回传，用于判断今天是否已打卡（避免重复请求日历接口） */
 const calendarView = ref<CalendarViewModel | null>(null)
@@ -352,7 +368,46 @@ const loadDetail = async () => {
   }
 }
 
+const confirmDiscard = () => {
+  if (!composer.value || !activeDraft.value.hasDraft) return true
+  return window.confirm(composer.value === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和备注？')
+}
+
+const closeComposer = () => {
+  normalDraft.reset()
+  checkInDraft.reset()
+  composer.value = null
+}
+
+const scrollComposerIntoView = () => nextTick(() => {
+  const el = composerRef.value?.$el
+  if (!el || !(el instanceof HTMLElement)) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+})
+
+const openComposer = (kind: 'normal' | 'checkin', date = '') => {
+  if (composer.value === kind && (kind === 'normal' || checkInDate.value === date)) {
+    scrollComposerIntoView()
+    return
+  }
+  if (composer.value && (activeDraft.value.isSubmitting || !confirmDiscard())) return
+  closeComposer()
+  checkInDate.value = date
+  composer.value = kind
+  scrollComposerIntoView()
+}
+
+const cancelComposer = () => {
+  if (activeDraft.value.isSubmitting || !confirmDiscard()) return
+  closeComposer()
+}
+
 const handleClose = () => {
+  if (composer.value) {
+    if (activeDraft.value.isSubmitting || !confirmDiscard()) return
+    closeComposer()
+  }
   emit('close')
 }
 
@@ -374,18 +429,17 @@ const openDailyPreview = (day: CalendarDay) => {
 }
 
 const openDailySubmit = (date: string) => {
-  dailyDate.value = date
-  showDailyModal.value = true
+  openComposer('checkin', date)
 }
 
 const handleSubmitSuccess = () => {
-  showSubmitModal.value = false
+  closeComposer()
   loadDetail()
   emit('refresh')
 }
 
 const handleDailySubmitSuccess = () => {
-  showDailyModal.value = false
+  closeComposer()
   calendarRef.value?.refresh()
   loadDetail()
   emit('refresh')
@@ -407,12 +461,14 @@ const openPreview = (paths: string[], idx: number) => {
 }
 
 watch(() => props.visible, (val) => {
+  if (!val) closeComposer()
   if (val && props.homeworkId) {
     loadDetail()
   }
 })
 
 watch(() => props.homeworkId, (val) => {
+  closeComposer()
   if (val && props.visible) {
     loadDetail()
   }
@@ -773,6 +829,72 @@ watch(() => props.homeworkId, (val) => {
 .action-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.detail-actions.is-composing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.composer-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.composer-summary.is-error {
+  color: var(--color-accent-red);
+}
+
+.composer-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.composer-cancel {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 88px;
+}
+
+.composer-submit {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  border-top-color: var(--color-surface-elevated);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+/* The panel unfolds in place; reduced motion only fades. */
+.composer-enter-active,
+.composer-leave-active {
+  transition: opacity 0.22s var(--ease-out-quart), transform 0.22s var(--ease-out-quart);
+}
+
+.composer-enter-from,
+.composer-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-enter-active,
+  .composer-leave-active {
+    transition: opacity 0.15s linear;
+  }
+
+  .composer-enter-from,
+  .composer-leave-to {
+    transform: none;
+  }
 }
 
 .calendar-tip {
