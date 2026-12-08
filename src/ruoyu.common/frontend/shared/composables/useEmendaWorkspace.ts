@@ -14,6 +14,8 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_REANALYSIS_UNAVAILABLE') return '按提示重新分析即将开放。'
     if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
     if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
+    if (error.code === 'EMENDA_START_UNAVAILABLE') return '错题分析服务暂未开放手动开始，请稍后再试。'
+    if (error.code === 'EMENDA_NOT_STARTED') return '这组照片还没有开始分析，请在上传记录中点击「分析」。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
     if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
@@ -54,7 +56,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
-  const startingId = ref(''), startError = ref('')
+  // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
+  const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
   const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
@@ -95,7 +98,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     let body: Envelope<T>
     try { body = await response.json() } catch { throw new RequestFailure(response.status) }
     if (!response.ok || body.success !== true) {
-      if (body.errorCode === 'EMENDA_PROCESSING' && signal === detailController.signal && !signal.aborted) returnToList()
+      if ((body.errorCode === 'EMENDA_PROCESSING' || body.errorCode === 'EMENDA_NOT_STARTED') && signal === detailController.signal && !signal.aborted) returnToList()
       throw new RequestFailure(response.status, body.errorCode)
     }
     return body
@@ -115,7 +118,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
-    startingId.value = ''; startError.value = ''
+    startingIds.value = []; startError.value = ''; startErrorJob.value = ''
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
     page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); adjustmentKeys.clear(); uploadError.value = ''
@@ -143,6 +146,13 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       }
     }
     jobs.value = Array.from(rows.values())
+    clearSettledStartError()
+  }
+  function clearSettledStartError() {
+    // A start error stops applying once that upload has been started elsewhere or has left the list.
+    if (startErrorJob.value && jobs.value.find(row => row.id === startErrorJob.value)?.status !== 'AwaitingStart') {
+      startError.value = ''; startErrorJob.value = ''
+    }
   }
   function forgetJob(jobId: string) {
     ++listEpoch
@@ -179,7 +189,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       for (const n of targets) {
         const result = await json<EmendaJob[]>(`${base()}/extractions?${studentQuery()}&page=${n}`)
         if (!isCurrent(generation) || list !== listEpoch) return
-        if (props.reviewer) jobs.value = result.data
+        if (props.reviewer) { jobs.value = result.data; clearSettledStartError() }
         else { learnerPages.set(n, result.data); updateLearnerRows() }
         const opened = selected.value
         if (opened && !writing.value && result.data.some(row => row.id === opened.id && active(row))) returnToList()
@@ -366,22 +376,24 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   // Uploads wait in AwaitingStart; analysis begins only when the learner starts it from the upload list.
   async function start(id: string) {
-    if (props.reviewer || !options.value?.canStart || startingId.value) return
+    if (props.reviewer || !options.value?.canStart || startingIds.value.includes(id)) return
     if (jobs.value.find(row => row.id === id)?.status !== 'AwaitingStart') return
     const generation = epoch
-    startingId.value = id; startError.value = ''
+    startingIds.value = [...startingIds.value, id]
+    if (startErrorJob.value === id) { startError.value = ''; startErrorJob.value = '' }
     try {
       const result = await json<EmendaJob>(`${jobUrl(id)}/start?${studentQuery()}`, { method: 'POST' })
       if (!isCurrent(generation)) return
-      if (result.data?.id !== id || result.data.studentId !== props.studentId) throw new RequestFailure(502)
+      // The BFF has verified ownership; Student IDs compare case-insensitively as they do there.
+      if (result.data?.id !== id || result.data.studentId?.toLowerCase() !== props.studentId.toLowerCase()) throw new RequestFailure(502)
       replaceJob(result.data)
     } catch (cause) {
       if (!isCurrent(generation)) return
-      if (cause instanceof RequestFailure && cause.status === 404) { forgetJob(id); return }
-      startError.value = `未能开始分析。${failureText(cause)}`
+      if (cause instanceof RequestFailure && cause.status === 404 && cause.code === 'EMENDA_NOT_FOUND') { forgetJob(id); return }
+      startError.value = `未能开始分析。${failureText(cause)}`; startErrorJob.value = id
     } finally {
       if (isCurrent(generation)) {
-        startingId.value = ''
+        startingIds.value = startingIds.value.filter(row => row !== id)
         void loadJobs()
       }
     }
@@ -586,5 +598,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, startingId, startError, start, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

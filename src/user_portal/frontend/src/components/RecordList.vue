@@ -72,7 +72,7 @@
             v-for="(item, index) in displayRecords"
             :key="`${item.type}:${item.id}`"
             :record="item"
-            v-bind="activeCategory === 'pending' ? { canUpload: props.canUpload, canStart: props.canStart, starting: item.type === 'extraction' && item.id === props.startingExtraction } : {}"
+            v-bind="activeCategory === 'pending' ? { canUpload: props.canUpload, canStart: props.canStart, starting: item.type === 'extraction' && !!props.startingExtractions?.includes(item.id) } : {}"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
             @view-images="openImageViewer"
@@ -222,7 +222,7 @@ const props = withDefaults(defineProps<{
   extractionJobs?: EmendaJob[]
   canUpload?: boolean
   canStart?: boolean
-  startingExtraction?: string
+  startingExtractions?: string[]
   extractionPage?: number
   extractionLoading?: boolean
   moreExtractions?: boolean

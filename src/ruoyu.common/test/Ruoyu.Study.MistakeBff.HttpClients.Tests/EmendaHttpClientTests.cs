@@ -715,6 +715,19 @@ public sealed class EmendaHttpClientTests
         handler.Calls.Should().Be(3);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    [InlineData(HttpStatusCode.NotImplemented)]
+    public async Task Start_OnEmendaWithoutTheRoute_IsReportedAsUnavailable(HttpStatusCode status)
+    {
+        using var handler = new Handler(_ => new HttpResponseMessage(status));
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).StartAsync(JobId));
+        error.StatusCode.Should().Be(503);
+        error.ErrorCode.Should().Be("EMENDA_START_UNAVAILABLE");
+    }
+
     [Fact]
     public async Task InvalidInputs_DoNotMakeRequests()
     {

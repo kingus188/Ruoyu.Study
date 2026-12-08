@@ -131,7 +131,11 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
     public async Task<EmendaJob> StartAsync(Guid id, CancellationToken ct = default)
     {
         Id(id);
-        var job = await ReadAsync<EmendaJob>(HttpMethod.Post, $"{Extractions}/{id:D}/start", null, ct);
+        // The caller has just read the job, so a missing route means an Emenda older than emenda-extraction-v16.
+        var job = await ReadAsync<EmendaJob>(HttpMethod.Post, $"{Extractions}/{id:D}/start", null, ct, checkResponse: response =>
+        {
+            if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_START_UNAVAILABLE");
+        });
         EmendaWireValidation.Job(job); RequireValidResponse(job.Id == id); return job.WithPortalImages();
     }
 

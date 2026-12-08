@@ -381,10 +381,10 @@ test('an upload waiting for analysis starts only from its 分析 button and cann
   const h = harness()
   try {
     const job = { id: 'waiting', studentId: 'fixture-student', createdAt: '2026-11-19T10:00:00Z', status: 'AwaitingStart', sources: [{}, {}] }
-    const list = h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtraction: 'other' })
+    const list = h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtractions: ['other'] })
     const [listed] = list.render().named('/UploadRecordCard.vue')
     assert.deepEqual(plain([listed.props.record.status, listed.props.canStart, listed.props.starting]), ['awaitingStart', true, false])
-    assert.equal(h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtraction: 'waiting' })
+    assert.equal(h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtractions: ['other', 'waiting'] })
       .render().named('/UploadRecordCard.vue')[0].props.starting, true)
 
     const events = []

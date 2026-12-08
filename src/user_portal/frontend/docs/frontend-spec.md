@@ -242,6 +242,7 @@ The upload tile opens a single system image picker for multiple photos and also 
 
 | Status | Label | Student card footer |
 |--------|-------|---------------------|
+| awaitingStart | 待分析 | 分析 (正在开始… while the request is pending); staff and portals without `canStart` see 等待开始分析 |
 | pending | 等待处理 | Spinner with “排队中” for extractions or “识别中” for legacy uploads |
 | processing | 系统处理中 | — |
 | completed (Student UnderReview) | 待老师确认 | — |
