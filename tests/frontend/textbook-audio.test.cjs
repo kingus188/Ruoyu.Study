@@ -138,9 +138,9 @@ test('real SFC exposes labeled native controls; 听课文 is a live 日常 modul
   const html = await rendered(h)
   for (const label of ['当前录音播放器', '课文目录', '课文录音', '播放进度', '速度', '自动连播', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
-  // The page copy explains the Unit loop and how a Section or single recording starts it.
-  assert.match(html, /选好教材和单元就会按单元循环连播/)
-  assert.match(html, /播完最后一条回到第一条/); assert.match(html, /点 Section 或单条会从那里开始/)
+  // One short line explains the Unit loop; the picker adds only the non-obvious mid-Unit start, and the player carries no prose.
+  assert.match(html, /选一个单元就会整单元循环连播，下次进来接着播。/)
+  assert.match(html, /点 Section 或单条可从那里开始/); assert.doesNotMatch(html, /audio-note|锁屏时也会继续播放/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
   assert.equal(app.includes(`{ id: 'records'`), false); assert.equal(app.includes('教材录音'), false); assert.equal(app.includes(`vocabularySection === 'audio'`), false)
@@ -1057,5 +1057,19 @@ test('a loop detected while switching students keeps both closing passes with th
   assert.equal(nextPass.listenedMs, 1000); assert.equal(nextPass.completed, false)
   assert.ok(sent.every(r => r.query === 'studentId=student-a' && r.visitId === first.visitId))
   assert.ok(sent.every(r => r.documentId === first.documentId && r.scopeNodeId === first.scopeNodeId))
+  h.dispose()
+})
+test('the player fills whichever of 播放 / 暂停 fits the state and shares the heard share with the playing row', async () => {
+  const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush()
+  let html = await rendered(h)
+  // Icon buttons keep their words as the accessible name and as a tooltip.
+  assert.match(html, /<button type="button" class="transport pause lead" title="暂停">暂停<\/button>/)
+  assert.match(html, /<button type="button" class="transport play" title="播放">播放<\/button>/)
+  assert.match(html, /class="listen-stage has-player playing" style="--progress:0%;"/)
+  assert.match(html, /class="audio-track selected"[^>]*><span class="track-number" aria-hidden="true"><span class="eq">/)
+  h.state.pause(); h.state.seek(15); await flush()
+  html = await rendered(h)
+  assert.match(html, /class="transport play lead" title="播放">播放</); assert.match(html, /class="transport pause" title="暂停">暂停</)
+  assert.match(html, /class="listen-stage has-player" style="--progress:25%;"/)
   h.dispose()
 })
