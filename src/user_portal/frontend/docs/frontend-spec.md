@@ -644,9 +644,16 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 
 `HomeworkDetail` uses a 680px desktop drawer and a full-width mobile sheet. The
 title, subject/status and compact grading badge stay in the fixed header; Normal
-grading has no separate content section. The body contains the deadline, “作业要求”,
-teacher material, “我的提交” and the teacher review or check-in calendar. Submission,
-append and today's check-in actions remain in the footer while the body scrolls.
+grading has no separate content section. The body contains the deadline, the teacher
+review (reviewed work only), “作业要求”, teacher material, “我的提交” or the check-in
+calendar. The review leads so a phone shows the result without scrolling; a numeric
+result shows the number large while its text still reads “得分：92 / 100 分” or
+“正确率：80%”. The deadline line adds a countdown for pending work (“还剩 N 天”,
+“明天截止”, “今天截止”) and “已过截止” for overdue unreviewed work, matching the list
+card. Submitted pictures are numbered, annotated ones carry a “批注” badge, and the
+student's note appears under “我的留言”. Submission, append and today's check-in
+actions remain in the footer while the body scrolls: first submission is the filled
+“提交作业” button; appending is an outlined “继续上传” beside “已上传 N / 30 张”.
 CommentOnly reviews show the comment directly; missing numeric results stay empty
 and an actual zero is retained. No review panel appears without a comment or
 numeric result. Existing image limits and check-in rules apply; the seven calendar
