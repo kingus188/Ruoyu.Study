@@ -10,6 +10,8 @@ Only the User Portal exposes extraction tasks to linked family accounts. The Tea
 
 ## Portal image delivery
 
+New multi-region items can include an optional primary image; the pending card opens it once via the owning mistake's authenticated image route. The confirmed book opens the same stored image. Older task responses without a primary image keep the existing crop gallery.
+
 Both Portal BFFs read the display links provided by Emenda and bind them to the authorized Portal resource. The mistake list uses the list response’s `displayUrl` (200px). The detail uses its `displayUrl` (400px) and `thumbnailUrl` for the 200px strip. The shared viewer reads only the selected image’s `fullscreenUrl` (800px). **查看原图** loads its `originalUrl`; moving to another image or reopening the viewer starts in preview mode.
 
 Mouse and touch users see the current preview and a loading spinner while the original is being read. The original-image button disappears once the browser loads the original and offers a retry if the read fails.
