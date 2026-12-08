@@ -151,7 +151,7 @@ A successful check returns a boolean membership result. Missing account identity
 
 ### Submit an ordered worksheet
 
-`POST /api/emenda/extractions` accepts one multipart group of 1–30 JPEG/PNG photos. Send the authorized `studentId`, a stable `sourceKey` and repeated `images` parts in page order. HTTP 202 returns the admitted job. See the [worksheet extraction contract](../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) for payload limits, status reads and rollout.
+`POST /api/emenda/extractions` accepts one multipart group of 1–30 JPEG/PNG photos. Send the authorized `studentId` and repeated `images` parts in page order; any other form field returns 400. HTTP 202 returns the admitted job in `AwaitingStart`: analysis does not begin until `POST /api/emenda/extractions/{job}/start?studentId=` is called. See the [worksheet extraction contract](../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) for payload limits, status reads and rollout.
 
 ### 检查图片是否已存在
 

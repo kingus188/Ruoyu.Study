@@ -698,6 +698,115 @@ for (const receipt of [{success:false}, {}]) test(`review requires explicit succ
   assert.equal(p.ui.notice.value, ''); assert.match(p.ui.error.value, /暂不可用/); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1); p.dispose()
 })
 
+test('an upload waiting for analysis is not polled and starts once on explicit request', async () => {
+  let record = job({ status: 'AwaitingStart', version: 0, questions: [] })
+  const admission = deferred()
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true, canStart: true })
+    if (options.method === 'POST') return admission.promise
+    return routes(url, options, { job: record })
+  })
+  await flush()
+  assert.equal(p.ui.jobs.value[0].status, 'AwaitingStart')
+  assert.equal(p.timers.size, 0, 'a task waiting for the learner is not polled')
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)
+  const first = p.ui.start('job1'); await flush()
+  assert.deepEqual([...p.ui.startingIds.value], ['job1'])
+  await p.ui.start('job1')
+  const writes = p.calls.filter(call => call.options.method === 'POST')
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].url, '/api/emenda/extractions/job1/start?studentId=student-a')
+  assert.equal(writes[0].options.body, undefined)
+  record = job({ status: 'Queued', version: 0, questions: [] })
+  admission.resolve(ok(record)); await first; await flush()
+  assert.deepEqual([...p.ui.startingIds.value], [])
+  assert.equal(p.ui.jobs.value[0].status, 'Queued')
+  assert.equal(p.ui.selected.value, null)
+  assert.equal(p.timers.size, 1, 'a started task is polled until it finishes')
+  p.dispose()
+})
+
+test('starting reports failures in the list and never runs without the capability or for staff', async () => {
+  const waiting = job({ status: 'AwaitingStart', version: 0, questions: [] })
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true, canStart: true })
+    if (options.method === 'POST') return fail(409, 'EMENDA_PROCESSING')
+    return routes(url, options, { job: waiting })
+  })
+  await flush()
+  await p.ui.start('job1'); await flush()
+  assert.match(p.ui.startError.value, /未能开始分析/)
+  assert.deepEqual([...p.ui.startingIds.value], [])
+  assert.equal(p.ui.jobs.value[0].status, 'AwaitingStart')
+  assert.equal(p.ui.selected.value, null)
+  await p.ui.start('missing')
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 1)
+  p.dispose()
+  for (const [options, extra] of [[{ enabled: true, canUpload: true, canReview: true }, {}], [{ enabled: true, canReview: true, canStart: true }, { reviewer: true }]]) {
+    const q = page((url, opts) => url.endsWith('/options') ? ok(options) : routes(url, opts, { job: waiting }), extra)
+    await flush(); await q.ui.start('job1')
+    assert.equal(q.calls.filter(call => call.options.method === 'POST').length, 0)
+    q.dispose()
+  }
+})
+
+test('separate uploads start concurrently and a canonical student ID in another case is accepted', async () => {
+  const waiting = id => job({ id, status: 'AwaitingStart', version: 0, questions: [] })
+  const pending = new Map()
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true, canStart: true })
+    if (/\/extractions\?/.test(url)) return ok([waiting('a'), waiting('b')], { hasMore: false })
+    if (options.method === 'POST') { const d = deferred(); pending.set(url.split('/')[4], d); return d.promise }
+    return routes(url, options)
+  })
+  await flush()
+  const first = p.ui.start('a'), second = p.ui.start('b'); await flush()
+  assert.deepEqual([...p.ui.startingIds.value].sort(), ['a', 'b'])
+  assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 2)
+  pending.get('a').resolve(ok(job({ id: 'a', studentId: 'STUDENT-A', status: 'Queued', version: 0, questions: [] })))
+  pending.get('b').resolve(ok(job({ id: 'b', status: 'Queued', version: 0, questions: [] })))
+  await first; await second; await flush()
+  assert.equal(p.ui.startError.value, '')
+  assert.deepEqual([...p.ui.startingIds.value], [])
+  p.dispose()
+})
+
+test('a start error clears once the upload starts elsewhere, and only a missing job drops the card', async () => {
+  let record = job({ status: 'AwaitingStart', version: 0, questions: [] })
+  let response = () => fail(503, 'EMENDA_START_UNAVAILABLE')
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true, canStart: true })
+    if (options.method === 'POST') return response()
+    return routes(url, options, { job: record })
+  })
+  await flush()
+  await p.ui.start('job1'); await flush()
+  assert.match(p.ui.startError.value, /暂未开放手动开始/)
+  assert.equal(p.ui.jobs.value.length, 1)
+  record = job({ status: 'Running', version: 0, questions: [] })
+  await p.ui.loadJobs(); await flush()
+  assert.equal(p.ui.startError.value, '', 'a started upload no longer shows the old error')
+
+  record = job({ status: 'AwaitingStart', version: 0, questions: [] })
+  await p.ui.loadJobs(); await flush()
+  response = () => fail(404, 'EMENDA_NOT_FOUND')
+  await p.ui.start('job1'); await flush()
+  assert.equal(p.ui.startError.value, '')
+  p.dispose()
+})
+
+test('a detail refresh that finds the upload waiting returns to the list without a conflict message', async () => {
+  let waiting = false
+  const p = page((url, options) => waiting && /\/job1\?/.test(url) ? fail(409, 'EMENDA_NOT_STARTED') : routes(url, options))
+  await flush(); await p.ui.openJob('job1'); await flush()
+  assert.equal(p.ui.selected.value?.id, 'job1')
+  waiting = true
+  await p.ui.openJob('job1', true); await flush()
+  assert.equal(p.ui.selected.value, null)
+  assert.doesNotMatch(p.ui.error.value, /冲突/)
+  p.dispose()
+})
+
 test('failed job retry is explicit and retains requestKey after uncertain failure', async () => {
   const p = page((url, options) => options.method === 'POST' ? fail() : routes(url, options, { job: job({ status: 'Failed', errorCode: 'analysis_provider_unavailable' }) }))
   await flush(); await p.ui.openJob('job1'); assert.equal(p.calls.filter(call => call.options.method === 'POST').length, 0)

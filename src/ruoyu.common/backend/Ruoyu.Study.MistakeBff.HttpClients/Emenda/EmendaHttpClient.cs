@@ -112,12 +112,13 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
                 part.Headers.ContentType = new MediaTypeHeaderValue(image.ContentType);
                 form.Add(part, "images", image.ContentType == "image/png" ? "image.png" : "image.jpg");
             }
-            var summary = await ReadAsync<JsonElement>(HttpMethod.Post, Extractions + "/images", form, budget.Token, signer.Sign(studentId));
+            // Learner uploads wait in AwaitingStart until the learner starts analysis from the task list.
+            var summary = await ReadAsync<JsonElement>(HttpMethod.Post, Extractions + "/images?start=manual", form, budget.Token, signer.Sign(studentId));
             RequireValidResponse(summary.ValueKind == JsonValueKind.Object
                 && summary.EnumerateObject().Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == summary.EnumerateObject().Count());
             RequireValidResponse(summary.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var admitted) && admitted != Guid.Empty);
             RequireValidResponse(summary.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String
-                && status.GetString() is "Staging" or "Queued" or "Running" or "Succeeded" or "Failed");
+                && status.GetString() is "Staging" or "AwaitingStart" or "Queued" or "Running" or "Succeeded" or "Failed");
             var job = await GetJobAsync(id.GetGuid(), budget.Token);
             RequireValidResponse(job.StudentId == studentId);
             return job;
@@ -125,6 +126,17 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
         catch (IOException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
+    }
+
+    public async Task<EmendaJob> StartAsync(Guid id, CancellationToken ct = default)
+    {
+        Id(id);
+        // The caller has just read the job, so a missing route means an Emenda older than emenda-extraction-v16.
+        var job = await ReadAsync<EmendaJob>(HttpMethod.Post, $"{Extractions}/{id:D}/start", null, ct, checkResponse: response =>
+        {
+            if ((int)response.StatusCode is 404 or 405 or 501) throw Failure(503, "EMENDA_START_UNAVAILABLE");
+        });
+        EmendaWireValidation.Job(job); RequireValidResponse(job.Id == id); return job.WithPortalImages();
     }
 
     public async Task<EmendaJob> RetryAsync(Guid id, Guid requestKey, CancellationToken ct = default)

@@ -55,10 +55,10 @@
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ jobs, page, openJob, listing, hasMore, loadMore, options }">
+        <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, hasMore, loadMore, options }">
           <RecordList ref="uploads" category="pending" embedded compact-empty
-            :can-upload="!!options?.canUpload" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
-            @open-extraction="openJob" @more-extractions="loadMore"
+            :can-upload="!!options?.canUpload" :can-start="!!options?.canStart" :starting-extractions="startingIds" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
+            @open-extraction="openJob" @start-extraction="startJob" @more-extractions="loadMore"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">

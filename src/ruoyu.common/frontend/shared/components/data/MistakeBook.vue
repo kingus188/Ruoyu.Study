@@ -13,6 +13,7 @@
           <p v-if="records.listError" class="compact-empty" role="alert">
             {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
           </p>
+          <p v-if="records.startError" class="compact-empty" role="alert">{{ records.startError }}</p>
           <slot name="processing" v-bind="records">
             <div v-if="records.jobs.length" class="upload-grid">
               <UploadRecordCard v-for="job in records.jobs" :key="job.id" reviewer

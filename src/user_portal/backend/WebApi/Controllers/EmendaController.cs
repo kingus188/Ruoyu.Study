@@ -19,7 +19,7 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     {
         enabled = EmendaEnabled, canUpload = UploadsEnabled, canReview = EmendaEnabled,
         canReadReviewBatch = EmendaEnabled, canReadOriginals = EmendaEnabled, canAdjustQuestion = EmendaEnabled,
-        canReanalyze = ReanalysisEnabled, canRemoveMistake = EmendaEnabled
+        canReanalyze = ReanalysisEnabled, canRemoveMistake = EmendaEnabled, canStart = EmendaEnabled
     } });
 
     private async Task<StudentInfo> StudentAsync(string? requested, CancellationToken ct)
@@ -79,6 +79,17 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
     [HttpGet("extractions/{id:guid}")]
     public Task<IActionResult> GetAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
         Ok(new { success = true, data = await EmendaClient.WithResultSummaryAsync(await RequireJobAsync(id, (await StudentAsync(studentId, ct)).Id, ct), ct) }), ct);
+
+    [HttpPost("extractions/{id:guid}/start")]
+    public Task<IActionResult> StartAsync(Guid id, [FromQuery] string? studentId, CancellationToken ct) => ExecuteEmendaAsync(async () =>
+    {
+        var student = await StudentAsync(studentId, ct);
+        await RequireJobAsync(id, student.Id, ct, allowProcessing: true);
+        var job = await EmendaClient.StartAsync(id, ct);
+        if (job.Id != id || !string.Equals(job.StudentId, student.Id, StringComparison.OrdinalIgnoreCase))
+            throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
+        return Ok(new { success = true, data = job });
+    }, ct);
 
     [HttpPost("extractions/{id:guid}/retry")]
     public Task<IActionResult> RetryAsync(Guid id, [FromQuery] string? studentId, [FromBody] EmendaRetryRequest body, CancellationToken ct) => ExecuteEmendaAsync(async () =>

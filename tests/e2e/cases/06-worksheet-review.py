@@ -90,15 +90,26 @@ def run():
     admitted = request(learner, user_url, path, method="POST",
                        data=params, files=files)["data"]
     job_path = path + "/" + str(UUID(admitted["id"]))
+    # New uploads wait in AwaitingStart until the learner starts analysis; a replayed sample may already be running or done.
+    if admitted["status"] == "AwaitingStart":
+        require(request(learner, user_url, "/api/emenda/options")["data"].get("canStart"), "学生端未开放开始分析")
+        started = request(learner, user_url, job_path + "/start", method="POST", params=params)["data"]
+        require(started["id"] == admitted["id"] and started["status"] in ("Queued", "Running", "Succeeded"),
+                "开始分析未受理")
     deadline = time.monotonic() + 900
     while True:
-        job = request(learner, user_url, job_path, params=params)["data"]
-        require(job["studentId"] == student and job["id"] == admitted["id"], "任务归属或标识不匹配")
-        if job["status"] == "Succeeded":
+        # The detail route returns 409 while a task is queued or running, so poll the upload list instead.
+        rows = request(learner, user_url, path, params={**params, "page": 1})["data"]
+        row = next((r for r in rows if r["id"] == admitted["id"]), None)
+        require(row is not None, "上传记录列表中找不到该任务")
+        require(row["status"] != "AwaitingStart", "开始分析后任务仍在等待")
+        if row["status"] == "Succeeded" and row.get("reanalysisStatus") not in ("Queued", "Running"):
             break
-        require(job["status"] != "Failed", "拆题任务失败")
+        require(row["status"] != "Failed", "拆题任务失败")
         require(time.monotonic() < deadline, "等待拆题超时，可用同一份样本续跑")
         time.sleep(4)
+    job = request(learner, user_url, job_path, params=params)["data"]
+    require(job["studentId"] == student and job["id"] == admitted["id"], "任务归属或标识不匹配")
     cross, other = check_questions(job)
     source_ids = [s["id"] for s in job["sources"]]
     require(len(set(source_ids)) == 2 and len(source_ids) == 2, "任务应保存两张不同的原图")

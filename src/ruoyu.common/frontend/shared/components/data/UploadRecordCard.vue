@@ -42,6 +42,15 @@
           @click.stop="emit('view-detail', record)"
         >处理</button>
         <button
+          v-else-if="record.status === 'awaitingStart' && canStart && !reviewer"
+          type="button"
+          class="upload-action primary"
+          :disabled="starting"
+          :aria-busy="starting || undefined"
+          @click.stop="emit('start', record)"
+        >{{ starting ? '正在开始…' : '分析' }}</button>
+        <span v-else-if="record.status === 'awaitingStart'" class="upload-activity">等待开始分析</span>
+        <button
           v-else-if="record.status === 'failed'"
           type="button"
           class="upload-action"
@@ -69,12 +78,15 @@ const props = defineProps<{
   record: RecordItem
   reviewer?: boolean
   canUpload?: boolean
+  canStart?: boolean
+  starting?: boolean
 }>()
 
 const emit = defineEmits<{
   'view-detail': [record: RecordItem]
   'view-images': [record: RecordItem]
   'reupload': [record: RecordItem]
+  'start': [record: RecordItem]
 }>()
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
@@ -101,6 +113,7 @@ const STATUS_LABELS: Record<string, string> = {
   reanalysisQueued: '重新分析已排队',
   reanalysisRunning: '正在重新分析',
   reanalysisFailed: '重新分析失败',
+  awaitingStart: '待分析',
   pending: '等待处理',
   recognized: '识别完成',
   unknown: '状态待确认',
@@ -110,7 +123,7 @@ const STATUS_LABELS: Record<string, string> = {
   returned: '老师已退回',
 }
 const locked = computed(() => props.record.type === 'extraction' &&
-  ['pending', 'processing', 'reanalysisQueued', 'reanalysisRunning'].includes(props.record.status))
+  ['awaitingStart', 'pending', 'processing', 'reanalysisQueued', 'reanalysisRunning'].includes(props.record.status))
 const adjustmentLabels: Record<string, string> = {
   reanalysisQueued: '单题修改已排队', reanalysisRunning: '正在修改题目', reanalysisFailed: '单题修改失败',
 }
@@ -174,6 +187,7 @@ const timeLabel = computed(() => {
   --status-border: var(--color-accent-blue-border);
 }
 
+.upload-card.status-awaitingStart,
 .upload-card.status-completed {
   --status-color: var(--color-accent-yellow);
   --status-bg: var(--color-accent-yellow-bg);
