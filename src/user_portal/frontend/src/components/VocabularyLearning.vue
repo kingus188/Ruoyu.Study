@@ -586,7 +586,7 @@ onUnmounted(() => {
 .learning { width: 100%; color: var(--color-text-primary); }
 .today { display: flex; flex-direction: column; gap: 14px; }
 /* Today's tasks: one panel holds the plan card, its messages and both study actions. */
-.daily-tasks { position: relative; display: grid; gap: 16px; min-width: 0; padding: 22px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-rest); overflow: hidden; isolation: isolate; }
+.daily-tasks { position: relative; display: grid; gap: 16px; min-width: 0; padding: 22px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-rest); }
 .daily-tasks > .card { padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; gap: 14px; }
 .card-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--paper-high); background: var(--color-brand); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 10px 20px -14px var(--color-brand); }
 .card-icon::before { content: ''; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
@@ -609,6 +609,7 @@ button.practice-entry { position: relative; display: flex; align-items: center; 
 button.practice-entry::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-radial-gradient(circle at 115% 120%, transparent 0 17px, color-mix(in srgb, var(--color-brand) 13%, transparent) 18px, transparent 19px 26px); mask-image: linear-gradient(115deg, transparent 45%, black 95%); }
 button.practice-entry:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-brand) 45%, transparent); box-shadow: var(--shadow-hover); transform: translateY(-1px); }
 .practice-book { position: relative; flex: none; width: 32px; height: 40px; border-radius: 3px 5px 5px 3px; background: var(--color-brand); border-left: 4px double var(--color-surface-elevated); box-shadow: inset 0 -3px var(--color-accent-green-border), 6px 8px 14px -8px rgba(32, 43, 38, .5); transform: rotate(-7deg); transition: transform .35s var(--ease-spring); }
+button.practice-entry:active:not(:disabled) { transform: translateY(0) scale(0.99); box-shadow: var(--shadow-active); }
 button.practice-entry:hover .practice-book { transform: rotate(-2deg) translateY(-2px); }
 .practice-book::before { content: ''; position: absolute; left: 6px; top: 12px; width: 12px; height: 6px; border-block: 1px solid var(--color-surface-elevated); }
 .practice-book i { position: absolute; top: 0; right: 4px; width: 6px; height: 10px; background: var(--color-accent-yellow-border); clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
