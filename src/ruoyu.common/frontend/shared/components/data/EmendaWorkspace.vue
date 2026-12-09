@@ -15,7 +15,7 @@
       <h2 class="dialog-title">上传记录详情</h2>
       <small v-if="selected" class="detail-meta">
         {{ formatTime(selected.createdAt) }} ·
-        <button v-if="showOriginals" type="button" class="original-link" @click="originals?.showPage()">{{ selected.sources.length }} 张原图</button>
+        <button v-if="showOriginals" type="button" class="original-link" @click="originals?.focusGallery()">{{ selected.sources.length }} 张原图</button>
         <span v-else>{{ selected.sources.length }} 张原图</span>
       </small>
     </header>
@@ -100,9 +100,6 @@
                   <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                   <p v-else class="muted">暂无题图</p>
-                  <div v-if="showOriginals" class="source-pages">
-                    <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
-                  </div>
                 </div>
                 <div class="question-analysis">
                   <p v-if="!view.itemId" class="muted">此题尚未关联错题记录。</p>
@@ -169,7 +166,7 @@ import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../c
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
@@ -196,9 +193,6 @@ const pendingCount = computed(() => {
   return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
 })
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
-function questionPages(view: EmendaQuestionView) {
-  return [...new Set(view.question.regions.map(region => sourcePages.value.get(region.sourceId)))].filter(page => page !== undefined)
-}
 const expandedConfirmed = ref(new Set<string>())
 const expandedStatements = ref(new Set<string>())
 function toggleStatement(id: string) {
@@ -392,8 +386,6 @@ summary { cursor: pointer; padding-block: 10px; }
 .analysis-details :deep(.answers > div) { padding: 6px 10px; }
 .task-editor, .question-editor { margin: 8px 0 12px; }
 .adjust-trigger { font-weight: 600; color: var(--color-brand); }
-.source-pages { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.source-pages button { color: var(--color-brand); padding-inline: 0; background: none; border: none; text-decoration: underline; text-underline-offset: 3px; }
 .decision-check { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
 .decision-check strong { font-size: 15px; }
 .decision-check p { margin: 4px 0 8px; color: var(--ink-soft); font-size: 14px; }

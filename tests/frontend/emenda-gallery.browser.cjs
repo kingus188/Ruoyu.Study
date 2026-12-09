@@ -288,6 +288,7 @@ async function main() {
       await secondPhoto.waitFor()
       await disclosure.click()
       await card.getByRole('button', { name: '放大第 1 张图片' }).waitFor()
+      assert.equal(await card.getByText(/^查看第\s*\d+\s*张原图$/).count(), 0)
       assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|^确认$/ }).count(), 0)
       await answerToggle.waitFor()
       assert.equal(await card.getByText('解题过程', { exact: true }).isVisible(), false)

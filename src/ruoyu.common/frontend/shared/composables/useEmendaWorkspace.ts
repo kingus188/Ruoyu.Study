@@ -60,11 +60,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
-  const sourcePages = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index + 1])))
-  function firstPage(view: EmendaQuestionView) {
-    return sourcePages.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
+  const sourceOrder = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index])))
+  function firstSourceIndex(view: EmendaQuestionView) {
+    return sourceOrder.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
   }
-  const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstPage(a) - firstPage(b)))
+  const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstSourceIndex(a) - firstSourceIndex(b)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
@@ -599,5 +599,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, sourcePages, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }
