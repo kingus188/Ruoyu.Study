@@ -23,6 +23,7 @@ const today = iso(new Date())
 const monday = shift(today, -((new Date().getDay() + 6) % 7))
 const week = Array.from({ length: 7 }, (_, i) => shift(monday, i))
 const thisMonth = today.slice(0, 7)
+const shiftMonth = (key, delta) => iso(new Date(Number(key.slice(0, 4)), Number(key.slice(5)) - 1 + delta, 1)).slice(0, 7)
 
 // Server answer for any requested range: before the first plan no plan, a 无计划 gap three days ago,
 // check-ins otherwise, today pending and future after it.
@@ -128,12 +129,50 @@ test('the month calendar opens on demand, aligns Monday-first and navigates only
   assert.equal((html.match(/is-placeholder/g) ?? []).length, firstWeekday)
   assert.equal(p.ui.canGoForward.value, false)
   assert.equal(p.ui.canGoBack.value, true)
-  await p.ui.loadMonth(p.ui.shiftMonth(p.ui.shownMonth.value, -1)); await flush()
+  await p.ui.loadMonth(shiftMonth(p.ui.shownMonth.value, -1)); await flush()
   assert.equal(p.ui.shownMonth.value, firstPlanDate.slice(0, 7))
   assert.equal(p.ui.canGoBack.value, false, 'no navigation before the month of the first plan')
   assert.equal(p.ui.canGoForward.value, true)
   html = await p.html()
   assert.ok(html.includes('status-noPlan'))
+  p.dispose()
+})
+
+test('the month keeps its grid while loading, then shows month totals, joined check-in runs and a way back to this month', async () => {
+  // This month: days 1-3 checked in, day 4 missed, the rest as the server computes them.
+  const pattern = date => date.slice(0, 7) === thisMonth && Number(date.slice(8)) <= 4 ? (Number(date.slice(8)) === 4 ? 'missed' : 'checkedIn') : null
+  let hold = false; const late = deferred()
+  const p = page(url => {
+    const data = calendar(url, { firstPlanDate: shift(thisMonth + '-01', -1) })
+    data.days = data.days.map(day => ({ ...day, state: pattern(day.date) ?? day.state }))
+    return hold ? late.promise.then(() => reply(data)) : reply(data)
+  })
+  await flush()
+  hold = true; p.ui.toggle(); await flush()
+  let html = await p.html()
+  const daysInMonth = new Date(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5)), 0).getDate()
+  assert.match(html, /calendar-days is-loading/, 'the loading month draws placeholder dates instead of collapsing')
+  assert.equal((html.match(/status-loading/g) ?? []).length, daysInMonth)
+  assert.match(text(html), /加载日历…/)
+  assert.doesNotMatch(html, /aria-label="上个月" disabled/, 'month buttons stay usable while a month loads')
+  hold = false; late.resolve(); await flush()
+  html = await p.html()
+  const checked = [...html.matchAll(/class="day-cell status-checkedIn/g)].length
+  const missed = [...html.matchAll(/class="day-cell status-missed/g)].length
+  assert.match(text(html), new RegExp(`已打卡 ${checked} 天 · 未打卡 ${missed} 天`))
+  assert.ok(missed >= 1)
+  // Days 1-3 are one run unless a Sunday ends a row inside it.
+  const sundays = [1, 2].filter(day => new Date(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5)) - 1, day).getDay() === 0).length
+  const firstThree = [1, 2, 3].map(day => html.match(new RegExp(`class="day-cell status-[a-zA-Z]+[^"]*"[^>]*aria-label="${day}日 `))[0])
+  assert.equal(firstThree.filter(cell => cell.includes('join-next')).length, 2 - sundays)
+  assert.equal(firstThree.filter(cell => cell.includes('join-prev')).length, 2 - sundays)
+  assert.match(html, new RegExp(`aria-label="${Number(today.slice(8))}日 [^"]*（今天）"`))
+  assert.doesNotMatch(text(html), /回到本月/)
+  await p.ui.loadMonth(shiftMonth(thisMonth, -1)); await flush()
+  html = await p.html()
+  assert.match(text(html), /回到本月/)
+  p.ui.goToCurrent(); await flush()
+  assert.equal(p.ui.shownMonth.value, thisMonth)
   p.dispose()
 })
 
