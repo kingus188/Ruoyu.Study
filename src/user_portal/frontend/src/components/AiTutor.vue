@@ -427,6 +427,10 @@ onUnmounted(() => {
 @media (max-width: 540px) {
   .tutor-history-item { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
+/* Stacked rows keep the title clear of the hover-revealed 删除. */
+@media (hover: hover) and (pointer: fine) and (max-width: 540px) {
+  .tutor-history-item { padding-right: 60px; }
+}
 
 /* Conversation */
 .tutor-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none;
