@@ -75,6 +75,14 @@
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
       <span class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
     </div>
+    <MistakeWorksheetPrint
+      v-if="isMistakeBook && recordList.length"
+      ref="worksheetPrinter"
+      :records="recordList"
+      :student-name="selectedStudent?.name"
+      :subject-name="sectionSubjectName"
+      :load-all="loadAllMistakeRecordsForPrint"
+    />
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
     <div class="record-list-container">
@@ -237,6 +245,7 @@ import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
+import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import { resolveImageUrl } from '@shared/utils/url'
@@ -320,6 +329,7 @@ const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
+const worksheetPrinter = ref<InstanceType<typeof MistakeWorksheetPrint> | null>(null)
 
 const showDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
@@ -529,6 +539,17 @@ const loadSubjectCounts = async (context: ListRequest) => {
   }
 }
 
+const mapMistakeRecord = (item: RecordItem): RecordItem => ({
+  ...item,
+  thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
+  imageUrl: resolveImageUrl(item.imageUrl),
+  imageUrls: (item.imageUrls || []).map((url: string) => resolveImageUrl(url)).filter(Boolean) as string[],
+  imageCount: item.imageCount || 1,
+  subject: typeof item.subjectName === 'string' ? item.subjectName : item.subject,
+  type: 'mistake',
+  status: String(item.status),
+})
+
 const loadMistakeRecords = async (context: ListRequest) => {
   const params = new URLSearchParams({
     page: context.page.toString(),
@@ -544,19 +565,33 @@ const loadMistakeRecords = async (context: ListRequest) => {
   if (!context.current()) return
 
   if (result.success) {
-    recordList.value = (result.data || []).map((item: RecordItem) => ({
-      ...item,
-      thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
-      imageUrl: resolveImageUrl(item.imageUrl),
-      imageUrls: (item.imageUrls || []).map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[],
-      imageCount: item.imageCount || 1,
-      subject: item.subjectName || item.subject,
-      type: 'mistake',
-      status: String(item.status),
-    }))
+    recordList.value = (result.data || []).map(mapMistakeRecord)
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
   } else { throw new Error('List unavailable.') }
+}
+
+const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
+  const studentId = selectedStudent.value?.id
+  if (!studentId) return []
+
+  const records: RecordItem[] = []
+  let page = 1
+  let totalPagesForPrint = 1
+  do {
+    const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
+    if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
+    const response = await apiFetch(`/api/mistake/list?${params}`)
+    if (!response.ok) throw new Error('Mistake list request failed.')
+    const result = await response.json()
+    if (!result.success) throw new Error('Mistake list request failed.')
+    records.push(...(result.data || []).map(mapMistakeRecord))
+    totalPagesForPrint = Number(result.totalPages) || 1
+    page++
+  } while (page <= totalPagesForPrint)
+
+  if (selectedStudent.value?.id !== studentId) throw new Error('Student changed while loading mistakes.')
+  return records
 }
 
 const loadHomeworkRecords = async (context: ListRequest) => {

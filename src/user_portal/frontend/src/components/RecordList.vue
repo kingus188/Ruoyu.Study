@@ -38,7 +38,13 @@
     />
 
     <!-- List content (when pending/mistake tab is active) -->
-    <template v-else>
+    <MistakeWorksheetPrint
+      v-if="activeCategory === 'mistake' && recordList.length"
+      ref="worksheetPrinter"
+      :records="recordList"
+      :student-name="selectedStudent?.name"
+      :load-all="loadAllMistakeRecordsForPrint"
+    />
     <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -129,7 +135,6 @@
         </svg>
       </button>
     </div>
-    </template>
 
     <ConfirmDialog
       :visible="showDeleteConfirm"
@@ -210,6 +215,7 @@ import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
+import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import HomeworkList from './HomeworkList.vue'
 
@@ -288,6 +294,7 @@ const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
+const worksheetPrinter = ref<InstanceType<typeof MistakeWorksheetPrint> | null>(null)
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 
@@ -570,6 +577,17 @@ const checkPendingStatuses = async (records = recordList.value) => {
   }
 }
 
+const mapMistakeRecord = (item: RecordItem): RecordItem => ({
+  ...item,
+  thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+  imageCount: item.thumbnailUrls?.length ?? (item.imageUrl ? 1 : 0),
+  subject: typeof item.subjectName === 'string' ? item.subjectName : typeof item.subject === 'string' ? item.subject : undefined,
+  description: typeof item.description === 'string' ? item.description : undefined,
+  grade: typeof item.gradeName === 'string' ? item.gradeName : typeof item.grade === 'string' ? item.grade : undefined,
+  type: 'mistake',
+  failReason: undefined,
+})
+
 const loadMistakeRecords = async () => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
@@ -591,16 +609,7 @@ const loadMistakeRecords = async () => {
   const result = await response.json()
 
   if (result.success) {
-    recordList.value = (result.data || []).map((item: RecordItem) => ({
-      ...item,
-      thumbnailUrl: item.thumbnailUrl || item.imageUrl,
-      imageCount: item.thumbnailUrls?.length ?? (item.imageUrl ? 1 : 0),
-      subject: item.subjectName || item.subject,
-      description: item.description || null,
-      grade: item.gradeName || item.grade,
-      type: 'mistake',
-      failReason: undefined,
-    }))
+    recordList.value = (result.data || []).map(mapMistakeRecord)
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
   } else {
@@ -608,6 +617,29 @@ const loadMistakeRecords = async () => {
     totalCount.value = 0
     totalPages.value = 0
   }
+}
+
+const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
+  const studentId = selectedStudent.value?.id
+  if (!studentId) return []
+
+  const records: RecordItem[] = []
+  let page = 1
+  let totalPagesForPrint = 1
+  do {
+    const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
+    if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
+    const response = await apiFetch(`/api/mistake/list?${params}`)
+    if (!response.ok) throw new Error('Mistake list request failed.')
+    const result = await response.json()
+    if (!result.success) throw new Error('Mistake list request failed.')
+    records.push(...(result.data || []).map(mapMistakeRecord))
+    totalPagesForPrint = Number(result.totalPages) || 1
+    page++
+  } while (page <= totalPagesForPrint)
+
+  if (selectedStudent.value?.id !== studentId) throw new Error('Student changed while loading mistakes.')
+  return records
 }
 
 const confirmDelete = (item: RecordItem) => {

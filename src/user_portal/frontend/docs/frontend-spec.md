@@ -226,6 +226,7 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 重新拍摄 | 识别失败的记录在卡片上“重新拍摄”，沿用重新上传流程 |
 | 删除 | 退回记录在详情抽屉中删除；卡片上不提供删除 |
 | 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，只把已不存在的记录（老师处理完后记录被删除）从 UI 局部移除；`completed`（待老师确认）记录保留并同步最新状态 |
+| 试卷打印 | 错题本支持跨分页读取全部已确认错题，选择题目后按 A4 试卷版式重新排版；题图、题干和带横线答题空隙进入浏览器打印预览，可选择保存为 PDF。 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | Returned upload | The detail drawer opens the complete-set photo picker. |
 

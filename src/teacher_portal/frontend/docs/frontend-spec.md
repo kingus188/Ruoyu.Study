@@ -188,6 +188,7 @@ Open an upload for the selected student to inspect its recognized questions, req
 | 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除，可在详情中“AI 重新分析根因”且不改变审核状态 |
 | 图片预览 | 点击卡片图片弹出 ImagePreview |
 | 分页 | 数字页码导航 |
+| 试卷打印 | 错题本支持跨分页读取当前筛选下的已确认错题，选择题目后按 A4 试卷版式重新排版；题图、题干和带横线答题空隙进入浏览器打印预览，可选择保存为 PDF。 |
 
 **RecordCard 布局（单条记录卡片）**：
 
