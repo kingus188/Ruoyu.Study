@@ -109,6 +109,19 @@ test('open month marks today, meters unfinished days, explains the goal per day 
  p.dispose()
 })
 
+test('progress, legend and goal notes follow the goalMs that Studia returns',async()=>{
+ const days=[['2026-10-26',700000,false,'missed'],['2026-10-27',450000,false,'pending']]
+ const month=id=>({...calendar(id),goalMs:900000,days:days.map(([date,listenedMs,completed,state])=>({date,listenedMs,completed,state}))})
+ const day=(id,date)=>{const row=days.find(d=>d[0]===date);return{...detail(id,date),goalMs:900000,listenedMs:row[1],completed:row[2]}}
+ const p=page(false,(url,options,id)=>Promise.resolve(reply(url.includes('listening-days')?day(id,url.match(/\d{4}-\d{2}-\d{2}/)[0]):month(id))))
+ await flush();assert.equal(p.ui.todayProgress.value,0.5,'the folded ring measures today against the server goal')
+ p.ui.toggle();await flush();let html=await p.html()
+ assert.match(html,/每日有效收听超过 15 分钟即打卡/);assert.match(html,/未满 15 分钟/);assert.doesNotMatch(html,/10 分钟/)
+ assert.match(html,/再听超过 7分30秒 即可打卡/);assert.match(html,/style="width:50%;?"/)
+ await p.ui.select('2026-10-26');html=await p.html();assert.match(html,/当天未超过 15 分钟/)
+ p.dispose()
+})
+
 test('a past month offers a way back to this month and arrow keys skip future days',async()=>{
  const p=page(false,(url,options,id)=>{
   if(url.includes('listening-days'))return Promise.resolve(reply(detail(id,url.match(/\d{4}-\d{2}-\d{2}/)[0])))

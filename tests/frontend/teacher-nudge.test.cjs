@@ -60,6 +60,13 @@ test('listening: reminded until today passes ten minutes, never before tracking 
   assert.equal(nudge.listeningNudge(listening([12, 0, 0, 0, 0, 0, 0, 0]), '李华', LINK), `李华，已经一周没听课文了，今天记得听 10 分钟以上哦：${LINK}`)
 })
 
+test('listening reminders quote the goal Studia returned instead of a fixed ten minutes', () => {
+  assert.equal(nudge.listeningNudge(listening([12, 12, 12, 12, 12, 12, 12, 4], { goalMs: 900000 }), '李华', LINK), `李华，今天的听课文还没达标（已听 4 分钟），记得听 15 分钟以上哦：${LINK}`)
+  assert.equal(nudge.listeningNudge(listening([12, 12, 12, 12, 12, 12, 12, 0], { goalMs: 450000 }), '李华', LINK), `李华，今天还没听课文，记得听 7 分 30 秒以上哦：${LINK}`)
+  assert.equal(nudge.listeningNudge(listening([12, 12, 12, 12, 12, 12, 12, 0], { goalMs: 0 }), '李华', LINK), `李华，今天还没听课文，记得听 10 分钟以上哦：${LINK}`, 'an invalid goal falls back to ten minutes')
+  assert.equal(roster.listenGoalLabel(45000), '45 秒')
+})
+
 test('homework: only a homework waiting for the student, worded by its deadline', () => {
   const now = new Date(2026, 10, 10, 15, 0)
   const at = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString()

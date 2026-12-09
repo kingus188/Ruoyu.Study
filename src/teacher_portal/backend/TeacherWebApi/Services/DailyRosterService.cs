@@ -117,7 +117,7 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
         var recent = days.Where(day => Date(day) >= from && Date(day) <= today).ToArray();
         // Each date appears once, so a calendar that skipped or repeated a day is rejected instead of shown.
         if (recent.Length != RecentDays + 1 || recent.Select(Date).Distinct().Count() != recent.Length) return Unavailable(student);
-        return new JsonObject
+        var row = new JsonObject
         {
             ["studentId"] = student.ToString(),
             ["available"] = true,
@@ -126,6 +126,9 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
             ["days"] = new JsonArray(recent.OrderBy(Date).Select(day => (JsonNode?)day.DeepClone()).ToArray()),
             ["monthCheckIns"] = Days(current).Count(day => Date(day).Month == today.Month && Date(day) <= today && day["completed"]!.GetValue<bool>()),
         };
+        // Studia's check-in goal, already validated by the proxy; absent only while Studia predates the field.
+        if (current["goalMs"] is { } goal) row["goalMs"] = goal.DeepClone();
+        return row;
     }
 
     private static async Task<JsonObject[]> ForEachAsync(IReadOnlyList<Guid> students, Func<Guid, CancellationToken, Task<JsonObject>> read, CancellationToken ct)

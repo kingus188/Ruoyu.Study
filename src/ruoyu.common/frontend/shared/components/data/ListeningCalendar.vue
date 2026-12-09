@@ -18,7 +18,7 @@
     <p v-else-if="!calendar" class="summary-status" role="status">正在加载日历…</p>
     <div v-if="open" id="listening-checkin-calendar" class="calendar-panel">
       <header class="panel-head">
-        <div><h2>听课文日历</h2><p>每日有效收听超过 10 分钟即打卡 · 北京时间</p></div>
+        <div><h2>听课文日历</h2><p>每日有效收听超过 {{ goalText }}即打卡 · 北京时间</p></div>
         <button type="button" class="icon-button refresh" :class="{ spinning: loading }" aria-label="刷新" title="刷新" :disabled="loading || !studentId" @click="load(calendar?.month)">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v3.6h-3.6"/></svg>
         </button>
@@ -52,7 +52,7 @@
         </div>
         <p class="legend" aria-hidden="true">
           <span class="legend-item"><i class="swatch checkedIn"></i>已打卡</span>
-          <span class="legend-item"><i class="swatch missed"></i>未满 10 分钟</span>
+          <span class="legend-item"><i class="swatch missed"></i>未满 {{ goalText }}</span>
           <span class="legend-item"><i class="swatch today"></i>今天</span>
           <span class="legend-item"><i class="swatch noData"></i>暂无统计</span>
         </p>
@@ -68,7 +68,7 @@
             <template v-else>
               <div class="day-summary">
                 <div class="day-total"><b>{{ formatDuration(details.listenedMs) }}</b><span>有效收听 · {{ details.totalCount }} 次</span></div>
-                <div class="goal" :class="{ done: details.completed }" aria-hidden="true"><i :style="{ width: (details.completed ? 100 : progress(details.listenedMs) * 100) + '%' }"></i></div>
+                <div class="goal" :class="{ done: details.completed }" aria-hidden="true"><i :style="{ width: (details.completed ? 100 : progress(details.listenedMs, detailGoalMs) * 100) + '%' }"></i></div>
                 <p class="goal-note">{{ goalNote }}</p>
               </div>
               <p v-if="!details.items.length" class="detail-note">当天暂无有效收听记录</p>
@@ -91,9 +91,9 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 interface Day { date: string; listenedMs: number | null; completed: boolean; state: string }
-interface Calendar { studentId: string; today: string; trackingFrom: string; month: string; days: Day[] }
+interface Calendar { studentId: string; today: string; trackingFrom: string; month: string; goalMs?: number; days: Day[] }
 interface Entry { id: string; startedAt: string; documentTitle: string; scopePath: string; nodePath: string; fileName: string; listenedMs: number }
-interface Details { studentId: string; date: string; today: string; trackingFrom: string; listenedMs: number | null; completed: boolean; page: number; pageSize: number; totalCount: number; items: Entry[] }
+interface Details { studentId: string; date: string; today: string; trackingFrom: string; goalMs?: number; listenedMs: number | null; completed: boolean; page: number; pageSize: number; totalCount: number; items: Entry[] }
 const props = defineProps<{ studentId: string; fetcher: (url: string, options?: RequestInit) => Promise<Response>; teacher?: boolean }>()
 const calendar = ref<Calendar | null>(null), details = ref<Details | null>(null), selectedDate = ref(''), page = ref(1)
 const loading = ref(false), detailLoading = ref(false), error = ref(''), detailError = ref('')
@@ -112,8 +112,13 @@ const feedback = computed(() => {
   return checkedInDays.value > 0 ? '每一天的坚持都算数' : '从今天开始积累'
 })
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-// Display-only goal: the server decides check-ins with the strict "more than 10 minutes" rule.
-const PASS_MS = 600_000
+// Studia decides check-ins (strictly more than goalMs) and returns that goal; progress and copy only display it.
+// The fallback covers a Studia released before goalMs existed and is never used to decide a check-in.
+const FALLBACK_GOAL_MS = 600_000
+const validGoal = (ms?: number) => typeof ms === 'number' && Number.isInteger(ms) && ms > 0 ? ms : undefined
+const goalMs = computed(() => validGoal(calendar.value?.goalMs) ?? FALLBACK_GOAL_MS)
+const detailGoalMs = computed(() => validGoal(details.value?.goalMs) ?? goalMs.value)
+const goalText = computed(() => goalLabel(goalMs.value))
 const todayDay = computed(() => calendar.value?.days.find(day => day.date === calendar.value?.today))
 const todayProgress = computed(() => error.value ? 0 : progress(todayDay.value?.listenedMs ?? null))
 const viewingPast = computed(() => !!calendar.value && calendar.value.month < calendar.value.today.slice(0, 7))
@@ -127,10 +132,11 @@ const selectedStatus = computed(() => {
 const goalNote = computed(() => {
   const day = details.value
   if (!day || day.listenedMs === null) return ''
-  if (day.completed) return '已超过 10 分钟，完成打卡'
-  if (day.date !== day.today) return '当天未超过 10 分钟'
+  const goal = detailGoalMs.value
+  if (day.completed) return `已超过 ${goalLabel(goal)}，完成打卡`
+  if (day.date !== day.today) return `当天未超过 ${goalLabel(goal)}`
   // Strictly more than the goal is needed, so round the remaining time up to whole seconds.
-  const seconds = Math.ceil(Math.max(PASS_MS - day.listenedMs, 0) / 1000)
+  const seconds = Math.ceil(Math.max(goal - day.listenedMs, 0) / 1000)
   return seconds ? `再听超过 ${Math.floor(seconds / 60)}分${seconds % 60}秒 即可打卡` : '再多听一会儿即可打卡'
 })
 const blanks = computed(() => calendar.value ? (new Date(calendar.value.month + '-01T00:00:00Z').getUTCDay() + 6) % 7 : 0)
@@ -198,7 +204,12 @@ function moveFocus(event: KeyboardEvent) {
   event.preventDefault()
   if (target && target.state !== 'future') (from.parentElement?.querySelector(`button[data-date="${target.date}"]`) as HTMLButtonElement | null)?.focus()
 }
-function progress(ms: number | null) { return ms ? Math.min(ms / PASS_MS, 1) : 0 }
+function progress(ms: number | null, goal = goalMs.value) { return ms ? Math.min(ms / goal, 1) : 0 }
+/** "10 分钟", "7 分 30 秒" or "45 秒". */
+function goalLabel(ms: number) {
+  const total = Math.ceil(ms / 1000), minutes = Math.floor(total / 60), seconds = total % 60
+  return minutes ? (seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`) : `${seconds} 秒`
+}
 function shortDuration(ms: number) { const minutes = Math.floor(ms / 60_000); return minutes ? `${minutes}分` : `${Math.floor(ms / 1000)}秒` }
 function dayTitle(date: string) {
   const weekday = weekdays[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7]
