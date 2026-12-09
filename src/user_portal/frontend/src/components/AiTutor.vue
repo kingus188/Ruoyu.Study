@@ -5,7 +5,7 @@
     <section
       ref="root"
       class="ai-tutor"
-      :class="{ 'is-short': !desktop && frameHeight < 460, 'is-inline': desktop }"
+      :class="{ 'is-short': !desktop && frameHeight < 460, 'is-inline': desktop, 'is-empty': available && !messages.length }"
       :style="desktop ? undefined : layerStyle"
       :role="desktop ? 'region' : 'dialog'"
       :aria-modal="desktop ? undefined : 'true'"
@@ -17,35 +17,44 @@
       <header class="tutor-bar" :inert="confirmingExit">
         <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
         <button v-if="available && studentId" type="button" class="tutor-history-toggle" :aria-expanded="showHistory" :aria-controls="showHistory ? 'tutor-history-list' : undefined" @click="toggleHistory">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
-          <strong>对话历史</strong><span>{{ showHistory ? '收起' : '展开' }}</span>
-          <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 4v7h7M12 7v5l3 2"/></svg>
+          <strong>对话历史</strong>
+          <svg class="tutor-history-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button v-if="messages.length" type="button" class="tutor-icon" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <button v-if="messages.length" type="button" class="tutor-icon tutor-new" aria-label="新对话" title="新对话" data-tutor-new @click="newQuestion">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="tutor-new-label" aria-hidden="true">新对话</span>
         </button>
       </header>
 
       <div v-if="!available" class="tutor-no-student" :inert="confirmingExit">
+        <span class="tutor-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
         <h2>先选择一名学生</h2>
+        <p>答疑会按学生保存对话，选好后就可以提问。</p>
         <button type="button" class="tutor-button" @click="$emit('students')">选择学生</button>
       </div>
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
-        <section v-if="showHistory" id="tutor-history-list" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="!!historyAction">
+        <section v-if="showHistory" id="tutor-history-list" ref="historyPanel" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="!!historyAction">
           <p v-if="historyError" class="tutor-error" role="alert">{{ historyError }}</p>
-          <p v-if="historyAction === 'list'" role="status">正在读取…</p>
-          <p v-else-if="!conversations.length && !historyError">还没有保存的对话。</p>
-          <div v-for="item in conversations" :key="item.id" class="tutor-history-row">
-            <button type="button" class="tutor-history-item" :disabled="busy || !!historyAction" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
-              <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
-            </button>
-            <button type="button" class="tutor-history-action" :aria-label="`删除对话：${item.title}`" :disabled="!canDeleteConversation" @click="removeFromHistory(item.id)">删除</button>
-          </div>
+          <p v-if="historyAction === 'list'" class="tutor-history-note" role="status"><span class="tutor-spinner" aria-hidden="true"></span>正在读取…</p>
+          <p v-else-if="!conversations.length && !historyError" class="tutor-history-note">还没有保存的对话。</p>
+          <template v-for="(group, index) in historyGroups" :key="`${index}:${group.label}`">
+            <h3 class="tutor-history-group">{{ group.label }}</h3>
+            <div v-for="item in group.items" :key="item.id" class="tutor-history-row" :class="{ 'is-current': item.id === conversationId }">
+              <button type="button" class="tutor-history-item" :disabled="busy || !!historyAction" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
+                <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
+              </button>
+              <button type="button" class="tutor-history-action" :aria-label="`删除对话：${item.title}`" :disabled="!canDeleteConversation" @click="removeFromHistory(item.id)">删除</button>
+            </div>
+          </template>
         </section>
         <div ref="thread" class="tutor-thread" role="log" aria-label="答疑对话" aria-live="off" tabindex="0" @scroll="trackScroll">
           <div class="tutor-column">
-            <div v-if="!messages.length" class="tutor-intro"><h2>有什么想问的？</h2></div>
+            <div v-if="!messages.length" class="tutor-intro">
+              <span class="tutor-mark" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4zM19 3v4M17 5h4"/></svg></span>
+              <h2>有什么想问的？</h2>
+            </div>
             <article v-for="message in messages" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`" :aria-label="message.role === 'assistant' ? 'AI 回答' : '我的提问'">
               <template v-if="message.role === 'user'">
                 <button v-if="message.image" type="button" class="tutor-message-image" aria-label="放大查看题目图片" data-tutor-zoom @click="viewImage(message.image)">
@@ -63,7 +72,7 @@
                 <details v-if="message.reasoning?.trim()" class="tutor-reasoning" data-tutor-reasoning>
                   <summary>
                     <svg class="tutor-reasoning-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h4l11-11-4-4L5 15v4ZM14 6l4 4"/></svg>
-                    <strong>思路摘要</strong>
+                    <strong :class="{ 'is-live': !message.content && message.state === 'pending' }">思路摘要</strong>
                     <template v-if="!message.content && message.state === 'pending'">
                       <span class="tutor-reasoning-excerpt" aria-hidden="true"><span>{{ message.reasoning }}</span></span>
                       <span class="tutor-elapsed" data-tutor-elapsed>{{ elapsedSeconds }} 秒</span>
@@ -212,7 +221,26 @@ onUnmounted(() => {
   window.removeEventListener('online', wakeViewer)
   network?.removeEventListener('change', wakeViewer)
 })
-const showHistory = ref(false)
+const showHistory = ref(false), historyPanel = ref<HTMLElement | null>(null)
+// Day buckets in the browser's local calendar; the full timestamp stays on every row.
+const historyGroups = computed(() => {
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), day = 86_400_000
+  const groups: { label: string; items: typeof conversations.value }[] = []
+  for (const item of conversations.value) {
+    const time = new Date(item.updatedAt).getTime()
+    const label = !Number.isFinite(time) ? '更早' : time >= today ? '今天' : time >= today - day ? '昨天' : time >= today - 6 * day ? '近 7 天' : '更早'
+    const last = groups[groups.length - 1]
+    if (last?.label === label) last.items.push(item)
+    else groups.push({ label, items: [item] })
+  }
+  return groups
+})
+// On desktop the history opens as a floating panel; a press elsewhere folds it away.
+function closeHistoryOutside(event: PointerEvent) {
+  if (!showHistory.value || !desktop.value || !(event.target instanceof Element)) return
+  if (historyPanel.value?.contains(event.target) || event.target.closest('.tutor-history-toggle')) return
+  showHistory.value = false
+}
 async function removeFromHistory(id: string) {
   const wasCurrent = id === conversationId.value
   if (await deleteConversation(id) && wasCurrent && !conversationId.value) showHistory.value = false
@@ -296,6 +324,8 @@ function onKeydown(event: KeyboardEvent) {
   // An enlarged photo closes first, before Escape reaches the tutor itself.
   if (viewingImage.value) { event.preventDefault(); viewingImage.value = false; return }
   if (sourceVisible.value) { event.preventDefault(); closeMistakeSource(); return }
+  // An open history list folds before Escape can ask to leave.
+  if (showHistory.value && !confirmingExit.value) { event.preventDefault(); showHistory.value = false; return }
   // On desktop the tutor is an ordinary page; Escape only dismisses an open confirmation.
   if (desktop.value && !confirmingExit.value) return
   event.preventDefault()
@@ -324,6 +354,7 @@ onMounted(() => {
   syncViewport()
   window.addEventListener('keydown', sourceKeydown, true)
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('pointerdown', closeHistoryOutside)
   window.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('resize', syncViewport)
   window.visualViewport?.addEventListener('scroll', syncViewport)
@@ -336,6 +367,7 @@ onUnmounted(() => {
   lockScroll(false)
   window.removeEventListener('keydown', sourceKeydown, true)
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('pointerdown', closeHistoryOutside)
   window.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('resize', syncViewport)
   window.visualViewport?.removeEventListener('scroll', syncViewport)
@@ -344,116 +376,202 @@ onUnmounted(() => {
 
 <style scoped>
 :global(.drawer-overlay:has(> .tutor-source-drawer)) { z-index: 70; }
-.ai-tutor { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart); }
+.ai-tutor {
+  --tutor-tint: #e7efe9;
+  --tutor-tint-strong: #d6e4da;
+  --tutor-ring: rgba(47, 99, 80, .14);
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top);
+  background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart);
+}
 .tutor-column { width: 100%; max-width: 760px; margin: 0 auto; padding-inline: 16px; }
-.tutor-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; width: 100%; max-width: 760px; margin: 0 auto; padding: 4px 16px 0; }
+
+/* Toolbar */
+.tutor-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 0 4px; width: 100%; max-width: 760px; margin: 0 auto; padding: 4px 16px 6px; }
 .tutor-bar .tutor-icon { grid-area: 1 / 3; }
 .tutor-bar .tutor-history-toggle { grid-area: 2 / 1 / 3 / -1; }
-.tutor-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.tutor-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease; }
 .tutor-icon:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.tutor-new-label { display: none; }
+.tutor-history-toggle { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
+.tutor-history-toggle strong { font-weight: 600; color: var(--color-text-primary); }
+.tutor-history-toggle:hover:not(:disabled) { border-color: var(--color-border-hover); color: var(--color-text-primary); }
+.tutor-history-toggle[aria-expanded="true"] { border-color: var(--tutor-tint-strong); background: var(--tutor-tint); color: var(--color-brand); }
+.tutor-history-chevron { margin-left: auto; color: var(--color-text-tertiary); transition: transform .22s var(--ease-out-quart); }
+.tutor-history-toggle[aria-expanded="true"] .tutor-history-chevron { transform: rotate(180deg); color: var(--color-brand); }
+
+/* History */
 .tutor-stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.tutor-history { flex: none; max-height: 45%; overflow: auto; overscroll-behavior-y: contain; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
-.tutor-history-toggle { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
-.tutor-history-toggle:hover:not(:disabled), .tutor-history-item:hover:not(:disabled) { background: var(--color-surface-subtle); }
-.tutor-history-toggle span { margin-left: auto; }
-.tutor-history-toggle[aria-expanded="true"] .tutor-history-chevron { transform: rotate(180deg); }
-.tutor-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; border-bottom: 1px solid var(--color-border); }
-.tutor-history-action { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
-.tutor-history-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
-.tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tutor-history-item time { flex: none; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
-@media (max-width: 540px) {
-  .tutor-history-item { flex-direction: column; gap: 3px; }
+.tutor-history { flex: none; width: calc(100% - 32px); max-width: 728px; max-height: 48%; overflow: auto; overscroll-behavior-y: contain; margin: 0 auto 8px; padding: 6px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-hover); font-size: 13px; scrollbar-width: thin; animation: tutor-pop .2s var(--ease-out-quart); }
+.tutor-history-group { margin: 12px 10px 4px; color: var(--color-text-tertiary); font-size: 11.5px; font-weight: 600; letter-spacing: .08em; }
+.tutor-history-group:first-of-type { margin-top: 4px; }
+.tutor-history-note { display: flex; align-items: center; gap: 8px; padding: 14px 10px; color: var(--color-text-tertiary); }
+.tutor-history-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 2px; border-radius: var(--radius-md); transition: background-color .16s ease; }
+.tutor-history-row:hover, .tutor-history-row:focus-within { background: var(--color-surface-subtle); }
+.tutor-history-row.is-current { background: var(--tutor-tint); }
+.tutor-history-row.is-current::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--color-brand); }
+.tutor-history-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 46px; padding: 8px 6px 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
+.tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.tutor-history-item time { flex: none; color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tutor-history-item[aria-current="true"] span { font-weight: 600; color: var(--color-brand); }
+.tutor-history-action { min-height: 36px; min-width: 44px; margin-right: 4px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); font: inherit; font-size: 12px; cursor: pointer; transition: opacity .16s ease, background-color .16s ease, color .16s ease; }
+.tutor-history-action:hover:not(:disabled) { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+/* With a mouse, 删除 takes the timestamp's place on the hovered or focused row. */
+@media (hover: hover) and (pointer: fine) {
+  .tutor-history-row { grid-template-columns: minmax(0, 1fr); }
+  .tutor-history-item { padding-right: 12px; }
+  .tutor-history-item time { transition: opacity .16s ease; }
+  .tutor-history-action { position: absolute; top: 50%; right: 6px; margin: 0; transform: translateY(-50%); }
+  .tutor-history-row:not(:hover, :focus-within) .tutor-history-action { opacity: 0; }
+  .tutor-history-row:is(:hover, :focus-within) time { opacity: 0; }
 }
-.tutor-history-item[aria-current="true"] { font-weight: 600; }
-.tutor-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none; }
-.tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 12px 24px; }
-.tutor-intro { margin: auto 0; padding-bottom: 6vh; text-align: center; }
-.tutor-intro h2 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 32px); font-weight: 500; letter-spacing: .04em; line-height: 1.5; }
-.tutor-message { display: flex; flex-direction: column; margin-bottom: 26px; font-size: 15px; line-height: 1.9; animation: tutor-message-in .22s var(--ease-out-quart); }
+@media (max-width: 540px) {
+  .tutor-history-item { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
+
+/* Conversation */
+.tutor-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%); }
+.tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 18px 28px; }
+.tutor-intro { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: auto 0; padding-bottom: 6vh; text-align: center; animation: tutor-rise .5s var(--ease-out-expo) both; }
+.tutor-intro h2 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 500; letter-spacing: .05em; line-height: 1.4; }
+.tutor-mark { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand) 62%, #24503f); color: var(--paper-high); box-shadow: 0 18px 34px -18px rgba(47, 99, 80, .7), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.tutor-mark::before { content: ''; position: absolute; inset: -14px; z-index: -1; border-radius: 30px; background: radial-gradient(closest-side, rgba(47, 99, 80, .16), transparent); }
+.tutor-message { display: flex; flex-direction: column; margin-bottom: 30px; font-size: 15px; line-height: 1.9; }
+/* A follow-up re-renders the saved turns; only the newest question and reply animate in, so the thread does not flash. */
+.tutor-message:nth-last-of-type(-n + 2) { animation: tutor-message-in .26s var(--ease-out-quart); }
 .tutor-message p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tutor-message--user { align-items: flex-end; align-self: flex-end; max-width: 86%; }
-.tutor-message--user p { padding: 10px 16px; border-radius: 18px 18px 4px 18px; background: var(--color-surface-subtle); }
+.tutor-message--user { align-items: flex-end; align-self: flex-end; max-width: min(86%, 640px); }
+.tutor-message--user p { padding: 10px 18px; border: 1px solid var(--tutor-tint-strong); border-radius: 20px 20px 6px 20px; background: var(--tutor-tint); color: var(--color-text-primary); line-height: 1.75; }
 .tutor-message--assistant { min-width: 0; padding-inline: 2px; }
-.tutor-message-image { display: block; max-width: min(100%, 280px); margin-bottom: 8px; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: zoom-in; }
-.tutor-message-image img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px; }
-.tutor-message small { margin-top: 8px; color: var(--color-text-tertiary); font-size: 12px; }
-.tutor-reasoning { max-width: 100%; margin-bottom: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.65; }
-.tutor-reasoning summary { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 36px; padding: 4px 8px; border-radius: 8px; cursor: pointer; list-style: none; }
+.tutor-message--assistant + .tutor-message--user { margin-top: 6px; }
+.tutor-message-image { display: block; max-width: min(100%, 280px); margin-bottom: 8px; padding: 0; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; cursor: zoom-in; transition: box-shadow .2s ease, transform .2s var(--ease-out-quart); }
+.tutor-message-image:hover { box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+.tutor-message-image img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; }
+.tutor-message small { display: inline-flex; align-self: flex-start; margin-top: 10px; padding: 2px 10px; border-radius: var(--radius-full); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); font-size: 12px; }
+
+/* Thinking summary and waiting row */
+.tutor-reasoning { max-width: 100%; margin-bottom: 14px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.65; }
+.tutor-reasoning summary { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 36px; padding: 4px 12px 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-full); background: var(--color-surface-elevated); cursor: pointer; list-style: none; transition: border-color .18s ease, background-color .18s ease; }
 .tutor-reasoning summary::-webkit-details-marker { display: none; }
-.tutor-reasoning summary:hover, .tutor-reasoning summary:has(.tutor-elapsed) { background: var(--color-surface-subtle); }
+.tutor-reasoning summary:hover { border-color: var(--color-border-hover); }
+.tutor-reasoning summary:has(.tutor-elapsed) { border-color: var(--tutor-tint-strong); background: var(--tutor-tint); }
 .tutor-reasoning summary strong, .tutor-reasoning summary svg { flex: none; }
-.tutor-reasoning summary strong { font-weight: 600; }
+.tutor-reasoning summary strong { font-weight: 600; color: var(--color-text-primary); }
+.tutor-reasoning summary strong.is-live { background: linear-gradient(90deg, var(--color-brand) 0%, var(--color-brand-lighter) 45%, var(--color-brand) 90%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: tutor-shimmer 1.8s linear infinite; }
 .tutor-reasoning-icon { color: var(--color-brand); }
-.tutor-reasoning-excerpt { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; }
+.tutor-reasoning-chevron { color: var(--color-text-tertiary); transition: transform .22s var(--ease-out-quart); }
+.tutor-reasoning-excerpt { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--color-text-tertiary); -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
 .tutor-reasoning-excerpt > span { flex: none; }
 .tutor-reasoning[open] .tutor-reasoning-excerpt { display: none; }
 .tutor-reasoning[open] .tutor-reasoning-chevron { transform: rotate(180deg); }
-.tutor-reasoning p { max-height: min(6.6em, 20vh); overflow-y: auto; margin: 4px 8px 8px 15px; padding-left: 14px; border-left: 2px solid var(--color-border); scrollbar-width: thin; }
+.tutor-reasoning p { max-height: min(6.6em, 20vh); overflow-y: auto; margin: 8px 0 4px 14px; padding: 2px 0 2px 16px; border-left: 2px solid var(--tutor-tint-strong); scrollbar-width: thin; }
 .tutor-waiting { color: var(--color-text-secondary); font-size: 13px; }
-.tutor-waiting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; }
+.tutor-waiting-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 36px; padding: 3px 14px 3px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-full); background: var(--color-surface-elevated); }
 .tutor-elapsed { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tutor-typing { display: inline-flex; align-items: center; gap: 5px; height: 30px; }
-.tutor-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); animation: tutor-dot 1.2s ease-in-out infinite; }
+.tutor-typing { display: inline-flex; align-items: center; gap: 4px; height: 28px; }
+.tutor-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-brand); animation: tutor-dot 1.2s ease-in-out infinite; }
 .tutor-typing i:nth-child(2) { animation-delay: .15s; }
 .tutor-typing i:nth-child(3) { animation-delay: .3s; }
-.tutor-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -10px; }
+
+/* Inline feedback */
+.tutor-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: -12px; }
+.tutor-feedback > p:not(.tutor-error) { flex-basis: 100%; color: var(--color-text-secondary); font-size: 13px; }
 .tutor-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.tutor-error { flex-basis: 100%; color: var(--color-accent-red); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
-.tutor-retry { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-full); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
-.tutor-retry:hover { background: var(--color-surface-subtle); }
-.tutor-jump { position: absolute; left: 50%; bottom: 10px; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-surface-elevated); color: var(--color-text-secondary); box-shadow: var(--shadow-rest); cursor: pointer; }
-.tutor-composer { flex: none; padding: 6px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--color-surface); }
-.tutor-field { display: flex; align-items: flex-end; gap: 4px; padding: 5px; border: 1px solid var(--color-border-hover); border-radius: 24px; background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
-.tutor-field:focus-within, .is-over .tutor-field { border-color: var(--color-brand); }
-.is-over .tutor-field { background: var(--role-accent-soft); }
+.tutor-error { flex-basis: 100%; padding: 10px 14px; border: 1px solid var(--color-accent-red-border); border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.tutor-retry { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 16px; border: 1px solid var(--color-border-hover); border-radius: var(--radius-full); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
+.tutor-retry:hover:not(:disabled) { border-color: var(--color-brand-lighter); background: var(--tutor-tint); }
+.tutor-jump { position: absolute; left: 50%; bottom: 12px; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-surface-elevated); color: var(--color-text-secondary); box-shadow: var(--shadow-hover); cursor: pointer; animation: tutor-pop .2s var(--ease-out-quart); transition: color .16s ease, transform .2s var(--ease-out-quart); }
+.tutor-jump:hover { color: var(--color-brand); transform: translateY(1px); }
+
+/* Composer */
+.tutor-composer { flex: none; padding: 4px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--color-surface); }
+.tutor-field { display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid var(--color-border-hover); border-radius: 26px; background: var(--color-surface-elevated); box-shadow: 0 1px 2px rgba(32, 43, 38, .04), 0 12px 32px -22px rgba(32, 43, 38, .38); transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease; }
+.tutor-field:focus-within { border-color: var(--color-brand-lighter); box-shadow: 0 0 0 4px var(--tutor-ring), 0 14px 34px -22px rgba(32, 43, 38, .42); }
+.is-over .tutor-field { border-color: var(--color-brand); border-style: dashed; background: var(--tutor-tint); }
 .tutor-field textarea { flex: 1; min-width: 0; height: 44px; max-height: 140px; padding: 10px 4px; border: 0; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 16px; line-height: 24px; resize: none; }
 .tutor-field textarea:focus { outline: none; }
-.tutor-field textarea::placeholder { color: var(--color-text-tertiary); font-size: 15px; }
-.tutor-attach { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
-.tutor-attach:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
-.tutor-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-brand); color: var(--paper-high); cursor: pointer; }
-.tutor-send:disabled { background: var(--color-surface-subtle); color: var(--color-text-muted); cursor: default; }
-.tutor-stop span { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
+.tutor-field textarea::placeholder { color: var(--color-text-muted); font-size: 15px; }
+.tutor-attach { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: background-color .16s ease, color .16s ease; }
+.tutor-attach:hover:not(:disabled) { background: var(--tutor-tint); color: var(--color-brand); }
+.tutor-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-brand); color: var(--paper-high); box-shadow: 0 8px 18px -10px rgba(47, 99, 80, .9); cursor: pointer; transition: background-color .18s ease, transform .18s var(--ease-out-quart), box-shadow .18s ease; }
+.tutor-send:hover:not(:disabled) { background: var(--color-brand-light); transform: translateY(-1px); }
+.tutor-send:active:not(:disabled) { transform: scale(.94); }
+.tutor-send:disabled { background: var(--color-surface-subtle); color: var(--color-text-muted); box-shadow: none; cursor: default; }
+.tutor-stop { background: var(--ink); box-shadow: 0 0 0 4px var(--tutor-ring); }
+.tutor-stop:hover { background: var(--ink-soft); }
+.tutor-stop span { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
 .tutor-previews { display: flex; gap: 8px; overflow-x: auto; max-height: 64px; margin-bottom: 8px; }
-.tutor-preview { display: flex; flex: none; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 4px; border-radius: 14px; background: var(--color-surface-subtle); font-size: 12px; }
+.tutor-preview { display: flex; flex: none; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 4px; border: 1px solid var(--color-border-subtle); border-radius: 14px; background: var(--color-surface-elevated); font-size: 12px; animation: tutor-pop .2s var(--ease-out-quart); }
 .tutor-preview img { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 10px; }
 .tutor-preview > span { min-width: 0; max-width: 200px; overflow: hidden; color: var(--color-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .tutor-remove { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-tertiary); cursor: pointer; }
-.tutor-remove:hover { background: var(--color-border); }
-.tutor-no-student { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; text-align: center; }
-.tutor-no-student h2 { font-family: var(--font-display); font-size: 24px; font-weight: 500; }
-.tutor-button { min-height: 44px; padding: 9px 18px; border: 0; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font: inherit; cursor: pointer; }
-.tutor-confirm { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--color-overlay); }
-.tutor-confirm-card { width: 100%; max-width: 360px; padding: 22px 20px 16px; border-radius: var(--radius-xl); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); text-align: center; animation: tutor-in .2s var(--ease-out-quart); }
-.tutor-confirm-card p { margin-top: 6px; color: var(--color-text-secondary); font-size: 13px; }
-.tutor-confirm-card div { display: flex; gap: 8px; margin-top: 18px; }
+.tutor-remove:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+
+/* No student */
+.tutor-no-student { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; }
+.tutor-no-student h2 { margin-top: 8px; font-family: var(--font-display); font-size: 24px; font-weight: 500; }
+.tutor-no-student p { color: var(--color-text-tertiary); font-size: 14px; }
+.tutor-button { min-height: 44px; margin-top: 6px; padding: 9px 22px; border: 0; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font: inherit; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(47, 99, 80, .9); transition: background-color .18s ease; }
+.tutor-button:hover { background: var(--color-brand-light); }
+
+/* Leave confirmation */
+.tutor-confirm { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--color-overlay); animation: tutor-fade .2s ease; }
+.tutor-confirm-card { width: 100%; max-width: 360px; padding: 24px 20px 16px; border-radius: var(--radius-xl); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); text-align: center; animation: tutor-in .22s var(--ease-out-quart); }
+.tutor-confirm-card p { margin-top: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.7; }
+.tutor-confirm-card div { display: flex; gap: 8px; margin-top: 20px; }
 .tutor-confirm-card button { flex: 1; min-height: 44px; border-radius: var(--radius-md); font: inherit; font-size: 14px; cursor: pointer; }
 .tutor-confirm-stay { border: 1px solid var(--color-border-hover); background: transparent; color: var(--color-text-primary); }
 .tutor-confirm-leave { border: 0; background: var(--color-brand); color: var(--paper-high); }
+
+.tutor-spinner { width: 14px; height: 14px; border: 2px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; animation: tutor-spin .8s linear infinite; }
 .tutor-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button:disabled { cursor: default; }
-.tutor-attach:disabled, .tutor-remove:disabled { opacity: .45; }
+.tutor-attach:disabled, .tutor-remove:disabled, .tutor-history-action:disabled { opacity: .45; }
 .ai-tutor :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.is-short .tutor-intro { padding-bottom: 0; }
+.is-short .tutor-intro { gap: 10px; padding-bottom: 0; }
 .is-short .tutor-intro h2 { font-size: 22px; }
-.is-short .tutor-bar { padding-block: 2px 0; }
+.is-short .tutor-mark { width: 44px; height: 44px; border-radius: 15px; }
+.is-short .tutor-mark svg { width: 22px; height: 22px; }
+.is-short .tutor-bar { padding-block: 2px 4px; }
 @media (min-width: 1024px) {
   .tutor-confirm { align-items: center; }
   .tutor-message { font-size: 16px; }
 }
+
 /* Desktop: fill the portal content area beside the navigation rail instead of covering the screen. */
 .ai-tutor.is-inline { position: relative; inset: auto; z-index: auto; height: 100%; min-height: 420px; padding-top: 0; background: transparent; animation: none; }
 .ai-tutor.is-inline .tutor-bar, .ai-tutor.is-inline .tutor-column { max-width: 1080px; padding-inline: 0; }
-.ai-tutor.is-inline .tutor-bar { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0; border-bottom: 1px solid var(--color-border); }
-.ai-tutor.is-inline .tutor-history-toggle { grid-area: 1 / 1; width: fit-content; border: 0; }
+.ai-tutor.is-inline .tutor-bar { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; padding-block: 2px; }
+.ai-tutor.is-inline .tutor-history-toggle { grid-area: 1 / 1; width: fit-content; min-height: 38px; padding-inline: 14px 12px; border-radius: var(--radius-full); }
+.ai-tutor.is-inline .tutor-history-chevron { margin-left: 2px; }
 .ai-tutor.is-inline .tutor-icon { grid-area: 1 / 2; }
+.ai-tutor.is-inline .tutor-new { min-height: 38px; height: 38px; padding: 0 16px 0 12px; border: 1px solid var(--color-border-subtle); background: var(--color-surface-elevated); color: var(--color-text-primary); }
+.ai-tutor.is-inline .tutor-new:hover { border-color: var(--color-brand-lighter); background: var(--tutor-tint); color: var(--color-brand); }
+.ai-tutor.is-inline .tutor-new-label { display: inline; font-weight: 500; }
+.ai-tutor.is-inline .tutor-history { position: absolute; top: 0; left: 0; z-index: 3; width: min(440px, 100%); max-width: none; max-height: min(520px, 64vh); margin: 0; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated), 0 2px 6px rgba(32, 43, 38, .05); }
+.ai-tutor.is-inline .tutor-history-item { flex-direction: row; }
 .ai-tutor.is-inline .tutor-composer { padding-bottom: 0; background: transparent; }
+/* Before the first question the composer sits under the welcome; it docks at the bottom once a conversation starts. */
+.ai-tutor.is-inline.is-empty .tutor-stage { flex: 1.05 1 0; }
+.ai-tutor.is-inline.is-empty .tutor-thread { -webkit-mask-image: none; mask-image: none; }
+.ai-tutor.is-inline.is-empty .tutor-thread .tutor-column { justify-content: flex-end; padding-bottom: 30px; }
+.ai-tutor.is-inline.is-empty .tutor-intro { margin: 0; padding-bottom: 0; }
+.ai-tutor.is-inline.is-empty::after { content: ''; flex: 1 1 0; min-height: 16px; }
+.ai-tutor.is-inline.is-empty .tutor-composer { animation: tutor-rise .5s .06s var(--ease-out-expo) both; }
+
 @keyframes tutor-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes tutor-message-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tutor-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tutor-pop { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes tutor-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tutor-message-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes tutor-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@keyframes tutor-shimmer { to { background-position: -220% 0; } }
+@keyframes tutor-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .ai-tutor, .tutor-message, .tutor-confirm-card { animation: none; }
+  .ai-tutor, .tutor-message:nth-last-of-type(-n + 2), .tutor-confirm, .tutor-confirm-card, .tutor-intro, .tutor-history, .tutor-jump, .tutor-preview, .ai-tutor.is-inline.is-empty .tutor-composer { animation: none; }
   .tutor-typing i { animation: none; opacity: .6; }
+  .tutor-reasoning summary strong.is-live { animation: none; background: none; color: var(--color-brand); }
+  .tutor-spinner { animation-duration: 2.4s; }
 }
 </style>
