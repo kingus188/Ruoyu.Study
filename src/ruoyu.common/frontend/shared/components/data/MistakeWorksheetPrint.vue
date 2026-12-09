@@ -40,39 +40,34 @@
   </section>
 
   <div ref="printRoot" class="worksheet-print-root" :class="{ 'is-printing': printing }" aria-hidden="true">
-    <header class="worksheet-print-header">
-      <h1>错题试卷</h1>
-      <div class="worksheet-print-meta">
-        <span>学生：{{ studentName || '____________' }}</span>
-        <span>科目：{{ subjectName || '____________' }}</span>
-        <span>日期：{{ printDate }}</span>
-      </div>
-      <div class="worksheet-print-fields">
-        <span>姓名：________________</span>
-        <span>班级：________________</span>
-        <span>得分：________ / 100</span>
-      </div>
-    </header>
+    <section
+      v-for="(page, pageIndex) in printPages"
+      :key="page.key"
+      class="worksheet-print-page"
+    >
+      <header class="worksheet-print-header">
+        <h1>{{ page.gradeLabel }}{{ page.subjectLabel }} · 错题重练 打印样张 {{ pageIndex + 1 }} / {{ printPages.length }}</h1>
+      </header>
 
-    <main>
-      <article v-for="(record, index) in selectedRecords" :key="record.id" class="worksheet-question">
-        <div class="worksheet-question-head">
-          <span class="worksheet-question-number">{{ index + 1 }}.</span>
-          <span v-if="record.subject || record.grade" class="worksheet-question-meta">{{ [record.subject, record.grade].filter(Boolean).join(' · ') }}</span>
-        </div>
-        <p class="worksheet-question-text">{{ record.questionText || '请根据题图作答。' }}</p>
-        <div v-if="recordPrintImages(record).length" class="worksheet-question-images">
-          <img
-            v-for="(url, imageIndex) in recordPrintImages(record)"
-            :key="`${record.id}:${imageIndex}`"
-            :src="url"
-            alt="题目图片"
-            @error="hideBrokenImage"
-          />
-        </div>
-        <div class="worksheet-answer-space" aria-label="答题区域"></div>
-      </article>
-    </main>
+      <main>
+        <article v-for="record in page.records" :key="record.id" class="worksheet-question">
+          <div class="worksheet-question-head">
+            <span class="worksheet-question-number">第{{ questionNumber(record.id) }}题</span>
+          </div>
+          <p class="worksheet-question-text">{{ record.questionText || '请根据题图作答。' }}</p>
+          <div v-if="recordPrintImages(record).length" class="worksheet-question-images">
+            <img
+              v-for="(url, imageIndex) in recordPrintImages(record)"
+              :key="`${record.id}:${imageIndex}`"
+              :src="url"
+              alt="题目图片"
+              @error="hideBrokenImage"
+            />
+          </div>
+        </article>
+        <div class="worksheet-answer-space" aria-label="作答区"><span>作答区</span></div>
+      </main>
+    </section>
   </div>
 </template>
 
@@ -112,6 +107,41 @@ const allSelected = computed(() => allRecords.value.length > 0 && selectedRecord
 const printDate = computed(() => new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: 'long', day: 'numeric',
 }).format(new Date()))
+const subjectLabels: Record<string, string> = {
+  '1': '语文', '2': '数学', '3': '英语', '4': '物理', '5': '化学',
+  '6': '生物', '7': '历史', '8': '地理', '9': '政治',
+}
+const gradeLabels: Record<string, string> = {
+  '1': '一年级', '2': '二年级', '3': '三年级', '4': '四年级', '5': '五年级',
+  '6': '六年级', '7': '七年级', '8': '八年级', '9': '九年级',
+}
+const gradeLabel = (grade: string | number | undefined) => gradeLabels[String(grade)] || (grade == null || grade === '' ? '全部年级' : `${grade}年级`)
+const subjectLabel = (subject: string | number | undefined) => subjectLabels[String(subject)] || String(subject || '综合')
+
+const printPages = computed(() => {
+  const grouped = new Map<string, { gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }>()
+  for (const record of selectedRecords.value) {
+    const key = `${record.grade ?? ''}:${record.subject ?? ''}`
+    const group = grouped.get(key) || { gradeLabel: gradeLabel(record.grade), subjectLabel: subjectLabel(record.subject), records: [] }
+    group.records.push(record)
+    grouped.set(key, group)
+  }
+
+  const pages: { key: string; gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }[] = []
+  for (const group of grouped.values()) {
+    for (let index = 0; index < group.records.length; index += 4) {
+      pages.push({
+        key: `${group.gradeLabel}:${group.subjectLabel}:${index}`,
+        gradeLabel: group.gradeLabel,
+        subjectLabel: group.subjectLabel,
+        records: group.records.slice(index, index + 4),
+      })
+    }
+  }
+  return pages
+})
+
+const questionNumber = (id: string) => selectedRecords.value.findIndex(record => record.id === id) + 1
 
 const uniqueRecords = (records: MistakeWorksheetRecord[]) => {
   const seen = new Set<string>()
@@ -376,78 +406,69 @@ defineExpose({ open })
   background: #fff;
 }
 
+.worksheet-print-page {
+  break-after: page;
+}
+
+.worksheet-print-page:last-child {
+  break-after: auto;
+}
+
 .worksheet-print-header {
-  padding-bottom: 10mm;
+  padding-bottom: 4mm;
   border-bottom: 1px solid #222;
 }
 
 .worksheet-print-header h1 {
-  margin: 0 0 5mm;
-  font-size: 22px;
+  margin: 0;
+  font-size: 15pt;
+  font-weight: 600;
   text-align: center;
 }
 
-.worksheet-print-meta,
-.worksheet-print-fields {
-  display: flex;
-  justify-content: space-between;
-  gap: 10mm;
-  font-size: 10pt;
-}
-
-.worksheet-print-fields {
-  margin-top: 5mm;
-}
-
 .worksheet-question {
-  padding: 7mm 0 5mm;
-  border-bottom: 1px solid #bbb;
+  padding: 5mm 0 0;
   break-inside: avoid;
 }
 
 .worksheet-question-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  display: block;
 }
 
 .worksheet-question-number {
-  font-size: 13pt;
+  font-size: 11pt;
   font-weight: 700;
 }
 
-.worksheet-question-meta {
-  color: #555;
-  font-size: 9pt;
-}
-
 .worksheet-question-text {
-  margin: 3mm 0;
+  margin: 2mm 0;
   white-space: pre-wrap;
-  font-size: 11pt;
-  line-height: 1.7;
+  font-size: 10.5pt;
+  line-height: 1.6;
 }
 
 .worksheet-question-images {
   display: grid;
-  gap: 3mm;
-  margin: 3mm 0;
+  gap: 2mm;
+  margin: 2mm 0;
 }
 
 .worksheet-question-images img {
   display: block;
   max-width: 100%;
-  max-height: 85mm;
+  max-height: 70mm;
   object-fit: contain;
 }
 
 .worksheet-answer-space {
-  min-height: 28mm;
-  margin-top: 4mm;
-  border-bottom: 1px solid #aaa;
-  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(7mm - 1px), #ddd 7mm);
+  min-height: 48mm;
+  margin-top: 8mm;
+  padding-top: 3mm;
+  border-top: 1px solid #222;
+  color: #444;
+  font-size: 9pt;
+  text-align: left;
 }
-
 @media print {
   :global(body > *) {
     visibility: hidden !important;
