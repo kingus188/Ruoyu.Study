@@ -57,7 +57,13 @@ public sealed partial class VocabularyOverviewBoundaryTests
         ["totalWords"] = 10, ["learnedWords"] = 4, ["learningProgress"] = 0.4, ["checkInDays"] = 6, ["elapsedDays"] = 10,
         ["checkInRate"] = 0.6, ["previouslyLearnedWords"] = 1, ["sql"] = "secret-sql",
     };
-    private static JsonObject ListeningMonth(Guid student, string month, string today) => new()
+    private static JsonObject ListeningMonth(Guid student, string month, string today, long? goalMs = 900000)
+    {
+        var result = ListeningMonthWithoutGoal(student, month, today);
+        if (goalMs is not null) result["goalMs"] = goalMs;
+        return result;
+    }
+    private static JsonObject ListeningMonthWithoutGoal(Guid student, string month, string today) => new()
     {
         ["studentId"] = student.ToString(),
         ["today"] = today,
@@ -401,13 +407,14 @@ public sealed partial class VocabularyOverviewBoundaryTests
         row["days"]!.AsArray().Select(day => day!["date"]!.GetValue<string>()).Should().Equal(
             "2026-10-10", "2026-10-11", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17");
         row["monthCheckIns"]!.GetValue<int>().Should().Be(8, "even days from 2 to 16 are completed");
+        row["goalMs"]!.GetValue<long>().Should().Be(900000, "the roster carries Studia's check-in goal");
     }
 
     [Fact]
     public async Task ListeningRoster_EarlyMonth_AddsThePreviousMonthAsync()
     {
         using var factory = RosterFactory(path => !path.Contains("listening-calendar") ? null
-            : Response(200, path.Contains("month=2026-10") ? ListeningMonth(Student, "2026-10", "2026-11-03") : ListeningMonth(Student, "2026-11", "2026-11-03")));
+            : Response(200, path.Contains("month=2026-10") ? ListeningMonth(Student, "2026-10", "2026-11-03", null) : ListeningMonth(Student, "2026-11", "2026-11-03", null)));
         factory.Students.Setup(s => s.FetchAsync(Teacher.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync([new StudentInfo { Id = Student.ToString() }]);
         using var client = factory.Client();
         using var response = await client.GetAsync("/api/admin/textbook-audio/roster");
@@ -417,6 +424,7 @@ public sealed partial class VocabularyOverviewBoundaryTests
         row["days"]!.AsArray().Select(day => day!["date"]!.GetValue<string>()).Should().Equal(
             "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03");
         row["monthCheckIns"]!.GetValue<int>().Should().Be(1, "only November 2 is completed this month");
+        row.AsObject().ContainsKey("goalMs").Should().BeFalse("a Studia without goalMs leaves the row without one");
     }
 
     [Theory]

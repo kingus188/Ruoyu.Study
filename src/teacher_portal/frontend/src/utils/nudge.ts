@@ -1,5 +1,5 @@
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
-import { checkInState, isBacklog, listeningDay, missedRun, shiftDate, silentWeek } from './dailyRoster'
+import { checkInState, isBacklog, listenGoalLabel, listenGoalMs, listeningDay, missedRun, shiftDate, silentWeek } from './dailyRoster'
 
 /**
  * Reminder texts for 催一下. Each builder returns null when there is nothing to remind, which
@@ -23,10 +23,11 @@ export function listeningNudge(row: ListeningRosterRow, name: string, link: stri
   const today = listeningDay(row, row.today)
   // Before tracking starts there is nothing to listen to yet.
   if (!today || today.listenedMs === null || today.completed) return null
-  if (silentWeek(row)) return `${name}，已经一周没听课文了，今天记得听 10 分钟以上哦：${link}`
+  const goal = listenGoalLabel(listenGoalMs(row))
+  if (silentWeek(row)) return `${name}，已经一周没听课文了，今天记得听 ${goal}以上哦：${link}`
   const minutes = Math.floor(today.listenedMs / 60000)
-  if (minutes > 0) return `${name}，今天的听课文还没达标（已听 ${minutes} 分钟），记得听 10 分钟以上哦：${link}`
-  return `${name}，今天还没听课文，记得听 10 分钟以上哦：${link}`
+  if (minutes > 0) return `${name}，今天的听课文还没达标（已听 ${minutes} 分钟），记得听 ${goal}以上哦：${link}`
+  return `${name}，今天还没听课文，记得听 ${goal}以上哦：${link}`
 }
 
 export interface HomeworkNudgeInput {

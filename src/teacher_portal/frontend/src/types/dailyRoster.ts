@@ -40,4 +40,6 @@ export interface ListeningRosterRow {
   /** Ascending, the last seven days and today. */
   days?: ListeningRosterDay[]
   monthCheckIns?: number
+  /** Studia's daily check-in goal: a day checks in after strictly more than this. Absent from a Studia that predates it. */
+  goalMs?: number
 }

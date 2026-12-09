@@ -11,7 +11,7 @@ The teacher portal shows the 日常 tab only after sign-in or session verificati
 | 路由 | 说明 |
 |---|---|
 | `GET /api/admin/vocabulary/roster` | 每名管辖学生一行：`studentId`、`available`，可读时另含 `localDate`、`vocabularySize`、`dueReviews`、`plan`（与概览相同的白名单计划）、`checkIns`（最近 7 天加今天）、`errorProne`（只有 `total`）、`progress`（`learnedWords/totalWords/learningProgress`） |
-| `GET /api/admin/textbook-audio/roster` | 每名管辖学生一行：`studentId`、`available`，可读时另含 `today`、`trackingFrom`、`days`（最近 7 天加今天的 `date/listenedMs/completed/state`）、`monthCheckIns`（本月截至今天的达标天数） |
+| `GET /api/admin/textbook-audio/roster` | 每名管辖学生一行：`studentId`、`available`，可读时另含 `today`、`trackingFrom`、`days`（最近 7 天加今天的 `date/listenedMs/completed/state`）、`monthCheckIns`（本月截至今天的达标天数）；Student 返回时另含 `goalMs`（打卡目标毫秒数，柱高、“有效收听超过…”与提醒文案都引用它，缺失时仅显示上回退为 10 分钟） |
 | `GET /api/admin/vocabulary/students/{studentId}/check-ins?from=&to=` | 单个学生的打卡日历，首尾包含，跨度 1..62 天，供学生详情的月历使用 |
 
 - 名单路由复用教师身份、英语学科 3 的校验，再由 `IStudentInfoFetcher` 取全部管辖学生；没有关联学生时返回空名单且不调用 Student。未登录 401，无教师身份或英语 403，身份依赖异常固定 503；取消继续传播。查询参数（如 `studentId`）不参与授权或出站。打卡路由沿用单学生三步授权，`from`/`to` 必须各出现一次且为 `yyyy-MM-dd`，否则 400。

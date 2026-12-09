@@ -267,7 +267,7 @@ import { planSegments } from '@/composables/useVocabulary'
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 import type { LearningStatusView } from '@/types/vocabularyWords'
 import {
-  BACKLOG_GROUPS, MANY_ERRORS, LISTEN_PASS_MS, LISTENING_FILTERS, VOCABULARY_FILTERS,
+  BACKLOG_GROUPS, MANY_ERRORS, listenGoalLabel, listenGoalMs, LISTENING_FILTERS, VOCABULARY_FILTERS,
   checkInState, isBacklog, listenedMinutes, listeningAttention, listeningDay, listeningFlags, listeningTrend,
   matchesListeningFilter, matchesVocabularyFilter, recentDates, shiftDate, silentWeek, vocabularyAttention, vocabularyFlags,
   vocabularyTrend, weekdayLabel, weekPasses, type RosterFlag, type TrendDay,
@@ -367,8 +367,8 @@ const listeningEntry = (row: ListeningRosterRow): Entry => {
       date,
       label: ms === null ? '未开始记录' : `${Math.floor(ms / 60000)} 分钟${day?.completed ? ' · 达标' : ''}`,
       className: day?.completed ? 's-checkedIn' : ms ? 's-short' : '',
-      // The dashed line sits at ten minutes, two thirds up the track.
-      height: ms === null ? 0 : Math.min(100, ms / LISTEN_PASS_MS * 66),
+      // The dashed line sits at the check-in goal, two thirds up the track.
+      height: ms === null ? 0 : Math.min(100, ms / listenGoalMs(row) * 66),
     }
   })
   const dayClass = (offset: number) => {
@@ -441,8 +441,9 @@ const hero = computed(() => {
   const average = tracked.length ? Math.round(tracked.reduce((sum, day) => sum + (day!.listenedMs ?? 0), 0) / tracked.length / 60000) : 0
   const todayDone = rows.filter(row => row.today && listeningDay(row, row.today)?.completed).length
   const silent = rows.filter(silentWeek).length
+  const goal = listenGoalLabel(listenGoalMs(rows.find(row => row.available)))
   const stats: Stat[] = [
-    { label: '今天已达标', value: todayDone, of: rows.filter(row => row.available).length, unit: '人', sub: '有效收听超过 10 分钟', filter: 'today' },
+    { label: '今天已达标', value: todayDone, of: rows.filter(row => row.available).length, unit: '人', sub: `有效收听超过 ${goal}`, filter: 'today' },
     { label: '近 7 天没听', value: silent, unit: '人', sub: silent ? '一周都没有收听记录' : '每人最近都听过', filter: 'silent', tone: silent ? 'bad' : undefined },
     { label: '人均每天', value: average, unit: '分钟', sub: '近 7 天已记录的日子' },
   ]
@@ -452,7 +453,7 @@ const hero = computed(() => {
     done: faces.filter(face => face.state === 'done').length,
     total: faces.filter(face => face.state === 'done' || face.state === 'missed').length,
     missed: faces.filter(face => face.state === 'missed').map(face => face.name),
-    missedText: '昨天没听够 10 分钟', allDoneText: '昨天每人都听够了 10 分钟',
+    missedText: `昨天没听够 ${goal}`, allDoneText: `昨天每人都听够了 ${goal}`,
   }
 })
 
