@@ -75,9 +75,44 @@ public sealed class EmendaHttpClientTests
         Assert.Equal($"/api/mistake/{view.ItemId}/images/0?studentId={Student}&size=medium", active.PrimaryImage?.Links.FullscreenUrl);
         fixture = job with { Questions = [updated with { PrimaryImage = null }] };
         Assert.Null(Assert.Single((await client.GetJobAsync(job.Id)).Questions).PrimaryImage);
-        fixture = job with { Questions = [updated with { PrimaryImage = updated.PrimaryImage! with
+        fixture = job with { Questions = [updated with { Images = [first] }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+        fixture = job with { Questions = [updated with { Images = [], PrimaryImage = updated.PrimaryImage! with
             { Links = Links($"/api/mistakes/{Guid.NewGuid()}/images/0") } }] };
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+    }
+
+    [Theory]
+    [InlineData("incorrect", false, false)]
+    [InlineData("correct", true, false)]
+    [InlineData("incorrect", false, true)]
+    public async Task JobDetailAndListAcceptPrimaryImageForSingleRegion(string outcome, bool includedByRequest, bool keepCrop)
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        var crop = view.Images.Single();
+        var path = $"/api/mistakes/{view.ItemId}/images/0";
+        var links = new EmendaDisplayLinks(path + "?size=thumbnail", path + "?size=thumbnail",
+            path + "?size=small", path + "?size=medium", path);
+        job.Questions[0] = view with
+        {
+            Question = view.Question with { Outcome = outcome },
+            IncludedByRequest = includedByRequest,
+            Images = keepCrop ? [crop] : [],
+            PrimaryImage = new("composite.png", 80, 110, 160, crop.Sha256, links)
+        };
+        using var http = new HttpClient(new Handler(request => request.RequestUri!.AbsolutePath.EndsWith("/extractions")
+            ? Response(new[] { job }) : Response(job)));
+        var client = CreateClient(http, Options());
+        var detail = await client.GetJobAsync(job.Id);
+        var listed = Assert.Single(await client.ListJobsAsync(Student, 1));
+        foreach (var result in new[] { detail, listed })
+        {
+            var question = Assert.Single(result.Questions);
+            Assert.Equal(keepCrop ? 1 : 0, question.Images.Count);
+            Assert.Equal(includedByRequest, question.IncludedByRequest);
+            Assert.Equal($"/api/mistake/{view.ItemId}/images/0?studentId={Student}", question.PrimaryImage?.Links.OriginalUrl);
+        }
     }
 
     [Theory]

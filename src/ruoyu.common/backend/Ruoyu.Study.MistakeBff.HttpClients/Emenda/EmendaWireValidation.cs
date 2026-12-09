@@ -88,19 +88,21 @@ internal static class EmendaWireValidation
         foreach (var view in questions)
         {
             var q = view.Question;
+            var hasQuestionImage = view.PrimaryImage is not null || view.Images.Count > 0;
             RequireValidResponse(q.Id != Guid.Empty && q.Subject is >= 1 and <= 9 && (q.Grade is null or (>= 1 and <= 12)) && Text(q.Statement, 8000, true)
                 && (q.QuestionNumber == null || Text(q.QuestionNumber, 64, true) && q.QuestionNumber.Trim() == q.QuestionNumber && !q.QuestionNumber.Any(char.IsControl))
                 && (q.StudentAnswer == null || Text(q.StudentAnswer, 8000)) && Text(q.ReferenceAnswer, 16000)
                 && Text(q.Explanation, 16000) && Text(q.Evidence, 16000) && q.Outcome is "correct" or "incorrect" or "unknown"
                 && q.Regions.Count is >= 1 and <= 32
-                && (view.Images.Count == q.Regions.Count || q.Outcome != "incorrect" && view.Images.Count == 0)
+                && (view.Images.Count == 0 || view.Images.Count == q.Regions.Count)
+                && (q.Outcome != "incorrect" || hasQuestionImage)
                 && (view.ItemId == null || view.ItemId != Guid.Empty));
             if (view.PrimaryImage is { } primary)
-                RequireValidResponse(view.Images.Count > 1 && view.ItemId.HasValue && !view.ItemDeleted &&
+                RequireValidResponse(view.ItemId.HasValue && !view.ItemDeleted &&
                     !string.IsNullOrWhiteSpace(primary.Path) && primary.Length is > 0 and <= 64 * 1024 * 1024 &&
                     primary.Width is > 0 and <= 8192 && primary.Height is > 0 and <= 8192 &&
                     (long)primary.Width * primary.Height <= 16_000_000 && Digest(primary.Sha256));
-            if (view.IncludedByRequest && !view.ItemDeleted) RequireValidResponse(view.ItemId.HasValue && view.Images.Count == q.Regions.Count);
+            if (view.IncludedByRequest && !view.ItemDeleted) RequireValidResponse(view.ItemId.HasValue && hasQuestionImage);
             if (q.Outcome != "unknown") RequireValidResponse(!string.IsNullOrWhiteSpace(q.StudentAnswer) && !string.IsNullOrWhiteSpace(q.ReferenceAnswer) && !string.IsNullOrWhiteSpace(q.Evidence));
             for (var index = 0; index < q.Regions.Count; index++)
             {

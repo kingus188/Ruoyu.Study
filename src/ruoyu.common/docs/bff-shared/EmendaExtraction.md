@@ -10,7 +10,7 @@ Only the User Portal exposes extraction tasks to linked family accounts. The Tea
 
 ## Portal image delivery
 
-New multi-region items can include an optional primary image; the pending card opens it once via the owning mistake's authenticated image route. The confirmed book opens the same stored image. Older task responses without a primary image keep the existing crop gallery.
+From emenda-extraction-v17, a newly collected question has one `primaryImage` and an empty `images` array, even when it spans multiple regions. The pending card and confirmed book open that picture through the owning mistake's authenticated image route. Older results can include one crop per region. When the primary image is absent, the pending card displays those crops in reading order.
 
 Both Portal BFFs read the display links provided by Emenda and bind them to the authorized Portal resource. The mistake list uses the list response’s `displayUrl` (200px). The detail uses its `displayUrl` (400px) and `thumbnailUrl` for the 200px strip. The shared viewer reads only the selected image’s `fullscreenUrl` (800px). **查看原图** loads its `originalUrl`; moving to another image or reopening the viewer starts in preview mode.
 
