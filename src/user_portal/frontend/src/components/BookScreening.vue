@@ -1,11 +1,15 @@
 <template>
-  <section id="book-screening" class="screening" aria-label="单词筛查" tabindex="-1">
+  <section id="book-screening" class="screening" :class="{ 'is-intro': s.view === 'card' && !s.task }" aria-label="单词筛查" tabindex="-1">
     <template v-if="s.view === 'card'">
-      <div class="heading"><strong>单词筛查</strong>
-        <div class="heading-links">
-          <a href="/guides/book-screening.html" target="_blank" rel="noopener" aria-label="单词筛查使用说明" title="单词筛查使用说明"><span aria-hidden="true">?</span></a>
-          <button v-if="s.active" class="link" :disabled="s.busy" @click="s.pick">更换词书</button>
-        </div>
+      <div class="heading card-heading">
+        <span class="title">
+          <span class="title-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>
+          </span>
+          <strong>单词筛查</strong>
+          <a class="help" href="/guides/book-screening.html" target="_blank" rel="noopener" aria-label="单词筛查使用说明" title="单词筛查使用说明"><span aria-hidden="true">?</span></a>
+        </span>
+        <button v-if="s.active" class="link" :disabled="s.busy" @click="s.pick">更换词书</button>
       </div>
       <template v-if="s.task">
         <h3>{{ s.task.bookName }}</h3>
@@ -73,14 +77,29 @@ onBeforeUnmount(() => emit('session', false))
 </script>
 
 <style scoped>
-.heading-links {display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading-links a {display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--color-primary,#315d49);text-decoration:none}.heading-links a span {display:grid;place-items:center;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;font:600 14px/1 sans-serif}
-.screening { margin:16px clamp(16px,3vw,24px) 0; padding:16px; border:1px solid var(--color-border); border-radius:12px; background:color-mix(in srgb,var(--color-primary,#315d49) 8%,var(--color-surface-elevated)); display:grid; gap:12px; min-width:0 }
-.heading,.actions,.progress-text,.candidate { display:flex; align-items:center; justify-content:space-between; gap:10px }
-.actions { flex-wrap:wrap }.heading strong { font-size:.95rem }
-.screening h3,.screening p {margin:0}.screening h3 { font-size:1.3rem }.progress-text,small { font-size:.82rem }
-progress {width:100%;height:6px;border:0;border-radius:9px;overflow:hidden;appearance:none;background:#d6dfd2}
-progress::-webkit-progress-bar {background:#d6dfd2}progress::-webkit-progress-value {background:#376c51}progress::-moz-progress-bar {background:#376c51}
-button,select {font:inherit;color:inherit;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface-elevated);min-height:42px;padding:8px 13px}
-select {width:100%}button {cursor:pointer}button:disabled {opacity:.6;cursor:default}.primary {background:#285440;color:white;font-weight:650;border-color:#285440}
-.link {background:transparent;color:var(--color-primary,#315d49);border:0;padding-inline:0}.candidate {border-top:1px solid var(--color-border);padding-top:8px}.candidate label {display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.candidate small {display:block}
+.screening { margin: 16px clamp(16px, 3vw, 24px) 0; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--color-brand) 16%, var(--color-border)); border-radius: 14px; background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface-elevated)); display: grid; gap: 12px; min-width: 0 }
+.heading, .actions, .progress-text, .candidate { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.actions { flex-wrap: wrap } .heading strong { font-size: .95rem }
+.title { display: inline-flex; align-items: center; gap: 8px; min-width: 0 }
+.title-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; background: color-mix(in srgb, var(--color-brand) 14%, var(--color-surface-elevated)); color: var(--color-brand) }
+/* The help mark stays next to the title; the 44px box keeps it easy to tap. */
+.help { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -12px -8px; color: var(--color-text-tertiary); text-decoration: none; transition: color 0.2s var(--ease-out-quart) }
+.help span { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font: 600 12px/1 var(--font-sans) }
+.help:hover, .help:focus-visible { color: var(--color-brand) }
+.screening h3, .screening p { margin: 0 } .screening p { color: var(--color-text-secondary); font-size: .9rem; line-height: 1.6 }
+.screening h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600 }
+.progress-text, small { font-size: .82rem } .progress-text { color: var(--color-text-secondary); font-variant-numeric: tabular-nums } .progress-text b { color: var(--color-text-primary) }
+progress { width: 100%; height: 6px; border: 0; border-radius: 9px; overflow: hidden; appearance: none; background: var(--color-border) }
+progress::-webkit-progress-bar { background: var(--color-border) } progress::-webkit-progress-value { background: var(--color-brand); border-radius: 9px } progress::-moz-progress-bar { background: var(--color-brand) }
+button, select { font: inherit; color: inherit; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-elevated); min-height: 42px; padding: 8px 14px }
+select { width: 100% } button { cursor: pointer } button:disabled { opacity: .6; cursor: default }
+.primary { background: var(--color-brand); color: var(--color-surface-elevated); font-weight: 650; border-color: var(--color-brand); transition: filter 0.2s var(--ease-out-quart) }
+.primary:hover:not(:disabled) { filter: brightness(1.08) }
+.link { background: transparent; color: var(--color-brand); border: 0; padding-inline: 0; font-weight: 600 }
+.candidate { border-top: 1px solid var(--color-border); padding-top: 8px } .candidate label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere } .candidate small { display: block }
+/* Before a book is chosen, a wide notebook puts the start button beside the description. */
+@container (min-width: 620px) {
+  .is-intro { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 6px; align-items: center }
+  .is-intro > .actions { grid-column: 2; grid-row: 1 / span 2 }
+}
 </style>

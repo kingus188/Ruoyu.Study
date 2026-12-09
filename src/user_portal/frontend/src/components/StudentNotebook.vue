@@ -25,28 +25,35 @@
         <p v-else-if="!summary" role="status">正在读取生词本…</p>
         <p v-else-if="!summary.meanings && !hasCriteria">生词本还是空的，可以从词库或照片加入第一个词。</p>
         <div v-if="hasCriteria || summary?.meanings" class="chips" role="group" aria-label="组合筛选">
-          <button v-for="filter in filters" :key="filter.key" type="button" :aria-pressed="selected[filter.key]" @click="toggle(filter.key)">
-            {{ filter.label }} <span v-if="summary && !hasCriteria">{{ summary[filter.key].toLocaleString('zh-CN') }}</span>
+          <button v-for="filter in filters" :key="filter.key" type="button" class="chip" :aria-pressed="selected[filter.key]" @click="toggle(filter.key)">
+            {{ filter.label }} <span v-if="summary && !hasCriteria" class="chip-count">{{ summary[filter.key].toLocaleString('zh-CN') }}</span>
           </button>
           <button v-if="hasCriteria" class="link" type="button" @click="clear">清空</button>
         </div>
-        <p v-if="actionNotice" role="status">{{ actionNotice }}</p>
-        <template v-if="hasCriteria">
-          <p v-if="queryError" role="alert">{{ queryError }} <button type="button" class="link" @click="readPage(page)">重试</button></p>
-          <p v-else-if="busy" role="status">正在查询…</p>
-          <template v-else-if="result">
-            <p ref="resultHeading" tabindex="-1" class="result-count" role="status">{{ result.total ? '找到 ' + result.total.toLocaleString('zh-CN') + ' 条释义' : '没有符合条件的释义' }}</p>
-            <button v-if="!result.total && keyword.trim()" type="button" class="link" @click="catalog?.searchFor(keyword.trim())">去词库查并加入 ›</button>
-            <VocabularyNotebook v-if="result.items.length" mode="results" :page-items="result.items" :teacher-filtered="selected.teacher" :student-id="studentId" :fetcher="fetcher" :refresh-page="refreshAfterResultWrite" />
-            <nav v-if="pages > 1" class="pager" aria-label="查询结果分页">
-              <button type="button" :disabled="page <= 1" @click="turnPage(page - 1)">上一页</button>
-              <span>{{ page }} / {{ pages }}</span>
-              <button type="button" :disabled="page >= pages" @click="turnPage(page + 1)">下一页</button>
-            </nav>
-          </template>
-        </template>
+        <p v-if="summary?.meanings && !hasCriteria" class="lookup-hint">按拼写、释义搜索，或选一个条件筛选。</p>
       </section>
     </div>
+    <!-- Matches span the full card width below both tool columns, so a long list does not leave the add column empty. -->
+    <section v-if="hasCriteria || actionNotice" class="notebook-results" aria-label="查询结果" :aria-busy="busy">
+      <p v-if="actionNotice" class="action-notice" role="status">{{ actionNotice }}</p>
+      <template v-if="hasCriteria">
+        <p v-if="queryError" role="alert">{{ queryError }} <button type="button" class="link" @click="readPage(page)">重试</button></p>
+        <p v-else-if="busy" class="result-count" role="status"><span class="spinner" aria-hidden="true"></span>正在查询…</p>
+        <template v-else-if="result">
+          <p ref="resultHeading" tabindex="-1" class="result-count" role="status">
+            <template v-if="result.total">找到 <strong>{{ result.total.toLocaleString('zh-CN') }}</strong> 条释义</template>
+            <template v-else>没有符合条件的释义</template>
+          </p>
+          <button v-if="!result.total && keyword.trim()" type="button" class="link" @click="catalog?.searchFor(keyword.trim())">去词库查并加入 ›</button>
+          <VocabularyNotebook v-if="result.items.length" mode="results" :page-items="result.items" :teacher-filtered="selected.teacher" :student-id="studentId" :fetcher="fetcher" :refresh-page="refreshAfterResultWrite" />
+          <nav v-if="pages > 1" class="pager" aria-label="查询结果分页">
+            <button type="button" :disabled="page <= 1" @click="turnPage(page - 1)"><span aria-hidden="true">‹</span> 上一页</button>
+            <span>{{ page }} / {{ pages }}</span>
+            <button type="button" :disabled="page >= pages" @click="turnPage(page + 1)">下一页 <span aria-hidden="true">›</span></button>
+          </nav>
+        </template>
+      </template>
+    </section>
   </section>
 </template>
 
@@ -166,7 +173,7 @@ onUnmounted(() => { active = false; summaryRequest?.abort(); cancelQuery() })
 .notebook-page { container-type: inline-size; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); color: var(--color-text-primary); }
 header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 16px clamp(16px, 3vw, 24px); border-bottom: 1px solid var(--color-border-subtle); }
 h2, h3, p { margin: 0; }
-h2 { font-size: 18px; }
+h2 { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
 h3 { font-size: 15px; }
 p { font-size: 14px; color: var(--color-text-secondary); }
 .counts { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
@@ -178,16 +185,29 @@ p { font-size: 14px; color: var(--color-text-secondary); }
   .notebook-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .lookup { border-top: 0; border-left: 1px solid var(--color-border-subtle); padding: 0 0 0 24px; }
 }
-.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
-.search-field:focus-within { outline: 2px solid var(--color-brand); }
+.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart); }
+.search-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
 .search-field svg { width: 17px; height: 17px; flex: none; color: var(--color-text-secondary); }
 input { width: 100%; min-width: 0; min-height: 42px; padding: 6px 0; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; font-size: 16px; }
 .chips, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 button { min-height: 44px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.chips span { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.chips button[aria-pressed=true] { color: var(--color-brand); background: var(--role-accent-soft); border-color: var(--color-brand-lighter); }
+/* Filters read as toggles: a pill that fills and shows a check while pressed. */
+.chip { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 6px 10px; border-radius: var(--radius-full); transition: background 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart); }
+.chip:hover { border-color: var(--color-border-hover); }
+.chip[aria-pressed=true] { color: var(--color-brand); background: var(--role-accent-soft, color-mix(in srgb, var(--color-brand) 10%, var(--color-surface-elevated))); border-color: var(--color-brand-lighter); font-weight: 600; }
+.chip-count { min-width: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .link { justify-self: start; padding-inline: 4px; border: 0; background: transparent; color: var(--color-brand); font-weight: 600; }
-.pager { justify-content: space-between; font-size: 13px; }
+.lookup-hint { font-size: 13px; color: var(--color-text-tertiary); }
+.notebook-results { display: grid; gap: 4px; margin: 0 clamp(16px, 3vw, 24px); padding: 14px 0 18px; border-top: 1px solid var(--color-border-subtle); }
+.result-count { display: inline-flex; align-items: center; gap: 8px; scroll-margin-top: 80px; font-size: 13px; color: var(--color-text-secondary); }
+.result-count:focus { outline: none; }
+.result-count strong { color: var(--color-text-primary); font-size: 15px; font-variant-numeric: tabular-nums; }
+.action-notice { padding: 8px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated)); color: var(--color-brand); font-size: 13px; }
+.spinner { width: 14px; height: 14px; border: 2px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; animation: notebook-spin 0.7s linear infinite; }
+.pager { justify-content: space-between; margin-top: 8px; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.pager button { min-width: 96px; }
+.pager button:not(:disabled):hover { border-color: var(--color-brand); color: var(--color-brand); }
 .pager button:disabled { opacity: .5; cursor: default; }
-.result-count { scroll-margin-top: 80px; }
+@keyframes notebook-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.6s; } }
 </style>
