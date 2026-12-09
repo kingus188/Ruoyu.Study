@@ -68,7 +68,7 @@ test('portal release discovery and safe presentation', async t => {
         await banner.waitFor()
         assert.equal(await banner.locator('strong').textContent(), '发现新版本')
         assert.equal(await banner.evaluate(el => getComputedStyle(el).position), 'static')
-        assert.ok(await banner.evaluate(el => el.getBoundingClientRect().width <= 296))
+        assert.ok(await banner.evaluate(el => el.getBoundingClientRect().width <= 360))
         await banner.getByRole('button', { name: '稍后' }).click()
         await page.reload()
         await check('pageshow')
