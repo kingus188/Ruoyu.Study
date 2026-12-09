@@ -127,13 +127,13 @@
           :students="students"
           :current-student-id="selectedStudent?.id || null"
           :show-teacher-entry="dualPortalAccess"
+          guide-url="/guides/index.html"
           @teacher-portal="requestPortalSwitch('teacher')"
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
           @logout="handleLogout"
         />
-        <a class="guide-entry" href="/guides/index.html" target="_blank" rel="noopener">使用指南<span aria-hidden="true">↗</span></a>
       </div>
     </template>
 
@@ -427,7 +427,6 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
-.guide-entry { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 10px 16px; margin-top: 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-primary); text-decoration: none; }
 .plan-settings { display: grid; gap: 14px; }
 
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }
