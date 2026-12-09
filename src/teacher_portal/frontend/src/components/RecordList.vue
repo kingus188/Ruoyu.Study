@@ -48,19 +48,26 @@
     </div>
 
     <template v-else>
-    <!-- Homework status filter: groups are read from the loaded page. -->
-    <div v-if="isHomeworkBoard" class="subject-tags status-filter">
-      <button
-        v-for="filter in homeworkFilters"
-        :key="filter.value"
-        type="button"
-        class="subject-tag-btn"
-        :class="{ active: homeworkFilter === filter.value }"
-        @click="homeworkFilter = filter.value"
-      >
-        {{ filter.label }}
-        <span class="subject-tag-count">{{ filter.count }}</span>
-      </button>
+    <!-- Homework heading, a one-line to-do summary and the status filter; all read from the loaded page. -->
+    <div v-if="isHomeworkBoard" class="board-head">
+      <div class="board-title">
+        <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
+        <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
+      </div>
+      <div class="status-filter" role="group" aria-label="按状态筛选">
+        <button
+          v-for="filter in homeworkFilters"
+          :key="filter.value"
+          type="button"
+          class="status-filter-btn"
+          :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0 }]"
+          :aria-pressed="homeworkFilter === filter.value"
+          @click="homeworkFilter = filter.value"
+        >
+          {{ filter.label }}
+          <span class="status-filter-count">{{ filter.count }}</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="isMistakeBook" class="section-head">
@@ -98,7 +105,8 @@
         />
         <div v-else-if="isHomeworkBoard" key="homework" class="homework-groups">
           <section v-for="group in homeworkGroups" :key="group.value" class="homework-group">
-            <h3 class="group-header">
+            <h3 class="group-header" :class="`group-${group.value}`">
+              <i class="group-dot" aria-hidden="true"></i>
               <span>{{ group.label }}</span>
               <span class="group-count">{{ group.items.length }}</span>
             </h3>
@@ -111,6 +119,7 @@
                 :progress="homeworkProgress[item.id]"
                 :student-name="selectedStudent?.name"
                 :nudge="homeworkNudgeRequest(item)"
+                :hide-subject="selectedSubject != null || teacherSubjects.length <= 1"
                 @click="handleCardClick"
               />
             </div>
@@ -311,6 +320,17 @@ const homeworkFilters = computed(() => {
     { value: 'all' as const, label: '全部', count: recordList.value.length },
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
+})
+/** Waiting submissions first, then overdue work the student has not handed in. */
+const homeworkSummary = computed(() => {
+  if (isLoading.value || recordList.value.length === 0) return ''
+  const waiting = recordList.value.filter(item => homeworkGroupOf(item) === 'submitted').length
+  const now = Date.now()
+  const overdue = recordList.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
+    && typeof item.deadline === 'string' && !!item.deadline && new Date(item.deadline).getTime() < now).length
+  const parts = [waiting ? `${waiting} 份待批阅` : '没有待批阅的作业']
+  if (overdue) parts.push(`${overdue} 份已过截止未提交`)
+  return parts.join(' · ')
 })
 const homeworkGroups = computed(() => (Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[])
   .filter(value => homeworkFilter.value === 'all' || homeworkFilter.value === value)
@@ -912,53 +932,157 @@ const openImageViewer = (item: RecordItem) => {
   color: var(--color-text-muted);
 }
 
+/* Homework board: heading and summary on the left, the status filter as one segmented control. */
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 2px;
+}
+.board-title { min-width: 0; }
+.board-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+.board-summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent-green);
+}
+.board-summary.has-waiting { color: var(--color-text-secondary); }
+.board-summary.has-waiting::before { background: var(--color-accent-blue); box-shadow: 0 0 0 3px var(--color-accent-blue-bg); }
+
+.status-filter {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+.status-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+.status-filter-btn:hover { color: var(--color-text-primary); }
+.status-filter-btn.active {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
+}
+.status-filter-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.status-filter-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Waiting submissions keep their count visible from any filter. */
+.filter-submitted.has-count .status-filter-count { background: var(--color-accent-blue); color: var(--color-surface-elevated); }
+@media (prefers-reduced-motion: reduce) { .status-filter-btn { transition: none; } }
+
+@media (max-width: 767px) {
+  .board-head { align-items: stretch; flex-direction: column; }
+  .status-filter-btn { flex: 1; padding: 0 6px; }
+}
+
 .homework-groups {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
+  padding-top: 12px;
 }
 
 .homework-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .group-header {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
-  font-size: 12px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-primary);
 }
+
+.group-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+.group-submitted .group-dot { background: var(--color-accent-blue); }
+.group-ongoing .group-dot { background: var(--color-accent-yellow); }
+.group-reviewed .group-dot { background: var(--color-accent-green); }
 
 .group-header::after {
   content: "";
   flex: 1;
   height: 1px;
+  margin-left: 6px;
   background: var(--color-border);
 }
 
 .group-count {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-text-muted);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .group-items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
+  gap: 12px;
 }
 
 @media (min-width: 1024px) {
   .group-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 16px;
   }
 }
 
