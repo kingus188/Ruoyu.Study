@@ -96,10 +96,11 @@
                 action="调整题目" :busy="writing" :submit="options?.canAdjustQuestion ? text => adjustQuestion(view, text) : undefined" @close="cancelPanel" />
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id" class="question-body">
-                <div v-if="view.images.length || (showOriginals && questionPages(view).length)" class="question-evidence">
+                <div class="question-evidence">
                   <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
-                  <div v-if="!view.images.length && showOriginals" class="source-pages">
+                  <p v-else class="muted">暂无题图</p>
+                  <div v-if="showOriginals" class="source-pages">
                     <button v-for="page in questionPages(view)" :key="page" type="button" @click="originals?.showPage(page)">查看第 {{ page }} 张原图</button>
                   </div>
                 </div>

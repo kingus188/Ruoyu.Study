@@ -20,8 +20,7 @@ export interface EmendaQuestionView {
   itemId: string | null
   includedByRequest?: boolean
   itemDeleted: boolean
-  images: (EmendaDisplayImage & { sourceId: string })[]
-  primaryImage?: EmendaDisplayImage | null
+  images: EmendaDisplayImage[]
 }
 export interface EmendaDisplayImage { links: EmendaDisplayLinks; width: number; height: number }
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
