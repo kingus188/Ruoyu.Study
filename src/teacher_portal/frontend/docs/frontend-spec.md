@@ -211,11 +211,12 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 
 | 功能 | 说明 |
 |------|------|
-| 状态筛选 | “全部 / 待批阅 / 进行中 / 已批阅”，数量按当前已加载的一页统计；切换学生或退出后回到“全部” |
-| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。组标题带细分隔线和条数，桌面两列、手机一列 |
-| Card | `HomeworkCard` matches the student cards: a status color strip, subject/status labels and the latest assignment date (`assignedAt ?? createdAt`). |
+| Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
+| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
+| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Cards sit in two equal-height columns from 1024px, so footers line up, and in one column below. |
+| Card | `HomeworkCard` stays in the student cards' family: a status color strip (yellow waiting for the student, blue waiting for review, green reviewed, brand for check-ins), a status label with a dot and the latest assignment date (`assignedAt ?? createdAt`). The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). |
 | 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
-| 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
+| 通用作业 | Deadline with a clock icon (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red and the header adds “已过截止”. A waiting submission (status=2) quotes the student's note on the card, and its “去批阅” action is a filled button. Reviewed work shows the score (“N%” for percentage, “N / 满分” for points) and the review date; comment-only work shows “评语：…” instead. The footer reads “已提交 N 张图片 · {date time} 提交” or “尚未提交”, with “去批阅 / 查看批阅 / 查看详情”. When a card has less than about 300px of content width, the submission time is dropped so it never runs into the action. |
 | Check-in task | Latest assignment date in the header, start date on a separate line, student count and daily frequency, the current student's completion ratio and progress bar, duration and calendar/progress actions. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
 
