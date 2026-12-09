@@ -1,12 +1,26 @@
 <template>
-  <aside v-if="visible" class="release-notice" aria-label="页面更新">
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 8a7 7 0 0 1 11.6-2l2.7 3M4 15l2.7 3A7 7 0 0 0 18.3 16"/>
-    </svg>
-    <strong role="status">发现新版本</strong>
-    <button type="button" class="release-update" @click="reload">更新</button>
-    <button type="button" @click="dismiss">稍后</button>
-  </aside>
+  <Transition name="release">
+    <aside v-if="visible" class="release-notice" aria-label="页面更新">
+      <span class="release-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m11 3 1.8 4.9L17.7 9.7l-4.9 1.8L11 16.4l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="m18 14 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>
+        </svg>
+      </span>
+      <span class="release-copy">
+        <strong role="status">发现新版本</strong>
+        <small>刷新即可使用最新版</small>
+      </span>
+      <span class="release-actions">
+        <button type="button" class="release-later" @click="dismiss">稍后</button>
+        <button type="button" class="release-update" :aria-busy="reloading" @click="reload">
+          <svg :class="{ spinning: reloading }" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>
+          </svg>
+          更新
+        </button>
+      </span>
+    </aside>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -17,6 +31,7 @@ import { portalModalSelector } from '../../composables/usePullRefresh'
 const props = defineProps<{ blocked?: boolean; scrollArea?: HTMLElement | null }>()
 const { pending, dismiss } = usePortalRelease()
 const visible = ref(false)
+const reloading = ref(false)
 const editing = 'input:not([type="button"]):not([type="submit"]), textarea, select, [contenteditable]:not([contenteditable="false"])'
 const blockingSurface = portalModalSelector + ', [role="dialog"], [data-defer-update]'
 
@@ -26,7 +41,9 @@ function blocked() {
 }
 
 function reload() {
-  if (pending.value && !blocked()) window.location.reload()
+  if (!pending.value || blocked()) return
+  reloading.value = true
+  window.location.reload()
 }
 
 // Observe interaction only while another release is available. A notice already in
@@ -75,29 +92,96 @@ watch([pending, () => props.blocked, () => props.scrollArea], ([release, paused]
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  gap: 12px;
   flex: none;
-  width: min(296px, 100%);
+  width: min(360px, 100%);
   margin: 4px auto 16px;
-  padding: 5px 12px;
-  border: 1px solid #cedbce;
-  border-radius: 12px;
-  color: #244b3a;
-  background: #ecf1e9;
-  font: 15px/1.4 var(--font-sans, sans-serif);
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--color-accent-green-border, #cbdccf);
+  border-radius: 16px;
+  color: var(--ink, #202b26);
+  background:
+    linear-gradient(135deg, rgba(232, 240, 233, 0.9), rgba(251, 248, 240, 0.96) 62%),
+    var(--paper-high, #fbf8f0);
+  box-shadow: 0 1px 2px rgba(32, 43, 38, 0.04), 0 14px 30px -22px rgba(36, 75, 58, 0.45);
+  font: 15px/1.35 var(--font-sans, sans-serif);
 }
-strong { white-space: nowrap; }
+.release-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(150deg, var(--color-brand-light, #3d7561), #244b3a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 14px -8px rgba(36, 75, 58, 0.8);
+}
+.release-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+strong {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+small {
+  overflow: hidden;
+  color: var(--color-text-tertiary, #6c766f);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.release-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 40px;
-  padding: 0 8px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.18s ease, transform 0.18s var(--ease-out-quart, ease), box-shadow 0.18s ease;
 }
-.release-update { margin-left: auto; padding-inline: 14px; color: white; background: #244b3a; }
+button:focus-visible { outline: 2px solid var(--color-brand-lighter, #6a9382); outline-offset: 2px; }
+.release-later { color: var(--color-text-secondary, #48534c); }
+.release-later:hover { background: rgba(36, 75, 58, 0.07); }
+.release-update {
+  padding-inline: 13px 15px;
+  font-weight: 600;
+  color: #fff;
+  background: #244b3a;
+  box-shadow: 0 6px 14px -8px rgba(36, 75, 58, 0.9);
+}
+.release-update:hover { background: #1d3f31; }
+button:active { transform: scale(0.96); }
+.spinning { animation: release-spin 0.8s linear infinite; }
+
+.release-enter-active { transition: opacity 0.28s ease, transform 0.36s var(--ease-out-expo, ease-out); }
+.release-leave-active { transition: opacity 0.16s ease, transform 0.16s ease; }
+.release-enter-from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+.release-leave-to { opacity: 0; transform: scale(0.98); }
+
+@keyframes release-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .release-enter-active, .release-leave-active, button { transition: none; }
+  .spinning { animation: none; }
+}
+@media (max-width: 340px) {
+  small { display: none; }
+}
 </style>
