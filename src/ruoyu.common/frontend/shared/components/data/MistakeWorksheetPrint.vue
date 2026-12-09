@@ -46,7 +46,10 @@
       class="worksheet-print-page"
     >
       <header class="worksheet-print-header">
-        <h1>{{ page.gradeLabel }}{{ page.subjectLabel }} · 错题重练 打印样张 {{ pageIndex + 1 }} / {{ printPages.length }}</h1>
+        <div class="worksheet-print-heading">
+          <h1>{{ page.gradeLabel }}{{ page.subjectLabel }} · 错题重练</h1>
+          <span>打印样张 {{ pageIndex + 1 }} / {{ printPages.length }}</span>
+        </div>
       </header>
 
       <main>
@@ -54,7 +57,7 @@
           <div class="worksheet-question-head">
             <span class="worksheet-question-number">第{{ questionNumber(record.id) }}题</span>
           </div>
-          <p class="worksheet-question-text">{{ record.questionText || '请根据题图作答。' }}</p>
+          <p class="worksheet-question-text">{{ cleanQuestionText(record.questionText) || '请根据题图作答。' }}</p>
           <div v-if="recordPrintImages(record).length" class="worksheet-question-images">
             <img
               v-for="(url, imageIndex) in recordPrintImages(record)"
@@ -117,6 +120,13 @@ const gradeLabels: Record<string, string> = {
 }
 const gradeLabel = (grade: string | number | undefined) => gradeLabels[String(grade)] || (grade == null || grade === '' ? '全部年级' : `${grade}年级`)
 const subjectLabel = (subject: string | number | undefined) => subjectLabels[String(subject)] || String(subject || '综合')
+const cleanQuestionText = (text?: string) => String(text || '')
+  .replace(/\[图[：:][^\]]*\]/g, '')
+  .replace(/^\s*(?:第\s*)?\d+\s*[.．、:：)]\s*/, '')
+  .replace(/^\s*\d{1,3}\s+(?=[A-Za-z\u4e00-\u9fff（(])/, '')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim()
+
 
 const printPages = computed(() => {
   const grouped = new Map<string, { gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }>()
@@ -129,14 +139,20 @@ const printPages = computed(() => {
 
   const pages: { key: string; gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }[] = []
   for (const group of grouped.values()) {
-    for (let index = 0; index < group.records.length; index += 4) {
-      pages.push({
-        key: `${group.gradeLabel}:${group.subjectLabel}:${index}`,
-        gradeLabel: group.gradeLabel,
-        subjectLabel: group.subjectLabel,
-        records: group.records.slice(index, index + 4),
-      })
+    let records: MistakeWorksheetRecord[] = []
+    let units = 0
+    let pageIndex = 0
+    for (const record of group.records) {
+      const cost = Math.max(1, Math.ceil(cleanQuestionText(record.questionText).length / 420)) + recordPrintImages(record).length * 2
+      if (records.length && (units + cost > 6 || records.length >= 3)) {
+        pages.push({ key: `${group.gradeLabel}:${group.subjectLabel}:${pageIndex++}`, gradeLabel: group.gradeLabel, subjectLabel: group.subjectLabel, records })
+        records = []
+        units = 0
+      }
+      records.push(record)
+      units += cost
     }
+    if (records.length) pages.push({ key: `${group.gradeLabel}:${group.subjectLabel}:${pageIndex}`, gradeLabel: group.gradeLabel, subjectLabel: group.subjectLabel, records })
   }
   return pages
 })
@@ -419,11 +435,24 @@ defineExpose({ open })
   border-bottom: 1px solid #222;
 }
 
-.worksheet-print-header h1 {
+.worksheet-print-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10mm;
+}
+
+.worksheet-print-heading h1 {
   margin: 0;
   font-size: 15pt;
   font-weight: 600;
-  text-align: center;
+  text-align: left;
+}
+
+.worksheet-print-heading span {
+  flex: none;
+  font-size: 9pt;
+  white-space: nowrap;
 }
 
 .worksheet-question {
