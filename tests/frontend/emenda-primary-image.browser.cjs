@@ -12,18 +12,35 @@ async function run() {
       for (const width of [390, 1366]) {
         const page = await browser.newPage({ viewport: { width, height: 844 }, locale: 'zh-CN' })
         const raw = [], main = [], errors = []
+        const record = { id: 'item-q1', questionText: 'Question 12', subjectName: '数学', gradeName: '七年级', createdAt: '2026-11-17T08:05:00Z' }
+        let links, confirmed = false
         page.on('pageerror', error => errors.push(error.message))
         await page.route('**/sample-job?*', async route => {
           const response = await route.fetch()
           const body = await response.json()
           const v = body.data.questions[0]
           const url = '/api/mistake/' + v.itemId + '/images/0?studentId=' + body.data.studentId
-          v.primaryImage = { width: 600, height: 410, links: {
+          links = {
             displayUrl: url + '&size=small', detailUrl: url + '&size=small',
             thumbnailUrl: url + '&size=thumbnail', fullscreenUrl: url + '&size=medium', originalUrl: url
-          } }
+          }
+          v.images = [{ width: 600, height: 410, links }]
+          body.data.questions[2].images = []
+          body.data.questions[2].itemId = null
           await route.fulfill({ json: body })
         })
+        await page.route('**/q1/review?*', route => {
+          confirmed = true
+          return route.fulfill({ json: { success: true, data: { success: true, jobArchived: true } } })
+        })
+        await page.route('**/api/mistake/list?*', route => {
+          const data = confirmed ? [{ ...record, imageUrl: links.detailUrl, thumbnailUrl: links.thumbnailUrl }] : []
+          return route.fulfill({ json: { success: true, total: data.length, totalPages: 1, data } })
+        })
+        await page.route('**/api/mistake/item-q1?*', route => route.fulfill({ json: { success: true, data: {
+          ...record, imageUrls: [links.detailUrl], thumbnailUrls: [links.thumbnailUrl],
+          fullscreenUrls: [links.fullscreenUrl], originalUrls: [links.originalUrl]
+        } } }))
         await page.route('**/q1/images/**', route => { raw.push(route.request().url()); return route.continue() })
         await page.route('**/api/mistake/item-q1/images/0?*', route => {
           const size = new URL(route.request().url()).searchParams.get('size') || 'full'
@@ -39,6 +56,12 @@ async function run() {
         await page.locator('.upload-card.status-recognized').first().click()
         const card = page.locator('.extraction-dialog[open] [data-question-id=q1]')
         await card.scrollIntoViewIfNeeded()
+        const empty = page.locator('[data-question-id=q3]')
+        await empty.getByText('暂无题图', { exact: true }).waitFor()
+        assert.equal(await empty.locator('.record-photos').count(), 0)
+        assert.equal(await card.getByText('暂无题图', { exact: true }).count(), 0)
+        await card.getByRole('button', { name: '查看第 2 张原图' }).click()
+        await page.getByRole('button', { name: '放大第 2 张原图' }).waitFor()
         const tile = card.getByRole('button', { name: '放大第 1 张图片' })
         await tile.click()
         const enlarged = card.getByRole('dialog', { name: '错题裁图大图' })
@@ -46,7 +69,19 @@ async function run() {
         assert.equal(await enlarged.getByRole('button', { name: '下一张', exact: true }).count(), 0)
         await enlarged.getByRole('button', { name: '查看原图' }).click()
         await enlarged.locator('img[alt="原图"].highres-loaded').waitFor()
-        assert(main.includes('medium') && main.includes('full'))
+        assert(main.includes('small') && main.includes('medium') && main.includes('full'))
+        await page.keyboard.press('Escape')
+        await card.getByRole('button', { name: '确认', exact: true }).click()
+        await card.getByRole('button', { name: '确定收录', exact: true }).click()
+        const archived = page.locator('.record-card.type-mistake').filter({ hasText: record.questionText })
+        await archived.locator('.card-info').click()
+        const drawer = page.locator('.detail-drawer')
+        const savedPicture = drawer.getByRole('button', { name: '放大第 1 张图片' })
+        await savedPicture.locator('img').evaluate(img => img.decode())
+        assert.equal(await drawer.locator('.gallery-controls').count(), 0)
+        assert(main.includes('thumbnail'))
+        await savedPicture.click()
+        await page.locator('.image-preview-overlay:visible .preview-image-highres.highres-loaded').waitFor()
         assert.deepEqual(raw, [])
         assert.deepEqual(errors, [])
         await page.close()

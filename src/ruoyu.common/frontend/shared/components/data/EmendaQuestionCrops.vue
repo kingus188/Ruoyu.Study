@@ -1,5 +1,5 @@
 <template>
-  <div v-if="view.images.length" ref="gallery" class="crop-parts" :style="{ '--crop-aspect': aspect }">
+  <div ref="gallery" class="crop-parts" :style="{ '--crop-aspect': aspect }">
     <RecordPhotoGallery :images="previews" :thumbnails="thumbnails" lazy-thumbnails @thumbnail-visible="loadThumbnail" @select="active = $event" @preview="previewPart">
       <template #unavailable="{ index }">
         <div class="placeholder" role="status">
@@ -15,7 +15,6 @@
         @update:index="active = $event" @update:visible="lightbox?.close()" />
     </dialog>
   </div>
-  <p v-else class="placeholder">暂无裁图</p>
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -32,13 +31,12 @@ const props = defineProps<{
 const gallery = ref<HTMLElement | null>(null)
 const { state: { shouldLoad } } = useLazyImage(gallery)
 const active = ref(0)
-const displayImages = computed(() => props.view.primaryImage ? [props.view.primaryImage] : props.view.images)
 const aspect = computed(() => {
-  const image = displayImages.value[active.value]
+  const image = props.view.images[active.value]
   return image?.width && image.height ? image.width / image.height : 2.5
 })
 function parts(size: EmendaImagePurpose) {
-  return displayImages.value.map((_, index) => props.images[props.cropKey(props.view.question.id, index, size)])
+  return props.view.images.map((_, index) => props.images[props.cropKey(props.view.question.id, index, size)])
 }
 const details = computed(() => parts('detailUrl'))
 const thumbnails = computed(() => parts('thumbnailUrl').map(part => part?.url || ''))
@@ -47,7 +45,7 @@ function loadThumbnail(index: number) {
   if (!thumbnails.value[index]) void props.loadCrop(props.view.question.id, index, 'thumbnailUrl')
 }
 watch([active, shouldLoad], ([index, visible]) => {
-  if (visible && displayImages.value[index]) void props.loadCrop(props.view.question.id, index, 'detailUrl')
+  if (visible && props.view.images[index]) void props.loadCrop(props.view.question.id, index, 'detailUrl')
 }, { immediate: true })
 const enlarged = computed(() => parts('fullscreenUrl'))
 const fullscreenUrls = computed(() => enlarged.value.map(part => part?.url || ''))

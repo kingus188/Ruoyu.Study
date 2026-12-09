@@ -9,6 +9,7 @@ using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
+using WebApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -189,7 +190,7 @@ builder.Services.AddIdentitySmsActions();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<StudentOwnershipFilter>();
-});
+}).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new EmendaQuestionResponseConverter()));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
