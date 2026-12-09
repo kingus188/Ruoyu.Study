@@ -4,7 +4,7 @@ Students open 单元突击 from its card under 日常 → 背单词 → 今日, 
 
 ## Question modes
 
-At desktop widths of 1024 px and above, the book and unit grid sit beside the mode selector and start action. The summary pairs the score with the list of missed meanings. On smaller screens the picker keeps its single-column list and bottom action area.
+At desktop widths of 1024 px and above, the book and unit grid sit beside the mode selector and start action. The summary pairs the score with the list of missed meanings. On smaller screens the mode selector and start action stay in the bottom action area. Units are tiles, two per row at every width, each showing its number, title and word count. When the tiles are narrow, the number sits above the title. The resume entry shows the session's book, unit, mode and round progress. In the shown book, the session's unit tile is marked 未完成 while questions remain, or 上次练习 once the round is done. Starting another unit opens a replacement confirmation in the action area. It names the session that will be replaced and its progress, then moves focus to 取消. Cancelling returns focus to 开始练习. While the confirmation is open, the other unit tiles are dimmed and cannot be selected. The summary score shows the first-pass rate as a percentage and a bar. Each missed meaning is marked 待订正 or 已订正.
 
 The unit picker offers three modes, ordered from easiest to hardest. 选择 is selected each time the picker opens.
 

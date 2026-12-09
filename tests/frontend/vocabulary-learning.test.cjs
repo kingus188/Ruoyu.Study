@@ -1084,6 +1084,36 @@ test('the unit practice summary shows today\'s word count and the check-in only 
  assert.match(await render({done:52,total:50,checkedIn:true}),/今日已背 52 \/ 50 词 · ✓ 今日已打卡<\/small>/)
  assert.doesNotMatch(await render(null),/今日已背/)
 })
+test('the unit practice summary shows the first-pass rate and each missed word\'s state, and unit tiles show word counts',async()=>{
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/UnitPracticePanel.vue'),'utf8')
+ const script=compiler.compileScript(compiler.parse(source).descriptor,{id:'practice-ssr-2',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{practiceModes:[]},context.exports)
+ const miss=(word,corrected)=>({target:{word,meaningId:'m-'+word,meaning:'释义',partOfSpeech:'n.'},corrected})
+ const base={books:[],busy:false,error:'',retryAction:null,membershipReady:true,added:new Set(['m-two']),unavailable:new Set(),confirming:false,ready:true,
+  modeLabel:()=>'混合',unitLabel:()=>'Unit 2',open(){},close(){}}
+ const render=p=>renderToString(vue.createSSRApp(context.exports.default,{p:vue.reactive({...base,...p})}))
+ const summary=await render({page:'summary',outstanding:1,session:{bookId:'book',unitId:'u',mode:'mixed',round:1,total:28,firstPassCorrect:23,roundAnswered:28,roundTotal:28,
+  mistakes:[miss('one',false),miss('two',true)]}})
+ assert.equal(summary.match(/<strong>/g).length,1,'the cover keeps a single strong score')
+ assert.match(summary,/<strong>23<\/strong> \/ 28 题/)
+ assert.match(summary,/class="score-rate">82<small>%<\/small>/)
+ assert.match(summary,/class="miss"[^>]*>.*?待订正.*?\+ 生词本/s)
+ assert.match(summary,/class="miss corrected"[^>]*>.*?已订正.*?is-added[^>]*>\s*已加入\s*</s)
+ const pick=await render({page:'pick',session:null,selectedUnitId:'b',units:[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'',wordCount:0}]})
+ assert.match(pick,/<label class="unit"><input type="radio"[^>]*>.*?问候.*?20 词/s)
+ assert.match(pick,/<label class="unit selected"><input type="radio"[^>]*checked[^>]*>.*?Unit 2<\/span><span class="unit-meta"><!--v-if-->/s,'a unit without words shows no count')
+ assert.doesNotMatch(pick,/unit-tag/)
+ const session=(nextQuestion)=>({bookId:'book',unitId:'b',mode:'choice',round:1,total:28,firstPassCorrect:9,roundAnswered:12,roundTotal:28,nextQuestion,mistakes:[]})
+ const units=[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'学校',wordCount:30}]
+ const open=await render({page:'pick',bookId:'book',selectedUnitId:'a',confirming:true,units,session:session({questionId:'q'})})
+ assert.match(open,/学校.*?class="unit-tag is-open">未完成</s,'the unfinished session\'s unit is marked')
+ assert.match(open,/上次练习还没做完.*?上次：Unit 2 · 混合 · 12 \/ 28 题.*?替换并开始/s)
+ const done=await render({page:'pick',bookId:'book',selectedUnitId:'',units,session:session(null)})
+ assert.match(done,/class="unit-tag">上次练习</)
+ assert.doesNotMatch(await render({page:'pick',bookId:'other',selectedUnitId:'',units,session:session(null)}),/unit-tag/,'another book shows no marker')
+})
 // The Today header shows the server learning date (ADR-0025) and the capped percentage; a malformed date shows no subtitle.
 for (const [localDate, subtitle] of [['2026-10-11','10 月 11 日 · 周日'],['2026-03-02','3 月 2 日 · 周一'],['not-a-date',null]]) test(`Today header date for ${localDate}`,async()=>{
  const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),localDate}):basic(url,o));await flush()
