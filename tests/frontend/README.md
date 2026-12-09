@@ -77,7 +77,10 @@ produce a single transform write and never re-render the template. Releasing an 
 recentres it immediately, and a pending frame cannot overwrite that. Pinch zooms around the finger
 midpoint, two fingers pan together, and the remaining finger keeps dragging. The toolbar/overlay
 `scale` updates when the gesture ends. The blurred placeholder leaves the DOM after the full image
-loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. The editor's
+loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. A tap or click on the
+dark area around the picture closes the preview. Taps on the picture, pans and swipes, pinches
+(even when the last finger lifts over the dark area), long presses, cancelled touches and mouse
+drags released there keep it open. The editor's
 frame-batched pan and pinch are covered in `teacher-annotation-editor.test.cjs`. Stage elements and
 animation frames are controlled stand-ins; real-device smoothness remains a manual phone check.
 
