@@ -10,7 +10,7 @@ Only the User Portal exposes extraction tasks to linked family accounts. The Tea
 
 ## Portal image delivery
 
-From emenda-extraction-v17, a newly collected question has one `primaryImage` and an empty upstream `images` array, even when it spans multiple regions. The User Portal API returns a single ordered `questions[].images` array for display. A primary image becomes its only entry, including when older crops are also present. Otherwise the array contains the stored crops in reading order. The pending card and confirmed book open the composed picture through the owning mistake's authenticated image route. An empty array shows **暂无题图**. Links to the original worksheet pages remain available independently.
+From emenda-extraction-v17, a newly collected question has one `primaryImage` and an empty upstream `images` array, even when it spans multiple regions. The User Portal API returns a single ordered `questions[].images` array for display. A primary image becomes its only entry, including when older crops are also present. Otherwise the array contains the stored crops in reading order. The pending card and confirmed book open the composed picture through the owning mistake's authenticated image route. An empty array shows **暂无题图**. The task header links to the original worksheet gallery, where readers can select a page.
 
 When releasing the User Portal API and web app separately, update the API first. The previous web app can display the normalized `images` list. The updated web app relies on the API to include the composed picture in that list.
 

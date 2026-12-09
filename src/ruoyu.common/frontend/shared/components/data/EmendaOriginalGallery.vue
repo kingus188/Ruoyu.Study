@@ -54,13 +54,11 @@ const props = defineProps<{
 const index = ref(0)
 const gallery = ref<HTMLElement | null>(null)
 const { state: { shouldLoad } } = useLazyImage(gallery)
-function showPage(page = index.value + 1) {
-  if (!props.sources[page - 1]) return
-  index.value = page - 1
+function focusGallery() {
   gallery.value?.focus({ preventScroll: true })
   gallery.value?.scrollIntoView({ block: 'nearest' })
 }
-defineExpose({ showPage })
+defineExpose({ focusGallery })
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
 const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@detailUrl']?.url || ''))
