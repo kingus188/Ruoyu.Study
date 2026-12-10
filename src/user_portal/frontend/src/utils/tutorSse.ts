@@ -1,6 +1,6 @@
-// Network reads, UTF-8 characters and SSE event boundaries are independent.
 // Upper bound on the characters buffered for one streamed event.
 const MAX_EVENT_CHARS = 8 * 1024 * 1024
+// Network reads, UTF-8 characters and SSE event boundaries are independent.
 export function createTutorSseDecoder(receive: (event: string, data: string) => void) {
   let line = '', event = 'message', data: string[] = [], skipLf = false, first = true, size = 0
   function endLine() {
