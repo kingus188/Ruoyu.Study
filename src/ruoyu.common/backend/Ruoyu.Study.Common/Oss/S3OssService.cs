@@ -41,6 +41,8 @@ public class OssObjectInfo
 
 public class S3OssService : IOssService
 {
+    private const string JpegContentType = "image/jpeg";
+
     private readonly IMinioClient _internalClient;
     private readonly IMinioClient _presignClient;
     private readonly string _bucketName;
@@ -137,7 +139,7 @@ public class S3OssService : IOssService
             .WithObject(destPath)
             .WithStreamData(stream)
             .WithObjectSize(stream.Length)
-            .WithContentType("image/jpeg");
+            .WithContentType(JpegContentType);
 
         await _internalClient.PutObjectAsync(putObjectArgs);
     }

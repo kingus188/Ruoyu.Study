@@ -8,6 +8,8 @@ namespace Ruoyu.Study.Common.Oss;
 
 public class LocalFileOssService : IOssService
 {
+    private const int FileBufferSize = 4096;
+
     private readonly string _rootPath;
 
     public LocalFileOssService(string rootPath)
@@ -42,7 +44,7 @@ public class LocalFileOssService : IOssService
         var fullPath = GetFullPath(objectPath);
         if (!File.Exists(fullPath))
             throw new FileNotFoundException($"Object not found: {objectPath}", fullPath);
-        var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
+        var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, FileBufferSize, FileOptions.Asynchronous);
         return Task.FromResult<Stream>(stream);
     }
 
@@ -53,8 +55,8 @@ public class LocalFileOssService : IOssService
         if (!File.Exists(sourceFullPath))
             throw new FileNotFoundException($"Source object not found: {sourcePath}", sourceFullPath);
         Directory.CreateDirectory(Path.GetDirectoryName(destFullPath)!);
-        using var sourceStream = new FileStream(sourceFullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
-        using var destStream = new FileStream(destFullPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        using var sourceStream = new FileStream(sourceFullPath, FileMode.Open, FileAccess.Read, FileShare.Read, FileBufferSize, FileOptions.Asynchronous);
+        using var destStream = new FileStream(destFullPath, FileMode.Create, FileAccess.Write, FileShare.None, FileBufferSize, FileOptions.Asynchronous);
         await sourceStream.CopyToAsync(destStream);
     }
 
