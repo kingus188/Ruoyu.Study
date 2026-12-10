@@ -155,6 +155,8 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 
 The output is teleported to the document body and isolated from Portal layout and theme styles. A named A4 page uses a white background, 14 mm margins and browser-generated page counters. Questions flow according to their rendered size, grouped by grade and subject; no character/image-count estimate is presented as a physical page count. Long questions may continue onto the next page. Each group ends with an answer area. Image questions print the cleaned image without duplicating its transcription; text-only questions print question text only. Stored originals and mistake records remain unchanged. Image editing is generative: users must check question wording and diagram labels in print preview.
 
+Both reverse-proxy hops allow 210 seconds for the BFF's 180-second cleanup deadline. Keep the deployed Nginx configuration aligned with the Portal source configurations.
+
 Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests/frontend/conversation-images.test.cjs`, both Portal builds, and browser PDF inspection with multi-page questions and image failures. Real-data verification must distinguish a locally previewed candidate using the test BFF from an actual deployed Web image.
 
 ### composables/
