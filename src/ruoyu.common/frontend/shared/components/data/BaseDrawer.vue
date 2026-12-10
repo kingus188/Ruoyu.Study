@@ -183,6 +183,8 @@ const handleTouchEnd = () => {
 
 <style scoped>
 .drawer-overlay {
+  /* One inner edge for header, body and footer; a drawer variant overrides it on its container. */
+  --drawer-inset: 24px;
   position: fixed;
   inset: 0;
   background: var(--color-overlay);
@@ -228,7 +230,8 @@ const handleTouchEnd = () => {
 }
 
 .drawer-header:has(> .dialog-heading-row) {
-  padding: 6px 16px;
+  /* The close target's 16px glyph sits 14px inside its 44px box: line the glyph up with the content edge. */
+  padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .drawer-header:has(> .dialog-heading-row) + .drawer-handle {
@@ -264,7 +267,7 @@ const handleTouchEnd = () => {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 24px 40px;
+  padding: 16px var(--drawer-inset) 40px;
 }
 
 .drawer-footer {
@@ -272,7 +275,7 @@ const handleTouchEnd = () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+  padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-elevated);
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);

@@ -10,6 +10,24 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
 {
     public const string ClientName = "StudentListeningCalendar";
+
+    /// <summary>Largest number of items one detail read may carry.</summary>
+    private const int MaxDetailItemCount = 100;
+
+    /// <summary>Largest number of days one calendar read may carry.</summary>
+    private const int MaxCalendarDayCount = 31;
+
+    /// <summary>Number of fields one listening report must carry.</summary>
+    private const int ExpectedFieldCount = 9;
+
+    /// <summary>Number of leading identifier fields in a listening report.</summary>
+    private const int GuidFieldCount = 5;
+
+    /// <summary>Number of numeric fields in a listening report.</summary>
+    private const int NumericFieldCount = 3;
+
+    /// <summary>Largest accepted duration or goal, in milliseconds (24 hours).</summary>
+    private const long MaxDurationMilliseconds = 86_400_000;
     public async Task<IActionResult> ReadAsync(Guid student, string path, bool details, CancellationToken ct)
     {
         try
@@ -22,7 +40,7 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
             var result = Fields(data, details ? "studentId:g today:d trackingFrom:d date:d listenedMs:n? completed:b page:n pageSize:n totalCount:n" : "studentId:g today:d trackingFrom:d month:m");
             CopyGoal(data, result);
             var list = data[details ? "items" : "days"] as JsonArray ?? throw new JsonException();
-            if (list.Count > (details ? 100 : 31)) throw new JsonException();
+            if (list.Count > (details ? MaxDetailItemCount : MaxCalendarDayCount)) throw new JsonException();
             result[details ? "items" : "days"] = new JsonArray(list.Select(item => Fields(item as JsonObject ?? throw new JsonException(),
                 details ? "id:g startedAt:t documentTitle:s scopePath:s nodePath:s fileName:s listenedMs:n" : "date:d listenedMs:n? completed:b state:s")).Cast<JsonNode?>().ToArray());
             return new OkObjectResult(new JsonObject { ["success"] = true, ["data"] = result });
@@ -39,10 +57,10 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
     public static JsonObject Report(JsonElement data)
     {
         var names = new[] { "visitId", "documentId", "scopeNodeId", "nodeId", "audioId", "listenedMs", "coveredMs", "durationMs", "completed" };
-        if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != 9 || data.EnumerateObject().Any(p => !names.Contains(p.Name))) throw new JsonException();
+        if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != ExpectedFieldCount || data.EnumerateObject().Any(p => !names.Contains(p.Name))) throw new JsonException();
         var result = new JsonObject();
-        foreach (var key in names.Take(5)) { if (!Guid.TryParseExact(data.GetProperty(key).GetString(), "D", out var id) || id == Guid.Empty) throw new JsonException(); result[key] = id; }
-        foreach (var key in names.Skip(5).Take(3)) { var n = data.GetProperty(key).GetInt64(); if (n < 0 || n > 86400000 || key == "durationMs" && n == 0) throw new JsonException(); result[key] = n; }
+        foreach (var key in names.Take(GuidFieldCount)) { if (!Guid.TryParseExact(data.GetProperty(key).GetString(), "D", out var id) || id == Guid.Empty) throw new JsonException(); result[key] = id; }
+        foreach (var key in names.Skip(GuidFieldCount).Take(NumericFieldCount)) { var n = data.GetProperty(key).GetInt64(); if (n < 0 || n > MaxDurationMilliseconds || key == "durationMs" && n == 0) throw new JsonException(); result[key] = n; }
         if (result["coveredMs"]!.GetValue<long>() > result["listenedMs"]!.GetValue<long>() || result["listenedMs"]!.GetValue<long>() > result["durationMs"]!.GetValue<long>()) throw new JsonException();
         result["completed"] = data.GetProperty("completed").GetBoolean(); return result;
     }
@@ -54,7 +72,7 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
     {
         if (!source.TryGetPropertyValue("goalMs", out var value)) return;
         var goal = value?.GetValue<long>() ?? throw new JsonException();
-        if (goal is <= 0 or > 86_400_000) throw new JsonException();
+        if (goal is <= 0 or > MaxDurationMilliseconds) throw new JsonException();
         result["goalMs"] = goal;
     }
     private static JsonObject Fields(JsonObject source, string fields)

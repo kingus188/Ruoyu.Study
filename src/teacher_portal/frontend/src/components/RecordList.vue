@@ -1159,10 +1159,6 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: none;
-  overflow-y: visible;
-  -webkit-overflow-scrolling: touch;
-  padding-right: 4px;
 }
 
 /* The empty slip starts where the first card would, below the same gap the skeleton keeps. */

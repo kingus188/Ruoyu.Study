@@ -2,6 +2,16 @@ import { worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
+// Limits the workspace works within: list polling, upload intake and request payloads.
+const LIST_READ_BUDGET = 30
+const MAX_LIST_PAGE = 100
+const ACTIVE_POLL_DELAY_MS = 4000
+const IDLE_POLL_DELAY_MS = 15000
+const MAX_UPLOAD_FILES = 30
+const MAX_UPLOAD_FILE_BYTES = 15 * 1024 * 1024
+const MAX_INSTRUCTION_LENGTH = 2000
+const MAX_RETRY_ATTEMPTS = 5
+
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
 class RequestFailure extends Error {
@@ -59,7 +69,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
   // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
-  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
+  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= MAX_RETRY_ATTEMPTS || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
   const sourceOrder = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index])))
   function firstSourceIndex(view: EmendaQuestionView) {
@@ -77,7 +87,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
   let listPoll: number | undefined
-  let listReadsRemaining = 30
+  let listReadsRemaining = LIST_READ_BUDGET
   const learnerPages = new Map<number, EmendaJob[]>()
   const unlisted = new Map<string, EmendaJob>()
   const listError = ref('')
@@ -120,7 +130,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
-    learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
+    learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = LIST_READ_BUDGET
     startingIds.value = []; startError.value = ''; startErrorJob.value = ''
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
@@ -179,10 +189,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     return read.finally(() => { if (listRead === read) listRead = undefined })
   }
   async function readJobs(target: number, polling: boolean) {
-    if (!visible.value || target < 1 || target > 100) return
+    if (!visible.value || target < 1 || target > MAX_LIST_PAGE) return
     const generation = epoch, list = ++listEpoch
     clearTimeout(listPoll)
-    if (!polling) listReadsRemaining = 30
+    if (!polling) listReadsRemaining = LIST_READ_BUDGET
     listing.value = true
     listError.value = ''
     try {
@@ -213,7 +223,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     clearTimeout(listPoll)
     if (!visible.value) return
     if (jobs.value.some(active) || selected.value) {
-      const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? 4000 : 15000
+      const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? ACTIVE_POLL_DELAY_MS : IDLE_POLL_DELAY_MS
       listPoll = window.setTimeout(() => void loadJobs(page.value, true), delay)
     }
   }
@@ -329,8 +339,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (uploading.value) return
     error.value = ''; notice.value = ''
     uploadError.value = ''
-    if (next.length > 30 || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > 15 * 1024 * 1024)) {
-      uploadError.value = '请选择 1 至 30 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
+    if (next.length > MAX_UPLOAD_FILES || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > MAX_UPLOAD_FILE_BYTES)) {
+      uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片，每张不超过 ${MAX_UPLOAD_FILE_BYTES / 1024 / 1024} MiB。`; return
     }
     admission.value = null
     files.value = [...next]
@@ -488,7 +498,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function reanalyze(text: string) {
     const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > 2000) return
+    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > MAX_INSTRUCTION_LENGTH) return
     const generation = epoch, detail = detailEpoch
     const prior = reanalysisKeys.get(job.id)
     const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()
@@ -536,7 +546,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (!options.value?.canAdjustQuestion || !job || active(job) || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
         outsideReviewSubjects(view) || view.itemDeleted || !isJudgedMistake(view) || !view.itemId ||
         item?.reviewStatus !== 1 || normalizedEmendaId(item.id) !== normalizedEmendaId(view.itemId) || itemErrors.value[id] ||
-        !instruction || instruction.length > 2000) return
+        !instruction || instruction.length > MAX_INSTRUCTION_LENGTH) return
     const generation = epoch, detail = detailEpoch, target = job.id + '/' + id
     const prior = adjustmentKeys.get(target)
     const key = prior?.version === job.version && prior.itemId === view.itemId && prior.instruction === instruction ? prior.key : requestKey()

@@ -15,7 +15,7 @@
       <header>
         <div>
           <small>{{ studentName }} · {{ subjectName }}</small>
-          <h2>{{ tab === 'pdf' ? 'A4 题单预览' : '从题库选题' }}</h2>
+          <h2 class="dialog-title">{{ tab === 'pdf' ? 'A4 题单预览' : '从题库选题' }}</h2>
         </div>
         <button type="button" class="close" aria-label="返回作业表单" @click="dialog?.close()">×</button>
       </header>
@@ -444,7 +444,6 @@ header {
   justify-content: space-between;
 }
 h2 {
-  font-size: 22px;
   margin: 3px 0 0;
 }
 .close {

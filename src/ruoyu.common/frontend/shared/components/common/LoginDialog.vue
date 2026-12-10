@@ -402,29 +402,36 @@ const handleLogin = async () => {
   opacity: 0.7;
 }
 
+/* The lead reads on from the left-aligned dialog title instead of floating centred beneath it. */
 .login-header {
-  text-align: center;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 }
-
 
 .login-subtitle {
-  font-size: 13px;
-  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
 }
 
+/* A quiet note that matches the fields' rounded outline, not a side stripe. */
 .context-tip {
-  background: var(--color-surface-subtle);
-  border-left: 3px solid var(--color-brand-lighter);
-  padding: 12px 16px;
-  margin-bottom: 24px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  font-size: 13px;
-  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-bottom: 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-brand) 4%, var(--color-surface-elevated));
+  font-size: 13px;
   line-height: 1.5;
+  color: var(--color-text-tertiary);
+}
+
+.context-tip svg {
+  flex: none;
+  color: var(--color-brand-lighter);
 }
 
 .input-group {
