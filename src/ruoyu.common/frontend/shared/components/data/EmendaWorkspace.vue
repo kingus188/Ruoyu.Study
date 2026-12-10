@@ -328,7 +328,7 @@ defineExpose({ refreshUploads, openUpload: showDetail })
 .detail-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 3px 3px 20px; scrollbar-width: thin; }
 h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
-.muted, small, figcaption, .subject { font-size: 13px; color: var(--ink-muted); }
+.muted, small, figcaption { font-size: 13px; color: var(--ink-muted); }
 .muted { margin-block: 6px; }
 button { font: inherit; color: inherit; max-width: 100%; }
 button {
@@ -368,7 +368,7 @@ summary { cursor: pointer; padding-block: 10px; }
 .failure-code summary { width: fit-content; }
 .failure-code code { overflow-wrap: anywhere; }
 /* Each subject keeps one hue, so a change between neighbouring cards is visible before its name is read. */
-.question { --subject: #7b847d; container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
+.question { --subject: #646d66; container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
 .question[data-subject="1"] { --subject: #b14a33; }
 .question[data-subject="2"] { --subject: #2f5f9e; }
 .question[data-subject="3"] { --subject: #93600f; }
