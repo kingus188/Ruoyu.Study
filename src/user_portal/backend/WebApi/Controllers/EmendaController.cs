@@ -53,7 +53,22 @@ public sealed class EmendaController(IEmendaHttpClient client, EmendaServiceOpti
             return Ok(new { success = true, data = jobs, hasMore = jobs.Count == 20 });
         }, ct);
 
-    [HttpPost("extractions")]
+    public sealed record PageSubmission(Guid[] Pages);
+
+    [HttpPost("extractions"), Consumes("application/json"), RequestSizeLimit(8192)]
+    public Task<IActionResult> SubmitPagesAsync([FromQuery] string studentId, [FromBody] PageSubmission manifest, CancellationToken ct) =>
+        ExecuteEmendaAsync(async () =>
+        {
+            if (!UploadsEnabled) return Failure(503, "EMENDA_UNAVAILABLE");
+            if (Request.Headers.ContainsKey("X-Emenda-Student-Assertion") || manifest.Pages is not { Length: >= 1 and <= EmendaHttpClient.MaxUploadImages }
+                || manifest.Pages.Contains(Guid.Empty)) return Failure(400, "EMENDA_INVALID_REQUEST");
+            var student = await StudentAsync(studentId, ct);
+            var job = await EmendaClient.SubmitPagesAsync(student.Id, manifest.Pages, ct);
+            if (job.StudentId != student.Id) throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
+            return StatusCode(202, new { success = true, data = job });
+        }, ct);
+
+    [HttpPost("extractions"), Consumes("multipart/form-data")]
     [RequestSizeLimit(UploadLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public Task<IActionResult> UploadAsync(CancellationToken ct) => ExecuteEmendaAsync(async () =>

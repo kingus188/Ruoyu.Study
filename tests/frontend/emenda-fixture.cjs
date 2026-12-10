@@ -46,10 +46,11 @@ function createFixture() {
       }
       if (route.startsWith('/api/')) {
         const multipart = (req.headers['content-type'] || '').startsWith('multipart/form-data')
-        let raw = ''; for await (const chunk of req) { if (!multipart) raw += chunk }
+        let raw = ''; for await (const chunk of req) { if (!multipart && !route.endsWith('/worksheet-pages')) raw += chunk }
         const body = raw ? JSON.parse(raw) : {}
         requests.push({ path: url.pathname + url.search, method: req.method, fields: Object.keys(body), multipart, bearerPresent: /^Bearer /.test(req.headers.authorization || '') })
         const ok = data => json({ success: true, data }), studentId = url.searchParams.get('studentId') || studentA
+        if (route.endsWith('/worksheet-pages') && req.method === 'PUT') { ok({ imageId: require('node:crypto').randomUUID() }); return }
         if (route === '/api/auth/login-options') { json({ passwordEnabled: true, smsLoginEnabled: false }); return }
         if (route.endsWith('-login') || route === '/api/auth/me' || route === '/api/auth/refresh') { json(loginData(role)); return }
         if (route === '/api/auth/check-teacher') { json({ success: true, isTeacher: role === 'teacher' }); return }

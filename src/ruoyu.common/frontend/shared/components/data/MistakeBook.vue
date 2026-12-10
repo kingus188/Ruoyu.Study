@@ -49,7 +49,7 @@ defineProps<{
 const emit = defineEmits<{ reupload: [status: string] }>()
 const archiveRevision = ref(0)
 const workspace = ref<InstanceType<typeof EmendaWorkspace> | null>(null)
-defineExpose({ refreshUploads: () => workspace.value?.refreshUploads() })
+defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUpload: (id: string) => workspace.value?.openUpload(id) })
 </script>
 
 <style scoped>

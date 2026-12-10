@@ -114,18 +114,34 @@ public sealed partial class EmendaHttpClient : IEmendaHttpClient
             }
             // Learner uploads wait in AwaitingStart until the learner starts analysis from the task list.
             var summary = await ReadAsync<JsonElement>(HttpMethod.Post, Extractions + "/images?start=manual", form, budget.Token, signer.Sign(studentId));
-            RequireValidResponse(summary.ValueKind == JsonValueKind.Object
-                && summary.EnumerateObject().Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == summary.EnumerateObject().Count());
-            RequireValidResponse(summary.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var admitted) && admitted != Guid.Empty);
-            RequireValidResponse(summary.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String
-                && status.GetString() is "Staging" or "AwaitingStart" or "Queued" or "Running" or "Succeeded" or "Failed");
-            var job = await GetJobAsync(id.GetGuid(), budget.Token);
-            RequireValidResponse(job.StudentId == studentId);
-            return job;
+            return await AdmittedJobAsync(summary, studentId, budget.Token);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
         catch (IOException) { throw Failure(503, "EMENDA_UNAVAILABLE"); }
+    }
+
+    public async Task<EmendaJob> SubmitPagesAsync(string studentId, Guid[] pages, CancellationToken ct = default)
+    {
+        Student(studentId);
+        EnsureEnabled();
+        if (!options.CanUpload) throw Failure(503, "EMENDA_UNAVAILABLE");
+        RequireValidRequest(pages is { Length: >= 1 and <= 60 } && !pages.Contains(Guid.Empty));
+        using var body = JsonContent.Create(new { pages });
+        var summary = await ReadAsync<JsonElement>(HttpMethod.Post, Extractions + "/images?start=manual", body, ct, signer.Sign(studentId));
+        return await AdmittedJobAsync(summary, studentId, ct);
+    }
+
+    private async Task<EmendaJob> AdmittedJobAsync(JsonElement summary, string studentId, CancellationToken ct)
+    {
+        RequireValidResponse(summary.ValueKind == JsonValueKind.Object
+            && summary.EnumerateObject().Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() == summary.EnumerateObject().Count());
+        RequireValidResponse(summary.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var admitted) && admitted != Guid.Empty);
+        RequireValidResponse(summary.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String
+            && status.GetString() is "Staging" or "AwaitingStart" or "Queued" or "Running" or "Succeeded" or "Failed");
+        var job = await GetJobAsync(id.GetGuid(), ct);
+        RequireValidResponse(job.StudentId == studentId);
+        return job;
     }
 
     public async Task<EmendaJob> StartAsync(Guid id, CancellationToken ct = default)

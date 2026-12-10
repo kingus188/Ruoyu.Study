@@ -14,7 +14,7 @@
     :tabs="tabs"
     :active-tab="activeTab"
     :refresh-page="refreshPage"
-    :update-deferred="activeTab === 'tutor' || vocabularySession || !!worksheetDraft.length || !!worksheetSubmission"
+    :update-deferred="activeTab === 'tutor' || vocabularySession || examDraft || !!worksheetDraft.length || !!worksheetSubmission"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
@@ -45,7 +45,19 @@
     </div>
 
     <template v-else>
-      <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
+      <section v-if="activeTab === 'mistakes'" class="ip-page collection-header">
+        <h1>收录</h1>
+        <div class="collection-switch" role="group" aria-label="收录分类">
+          <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
+          <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
+        </div>
+      </section>
+      <ExamArchive v-if="selectedStudent && ((activeTab === 'mistakes' && collection === 'exams') || examDraft)"
+        v-show="activeTab === 'mistakes' && collection === 'exams'"
+        :key="selectedStudent.id" ref="exams" :student-id="selectedStudent.id" :fetcher="apiFetch"
+        @review="openExamReview" @draft="examDraft = $event" />
+      <button v-else-if="activeTab === 'mistakes' && collection === 'exams'" class="ip-panel" @click="openStudentSelector">选择学生后查看考试档案</button>
+      <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes' && collection === 'book'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
@@ -162,6 +174,7 @@ import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
+import ExamArchive from './components/ExamArchive.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
@@ -201,7 +214,7 @@ let landingQuoteRequested = false
 // 答疑 leads the navigation; sign-in still lands on 错题.
 const baseTabs = [
   { id: 'tutor', label: '答疑', icon: 'tutor' },
-  { id: 'mistakes', label: '错题', icon: 'mistakes' },
+  { id: 'mistakes', label: '收录', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
   { id: 'daily', label: '日常', icon: 'daily' },
   { id: 'me', label: '我的', icon: 'me' },
@@ -221,9 +234,14 @@ const landingMessage = computed(() => ({
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
 const worksheetDraft = shallowRef<File[]>([])
+const collection = ref<'book' | 'exams'>('book')
+const exams = ref<InstanceType<typeof ExamArchive> | null>(null)
+const examDraft = ref(false)
 const worksheetSubmission = shallowRef<Promise<void>>()
 watch([isLoggedIn, () => userInfo.value?.userId, () => selectedStudent.value?.id], () => {
   worksheetDraft.value = []
+  collection.value = 'book'
+  examDraft.value = false
   worksheetSubmission.value = undefined
 }, { flush: 'sync' })
 
@@ -253,6 +271,7 @@ const uploads = ref<InstanceType<typeof RecordList> | null>(null)
 const archive = ref<InstanceType<typeof RecordList> | null>(null)
 const homework = ref<InstanceType<typeof RecordList> | null>(null)
 async function refreshMistakes() {
+  if (collection.value === 'exams') { await exams.value?.refresh(); return }
   await Promise.all([mistakes.value?.refreshUploads(), uploads.value?.refreshPage(), archive.value?.refreshPage()])
 }
 const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
@@ -311,6 +330,7 @@ const applyStudentLink = (): boolean => {
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
   if (target && target.id !== selectedStudent.value?.id) selectStudent(target)
   if (link.go === 'worksheet-upload') {
+    collection.value = 'book'
     activeTab.value = 'mistakes'
     return true
   }
@@ -352,9 +372,16 @@ const setTab = (tab: string) => {
     return
   }
   if (tab === 'tutor' && activeTab.value !== 'tutor') tabBeforeTutor.value = activeTab.value
+  if (tab === 'mistakes' && activeTab.value !== 'mistakes') collection.value = 'book'
   // 听课文 resumes the remembered lesson on mount; unlock audio inside this tap so phones allow it.
   if (tab === 'daily' && dailyModule.value === 'listening') unlockTextbookAudio()
   activeTab.value = tab as TabId
+}
+
+async function openExamReview(job: string) {
+  collection.value = 'book'
+  await nextTick()
+  mistakes.value?.openUpload(job)
 }
 
 const openScopeEditor = ref(false)
@@ -415,6 +442,7 @@ watch([isLoggedIn, studentLanding], ([newVal]) => {
   if (applyStudentLink()) return
   const action = pendingAction.value
   if (action === 'upload' || action === 'view-list') {
+    collection.value = 'book'
     activeTab.value = 'mistakes'
   }
 })
@@ -427,6 +455,12 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
+.collection-header { display: grid; gap: 10px; padding-bottom: 0; }
+.collection-header h1 { margin: 0; font: 600 27px/1.25 var(--font-display); }
+.collection-switch { display: flex; background: var(--role-accent-soft); border-radius: 9px; padding: 3px; }
+.collection-switch button { flex: 1; padding: 9px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-secondary); }
+.collection-switch button[aria-pressed=true] { color: var(--color-brand); background: var(--paper-high); font-weight: 700; }
+:global(.portal-view:has(.mistake-book > .extraction-dialog[open]) .collection-header) { display: none; }
 .plan-settings { display: grid; gap: 14px; }
 
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }

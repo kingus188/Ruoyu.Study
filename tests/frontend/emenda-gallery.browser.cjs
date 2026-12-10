@@ -479,7 +479,7 @@ async function main() {
       await page.getByLabel('账号', { exact: true }).fill('fixture-teacher')
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      await page.getByRole('button', { name: '错题', exact: true }).first().click()
+      await page.getByRole('button', { name: '收录', exact: true }).first().click()
       await captureList('teacher')
       await cards.first().locator('.card-image').click()
       await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()

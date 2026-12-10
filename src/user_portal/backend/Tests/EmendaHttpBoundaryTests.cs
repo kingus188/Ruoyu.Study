@@ -109,6 +109,26 @@ public sealed class EmendaHttpBoundaryTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task OrderedPageManifestCreatesOneWaitingJobOnlyForMappedStudent()
+    {
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        var pages = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var admitted = new EmendaJob(Guid.NewGuid(), Student, 0, "AwaitingStart", 0, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], []);
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        upstream.Setup(c => c.SubmitPagesAsync(Student, pages, It.IsAny<CancellationToken>())).ReturnsAsync(admitted);
+        using var factory = Configure(fixture, upstream, signing.Options);
+        using var client = factory.CreateClient();
+        SignIn(client);
+        using var denied = await client.PostAsJsonAsync("/api/emenda/extractions?studentId=foreign", new { pages });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var accepted = await client.PostAsJsonAsync($"/api/emenda/extractions?studentId={Student}", new { pages });
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        upstream.Verify(c => c.SubmitPagesAsync(Student, pages, It.IsAny<CancellationToken>()), Times.Once);
+        upstream.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData(2, 7)]
     [InlineData(2, 0)]
