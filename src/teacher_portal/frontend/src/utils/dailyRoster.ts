@@ -1,5 +1,12 @@
 import type { CheckInState, ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 
+/** Time units shared by the roster helpers. */
+const MS_PER_SECOND = 1_000
+const SECONDS_PER_MINUTE = 60
+const MS_PER_MINUTE = 60_000
+/** The roster and the class trend cover the seven days ending today. */
+const RECENT_DAYS = 7
+
 /**
  * Display rules for the Daily class roster. They only order and label what Student returned;
  * nothing here is written back or changes a check-in.
@@ -24,7 +31,7 @@ export function listenGoalMs(row?: ListeningRosterRow | null): number {
 
 /** "10 分钟", "7 分 30 秒" or "45 秒". */
 export function listenGoalLabel(ms: number): string {
-  const total = Math.ceil(ms / 1000), minutes = Math.floor(total / 60), seconds = total % 60
+  const total = Math.ceil(ms / MS_PER_SECOND), minutes = Math.floor(total / SECONDS_PER_MINUTE), seconds = total % SECONDS_PER_MINUTE
   return minutes ? (seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`) : `${seconds} 秒`
 }
 
@@ -35,7 +42,7 @@ export function shiftDate(date: string, days: number): string {
 
 /** The seven dates ending today, oldest first. */
 export function recentDates(today: string): string[] {
-  return Array.from({ length: 7 }, (_, index) => shiftDate(today, index - 6))
+  return Array.from({ length: RECENT_DAYS }, (_, index) => shiftDate(today, index - (RECENT_DAYS - 1)))
 }
 
 export function weekdayLabel(date: string): string {
@@ -119,7 +126,7 @@ export function listeningDay(row: ListeningRosterRow, date: string) {
 /** Listened minutes on a day; null before tracking started or when not read. */
 export function listenedMinutes(row: ListeningRosterRow, date: string): number | null {
   const ms = listeningDay(row, date)?.listenedMs
-  return ms === null || ms === undefined ? null : Math.floor(ms / 60000)
+  return ms === null || ms === undefined ? null : Math.floor(ms / MS_PER_MINUTE)
 }
 
 export function weekPasses(row: ListeningRosterRow): number {
