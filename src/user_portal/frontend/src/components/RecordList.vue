@@ -44,7 +44,7 @@
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
     </div>
 
-    <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
+    <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">

@@ -37,7 +37,7 @@
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
       <div v-if="isLoading && !allItems.length" key="loading">
-        <SkeletonCard :count="3" />
+        <SkeletonCard variant="homework" :count="4" />
       </div>
       <div v-else-if="allItems.length === 0 && !listError" key="empty">
         <EmptyState

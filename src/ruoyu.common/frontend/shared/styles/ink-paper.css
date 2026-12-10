@@ -217,73 +217,168 @@ textarea::placeholder {
 }
 
 /* existing global helpers */
+
+/* Global toast: an ink-on-paper slip under the top bar, centred over the content column
+   (not the whole window, which would push it towards the navigation rail on desktop). */
+.global-toast-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .global-toast {
+  --toast-accent: var(--ink-soft);
+  --toast-center: 50%;
   position: fixed;
-  top: 18px;
-  left: 50%;
+  top: calc(max(8px, env(safe-area-inset-top)) + 62px);
+  left: var(--toast-center);
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 11px 17px;
-  border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 500;
   z-index: 1000;
-  box-shadow: var(--shadow-elevated);
-  /* left: 50% alone would cap the width at half the screen and squeeze phone toasts. */
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   width: max-content;
-  max-width: min(90vw, 520px);
-  box-sizing: border-box;
-  backdrop-filter: blur(14px);
+  max-width: min(calc(100vw - 32px), 440px);
+  padding: 9px 16px 9px 9px;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 16%, var(--color-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper-high) 94%, transparent);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 18px 40px -18px rgba(24, 34, 28, 0.34),
+    0 3px 10px -4px rgba(24, 34, 28, 0.12);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
 }
 
-.global-toast.warning {
-  background: rgba(245, 238, 225, 0.96);
-  color: var(--color-accent-yellow);
-  border: 1px solid var(--color-accent-yellow-border);
+.global-toast.success { --toast-accent: var(--color-brand); }
+.global-toast.warning { --toast-accent: var(--color-accent-orange); }
+
+.global-toast-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--toast-accent);
+  color: var(--paper-high);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--toast-accent) 13%, transparent);
 }
 
-.global-toast.success {
-  background: rgba(232, 240, 233, 0.96);
-  color: var(--color-accent-green);
-  border: 1px solid var(--color-accent-green-border);
+.global-toast-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
-.global-toast.info {
-  background: rgba(251, 248, 240, 0.96);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+.global-toast-text {
+  min-width: 0;
+  padding-top: 1px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .global-toast { top: 81px; font-size: 13.5px; }
+  body:has(.portal-rail) .global-toast { --toast-center: calc(50% + 137px); }
+}
+
+@media (min-width: 1280px) {
+  body:has(.portal-rail) .global-toast { --toast-center: calc(50% + 143px); }
 }
 
 .global-toast-enter-active {
-  animation: globalToastIn 0.35s var(--ease-out-quart) forwards;
+  transition: opacity 0.32s var(--ease-out-quart), transform 0.42s var(--ease-out-expo);
 }
 
 .global-toast-leave-active {
-  animation: globalToastOut 0.25s var(--ease-out-quart) forwards;
+  transition: opacity 0.2s ease, transform 0.24s var(--ease-out-quart);
 }
 
-@keyframes globalToastIn {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
+.global-toast-enter-from {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px) scale(0.97);
+}
+
+.global-toast-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-toast-enter-from,
+  .global-toast-leave-to { transform: translateX(-50%); }
+}
+
+/* Inline load error with an optional retry: <p class="ip-alert" role="alert">message <button>重试</button></p>.
+   Shared by list and panel reads in both portals; the button sits at the end of the line. */
+.ip-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 22%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent-red) 5%, var(--color-surface-elevated));
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ip-alert::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: -2px;
+  background: var(--color-accent-red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cline x1='12' y1='7.5' x2='12' y2='13'/%3E%3Cline x1='12' y1='16.5' x2='12.01' y2='16.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cline x1='12' y1='7.5' x2='12' y2='13'/%3E%3Cline x1='12' y1='16.5' x2='12.01' y2='16.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.ip-alert > button {
+  flex: none;
+  margin-left: auto;
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-red) 30%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-accent-red);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+
+@media (hover: hover) {
+  .ip-alert > button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-accent-red) 45%, transparent);
+    background: color-mix(in srgb, var(--color-accent-red) 8%, var(--color-surface-elevated));
   }
 }
 
-@keyframes globalToastOut {
-  from {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-12px);
-  }
+.ip-alert > button:focus-visible {
+  outline: 2px solid var(--color-accent-red);
+  outline-offset: 2px;
+}
+
+.ip-alert > button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .global-spinner {

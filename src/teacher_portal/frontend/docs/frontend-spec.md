@@ -511,20 +511,19 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 ### SkeletonCard 组件
 
-记录卡片骨架屏，用于列表加载时提供视觉占位。
+Loading placeholder for lists. It mirrors the cards that replace it, so the page does not shift when data arrives.
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | 可选，骨架卡片数量，默认 3 |
+| `count` | `number` | Optional number of placeholder cards, default 3 |
+| `variant` | `'record' \| 'homework'` | Optional, default `record`. The homework board passes `homework` |
 
 **样式规范**：
-- 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
-- 左侧占位块 96x96，圆角 14px
-- 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
-- 占位色使用 `--color-surface-subtle`
-- shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
+- `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail and title/tag/two description bars.
+- `homework`: a status group header, then the homework card grid (one column, two from 1024px), each card with a 3px status rail, pills, title, deadline and a dashed footer with the action pill. The board's RecordList adjusts gaps and padding to its own HomeworkCard.
+- Bones use `--color-surface-subtle` with one soft highlight sweep (1.6s, staggered per card); the sweep stops under `prefers-reduced-motion`.
 
 ### 2026-06-26 科目筛选修复
 
