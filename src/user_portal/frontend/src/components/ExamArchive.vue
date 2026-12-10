@@ -46,7 +46,7 @@
             <h3>试卷照片<small v-if="photos.length">已添加 {{ photos.length }} 页</small></h3>
             <label class="picker">
               <span class="picker-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
-              <span class="picker-copy"><strong>{{ photos.length ? '继续添加照片' : '添加试卷照片' }}</strong><small>按页序添加，最多 60 张，每张不超过 15 MiB</small></span>
+              <span class="picker-copy"><strong>{{ photos.length ? '继续添加照片' : '添加试卷照片' }}</strong><small>按页序添加，最多 60 张</small></span>
               <input class="visually-hidden" type="file" accept="image/jpeg,image/png" multiple @change="pick" />
             </label>
             <ol v-if="photos.length" class="photos">
@@ -85,7 +85,7 @@
             </div>
           </details>
           <button class="primary" :disabled="!editing && !photos.length">
-            {{ busy ? '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
+            {{ busy ? uploadStatus || '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
           </button>
         </fieldset>
       </form>
@@ -199,6 +199,7 @@ const title = ref(''),
   score = ref<number | string>(''),
   maxScore = ref<number | string>('')
 const uploadPages = worksheetPageUploader()
+const uploadStatus = ref('')
 const root = ref<HTMLElement | null>(null)
 // List, form and detail share one scroll area; each screen opens from its top.
 function showTop() {
@@ -337,9 +338,9 @@ function pick(event: Event) {
   input.value = ''
   if (
     files.length + photos.value.length > 60 ||
-    files.some((f) => !['image/jpeg', 'image/png'].includes(f.type) || !f.size || f.size > 15 * 1024 * 1024)
+    files.some((f) => !['image/jpeg', 'image/png'].includes(f.type) || !f.size)
   ) {
-    error.value = '请选择最多 60 张 JPG 或 PNG，每张不超过 15 MiB。'
+    error.value = '请选择最多 60 张 JPG 或 PNG。'
     return
   }
   for (const file of files) photos.value.push({ file, url: URL.createObjectURL(file) })
@@ -384,7 +385,7 @@ async function save() {
   try {
     const path = base + '/' + admissionId.value
     const pages = await uploadPages(props.studentId, photos.value.map(photo => photo.file),
-      (url, options) => json<{ imageId: string }>(url, options))
+      request, undefined, message => { uploadStatus.value = message })
     await json(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...formDetails(), pages }) })
     const exam = await json<Exam>(path)
@@ -393,6 +394,7 @@ async function save() {
   } catch (e) {
     error.value = failed(e)
   } finally {
+    uploadStatus.value = ''
     busy.value = false
   }
 }

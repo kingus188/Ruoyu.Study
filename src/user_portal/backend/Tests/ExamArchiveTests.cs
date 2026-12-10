@@ -35,6 +35,27 @@ public sealed class ExamArchiveTests
         Assert.Single(factory.Emenda.Invocations);
     }
 
+    [Theory]
+    [InlineData(1024, 1024)]
+    [InlineData(20000000, 15 * 1024 * 1024)]
+    public async Task PagePolicyIsStudentAuthorizedAndCapsTheAdvertisedBodySize(int upstream, int expected)
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        const string path = "worksheet-pages/policy";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{Guid.NewGuid()}/{path}")).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        var policy = new { maxUploadBytes = upstream, maxInputEdge = 16384, maxInputPixels = 48000000, targetEdge = 8192, targetPixels = 16000000 };
+        var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { success = true, data = policy });
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, path, null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse(bytes, "application/json"));
+        var response = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/students/{student}/{path}");
+        Assert.Equal(expected, response.GetProperty("data").GetProperty("maxUploadBytes").GetInt32());
+    }
+
     [Fact]
     public async Task DeniesForeignStudentAndForwardsOnePageToEmenda()
     {

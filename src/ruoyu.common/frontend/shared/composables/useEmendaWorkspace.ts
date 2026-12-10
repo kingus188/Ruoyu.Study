@@ -1,4 +1,4 @@
-import { worksheetPageUploader } from './worksheetPages'
+import { WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
@@ -8,7 +8,6 @@ const MAX_LIST_PAGE = 100
 const ACTIVE_POLL_DELAY_MS = 4000
 const IDLE_POLL_DELAY_MS = 15000
 const MAX_UPLOAD_FILES = 30
-const MAX_UPLOAD_FILE_BYTES = 15 * 1024 * 1024
 const MAX_INSTRUCTION_LENGTH = 2000
 const MAX_RETRY_ATTEMPTS = 5
 
@@ -28,7 +27,7 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_START_UNAVAILABLE') return '错题分析服务暂未开放手动开始，请稍后再试。'
     if (error.code === 'EMENDA_NOT_STARTED') return '这组照片还没有开始分析，请在上传记录中点击「分析」。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
-    if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
+    if (error.status === 413) return '失败：请求超过服务端大小限制。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
     if (error.status === 404) return '失败：记录不存在或已移除。'
     if (error.status >= 500) return '暂不可用：错题分析服务未能响应，请稍后手动重试。'
@@ -78,7 +77,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstSourceIndex(a) - firstSourceIndex(b)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
-  const uploadPercent = ref(0)
+  const uploadPercent = ref(0), uploadStatus = ref('')
   const uploadError = ref('')
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false)
   const items = ref<Record<string, Item>>({})
@@ -339,8 +338,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (uploading.value) return
     error.value = ''; notice.value = ''
     uploadError.value = ''
-    if (next.length > MAX_UPLOAD_FILES || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > MAX_UPLOAD_FILE_BYTES)) {
-      uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片，每张不超过 ${MAX_UPLOAD_FILE_BYTES / 1024 / 1024} MiB。`; return
+    if (next.length > MAX_UPLOAD_FILES || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0)) {
+      uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片。`; return
     }
     admission.value = null
     files.value = [...next]
@@ -355,8 +354,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     try {
       const signal = rootController.signal
       const pages = await uploadPages(studentId, submitted,
-        async (path, init) => (await json<{ imageId: string }>(path, init, signal)).data,
-        percent => { if (isCurrent(generation)) uploadPercent.value = percent })
+        (path, init) => props.fetcher(path, { ...init, signal }),
+        percent => { if (isCurrent(generation)) uploadPercent.value = percent },
+        message => { if (isCurrent(generation)) uploadStatus.value = message })
       if (!isCurrent(generation)) return
       const result = await json<EmendaJob>(`${base()}/extractions?${studentQuery()}`, {
         method: 'POST', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
@@ -369,7 +369,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       void loadJobs()
     } catch (cause) {
       if (isCurrent(generation)) {
-        uploadError.value = cause instanceof RequestFailure && cause.status === 400
+        uploadError.value = cause instanceof WorksheetUploadError ? cause.message : cause instanceof RequestFailure && cause.status === 400
           ? '错题分析服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
           : failureText(cause)
       }
@@ -613,5 +613,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }
