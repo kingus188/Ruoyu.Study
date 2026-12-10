@@ -44,6 +44,7 @@ export interface VocabularyPlans { active: VocabularyPlan | null }
 export const planSegments = (plan: VocabularyPlan): VocabularyPlanSegment[] =>
   plan.segments ?? (plan.bookId ? [{ bookId: plan.bookId, unitIds: plan.unitIds }] : [])
 
+const MS_PER_DAY = 86400000
 const isoInstant = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
 /**
  * Local "M 月 D 日" of a teacher adjustment, or '' when the value is missing, not a valid ISO instant,
@@ -57,7 +58,7 @@ export function teacherAdjustedDay(value: unknown, withinDays?: number, now = Da
   const calendar = new Date(Date.UTC(year, month - 1, day))
   if (calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return ''
   const time = Date.parse(value as string)
-  if (!Number.isFinite(time) || (withinDays !== undefined && (time > now || now - time > withinDays * 86400000))) return ''
+  if (!Number.isFinite(time) || (withinDays !== undefined && (time > now || now - time > withinDays * MS_PER_DAY))) return ''
   const local = new Date(time)
   return `${local.getMonth() + 1} 月 ${local.getDate()} 日`
 }
