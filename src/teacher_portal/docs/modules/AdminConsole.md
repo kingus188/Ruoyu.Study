@@ -2,6 +2,8 @@
 
 Teacher Portal hosts the administration console for teaching staff and mistake items ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). Sign-in, the session, CSRF and the API boundary are the shared [AdminConsole.Shared](../../../ruoyu.common/docs/bff-shared/AdminConsole.md) library; this page records only what is specific to Teacher Portal.
 
+The side navigation lists three areas, **教师**, **错题** and **激励语**; the URL hash (`#teachers`, `#mistakes`, `#quotes`) keeps the open one. A mistake row opens its details on click.
+
 ## Where it lives
 
 Teacher Web is published under `/teacher/` (through User Web and the public entry), so the whole console lives under that prefix:

@@ -1,29 +1,31 @@
 <template>
   <Teleport to="body">
-    <div v-if="open" class="cx-overlay" @mousedown.self="closeOnOverlay && close()">
-      <section
-        ref="panel"
-        class="cx-dialog"
-        :style="{ maxWidth: width }"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        tabindex="-1"
-        @keydown.esc="close"
-        @keydown.tab="trapTab"
-      >
-        <header class="cx-dialog-head">
-          <h2 class="dialog-title">{{ title }}</h2>
-          <CloseButton variant="quiet" aria-label="关闭" :disabled="locked" @click="close" />
-        </header>
-        <div class="cx-dialog-body">
-          <slot />
-        </div>
-        <footer v-if="$slots.footer" class="cx-dialog-foot">
-          <slot name="footer" />
-        </footer>
-      </section>
-    </div>
+    <Transition name="cx-dialog">
+      <div v-if="open" class="cx-overlay" @mousedown.self="closeOnOverlay && close()">
+        <section
+          ref="panel"
+          class="cx-dialog"
+          :style="{ maxWidth: width }"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+          tabindex="-1"
+          @keydown.esc="close"
+          @keydown.tab="trapTab"
+        >
+          <header class="cx-dialog-head">
+            <h2 class="dialog-title">{{ title }}</h2>
+            <CloseButton variant="quiet" aria-label="关闭" :disabled="locked" @click="close" />
+          </header>
+          <div class="cx-dialog-body">
+            <slot />
+          </div>
+          <footer v-if="$slots.footer" class="cx-dialog-foot">
+            <slot name="footer" />
+          </footer>
+        </section>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -92,6 +94,8 @@ function close() {
   place-items: center;
   padding: 16px;
   background: var(--color-overlay);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .cx-dialog {
@@ -102,8 +106,9 @@ function close() {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevated);
+  box-shadow: var(--shadow-elevated), 0 2px 8px rgba(24, 34, 28, 0.06);
   outline: none;
+  overflow: hidden;
 }
 
 .cx-dialog-head {
@@ -111,23 +116,91 @@ function close() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 16px;
+  padding: 6px 8px 6px 22px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-
-
-
 .cx-dialog-body {
-  padding: 18px 20px;
+  padding: 20px 22px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .cx-dialog-foot {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 14px 20px;
+  padding: 12px 18px;
   border-top: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--paper) 45%, var(--paper-high));
+}
+
+.cx-dialog-enter-active,
+.cx-dialog-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.cx-dialog-enter-active .cx-dialog,
+.cx-dialog-leave-active .cx-dialog {
+  transition: transform 0.28s var(--ease-out-expo), opacity 0.2s ease;
+}
+
+.cx-dialog-enter-from,
+.cx-dialog-leave-to {
+  opacity: 0;
+}
+
+.cx-dialog-enter-from .cx-dialog,
+.cx-dialog-leave-to .cx-dialog {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+
+/* Phones: a bottom sheet with thumb-sized actions. */
+@media (max-width: 640px) {
+  .cx-overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .cx-dialog {
+    max-width: none !important;
+    max-height: calc(100dvh - 24px);
+    border-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .cx-dialog-head {
+    padding-left: 18px;
+  }
+
+  .cx-dialog-body {
+    padding: 16px 18px;
+  }
+
+  .cx-dialog-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .cx-dialog-foot :deep(.cx-btn) {
+    flex: 1;
+    height: 42px;
+  }
+
+  .cx-dialog-enter-from .cx-dialog,
+  .cx-dialog-leave-to .cx-dialog {
+    transform: translateY(40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-dialog-enter-active,
+  .cx-dialog-leave-active,
+  .cx-dialog-enter-active .cx-dialog,
+  .cx-dialog-leave-active .cx-dialog {
+    transition: none;
+  }
 }
 </style>

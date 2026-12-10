@@ -2,32 +2,40 @@
   <section>
     <div class="cx-page-head">
       <div>
+        <p class="cx-eyebrow">STUDENTS</p>
         <h1>学生管理</h1>
         <p>学生档案、关联的登录账户和开放学科。数据由学生服务保存。</p>
       </div>
-      <button type="button" class="cx-btn cx-btn-primary" :disabled="!options" @click="openCreate">新建学生</button>
+      <button type="button" class="cx-btn cx-btn-primary" :disabled="!options" @click="openCreate">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建学生
+      </button>
     </div>
-
-    <form class="cx-toolbar" @submit.prevent="search">
-      <input v-model="filters.name" class="cx-input" type="search" placeholder="按姓名搜索" aria-label="按姓名搜索">
-      <select v-model.number="filters.grade" class="cx-select" aria-label="年级" @change="search">
-        <option :value="0">全部年级</option>
-        <option v-for="g in options?.grades ?? []" :key="g.value" :value="g.value">{{ g.label }}</option>
-      </select>
-      <button type="submit" class="cx-btn">查询</button>
-    </form>
 
     <p v-if="notice" class="cx-alert cx-alert-ok" role="status">{{ notice }}</p>
     <p v-if="error" class="cx-alert" role="alert">{{ error }}</p>
 
     <div class="cx-card">
-      <div v-if="loading && !page" class="cx-state" aria-busy="true">正在加载…</div>
-      <div v-else-if="page && page.items.length === 0" class="cx-state">没有符合条件的学生</div>
+      <form class="cx-toolbar" @submit.prevent="search">
+        <input v-model="filters.name" class="cx-input cx-search name-filter" type="search" placeholder="按姓名搜索" aria-label="按姓名搜索">
+        <select v-model.number="filters.grade" class="cx-select" aria-label="年级" @change="search">
+          <option :value="0">全部年级</option>
+          <option v-for="g in options?.grades ?? []" :key="g.value" :value="g.value">{{ g.label }}</option>
+        </select>
+        <button type="submit" class="cx-btn">查询</button>
+        <span v-if="page" class="cx-toolbar-end">共 <b>{{ page.total }}</b> 名学生</span>
+      </form>
+
+      <div v-if="loading && !page" class="cx-skeleton" aria-busy="true" aria-label="正在加载"><span v-for="n in 6" :key="n"></span></div>
+      <div v-else-if="page && page.items.length === 0" class="cx-state">
+        <span class="cx-state-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.5v4c1.4 1.3 3.1 2 5 2s3.6-.7 5-2v-4"/></svg></span>
+        <strong>没有符合条件的学生</strong>
+        <span v-if="applied.name || applied.grade">换个姓名或年级再试试</span>
+      </div>
       <div v-else-if="page" class="cx-table-wrap">
         <table class="cx-table" :aria-busy="loading">
           <thead>
             <tr>
-              <th>姓名</th>
+              <th>学生</th>
               <th>年级</th>
               <th>开放学科</th>
               <th>创建日期</th>
@@ -36,19 +44,31 @@
           </thead>
           <tbody>
             <tr v-for="row in page.items" :key="row.id">
-              <td>
-                <strong class="student-name">{{ row.name }}</strong>
-                <span class="cx-mono">{{ row.id.slice(0, 8) }}</span>
+              <td class="cx-cell-main">
+                <div class="cx-who">
+                  <span class="cx-avatar" :class="avatarTone(row.id)" aria-hidden="true">{{ row.name.slice(0, 1) }}</span>
+                  <span class="cx-who-copy">
+                    <strong class="student-name">{{ row.name }}</strong>
+                    <small>
+                      <button
+                        type="button"
+                        class="cx-copy"
+                        :class="{ 'is-copied': copied === row.id }"
+                        :title="`复制完整 ID：${row.id}`"
+                        :aria-label="`复制 ${row.name} 的学生 ID`"
+                        @click="copy(row.id)"
+                      >{{ copied === row.id ? '已复制' : row.id.slice(0, 8) }}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+                    </small>
+                  </span>
+                </div>
               </td>
-              <td>{{ gradeLabel(row.grade) }}</td>
-              <td>
-                <span v-if="row.openSubjects === null" class="cx-muted">读取失败</span>
+              <td data-label="年级">{{ gradeLabel(row.grade) }}</td>
+              <td data-label="开放学科">
+                <span v-if="row.openSubjects === null" class="cx-status cx-status--danger">读取失败</span>
                 <span v-else-if="row.openSubjects.length === 0" class="cx-muted">未开放</span>
-                <template v-else>
-                  <span v-for="s in row.openSubjects" :key="s" class="cx-tag">{{ subjectLabel(s) }}</span>
-                </template>
+                <span v-else class="cx-tags"><span v-for="s in row.openSubjects" :key="s" class="cx-tag">{{ subjectLabel(s) }}</span></span>
               </td>
-              <td class="cx-muted">{{ formatDate(row.createdAt) }}</td>
+              <td data-label="创建日期" class="cx-muted cx-num">{{ formatDate(row.createdAt) }}</td>
               <td class="cx-actions">
                 <button type="button" class="cx-link" @click="openEdit(row)">编辑</button>
                 <button type="button" class="cx-link" :disabled="row.openSubjects === null" @click="openSubjects(row)">学科</button>
@@ -60,9 +80,15 @@
         </table>
       </div>
       <div v-if="page && page.total > 0" class="cx-pager">
-        <span>共 {{ page.total }} 名 · 第 {{ page.page }} / {{ pageCount }} 页</span>
-        <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">上一页</button>
-        <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">下一页</button>
+        <span>第 {{ page.page }} / {{ pageCount }} 页</span>
+        <span class="cx-pager-nav">
+          <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>上一页
+          </button>
+          <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">
+            下一页<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </span>
       </div>
     </div>
 
@@ -83,9 +109,14 @@
         <template v-if="!form.id">
           <div class="cx-field">
             <span>关联的登录账户（至少一个）</span>
-            <div v-for="a in form.accounts" :key="a.userId" class="cx-list-row">
-              <div><strong>{{ accountLabel(a) }}</strong><span class="cx-muted">{{ a.phone || '无手机号' }}</span></div>
-              <button type="button" class="cx-link cx-link-danger" @click="form.accounts = form.accounts.filter(x => x.userId !== a.userId)">移除</button>
+            <div v-if="form.accounts.length" class="cx-list">
+              <div v-for="a in form.accounts" :key="a.userId" class="cx-list-row">
+                <div class="cx-who">
+                  <span class="cx-avatar" :class="avatarTone(a.userId)" aria-hidden="true">{{ accountLabel(a).slice(0, 1).toUpperCase() }}</span>
+                  <span class="cx-who-copy"><strong>{{ accountLabel(a) }}</strong><small>{{ a.phone || '无手机号' }}</small></span>
+                </div>
+                <button type="button" class="cx-link cx-link-danger" @click="form.accounts = form.accounts.filter(x => x.userId !== a.userId)">移除</button>
+              </div>
             </div>
             <AccountSearch :api="api" :exclude-ids="form.accounts.map(a => a.userId)" @pick="a => form && form.accounts.push(a)" />
           </div>
@@ -140,6 +171,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import AccountSearch from '@shared/components/console/AccountSearch.vue'
+import { avatarTone, useConsoleCopy } from '@shared/composables/useConsoleCopy'
 import StudentAccountsDialog from './StudentAccountsDialog.vue'
 import {
   accountLabel, formatDate, optionLabel,
@@ -156,7 +188,7 @@ const error = ref('')
 const notice = ref('')
 const filters = reactive({ name: '', grade: 0 })
 // The filters of the last search; paging and reloads use these, not text typed since.
-let applied = { name: '', grade: 0 }
+const applied = reactive({ name: '', grade: 0 })
 
 interface StudentForm { id: string | null, name: string, grade: number, accounts: ConsoleAccount[], subjects: number[] }
 const form = ref<StudentForm | null>(null)
@@ -167,6 +199,7 @@ const saving = ref(false)
 const formError = ref('')
 let loadSequence = 0
 
+const { copied, copy } = useConsoleCopy()
 const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE_SIZE)))
 const gradeLabel = (value: number) => optionLabel(options.value?.grades ?? [], value)
 const subjectLabel = (value: number) => optionLabel(options.value?.subjects ?? [], value)
@@ -207,7 +240,7 @@ async function load(target = 1) {
 
 function search() {
   notice.value = ''
-  applied = { name: filters.name.trim(), grade: filters.grade }
+  Object.assign(applied, { name: filters.name.trim(), grade: filters.grade })
   void load(1)
 }
 
@@ -289,13 +322,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.cx-toolbar .cx-input {
-  width: 220px;
-}
-
-.student-name {
-  display: block;
-  font-weight: 500;
+.name-filter {
+  width: 240px;
 }
 
 .dialog-lead {
