@@ -35,7 +35,8 @@ async function prepare(file: File, policy: PagePolicy, label: string, status?: (
     const edge = Math.max(bitmap.width, bitmap.height)
     const pixels = bitmap.width * bitmap.height
     exceedsInputDimensions = edge > policy.maxInputEdge || pixels > policy.maxInputPixels
-    let scale = Math.min(1, policy.targetEdge / edge, Math.sqrt(policy.targetPixels / pixels))
+    const maxEdge = Math.min(policy.targetEdge, policy.targetPixels)
+    let scale = Math.min(1, maxEdge / edge, Math.sqrt(policy.targetPixels / pixels))
     if (scale === 1 && file.size <= policy.maxUploadBytes) return file
     const canvas = document.createElement('canvas')
     // A noisy PNG or a very small ingress ceiling can require another size reduction.
