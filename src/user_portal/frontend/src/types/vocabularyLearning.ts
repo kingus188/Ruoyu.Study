@@ -12,6 +12,8 @@ export interface VocabularyToday {
   newWords: { target: number; learned: number; exhausted?: boolean }
   learning?: { required: number; completed: number; fillReviewRequired: number; fillReviewCompleted: number }
   review: { inScopeRequired: number; inScopeCompleted: number; allDue: number }
+  /** Distinct words credited today from every source and the words assigned today; absent from older Lexarbor builds. */
+  dailyWords?: { counted: number; target: number }
   dayCompleted: boolean
   completedAt: string | null
   canLearnExtra: boolean
@@ -36,6 +38,7 @@ export interface VocabularyQuestion {
 }
 export type VocabularyNext = ({ status: 'question'; question: VocabularyQuestion } | { status: 'done'; reason: string }) & { extraBatch?: VocabularyExtraBatch | null }
 export interface VocabularyAnswer {
+  extraBatch?: VocabularyExtraBatch
   questionId: string
   result: 'Correct' | 'Wrong' | 'Unknown'
   correctOptionId: string | null

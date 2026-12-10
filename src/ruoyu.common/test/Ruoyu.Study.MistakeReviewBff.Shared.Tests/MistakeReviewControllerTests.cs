@@ -27,164 +27,12 @@ public class MistakeReviewControllerTests : TestBase
             .Returns(TestSubjectResolver.DefaultSubjects);
     }
 
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ReviewItem_ActualHttpClientPreservesManagedPendingUntilCompleted(bool completed)
-    {
-        SetupAuthenticatedClient(); ResetMistakeMock();
-        using var upstream = new HttpClient(new ManagedReviewHandler(completed)) { BaseAddress = new Uri("https://mistake.fixture") };
-        var actual = new MistakeHttpClient(upstream, Microsoft.Extensions.Logging.Abstractions.NullLogger<MistakeHttpClient>.Instance);
-        using var concreteFactory = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IMistakeHttpClient>();
-            services.AddSingleton<IMistakeHttpClient>(actual);
-        }));
-        using var concreteClient = concreteFactory.CreateClient();
-        concreteClient.DefaultRequestHeaders.Authorization = Client.DefaultRequestHeaders.Authorization;
-        using var response = await concreteClient.PostAsJsonAsync("/api/mistake/review-item", new {id="item-1",reviewStatus=3,subject=1,returnReason="Reason"});
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        json.RootElement.GetProperty("success").GetBoolean().Should().Be(completed);
-        if (!completed) json.RootElement.GetProperty("message").GetString().Should().Be("退回处理中，请稍后重试");
-        var output = Environment.GetEnvironmentVariable("MANAGED_RETURN_BFF_EVIDENCE");
-        if (!string.IsNullOrEmpty(output)) { Directory.CreateDirectory(output); await File.WriteAllTextAsync(Path.Combine(output,completed ? "completed.json" : "pending.json"),json.RootElement.GetRawText()); }
-    }
-    private sealed class ManagedReviewHandler(bool completed) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            // review-item reads the item's current subject before the review write (IKMMZ1).
-            if (request.Method == HttpMethod.Get)
-            {
-                request.RequestUri!.AbsolutePath.Should().Be("/api/mistakes/item-1");
-                using var fixture = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json"), ct));
-                var item = fixture.RootElement.GetProperty("item").GetRawText(); // subject 1, inside the test reviewer's subjects
-                return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage=request, Content=new StringContent("{\"success\":true,\"data\":" + item + "}", Encoding.UTF8, "application/json") };
-            }
-            request.Method.Should().Be(HttpMethod.Post); request.RequestUri!.AbsolutePath.Should().Be("/api/mistakes/item-1/review");
-            using var payload=JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)); payload.RootElement.GetProperty("reviewStatus").GetInt32().Should().Be(3);
-            return new HttpResponseMessage(completed ? HttpStatusCode.OK : HttpStatusCode.Accepted) { RequestMessage=request, Content=JsonContent.Create(new {success=true,data=new {success=completed,errorMessage=completed ? "" : "退回处理中，请稍后重试",errorKind=completed ? null : "return_pending",operationId="mistake-return:00000000-0000-0000-0000-000000000001",returnState=completed ? "Completed" : "Sending",sourceUploadId="synthetic-source",studentId="synthetic-student",removedImagePaths=Array.Empty<string>()}}) };
-        }
-    }
-
-    // ========== GET /api/mistake/review-detail/{sourceUploadId} ==========
-
-    [Fact]
-    public async Task ReviewDetail_ReturnsDetail()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        var grpcResponse = new MistakeItemsByUploadResult();
-        grpcResponse.Items.Add(new MistakeItemDto
-        {
-            Id = "item-1",
-            StudentId = "student-1",
-            Subject = 1,
-            Grade = 1,
-            SourceUploadId = "upload-1",
-            ReviewStatus = MistakeReviewStatus.PendingReview,
-            RootCause = "test cause",
-            CreatedAt = "2024-01-01",
-        });
-
-        Factory.MockMistakeClient
-            .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(grpcResponse);
-
-        // Act
-        var response = await Client.GetAsync("/api/mistake/review-detail/upload-1");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("item-1");
-        body.Should().Contain("upload-1");
-    }
-
-    // ========== POST /api/mistake/review-item ==========
-
-    [Fact]
-    public async Task ReviewItem_ConfirmsMistake()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        Factory.MockMistakeClient
-            .Setup(c => c.ReviewMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<MistakeReviewStatus>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
-        Factory.MockMistakeClient
-            .Setup(c => c.GetMistakeItemAsync("item-1", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MistakeItemDto { Id = "item-1", StudentId = "student-1", Subject = 1, SourceUploadId = "upload-1" });
-
-        var body = JsonContent.Create(new { id = "item-1", reviewStatus = 2, subject = 1 });
-
-        // Act
-        var response = await Client.PostAsync("/api/mistake/review-item", body);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("\"success\":true");
-    }
-
-    // ========== POST /api/mistake/add-item ==========
-
-    [Fact]
-    public async Task AddItem_CreatesMistake()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        Factory.MockMistakeClient
-            .Setup(c => c.AddMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<IReadOnlyList<MistakeSourceRegionDto>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new AddMistakeItemResult { Id = "new-item-1" });
-
-        var body = JsonContent.Create(new
-        {
-            studentId = "student-1",
-            subject = 1,
-            grade = 1,
-            sourceUploadId = "upload-1",
-            sourceRegions = new[] { new { sourceImagePath = "uploads/img.jpg" } }
-        });
-
-        // Act
-        var response = await Client.PostAsync("/api/mistake/add-item", body);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("new-item-1");
-        responseBody.Should().Contain("\"success\":true");
-    }
-
     // ========== GET /api/mistake/list ==========
 
-    [Fact]
-    public async Task MistakeList_WithStudentId_ReturnsList()
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("&grade=8", 8)]
+    public async Task MistakeList_WithStudentId_PassesGradeBeforePagination(string gradeQuery, int expectedGrade)
     {
         // Arrange
         SetupAuthenticatedClient();
@@ -192,14 +40,14 @@ public class MistakeReviewControllerTests : TestBase
 
         var grpcResponse = new MistakeItemPageResult
         {
-            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 11 },
         };
         grpcResponse.Items.Add(new MistakeItemDto
         {
             Id = "item-1",
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 1,
+            Subject = 2,
+            Grade = 8,
             SourceUploadId = "upload-1",
             ReviewStatus = MistakeReviewStatus.Confirmed,
             CreatedAt = "2024-01-01",
@@ -207,23 +55,31 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<MistakeReviewStatus>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
+                "student-1", 2, expectedGrade, MistakeReviewStatus.Confirmed, 2, 10,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(grpcResponse);
 
         // Act
-        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=2&page=2&pageSize=10" + gradeQuery);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("item-1");
         body.Should().Contain("\"success\":true");
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("13")]
+    [InlineData("invalid")]
+    public async Task MistakeList_InvalidGrade_RejectsBeforeQuery(string grade)
+    {
+        SetupAuthenticatedClient();
+        ResetMistakeMock();
+        using var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&grade=" + grade);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Factory.MockMistakeClient.Invocations.Should().BeEmpty();
     }
 
     [Fact]
@@ -284,187 +140,5 @@ public class MistakeReviewControllerTests : TestBase
         data.GetProperty("explanation").GetString().Should().Be("solution");
         data.GetProperty("knowledgePoints")[0].GetString().Should().Be("algebra");
         body.Should().Contain("\"success\":true");
-    }
-
-    // ========== POST /api/mistake/{id}/reanalyze ==========
-
-    [Fact]
-    public async Task Reanalyze_WithStudentId_Returns202()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        Factory.MockMistakeClient
-            .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MistakeItemDto
-            {
-                Id = "item-1",
-                StudentId = "student-1",
-                Subject = 1,
-                SourceUploadId = "upload-1",
-            });
-
-        Factory.MockMistakeClient
-            .Setup(c => c.ReanalyzeMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReanalyzeMistakeItemResult
-            {
-                Success = true,
-                JobId = "job-1",
-            });
-
-        var body = JsonContent.Create(new { teacherDescription = "test" });
-
-        // Act
-        var response = await Client.PostAsync("/api/mistake/item-1/reanalyze?studentId=student-1", body);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("job-1");
-    }
-
-    [Fact]
-    public async Task Reanalyze_WithoutStudentId_Returns400()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        var body = JsonContent.Create(new { teacherDescription = "test" });
-
-        // Act
-        var response = await Client.PostAsync("/api/mistake/item-1/reanalyze", body);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("缺少学生ID");
-    }
-
-    // ========== GET /api/mistake/reanalyze/jobs ==========
-
-    [Fact]
-    public async Task GetReanalyzeJobs_ReturnsJobs()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        var grpcResponse = new GetReanalyzeJobsResult { Success = true };
-        grpcResponse.Jobs.Add(new ReanalyzeJobDto
-        {
-            JobId = "job-1",
-            ItemId = "item-1",
-            StudentId = "student-1",
-            Status = MistakeReanalyzeJobStatus.Completed,
-            CreatedAt = "2024-01-01",
-        });
-
-        Factory.MockMistakeClient
-            .Setup(c => c.GetReanalyzeJobsAsync(
-                It.IsAny<string>(),
-                It.IsAny<IReadOnlyList<string>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(grpcResponse);
-
-        // Act
-        var response = await Client.GetAsync("/api/mistake/reanalyze/jobs?ids=job-1");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("job-1");
-        body.Should().Contain("\"success\":true");
-    }
-
-    // ========== GET /api/mistake/reanalyze/active-jobs ==========
-
-    [Fact]
-    public async Task GetActiveReanalyzeJobs_ReturnsJobs()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        var grpcResponse = new GetActiveReanalyzeJobsResult { Success = true };
-        grpcResponse.Jobs.Add(new ReanalyzeJobDto
-        {
-            JobId = "job-1",
-            ItemId = "item-1",
-            StudentId = "student-1",
-            Status = MistakeReanalyzeJobStatus.Running,
-            CreatedAt = "2024-01-01",
-        });
-
-        Factory.MockMistakeClient
-            .Setup(c => c.GetActiveReanalyzeJobsAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(grpcResponse);
-
-        // Act
-        var response = await Client.GetAsync("/api/mistake/reanalyze/active-jobs");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("job-1");
-        body.Should().Contain("\"success\":true");
-    }
-
-    // ========== POST /api/mistake/{id}/return ==========
-
-    [Fact]
-    public async Task ReturnMistake_ReturnsSuccess()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-        ResetMistakeMock();
-
-        Factory.MockMistakeClient
-            .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MistakeItemDto
-            {
-                Id = "item-1",
-                StudentId = "student-1",
-                Subject = 1,
-                SourceUploadId = "upload-1",
-            });
-
-        Factory.MockMistakeClient
-            .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DeleteMistakeItemResult { Success = true });
-
-        Factory.MockStudentClient
-            .Setup(c => c.MarkUploadRecordAsReturnedAsync(
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        var body = JsonContent.Create(new { returnReason = "test reason" });
-
-        // Act
-        var response = await Client.PostAsync("/api/mistake/item-1/return?studentId=student-1", body);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        responseBody.Should().Contain("\"success\":true");
-        responseBody.Should().Contain("退回成功");
     }
 }

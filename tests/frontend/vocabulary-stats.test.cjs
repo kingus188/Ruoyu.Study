@@ -76,3 +76,11 @@ for(const action of ['switch','logout','dispose'])test(`populated fill-letter co
  if(action==='switch')h.auth.selectedStudent.value={id:'student-b'};else if(action==='logout')h.auth.isLoggedIn.value=false;else h.dispose();await flush();resolve(response(data));await pending;await flush()
  const html=await render('VocabularyStats',{...h.state,...format});assert.doesNotMatch(html,/作答 777 次|错误 111 次|85.7%/);if(action!=='switch')assert.equal(h.state.errorProne.value,null);h.dispose()
 })
+test('accuracy rows carry a tone from the correct rate and the error ring only renders with a rate',async()=>{
+ const data=prone();data.items=[{...item,attemptCount:10,errorCount:4,errorRate:.4,englishToChinese:{attempts:5,errors:3,correctRate:.4999},chineseToEnglish:{attempts:0,errors:0,correctRate:null},fillLetters:{attempts:5,errors:1,correctRate:.8},partOfSpeechChoice:{attempts:2,errors:1,correctRate:.5}},{...item,wordKey:'other'}]
+ const h=harness('useVocabularyStats',url=>response(url.includes('/overview?')?overview:data));await flush()
+ const html=await render('VocabularyStats',{...h.state,...format})
+ for(const [tone,label] of [['tone-low','英→中'],['tone-none','中→英'],['tone-high','填字母'],['tone-mid','词性选择']])assert.match(html,new RegExp(`class="${tone}" role="group" aria-label="${label}：`))
+ assert.equal((html.match(/class="error-rate has-rate" style="--rate:0.4;"/g)||[]).length,1);assert.equal((html.match(/class="error-rate"[^>]*><strong>—<\/strong>/g)||[]).length,1)
+ h.dispose()
+})

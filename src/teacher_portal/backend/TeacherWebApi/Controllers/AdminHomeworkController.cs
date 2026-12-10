@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -179,6 +178,8 @@ public class AdminHomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return ForbidResult("无权查看未管辖学生的打卡进度");
 
+        if (await CheckAssignmentAccessAsync(id, canonicalStudentId, ct) is { } failure) return failure;
+
         var path = $"api/admin/homework/{id}/students-progress"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
@@ -210,34 +211,37 @@ public class AdminHomeworkController : ControllerBase
             return ForbidResult("无权查看未管辖学生的打卡记录");
         }
 
+        if (await CheckAssignmentAccessAsync(id, canonicalStudentId, ct) is { } failure) return failure;
+
         var path = $"api/admin/homework/{id}/student-calendar"
                    + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // GET /api/admin/homework/teacher/periodic-tasks: list the current teacher's tasks.
-    [HttpGet("teacher/periodic-tasks")]
-    public async Task<IActionResult> GetTeacherPeriodicTasks(
-        [FromQuery] int? subject,
-        [FromQuery] int? page,
-        [FromQuery] int? size,
-        CancellationToken ct)
+    private async Task<IActionResult?> CheckAssignmentAccessAsync(Guid id, string studentId, CancellationToken ct)
     {
-        var teacherId = ResolveTeacherIdFromClaims();
-        if (teacherId == null)
-            return ForbidResult("无法识别教师身份");
-
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
-            return ForbidResult("当前账号不具备教师权限");
-
-        var query = new StringBuilder($"api/admin/homework/teacher/periodic-tasks?teacherId={teacherId.Value}");
-        if (subject is > 0) query.Append($"&subject={subject.Value}");
-        if (page is > 0) query.Append($"&page={page.Value}");
-        if (size is > 0) query.Append($"&size={size.Value}");
-
-        var response = await _proxy.ForwardWithPathAsync("GET", query.ToString(), null, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
+        JsonObject? assignment;
+        try
+        {
+            using var response = await _proxy.ForwardWithPathAsync("GET", $"api/homework/{id}", null, ct);
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound)
+                return ForbidResult("无权查看此作业");
+            if (!response.IsSuccessStatusCode) return StatusCode(StatusCodes.Status502BadGateway);
+            var body = await response.Content.ReadFromJsonAsync<JsonObject>(ct);
+            assignment = body?["data"] as JsonObject;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        if (assignment?["subject"] is not JsonValue value || !value.TryGetValue<int>(out var subject)
+            || assignment["studentId"] is not JsonValue owner || !owner.TryGetValue<string>(out var ownerId))
+            return StatusCode(StatusCodes.Status502BadGateway);
+        if (!_subjectResolver.GetSubjectIds(User).Contains(subject)
+            || !string.Equals(ownerId, studentId, StringComparison.OrdinalIgnoreCase))
+            return ForbidResult("无权查看此作业");
+        return null;
     }
 
     /// <summary>
@@ -286,13 +290,8 @@ public class AdminHomeworkController : ControllerBase
     /// </summary>
     private async Task<ParsedPeriodicRequest> ParsePeriodicRequestAsync(CancellationToken ct)
     {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-
         // Normalize case variants and validate each present field before extracting values.
-        var result = HomeworkJsonParser.Parse(body, new[]
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
@@ -302,7 +301,7 @@ public class AdminHomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
             // Ignore the client teacherId value but still reject conflicting variants.
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
-        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray(), extractStudentId: false);
+        }.Concat(HomeworkAssignmentAttachments.Fields).ToArray(), ct, extractStudentId: false);
 
         if (!result.IsValid || result.Normalized == null)
         {

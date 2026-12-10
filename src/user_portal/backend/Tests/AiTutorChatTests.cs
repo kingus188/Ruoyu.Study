@@ -150,7 +150,7 @@ public sealed class AiTutorChatTests
         foreach (var prefix in new[] { "data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64," })
         foreach (var over in new[] { 0, 1 })
         {
-            using var r = Request(JsonSerializer.Serialize(new { messages = new[] { new { role = "user", content = "", image = prefix + new string('a', 6_000_000 - prefix.Length + over) } } }));
+            using var r = Request(JsonSerializer.Serialize(new { messages = new[] { new { role = "user", content = "", image = prefix + new string('a', AiTutorJson.ChatImageChars - prefix.Length + over) } } }));
             using var response = await client.SendAsync(r); Assert.Equal(over == 0 ? 200 : 400, (int)response.StatusCode);
         }
     }
@@ -180,7 +180,19 @@ public sealed class AiTutorChatTests
     }
 
     [Fact]
-    public async Task WholeInputAndNestedSerializationHaveExactByteBoundsAsync()
+    public async Task ChatRejectsDeclaredBodyOver128MiBAsync()
+    {
+        using var factory = new AiTutorFactory();
+        using var client = factory.CreateClient();
+        using var request = Request("{}");
+        request.Content!.Headers.ContentLength = AiTutorJson.ChatBytes + 1L;
+        using var response = await client.SendAsync(request);
+        Assert.Equal(413, (int)response.StatusCode);
+        Assert.Empty(factory.Handler.Calls);
+    }
+
+    [Fact]
+    public async Task ChatAcceptsInputsBeyondTheLegacyEightMiBBoundAsync()
     {
         using var f = new AiTutorFactory(); using var client = f.CreateClient(); f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("", media: "text/plain"));
         const string prefix = "{\"messages\":[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,";
@@ -195,9 +207,9 @@ public sealed class AiTutorChatTests
             using var r = Request(body);
             if (unknown) { r.Content = new StreamContent(new NonSeekableStream(Encoding.UTF8.GetBytes(body))); r.Content.Headers.ContentType = new("application/json"); }
             var before = f.Handler.Calls.Count;
-            using var response = await client.SendAsync(r); Assert.Equal(over == 0 ? 200 : 413, (int)response.StatusCode);
-            Assert.Equal(before + (over == 0 ? 1 : 0), f.Handler.Calls.Count);
-            if (over == 0) Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
+            using var response = await client.SendAsync(r); Assert.Equal(200, (int)response.StatusCode);
+            Assert.Equal(before + 1, f.Handler.Calls.Count);
+            Assert.Equal(AiTutorJson.MaxBytes + over, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
         }
         foreach (var over in new[] { 0, 1 })
         {
@@ -205,9 +217,9 @@ public sealed class AiTutorChatTests
             var body = prefix + new string('é', 1_000_000) + middle + new string('a', AiTutorJson.MaxBytes - overhead - 6_000_000 + over) + suffix;
             Assert.True(Encoding.UTF8.GetByteCount(body) < AiTutorJson.MaxBytes);
             var before = f.Handler.Calls.Count;
-            using var expanded = Request(body); using var e = await client.SendAsync(expanded); Assert.Equal(over == 0 ? 200 : 413, (int)e.StatusCode);
-            Assert.Equal(before + (over == 0 ? 1 : 0), f.Handler.Calls.Count);
-            if (over == 0) Assert.Equal(AiTutorJson.MaxBytes, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
+            using var expanded = Request(body); using var e = await client.SendAsync(expanded); Assert.Equal(200, (int)e.StatusCode);
+            Assert.Equal(before + 1, f.Handler.Calls.Count);
+            Assert.Equal(AiTutorJson.MaxBytes + over, Encoding.UTF8.GetByteCount(f.Handler.Calls.Last().Body));
         }
         foreach (var media in new[] { "text/plain", "application/json; charset=utf-16" })
         { using var r = Request(); r.Content!.Headers.ContentType = MediaTypeHeaderValue.Parse(media); using var response = await client.SendAsync(r); Assert.Equal(415, (int)response.StatusCode); }

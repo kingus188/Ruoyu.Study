@@ -2,46 +2,10 @@ using Ruoyu.Study.Common.Constants;
 
 namespace Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
-public class DuplicateImageInfoItem
-{
-    public int ImageIndex { get; set; }
-    public string UploadRecordId { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
-}
-
-public class ImageUploadResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public string UploadRecordId { get; set; } = string.Empty;
-    public int ImageCount { get; set; }
-    public List<DuplicateImageInfoItem> Duplicates { get; set; } = new();
-}
-
-public class ImageUploadCommitRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-    public List<string> PartIds { get; set; } = new();
-}
-
 public class CheckImagesRequest
 {
     public string StudentId { get; set; } = string.Empty;
     public List<string> ImageHashes { get; set; } = new();
-}
-
-public class AppendImagesRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-    public List<string> PartIds { get; set; } = new();
-}
-
-public class AppendImagesResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public int ImageCount { get; set; }
-    public List<DuplicateImageInfoItem> Duplicates { get; set; } = new();
 }
 
 public class CheckImagesResponse
@@ -55,17 +19,6 @@ public class ImageExistenceResultItem
     public bool Exists { get; set; }
     public string UploadRecordId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
-}
-
-public class UploadRecordListResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public int Total { get; set; }
-    public int TotalPages { get; set; }
-    public int Page { get; set; }
-    public int PageSize { get; set; }
-    public List<UploadRecordItem> Data { get; set; } = new();
 }
 
 public class UploadRecordItem
@@ -93,12 +46,6 @@ public class UploadRecordDetailResponse
 }
 
 public class UploadRecordDeleteResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-}
-
-public class UploadRecordResubmitResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;

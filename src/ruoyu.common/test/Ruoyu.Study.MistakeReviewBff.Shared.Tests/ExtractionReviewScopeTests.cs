@@ -21,7 +21,7 @@ public sealed class ExtractionReviewScopeTests
         students.Setup(s => s.GetStudentsByIdentityAccountIdStrictAsync("teacher", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StudentsByAccountResult { Students = [new() { Id = Student }] });
         var controller = new MistakeReviewController(mistakes.Object, students.Object, subjects.Object,
-            NullLogger<MistakeReviewController>.Instance, Mock.Of<IHttpClientFactory>())
+            NullLogger<MistakeReviewController>.Instance)
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "teacher")], "Test")) } }
@@ -39,22 +39,23 @@ public sealed class ExtractionReviewScopeTests
         f.Controller.Request.QueryString = new QueryString("?studentId=" + unlinked);
         var page = new MistakeItemPageResult();
         page.Items.Add(new MistakeItemDto { Subject = 2, StudentId = unlinked, SourceKind = kind, SourceUploadId = source });
-        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(unlinked, 0, 0, MistakeReviewStatus.Confirmed, 1, 20, default))
+        f.Mistakes.Setup(m => m.GetMistakeItemListAsync(unlinked, 2, 0, MistakeReviewStatus.Confirmed, 1, 20, default))
             .ReturnsAsync(page);
 
         Assert.IsType<ForbidResult>(await f.Controller.MistakeList(default));
     }
 
     [Theory]
-    [InlineData(Student, 200)]
-    [InlineData("unlinked", 403)]
-    public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, int expected)
+    [InlineData(Student, MistakeReviewStatus.Confirmed, 200)]
+    [InlineData(Student, MistakeReviewStatus.PendingReview, 404)]
+    [InlineData("unlinked", MistakeReviewStatus.Confirmed, 403)]
+    public async Task ExtractionPicturesKeepTheStaffStudentAssociation(string student, MistakeReviewStatus status, int expected)
     {
         var f = Fixture();
         var id = Guid.NewGuid();
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(id.ToString("D"), It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
         {
-            Id = id.ToString("D"), StudentId = student, Subject = 2, SourceUploadId = OwnUpload,
+            ReviewStatus = status, Id = id.ToString("D"), StudentId = student, Subject = 2, SourceUploadId = OwnUpload,
             SourceRegions = [new() { SourceImagePath = "mistakes/extractions/job/versions/key/crop.png" }]
         });
         var emenda = new Mock<Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient>(MockBehavior.Strict);

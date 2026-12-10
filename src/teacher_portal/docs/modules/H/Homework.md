@@ -11,7 +11,7 @@ Normal access, review and annotation rules are maintained in
 
 `RecordList.vue` uses `useHomework.fetchTeacherTasks` to request
 `GET /api/homework?studentId=...&page=...&size=...`. The BFF verifies managed-student
-access regardless of the creator. The page does not send a subject filter.
+access and the persisted subject assignment regardless of the creator. Lists, counts and pagination use one assigned subject at a time. The first assigned subject opens by default. Teachers can select another assigned subject on the page.
 The loaded page groups submitted Normal homework as awaiting review, pending
 Normal and check-in tasks as in progress, and reviewed Normal as reviewed.
 Changing students or signing out resets the status filter. Vocabulary homework
@@ -74,6 +74,12 @@ upgrade. Normal was already a single-student API; deploy the new frontend to
 remove its former repeated-request behavior. Deploy Homework and Teacher BFF
 before the frontend so all periodic callers are protected by server validation.
 
+## Question-bank worksheets
+
+For a single student's normal homework, enter the assignment title and open the question bank. The catalog starts at the student's grade where available. Select up to 100 questions for the assignment subject across grades and filter by type, level, tag or text. Repeated question IDs remain selected once. The selected list permits reordering and removal.
+
+Preview the A4 PDF before publication. Changing the title, selection or order requires reviewing a new PDF. The receipt expires after 24 hours. Assignment details offer a download of the reviewed file. The teacher BFF requires `WorksheetCatalog:Url` (Quaestura's base URL) and the matching `WorksheetCatalog:ReaderKey`. It checks the managed student and teaching subject, resolves all selected IDs again and projects only printable fields. See [ADR-0039](../../../../../docs/adr/0039-question-bank-homework-worksheets.md).
+
 ## Attachments and assignment management
 
 Normal and check-in creation share an attachment editor: up to 9 teacher images
@@ -85,7 +91,7 @@ attachment collection with image preview and safe external links.
 
 The detail response supplies separate `canEdit` and `canDelete` capabilities.
 Only the original creator who still manages the student may edit or delete.
-Other managing teachers retain review, annotation and read access. Submitted
+Other teachers managing that student and assigned that subject retain review, annotation and read access. Submitted
 homework cannot be deleted, including check-in tasks with any daily submission.
 The server rechecks this even if a student submits after the teacher opens the
 confirmation dialog. Legacy rows with no known creator remain readable.
@@ -119,9 +125,7 @@ all existing homework IDs, submissions, reviews, photos and batch metadata.
 New periodic tasks retain independent batch IDs; old multi-student batches and
 rows without a batch ID remain readable using the existing compatibility rules.
 
-`GET /api/admin/homework/teacher/periodic-tasks` remains a batch query for existing
-callers, separate from the current Homework page's student list. Progress and
-calendar routes require a managed `studentId`. A representative homework ID is
+Progress and calendar routes require a managed `studentId`. A representative homework ID is
 resolved to that student's row inside the batch, preserving historical photos.
 
 Clicking a check-in card opens `TaskProgressModal` with progress and
@@ -149,3 +153,5 @@ Run `npm run build` in the teacher frontend. In `backend`, run
 single-student IDs and authorization. Homework's domain, endpoint and repository
 checks cover persistence and historical batch compatibility. Controlled tests do
 not replace deployment validation of the desktop and mobile form.
+
+Periodic progress and calendar reads first check the assignment's subject and learner. Missing or forbidden assignments return 403. An unavailable or malformed assignment lookup returns 502 before any student activity is fetched.

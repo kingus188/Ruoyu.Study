@@ -142,6 +142,10 @@
         <textarea id="new-homework-instructions" v-model="assignmentInstructions" class="hw-input" placeholder="写下练习范围、完成要求，或打卡时需要提交的内容" maxlength="2000" rows="3" :disabled="isSubmitting"></textarea>
         <div class="hw-counter">{{ assignmentInstructions.length }} / 2000</div>
       </div>
+      <WorksheetPicker ref="worksheetPicker" v-if="visible && taskType==='normal' && homeworkStudentId" :key="homeworkStudentId+':'+selectedSubjectValue"
+        :student-id="homeworkStudentId" :student-name="studentName(homeworkStudentId)" :student-grade="selectedStudent?.grade || selectedStudent?.gradeName"
+        :subject="selectedSubjectValue ?? 0" :subject-name="getSubjectName(selectedSubjectValue ?? 0)" :title="title" :disabled="isSubmitting"
+        @change="(count,id)=>{worksheetCount=count;worksheetId=id}" />
       <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
       <div v-if="taskType === 'normal'" class="hw-field hw-grading">
         <div class="hw-label"><span>批阅方式</span><span class="hw-optional">学生提交前可见</span></div>
@@ -177,7 +181,7 @@
           :action="studentTabs && scopeReadable ? (editingScope ? '取消调整' : vocabPrefill ? '调整范围' : '选择词书') : undefined"
           :disabled="isSubmitting || handingBack || editingCount" @toggle="editingScope = !editingScope">
           <p v-if="!vocabEditorReady" class="empty-hint" role="status">正在读取当前设置…</p>
-          <p v-else-if="studentTabs && !scopeReadable" role="alert">词书范围读取失败。<button type="button" @click="loadVocabPlanStates">重试</button></p>
+          <p v-else-if="studentTabs && !scopeReadable" class="ip-alert" role="alert">词书范围读取失败。<button type="button" @click="loadVocabPlanStates">重试</button></p>
           <div v-else-if="studentTabs && !editingScope" class="scope-summary">
             <template v-if="vocabPrefill">
               <p>{{ vocabPrefill.controller === 'Teacher' ? '老师安排' : '学生管理' }}</p>
@@ -251,13 +255,14 @@
         <span v-if="isSubmitting" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-else-if="savesSettings" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-        <span>{{ savesSettings ? (isSubmitting ? '保存中...' : '保存设置') : isSubmitting ? '创建中...' : '创建任务' }}</span>
+        <span>{{ savesSettings ? (isSubmitting ? '保存中...' : '保存设置') : isSubmitting ? '创建中...' : worksheetId && taskType==='normal' ? '布置作业' : '创建任务' }}</span>
       </button>
     </template>
   </BaseDrawer>
 </template>
 
 <script setup lang="ts">
+import WorksheetPicker from './WorksheetPicker.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
 
 import { ref, computed, watch, onUnmounted } from 'vue'
@@ -314,7 +319,6 @@ const { createNormalHomework, createPeriodicTask } = useHomework()
 const {
   fetchStudentPlan,
   fetchCatalogBooks,
-  fetchCatalogUnits,
   assignVocabularyPlans,
   updateVocabPlan,
   revokeVocabAssignment,
@@ -341,6 +345,8 @@ let homeworkGeneration = 0
 const attachmentDraft = ref<AssignmentDraft>({ images: [], links: [] })
 // Daily vocabulary settings keep their own target selection.
 const selectedStudentIds = ref<string[]>([])
+const worksheetPicker = ref<InstanceType<typeof WorksheetPicker>>()
+const worksheetCount = ref(0), worksheetId = ref('')
 const selectedSubjectValue = ref<number | null>(null)
 const title = ref('')
 const assignmentInstructions = ref('')
@@ -445,6 +451,7 @@ const getSubjectName = (subj: number): string => {
   return option?.displayName || `学科 ${subj}`
 }
 
+watch([homeworkStudentId,selectedSubjectValue,taskType,()=>props.visible],()=>{worksheetCount.value=0;worksheetId.value=''}, {flush:'sync'})
 const canSubmit = computed(() => {
   if (!props.visible) return false
   if (taskType.value === 'vocabulary') {
@@ -454,6 +461,7 @@ const canSubmit = computed(() => {
     if (!vocabScope.value?.ready || !vocabScope.value.segments.length) return false
     return true
   }
+  if (taskType.value==='normal' && worksheetCount.value && !worksheetId.value) return false
   if (!students.value.some(student => student.id === homeworkStudentId.value)) return false
   if (!title.value.trim() || attachmentDraft.value.busy) return false
   if (attachmentDraft.value.links.some(link => !/^https?:\/\/\S+$/i.test(link.trim()))) return false
@@ -846,6 +854,7 @@ const handleSubmit = async () => {
       const result = taskType.value === 'normal'
         ? await createNormalHomework({
           ...common,
+          worksheetId: worksheetId.value || undefined,
           gradingType: gradingType.value,
           maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
           deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
@@ -860,6 +869,7 @@ const handleSubmit = async () => {
       if (result.success) {
         finishWithSuccess(`已给 ${studentName(studentId)} 创建${taskLabel}`)
       } else {
+        if (result.errorCode === 'WORKSHEET_EXPIRED') worksheetPicker.value?.invalidate()
         const message = result.message || `创建${taskLabel}失败`
         resultPanel.value = {
           success: false,

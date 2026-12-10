@@ -1,5 +1,6 @@
 <template>
-  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'">
+  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'"
+    :data-defer-update="editing || showSubmit || saving || uploading || writingPhoto ? '' : undefined">
     <header v-if="!mode" class="notebook-head">
       <h2>补充生词</h2>
       <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>
@@ -821,17 +822,29 @@ select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; bac
 }
 @media (max-width: 480px) { .items li { flex-wrap: wrap; } .search { flex-wrap: wrap; } }
 .entry-actions { display: contents; }
-.query-results { padding: 0 16px; }
+/* Student notebook lookup results: a compact dictionary list. Word, part of speech and meaning share
+   one line, the added date sits at the right, and badges and actions follow underneath only when present. */
+.query-results { gap: 8px; padding: 0; border: 0; background: transparent; }
 .query-results .notebook-list { border-top: 0; }
-.paged { gap: 0; }
-.items.paged li:last-child { border-bottom: 0; }
-.items.paged li { position: relative; flex-wrap: wrap; gap: 5px 10px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; }
-.paged .item-text { flex: 1 1 55%; }
-.paged .entry-actions { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.items.paged { gap: 0; }
+.items.paged li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text date" "actions actions"; align-items: baseline; gap: 2px 12px; padding: 11px 2px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; background: transparent; }
+.paged .item-text { grid-area: text; font-size: 14px; line-height: 1.55; color: var(--color-text-secondary); }
+.paged .item-text > b { margin-right: 6px; font: 600 17px/1.35 var(--font-sans); color: var(--color-text-primary); }
+.paged .item-text > i { margin-right: 2px; font-size: 13px; }
+.paged .added-date { grid-area: date; color: var(--color-text-tertiary); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.paged .entry-actions { grid-area: actions; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
 .paged .entry-actions:not(:has(button, .badge)) { display: none; }
-.paged .item-text > b { display: block; font: 600 19px/1.5 var(--font-sans); }
-.paged .added-date { color: var(--color-text-tertiary); font-size: 12px; }
-.paged .badges { flex-basis: auto; flex-wrap: wrap; }
+.paged .badges { flex-wrap: wrap; }
 .paged .badges:empty { display: none; }
-.paged .link { align-self: center; }
+.paged .link { min-height: 32px; padding: 4px 8px; margin-left: -4px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--color-brand); }
+.paged .link:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+.paged .link[aria-label^="移除"] { font-weight: 400; color: var(--color-text-tertiary); }
+.paged .link[aria-label^="移除"]:hover:not(:disabled) { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
+.paged .resubmit { grid-column: 1 / -1; margin-top: 8px; }
+/* Two columns once the student notebook is wide enough. While an edit form is open the list returns to
+   one column, so the form gets the full width without leaving a gap or reordering the words. */
+@container (min-width: 760px) {
+  .items.paged { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .items.paged:has(li.editing) { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

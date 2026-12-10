@@ -2,6 +2,8 @@
 
 Teacher Portal hosts the administration console for teaching staff and mistake items ([ADR-0030](../../../../docs/adr/0030-portal-hosted-administration.md)). Sign-in, the session, CSRF and the API boundary are the shared [AdminConsole.Shared](../../../ruoyu.common/docs/bff-shared/AdminConsole.md) library; this page records only what is specific to Teacher Portal.
 
+The side navigation lists three areas, **教师**, **错题** and **激励语**; the URL hash (`#teachers`, `#mistakes`, `#quotes`) keeps the open one. A mistake row opens its details on click.
+
 ## Where it lives
 
 Teacher Web is published under `/teacher/` (through User Web and the public entry), so the whole console lives under that prefix:
@@ -22,6 +24,7 @@ Teaching Staff owns the teacher records in `ruoyu_teacher`.
 | `POST /teacher/api/console/teachers` | Makes an account a teacher with at least one subject. SignaCore must know the account (`502 identity_unavailable` when it cannot answer), the account must be active and have a phone, because teacher records are unique by phone. The stored id, phone and name are SignaCore's. A legacy teacher added by that phone without an account is linked and gets the chosen subjects; a phone already bound to another account answers `409 phone_in_use`, an existing teacher `409 already_teacher`. |
 | `PUT /teacher/api/console/teachers/{userId}/subjects` | Replaces the subjects (at least one). The id is used as the record stores it. |
 | `DELETE /teacher/api/console/teachers/{userId}` | Revokes the teacher role. `DELETE …/teachers/by-phone/{phone}` removes only a legacy teacher with no account linked (`409 linked_teacher` otherwise). |
+| `PUT /teacher/api/console/teachers/{userId}/student-access` | Accepts `{"enabled":true}` or `{"enabled":false}`. In Teacher Management, select the student access cell to grant or revoke learner-mode access for every profile linked to that account. New and existing teachers start with access off. |
 | `GET /teacher/api/console/subjects` | The nine subjects. |
 
 ## Mistake items

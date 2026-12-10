@@ -109,6 +109,95 @@ test('compact grading and review feedback retain legacy values without inventing
   } finally { h.stop() }
 })
 
+test('a reviewed detail leads with the result, numbers its pictures and keeps appending secondary', async () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    await detail.ui.loadDetail(); await flush()
+    const nodes = detail.render().nodes
+    const at = cls => nodes.findIndex(node => node?.props?.class === cls)
+    assert(at('detail-section review-section') >= 0 && at('detail-section review-section') < at('image-grid'), 'the review result comes before the submission')
+    assert.equal(nodes.find(node => node?.props?.class === 'review-result-value').children, '92', 'the number is its own large span')
+    assert.equal(nodes.filter(node => node?.props?.class === 'image-index').map(node => node.children).join(), '1,2')
+    assert.equal(nodes.filter(node => node?.props?.class === 'image-mark').length, 1, 'only the annotated picture carries the 批注 badge')
+    const quota = nodes.find(node => node?.props?.class === 'upload-quota')
+    assert(quota, 'appending shows how many pictures are already uploaded')
+    const button = nodes.find(node => node?.type === 'button' && /\baction-btn\b/.test(node?.props?.class ?? ''))
+    assert.equal(button.props.class, 'action-btn outline', 'appending to reviewed work is an outlined, secondary action')
+
+    detail.ui.homework.value = { ...reviewed, status: 1, detail: { imagePaths: [] } }
+    const pendingNodes = detail.render().nodes
+    assert.equal(pendingNodes.some(node => node?.props?.class === 'upload-quota'), false, 'first submission has no quota line')
+    assert.equal(pendingNodes.find(node => node?.type === 'button' && /\baction-btn\b/.test(node?.props?.class ?? '')).props.class, 'action-btn primary')
+  } finally { h.stop() }
+})
+
+test('submitting expands inside the detail drawer and its footer sends the panel', async () => {
+  let answer = false
+  const asked = []
+  const h = harness({ window: { confirm: message => { asked.push(message); return answer } }, HTMLElement: class {} })
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    await detail.ui.loadDetail(); await flush()
+    const panelOf = nodes => nodes.findIndex(node => node?.type?.name?.endsWith('/HomeworkSubmitPanel.vue'))
+    const buttons = nodes => nodes.filter(node => node?.type === 'button' && /\baction-btn\b/.test(node?.props?.class ?? ''))
+    assert.equal(panelOf(detail.render().nodes), -1, 'nothing is expanded until the student asks')
+
+    buttons(detail.render().nodes).find(node => node.props.class === 'action-btn outline').props.onClick()
+    await flush()
+    let nodes = detail.render().nodes
+    const review = nodes.findIndex(node => node?.props?.class === 'detail-section review-section')
+    assert(panelOf(nodes) >= 0 && panelOf(nodes) < review, 'the panel opens near the top, above the review')
+    assert.equal(buttons(nodes).length, 2, 'the footer holds only 取消 and the submit button')
+    assert.equal(nodes.find(node => node?.props?.class === 'composer-summary').children, '添加图片或填写备注后即可提交')
+    assert.equal(buttons(nodes).find(node => /composer-submit/.test(node.props.class)).props.disabled, true)
+
+    buttons(nodes).find(node => /composer-cancel/.test(node.props.class)).props.onClick()
+    assert.equal(detail.ui.composer.value, null, 'an empty panel closes without asking')
+    assert.equal(asked.length, 0)
+
+    detail.ui.openComposer('normal')
+    detail.ui.normalDraft.comments = '第 3 题不确定'
+    detail.ui.handleClose()
+    assert.equal(detail.ui.composer.value, 'normal', 'closing the drawer keeps a draft unless the student confirms')
+    answer = true
+    detail.ui.cancelComposer()
+    assert.equal(detail.ui.composer.value, null)
+    assert.equal(detail.ui.normalDraft.comments, '', 'discarding clears the draft')
+    assert.deepEqual([...asked], ['放弃已选的图片和备注？', '放弃已选的图片和备注？'])
+
+    detail.ui.homework.value = { ...reviewed, homeworkType: 'PeriodicCheckIn', status: 1 }
+    detail.ui.openDailySubmit('2026-12-08')
+    nodes = detail.render().nodes
+    const checkIn = nodes.find(node => node?.type?.name?.endsWith('/CheckInSubmitPanel.vue'))
+    assert.equal(checkIn.props.date, '2026-12-08', 'check-in also expands in place')
+    assert.equal(panelOf(nodes), -1)
+  } finally { h.stop() }
+})
+
+test('the deadline counts down for pending work and flags overdue work like the list card', () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    const now = new Date()
+    const endOfDay = offset => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 23, 59, 59, 999).toISOString()
+    for (const [status, deadline, expected] of [
+      [1, endOfDay(3), { text: '还剩 3 天', tone: 'later' }],
+      [1, endOfDay(1), { text: '明天截止', tone: 'soon' }],
+      [1, endOfDay(0), { text: '今天截止', tone: 'soon' }],
+      [1, new Date(now.getTime() - 3_600_000).toISOString(), { text: '已过截止', tone: 'overdue' }],
+      [2, new Date(now.getTime() - 3_600_000).toISOString(), { text: '已过截止', tone: 'overdue' }],
+      [2, endOfDay(3), null],
+      [3, new Date(now.getTime() - 3_600_000).toISOString(), null],
+      [1, undefined, null],
+      [1, 'not-a-date', null],
+    ]) {
+      detail.ui.homework.value = { ...reviewed, status, deadline }
+      assert.equal(JSON.stringify(detail.ui.deadlineHint.value), JSON.stringify(expected), `${status} ${deadline}`)
+    }
+  } finally { h.stop() }
+})
+
 test('a reviewed picture shows the teacher annotations in the thumbnail and the full-size preview', async () => {
   const h = harness()
   try {

@@ -18,6 +18,49 @@ public sealed class EmendaHttpBoundaryTests
 {
     private const string Student = "student-Alpha_1";
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task QuestionResponsesExposeOneOrderedImageList(bool hasPrimary, bool hasCrops)
+    {
+        var itemId = Guid.NewGuid();
+        var first = new EmendaRegion(Guid.NewGuid(), 0, 0, 1, 1);
+        var second = first with { SourceId = Guid.NewGuid() };
+        var question = new EmendaQuestion(Guid.NewGuid(), "12", 2, "Question", null, "", "", "unknown", "", [first, second]);
+        string ItemImage(int index) => $"/api/mistake/{itemId}/images/{index}?studentId={Student}";
+        EmendaDisplayLinks Links(int index) => new(ItemImage(index) + "&size=small", ItemImage(index) + "&size=thumbnail",
+            ItemImage(index) + "&size=small", ItemImage(index) + "&size=medium", ItemImage(index));
+        var view = new EmendaQuestionView(question, itemId, false, hasCrops ?
+            [new("first", 100, 25, first.SourceId, first, 30, "hash") { Links = Links(0) },
+             new("second", 80, 35, second.SourceId, second, 40, "hash") { Links = Links(1) }] : [])
+        {
+            PrimaryImage = hasPrimary ? new("composed", 120, 60, 70, "hash", Links(0)) : null
+        };
+        var job = new EmendaJob(Guid.NewGuid(), Student, 7, "Succeeded", 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [view]);
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        upstream.Setup(c => c.GetJobAsync(job.Id, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        upstream.Setup(c => c.WithResultSummaryAsync(job, It.IsAny<CancellationToken>(), null)).ReturnsAsync(job);
+        upstream.Setup(c => c.ListJobsAsync(Student, 1, It.IsAny<CancellationToken>())).ReturnsAsync([job]);
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        using var factory = Configure(fixture, upstream, new EmendaServiceOptions { Enabled = true });
+        using var client = factory.CreateClient();
+        SignIn(client);
+        var detail = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/emenda/extractions/{job.Id}?studentId={Student}");
+        var list = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/emenda/extractions?studentId={Student}");
+        foreach (var result in new[] { detail.GetProperty("data"), list.GetProperty("data")[0] })
+        {
+            var entry = result.GetProperty("questions")[0];
+            Assert.False(entry.TryGetProperty("primaryImage", out _));
+            var images = entry.GetProperty("images").EnumerateArray().ToArray();
+            int[] expectedWidths = hasPrimary ? [120] : hasCrops ? [100, 80] : [];
+            Assert.Equal(expectedWidths, images.Select(image => image.GetProperty("width").GetInt32()));
+            Assert.Equal(Enumerable.Range(0, expectedWidths.Length).Select(ItemImage),
+                images.Select(image => image.GetProperty("links").GetProperty("originalUrl").GetString()));
+        }
+    }
+
     [Fact]
     public async Task AnonymousOptionsAndBusinessRequestsAreUnauthorizedAndUncacheable()
     {
@@ -29,6 +72,31 @@ public sealed class EmendaHttpBoundaryTests
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.True(response.Headers.CacheControl?.NoStore);
         }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("  Check page two  ")]
+    public async Task WholeWorksheetForwardsOnlyTheCurrentOptionalHint(string? hint)
+    {
+        var jobId = Guid.NewGuid();
+        var key = Guid.NewGuid();
+        var job = new EmendaJob(jobId, Student, 7, "Succeeded", 1, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+            [new(Guid.NewGuid(), "original.png", "image/png", 3, "hash", 10, 10, 1)], []);
+        var upstream = new Mock<IEmendaHttpClient>(MockBehavior.Strict);
+        upstream.Setup(c => c.GetJobAsync(jobId, It.IsAny<CancellationToken>())).ReturnsAsync(job);
+        upstream.Setup(c => c.ReanalyzeAsync(job, 1, key, hint == null ? "" : hint.Trim(),
+            It.Is<int[]>(s => s.Length == 9), It.IsAny<CancellationToken>())).ReturnsAsync("Queued");
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = Student }] };
+        using var factory = Configure(fixture, upstream, new EmendaServiceOptions { Enabled = true, TaskReanalysisEnabled = true });
+        using var client = factory.CreateClient();
+        SignIn(client);
+        var body = new Dictionary<string, object> { ["expectedVersion"] = 1, ["requestKey"] = key };
+        if (hint is not null) body.Add("instruction", hint);
+        using var response = await client.PostAsJsonAsync($"/api/emenda/extractions/{jobId}/reanalyze?studentId={Student}", body);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        upstream.VerifyAll();
     }
 
     [Fact]

@@ -25,7 +25,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, method: req.method, fields: Object.keys(body) })
     if (url.pathname.endsWith('-login') || url.pathname === '/api/auth/me') {
-      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, isTeacher: false }); return
+      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, studentLookupConfirmed: true, isTeacher: false }); return
     }
     if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
     if (url.pathname === '/api/student/open-subjects') { ok([{ subject: 3, subjectName: '英语' }]); return }

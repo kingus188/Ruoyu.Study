@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,18 +24,15 @@ public class HomeworkController : ControllerBase
     private readonly HomeworkProxyService _proxy;
     private readonly StudentAuthorizationService _authz;
     private readonly IStudentHttpClient _studentClient;
-    private readonly ILogger<HomeworkController> _logger;
 
     public HomeworkController(
         HomeworkProxyService proxy,
         StudentAuthorizationService authz,
-        IStudentHttpClient studentClient,
-        ILogger<HomeworkController> logger)
+        IStudentHttpClient studentClient)
     {
         _proxy = proxy;
         _authz = authz;
         _studentClient = studentClient;
-        _logger = logger;
     }
 
     // GET /api/homework/{id}: homework details with studentId in the query.
@@ -50,6 +46,19 @@ public class HomeworkController : ControllerBase
         var path = $"api/homework/{id}{BuildVerifiedQuery(verifiedStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    [HttpGet("{id:guid}/worksheet")]
+    public async Task<IActionResult> DownloadWorksheet(Guid id, [FromQuery] string? studentId, CancellationToken ct)
+    {
+        var learner = await _authz.ValidateAsync(User, studentId, ct);
+        if (learner == null) return StudentAuthorizationService.Forbidden("无权下载该学生的作业");
+        using var response = await _proxy.ForwardWithPathAsync("GET",
+            $"api/homework/worksheets/{id}/download?studentId={Uri.EscapeDataString(learner)}", null, ct);
+        Response.Headers.CacheControl = "private, no-store";
+        if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode);
+        if (response.Content.Headers.ContentType?.MediaType != "application/pdf") return StatusCode(502);
+        return File(await response.Content.ReadAsByteArrayAsync(ct), "application/pdf");
     }
 
     // GET /api/homework: list query.
@@ -124,30 +133,16 @@ public class HomeworkController : ControllerBase
     /// </summary>
     private async Task<(JsonObject? normalized, string? studentId)> NormalizeSubmitBodyAsync(CancellationToken ct)
     {
-        var body = await ReadRawBodyAsync(ct);
-
-        var result = HomeworkJsonParser.Parse(body, new[]
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("partIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
-        });
+        }, ct);
 
         return result.IsValid
             ? (result.Normalized, result.StudentId)
             : (null, null);
-    }
-
-    /// <summary>
-    /// Reads the raw request body and returns null for an empty body.
-    /// </summary>
-    private async Task<string?> ReadRawBodyAsync(CancellationToken ct)
-    {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-        return string.IsNullOrWhiteSpace(body) ? null : body;
     }
 
     /// <summary>

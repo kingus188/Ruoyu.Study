@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using WebApi.Models;
+using WebApi.Services;
 
 namespace WebApi.Controllers;
 
@@ -16,7 +16,6 @@ public class AuthController : ControllerBase
     private readonly IIdentitySmsService _smsService;
     private readonly IIdentityTokenExchange _tokenExchange;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
@@ -24,14 +23,12 @@ public class AuthController : ControllerBase
         IIdentitySmsService smsService,
         IIdentityTokenExchange tokenExchange,
         IHttpClientFactory httpClientFactory,
-        IConfiguration configuration,
         ILogger<AuthController> logger)
     {
         _studentInfoFetcher = studentInfoFetcher;
         _smsService = smsService;
         _tokenExchange = tokenExchange;
         _httpClientFactory = httpClientFactory;
-        _configuration = configuration;
         _logger = logger;
     }
 
@@ -132,7 +129,14 @@ public class AuthController : ControllerBase
             };
 
             var userId = response.UserInfo.UserId;
-            await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
+            var membership = await TeacherMembership.ReadAsync(_httpClientFactory, userId,
+                request.Grant == IdentityTokenGrant.Sms ? request.Phone : null, $"Bearer {response.AccessToken}", cancellationToken);
+            if (membership == null) return StatusCode(503);
+            loginResult.IsTeacher = membership.IsTeacher;
+            loginResult.StudentPortalEnabled = membership.StudentPortalEnabled;
+            loginResult.HasStudent = false;
+            loginResult.Students = [];
+            if (!loginResult.IsTeacher || membership.StudentPortalEnabled) await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
 
             return Ok(loginResult);
         }
@@ -171,8 +175,10 @@ public class AuthController : ControllerBase
             var response = await PortalSwitchGrant.ExchangeAsync(
                 _tokenExchange, User, request.RefreshToken, "user", cancellationToken);
             if (response == null) return Unauthorized();
+            var membership = HttpContext.Items[typeof(TeacherMembership)] as TeacherMembership;
             var result = new LoginResponse
             {
+                IsTeacher = membership?.IsTeacher == true, StudentPortalEnabled = membership?.StudentPortalEnabled == true,
                 Success = true, AccessToken = response.AccessToken, RefreshToken = response.RefreshToken,
                 ExpiresIn = response.ExpiresIn, ExpiresAt = response.ExpiresAt,
                 UserInfo = new WebApi.Models.UserInfo
@@ -195,6 +201,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -219,8 +226,13 @@ public class AuthController : ControllerBase
             }
         };
 
-        await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
-
+        var membership = await TeacherMembership.ReadCallerAsync(HttpContext, _httpClientFactory);
+        if (membership == null) return StatusCode(503);
+        loginResult.IsTeacher = membership.IsTeacher;
+        loginResult.StudentPortalEnabled = membership.StudentPortalEnabled;
+        loginResult.HasStudent = false;
+        loginResult.Students = [];
+        if (!loginResult.IsTeacher || membership.StudentPortalEnabled) await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
         return Ok(loginResult);
     }
 
@@ -232,60 +244,12 @@ public class AuthController : ControllerBase
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? User.FindFirst("sub")?.Value
                      ?? string.Empty;
-        var phone = User.FindFirst("phone")?.Value
-                    ?? User.FindFirst("phone_number")?.Value
-                    ?? string.Empty;
-
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
         }
 
-        var teacherPortalUrl = _configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
-
-        try
-        {
-            using var httpClient = _httpClientFactory.CreateClient("TeacherPortal");
-            httpClient.Timeout = TimeSpan.FromSeconds(3);
-
-            // Passthrough the caller's JWT so Teacher Portal can authorize the request
-            // via its [Authorize] policy on the check-teacher endpoint.
-            using var request = new HttpRequestMessage(HttpMethod.Get,
-                $"{teacherPortalUrl}/api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone)}");
-            var authorization = Request.Headers.Authorization.ToString();
-            if (!string.IsNullOrEmpty(authorization))
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", authorization);
-            }
-
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-
-            if (response.IsSuccessStatusCode)
-            {
-                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken);
-                return Ok(new { isTeacher = result.GetProperty("isTeacher").GetBoolean() });
-            }
-
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning("Teacher access lookup failed. ErrorType={ErrorType}", ex.GetType().Name);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
-    }
-
-    [HttpGet("teacher-portal-config")]
-    [AllowAnonymous]
-    public IActionResult GetTeacherPortalConfig()
-    {
-        // url is intentionally empty: user_portal and teacher_portal are deployed under the
-        // same domain (e.g. https://ry.zhoufan.asia) with teacher_portal at the /teacher/ path
-        // prefix. The frontend builds a relative "/teacher{ ssoPath }" form action, which the
-        // browser resolves against the current origin. Same-origin → localStorage is shared,
-        // so SSO response HTML's localStorage.setItem('teacherAuthToken', ...) is readable by
-        // teacher_portal. Changing the deployment domain requires NO config update.
-        var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-        return Ok(new { url = "", ssoPath });
+        var membership = await TeacherMembership.ReadCallerAsync(HttpContext, _httpClientFactory);
+        return membership != null ? Ok(new { isTeacher = membership.IsTeacher, studentPortalEnabled = membership.StudentPortalEnabled }) : StatusCode(503);
     }
 }

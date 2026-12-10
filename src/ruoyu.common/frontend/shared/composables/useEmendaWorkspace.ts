@@ -13,8 +13,9 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_REMOVE_UNAVAILABLE') return '识题服务暂未开放移除错题，请稍后再试。'
     if (error.code === 'EMENDA_REANALYSIS_UNAVAILABLE') return '按提示重新分析即将开放。'
     if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
-    if (error.code === 'EMENDA_CLARIFY_INSTRUCTION') return '未能确定是哪道题，请补充页码、题号或题干再试。'
     if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
+    if (error.code === 'EMENDA_START_UNAVAILABLE') return '错题分析服务暂未开放手动开始，请稍后再试。'
+    if (error.code === 'EMENDA_NOT_STARTED') return '这组照片还没有开始分析，请在上传记录中点击「分析」。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
     if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
@@ -45,13 +46,25 @@ export function isRecognizedMistake(view: EmendaQuestionView) {
 export function isRequestedCorrect(view: EmendaQuestionView) {
   return view.question.outcome === 'correct' && view.includedByRequest === true
 }
-export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string) => void) {
+type JobReceipt = { jobArchived?: boolean; jobDeleted?: boolean }
+
+function closesUpload(receipt: JobReceipt) {
+  return receipt.jobArchived === true || receipt.jobDeleted === true
+}
+
+export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionId: string, uploadClosed?: boolean) => void, onReturnToList?: () => void) {
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
-  const listPreview = ref<EmendaJob | null>(null)
-  const displayedJob = computed(() => selected.value ?? listPreview.value)
-  const questions = computed(() => (displayedJob.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
+  // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
+  const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
+  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
+  const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
+  const sourceOrder = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index])))
+  function firstSourceIndex(view: EmendaQuestionView) {
+    return sourceOrder.value.get(view.question.regions[0]?.sourceId ?? '') ?? Infinity
+  }
+  const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstSourceIndex(a) - firstSourceIndex(b)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
   const uploadPercent = ref(0)
@@ -62,8 +75,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const removingId = ref(''), removalError = ref<{ id: string; text: string } | null>(null)
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
-  let poll: number | undefined
-  let pollsRemaining = 30
   let listPoll: number | undefined
   let listReadsRemaining = 30
   const learnerPages = new Map<number, EmendaJob[]>()
@@ -75,7 +86,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const adjustmentKeys = new Map<string, { instruction: string; key: string; version: number; itemId: string }>()
   const itemReads = new Map<string, number>()
   const visible = computed(() => options.value?.enabled === true)
-  const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status)
+  const active = (job: EmendaJob) => ['Staging', 'Queued', 'Running'].includes(job.status) ||
+    job.reanalysisStatus === 'Queued' || job.reanalysisStatus === 'Running'
   const isCurrent = (generation: number, detail?: number) => !disposed && generation === epoch && (detail === undefined || detail === detailEpoch)
   const base = () => `${props.reviewer ? 'api' : '/api'}/emenda`
   const studentQuery = () => `studentId=${encodeURIComponent(props.studentId)}`
@@ -85,7 +97,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const response = await props.fetcher(url, { ...init, signal })
     let body: Envelope<T>
     try { body = await response.json() } catch { throw new RequestFailure(response.status) }
-    if (!response.ok || body.success !== true) throw new RequestFailure(response.status, body.errorCode)
+    if (!response.ok || body.success !== true) {
+      if ((body.errorCode === 'EMENDA_PROCESSING' || body.errorCode === 'EMENDA_NOT_STARTED') && signal === detailController.signal && !signal.aborted) returnToList()
+      throw new RequestFailure(response.status, body.errorCode)
+    }
     return body
   }
   function releaseImages() {
@@ -93,16 +108,17 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
-    clearTimeout(poll); releaseImages(); selected.value = null; listPreview.value = null
+    releaseImages(); selected.value = null
     items.value = {}; itemErrors.value = {}
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
-    pollsRemaining = 30
   }
   function reset() {
+    listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
     learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
+    startingIds.value = []; startError.value = ''; startErrorJob.value = ''
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
     page.value = 1; hasMore.value = false; listing.value = false; files.value = []; uploading.value = false; retryKeys.clear(); reanalysisKeys.clear(); adjustmentKeys.clear(); uploadError.value = ''
@@ -130,8 +146,36 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       }
     }
     jobs.value = Array.from(rows.values())
+    clearSettledStartError()
   }
-  async function loadJobs(target = page.value, polling = false) {
+  function clearSettledStartError() {
+    // A start error stops applying once that upload has been started elsewhere or has left the list.
+    if (startErrorJob.value && jobs.value.find(row => row.id === startErrorJob.value)?.status !== 'AwaitingStart') {
+      startError.value = ''; startErrorJob.value = ''
+    }
+  }
+  function forgetJob(jobId: string) {
+    ++listEpoch
+    unlisted.delete(jobId)
+    for (const [number, rows] of learnerPages) {
+      learnerPages.set(number, rows.filter(row => row.id !== jobId))
+    }
+    if (props.reviewer) jobs.value = jobs.value.filter(job => job.id !== jobId)
+    else updateLearnerRows()
+    listing.value = false
+    if (admission.value?.id === jobId) admission.value = null
+    afterSave?.('', true)
+  }
+  let listRead: Promise<void> | undefined
+  function refreshUploads() {
+    return listRead ?? loadJobs()
+  }
+  function loadJobs(target = page.value, polling = false) {
+    const read = readJobs(target, polling)
+    listRead = read
+    return read.finally(() => { if (listRead === read) listRead = undefined })
+  }
+  async function readJobs(target: number, polling: boolean) {
     if (!visible.value || target < 1 || target > 100) return
     const generation = epoch, list = ++listEpoch
     clearTimeout(listPoll)
@@ -141,12 +185,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     try {
       const targets = props.reviewer || target > page.value ? [target]
         : Array.from({ length: target }, (_, i) => i + 1)
-          .filter(n => !polling || n === 1 || learnerPages.get(n)?.some(active))
+          .filter(n => !polling || n === 1 || learnerPages.get(n)?.some(job => active(job) || job.id === selected.value?.id))
       for (const n of targets) {
         const result = await json<EmendaJob[]>(`${base()}/extractions?${studentQuery()}&page=${n}`)
         if (!isCurrent(generation) || list !== listEpoch) return
-        if (props.reviewer) jobs.value = result.data
+        if (props.reviewer) { jobs.value = result.data; clearSettledStartError() }
         else { learnerPages.set(n, result.data); updateLearnerRows() }
+        const opened = selected.value
+        if (opened && !writing.value && result.data.some(row => row.id === opened.id && active(row))) returnToList()
         if (n === target) { page.value = target; hasMore.value = result.hasMore === true }
       }
     } catch (cause) {
@@ -156,42 +202,51 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } finally {
       if (isCurrent(generation) && list === listEpoch) {
         listing.value = false
-        if (!listError.value && jobs.value.some(active) && listReadsRemaining-- > 0) {
-          listPoll = window.setTimeout(() => void loadJobs(page.value, true), 4000)
-        }
+        scheduleListRefresh()
       }
     }
   }
-  function schedulePoll(generation: number, detail: number) {
-    clearTimeout(poll)
-    if (!selected.value || !active(selected.value)) return
-    if (pollsRemaining-- <= 0) { notice.value = '自动读取已暂停，请重新打开记录查看进度。'; return }
-    poll = window.setTimeout(async () => {
-      if (!isCurrent(generation, detail) || !selected.value) return
-      await openJob(selected.value.id, true)
-    }, 4000)
+  function scheduleListRefresh() {
+    clearTimeout(listPoll)
+    if (!visible.value) return
+    if (jobs.value.some(active) || selected.value) {
+      const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? 4000 : 15000
+      listPoll = window.setTimeout(() => void loadJobs(page.value, true), delay)
+    }
   }
-  async function openJob(id: string, polling = false, preview?: EmendaJob) {
-    if (!polling) {
+  async function openJob(id: string, refresh = false, onReadable?: () => void) {
+    if (!refresh) {
       close()
       error.value = ''
       notice.value = ''
-      if (preview?.id === id && preview.studentId === props.studentId && preview.status === 'Succeeded') {
-        listPreview.value = preview
-      }
     }
     const generation = epoch, detail = detailEpoch, signal = detailController.signal
     detailLoading.value = true
     try {
       const result = await json<EmendaJob>(`${jobUrl(id)}?${studentQuery()}`, {}, signal)
       if (!isCurrent(generation, detail)) return
+      if (active(result.data)) { showAdmittedJob(result.data); return }
+      if (refresh && selected.value?.id === id && selected.value.version !== result.data.version) {
+        // Crops use versioned keys. Original pages remain valid for the open upload.
+        for (const [key, image] of Object.entries(images.value)) {
+          if (!key.startsWith('crop:')) continue
+          if (image.url) { URL.revokeObjectURL(image.url); urls.delete(image.url) }
+          delete images.value[key]
+        }
+      }
       selected.value = result.data
+      onReadable?.()
       jobs.value = jobs.value.map(job => job.id === id ? result.data : job)
-      if (!active(result.data)) await loadReviews(result.data, generation, detail)
-      if (isCurrent(generation, detail)) schedulePoll(generation, detail)
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
+      if (result.data.status === 'Succeeded') await loadReviews(result.data, generation, detail)
+      if (isCurrent(generation, detail)) scheduleListRefresh()
+      return isCurrent(generation, detail)
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && cause.status === 404) forgetJob(id)
+      else { error.value = failureText(cause); onReadable?.() }
+    }
     finally {
-      if (isCurrent(generation, detail)) { listPreview.value = null; detailLoading.value = false }
+      if (isCurrent(generation, detail)) detailLoading.value = false
     }
   }
   function cropKey(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
@@ -200,22 +255,24 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function loadImage(key: string, url: string, generation = epoch, detail = detailEpoch) {
     if (images.value[key]?.loading || images.value[key]?.url) return
     images.value = { ...images.value, [key]: { url: '', error: '', loading: true } }
+    const pending = images.value[key]
     try {
       // Staff deployments can live under /teacher/. Keep the BFF path relative to that mount.
       const path = props.reviewer && url.startsWith('/api/') ? url.slice(1) : url
       const response = await props.fetcher(path, { signal: detailController.signal })
       if (!response.ok) throw new RequestFailure(response.status)
       const blob = await response.blob()
-      if (!isCurrent(generation, detail)) return
+      if (!isCurrent(generation, detail) || images.value[key] !== pending) return
       if (!blob.type.startsWith('image/')) throw new RequestFailure(502)
       const objectUrl = URL.createObjectURL(blob); urls.add(objectUrl)
       images.value = { ...images.value, [key]: { url: objectUrl, error: '', loading: false } }
     } catch (cause) {
-      if (isCurrent(generation, detail)) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
+      if (isCurrent(generation, detail) && images.value[key] === pending) images.value = { ...images.value, [key]: { url: '', error: failureText(cause), loading: false } }
     }
   }
   async function loadCrop(question: string, index: number, purpose: EmendaImagePurpose = 'detailUrl') {
-    const url = questions.value.find(q => q.question.id === question)?.images[index]?.links?.[purpose]
+    const view = questions.value.find(q => q.question.id === question)
+    const url = view?.images[index]?.links?.[purpose]
     if (url) await loadImage(cropKey(question, index, purpose), url)
   }
   async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
@@ -306,19 +363,65 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       if (isCurrent(generation)) uploading.value = false
     }
   }
+  function replaceJob(job: EmendaJob) {
+    ++listEpoch
+    jobs.value = jobs.value.map(row => row.id === job.id ? job : row)
+    for (const [number, rows] of learnerPages) {
+      learnerPages.set(number, rows.map(row => row.id === job.id ? job : row))
+    }
+    if (unlisted.has(job.id)) unlisted.set(job.id, job)
+  }
+  function showAdmittedJob(job: EmendaJob) {
+    replaceJob(job)
+    returnToList()
+  }
+  // Uploads wait in AwaitingStart; analysis begins only when the learner starts it from the upload list.
+  async function start(id: string) {
+    if (props.reviewer || !options.value?.canStart || startingIds.value.includes(id)) return
+    if (jobs.value.find(row => row.id === id)?.status !== 'AwaitingStart') return
+    const generation = epoch
+    startingIds.value = [...startingIds.value, id]
+    if (startErrorJob.value === id) { startError.value = ''; startErrorJob.value = '' }
+    try {
+      const result = await json<EmendaJob>(`${jobUrl(id)}/start?${studentQuery()}`, { method: 'POST' })
+      if (!isCurrent(generation)) return
+      // The BFF has verified ownership; Student IDs compare case-insensitively as they do there.
+      if (result.data?.id !== id || result.data.studentId?.toLowerCase() !== props.studentId.toLowerCase()) throw new RequestFailure(502)
+      replaceJob(result.data)
+    } catch (cause) {
+      if (!isCurrent(generation)) return
+      if (cause instanceof RequestFailure && cause.status === 404 && cause.code === 'EMENDA_NOT_FOUND') { forgetJob(id); return }
+      startError.value = `未能开始分析。${failureText(cause)}`; startErrorJob.value = id
+    } finally {
+      if (isCurrent(generation)) {
+        startingIds.value = startingIds.value.filter(row => row !== id)
+        void loadJobs()
+      }
+    }
+  }
+  function returnToList() {
+    close()
+    onReturnToList?.()
+  }
   async function retry() {
-    if (!selected.value || selected.value.status !== 'Failed' || props.reviewer || !options.value?.canUpload || writing.value) return
+    if (!selected.value || selected.value.status !== 'Failed' || retryExhausted.value || props.reviewer || !options.value?.canUpload || writing.value) return
     const generation = epoch, detail = detailEpoch, id = selected.value.id
     const key = retryKeys.get(id) || requestKey(); retryKeys.set(id, key)
     writing.value = true; error.value = ''
     try {
-      await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
+      const result = await json<EmendaJob>(`${jobUrl(id)}/retry?${studentQuery()}`, { method: 'POST', body: JSON.stringify({ requestKey: key }) }, detailController.signal)
       if (!isCurrent(generation, detail)) return
+      if (result.data?.id !== id || result.data.studentId !== props.studentId) throw new RequestFailure(502)
       retryKeys.delete(id)
-      void loadJobs()
-      await openJob(id, true)
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) writing.value = false }
+      showAdmittedJob(result.data)
+    } catch (cause) {
+      if (!isCurrent(generation, detail)) return
+      if (cause instanceof RequestFailure && cause.status === 409) {
+        await openJob(id, true)
+        if (!isCurrent(generation, detail) || retryExhausted.value || selected.value?.status !== 'Failed' || error.value) return
+      }
+      error.value = failureText(cause)
+    } finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   function canRemoveMistake(view: EmendaQuestionView) {
     const id = view.question.id, item = items.value[id]
@@ -327,8 +430,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       item.reviewStatus === 1 && !itemErrors.value[id]
   }
   async function reloadAfterMutation(jobId: string, committedVersion: number, generation: number, detail: number) {
-    await openJob(jobId)
-    if (!isCurrent(generation, detail + 1) || selected.value?.id !== jobId) return false
+    if (!await openJob(jobId, true) || !isCurrent(generation, detail) || selected.value?.id !== jobId) return false
     if (selected.value.version < committedVersion) {
       error.value = '最新结果尚未同步，请重新打开本次上传核对。'
       return false
@@ -340,28 +442,35 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const target = job?.questions.find(view => view.question.id === id)
     if (!job || !target || writing.value || detailLoading.value || !canRemoveMistake(target)) return
     const generation = epoch, detail = detailEpoch
-    const cards = job.questions.filter(isRecognizedMistake)
+    const cards = reviewQuestions.value
     const index = cards.indexOf(target)
     const nextId = (cards[index + 1] ?? cards[index - 1])?.question.id ?? ''
     writing.value = true; removingId.value = id; removalError.value = null; notice.value = ''; error.value = ''
     try {
-      const result = await json<{ questionId: string; version: number }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
+      const result = await json<JobReceipt & { questionId: string; version: number }>(questionUrl(id) + '/remove-mistake?' + studentQuery(), {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
       if (result.data?.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
-      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
+      if (closesUpload(result.data)) {
+        forgetJob(job.id)
+        return
+      }
+      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) {
+        if (isCurrent(generation, detail) && selected.value?.id === job.id)
+          itemErrors.value[id] = error.value || '题目已移除，请重新读取结果。'
+        return
+      }
       if (selected.value?.questions.some(view => view.question.id === id && isRecognizedMistake(view))) {
         removalError.value = { id, text: '明细仍显示这道题，请重新打开核对。' }
         return
       }
-      notice.value = isRequestedCorrect(target) ? '已移除，原题和作答已保留。' : '已移除这道错题，并清理了关联题图。'
+      notice.value = isRequestedCorrect(target) ? '已移除，原题和作答已保留。' : '这道错题已从本次清单移除。'
       afterSave?.(nextId)
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
-        await openJob(job.id)
-        if (isCurrent(generation, detail + 1) && selected.value?.id === job.id) {
+        if (await openJob(job.id, true) && isCurrent(generation, detail) && selected.value?.id === job.id) {
           notice.value = isRequestedCorrect(target) && items.value[id]?.reviewStatus === 2
             ? '这道题已确认收录。' : '题目状态已变化，已重新读取本次上传。'
           afterSave?.(selected.value?.questions.some(view => view.question.id === id) ? id : nextId)
@@ -375,24 +484,26 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function reanalyze(text: string) {
     const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || !job.sources.length || !options.value?.canReanalyze || writing.value || !instruction || instruction.length > 2000) return
+    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > 2000) return
     const generation = epoch, detail = detailEpoch
     const prior = reanalysisKeys.get(job.id)
     const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()
     reanalysisKeys.set(job.id, { instruction, key, version: job.version })
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ jobId: string; version: number }>(`${jobUrl(job.id)}/reanalyze?${studentQuery()}`, {
+      const result = await json<{ jobId: string; requestKey: string; status: NonNullable<EmendaJob['reanalysisStatus']> }>(`${jobUrl(job.id)}/reanalyze?${studentQuery()}`, {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version, instruction, requestKey: key })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      if (result.data?.jobId !== job.id || ![job.version, job.version + 1].includes(result.data.version)) throw new RequestFailure(502)
+      if (result.data?.jobId !== job.id || result.data.requestKey !== key || !['Queued', 'Running', 'Succeeded', 'Failed'].includes(result.data.status)) throw new RequestFailure(502)
       reanalysisKeys.delete(job.id)
-      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
-      notice.value = '已按补充提示重新分析本次上传。'
-      afterSave?.('')
-    } catch (cause) { if (isCurrent(generation, detail)) error.value = failureText(cause) }
-    finally { if (isCurrent(generation, detail)) writing.value = false }
+      showAdmittedJob({ ...job, reanalysisScope: 'upload', reanalysisStatus: result.data.status })
+    } catch (cause) {
+      if (isCurrent(generation, detail)) {
+        error.value = failureText(cause)
+        if (cause instanceof RequestFailure && cause.status === 409) void loadJobs()
+      }
+    } finally { if (isCurrent(generation, detail)) writing.value = false }
   }
   async function refreshQuestionConflict(jobId: string, previous: EmendaQuestionView, operation: 'adjust' | 'review' | 'superseded', generation: number, detail: number) {
     await openJob(jobId)
@@ -418,7 +529,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function adjustQuestion(view: EmendaQuestionView, text: string) {
     const job = selected.value, id = view.question.id, instruction = text.trim(), item = items.value[id]
-    if (!options.value?.canAdjustQuestion || !job || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
+    if (!options.value?.canAdjustQuestion || !job || active(job) || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
         outsideReviewSubjects(view) || view.itemDeleted || !isJudgedMistake(view) || !view.itemId ||
         item?.reviewStatus !== 1 || normalizedEmendaId(item.id) !== normalizedEmendaId(view.itemId) || itemErrors.value[id] ||
         !instruction || instruction.length > 2000) return
@@ -428,15 +539,14 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     adjustmentKeys.set(target, { key, instruction, version: job.version, itemId: view.itemId })
     writing.value = true; questionFeedback.value[id] = ''; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ jobId: string; questionId: string; version: number }>(questionUrl(id) + '/adjust?' + studentQuery(), {
+      const result = await json<{ jobId: string; questionId: string; requestKey: string; status: NonNullable<EmendaJob['reanalysisStatus']> }>(questionUrl(id) + '/adjust?' + studentQuery(), {
         method: 'POST', body: JSON.stringify({ expectedVersion: job.version, requestKey: key, instruction })
       }, detailController.signal)
       if (!isCurrent(generation, detail)) return
-      if (result.data?.jobId !== job.id || result.data.questionId !== id || result.data.version !== job.version + 1) throw new RequestFailure(502)
+      if (result.data?.jobId !== job.id || result.data.questionId !== id || result.data.requestKey !== key ||
+          !['Queued', 'Running', 'Succeeded', 'Failed'].includes(result.data.status)) throw new RequestFailure(502)
       adjustmentKeys.delete(target)
-      if (!await reloadAfterMutation(job.id, result.data.version, generation, detail)) return
-      questionFeedback.value[id] = '本次修改已保存。'
-      afterSave?.(id)
+      showAdmittedJob({ ...job, reanalysisScope: 'question', reanalysisStatus: result.data.status })
     } catch (cause) {
       if (!isCurrent(generation, detail)) return
       if (cause instanceof RequestFailure && (cause.status === 409 || cause.status === 404)) {
@@ -454,9 +564,13 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     itemReads.set(id, (itemReads.get(id) || 0) + 1)
     writing.value = true; error.value = ''; notice.value = ''
     try {
-      const result = await json<{ success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
+      const result = await json<JobReceipt & { success?: boolean }>(`${questionUrl(id)}/review?${studentQuery()}`, { method: 'POST', body: JSON.stringify(body) }, detailController.signal)
       if (result.data?.success !== true) throw new RequestFailure(502)
       if (!isCurrent(generation, detail)) return
+      if (closesUpload(result.data) && selected.value) {
+        forgetJob(selected.value.id)
+        return
+      }
       items.value = { ...items.value, [id]: { ...item, reviewStatus: 2 } }
       questionFeedback.value[id] = ''
       notice.value = '审核已保存。'
@@ -465,7 +579,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) {
       if (isCurrent(generation, detail)) {
         error.value = failureText(cause)
-        if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
+        if (cause instanceof RequestFailure && cause.status === 404 && selected.value) {
+          // A second family session may already have confirmed the last question.
+          await openJob(selected.value.id, true)
+        } else if (cause instanceof RequestFailure && cause.status === 409 && selected.value) {
           await refreshQuestionConflict(selected.value.id, question, 'review', generation, detail)
         }
       }
@@ -474,16 +591,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function refreshVisibleJob() {
     if (document.visibilityState !== 'visible' || detailLoading.value) return
-    const job = selected.value
-    if (job) {
-      if (props.reviewer || !active(job) || writing.value) return
-      clearTimeout(poll)
-      error.value = ''; notice.value = ''
-      void openJob(job.id, true)
-    } else if (!listing.value && jobs.value.some(row => active(row) || row.status === 'Succeeded')) {
-      // Confirmations from another portal do not change the extraction version.
-      void loadJobs(page.value, !jobs.value.some(row => row.status === 'Succeeded'))
-    }
+    if (!listing.value && !writing.value && jobs.value.length) void loadJobs(page.value)
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
   onMounted(() => document.addEventListener('visibilitychange', refreshVisibleJob))
@@ -491,5 +599,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, page, hasMore, listing, selected, displayedJob, questions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, openJob, close, chooseFiles, upload, retry, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

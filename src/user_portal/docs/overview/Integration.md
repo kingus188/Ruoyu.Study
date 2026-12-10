@@ -13,7 +13,6 @@
 | INT-07 | Student Service (Learning) | `StudentLearningGrpcService.GetUploadRecord` | 出 | gRPC | 查询上传记录详情 |
 | INT-08 | Student Service (Learning) | `StudentLearningGrpcService.DeleteUploadRecord` | 出 | gRPC | 删除上传记录 |
 | INT-09 | Student Service (Learning) | `StudentLearningGrpcService.RemoveImageFromRecord` | 出 | gRPC | 从记录中删除单张图片 |
-| INT-10 | Student Service (Learning) | `StudentLearningGrpcService.AppendImagesToRecord` | 出 | gRPC | 追加图片到记录 |
 | INT-11 | Mistake Service | `MistakeGrpcService.GetMistakeItemList` | 出 | gRPC | 查询错题列表 |
 | INT-12 | Mistake Service | `MistakeGrpcService.GetMistakeItem` | 出 | gRPC | 查询错题详情 |
 | INT-13 | Mistake Service | `MistakeGrpcService.DeleteMistakeItem` | 出 | gRPC | 删除错题 |
@@ -27,7 +26,7 @@
 | INT-21 | Identity gateway | `GET /api/gateway/users/search`、`POST /api/gateway/users/batch`（`X-Admin-AppId` / `X-Admin-AppSecret`，PD-004） | 出 | HTTP | 管理端搜索与读取 SignaCore 账户 |
 | INT-22 | Student Service (Learning) | `GET /api/uploads`、`GET /api/students/{id}/uploads/{recordId}`、`POST …/reset-status`、`POST …/rotate`、`DELETE …/images/{index}` | 出 | HTTP | 管理端上传记录处理（ADR-0030） |
 | INT-23 | Mistake Service | `POST /api/mistakes/upload` | Out | HTTP | The [administration console](../modules/AdminConsole.md) assigns upload images through Emenda with the Portal API key |
-| INT-24 | Student Service (Learning) | `GET /api/login-quotes/random`；管理端 `GET/POST /api/login-quotes`、`PUT/DELETE /api/login-quotes/{id}`、`POST /api/login-quotes/generate` | 出 | HTTP | 学生登录页激励语与管理端轮换池（[Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)） |
+| INT-24 | Student Service (Learning) | `GET /api/login-quotes/random`；管理端 `GET/POST /api/login-quotes`、`PUT/DELETE /api/login-quotes/{id}`、`POST /api/login-quotes/generate` | 出 | HTTP | 学生登录页激励语与管理端轮换池（[Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md)） |
 
 ## Optional AI Tutor integration
 

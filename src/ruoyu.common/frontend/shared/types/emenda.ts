@@ -1,11 +1,14 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
-  canReanalyze?: boolean; canRemoveMistake?: boolean; canAdjustQuestion?: boolean
+  canReanalyze?: boolean; canRemoveMistake?: boolean; canStart?: boolean; canAdjustQuestion?: boolean
   canReadReviewBatch?: boolean
   canReadOriginals?: boolean
   reviewSubjects?: number[]
 }
 export interface EmendaJob {
+  reanalysisScope?: 'question' | 'upload' | null
+  reanalysisStatus?: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | null
+  attempt?: number | null
   summary?: {total: number; incorrect: number; collected?: number; uncertain?: number; requested?: number} | null
   id: string; studentId: string; grade: number; status: string; version: number; errorCode: string | null
   createdAt: string; updatedAt: string; sources: EmendaSource[]; questions: EmendaQuestionView[]
@@ -17,8 +20,9 @@ export interface EmendaQuestionView {
   itemId: string | null
   includedByRequest?: boolean
   itemDeleted: boolean
-  images: { links: EmendaDisplayLinks; sourceId: string; width: number; height: number }[]
+  images: EmendaDisplayImage[]
 }
+export interface EmendaDisplayImage { links: EmendaDisplayLinks; width: number; height: number }
 export interface EmendaItem { id: string; reviewStatus: number; rootCause: string; supplementReason?: string }
 export interface EmendaImageState { url: string; error: string; loading: boolean }
 export interface EmendaDisplayLinks {
@@ -31,5 +35,6 @@ export type EmendaFetcher = (url: string, options?: EmendaRequestInit) => Promis
 export interface UploadCardRecord {
   [key: string]: unknown
   id: string; type?: string; status: string; createdAt: string; imageCount: number
+  reanalysisScope?: 'question' | 'upload' | null
   thumbnailUrl?: string; returnReason?: string
 }

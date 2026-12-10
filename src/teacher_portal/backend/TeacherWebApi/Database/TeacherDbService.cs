@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Common.Database;
 using TeacherWebApi.Database.Entity;
 
 namespace TeacherWebApi.Database;
@@ -12,6 +13,34 @@ public class TeacherDbService
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
+    }
+
+    public virtual bool HasStudentPortalAccess(string userId)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        return db.TeacherAccounts.Any(t => t.UserId == userId && t.StudentPortalEnabled);
+    }
+
+    public virtual bool SetStudentPortalAccess(string userId, bool enabled)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var teacher = db.TeacherAccounts.SingleOrDefault(t => t.UserId == userId);
+        if (teacher == null) return false;
+        teacher.StudentPortalEnabled = enabled;
+        db.Entry(teacher).Property(t => t.StudentPortalEnabled).IsModified = true;
+        teacher.UpdatedAt = DateTimeOffset.UtcNow;
+        try
+        {
+            db.SaveChanges();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The teacher record was removed or linked to another account.
+            return false;
+        }
     }
 
     public virtual bool IsTeacherByPhone(string phone)
@@ -59,6 +88,8 @@ public class TeacherDbService
         }
         if (account.UserId == null || account.UserId != userId)
         {
+            account.StudentPortalEnabled = false;
+            db.Entry(account).Property(t => t.StudentPortalEnabled).IsModified = true;
             account.UserId = userId;
             changed = true;
         }
@@ -98,7 +129,7 @@ public class TeacherDbService
             .Include(t => t.Subjects)
             .OrderByDescending(t => t.CreatedAt)
             .ThenByDescending(t => t.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(PageOffset.FromPage(page, pageSize))
             .Take(pageSize)
             .ToList();
 

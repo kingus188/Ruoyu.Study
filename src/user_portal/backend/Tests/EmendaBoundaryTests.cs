@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -77,6 +78,20 @@ public sealed class EmendaBoundaryTests : IDisposable
                 [new("mistakes/extractions/crop.png", 10, 10, SourceId, region, 3, Hash([1, 2, 3]))])]);
     }
 
+    [Theory]
+    [InlineData("Staging", null)]
+    [InlineData("Queued", null)]
+    [InlineData("Running", null)]
+    [InlineData("Succeeded", "Queued")]
+    [InlineData("Succeeded", "Running")]
+    public async Task ProcessingUploadRejectsDetailAndSiblingRemoval(string status, string? activity)
+    {
+        JobResponse(Job() with { Status = status, ReanalysisStatus = activity });
+        var portal = Controller();
+        Assert.Equal(409, Code(await portal.GetAsync(JobId, Student, default)));
+        Assert.Equal(409, Code(await portal.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+    }
+
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     [Theory]
@@ -103,31 +118,13 @@ public sealed class EmendaBoundaryTests : IDisposable
             Assert.Equal(409, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         }
         ItemResponse(MistakeReviewStatus.PendingReview);
-        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        Assert.Equal(200, Code(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
+        _client.Setup(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>())).ReturnsAsync((true, false));
+        var response = Assert.IsType<OkObjectResult>(await controller.RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default));
+        var receipt = JsonSerializer.SerializeToElement(response.Value).GetProperty("data");
+        Assert.True(receipt.GetProperty("jobArchived").GetBoolean());
+        Assert.False(receipt.GetProperty("jobDeleted").GetBoolean());
         Assert.Equal(503, Code(await Controller(enabled: false).RemoveMistakeAsync(JobId, QuestionId, Student, new(1), default)));
         _client.Verify(c => c.RemoveMistakeAsync(job, target, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task AddFromOriginalsRequiresMappedStudentAndCompletedOwnedUploadWithImages()
-    {
-        var key = Guid.NewGuid();
-        var body = new EmendaAddMistakeRequest(key, "Question 15 was also wrong.");
-        var controller = Controller();
-        JobResponse(Job("another-student"));
-        Assert.Equal(403, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        JobResponse(Job() with { Status = "Running" });
-        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        JobResponse(Job() with { Sources = [] });
-        Assert.Equal(409, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        var own = Job();
-        JobResponse(own);
-        _client.Setup(c => c.AddMistakeAsync(own, key, body.Instruction,
-            It.Is<int[]>(subjects => subjects.SequenceEqual(Enumerable.Range(1, 9))), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, 2));
-        Assert.Equal(200, Code(await controller.AddMistakeAsync(JobId, Student, body, default)));
-        Assert.Equal(403, Code(await Controller(mapped: false).AddMistakeAsync(JobId, Student, body, default)));
     }
 
     [Fact]
@@ -216,7 +213,7 @@ public sealed class EmendaBoundaryTests : IDisposable
     {
         _client.Setup(c => c.GetMistakeAsync(ItemId, It.IsAny<CancellationToken>())).ReturnsAsync(new MistakeItemDto
         {
-            Id = ItemId.ToString(), StudentId = student, QuestionId = QuestionId.ToString(), Subject = 2, Grade = 7,
+            Id = ItemId.ToString(), StudentId = student, QuestionId = "", Subject = 2, Grade = 7,
             ReviewStatus = status, SourceUploadId = $"extract:{JobId:N}"
         });
     }
@@ -263,6 +260,35 @@ public sealed class EmendaBoundaryTests : IDisposable
         Assert.Equal(403, Code(await controller.GetAsync(JobId, Student, default)));
         Assert.Equal(403, Code(await controller.RetryAsync(JobId, Student, new(Guid.NewGuid()), default)));
         _client.Verify(c => c.RetryAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StartForwardsOnlyTheOwnedStudentsJob()
+    {
+        var controller = Controller();
+        JobResponse(Job("other-student") with { Status = "AwaitingStart", Version = 0, Questions = [] });
+        Assert.Equal(403, Code(await controller.StartAsync(JobId, Student, default)));
+        _client.Verify(c => c.StartAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        var waiting = Job() with { Status = "AwaitingStart", Version = 0, Questions = [] };
+        JobResponse(waiting);
+        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(waiting with { Status = "Queued" });
+        var started = Assert.IsType<OkObjectResult>(await controller.StartAsync(JobId, Student, default));
+        Assert.Contains("Queued", JsonSerializer.Serialize(started.Value));
+        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(Job("other-student") with { Status = "Queued" });
+        Assert.Equal(502, Code(await controller.StartAsync(JobId, Student, default)));
+    }
+
+    [Fact]
+    public async Task AwaitingStartJobHasNoDetailOrCropsUntilStarted()
+    {
+        var controller = Controller();
+        JobResponse(Job() with { Status = "AwaitingStart", Version = 0, Questions = [] });
+        var detail = Assert.IsType<ObjectResult>(await controller.GetAsync(JobId, Student, default));
+        Assert.Equal(409, detail.StatusCode);
+        Assert.Contains("EMENDA_NOT_STARTED", JsonSerializer.Serialize(detail.Value));
+        Assert.Equal(409, Code(await controller.CropAsync(JobId, QuestionId, 0, 0, Student, default)));
+        _client.Verify(c => c.WithResultSummaryAsync(It.IsAny<EmendaJob>(), It.IsAny<CancellationToken>(), It.IsAny<IReadOnlySet<int>?>()), Times.Never);
     }
 
     [Fact]

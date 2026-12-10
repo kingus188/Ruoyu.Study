@@ -69,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     requests.push({ path: url.pathname, ...(url.pathname.endsWith('/audio') ? { locale: url.searchParams.get('locale') } : {}), method: req.method, fields: Object.keys(body), ...(url.pathname.endsWith('/questions/next') ? { mode: body.mode } : {}) })
     if (url.pathname.endsWith('-login') || url.pathname === '/api/auth/me') {
-      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, isTeacher: false }); return
+      json({ success: true, accessToken: token, refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-account', username: 'fixture-account' }, students, hasStudent: true, studentLookupConfirmed: true, isTeacher: false }); return
     }
     if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
     if (url.pathname === '/api/learning/clock') { ok({ today: '2026-10-11' }); return }
@@ -119,7 +119,7 @@ const server = http.createServer(async (req, res) => {
           }
           if (extraReviewBatch.completedAt) { ok({status: 'done', reason: 'extra-batch-completed', extraBatch: extraReviewBatch}); return }
           const id = 'batch-' + extraReviewBatch.id + '-' + extraReviewBatch.completed
-          scores.set(id, { kind: 'Review', batch: true, direction: 'EnglishToChinese' })
+          scores.set(id, { kind: 'Review', batch: extraReviewBatch, direction: 'EnglishToChinese' })
           ok({ status: 'question', question: issuedQuestion(id, 'Review', 'EnglishToChinese'), extraBatch: extraReviewBatch })
           return
         }
@@ -134,8 +134,8 @@ const server = http.createServer(async (req, res) => {
         if(!row){json({success:false,errorCode:'VOCAB_QUESTION_NOT_FOUND'},404);return}
         if(answerDelay) await new Promise(resolve => setTimeout(resolve, answerDelay))
         const correct = row.fill ? Array.isArray(body.letters) && body.letters.join('').toLowerCase() === row.fill.pattern.map((char, position) => char === null ? Array.from(row.fill.word)[position] : '').join('').toLowerCase() : body.optionId === 'a'
-        if(!row.result){answerCount++;if(row.batch){extraReviewBatch.completed++;if(extraReviewBatch.completed===extraReviewBatch.required)extraReviewBatch.completedAt='2026-10-11T14:00:00Z'}else if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=Math.min(dailyTarget,reviewed+1);reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
-        ok(row.result);return
+        if(!row.result){answerCount++;if(row.batch){row.batch.completed++;if(row.batch.completed===row.batch.required)row.batch.completedAt='2026-10-11T14:00:00Z'}else if(row.free){if(correct)reviewsAllDue=Math.max(0,reviewsAllDue-1)}else if(row.kind==='Review'){reviewed=Math.min(dailyTarget,reviewed+1);reviewRepeat=!!body.unknown||!correct}else learned++;row.result={questionId:id,result:body.unknown?'Unknown':correct?'Correct':'Wrong',correctOptionId:row.fill?null:'a',...(row.fill?{correctWord:row.fill.word}:{}),rating:correct?'Good':'Again',dueAt:'2030-01-01T12:00:00Z'}}
+        ok(row.batch ? {...row.result,extraBatch:row.batch} : row.result);return
       }
       const selected = url.pathname.match(/students\/([^/]+)\//)?.[1] ?? url.searchParams.get('studentId')
       const state = states[selected]

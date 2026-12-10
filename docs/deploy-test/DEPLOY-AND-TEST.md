@@ -1,5 +1,8 @@
 # 远程部署与生产同构测试指南
 
+Deploy [Studia](https://github.com/philfanzhou/Studia) separately with the existing Student database and configuration. The platform checks `STUDIA_READY_URL` (default `http://localhost:5005/health`) before starting the Portals. The Portals use `StudentService:Url` for their internal calls.
+
+
 Follow the [release and deployment policy](../release-and-deployment.md) first. A production-like test environment is still a test environment; this full rebuild is not approved for production use.
 
 Use the [designated test server](../release-and-deployment.md#test-environment-destination). The paths, service ports and `192.168.55.10` addresses below describe the older environment; verify the actual deployment directory and service endpoints on the designated server before adapting or running these examples.

@@ -3,14 +3,13 @@
     role="teacher"
     role-name="教师"
     role-en="TEACHER"
-    :user-name="'教师账号'"
-    :user-subtitle="subjectLabel || '教学账号'"
-    :account="userInfo?.username || userInfo?.phone || ''"
+    :user-name="teacherName"
+    :teaching-subjects="subjectNames"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
-    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
+    :refresh-page="refreshPage"
     :is-authenticated="isLoggedIn"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
@@ -24,7 +23,7 @@
       v-if="!isLoggedIn"
       overline="TEACHER PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后逐条审核错题、批阅作业、查看打卡进度，并为学生安排背单词计划。"
+      description="一个安静、专注，连接每一次教与学的空间。"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -34,7 +33,7 @@
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch">
         <template #archive="{ revision }">
-          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -60,7 +59,7 @@
           <span class="cn">每日学习 · 全班</span>
           <span lang="en">DAILY</span>
         </div>
-        <DailyBoard />
+        <DailyBoard ref="daily" />
       </div>
 
       <div v-else-if="activeTab === 'me'" class="ip-page">
@@ -69,10 +68,9 @@
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
-          role="teacher"
           role-name="教师"
           role-label="教师"
-          :user-name="'教师账号'"
+          :user-name="teacherName"
           :account="userInfo?.phone || ''"
           :auth-method="userInfo?.authMethod || ''"
           :students="students"
@@ -122,7 +120,6 @@ import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
-import { useToast } from '@shared/composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
 import { useNavBadges } from './composables/useNavBadges'
 
@@ -143,7 +140,7 @@ const baseTabs = [
 
 const {
   isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, logout, selectStudent, restoreSession, navigateToPortal, teacherSubjects, apiFetch,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
@@ -164,12 +161,27 @@ watch(canViewDaily, allowed => {
   if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'
 })
 const { loadEnumOptions } = useEnumOptions()
-const { showToast } = useToast()
 
-const homeworkList = ref<{ openCreateTask: () => void } | null>(null)
+const homeworkList = ref<InstanceType<typeof RecordList> | null>(null)
+const archive = ref<InstanceType<typeof RecordList> | null>(null)
+const daily = ref<InstanceType<typeof DailyBoard> | null>(null)
+const refreshPage = computed(() => ({
+  mistakes: archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
+})[activeTab.value])
 const showChangePassword = ref(false)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
+
+const teacherName = computed(() => {
+  const info = userInfo.value
+  const phoneNumber = /^(?:\+?86)?1\d{10}$/
+  const candidates = [info?.displayName, info?.username, info?.phone]
+    .map(value => value?.trim()).filter((value): value is string => !!value)
+  const name = candidates.find(value => !phoneNumber.test(value.replace(/[\s()-]/g, '')))
+  if (name) return name
+  const digits = candidates[0]?.replace(/\D/g, '')
+  return digits ? `教师 · ${digits.slice(-4)}` : '教师账号'
+})
 
 const SUBJECT_NAMES: Record<number, string> = { 1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治' }
 const subjectNames = computed(() => {
@@ -177,7 +189,6 @@ const subjectNames = computed(() => {
   if (typeof label === 'string' && label.trim()) return label.split(/[/、,，]/).map(item => item.trim()).filter(Boolean)
   return teacherSubjects.value.map(id => SUBJECT_NAMES[id]).filter(Boolean)
 })
-const subjectLabel = computed(() => subjectNames.value.join(' / ') || userInfo.value?.subjectsName || '教学账号')
 
 restoreSession()
 
@@ -221,7 +232,7 @@ watch(isLoggedIn, loggedIn => {
   if (loggedIn) void loadEnumOptions()
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
@@ -237,10 +248,7 @@ watch(isLoggedIn, (signedIn) => {
   })
 }, { immediate: true })
 
-async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
-  try { await navigateToPortal(target, remember) }
-  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
-}
+
 </script>
 
 <style scoped>

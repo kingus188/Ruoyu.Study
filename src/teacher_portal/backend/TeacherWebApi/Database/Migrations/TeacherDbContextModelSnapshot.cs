@@ -77,6 +77,12 @@ namespace TeacherWebApi.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
+                    b.Property<bool>("StudentPortalEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("student_portal_enabled");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -84,6 +90,7 @@ namespace TeacherWebApi.Database.Migrations
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .HasColumnType("text")
                         .HasColumnName("user_id");
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Ruoyu.Study.Common.Learning;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 namespace TeacherWebApi.Services;
@@ -53,8 +54,8 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
         {
             var batch = chunk.ToDictionary(id => id, id => owners[id]);
             var data = await statistics.TryReadDataAsync(HttpMethod.Post, "plans/stats",
-                new { planIds = chunk.Select(id => id.ToString()).ToArray(), tzOffsetMinutes = 480 },
-                node => VocabularyStatisticsProjection.PlanStats(node, batch, batch.Keys.ToHashSet()), ct);
+                new { planIds = chunk.Select(id => id.ToString()).ToArray(), tzOffsetMinutes = LearningDay.OffsetMinutes },
+                node => VocabularyStatisticsProjection.PlanStats(node, batch), ct);
             foreach (var item in data?.AsArray() ?? [])
                 if (item!["missing"]!.GetValue<bool>() == false)
                     progress[Guid.Parse(item["planId"]!.GetValue<string>())] = new JsonObject
@@ -74,14 +75,14 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
 
     private async Task<JsonObject> VocabularyRowAsync(Guid student, CancellationToken ct)
     {
-        var overview = await statistics.TryReadDataAsync(HttpMethod.Get, $"students/{student}/overview?tzOffsetMinutes=480", null,
-            node => VocabularyStatisticsProjection.Overview(node, student, 480), ct);
+        var overview = await statistics.TryReadDataAsync(HttpMethod.Get, $"students/{student}/overview?tzOffsetMinutes={LearningDay.OffsetMinutes}", null,
+            node => VocabularyStatisticsProjection.Overview(node, student), ct);
         var today = overview is null
-            ? DateOnly.FromDateTime((clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(8))
+            ? LearningDay.Today(clock)
             : DateOnly.ParseExact(overview["localDate"]!.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var from = today.AddDays(-RecentDays);
         var checkIns = statistics.TryReadDataAsync(HttpMethod.Get,
-            $"students/{student}/check-ins?from={Day(from)}&to={Day(today)}&tzOffsetMinutes=480", null,
+            $"students/{student}/check-ins?from={Day(from)}&to={Day(today)}&tzOffsetMinutes={LearningDay.OffsetMinutes}", null,
             node => VocabularyStatisticsProjection.CheckIns(node, student, from, today), ct);
         var errorProne = overview is null ? Task.FromResult<JsonNode?>(null) : statistics.TryReadDataAsync(HttpMethod.Get,
             $"students/{student}/error-prone?page=1&size={ErrorProneSize.ToString(CultureInfo.InvariantCulture)}", null,
@@ -116,7 +117,7 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
         var recent = days.Where(day => Date(day) >= from && Date(day) <= today).ToArray();
         // Each date appears once, so a calendar that skipped or repeated a day is rejected instead of shown.
         if (recent.Length != RecentDays + 1 || recent.Select(Date).Distinct().Count() != recent.Length) return Unavailable(student);
-        return new JsonObject
+        var row = new JsonObject
         {
             ["studentId"] = student.ToString(),
             ["available"] = true,
@@ -125,6 +126,9 @@ public sealed class DailyRosterService(VocabularyStatisticsProxyService statisti
             ["days"] = new JsonArray(recent.OrderBy(Date).Select(day => (JsonNode?)day.DeepClone()).ToArray()),
             ["monthCheckIns"] = Days(current).Count(day => Date(day).Month == today.Month && Date(day) <= today && day["completed"]!.GetValue<bool>()),
         };
+        // Studia's check-in goal, already validated by the proxy; absent only while Studia predates the field.
+        if (current["goalMs"] is { } goal) row["goalMs"] = goal.DeepClone();
+        return row;
     }
 
     private static async Task<JsonObject[]> ForEachAsync(IReadOnlyList<Guid> students, Func<Guid, CancellationToken, Task<JsonObject>> read, CancellationToken ct)

@@ -28,9 +28,15 @@ Legacy duration can be unknown, and elapsed time can exceed recording duration a
 
 Deploy Student migration/code first, both Portal BFFs second and frontends last. Existing vocabulary local_date hints remain compatible. Old frontends continue reporting legacy sessions and now contribute compatibility statistics without needing a refresh. The compatibility update needs only Student; existing Portal contracts are unchanged. Keep compatibility code/schema when rolling back other components. Its Down refuses while compatibility rows exist, preserving learning history. The original calendar migration Down destroys pass history and must only run after stopping writes and taking a backup. No new runtime dependency or remote content change is required.
 
+### Check-in goal delivery amendment (2026-12-09)
+
+Student is the only owner of the check-in goal. It keeps the value as one code constant (`ListeningCalendar.CheckInGoalMs`, 600,000 ms) and returns it as `goalMs` on the calendar and daily-details responses. Both Portal BFFs whitelist it and the teacher class roster copies it onto each listening row. The shared calendar, the teacher roster and the 催一下 texts draw their progress bars and goal wording from `goalMs`; no frontend decides a check-in. The goal stays a decision of this ADR, not deployment configuration. Student recalculates every day from stored totals on each read, so a new value would also change the result of earlier days; any future change must first decide how history is judged.
+
+The field is additive. Deploy Student first, then both Portal BFFs, then frontends. A BFF accepts a Student response without `goalMs` and forwards none, and a frontend that receives none falls back to ten minutes for display only, so rolling back Student leaves the calendar working. A present `goalMs` that is not a positive whole number of at most one day makes the BFF return its usual safe 503.
+
 ## Authority
 
-- [Student listening calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md)
-- [Student vocabulary daily contract](../../src/services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)
+- [Student listening calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md)
+- [Student vocabulary daily contract](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)
 - [Student Portal textbook audio](../../src/user_portal/docs/modules/TextbookAudio.md)
 - [Teacher listening calendar](../../src/teacher_portal/docs/modules/ListeningCalendar.md)

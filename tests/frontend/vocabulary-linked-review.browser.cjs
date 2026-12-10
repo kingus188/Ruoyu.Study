@@ -93,6 +93,8 @@ async function continuousDay(base, width) {
   assert.equal(evidence.requests.some(request => request.mode === 'extra-review'), false)
   await page.getByText('再来一组可复习最多 50 个已学词。', { exact: true }).waitFor()
   await capture('daily-complete')
+  const progressReads = []
+  page.on('request', request => { if (new URL(request.url()).pathname.endsWith('/today')) progressReads.push(request) })
   const extraRequest = page.waitForRequest(req => req.url().includes('/questions/next?'))
   await actions.nth(1).click()
   assert.equal((await extraRequest).postDataJSON().mode, 'extra-review')
@@ -101,6 +103,7 @@ async function continuousDay(base, width) {
   await next.click()
   await layer.locator('h3').filter({ hasText: 'greet' }).waitFor()
   assert.equal(await meter.textContent(), '1 / 50')
+  assert.equal(progressReads.length, 0, 'use issued and scored batch progress until exiting')
   await capture('extra-review-50')
   await layer.getByRole('button', { name: '退出背单词' }).click()
   await page.getByText('上次复习到 1 / 50，点「再来一组」继续。', { exact: true }).waitFor()
@@ -136,7 +139,9 @@ async function exercise(base, direction, free) {
     const todayProgress = page.locator('.meter-label').filter({ hasText: '今日学习进度' }).locator('b')
     const studyProgress = layer.locator('.study-progress-text b')
     assert.equal(await studyProgress.textContent(), '1 / 2')
-    assert.deepEqual(await studyProgress.evaluate(readTypography), await todayProgress.evaluate(readTypography))
+    const card = await todayProgress.evaluate(readTypography)
+    assert.equal(card.fontSize, '15px')
+    assert.deepEqual(await studyProgress.evaluate(readTypography), { ...card, fontSize: '13px' })
   }
   const audio = layer.getByRole('button', { name: '播放英音' })
   assert.equal(await audio.count(), direction === 'RelationChoice' ? 1 : 0)

@@ -9,6 +9,7 @@ using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
+using WebApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,6 +58,7 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
     logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
+builder.Services.AddStudentSharedOriginals();
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 // Administration console (ADR-0030): Student's administrative contract and SignaCore account lookups.
@@ -121,7 +123,6 @@ builder.Services.AddScoped<AiTutorStateClient>();
 builder.Services.AddScoped<AiTutorMemoryClient>();
 builder.Services.AddSingleton<AiTutorLearningLeases>();
 builder.Services.AddScoped<AiTutorMistakeReader>();
-builder.Services.AddScoped<AiTutorMistakeWriter>();
 builder.Services.AddScoped<AiTutorQuestionPreparer>();
 builder.Services.AddScoped<AiTutorQuestionHistoryClient>();
 builder.Services.AddHttpClient(AiTutorMistakeReader.ImageClient, client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -151,11 +152,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
-// TTL=1h. Shared by ImageController and UploadRecordController so append-images can
-// read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
-builder.Services.AddMemoryCache();
-builder.Services.AddMistakeImages();
 
 // HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5003.
@@ -196,8 +192,7 @@ builder.Services.AddIdentitySmsActions();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<StudentOwnershipFilter>();
-    options.Conventions.Add(new StudentUploadRoutes());
-});
+}).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new EmendaQuestionResponseConverter()));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -288,6 +283,39 @@ app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Student operations (including SSO into this portal) require a current non-staff account.
+// The separate administration console and the authentication handoff have their own policies.
+app.Use(async (context, next) =>
+{
+    var action = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
+    if (action != null && context.User.Identity?.IsAuthenticated == true
+        && context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() == null
+        && !context.Request.Path.StartsWithSegments("/api/console")
+        && !(action.ControllerTypeInfo.AsType() == typeof(WebApi.Controllers.AuthController)
+             && action.ActionName is "Me" or "CheckTeacher"))
+    {
+        if (string.IsNullOrWhiteSpace(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                                      ?? context.User.FindFirst("sub")?.Value))
+        {
+            context.Response.StatusCode = 403;
+            await context.Response.WriteAsJsonAsync(new { success = false, errorCode = "STUDENT_FORBIDDEN" });
+            return;
+        }
+        var membership = await WebApi.Services.TeacherMembership.ReadCallerAsync(context,
+            context.RequestServices.GetRequiredService<IHttpClientFactory>());
+        if (membership == null || (membership.IsTeacher && !membership.StudentPortalEnabled))
+        {
+            context.Response.StatusCode = membership != null ? 403 : 503;
+            context.Response.Headers.CacheControl = "no-store";
+            await context.Response.WriteAsJsonAsync(new { success = false,
+                errorCode = membership != null ? "TEACHER_PORTAL_REQUIRED" : "STAFF_LOOKUP_UNAVAILABLE" });
+            return;
+        }
+        context.Items[typeof(WebApi.Services.TeacherMembership)] = membership;
+    }
+    await next(context);
+});
 
 app.MapControllers();
 app.MapAdminConsoleAuth();

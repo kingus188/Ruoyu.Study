@@ -9,8 +9,8 @@ namespace WebApi.Controllers;
 
 [ApiController]
 [Route("api/ai-tutor/learning/mistakes")]
-public sealed class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
-    AiTutorMistakeReader reader, AiTutorMistakeWriter writer, AiTutorQuestionPreparer preparer, ILogger<AiTutorLearningController> logger) : ControllerBase
+public sealed partial class AiTutorLearningController(AiTutorLearningLeases leases, StudentAuthorizationService students,
+    AiTutorMistakeReader reader, AiTutorQuestionPreparer preparer, ILogger<AiTutorLearningController> logger) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -38,24 +38,8 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         => WithLeaseAsync(async (_, studentId, ct) =>
         {
             var item = await reader.FindAsync(studentId, id, ct);
-            return item is null ? NotFound() : Ok(await reader.ImageAsync(item, index, ct));
+            return item is null ? NotFound() : new JsonResult(await reader.ImageAsync(item, index, ct), OriginalJson);
         });
-
-    [AllowAnonymous]
-    [HttpPost]
-    public Task<IActionResult> SaveAsync()
-        => WithLeaseAsync(async (lease, studentId, ct) =>
-        {
-            if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? "")))
-                return StatusCode(415);
-            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
-            if (bytes is null) return StatusCode(413);
-            using var json = AiTutorJson.Parse(bytes);
-            if (json.RootElement.ValueKind != JsonValueKind.Object || json.RootElement.EnumerateObject().Count() != 1
-                || AiTutorJson.String(json.RootElement, "image") is not { } image)
-                return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" });
-            return Ok(await writer.SaveAsync(lease, studentId, image, ct));
-        }, write: true);
 
     [AllowAnonymous]
     [HttpPost("/api/ai-tutor/learning/questions/prepare")]
@@ -63,7 +47,7 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         => WithLeaseAsync(async (_, _, ct) =>
         {
             if (!AiTutorJson.IsJson(Request.ContentType, Request.Headers.ContentEncoding.Select(value => value ?? ""))) return StatusCode(415);
-            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, 6_100_000);
+            var bytes = await AiTutorJson.ReadAsync(Request.Body, Request.ContentLength, ct, AiTutorJson.ChatImageChars + 16 * 1024);
             if (bytes is null) return StatusCode(413);
             using var json = AiTutorJson.Parse(bytes);
             return Ok(preparer.Prepare(json.RootElement, ct));
@@ -89,12 +73,15 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
         }, ct);
     }
 
-    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action, bool write = false)
+    private async Task<IActionResult> WithLeaseAsync(Func<AiTutorLearningLeases.Lease, string, CancellationToken, Task<IActionResult>> action,
+        Permission permission = Permission.Learning)
     {
         Response.Headers.CacheControl = "no-store";
         if (Request.Headers.ContainsKey("Origin") || Request.Headers.ContainsKey("Sec-Fetch-Site")) return Unauthorized();
-        var lease = leases.Find(HttpContext);
+        var lease = leases.Find(HttpContext, original: permission != Permission.Learning);
         if (lease is null) return Unauthorized();
+        if (permission switch { Permission.Attach => !lease.CanAttach, Permission.ReadOriginal => !lease.CanReadOriginal,
+            _ => lease.Detail }) return StatusCode(403);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted, lease.Cancellation);
         budget.CancelAfter(TimeSpan.FromSeconds(15));
         var ct = budget.Token;
@@ -106,10 +93,10 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             HttpContext.User = lease.User;
             try { return await action(lease, student.Id, ct); }
             finally { HttpContext.User = previousUser; }
-        }, ct, write);
+        }, ct, permission);
     }
 
-    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct, bool write = false)
+    private async Task<IActionResult> SafelyAsync(Func<Task<IActionResult>> action, CancellationToken ct, Permission permission = Permission.Learning)
     {
         try
         {
@@ -117,17 +104,18 @@ public sealed class AiTutorLearningController(AiTutorLearningLeases leases, Stud
             ct.ThrowIfCancellationRequested();
             return result;
         }
+        catch (HttpRequestException ex) when (permission != Permission.Learning && ex.StatusCode == System.Net.HttpStatusCode.NotFound) { return NotFound(); }
         catch (ArgumentException) { return BadRequest(new { code = "INVALID_MISTAKE_QUERY" }); }
         catch (JsonException) { return BadRequest(new { code = "INVALID_MISTAKE_IMAGE" }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             HttpContext.RequestAborted.ThrowIfCancellationRequested();
-            return StatusCode(504, new { code = write ? "MISTAKE_WRITE_OUTCOME_UNKNOWN" : "MISTAKE_READ_TIMEOUT" });
+            return StatusCode(504, new { code = permission == Permission.Attach ? "ORIGINAL_ATTACH_OUTCOME_UNKNOWN" : "MISTAKE_READ_TIMEOUT" });
         }
         catch (Exception error)
         {
             logger.LogWarning("AI Tutor mistake operation failed: {Category}", error is MistakeFailureException ? "mistake" : "source");
-            return StatusCode(502, new { code = write ? "MISTAKE_WRITE_OUTCOME_UNKNOWN" : "MISTAKE_READ_UNAVAILABLE" });
+            return StatusCode(502, new { code = permission == Permission.Attach ? "ORIGINAL_ATTACH_OUTCOME_UNKNOWN" : "MISTAKE_READ_UNAVAILABLE" });
         }
     }
 

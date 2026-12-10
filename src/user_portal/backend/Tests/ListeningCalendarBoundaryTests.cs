@@ -13,6 +13,7 @@ public sealed partial class TextbookAudioBoundaryTests
         ["today"] = "2026-10-27",
         ["trackingFrom"] = "2026-10-27",
         ["month"] = "2026-10",
+        ["goalMs"] = 600000,
         ["days"] = new JsonArray(new JsonObject { ["date"] = "2026-10-27", ["listenedMs"] = 600001, ["completed"] = true, ["state"] = "checkedIn", ["secret"] = "hidden" }),
         ["secret"] = "hidden"
     }.ToJsonString();
@@ -22,9 +23,30 @@ public sealed partial class TextbookAudioBoundaryTests
         using var f = new Factory(); f.Handler.Body = CalendarBody; using var client = Client(f); using var anonymous = Client(f, false);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Query("/api/textbook-audio/listening-calendar"))).StatusCode);
         using var ok = await client.GetAsync(Query("/api/textbook-audio/listening-calendar") + "&month=2026-10&actor=admin");
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode); Assert.DoesNotContain("secret", await ok.Content.ReadAsStringAsync()); Assert.False(f.Handler.HasCredentials);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode); var okBody = await ok.Content.ReadAsStringAsync(); Assert.DoesNotContain("secret", okBody); Assert.False(f.Handler.HasCredentials);
+        Assert.Equal(600000, JsonNode.Parse(okBody)!["data"]!["goalMs"]!.GetValue<long>());
         Assert.Equal("/api/textbook-audio/listening-calendar?studentId=" + Student + "&month=2026-10", f.Handler.Paths.Single());
         f.AllowedStudents = []; Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Query("/api/textbook-audio/listening-calendar"))).StatusCode); Assert.Single(f.Handler.Paths);
+    }
+    [Theory]
+    [InlineData(null, 200)]
+    [InlineData("900000", 200)]
+    [InlineData("0", 503)]
+    [InlineData("-1", 503)]
+    [InlineData("86400001", 503)]
+    [InlineData("600000.5", 503)]
+    [InlineData("\"600000\"", 503)]
+    [InlineData("null", 503)]
+    public async Task ListeningCalendarGoalIsOptionalButMustBeAPositiveWholeDayBoundedNumber(string? goal, int status)
+    {
+        var body = JsonNode.Parse(CalendarBody)!.AsObject(); body.Remove("goalMs");
+        if (goal is not null) body["goalMs"] = JsonNode.Parse(goal);
+        using var f = new Factory(); f.Handler.Body = body.ToJsonString(); using var client = Client(f);
+        using var response = await client.GetAsync(Query("/api/textbook-audio/listening-calendar") + "&month=2026-10");
+        Assert.Equal(status, (int)response.StatusCode);
+        if (status != 200) return;
+        var data = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!.AsObject();
+        if (goal is null) Assert.False(data.ContainsKey("goalMs")); else Assert.Equal(long.Parse(goal), data["goalMs"]!.GetValue<long>());
     }
     [Fact]
     public async Task ListeningPassRejectsExtraFieldsAndOwnerMismatchWithoutForwarding()

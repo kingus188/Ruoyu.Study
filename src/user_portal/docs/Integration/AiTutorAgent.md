@@ -8,7 +8,7 @@
 
 以学生为 Agent 状态的归属主体，接通基础学习背景、持久会话、历史读取、执行控制与长期记忆。User Portal 继续验证登录与学生访问权限，AI Tutor 管理自身会话、执行和辅导记忆。
 
-This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Explicit whole-image submission is the only way the tutor adds a mistake; Emenda retired conversation collection in `mistake-http-v11`. They do not change review decisions, grades or mastery. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md).
+This integration retains the existing identity system and business data ownership. Student-authorized mistake tools support guided review. Mistake access from tutoring sessions is read-only. Model selection, provider fallback and quotas continue through AI Tutor's existing implementation. The tool boundary is defined in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md).
 
 ## 2. 实施前基线
 
@@ -184,6 +184,7 @@ Chat JSON projects only `messages`, `reasoning`, optional `model`, UUID
 | POST | `/chat` | 首轮发本轮消息；续聊追加 `conversationId`，由 AI Tutor 读取历史 |
 | GET | `/conversations` | 获取该学生的会话；包含可查询的未完成首轮 |
 | DELETE | `/conversations` | Soft-delete all conversations for the verified student; return `{ "deletedCount": n }` |
+| DELETE | `/conversations/{id}` | Hide one conversation for the verified student and return its `{ "id": "…" }`. An active turn in this conversation returns 409. A hidden, missing or foreign conversation returns 404. The same retention rules apply as for clearing history. |
 | GET | `/conversations/{id}` | 读取完成消息、原图和最近一次启动的执行状态 |
 | GET | `/executions/{id}` | 查询所属执行状态和未完成输入/部分回答 |
 | POST | `/executions/{id}/stop` | 停止指定执行；已经完成时返回真实完成状态 |
@@ -224,13 +225,13 @@ BFF 的记忆请求上限 16 KiB、响应上限 512 KiB，只转发允许字段�
 
 ### 预算、兼容与验证
 
-生成输入及合并历史预算仍为 8 MiB。执行部分回答和完成答案各自序列化后最多 8 MiB，超限明确失败，保留最近合法部分，不提交完整回合。状态 JSON 的独立读取和投影上限为 16 MiB + 64 KiB，覆盖输入、回答及元数据，不因答案追加或重复 Unicode 转义而让合法图片历史无法读取。字节超限不静默截断原图或历史。
+Chat accepts 128 MiB per upload, with up to nine images per turn and 10 MiB per original. Owned follow-ups send only the new turn. AI Tutor enforces its separate retained-image budget and prepares model inputs, including historical photos. Each saved answer retains the 8 MiB limit. The BFF reads up to 272 MiB for combined conversation and execution detail. Enable support for 10 MiB shared originals in Studia and the matching ai-tutor provider before switching the portal.
 
 现代页面与新 AI Tutor 必须作为兼容组合部署，地址使用可信私有后端或来源受限入口；旧客户端仍可按原格式调用。
 
 ### Mistake tools
 
-Student-scoped chat and explicit resume provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. New student chat also offers `save_mistake` for explicitly requested original-image submission through the existing Student intake and Mistake recognition/review workflow. Every callback rechecks current student association. Resume retains read access but disables submission to prevent repeat writes after uncertain outcomes. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, submission limits, failure semantics and verification are maintained in [Mistake reading, tutoring and submission](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
+Student-scoped chat and explicit resume provide operation-bound capabilities for AI Tutor to query confirmed mistakes, read existing analysis and inspect source images. Every callback rechecks current student association. Typed source references open an authorized, read-only mistake drawer. Configuration, authorization lifecycle, pagination, budgets, failure semantics and verification are maintained in [Mistake reading and tutoring](../modules/AiTutor/LearningTools.md). AI Tutor must configure `RUOYU_LEARNING_URL` for these tools; ordinary chat remains available without it.
 
 当前回归入口：
 
@@ -262,3 +263,7 @@ python3 tests/documentation/check_docs.py
 ## Conversation question integration
 
 The BFF proxies owned question metadata and question-level assets that AI Tutor keeps in its conversation history (`conversations/{id}/questions`, `conversations/{id}/assets/{assetId}`). History and response metadata are projected from the trusted provider; browser chat bodies cannot supply authoritative annotations or owners. Conversation collection into Emenda, its collection key, authorization callback, operation status and history-clear stop barrier were retired with Emenda `mistake-http-v11`; see [Conversation collection (retired)](../modules/AiTutor/LearningTools.md#conversation-collection-retired).
+
+### Rejoining an admitted answer
+
+A student-scoped chat accepts a random UUID v4 in `X-Client-Execution-Id`. After a complete upload, the BFF keeps this opted-in provider operation and its bounded learning capability alive when the viewer leaves. Explicit stop targets that ID. A viewer reconnecting after loss of the original stream uses authorized `GET executions/{id}/events` through the same BFF prefix. The BFF verifies the execution header and relays the SSE stream without buffering. The initial `snapshot {text, reasoning}` replaces the partial answer and thinking summary. Subsequent `reasoning {text}` and `text {text}` append to their respective fields. An older Agent may omit the summary. Status events report retries and a terminal event prompts a fresh history read. The Agent holds the summary in memory for the active execution and its attached viewers. An exhausted model overload returns `503 UPSTREAM_BUSY`; the original execution supports explicit resume. Roll out the matching Agent, BFF, then frontend.

@@ -10,7 +10,7 @@ account; WeChat sign-in is not involved.
 | Where | Shows when | Link opens |
 |---|---|---|
 | 日常 → 背单词, each student row | The student has a plan and today's check-in is still `pending` | 日常 → 背单词 |
-| 日常 → 听课文, each student row | Tracking has started and today has not passed (more than ten minutes) | 日常 → 听课文 |
+| 日常 → 听课文, each student row | Tracking has started and today has not passed (more than the row's `goalMs`, currently ten minutes) | 日常 → 听课文 |
 | 作业 → a normal homework card, and the 作业详情 footer | Status is 1 (waiting for the student) | That homework's detail |
 | 作业 → 打卡详情, beside the selected student's calendar title | Today is inside the task window and not checked in | The student's 作业 page |
 
@@ -25,7 +25,8 @@ The text speaks to the student by full name and ends with the link. Rules live i
 
 - 背单词: 连续 N 天未完成 (N ≥ 3, the same run as the roster reminder) → 昨天未完成 → 今天还没完成;
   a review backlog adds “还有 X 个单词待复习”.
-- 听课文: 近 7 天没听 → today's minutes so far → not started today.
+- 听课文: 近 7 天没听 → today's minutes so far → not started today. Each text asks for the row's `goalMs`
+  (“10 分钟”, or “7 分 30 秒” for a goal that is not whole minutes).
 - Normal homework: past the deadline → 截止今天 / 明天 / M月D日 HH:mm → no deadline.
 - Check-in: today's task title with days done so far (`actualDays/requiredDays`).
 

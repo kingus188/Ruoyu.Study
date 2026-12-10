@@ -29,4 +29,21 @@ public sealed partial class VocabularyOverviewBoundaryTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.DoesNotContain("secret", await response.Content.ReadAsStringAsync()); Assert.False(f.CredentialSeen);
         Assert.Equal($"/api/textbook-audio/listening-calendar?studentId={Student}&month=2026-10", Assert.Single(f.Calls));
     }
+    [Fact]
+    public async Task ListeningCalendarTeacherForwardsTheStudiaCheckInGoalOnCalendarAndDetails()
+    {
+        using var f = new Factory();
+        f.Reply = (request, _) => Task.FromResult(Response(200, request.RequestUri!.AbsolutePath.Contains("listening-days") ? new JsonObject
+        {
+            ["studentId"] = Student, ["today"] = "2026-10-27", ["trackingFrom"] = "2026-10-01", ["date"] = "2026-10-26", ["goalMs"] = 900000,
+            ["listenedMs"] = 700000, ["completed"] = false, ["page"] = 1, ["pageSize"] = 50, ["totalCount"] = 0, ["items"] = new JsonArray()
+        } : new JsonObject { ["studentId"] = Student, ["today"] = "2026-10-27", ["trackingFrom"] = "2026-10-01", ["month"] = "2026-10", ["goalMs"] = 900000, ["days"] = new JsonArray() }));
+        using var client = f.Client();
+        foreach (var route in new[] { "calendar?month=2026-10", "days/2026-10-26" })
+        {
+            using var response = await client.GetAsync($"/api/admin/textbook-audio/students/{Student}/{route}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(900000, JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["goalMs"]!.GetValue<long>());
+        }
+    }
 }

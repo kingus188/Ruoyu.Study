@@ -97,10 +97,11 @@ Upgrade SignaCore before the Portal backends. Use `v0.1.24-rc.2` or a later comp
 
 - `utils/consoleSession.ts`: framework-free client — session status, the sign-in URL, the one-time `authError` read, a same-origin `fetch` that attaches the CSRF token to writes (refetched once when stale) and the logout.
 - `composables/useConsoleSession.ts`: page state (`loading`, `anonymous`, `expired`, `authenticated`, `error`) over that client.
-- `components/layout/ConsoleShell.vue`: the console frame — brand bar, administrator name and 退出登录, the sign-in card and the error notice. Signed-in content goes in its default slot, which receives `fetch` and `expire`.
+- `components/layout/ConsoleShell.vue`: the console frame. From 1024px it is a dark side navigation (brand, the Portal, the areas passed as `sections`, and the administrator with 退出登录); narrower screens get a top bar with a scrolling row of the same areas. The active area is kept in the URL hash, so a reload or a shared link opens it again. Signed out, expired and unreachable states show one sign-in card that lists each area's `hint` on wide screens. Signed-in content goes in its default slot, which receives `fetch`, `expire` and the active `section`.
 - `utils/consoleApi.ts`: `createConsoleApi(fetch, expire)` for the signed-in pages' JSON calls. It returns the envelope's `data`, throws `ConsoleApiError` with the server's `message` and `errorCode`, and calls `expire` on 401.
 - `components/console/AccountSearch.vue` and `utils/consoleAccounts.ts`: the SignaCore account search box (2+ characters, debounced, disabled accounts not offered) over the console's `/api/console/identity-accounts` route.
-- `components/layout/ConsoleDialog.vue` and `styles/console.css`: the dialog (a backdrop click closes it only with `closeOnOverlay`; Esc closes it unless `locked`; Tab stays inside and focus returns to the opener) and the `cx-` building blocks (tabs, toolbar, table, buttons, alerts, pager) the console pages share.
+- `components/layout/ConsoleDialog.vue` and `styles/console.css`: the dialog (a backdrop click closes it only with `closeOnOverlay`; Esc closes it unless `locked`; Tab stays inside and focus returns to the opener; a bottom sheet below 640px) and the `cx-` building blocks the console pages share: page head, card toolbar with a result count, search box, filter chips, table with avatar rows, status pills, switches, skeleton and empty states, alerts and pager. Below 640px each table row becomes a card that labels its cells from `data-label` and keeps the row actions visible.
+- `composables/useConsoleCopy.ts`: copy a value (the Students page copies a full student id for the Upload Records filter) and pick a stable avatar colour.
 
 ## Verification
 

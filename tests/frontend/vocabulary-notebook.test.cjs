@@ -20,6 +20,8 @@ function page(teacher,handler,{ photoStatus, component, extraProps } = {}){
      return evaluate(compiler.compileScript(child, { id: path.basename(name), inlineTemplate: true }).content)
    }
    if (name === './vocabularyPartsOfSpeech') return evaluate(fs.readFileSync(path.join(shared, name + '.ts'), 'utf8'))
+   // A page-level component under test renders its child panels as empty stubs.
+   if (component && name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
    return {...vue,onMounted:fn=>queueMicrotask(fn),onUnmounted:fn=>lifecycle.push(fn)}
  }
  function evaluate(source){const result={};vm.runInContext(`(function(require,exports){${ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText}\n})`,context)(resolve,result);return result}
@@ -537,6 +539,13 @@ test('student settings requests summary only and drops pages superseded by combi
     await stale
     assert.equal(p.ui.result.value.items[0].id, 'intersection')
     assert.equal(p.ui.page.value, 1)
+    // Matches sit below both tool columns, not inside the lookup column.
+    const html = await p.html()
+    const tools = html.indexOf('class="notebook-tools"'), results = html.indexOf('class="notebook-results"')
+    assert.ok(tools >= 0 && results > tools, 'the results section follows the tool columns')
+    const toolsHtml = html.slice(html.lastIndexOf('<div', tools), results)
+    assert.equal((toolsHtml.match(/<div/g) || []).length, (toolsHtml.match(/<\/div>/g) || []).length, 'the tool columns close before the results start')
+    assert.match(html, /找到 <strong>3<\/strong> 条释义/)
     const count = p.calls.length
     p.ui.clear()
     await vue.nextTick()

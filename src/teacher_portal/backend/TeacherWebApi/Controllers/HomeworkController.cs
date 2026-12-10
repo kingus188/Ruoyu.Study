@@ -19,7 +19,7 @@ namespace TeacherWebApi.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/homework")]
-public class HomeworkController : ControllerBase
+public partial class HomeworkController : ControllerBase
 {
     private readonly HomeworkProxyService _proxy;
     private readonly TeacherDbService _teacherDb;
@@ -52,6 +52,7 @@ public class HomeworkController : ControllerBase
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("worksheetId", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
@@ -94,21 +95,42 @@ public class HomeworkController : ControllerBase
             outbound["deadline"] = value.ToString("O", CultureInfo.InvariantCulture);
         }
 
+        var worksheet = GetString(parsed.Normalized, "worksheetId");
         var homeworkId = Guid.NewGuid();
+        if (worksheet != null && (!Guid.TryParse(worksheet, out homeworkId) || homeworkId == Guid.Empty))
+            return BadRequestResult("WORKSHEET_INVALID", "无效的题单预览");
         outbound["id"] = homeworkId.ToString();
         try
         {
+            var published = false;
+            if (worksheet != null && parsed.Normalized["assignmentImagePartIds"] is JsonArray { Count: > 0 })
+            {
+                using var state = await _proxy.ForwardWithPathAsync("GET",
+                    $"api/homework/worksheets/{homeworkId}/publication-state?teacherId={teacherId}&studentId={Uri.EscapeDataString(canonicalStudentId)}&subject={subject}", null, ct);
+                if (state.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return ExpiredWorksheet();
+                if (!state.IsSuccessStatusCode) return await HomeworkProxyService.ToActionResultAsync(state);
+                var receipt = await state.Content.ReadFromJsonAsync<JsonObject>(ct);
+                if (receipt?["data"]?["published"] is not JsonValue value || !value.TryGetValue(out published))
+                    return StatusCode(502);
+            }
             var attachments = await HomeworkAssignmentAttachments.BuildAsync(parsed.Normalized, null,
                 homeworkId, canonicalStudentId, _studentClient, ct,
-                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentId, teacherId.Value, paths, ct));
+                paths => HomeworkAssignmentAttachments.RegisterUploadsAsync(_proxy, homeworkId, canonicalStudentId, teacherId.Value, paths, ct), published);
             if (attachments != null) outbound["attachments"] = attachments;
         }
         catch (ArgumentException ex) { return BadRequestResult(ex.Message, "Assignment attachments are invalid"); }
 
-        var response = await _proxy.ForwardAsync(
-            "POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct);
+        using var response = worksheet == null
+            ? await _proxy.ForwardAsync("POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct)
+            : await _proxy.ForwardWithPathAsync("POST", $"api/homework/worksheets/{homeworkId}/publish", HomeworkJsonParser.ToJsonContent(outbound), ct);
+        if (worksheet != null && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return ExpiredWorksheet();
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
+
+    private ConflictObjectResult ExpiredWorksheet() =>
+        Conflict(new { success = false, errorCode = "WORKSHEET_EXPIRED", message = "题单预览已失效，请重新生成。" });
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
@@ -123,7 +145,7 @@ public class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        if (string.IsNullOrWhiteSpace(studentId)
+        if (!CanAccessSubject(homework) || string.IsNullOrWhiteSpace(studentId)
             || await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct) == null)
         {
             return Forbidden("无权查看未管辖学生的作业");
@@ -155,9 +177,13 @@ public class HomeworkController : ControllerBase
         if (canonicalStudentId == null)
             return Forbidden("无权查看未管辖学生的作业");
 
+        var allowed = _subjectResolver.GetSubjectIds(User);
+        if (!TeacherListSubject.TrySelect(allowed, Request.Query["subject"], out var subject))
+            return Forbidden("当前教师未授权该学科");
+
         var query = new StringBuilder("api/admin/homework/teacher/tasks?studentId=")
-            .Append(Uri.EscapeDataString(canonicalStudentId));
-        foreach (var key in new[] { "subject", "status", "homeworkType", "page", "size" })
+            .Append(Uri.EscapeDataString(canonicalStudentId)).Append("&subject=").Append(subject);
+        foreach (var key in new[] { "status", "homeworkType", "page", "size" })
         {
             if (Request.Query.TryGetValue(key, out var value) && value.Count > 0)
                 query.Append('&').Append(key).Append('=').Append(Uri.EscapeDataString(value[0]!));
@@ -266,19 +292,6 @@ public class HomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    [HttpGet("{id:guid}/process-history")]
-    public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
-    {
-        var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null)
-            return Forbidden("当前账号不具备教师权限");
-        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
-            return Forbidden("无权查看未管辖学生的作业记录");
-        var response = await _proxy.ForwardWithPathAsync(
-            "GET", $"api/homework/{id}/process-history", null, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
-    }
-
     [HttpPost("{id:guid}/annotations")]
     [RequestSizeLimit(2 * 1024 * 1024)]
     public async Task<IActionResult> SaveAnnotation(Guid id, CancellationToken ct)
@@ -351,6 +364,10 @@ public class HomeworkController : ControllerBase
         return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
     }
 
+    private bool CanAccessSubject(JsonObject? homework) =>
+        homework?["subject"] is JsonValue value && value.TryGetValue<int>(out var subject)
+        && _subjectResolver.GetSubjectIds(User).Contains(subject);
+
     private async Task<JsonObject?> GetManagedHomeworkAsync(
         Guid homeworkId, Guid teacherId, CancellationToken ct)
     {
@@ -362,7 +379,7 @@ public class HomeworkController : ControllerBase
         var root = JsonNode.Parse(body) as JsonObject;
         var homework = root?["data"] as JsonObject;
         var studentId = homework?["studentId"]?.GetValue<string>();
-        return !string.IsNullOrWhiteSpace(studentId)
+        return CanAccessSubject(homework) && !string.IsNullOrWhiteSpace(studentId)
                && await ResolveManagedStudentIdAsync(teacherId, studentId, ct) != null
             ? homework
             : null;
@@ -376,15 +393,10 @@ public class HomeworkController : ControllerBase
             && string.Equals(student.Id, requested.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
     }
 
-    private async Task<HomeworkJsonParser.ParseResult> ParseBodyAsync(
+    private Task<HomeworkJsonParser.ParseResult> ParseBodyAsync(
         CancellationToken ct,
-        IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields)
-    {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        return HomeworkJsonParser.Parse(await reader.ReadToEndAsync(ct), fields, extractStudentId: false);
-    }
+        IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields) =>
+        HomeworkJsonParser.ParseRequestAsync(Request, fields, ct, extractStudentId: false);
 
     private static string? GetString(JsonObject value, string name)
         => value[name] is JsonValue item && item.TryGetValue<string>(out var result) ? result : null;

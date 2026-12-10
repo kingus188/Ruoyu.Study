@@ -40,3 +40,7 @@ dotnet ef database update PreviousMigrationName
 ## 注意
 
 应用启动时会自动执行数据库初始化（Program.cs 中调用 DatabaseInitializer.InitializeAsync），包括自动应用待处理的迁移。
+
+## Teacher student portal access
+
+`AddStudentPortalAccess` adds `teacher_accounts.student_portal_enabled` as a non-null boolean with default false. Deploy the Teacher Portal migration before the updated student BFF and clients. On legacy databases with stamped migration history, startup also adds the missing column. A change of linked account clears the grant. The account must also have learner mappings to enter the student workspace.

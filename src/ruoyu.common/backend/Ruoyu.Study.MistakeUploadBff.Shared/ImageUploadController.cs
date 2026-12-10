@@ -1,8 +1,6 @@
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
@@ -10,8 +8,7 @@ using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 namespace Ruoyu.Study.MistakeUploadBff.Shared;
 
 /// <summary>
-/// Image staging/upload/preview endpoints shared by the student and teacher portals.
-/// The caller supplies the student ID when staging and committing images.
+/// Shared endpoints for staging images, checking student image fingerprints, and previewing images.
 /// </summary>
 [Route("api/image")]
 [ApiController]
@@ -20,22 +17,15 @@ public class ImageUploadController : ControllerBase
     private readonly IStudentHttpClient _studentClient;
     private readonly IMistakeHttpClient _mistakeClient;
     private readonly ILogger<ImageUploadController> _logger;
-    private readonly IMemoryCache _memoryCache;
-
-    // TTL for the staging-path → SHA-256 cache entry. Must comfortably exceed the
-    // typical time between upload-part and upload/append-images in the same session.
-    private static readonly TimeSpan HashCacheTtl = TimeSpan.FromHours(1);
 
     public ImageUploadController(
         IStudentHttpClient studentClient,
         IMistakeHttpClient mistakeClient,
-        ILogger<ImageUploadController> logger,
-        IMemoryCache memoryCache)
+        ILogger<ImageUploadController> logger)
     {
         _studentClient = studentClient;
         _mistakeClient = mistakeClient;
         _logger = logger;
-        _memoryCache = memoryCache;
     }
 
     [HttpPost("upload-part")]
@@ -71,20 +61,12 @@ public class ImageUploadController : ControllerBase
             await stream.CopyToAsync(ms);
             var imageData = ms.ToArray();
 
-            // Plan C: the bytes are already in memory for the gRPC StageImage call,
-            // so compute the SHA-256 here and cache it keyed by stagingPath. The hash
-            // is later passed to the backend via client_hashes so it can skip
-            // re-downloading the staging object for dedup. Never logged or returned.
-            var hashHex = Convert.ToHexString(SHA256.HashData(imageData)).ToLowerInvariant();
-
             var result = await _studentClient.StageImageAsync(imageData, file.ContentType ?? "image/jpeg");
 
             if (!result.Success)
             {
                 return BadRequest(new { success = false, message = result.ErrorMessage });
             }
-
-            _memoryCache.Set(result.StagingPath, hashHex, HashCacheTtl);
 
             var partId = result.StagingPath.Split('/')[2];
             _logger.LogDebug("Upload part saved via HTTP: {PartId}, Size: {Size}", partId, file.Length);
@@ -95,100 +77,6 @@ public class ImageUploadController : ControllerBase
         {
             _logger.LogWarning(ex, "上传片段保存失败");
             return BadRequest(new { success = false, message = "图片保存失败，请重试" });
-        }
-    }
-
-    [HttpPost("upload")]
-    public async Task<IActionResult> Upload([FromBody] ImageUploadCommitRequest request, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId))
-        {
-            return BadRequest(new ImageUploadResponse
-            {
-                Success = false,
-                Message = "缺少学生ID"
-            });
-        }
-
-        if (request.PartIds == null || request.PartIds.Count == 0)
-        {
-            return BadRequest(new ImageUploadResponse
-            {
-                Success = false,
-                Message = "请至少上传一张图片"
-            });
-        }
-
-        var stagingPaths = new List<string>();
-
-        try
-        {
-            foreach (var partId in request.PartIds)
-            {
-                if (!partId.All(c => char.IsLetterOrDigit(c)))
-                {
-                    return BadRequest(new ImageUploadResponse
-                    {
-                        Success = false,
-                        Message = "无效的上传片段标识"
-                    });
-                }
-
-                var stagingPath = $"uploads/staging/{partId}/upload.jpg";
-                stagingPaths.Add(stagingPath);
-            }
-
-            // Plan C: pass through the SHA-256 hashes cached during upload-part so the
-            // backend can skip re-downloading the staging objects for dedup. The cache
-            // is keyed by stagingPath with a 1h TTL. Adopt an all-or-nothing strategy:
-            // only forward hashes when every stagingPath for this batch is still cached.
-            var clientHashes = new List<string>(stagingPaths.Count);
-            var allHashesCached = true;
-            foreach (var stagingPath in stagingPaths)
-            {
-                if (_memoryCache.TryGetValue<string>(stagingPath, out var hashHex)
-                    && !string.IsNullOrWhiteSpace(hashHex))
-                {
-                    clientHashes.Add(hashHex);
-                }
-                else
-                {
-                    allHashesCached = false;
-                    break;
-                }
-            }
-
-            var result = await _studentClient.UploadImagesByPathsAsync(request.StudentId, stagingPaths, allHashesCached ? clientHashes : null, null, cancellationToken);
-
-            var response = new ImageUploadResponse
-            {
-                Success = result.Success,
-                Message = result.Success ? "上传成功" : "部分图片已存在于系统中",
-                UploadRecordId = result.Record?.Id ?? string.Empty,
-                ImageCount = result.Record?.ImageEntries.Count ?? 0
-            };
-
-            foreach (var dup in result.Duplicates)
-            {
-                response.Duplicates.Add(new DuplicateImageInfoItem
-                {
-                    ImageIndex = dup.ImageIndex,
-                    UploadRecordId = dup.UploadRecordId,
-                    CreatedAt = dup.CreatedAt
-                });
-            }
-
-            return Ok(response);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "图片上传服务调用失败, StudentId: {StudentId}", request.StudentId);
-
-            return StatusCode(StatusCodes.Status502BadGateway, new ImageUploadResponse
-            {
-                Success = false,
-                Message = "图片上传服务暂不可用"
-            });
         }
     }
 
@@ -248,7 +136,7 @@ public class ImageUploadController : ControllerBase
             return BadRequest(new { message = "非法路径" });
         }
 
-        if (MistakeImages.IsRetiredConversationPath(objectPath)) return NotFound();
+        if (MistakeImages.IsRetiredConversationPath(objectPath) || MistakeImages.IsSharedOriginalPath(objectPath)) return NotFound();
 
         var sizeStr = Request.Query["size"].ToString().ToLowerInvariant();
 

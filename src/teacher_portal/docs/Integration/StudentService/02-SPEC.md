@@ -12,12 +12,6 @@
 - **响应**：success (bool)
 - **失败**：返回 502 Bad Gateway
 
-## MarkUploadRecordAsReturned (gRPC)
-
-- **请求**：recordId (string), studentId (string)
-- **响应**：success (bool)
-- **失败**：仅记录 Warning，不阻塞
-
 ## RemoveImagesFromRecord (gRPC)
 
 - **请求**：recordId (string), studentId (string), imagePaths[]

@@ -18,7 +18,8 @@ const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const json = data => new Response(JSON.stringify(data))
 const plain = value => JSON.parse(JSON.stringify(value))
 const settle = async () => { await new Promise(r => setImmediate(r)); await vue.nextTick() }
-const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] }, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
+const loginData = { success: true, accessToken: 'fixture-token', refreshToken: 'fixture-refresh', userInfo: { userId: 'fixture-id', authMethod: 'Password', subjects: [2] },
+  isTeacher: false, studentLookupConfirmed: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
 
 function harness() {
   const storage = new Map(), cache = new Map(), toasts = [], requests = []
@@ -67,7 +68,7 @@ function harness() {
   return { auth, toasts, unlocks, requests, stop: () => scope.stop(),
     app: () => component(path.join(frontend, 'src/App.vue')),
     records: props => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive(props)),
-    card: (record, emit) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record }), emit),
+    card: (record, emit, extra = {}) => component(path.join(shared, 'components/data/UploadRecordCard.vue'), vue.reactive({ record, canUpload: true, ...extra }), emit),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
 function collect(node, out = []) {
@@ -102,6 +103,55 @@ test('navigation has five destinations without 记录, and login lands on 错题
     await h.login(); await settle()
     assert.equal(app.ui.activeTab.value, 'mistakes')
     assert.equal(app.render().named('/PortalShell.vue')[0].props['active-tab'], 'mistakes')
+  } finally { h.stop() }
+})
+
+test('Mistakes counts failed uploads across sources, pages and tabs for the current student', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const first = [{ id: 'front', status: 'Failed' }]
+    h.auth.apiFetch = async url => {
+      if (url === '/api/emenda/options') return json({ data: { enabled: true } })
+      if (url.includes('/api/emenda/extractions')) {
+        const second = url.includes('page=2')
+        return json({ success: true, data: second ? [{ id: 'older', status: 'Failed' }] : first, hasMore: !second })
+      }
+      return json({ success: true, data: [{ id: 'front', status: 'failed' }, { id: 'r', status: 'returned' }], totalPages: 1 })
+    }
+    const app = h.app(); await settle()
+    const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
+    app.ui.uploadStatuses.value = { extraction: first, legacy: [{ id: 'front', status: 'failed' }], nextExtraction: 2, nextLegacy: 0 }
+    await settle()
+    assert.equal(badge(), 3)
+    app.ui.setTab('me'); await settle()
+    assert.equal(badge(), 3)
+    app.ui.setTab('mistakes'); await settle()
+    app.ui.uploadStatuses.value = { extraction: [{ id: 'front', status: 'Queued' }], legacy: [], nextExtraction: 0, nextLegacy: 0 }
+    await settle()
+    assert.equal(badge(), 0)
+    app.ui.uploadStatuses.value = { extraction: first, legacy: [], nextExtraction: 0, nextLegacy: 0 }
+    assert.equal(badge(), 1)
+    h.auth.selectStudent({ id: 'other-student', name: 'Second' }); await settle()
+    assert.equal(badge(), 0)
+  } finally { h.stop() }
+})
+
+test('the badge retains a failed upload displaced onto the next page by a new upload', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const failed = { id: 'previous-last', status: 'Failed' }
+    let older = []
+    h.auth.apiFetch = async () => json({ success: true, data: older, hasMore: false })
+    const app = h.app(); await settle()
+    const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
+    const publish = extraction => { app.ui.uploadStatuses.value = { extraction, legacy: [], nextExtraction: 2, nextLegacy: 0 } }
+    publish([failed]); await settle()
+    assert.equal(badge(), 1)
+    older = [failed]
+    publish([{ id: 'new', status: 'Queued' }]); await settle()
+    assert.equal(badge(), 1)
   } finally { h.stop() }
 })
 
@@ -251,13 +301,23 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
       { id: 'fixture-failed', status: 'failed', type: 'upload', imageCount: 1 },
     ]
     view = compact.render()
-    assert.match(view.text, /2 条需要你处理/)
+    assert.doesNotMatch(view.text, /条需要你处理/)
     assert.equal(view.named('/UploadRecordCard.vue').length, 3)
 
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
     assert.doesNotMatch(view.text, /暂无上传记录/)
+
+    const compactArchive = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
+    compactArchive.ui.isLoading.value = true
+    view = compactArchive.render()
+    assert.match(view.text, /正在读取错题/)
+    assert.equal(view.named('/EmptyState.vue').length, 0)
+    compactArchive.ui.isLoading.value = false
+    view = compactArchive.render()
+    assert.match(view.text, /还没有收录错题/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'the archive section stays compact while empty')
   } finally { h.stop() }
 })
 
@@ -317,6 +377,40 @@ test('extraction cards lazily preview the first original and fall back to the wo
   } finally { h.stop() }
 })
 
+test('an upload waiting for analysis starts only from its 分析 button and cannot open details', async () => {
+  const h = harness()
+  try {
+    const job = { id: 'waiting', studentId: 'fixture-student', createdAt: '2026-11-19T10:00:00Z', status: 'AwaitingStart', sources: [{}, {}] }
+    const list = h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtractions: ['other'] })
+    const [listed] = list.render().named('/UploadRecordCard.vue')
+    assert.deepEqual(plain([listed.props.record.status, listed.props.canStart, listed.props.starting]), ['awaitingStart', true, false])
+    assert.equal(h.records({ category: 'pending', embedded: true, extractionJobs: [job], canStart: true, startingExtractions: ['other', 'waiting'] })
+      .render().named('/UploadRecordCard.vue')[0].props.starting, true)
+
+    const events = []
+    const record = listed.props.record
+    const view = h.card(record, (name, payload) => events.push([name, payload.id]), { canStart: true }).render()
+    assert.match(view.text, /待分析/)
+    const root = view.nodes.find(x => String(x?.props?.class).startsWith('upload-card status-awaitingStart'))
+    assert.equal(root.props['aria-disabled'], true)
+    root.props.onClick()
+    const [button] = view.nodes.filter(x => x?.type === 'button')
+    assert.equal(collect(button.children).filter(x => typeof x === 'string').join('').trim(), '分析')
+    assert.equal(button.props.disabled, undefined)
+    button.props.onClick({ stopPropagation: () => {} })
+    assert.deepEqual(events, [['start', 'waiting']])
+
+    const busy = h.card(record, () => {}, { canStart: true, starting: true }).render().nodes.find(x => x?.type === 'button')
+    assert.equal(busy.props.disabled, true)
+    assert.match(collect(busy.children).filter(x => typeof x === 'string').join(''), /正在开始/)
+    for (const extra of [{ canStart: false }, { canStart: true, reviewer: true }]) {
+      const readOnly = h.card(record, () => {}, extra).render()
+      assert.equal(readOnly.nodes.filter(x => x?.type === 'button').length, 0)
+      assert.match(readOnly.text, /等待开始分析/)
+    }
+  } finally { h.stop() }
+})
+
 test('upload cards show status, image count, time and the applicable action or return reason', async () => {
   const h = harness()
   try {
@@ -325,13 +419,15 @@ test('upload cards show status, image count, time and the applicable action or r
     const older = new Date(2026, 9, 3, 8, 5)
     const cases = [
       { record: { id: 'q', type: 'extraction', status: 'pending', imageCount: 1, createdAt: today.toISOString() }, status: '等待处理', title: '1 张图片', time: '今天 10:24', activity: '排队中' },
-      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: 'AI 识别中', title: '3 张图片', time: '今天 10:24' },
+      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: '系统处理中', title: '3 张图片', time: '今天 10:24' },
       { record: { id: 'c', status: 'completed', imageCount: 2, createdAt: yesterday.toISOString() }, status: '待老师确认', title: '2 张图片', time: '昨天 16:40' },
       { record: { id: 'a', status: 'recognized', imageCount: 1, createdAt: today.toISOString() }, status: '识别完成', title: '1 张图片', time: '今天 10:24', activity: '去核对 ›' },
       { record: { id: 'u', status: 'unknown', imageCount: 1, createdAt: today.toISOString() }, status: '状态待确认', title: '1 张图片', time: '今天 10:24', activity: '查看结果 ›' },
       { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', action: '处理', event: 'view-detail' },
-      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '识别失败', title: '1 张图片', time: '10月3日 08:05', action: '重新拍摄', event: 'reupload' },
+      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '处理失败', title: '1 张图片', time: '10月3日 08:05', action: '重新上传照片', event: 'reupload' },
     ]
+    cases.push({record:{id:'failed-task', type:'extraction', status:'failed', imageCount:2, createdAt:today.toISOString()},
+      status:'处理失败', title:'2 张图片', time:'今天 10:24', action:'查看并处理', event:'view-detail'})
     cases.push({record:{id:'worksheet', type:'extraction', status:'recognized', imageCount:1, createdAt:today.toISOString()},
       status:'识别完成', title:'1 张图片', time:'今天 10:24', activity:'查看结果 ›'})
     for (const c of cases) {

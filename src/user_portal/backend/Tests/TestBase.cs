@@ -15,6 +15,7 @@ public class TestBase : IClassFixture<CustomWebApplicationFactory>, IDisposable
     public TestBase(CustomWebApplicationFactory factory)
     {
         Factory = factory;
+        Factory.SetLearnerMembership();
         Client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false

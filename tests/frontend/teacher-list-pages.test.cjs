@@ -14,26 +14,28 @@ const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const json = data => new Response(JSON.stringify(data))
 const settle = async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setImmediate(r)); await vue.nextTick() } }
 const token = `e30.${Buffer.from(JSON.stringify({ sub: 'fixture-teacher', exp: 4102444800 })).toString('base64url')}.fixture`
-const students = [{ id: 'student-a', name: '陈若愚', isDefault: true }, { id: 'student-b', name: '林知夏' }]
+const students = [{ id: 'student-a', name: '陈若愚', grade: 8, isDefault: true }, { id: 'student-b', name: '林知夏', grade: 8 }]
 const loginData = { success: true, accessToken: token, refreshToken: 'fixture-refresh', isTeacher: true, hasStudent: true, students,
   userInfo: { userId: 'fixture-teacher', authMethod: 'Password', subjects: [2, 3] } }
 const items = [
   { id: 'item-1', studentId: 'student-a', subject: 2, subjectName: '数学', grade: 8, gradeName: '初二', imageCount: 2, createdAt: '2026-10-20T08:00:00Z', description: '移项时没有变号。' },
-  { id: 'item-2', studentId: 'student-b', studentName: '林知夏', subject: 3, subjectName: '英语', grade: 7, gradeName: '初一', imageCount: 1, createdAt: '2026-10-19T08:00:00Z' },
+  { id: 'item-2', studentId: 'student-a', subject: 3, subjectName: '英语' },
+  { id: 'item-3', studentId: 'student-a', subject: 2, subjectName: '数学' },
+  { id: 'item-4', studentId: 'student-b', subject: 2, subjectName: '数学' },
 ]
 
-const mistakeCounts = { all: 6, 2: 4, 3: 2 }
 const homework = [
-  { id: 'hw-pending', homeworkType: 'Normal', status: 1, subject: 3, title: 'Reading', gradingType: 'Percentage', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' },
+  { id: 'hw-pending', homeworkType: 'Normal', status: 1, subject: 2, title: 'Fractions', gradingType: 'Percentage', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' },
   { id: 'hw-submitted', homeworkType: 'Normal', status: 2, subject: 2, title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' },
   { id: 'hw-reviewed', homeworkType: 'Normal', status: 3, subject: 2, title: 'Geometry', gradingType: 'Points', maxScore: 100, createdAt: '2026-10-09T08:00:00Z' },
-  { id: 'hw-checkin', homeworkType: 'PeriodicCheckIn', subject: 3, title: 'Morning reading', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' },
+  { id: 'hw-checkin', homeworkType: 'PeriodicCheckIn', subject: 2, title: 'Daily arithmetic', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' },
+  { id: 'hw-english', homeworkType: 'Normal', status: 1, subject: 3, title: 'Reading', createdAt: '2026-10-16T08:00:00Z' },
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
-function harness() {
+function harness({ readMistakeCount } = {}) {
   const storage = new Map(), cache = new Map(), requests = [], held = []
-  let holdExtras = false, manage = true, calendar = null
+  let holdExtras = false, manage = true, calendar = null, failList = false
   const scope = vue.effectScope()
   const context = vm.createContext({ Response, Headers, FormData, AbortController, DOMException, Error, URLSearchParams, URL, atob, btoa, console, Promise,
     // Only the list's short minimum-loading delay runs; longer timers (request timeouts) never fire.
@@ -45,13 +47,15 @@ function harness() {
     fetch: async url => {
       url = String(url); requests.push(url)
       if (/\/api\/homework\?/.test(url)) {
+        if (failList) return json({ success: false, message: 'fixture list failure' })
         const params = new URL(url, 'http://fixture').searchParams
         const status = params.get('status')
-        const rows = homework.filter(item => !status || String(item.status) === status)
-        const statusCounts = homework
+        const scoped = homework.filter(item => item.subject === Number(params.get('subject')))
+        const rows = scoped.filter(item => !status || String(item.status) === status)
+        const statusCounts = scoped
           .filter(item => item.homeworkType === 'Normal')
           .reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
-        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: 'student-a' })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
+        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId') })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
       }
       const extra = () => {
         const detail = url.match(/\/api\/homework\/([^/?]+)$/)
@@ -68,12 +72,15 @@ function harness() {
         { planId: 'plan-1', missing: false, studentId: 'student-a', status: 'Active', totalWords: 360, learnedWords: 214, learningProgress: 214 / 360, checkInDays: 15, elapsedDays: 17, checkInRate: 15 / 17, previouslyLearnedWords: 12 },
         { planId: 'plan-2', missing: false, studentId: 'student-a', status: 'Ended', totalWords: 100, learnedWords: 100, learningProgress: 1, checkInDays: 9, elapsedDays: 10, checkInRate: 0.9, previouslyLearnedWords: 0 }] })
       if (url.includes('/api/mistake/list')) {
+        if (failList) return json({ success: false, message: 'fixture list failure' })
         const params = new URL(url, 'http://fixture').searchParams
-        const total = mistakeCounts[params.get('subject') ?? 'all']
-        return json({ success: true, data: params.get('pageSize') === '1' ? [] : items.map(item => ({ ...item, status: 2 })), total, totalPages: 1 })
+        const scoped = items.filter(item => item.studentId === params.get('studentId') && item.subject === Number(params.get('subject')))
+        const total = scoped.length
+        if (params.get('pageSize') === '1' && readMistakeCount) return readMistakeCount(params, total)
+        const size = Number(params.get('pageSize')), offset = (Number(params.get('page')) - 1) * size
+        return json({ success: true, data: scoped.slice(offset, offset + size).map(item => ({ ...item, status: 2 })), total, totalPages: Math.ceil(total / size) })
       }
       if (url.includes('enum-options')) return json({ subjects: [{ value: 2, displayName: '数学' }, { value: 3, displayName: '英语' }], grades: [], uploadStatuses: [], reviewStatuses: [] })
-      if (url.includes('reanalyze')) return json({ success: true, data: [] })
       return json(loginData)
     },
   })
@@ -114,7 +121,7 @@ function harness() {
     shell: props => component(path.join(shared, 'components/layout/PortalShell.vue'), vue.reactive(props)),
     board: () => component(path.join(frontend, 'src/components/RecordList.vue'), vue.reactive({ category: 'homework', embedded: true, viewMode: 'list' })),
     homeworkCard: props => component(path.join(frontend, 'src/components/HomeworkCard.vue'), vue.reactive(props)),
-    hold: () => { holdExtras = true }, held: () => held.length,
+    hold: () => { holdExtras = true }, held: () => held.length, failList: () => { failList = true },
     setManage: value => { manage = value }, setCalendar: value => { calendar = value },
     review: props => component(path.join(frontend, 'src/components/NormalHomeworkReviewModal.vue'), vue.reactive(props)),
     contextTags: props => component(path.join(frontend, 'src/components/HomeworkContextTags.vue'), vue.reactive(props)),
@@ -144,15 +151,60 @@ function rendered(render) {
 }
 const textOf = node => collect(node).filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean).join(' ')
 
+test('confirmed cards are visible while subject counts are pending, then the filter totals appear', async () => {
+  let releaseCount
+  const h = harness({ readMistakeCount: (params, total) => {
+    const response = json({ success: true, total })
+    if (params.get('subject') === '3') return new Promise(resolve => { releaseCount = () => resolve(response) })
+    return response
+  } })
+  try {
+    await h.login(); await h.enums()
+    const book = h.book()
+    const loading = book.ui.loadRecords()
+    await settle()
+    assert.equal(typeof releaseCount, 'function')
+    const view = book.render()
+    assert.equal(view.named('/RecordCard.vue').length, 2)
+    assert.equal(textOf(view.classed('section-count')[0]), '共 2 道 · 陈若愚')
+    assert.equal(view.classed('subject-tag-count').length, 0)
+    releaseCount()
+    await loading; await settle()
+    assert.deepEqual(book.render().classed('subject-tag-count').map(textOf), ['2', '1'])
+  } finally { h.stop() }
+})
+
+test('a late count failure from the previous student preserves the current cards and counts', async () => {
+  let failOldCount
+  const h = harness({ readMistakeCount: (params, total) => {
+    if (params.get('studentId') === 'student-a' && params.get('subject') === '2') {
+      return new Promise(resolve => { failOldCount = () => resolve(json({ success: false })) })
+    }
+    return json({ success: true, total })
+  } })
+  try {
+    await h.login(); await h.enums()
+    const book = h.book()
+    void book.ui.loadRecords()
+    await settle()
+    h.auth.selectStudent(h.auth.students.value[1]); await settle()
+    failOldCount(); await settle()
+    const view = book.render()
+    assert.equal(textOf(view.classed('section-count')[0]), '共 1 道 · 林知夏')
+    assert.deepEqual(view.named('/RecordCard.vue').map(card => card.props.record.id), ['item-4'])
+    assert.deepEqual(view.classed('subject-tag-count').map(textOf), ['1', '0'])
+  } finally { h.stop() }
+})
+
 test('the 错题本 shows counted filters, a subject heading and the read-only note over compact cards', async () => {
   const h = harness()
   try {
     await h.login(); await h.enums()
     const book = h.book(); await book.ui.loadRecords(); await settle()
     let view = book.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 6', '数学 4', '英语 2'])
-    assert.equal(textOf(view.classed('section-title')[0]), '全部学科')
-    assert.equal(textOf(view.classed('section-count')[0]), '共 6 道 · 陈若愚')
+    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['数学 2', '英语 1'])
+    assert.equal(textOf(view.classed('section-title')[0]), '数学')
+    assert.equal(textOf(view.classed('section-count')[0]), '共 2 道 · 陈若愚')
     assert.equal(view.named('/RecordCard.vue').length, 2, 'confirmed mistakes keep the compact card')
     assert.equal(view.named('/ReviewQueueCard.vue').length, 0)
     assert.equal(view.classed('queue-summary').length, 0)
@@ -161,24 +213,27 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
 
     const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')
-    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3', null].sort())
+    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3'])
 
-    h.auth.setSelectedSubject(2); await settle()
-    await book.ui.loadRecords(); await settle()
+    view.classed('subject-tag-btn')[1].props.onClick(); await settle()
     view = book.render()
-    assert.equal(textOf(view.classed('section-title')[0]), '数学')
-    assert.equal(textOf(view.classed('section-count')[0]), '共 4 道 · 陈若愚')
+    assert.equal(textOf(view.classed('section-title')[0]), '英语')
+    assert.equal(textOf(view.classed('section-count')[0]), '共 1 道 · 陈若愚')
+    assert.deepEqual(view.named('/RecordCard.vue').map(card => card.props.record.id), ['item-2'])
   } finally { h.stop() }
 })
 
-test('作业 groups tasks by status under counted status filters, without a subject filter', async () => {
+test('homework groups tasks by status within the selected teaching subject', async () => {
   const h = harness()
   try {
     await h.login(); await h.enums()
     h.auth.setSelectedSubject(2); await settle()
     const board = h.board(); await board.ui.loadRecords(); await settle()
     let view = board.render()
-    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'], 'status filters replace the subject filter')
+    assert.deepEqual(view.classed('subject-tag-btn').map(textOf), ['数学', '英语'])
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
+    assert.equal(textOf(view.classed('section-title')[0]), '陈若愚的作业')
+    assert.equal(textOf(view.classed('board-summary')[0]), '1 份待批阅 · 1 份已过截止未提交')
     assert.deepEqual(view.classed('group-header').map(textOf), ['待批阅 1', '进行中 2', '已批阅 1'])
     const groups = view.classed('homework-group').map(group => collect(group).filter(x => x?.type?.name?.endsWith('/HomeworkCard.vue')).map(card => card.props.item.id))
     assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin'], ['hw-reviewed']])
@@ -186,7 +241,7 @@ test('作业 groups tasks by status under counted status filters, without a subj
     assert.equal(view.classed('list-note').length, 0, 'homework does not show retired vocabulary instructions')
 
     const list = h.requests.find(url => /\/api\/homework\?/.test(url))
-    assert.equal(new URL(list, 'http://fixture').searchParams.get('subject'), null, 'the review page subject does not filter homework')
+    assert.equal(new URL(list, 'http://fixture').searchParams.get('subject'), '2')
 
     // Background reads: details only for submitted and reviewed work, progress for the check-in.
     const extras = h.requests.filter(url => /\/api\/homework\/[^/?]+$/.test(url) || url.includes('students-progress')).map(url => url.replace(/^.*\/api\//, ''))
@@ -199,6 +254,10 @@ test('作业 groups tasks by status under counted status filters, without a subj
     board.ui.homeworkFilter.value = 'reviewed'; await settle()
     view = board.render()
     assert.deepEqual(view.classed('group-header').map(textOf), ['已批阅 1'])
+    view.classed('status-filter-btn').find(button => textOf(button) === '全部 4').props.onClick()
+    view.classed('subject-tag-btn').find(button => textOf(button) === '英语').props.onClick()
+    await settle()
+    assert.deepEqual(board.render().named('/HomeworkCard.vue').map(card => card.props.item.id), ['hw-english'])
   } finally { h.stop() }
 })
 
@@ -223,20 +282,29 @@ test('homework cards show the deadline, grading, score, submission and progress'
   const h = harness()
   const base = { type: 'homework', subjectName: '数学', imageCount: 0 }
   try {
-    const submitted = h.homeworkCard({ item: { ...base, id: 'a', taskType: 'Normal', status: '2', title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' }, detail: { imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: 'Question 6?' } }).render()
+    const submitted = h.homeworkCard({ item: { ...base, id: 'a', taskType: 'Normal', status: '2', title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' }, detail: { imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: ' Question 6? ', submittedAt: '2026-10-15T12:00:00Z' } }).render()
     assert.equal(textOf(submitted.classed('hw-pill')[0]), '待批阅')
     assert.match(submitted.text, /不限截止/); assert.match(submitted.text, /分数制 · 满分 120 分/)
-    assert.equal(textOf(submitted.classed('meta')[0]), '已提交 2 张图片 · 有学生备注')
+    assert.match(textOf(submitted.classed('meta')[0]), /^已提交 2 张图片\s*10月15日 \d\d:\d\d 提交$/)
+    assert.equal(textOf(submitted.classed('hw-note')[0]), 'Question 6?', 'a waiting submission quotes the student note')
     assert.equal(textOf(submitted.classed('hw-link')[0]), '去批阅')
+    assert.equal(submitted.classed('is-primary').length, 1, 'reviewing is the card’s primary action')
 
     const reviewed = h.homeworkCard({ item: { ...base, id: 'b', taskType: 'Normal', status: '3', title: 'Geometry', gradingType: 'Percentage', createdAt: '2026-10-09T08:00:00Z' }, detail: { imagePaths: ['a.jpg'], gradeValue: 86, reviewedAt: '2026-10-13T09:00:00Z' } }).render()
     assert.equal(textOf(reviewed.classed('hw-score')[0]).split(' ').slice(0, 2).join(' '), '86% 正确率')
     assert.equal(textOf(reviewed.classed('hw-link')[0]), '查看批阅')
+    assert.equal(reviewed.classed('hw-note').length, 0)
+    assert.equal(reviewed.classed('is-primary').length, 0)
 
     const overdue = h.homeworkCard({ item: { ...base, id: 'c', taskType: 'Normal', status: '1', title: 'Reading', gradingType: 'CommentOnly', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' } }).render()
     assert.equal(textOf(overdue.classed('hw-pill')[0]), '待学生提交')
     assert.match(overdue.text, /已过截止/); assert.match(overdue.text, /仅评语，不打分/)
     assert.equal(textOf(overdue.classed('meta')[0]), '尚未提交')
+    assert.equal(overdue.classed('is-overdue').length, 1, 'an overdue deadline is marked')
+
+    const commented = h.homeworkCard({ item: { ...base, id: 'e', taskType: 'Normal', status: '3', title: 'Essay', gradingType: 'CommentOnly', createdAt: '2026-10-09T08:00:00Z' }, detail: { imagePaths: ['a.jpg'], reviewComments: 'Clear structure', reviewedAt: '2026-10-13T09:00:00Z' } }).render()
+    assert.equal(commented.classed('hw-score').length, 0)
+    assert.equal(textOf(commented.classed('hw-note')[0]), '评语：Clear structure', 'comment-only work shows the comment as its result')
     assert.equal(overdue.classed('hw-score').length, 0)
 
     const checkin = h.homeworkCard({ item: { ...base, id: 'd', taskType: 'PeriodicCheckIn', title: 'Morning reading', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' }, progress: { studentId: 's', studentName: '陈若愚', actualDays: 10, requiredDays: 21, completionRate: 0.48, lastSubmittedOn: null }, studentName: '陈若愚' }).render()
@@ -409,8 +477,45 @@ test('the shell shows a badge only for a positive count and caps it at 99+', asy
   const h = harness()
   try {
     const tabs = [{ id: 'review', label: '审核', icon: 'review', badge: 7 }, { id: 'homework', label: '作业', icon: 'homework', badge: 120 }, { id: 'me', label: '我的', icon: 'me', badge: 0 }]
-    const view = h.shell({ role: 'teacher', roleName: '教师', roleEn: 'TEACHER', tabs, activeTab: 'review', isAuthenticated: true }).render()
+    const view = h.shell({ role: 'teacher', roleName: '教师', roleEn: 'TEACHER', userName: '王老师', teachingSubjects: ['数学', '英语'], tabs, activeTab: 'review', isAuthenticated: true }).render()
     assert.deepEqual(view.classed('rail-badge').map(textOf), ['7', '99+'])
     assert.deepEqual(view.classed('tabbar-badge').map(textOf), ['7', '99+'])
+  } finally { h.stop() }
+})
+
+
+test('a failed list read shows the retry line without the empty state', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.failList()
+    const book = h.book(); await book.ui.loadRecords(); await settle()
+    let view = book.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.match(view.text, /重试列表/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty archive')
+
+    h.auth.setSelectedSubject(2); await settle()
+    const board = h.board(); await board.ui.loadRecords(); await settle()
+    view = board.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty homework board')
+    assert.doesNotMatch(view.text, /当前筛选下没有任务/, 'a failed read does not claim the filter has no tasks')
+
+    // A later failed refresh keeps the loaded page, so an empty filter on that page still explains itself.
+    const stale = harness()
+    try {
+      await stale.login(); await stale.enums()
+      stale.auth.setSelectedSubject(3); await settle()
+      const kept = stale.board(); await kept.ui.loadRecords(); await settle()
+      assert.equal(kept.render().named('/HomeworkCard.vue').length, 1)
+      stale.failList()
+      await kept.ui.loadRecords(); await settle()
+      kept.ui.homeworkFilter.value = 'submitted'; await settle()
+      const staleView = kept.render()
+      assert.match(staleView.text, /列表暂不可用，请重试/)
+      assert.equal(staleView.named('/HomeworkCard.vue').length, 0, 'the kept page has no submitted task')
+      assert.match(staleView.text, /当前筛选下没有任务/, 'a kept page still explains an empty filter')
+    } finally { stale.stop() }
   } finally { h.stop() }
 })

@@ -68,10 +68,12 @@ docs/
 | [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | Index of bounded contexts, semantic relationships, the Shared Kernel and adapter layers |
 | [`docs/contexts/`](./contexts/) | Terminology for contexts that span deployment units or are defined by a platform-level ADR; currently Teaching Staff and Vocabulary Learning |
 | [`docs/adr/`](./adr/) | Decisions on cross-context boundaries, data ownership and integration patterns |
+| [ADR-0037: Extract Studia](./adr/0037-extract-studia.md) | Learner service ownership, deployment and Portal integration |
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
 | [ADR-0031: Retire the in-repo Mistake service for the external Emenda product](./adr/0031-retire-mistake-to-emenda.md) | Accepted: the mistake service is deployed from the external repository Emenda (v0.1.1-rc.2, API-key caller auth); Mistake Learning is maintained there, the Portals' BFF contracts are unchanged |
 | [ADR-0035: Extract Homework into Exercita](./adr/0035-extract-exercita.md) | Homework provider and deployment ownership |
+| [ADR-0036: Shared student originals](./adr/0036-shared-student-originals.md) | Image ownership, independent business references and retention boundaries |
 | [`pending-decisions.md`](./pending-decisions.md) | Decisions that still need a user or architecture trade-off; they block only their declared scope |
 | `<context>/CONTEXT.md` | Domain terminology for a single context |
 | `<context>/docs/adr/` | Architecture decisions internal to a single context |
@@ -88,7 +90,7 @@ StorageReferences v1, the reference observation contract for the retired Storage
 | Subproject | Documentation entry |
 |--------|---------|
 | SignaCore (separate repository) | [github.com/philfanzhou/SignaCore](https://github.com/philfanzhou/SignaCore/blob/main/docs/README.md) |
-| Student | `src/services/ruoyu.student/docs/README.md` |
+| Student | [Studia documentation](https://github.com/philfanzhou/Studia/tree/main/docs) |
 | Emenda (moved out, formerly Mistake) | [github.com/philfanzhou/Emenda](https://github.com/philfanzhou/Emenda) |
 | Homework (Exercita) | [Exercita documentation](https://github.com/philfanzhou/Exercita/blob/main/docs/README.md) |
 | Quaestura (moved out) | [github.com/philfanzhou/Quaestura](https://github.com/philfanzhou/Quaestura/blob/main/docs/README.md) |

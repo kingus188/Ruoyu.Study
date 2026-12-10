@@ -56,33 +56,15 @@ public sealed class MistakeBoundaryWire : HttpMessageHandler
         {
             var key = request.RequestUri!.AbsolutePath switch
             {
-                "/api/mistakes" => request.Method == HttpMethod.Get ? "page" : "item",
-                "/api/mistakes/reanalyze/jobs" or "/api/mistakes/reanalyze/active" => "jobs",
-                "/api/mistakes/presigned-url" => "presigned", var path when path.Contains("by-upload") => "byUpload",
-                var path when path.EndsWith("/review") => "review", var path when path.EndsWith("/reanalyze") => "reanalyze",
+                "/api/mistakes" => "page",
+                "/api/mistakes/presigned-url" => "presigned",
                 _ => request.Method == HttpMethod.Delete ? "delete" : "item"
             };
             var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json")))![key]!.DeepClone().AsObject();
             if (key == "presigned") fixture["url"] = fault == "empty-presign" ? "" : "https://oss.example.invalid/safe";
             if (key == "delete") fixture["success"] = fault != "false";
-            if (key == "item") { if (fault == "confirmed") fixture["reviewStatus"] = 2; if (fault == "missing-source") fixture["sourceUploadId"] = ""; }
-            if (key == "byUpload")
-            {
-                var item = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/mistake-http-v1-consumer.json")))!["item"]!.DeepClone();
-                var source = request.RequestUri!.AbsolutePath.Split('/').Last();
-                item["sourceUploadId"] = source;
-                item["id"] = source == "second-source" ? "10000000-0000-0000-0000-000000000002" : source == "third-source" ? "10000000-0000-0000-0000-000000000003" : "10000000-0000-0000-0000-000000000001";
-                fixture["items"]!.AsArray().Add(item);
-            }
-            var status = 200;
-            if (key == "review" && fault is "pending" or "completed")
-            {
-                var completed = fault == "completed"; status = completed ? 200 : 202;
-                fixture["success"] = completed; fixture["operationId"] = "mistake-return:synthetic";
-                fixture["returnState"] = completed ? "Completed" : "Sending"; fixture["errorKind"] = completed ? "" : "return_pending";
-                fixture["errorMessage"] = Canary;
-            }
-            response = Json(status, new JsonObject { ["success"] = true, ["data"] = fixture }.ToJsonString());
+            if (key == "item" && fault == "confirmed") fixture["reviewStatus"] = 2;
+            response = Json(200, new JsonObject { ["success"] = true, ["data"] = fixture }.ToJsonString());
         }
         response.RequestMessage = request; return response;
     }

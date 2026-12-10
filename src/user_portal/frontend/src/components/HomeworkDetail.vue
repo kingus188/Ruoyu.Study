@@ -1,5 +1,11 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="680px" drawer-class="homework-detail-drawer" @close="handleClose">
+  <BaseDrawer
+    :visible="visible"
+    max-width="680px"
+    drawer-class="homework-detail-drawer"
+    :dismissal-locked="!!composer && activeDraft.isSubmitting"
+    @close="handleClose"
+  >
     <template #header>
       <div class="detail-heading">
         <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
@@ -21,12 +27,29 @@
 
     <div v-else-if="homework" class="detail-content">
       <!-- Basic info -->
-      <div v-if="homework.deadline" class="detail-deadline">
+      <p v-if="homework.deadline" class="detail-deadline" :class="deadlineHint && `is-${deadlineHint.tone}`">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>
           <polyline points="12 6 12 12 16 14"/>
         </svg>
-        {{ formatDeadline }} 截止
+        <span>{{ formatDeadline }} 截止</span>
+        <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
+      </p>
+
+      <!-- Submitting expands here, with the requirements right below, instead of opening a second drawer. -->
+      <Transition name="composer">
+        <HomeworkSubmitPanel v-if="composer === 'normal'" ref="composerRef" :draft="normalDraft" />
+        <CheckInSubmitPanel v-else-if="composer === 'checkin'" ref="composerRef" :draft="checkInDraft" :date="checkInDate" />
+      </Transition>
+
+      <!-- The outcome leads once the teacher has reviewed, so phones see it without scrolling. -->
+      <div v-if="showReview" class="detail-section review-section">
+        <h3 class="section-heading">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          教师批阅
+        </h3>
+        <p v-if="reviewResult" class="review-result"><span class="review-result-label">{{ reviewResult.label }}</span><strong class="review-result-value">{{ reviewResult.value }}</strong><span class="review-result-unit">{{ reviewResult.unit }}</span></p>
+        <p v-if="homework.detail?.reviewComments" class="review-comments">{{ homework.detail.reviewComments }}</p>
       </div>
 
       <div v-if="assignmentInstructions" class="detail-section">
@@ -34,7 +57,7 @@
         <p class="requirements-text">{{ assignmentInstructions }}</p>
       </div>
 
-      <HomeworkAttachments :attachments="homework.attachments" />
+      <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
 
       <!-- Submitted content -->
       <div v-if="homework.detail && (submittedTime || homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
@@ -43,25 +66,22 @@
           提交时间 <time :datetime="homework.detail.submittedAt">{{ submittedTime }}</time>
         </p>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
-          <HomeworkAnnotationThumbnail
-            v-for="(path, idx) in homework.detail.imagePaths"
-            :key="idx"
-            class="image-thumb"
-            :image-url="resolveImageUrl(path)"
-            :document-json="annotationFor(path)?.documentJson"
-            :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
-            @click="openImagePreview(idx)"
-          />
+          <div v-for="(path, idx) in homework.detail.imagePaths" :key="idx" class="image-item">
+            <HomeworkAnnotationThumbnail
+              class="image-thumb"
+              :image-url="resolveImageUrl(path)"
+              :document-json="annotationFor(path)?.documentJson"
+              :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
+              @click="openImagePreview(idx)"
+            />
+            <span class="image-index" aria-hidden="true">{{ idx + 1 }}</span>
+            <span v-if="annotationFor(path)" class="image-mark" aria-hidden="true">批注</span>
+          </div>
         </div>
-        <p v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-comments">
-          {{ homework.detail.submissionComments || homework.detail.comments }}
-        </p>
-      </div>
-
-      <div v-if="homework.status === 3 && homework.detail && (reviewResultText || homework.detail.reviewComments)" class="detail-section review-section">
-        <h3 class="section-heading">教师批阅</h3>
-        <p v-if="reviewResultText" class="review-result">{{ reviewResultText }}</p>
-        <p v-if="homework.detail.reviewComments" class="review-comments">{{ homework.detail.reviewComments }}</p>
+        <div v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-note">
+          <span class="submitted-note-label">我的留言</span>
+          <p class="submitted-comments">{{ homework.detail.submissionComments || homework.detail.comments }}</p>
+        </div>
       </div>
 
       <!-- Calendar (PeriodicCheckIn only) -->
@@ -79,8 +99,24 @@
     </div>
 
     <template v-if="homework && !loading && (homework.homeworkType === 'Normal' || homework.status !== 3)" #footer>
+      <!-- While a panel is open the footer sends it; the summary says what is missing or what failed. -->
+      <div v-if="composer" class="detail-actions is-composing">
+        <p class="composer-summary" :class="{ 'is-error': activeDraft.isError }" aria-live="polite">{{ activeDraft.submitSummary }}</p>
+        <div class="composer-buttons">
+          <button type="button" class="action-btn secondary composer-cancel" :disabled="activeDraft.isSubmitting" @click="cancelComposer">取消</button>
+          <button
+            type="button"
+            class="action-btn primary composer-submit"
+            :disabled="!activeDraft.canSubmitNow"
+            @click="activeDraft.submit()"
+          >
+            <span v-if="activeDraft.isSubmitting" class="btn-spinner" aria-hidden="true"></span>
+            {{ activeDraft.submitLabel }}
+          </button>
+        </div>
+      </div>
       <!-- Normal homework always allows appending until the 30-image total is reached. -->
-      <div class="detail-actions">
+      <div v-else class="detail-actions">
         <template v-if="homework.homeworkType === 'PeriodicCheckIn'">
           <!-- 今天已打卡：只允许回看照片，不再提供提交入口 -->
           <button
@@ -108,38 +144,25 @@
             {{ checkInLabel }}
           </button>
         </template>
-        <template v-else>
+        <template v-else-if="normalImageCount < MAX_TOTAL_IMAGE_COUNT">
+          <!-- Appending is secondary to the existing result, so it is outlined and shows the remaining quota. -->
+          <p v-if="homework.status !== 1" class="upload-quota">已上传 <b>{{ normalImageCount }}</b> / {{ MAX_TOTAL_IMAGE_COUNT }} 张</p>
           <button
-            v-if="normalImageCount < MAX_TOTAL_IMAGE_COUNT"
-            class="action-btn primary"
-            @click="showSubmitModal = true"
+            class="action-btn"
+            :class="homework.status === 1 ? 'primary' : 'outline'"
+            @click="openComposer('normal')"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
             {{ homework.status === 1 ? '提交作业' : '继续上传' }}
           </button>
-          <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
         </template>
+        <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
       </div>
     </template>
-
-    <!-- Submit Modal -->
-    <SubmitModal
-      :visible="showSubmitModal"
-      :homework="homework"
-      @close="showSubmitModal = false"
-      @submitted="handleSubmitSuccess"
-    />
-
-    <!-- Daily Submit Modal -->
-    <DailySubmitModal
-      :visible="showDailyModal"
-      :homework-id="homework?.id || ''"
-      :date="dailyDate"
-      @close="showDailyModal = false"
-      @submitted="handleDailySubmitSuccess"
-    />
 
     <!-- Image Preview -->
     <ImagePreview
@@ -161,16 +184,19 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/useAuth'
+const { apiFetch } = useAuth()
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, reactive, nextTick } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import CalendarGrid from './CalendarGrid.vue'
-import SubmitModal from './SubmitModal.vue'
-import DailySubmitModal from './DailySubmitModal.vue'
+import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
+import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
+import { useNormalSubmission, useCheckInSubmission } from '@/composables/useHomeworkSubmission'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 import HomeworkAnnotationOverlay from '@shared/components/data/HomeworkAnnotationOverlay.vue'
@@ -190,9 +216,13 @@ const { showToast } = useToast()
 
 const homework = ref<HomeworkView | null>(null)
 const loading = ref(false)
-const showSubmitModal = ref(false)
-const showDailyModal = ref(false)
-const dailyDate = ref('')
+/** Which submission panel is expanded inside the drawer. */
+const composer = ref<'normal' | 'checkin' | null>(null)
+const checkInDate = ref('')
+const composerRef = ref<{ $el?: unknown } | null>(null)
+const normalDraft = reactive(useNormalSubmission(homework, () => handleSubmitSuccess()))
+const checkInDraft = reactive(useCheckInSubmission(computed(() => homework.value?.id ?? ''), checkInDate, () => handleDailySubmitSuccess()))
+const activeDraft = computed(() => composer.value === 'checkin' ? checkInDraft : normalDraft)
 const calendarRef = ref<InstanceType<typeof CalendarGrid> | null>(null)
 /** 由 CalendarGrid 加载完成后回传，用于判断今天是否已打卡（避免重复请求日历接口） */
 const calendarView = ref<CalendarViewModel | null>(null)
@@ -231,14 +261,21 @@ const gradingDescription = computed(() => {
   if (gradingType.value === 'CommentOnly') return '仅评语'
   return `${maxScore.value} 分制`
 })
-const reviewResultText = computed(() => {
-  if (gradingType.value === 'CommentOnly') return ''
+/** The result is split so the number can lead visually; its text still reads as one phrase. */
+const reviewResult = computed(() => {
+  if (gradingType.value === 'CommentOnly') return null
   const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
-  if (value === undefined || value === null) return ''
+  if (value === undefined || value === null) return null
   return gradingType.value === 'Percentage'
-    ? `正确率：${value}%`
-    : `得分：${value} / ${maxScore.value} 分`
+    ? { label: '正确率：', value: String(value), unit: '%' }
+    : { label: '得分：', value: String(value), unit: ` / ${maxScore.value} 分` }
 })
+const reviewResultText = computed(() =>
+  reviewResult.value ? `${reviewResult.value.label}${reviewResult.value.value}${reviewResult.value.unit}` : ''
+)
+const showReview = computed(() =>
+  homework.value?.status === 3 && !!homework.value.detail && !!(reviewResult.value || homework.value.detail.reviewComments)
+)
 
 const statusKey = computed(() => {
   if (!homework.value) return 'pending'
@@ -256,6 +293,24 @@ const formatDeadline = computed(() => {
   if (!homework.value?.deadline) return ''
   const date = new Date(homework.value.deadline)
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+})
+
+const DAY_MS = 86_400_000
+/** Same overdue rule as the list card; pending work also counts down in calendar days. */
+const deadlineHint = computed<{ text: string, tone: 'overdue' | 'soon' | 'later' } | null>(() => {
+  const value = homework.value?.deadline
+  const status = homework.value?.status
+  if (!value || status === 3) return null
+  const deadline = new Date(value)
+  if (!Number.isFinite(deadline.getTime())) return null
+  const now = new Date()
+  if (deadline.getTime() < now.getTime()) return { text: '已过截止', tone: 'overdue' }
+  if (status !== 1) return null
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOfDay(deadline) - startOfDay(now)) / DAY_MS)
+  if (days === 0) return { text: '今天截止', tone: 'soon' }
+  if (days === 1) return { text: '明天截止', tone: 'soon' }
+  return { text: `还剩 ${days} 天`, tone: 'later' }
 })
 
 const localDateStr = (d: Date): string => {
@@ -313,7 +368,46 @@ const loadDetail = async () => {
   }
 }
 
+const confirmDiscard = () => {
+  if (!composer.value || !activeDraft.value.hasDraft) return true
+  return window.confirm(composer.value === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和备注？')
+}
+
+const closeComposer = () => {
+  normalDraft.reset()
+  checkInDraft.reset()
+  composer.value = null
+}
+
+const scrollComposerIntoView = () => nextTick(() => {
+  const el = composerRef.value?.$el
+  if (!el || !(el instanceof HTMLElement)) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+})
+
+const openComposer = (kind: 'normal' | 'checkin', date = '') => {
+  if (composer.value === kind && (kind === 'normal' || checkInDate.value === date)) {
+    scrollComposerIntoView()
+    return
+  }
+  if (composer.value && (activeDraft.value.isSubmitting || !confirmDiscard())) return
+  closeComposer()
+  checkInDate.value = date
+  composer.value = kind
+  scrollComposerIntoView()
+}
+
+const cancelComposer = () => {
+  if (activeDraft.value.isSubmitting || !confirmDiscard()) return
+  closeComposer()
+}
+
 const handleClose = () => {
+  if (composer.value) {
+    if (activeDraft.value.isSubmitting || !confirmDiscard()) return
+    closeComposer()
+  }
   emit('close')
 }
 
@@ -335,18 +429,17 @@ const openDailyPreview = (day: CalendarDay) => {
 }
 
 const openDailySubmit = (date: string) => {
-  dailyDate.value = date
-  showDailyModal.value = true
+  openComposer('checkin', date)
 }
 
 const handleSubmitSuccess = () => {
-  showSubmitModal.value = false
+  closeComposer()
   loadDetail()
   emit('refresh')
 }
 
 const handleDailySubmitSuccess = () => {
-  showDailyModal.value = false
+  closeComposer()
   calendarRef.value?.refresh()
   loadDetail()
   emit('refresh')
@@ -368,12 +461,14 @@ const openPreview = (paths: string[], idx: number) => {
 }
 
 watch(() => props.visible, (val) => {
+  if (!val) closeComposer()
   if (val && props.homeworkId) {
     loadDetail()
   }
 })
 
 watch(() => props.homeworkId, (val) => {
+  closeComposer()
   if (val && props.visible) {
     loadDetail()
   }
@@ -468,10 +563,35 @@ watch(() => props.homeworkId, (val) => {
 
 .detail-deadline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px 7px;
+  margin: 0;
   font-size: 12px;
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.deadline-hint {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.detail-deadline.is-soon .deadline-hint {
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
+}
+
+.detail-deadline.is-overdue { color: var(--color-accent-red); }
+.detail-deadline.is-overdue .deadline-hint {
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
 }
 
 .section-heading {
@@ -510,17 +630,69 @@ watch(() => props.homeworkId, (val) => {
   gap: 8px;
 }
 
+.image-item {
+  position: relative;
+  min-width: 0;
+}
+
 .image-grid .image-thumb {
+  width: 100%;
   border: 1px solid var(--color-border);
+  transition: border-color 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
+}
+
+.image-grid .image-thumb:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-1px);
+}
+
+.image-index, .image-mark {
+  position: absolute;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.image-index {
+  left: 6px;
+  background: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
+  color: var(--color-surface-elevated);
+  font-variant-numeric: tabular-nums;
+}
+
+.image-mark {
+  right: 6px;
+  background: var(--color-accent-red);
+  color: var(--color-surface-elevated);
+}
+
+.submitted-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--color-border);
+}
+
+.submitted-note-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 .submitted-comments {
   font-size: 14px;
   color: var(--color-text-secondary);
-  line-height: 1.6;
-  padding: 12px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
+  line-height: 1.7;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -528,8 +700,29 @@ watch(() => props.homeworkId, (val) => {
 
 .detail-actions {
   display: flex;
+  align-items: center;
   width: 100%;
-  gap: 10px;
+  gap: 12px;
+}
+
+.upload-quota {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-quota b {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.upload-quota + .action-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 148px;
 }
 
 .requirements-text {
@@ -542,13 +735,41 @@ watch(() => props.homeworkId, (val) => {
 }
 
 .review-section {
-  padding: 16px;
+  gap: 10px;
+  padding: 16px 18px 18px;
   border: 1px solid var(--color-accent-green-border);
   background: var(--color-accent-green-bg);
   border-radius: 12px;
 }
-.review-result { margin: 0; font-size: 18px; font-weight: 600; color: var(--color-brand); }
-.review-comments { margin: 0; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-secondary); }
+.review-section .section-heading { margin: 0; color: var(--color-accent-green); font-size: 13px; gap: 6px; }
+/* Inline spans (not flex) keep the result readable as one phrase, e.g. “正确率：0%”. */
+.review-result {
+  margin: 0;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.review-result-label { font-size: 13px; margin-right: 2px; }
+.review-result-value {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--color-brand);
+}
+.review-result-unit { font-size: 14px; margin-left: 2px; }
+.review-comments {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+}
+.review-result + .review-comments {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-accent-green-border);
+}
 
 .image-limit-tip {
   margin: 0;
@@ -587,6 +808,17 @@ watch(() => props.homeworkId, (val) => {
   border: 1px solid var(--color-border);
 }
 
+.action-btn.outline {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  border: 1px solid color-mix(in srgb, var(--color-brand) 45%, var(--color-border));
+}
+
+.action-btn.outline:hover {
+  background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated));
+  border-color: var(--color-brand);
+}
+
 .action-btn.secondary:hover {
   border-color: var(--color-border-hover);
   color: var(--color-text-primary);
@@ -597,6 +829,72 @@ watch(() => props.homeworkId, (val) => {
 .action-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.detail-actions.is-composing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.composer-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.composer-summary.is-error {
+  color: var(--color-accent-red);
+}
+
+.composer-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.composer-cancel {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 88px;
+}
+
+.composer-submit {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  border-top-color: var(--color-surface-elevated);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+/* The panel unfolds in place; reduced motion only fades. */
+.composer-enter-active,
+.composer-leave-active {
+  transition: opacity 0.22s var(--ease-out-quart), transform 0.22s var(--ease-out-quart);
+}
+
+.composer-enter-from,
+.composer-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-enter-active,
+  .composer-leave-active {
+    transition: opacity 0.15s linear;
+  }
+
+  .composer-enter-from,
+  .composer-leave-to {
+    transform: none;
+  }
 }
 
 .calendar-tip {
@@ -622,6 +920,10 @@ watch(() => props.homeworkId, (val) => {
 }
 .homework-detail-drawer > .drawer-body { padding: 22px 28px 28px; }
 .homework-detail-drawer > .drawer-footer { padding: 14px 28px max(14px, env(safe-area-inset-bottom)); }
+/* A title-only assignment (no deadline, requirements, attachments or submission yet) has nothing for the
+   body: drop the empty band so the heading sits right above the action, divided by a single rule. */
+.homework-detail-drawer > .drawer-body:has(> .detail-content:empty) { display: none; }
+.homework-detail-drawer:has(> .drawer-body > .detail-content:empty) > .drawer-header { padding-bottom: 14px; border-bottom-color: transparent; }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }

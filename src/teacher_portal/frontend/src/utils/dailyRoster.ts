@@ -11,8 +11,22 @@ export interface RosterFlag { key: string; label: string; tone: Tone; weight: nu
 export const BACKLOG_GROUPS = 3
 /** Error-prone words at or above this count are flagged. */
 export const MANY_ERRORS = 6
-/** Strictly more than ten minutes counts as a listening check-in (ADR-0025). */
-export const LISTEN_PASS_MS = 600000
+/**
+ * Studia decides listening check-ins (strictly more than its goalMs, ADR-0025) and returns the goal on each row.
+ * The fallback only covers a Studia released before goalMs and is never used to decide a check-in.
+ */
+export const FALLBACK_LISTEN_GOAL_MS = 600000
+
+export function listenGoalMs(row?: ListeningRosterRow | null): number {
+  const goal = row?.goalMs
+  return typeof goal === 'number' && Number.isInteger(goal) && goal > 0 ? goal : FALLBACK_LISTEN_GOAL_MS
+}
+
+/** "10 分钟", "7 分 30 秒" or "45 秒". */
+export function listenGoalLabel(ms: number): string {
+  const total = Math.ceil(ms / 1000), minutes = Math.floor(total / 60), seconds = total % 60
+  return minutes ? (seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`) : `${seconds} 秒`
+}
 
 export function shiftDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number)

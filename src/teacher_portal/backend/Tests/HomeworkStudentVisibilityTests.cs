@@ -32,6 +32,7 @@ public class HomeworkStudentVisibilityTests
             Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
         _studentFetcher = new Mock<IStudentInfoFetcher>();
         _subjectResolver = new Mock<ISubjectResolver>();
+        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([2]);
         _proxy = new RecordingHomeworkProxy();
         _controller = new HomeworkController(
             _proxy,
@@ -71,6 +72,28 @@ public class HomeworkStudentVisibilityTests
         body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_CleanedWorksheetRequiresFreshPreview(bool hasImage)
+    {
+        var worksheetId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = "student-1", Name = "Student" }]);
+        var missing = new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        if (hasImage) _proxy.NextResponse = missing;
+        else _proxy.WriteResponse = missing;
+        SetRequestBody(System.Text.Json.JsonSerializer.Serialize(new { studentId = "student-1", subject = 2,
+            title = "Practice", worksheetId, assignmentImagePartIds = hasImage ? new[] { "part-1" } : Array.Empty<string>() }));
+
+        var result = await _controller.Create(CancellationToken.None);
+
+        var conflict = result.Should().BeOfType<ConflictObjectResult>().Subject;
+        System.Text.Json.JsonSerializer.SerializeToNode(conflict.Value)!["errorCode"]!.GetValue<string>()
+            .Should().Be("WORKSHEET_EXPIRED");
+        _proxy.Paths.Should().ContainSingle().Which.Should().Contain(hasImage ? "/publication-state" : "/publish");
+    }
+
     [Fact]
     public async Task List_ManagedStudent_ForwardsCanonicalStudentIdWithoutTeacherFilter()
     {
@@ -85,6 +108,24 @@ public class HomeworkStudentVisibilityTests
         _proxy.Paths[0].Should().Contain("studentId=student-1");
         _proxy.Paths[0].Should().Contain("subject=2");
         _proxy.Paths[0].Should().NotContain("teacherId=");
+    }
+
+    [Fact]
+    public async Task OtherSubjectIsExcludedFromListDetailAndReview()
+    {
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = "student-1" }]);
+        _controller.Request.QueryString = new QueryString("?studentId=student-1&subject=3");
+        (await _controller.List(default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.Paths.Should().BeEmpty();
+
+        var id = Guid.NewGuid();
+        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+        _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
+        (await _controller.Get(id, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
+        (await _controller.Review(id, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.ForwardedBodies.Should().BeEmpty();
     }
 
     [Fact]
@@ -114,6 +155,7 @@ public class HomeworkStudentVisibilityTests
                 ["success"] = true,
                 ["data"] = new JsonObject
                 {
+                    ["subject"] = 2,
                     ["id"] = homeworkId.ToString(),
                     ["studentId"] = "student-1",
                     ["teacherId"] = otherTeacherId.ToString(),
@@ -212,7 +254,7 @@ public class HomeworkStudentVisibilityTests
     }
 
     [Fact]
-    public async Task ManagedStudent_OtherCreatorCannotEditOrDeleteButHistoryRemainsReadable()
+    public async Task ManagedStudent_OtherCreatorCannotEditOrDelete()
     {
         var homeworkId = Guid.NewGuid();
         var otherTeacherId = Guid.NewGuid();
@@ -227,14 +269,40 @@ public class HomeworkStudentVisibilityTests
         (await _controller.Delete(homeworkId, CancellationToken.None))
             .Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
 
-        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
-        (await _controller.GetHistory(homeworkId, CancellationToken.None))
-            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
-
-        _proxy.Paths.Should().Equal(
-            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
-            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}/process-history");
+        _proxy.Paths.Should().Equal($"api/homework/{homeworkId}", $"api/homework/{homeworkId}");
         _proxy.Paths.Should().OnlyContain(path => !path.Contains("teacherId=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PreviewUsesUniqueIdsInSelectionOrderAndOnlyPrintableQuestionFields()
+    {
+        var learner = Guid.NewGuid().ToString();
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StudentInfo { Id = learner, Name = "Learner" }]);
+        var ids = new[] {Guid.NewGuid(), Guid.NewGuid()};
+        var factory = new Mock<IHttpClientFactory>();
+        var handler = new CatalogBatch(ids);
+        factory.Setup(f => f.CreateClient("WorksheetCatalog")).Returns(() =>
+            new HttpClient(handler, false) { BaseAddress = new("https://catalog.invalid/") });
+        var selection = new HomeworkController.PreviewInput(learner, 2, "Practice", [ids[0], ids[1], ids[0]]);
+        await _controller.PreviewWorksheet(selection with { Subject = 3 }, factory.Object, default);
+        factory.VerifyNoOtherCalls();
+        await _controller.PreviewWorksheet(selection, factory.Object, default);
+        _proxy.Paths.Should().Equal("api/homework/worksheets/previews");
+        var data = JsonNode.Parse(_proxy.ForwardedBodies.Single())!;
+        data["questions"]!.AsArray().Select(q => q!["id"]!.GetValue<Guid>()).Should().Equal(ids);
+        data.ToJsonString().Should().NotContain("PRIVATE");
+    }
+
+    private sealed class CatalogBatch(Guid[] ids) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            body["ids"]!.AsArray().Select(i => i!.GetValue<Guid>()).Should().Equal(ids);
+            return new(System.Net.HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(new {
+                data = ids.Select(id => new { id, question = new { id, subject = 2, content = "Stem", correctAnswer = "PRIVATE", analysis = "PRIVATE" } }) }) };
+        }
     }
 
     private void SetRequestBody(string json)
@@ -252,6 +320,7 @@ public class HomeworkStudentVisibilityTests
                 ["success"] = true,
                 ["data"] = new JsonObject
                 {
+                    ["subject"] = 2,
                     ["id"] = homeworkId.ToString(),
                     ["studentId"] = studentId,
                     ["teacherId"] = teacherId.ToString(),
@@ -273,6 +342,8 @@ public class HomeworkStudentVisibilityTests
         {
             Content = new StringContent("{\"success\":true}"),
         };
+
+        public HttpResponseMessage? WriteResponse { get; set; }
 
         public RecordingHomeworkProxy()
             : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>())
@@ -297,8 +368,8 @@ public class HomeworkStudentVisibilityTests
             Paths.Add(path);
             if (content != null)
                 ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
-            return !HttpMethods.IsGet(method) || path.EndsWith("/process-history", StringComparison.Ordinal)
-                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            return !HttpMethods.IsGet(method)
+                ? WriteResponse ?? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent("{\"success\":true}"),
                 }

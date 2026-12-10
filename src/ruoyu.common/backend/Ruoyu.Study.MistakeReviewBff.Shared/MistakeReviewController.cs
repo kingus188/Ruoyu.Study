@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
+using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -22,20 +24,18 @@ public class MistakeReviewController : ControllerBase
     private readonly IStudentHttpClient _studentClient;
     private readonly ISubjectResolver _subjectResolver;
     private readonly ILogger<MistakeReviewController> _logger;
-    private readonly IHttpClientFactory _images;
     private readonly WorksheetOutcomeReader? worksheetOutcomes;
 
     public MistakeReviewController(
         IMistakeHttpClient mistakeClient,
         IStudentHttpClient studentClient,
         ISubjectResolver subjectResolver,
-        ILogger<MistakeReviewController> logger, IHttpClientFactory images, WorksheetOutcomeReader? worksheetOutcomes = null)
+        ILogger<MistakeReviewController> logger, WorksheetOutcomeReader? worksheetOutcomes = null)
     {
         _mistakeClient = mistakeClient;
         _studentClient = studentClient;
         _subjectResolver = subjectResolver;
         _logger = logger;
-        _images = images;
         this.worksheetOutcomes = worksheetOutcomes;
     }
 
@@ -50,211 +50,9 @@ public class MistakeReviewController : ControllerBase
             message = "您没有该科目的查看权限",
         });
 
-    [HttpGet("review-detail/{sourceUploadId}")]
-    public async Task<IActionResult> ReviewDetail(string sourceUploadId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var reviewerSubjects = GetReviewerSubjects();
-        if (reviewerSubjects.Count == 0)
-            return SubjectForbidden();
-
-        try
-        {
-            var grpcResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                sourceUploadId, cancellationToken);
-
-            // One upload can mix subjects; only items in the reviewer's subjects are returned.
-            var items = grpcResponse.Items
-                .Where(item => reviewerSubjects.Contains(item.Subject))
-                .Select(item => new MistakeItemReviewDetail
-            {
-                Id = item.Id,
-                StudentId = item.StudentId,
-                Subject = item.Subject,
-                SubjectName = Mappings.SubjectToName(item.Subject),
-                Grade = item.Grade,
-                GradeName = Mappings.GradeToName(item.Grade),
-                SourceUploadId = item.SourceUploadId,
-                SourceRegions = item.SourceRegions.Select(r => new SourceRegionItem
-                {
-                    SourceImagePath = r.SourceImagePath,
-                    BoundingBox = r.BoundingBox != null
-                        ? new BoundingBoxItem
-                        {
-                            X1 = r.BoundingBox.X1,
-                            Y1 = r.BoundingBox.Y1,
-                            X2 = r.BoundingBox.X2,
-                            Y2 = r.BoundingBox.Y2
-                        }
-                        : null
-                }).ToList(),
-                ReviewStatus = (int)item.ReviewStatus,
-                ReviewStatusName = Mappings.ReviewStatusToName((int)item.ReviewStatus),
-                ReviewerId = item.ReviewerId,
-                ReviewedAt = item.ReviewedAt,
-                RootCause = item.RootCause,
-                CreatedAt = item.CreatedAt,
-            }).ToList();
-
-            return Ok(new UploadReviewDetailResponse
-            {
-                Success = true,
-                SourceUploadId = sourceUploadId,
-                Items = items,
-            });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    [HttpPost("review-item")]
-    public async Task<IActionResult> ReviewItem([FromBody] Models.ReviewMistakeItemRequest request, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(request.Id))
-            return BadRequest(new { success = false, message = "缺少错题ID" });
-
-        if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
-            return BadRequest(new { success = false, message = "审核结果只能是确认(2)或退回(3)" });
-
-        if (request.ReviewStatus == 3 && string.IsNullOrWhiteSpace(request.ReturnReason))
-            return BadRequest(new { success = false, message = "退回原因不能为空" });
-
-        var reviewerSubjects = GetReviewerSubjects();
-        if (reviewerSubjects.Count == 0)
-            return SubjectForbidden();
-
-        // A requested relabel must stay within the reviewer's subjects, like add-item (IKMMZ1).
-        if (request.Subject.HasValue && !reviewerSubjects.Contains(request.Subject.Value))
-            return SubjectForbidden();
-
-        // The item's current subject is always checked before the review write; the requested
-        // subject alone does not grant access to an item outside the reviewer's subjects (IKMMZ1).
-        try
-        {
-            var existingItem = await _mistakeClient.GetMistakeItemAsync(
-                request.Id, cancellationToken);
-            if (existingItem == null)
-            {
-                return NotFound(new { success = false, message = "错题不存在" });
-            }
-            if (!reviewerSubjects.Contains(existingItem.Subject))
-                return SubjectForbidden();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-
-        try
-        {
-            var reviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                             ?? User.FindFirst("sub")?.Value
-                             ?? string.Empty;
-
-            var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
-                request.Id,
-                (MistakeReviewStatus)request.ReviewStatus,
-                reviewerId,
-                request.RootCause ?? string.Empty,
-                request.Grade ?? 0,
-                request.Subject ?? 0,
-                request.ReturnReason ?? string.Empty,
-                cancellationToken);
-
-            if (!grpcResponse.Success)
-            {
-                return Ok(new { success = false, message = grpcResponse.ErrorMessage });
-            }
-
-            return Ok(new { success = true });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    [HttpPost("add-item")]
-    public async Task<IActionResult> AddItem([FromBody] AddMistakeItemApiRequest request, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!GetReviewerSubjects().Contains(request.Subject))
-            return SubjectForbidden();
-
-        try
-        {
-            var sourceRegions = request.SourceRegions.Select(region => new MistakeSourceRegionDto
-            {
-                SourceImagePath = region.SourceImagePath,
-                BoundingBox = region.BoundingBox != null
-                    ? new MistakeBoundingBoxDto
-                    {
-                        X1 = region.BoundingBox.X1,
-                        Y1 = region.BoundingBox.Y1,
-                        X2 = region.BoundingBox.X2,
-                        Y2 = region.BoundingBox.Y2,
-                    }
-                    : null,
-            }).ToList();
-
-            var grpcResponse = await _mistakeClient.AddMistakeItemAsync(
-                request.StudentId,
-                request.Subject,
-                request.Grade,
-                request.SourceUploadId,
-                request.Comments ?? string.Empty,
-                sourceRegions,
-                cancellationToken);
-
-            return Ok(new { success = true, id = grpcResponse.Id });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
     [HttpGet("list")]
-    public async Task<IActionResult> MistakeList(CancellationToken cancellationToken)
+    public async Task<IActionResult> MistakeList(CancellationToken cancellationToken,
+        [FromQuery, Range(0, GradeConstants.MaxValue)] int grade = 0)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var studentId = Request.Query["studentId"].ToString();
@@ -282,22 +80,15 @@ public class MistakeReviewController : ControllerBase
         if (pageSize <= 0) pageSize = 20;
         if (pageSize > 50) pageSize = 50;
 
-        var subjectParam = Request.Query["subject"].ToString();
-        int? selectedSubject = null;
-        if (!string.IsNullOrWhiteSpace(subjectParam) && int.TryParse(subjectParam, out var subjectVal))
-        {
-            if (subjectVal > 0 && reviewerSubjects.Contains(subjectVal))
-            {
-                selectedSubject = subjectVal;
-            }
-        }
+        if (!TeacherListSubject.TrySelect(reviewerSubjects, Request.Query["subject"], out var selectedSubject))
+            return SubjectForbidden();
 
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(
                 studentId,
-                selectedSubject ?? 0,
-                0,
+                selectedSubject,
+                grade,
                 MistakeReviewStatus.Confirmed,
                 page,
                 pageSize,
@@ -312,7 +103,7 @@ public class MistakeReviewController : ControllerBase
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
             var items = grpcResponse.Items
-                .Where(item => reviewerSubjects.Contains(item.Subject))
+                .Where(item => item.Subject == selectedSubject)
                 .Where(item => string.Equals(item.StudentId, studentId, StringComparison.OrdinalIgnoreCase) || !ExtractionReviewScope.IsExtraction(item))
                 .Select(item =>
             {
@@ -390,6 +181,7 @@ public class MistakeReviewController : ControllerBase
             // Extraction pictures moved here from the Emenda routes; keep their staff-to-student association.
             if (!await ExtractionReviewScope.AllowsItemAsync(item, User, _studentClient, ct))
                 return StatusCode(StatusCodes.Status403Forbidden, new { success = false, errorCode = "EMENDA_FORBIDDEN" });
+            if (ExtractionReviewScope.IsExtraction(item) && item.ReviewStatus != MistakeReviewStatus.Confirmed) return NotFound();
             var image = await MistakeImages.ReadAsync(emenda, item, index, display, ct);
             if (HttpMethods.IsPost(Request.Method))
             {
@@ -430,6 +222,7 @@ public class MistakeReviewController : ControllerBase
 
             if (!await ExtractionReviewScope.AllowsItemAsync(grpcResponse, User, _studentClient, cancellationToken)) return Forbid();
 
+            if (ExtractionReviewScope.IsExtraction(grpcResponse) && grpcResponse.ReviewStatus != MistakeReviewStatus.Confirmed) return NotFound();
             var images = MistakeImages.ForDisplay(grpcResponse);
 
             var data = new
@@ -479,311 +272,6 @@ public class MistakeReviewController : ControllerBase
         catch (EmendaResourceException failure)
         {
             return StatusCode(failure.StatusCode, new { success = false, errorCode = failure.ErrorCode });
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    /// <summary>
-    /// AI 重新分析根因（异步任务版）。仅教师可调用（admin_portal 不实现此端点）。
-    /// 适用于 PendingReview 与 Confirmed 状态的错题；不重置 ReviewStatus。
-    /// 立即返回 202 + jobId；VL 由 Mistake 服务侧 Hosted Service 异步执行。
-    /// </summary>
-    [HttpPost("{id}/reanalyze")]
-    public async Task<IActionResult> ReanalyzeMistake(
-        string id,
-        [FromBody] ReanalyzeMistakeRequest? request,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var studentId = Request.Query["studentId"].ToString();
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少错题ID" });
-        }
-        if (string.IsNullOrWhiteSpace(studentId))
-        {
-            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少学生ID" });
-        }
-
-        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(reviewerId))
-        {
-            return Unauthorized(new ReanalyzeMistakeResponse { Success = false, Message = "未识别身份" });
-        }
-
-        var reviewerSubjects = GetReviewerSubjects();
-        if (reviewerSubjects.Count == 0)
-            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "未分配科目，无法操作" });
-
-        // The query studentId stays required for compatibility, but the job always runs for the
-        // item's own student so a caller cannot attach another student to the item (IKMFVO).
-        string itemStudentId;
-        try
-        {
-            var existingItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
-            if (existingItem == null)
-            {
-                return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在" });
-            }
-            if (!reviewerSubjects.Contains(existingItem.Subject))
-                return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
-            if (string.IsNullOrWhiteSpace(existingItem.StudentId))
-                return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少学生ID" });
-            itemStudentId = existingItem.StudentId;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-
-        var teacherDescription = request?.TeacherDescription;
-
-        try
-        {
-            var response = await _mistakeClient.ReanalyzeMistakeItemAsync(
-                id, reviewerId, itemStudentId, teacherDescription, cancellationToken);
-
-            if (response.Success && !string.IsNullOrEmpty(response.JobId))
-            {
-                Response.Headers["Location"] = $"/api/mistake/reanalyze/jobs/{response.JobId}";
-                return StatusCode(StatusCodes.Status202Accepted, new StartReanalyzeJobResponse
-                {
-                    Success = true,
-                    Data = new StartReanalyzeJobData { JobId = response.JobId }
-                });
-            }
-
-            return Ok(new ReanalyzeMistakeResponse
-            {
-                Success = false,
-                Message = response.ErrorMessage ?? "重新分析失败"
-            });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    /// <summary>
-    /// 批量查询 Reanalyze Job 状态。最多 100 个 jobId。
-    /// 返回的 Job 已被服务端按 reviewer_id 过滤，仅返回当前用户的 Job。
-    /// </summary>
-    [HttpGet("reanalyze/jobs")]
-    public async Task<IActionResult> GetReanalyzeJobs(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var idsParam = Request.Query["ids"].ToString();
-        if (string.IsNullOrWhiteSpace(idsParam))
-        {
-            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "缺少 ids 参数" });
-        }
-
-        var ids = idsParam.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct()
-            .ToList();
-        if (ids.Count == 0)
-        {
-            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "ids 数量必须在 1-100 之间" });
-        }
-        if (ids.Count > 100)
-        {
-            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "ids 数量必须在 1-100 之间" });
-        }
-
-        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(reviewerId))
-        {
-            return Unauthorized(new Models.GetReanalyzeJobsResponse { Success = false, Message = "未识别身份" });
-        }
-
-        try
-        {
-            var response = await _mistakeClient.GetReanalyzeJobsAsync(reviewerId, ids, cancellationToken);
-
-            if (!response.Success)
-            {
-                return BadRequest(new Models.GetReanalyzeJobsResponse
-                {
-                    Success = false,
-                    Message = response.ErrorMessage ?? "查询失败"
-                });
-            }
-
-            var data = response.Jobs.Select(MapJobDto).ToList();
-            return Ok(new Models.GetReanalyzeJobsResponse { Success = true, Data = data });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    /// <summary>
-    /// 返回当前用户所有活跃（Pending / Running）Reanalyze Job。
-    /// 用于页面刷新后恢复卡片角标与轮询。
-    /// </summary>
-    [HttpGet("reanalyze/active-jobs")]
-    public async Task<IActionResult> GetActiveReanalyzeJobs(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(reviewerId))
-        {
-            return Unauthorized(new Models.GetActiveReanalyzeJobsResponse { Success = false, Message = "未识别身份" });
-        }
-
-        try
-        {
-            var response = await _mistakeClient.GetActiveReanalyzeJobsAsync(reviewerId, cancellationToken);
-
-            if (!response.Success)
-            {
-                return BadRequest(new Models.GetActiveReanalyzeJobsResponse
-                {
-                    Success = false,
-                    Message = response.ErrorMessage ?? "查询失败"
-                });
-            }
-
-            var data = response.Jobs.Select(MapJobDto).ToList();
-            return Ok(new Models.GetActiveReanalyzeJobsResponse { Success = true, Data = data });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (MistakeFailureException failure)
-        {
-            return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-        }
-        catch (Exception)
-        {
-            _logger.LogWarning("Portal Mistake operation failed.");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    private static ReanalyzeJobStatusDto MapJobDto(ReanalyzeJobDto job) => new()
-    {
-        JobId = job.JobId,
-        ItemId = job.ItemId,
-        StudentId = job.StudentId,
-        Status = job.Status.ToString(),
-        NewRootCause = string.IsNullOrEmpty(job.NewRootCause) ? null : job.NewRootCause,
-        ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? null : job.ErrorMessage,
-        CreatedAt = string.IsNullOrEmpty(job.CreatedAt) ? null : job.CreatedAt,
-        StartedAt = string.IsNullOrEmpty(job.StartedAt) ? null : job.StartedAt,
-        CompletedAt = string.IsNullOrEmpty(job.CompletedAt) ? null : job.CompletedAt,
-        VlDurationMs = job.VlDurationMs < 0 ? null : job.VlDurationMs,
-    };
-
-    [HttpPost("{id}/return")]
-    public async Task<IActionResult> ReturnMistake(string id, [FromBody] ReturnMistakeRequest request, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var studentId = Request.Query["studentId"].ToString();
-        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(studentId))
-        {
-            return BadRequest(new { success = false, message = "缺少错题ID或学生ID" });
-        }
-
-        var reviewerSubjects = GetReviewerSubjects();
-        if (reviewerSubjects.Count == 0)
-            return SubjectForbidden();
-
-        try
-        {
-            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
-            if (mistakeItem == null)
-            {
-                return Ok(new { success = false, message = "错题不存在" });
-            }
-
-            // The subject rule runs before any write; the Student mark always targets the item's
-            // own student, so the required query studentId no longer chooses the student (IKMFVO).
-            if (!reviewerSubjects.Contains(mistakeItem.Subject))
-            {
-                return SubjectForbidden();
-            }
-
-            var sourceUploadId = mistakeItem.SourceUploadId;
-            if (string.IsNullOrWhiteSpace(sourceUploadId))
-            {
-                return BadRequest(new { success = false, message = "缺少源上传记录ID" });
-            }
-
-            var itemStudentId = mistakeItem.StudentId;
-            if (string.IsNullOrWhiteSpace(itemStudentId))
-            {
-                return BadRequest(new { success = false, message = "缺少学生ID" });
-            }
-
-            var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(id, cancellationToken);
-
-            if (!deleteResponse.Success)
-            {
-                return Ok(new { success = false, message = "删除错题失败" });
-            }
-
-            try
-            {
-                var comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}";
-                await _studentClient.MarkUploadRecordAsReturnedAsync(itemStudentId, sourceUploadId, comments, null, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (MistakeFailureException failure)
-            {
-                return StatusCode(failure.StatusCode, new { success = false, message = failure.PublicMessage });
-            }
-            catch (Exception)
-            {
-                _logger.LogWarning("Portal Mistake operation failed.");
-            }
-
-            return Ok(new { success = true, message = "退回成功" });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
         }
         catch (MistakeFailureException failure)
         {

@@ -167,7 +167,8 @@ public class AuthController : PortalSsoControllerBase
             _teacherDb.UpdateUserId(verifiedPhone, userId);
         }
 
-        var teacherSubjects = _teacherDb.GetSubjectsByUserId(userId);
+        var teacher = _teacherDb.GetByUserId(userId);
+        var teacherSubjects = teacher?.Subjects.Select(s => s.Subject).Order().ToList() ?? [];
         var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
         return Ok(new TeacherLoginResponse
         {
@@ -182,7 +183,8 @@ public class AuthController : PortalSsoControllerBase
             {
                 UserId = userId,
                 Username = userInfo.Username,
-                Phone = verifiedPhone ?? _teacherDb.GetByUserId(userId)?.Phone ?? string.Empty,
+                DisplayName = teacher?.Username,
+                Phone = verifiedPhone ?? teacher?.Phone ?? string.Empty,
                 AuthMethod = userInfo.AuthMethod,
                 Roles = userInfo.Roles.ToList(),
                 Subjects = teacherSubjects,
@@ -197,7 +199,11 @@ public class AuthController : PortalSsoControllerBase
     [Authorize]
     public async Task<IActionResult> CheckTeacher()
     {
-        return await CheckRoleCore();
+        var isTeacher = await CheckRequestedRoleAsync();
+        var callerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        var enabled = isTeacher && !string.IsNullOrWhiteSpace(callerId) && Request.Query["userId"] == callerId
+            && _teacherDb.HasStudentPortalAccess(callerId);
+        return Ok(new Dictionary<string, object> { ["isTeacher"] = isTeacher, ["studentPortalEnabled"] = enabled });
     }
 
     [HttpGet("me")]
@@ -233,7 +239,8 @@ public class AuthController : PortalSsoControllerBase
             isTeacher = _teacherDb.IsTeacherByPhone(phone);
         }
 
-        var teacherSubjects = _teacherDb.GetSubjectsByUserId(userId);
+        var teacher = _teacherDb.GetByUserId(userId);
+        var teacherSubjects = teacher?.Subjects.Select(s => s.Subject).Order().ToList() ?? [];
         var loginResult = new TeacherLoginResponse
         {
             Success = true,
@@ -243,7 +250,8 @@ public class AuthController : PortalSsoControllerBase
             {
                 UserId = userId,
                 Username = username,
-                Phone = phone,
+                DisplayName = teacher?.Username,
+                Phone = string.IsNullOrWhiteSpace(phone) ? teacher?.Phone ?? string.Empty : phone,
                 AuthMethod = User.FindFirst("auth_method")?.Value ?? "Token",
                 Roles = jwtRoles,
                 Subjects = teacherSubjects,

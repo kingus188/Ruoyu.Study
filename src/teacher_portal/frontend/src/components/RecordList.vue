@@ -18,16 +18,8 @@
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="!isHomeworkBoard && teacherSubjects.length > 1" class="subject-selector">
+    <div v-if="(isHomeworkBoard || isMistakeBook) && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
-        <button
-          class="subject-tag-btn"
-          :class="{ active: selectedSubject === null }"
-          @click="setSelectedSubject(null)"
-        >
-          全部
-          <span v-if="subjectCounts" class="subject-tag-count">{{ subjectCounts.all }}</span>
-        </button>
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
@@ -36,7 +28,7 @@
           @click="setSelectedSubject(option.value)"
         >
           {{ option.displayName }}
-          <span v-if="subjectCounts?.bySubject[option.value] != null" class="subject-tag-count">{{ subjectCounts.bySubject[option.value] }}</span>
+          <span v-if="subjectCounts?.[option.value] != null" class="subject-tag-count">{{ subjectCounts[option.value] }}</span>
         </button>
       </div>
     </div>
@@ -56,24 +48,32 @@
     </div>
 
     <template v-else>
-    <!-- Homework status filter: groups are read from the loaded page. -->
-    <div v-if="isHomeworkBoard" class="subject-tags status-filter">
-      <button
-        v-for="filter in homeworkFilters"
-        :key="filter.value"
-        type="button"
-        class="subject-tag-btn"
-        :class="{ active: homeworkFilter === filter.value }"
-        @click="homeworkFilter = filter.value"
-      >
-        {{ filter.label }}
-        <span class="subject-tag-count">{{ filter.count }}</span>
-      </button>
+    <!-- Homework heading, a one-line to-do summary and the status filter; all read from the loaded page. -->
+    <div v-if="isHomeworkBoard" class="board-head">
+      <div class="board-title">
+        <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
+        <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
+      </div>
+      <div class="status-filter" role="group" aria-label="按状态筛选">
+        <button
+          v-for="filter in homeworkFilters"
+          :key="filter.value"
+          type="button"
+          class="status-filter-btn"
+          :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0 }]"
+          :aria-pressed="homeworkFilter === filter.value"
+          @click="homeworkFilter = filter.value"
+        >
+          {{ filter.label }}
+          <span class="status-filter-count">{{ filter.count }}</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="isMistakeBook" class="section-head">
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
-      <span class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <span v-if="archiveGrade" class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
     <MistakeWorksheetPrint
       v-if="isMistakeBook && recordList.length"
@@ -87,21 +87,28 @@
       :load-all="loadAllMistakeRecordsForPrint"
     />
 
-    <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
+    <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading">
-          <SkeletonCard :count="3" />
+          <SkeletonCard :variant="isHomeworkBoard ? 'homework' : 'record'" :count="isHomeworkBoard ? 4 : 3" />
         </div>
         <EmptyState
-          v-else-if="recordList.length === 0 && isHomeworkBoard"
+          v-else-if="isMistakeBook && selectedStudent && !archiveGrade"
+          key="choose-grade"
+          icon="inbox"
+          title="请选择年级"
+          description="选择年级后即可查看该学生的错题。"
+        />
+        <EmptyState
+          v-else-if="recordList.length === 0 && isHomeworkBoard && !listError"
           key="empty-homework"
           icon="inbox"
           title="当前学生暂无作业"
           description="可以新建通用作业或打卡任务。"
         />
         <EmptyState
-          v-else-if="recordList.length === 0"
+          v-else-if="recordList.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
@@ -109,7 +116,8 @@
         />
         <div v-else-if="isHomeworkBoard" key="homework" class="homework-groups">
           <section v-for="group in homeworkGroups" :key="group.value" class="homework-group">
-            <h3 class="group-header">
+            <h3 class="group-header" :class="`group-${group.value}`">
+              <i class="group-dot" aria-hidden="true"></i>
               <span>{{ group.label }}</span>
               <span class="group-count">{{ group.items.length }}</span>
             </h3>
@@ -122,11 +130,12 @@
                 :progress="homeworkProgress[item.id]"
                 :student-name="selectedStudent?.name"
                 :nudge="homeworkNudgeRequest(item)"
+                :hide-subject="selectedSubject != null || teacherSubjects.length <= 1"
                 @click="handleCardClick"
               />
             </div>
           </section>
-          <p v-if="homeworkGroups.length === 0" class="homework-filter-empty">当前筛选下没有任务</p>
+          <p v-if="homeworkGroups.length === 0 && (recordList.length > 0 || !listError)" class="homework-filter-empty">当前筛选下没有任务</p>
         </div>
         <TransitionGroup
           v-else
@@ -189,6 +198,7 @@
 
     <ImagePreview
       v-model:visible="showImagePreview"
+      :gallery-gestures="showDetail"
       :image-urls="previewImageUrls"
       :original-urls="previewOriginalUrls"
       :initial-index="previewImageIndex"
@@ -201,7 +211,6 @@
       :loading="detailLoading" :error="detailError" @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @open-preview="openDetailPreview"
-      @reanalyzed="handleReanalyzed"
     />
 
     <CreateTaskModal
@@ -236,10 +245,10 @@ import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
 import { useNavBadges } from '@/composables/useNavBadges'
-import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
+import ArchiveGradePicker from './ArchiveGradePicker.vue'
 import HomeworkCard from './HomeworkCard.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
@@ -279,7 +288,7 @@ const listError = ref('')
 let listGeneration = 0
 let listController: AbortController | null = null
 let disposed = false
-interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; page: number }
+interface ListRequest { signal: AbortSignal; current: () => boolean; student: string | null; subject: number | null; grade: number; page: number }
 const invalidateList = () => { listGeneration++; listController?.abort(); listController = null; isLoading.value = false }
 const clearStudentData = () => {
   closeDetail()
@@ -296,6 +305,17 @@ const activeCategory = ref(props.category)
 
 const isMistakeBook = computed(() => activeCategory.value === 'mistake')
 const isHomeworkBoard = computed(() => activeCategory.value === 'homework')
+const archiveGradeLabels = ['小一', '小二', '小三', '小四', '小五', '小六', '初一', '初二', '初三', '高一', '高二', '高三']
+const studentGrade = computed(() => {
+  const grade = Number(selectedStudent.value?.grade)
+  return Number.isInteger(grade) && grade >= 1 && grade <= archiveGradeLabels.length ? grade : 0
+})
+const gradeOverride = ref<number | null>(null)
+const archiveGrade = computed({
+  get: () => isMistakeBook.value ? gradeOverride.value ?? studentGrade.value : 0,
+  set: (grade: number) => { gradeOverride.value = grade },
+})
+watch(() => selectedStudent.value?.id, () => { gradeOverride.value = null }, { flush: 'sync' })
 
 // Homework groups: submitted, ongoing (pending work and check-ins), and reviewed.
 type HomeworkGroup = 'submitted' | 'ongoing' | 'reviewed'
@@ -313,6 +333,17 @@ const homeworkFilters = computed(() => {
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
 })
+/** Waiting submissions first, then overdue work the student has not handed in. */
+const homeworkSummary = computed(() => {
+  if (isLoading.value || recordList.value.length === 0) return ''
+  const waiting = recordList.value.filter(item => homeworkGroupOf(item) === 'submitted').length
+  const now = Date.now()
+  const overdue = recordList.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
+    && typeof item.deadline === 'string' && !!item.deadline && new Date(item.deadline).getTime() < now).length
+  const parts = [waiting ? `${waiting} 份待批阅` : '没有待批阅的作业']
+  if (overdue) parts.push(`${overdue} 份已过截止未提交`)
+  return parts.join(' · ')
+})
 const homeworkGroups = computed(() => (Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[])
   .filter(value => homeworkFilter.value === 'all' || homeworkFilter.value === value)
   .map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], items: recordList.value.filter(item => homeworkGroupOf(item) === value) }))
@@ -323,7 +354,7 @@ const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
 const homeworkProgress = ref<Record<string, StudentProgress>>({})
 
 // Mistake archive size per authorized subject, read as page totals; null until known.
-const subjectCounts = ref<{ all: number; bySubject: Record<number, number> } | null>(null)
+const subjectCounts = ref<Record<number, number> | null>(null)
 const sectionSubjectName = computed(() => selectedSubject.value == null
   ? '全部学科'
   : enumOptions.value.subjects.find(option => option.value === selectedSubject.value)?.displayName ?? '错题')
@@ -393,17 +424,11 @@ const handleResize = () => {
   resizeTimer = setTimeout(updateSlider, 100)
 }
 
-const { onJobDone, loadActiveOnMount } = useReanalyzePolling()
-
 onMounted(() => {
   window.addEventListener('resize', handleResize)
   if (isLoggedIn.value) {
     loadRecords()
   }
-  // Restore active reanalyze jobs so the list can auto-refresh root cause
-  // when a job completes — even if the teacher never opens a detail drawer
-  // (e.g. after a page refresh with jobs still running from a prior session).
-  void loadActiveOnMount()
 })
 
 onUnmounted(() => {
@@ -412,7 +437,6 @@ onUnmounted(() => {
   invalidateList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
-  if (unsubscribeJobDone) unsubscribeJobDone()
 })
 
 const visiblePages = computed(() => {
@@ -453,9 +477,9 @@ const emptyStateDesc = computed(() => {
   return map[activeCategory.value] || ''
 })
 
-watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, (next, previous) => {
+watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value, archiveGrade.value] as const, (next, previous) => {
   invalidateList()
-  if (!next[0] || next[1] !== previous?.[1]) clearStudentData()
+  if (!next[0] || next[1] !== previous?.[1] || next[3] !== previous?.[3]) clearStudentData()
   currentPage.value = 1
   if (next[0]) {
     const generation = listGeneration
@@ -493,22 +517,28 @@ const MIN_LOADING_TIME = 250
 const loadRecords = async () => {
   invalidateList()
   if (!isLoggedIn.value || !selectedStudent.value || disposed) { clearStudentData(); return }
+  if (isMistakeBook.value && !archiveGrade.value) return
   const controller = new AbortController()
   listController = controller
   const generation = listGeneration
   const student = selectedStudent.value?.id ?? null
   const subject = selectedSubject.value
+  const grade = archiveGrade.value
   const page = currentPage.value
   const category = activeCategory.value
-  const context: ListRequest = { signal: controller.signal, student, subject, page,
+  const context: ListRequest = { signal: controller.signal, student, subject, grade, page,
     current: () => !disposed && !controller.signal.aborted && isLoggedIn.value && generation === listGeneration &&
       student === (selectedStudent.value?.id ?? null) && subject === selectedSubject.value && page === currentPage.value && category === activeCategory.value }
   const startTime = Date.now()
   isLoading.value = true
   listError.value = ''
   try {
-    if (category === 'mistake') await Promise.all([loadMistakeRecords(context), loadSubjectCounts(context)])
-    else if (category === 'homework') await loadHomeworkRecords(context)
+    if (category === 'mistake') {
+      await loadMistakeRecords(context)
+      if (context.current()) void loadSubjectCounts(context)
+      return
+    }
+    if (category === 'homework') await loadHomeworkRecords(context)
     if (!context.current()) return
     const elapsed = Date.now() - startTime
     if (elapsed < MIN_LOADING_TIME) await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
@@ -519,14 +549,15 @@ const loadRecords = async () => {
 
 defineExpose({ refresh: loadRecords, openCreateTask })
 
-/** Read the total for all subjects and each authorized subject; a failure only hides the numbers. */
+/** Read the total for each assigned subject; a failure only hides the numbers. */
 const loadSubjectCounts = async (context: ListRequest) => {
   const studentId = context.student
   if (!studentId) return
-  const pageTotal = async (subject?: number) => {
+  const pageTotal = async (subject: number) => {
     const params = new URLSearchParams({ page: '1', pageSize: '1' })
+    params.set('grade', String(context.grade))
     params.append('studentId', studentId)
-    if (subject != null) params.append('subject', subject.toString())
+    params.append('subject', subject.toString())
     const response = await apiFetch(`/api/mistake/list?${params}`, { signal: context.signal })
     const result = await response.json()
     if (!result.success) throw new Error('Count unavailable.')
@@ -534,9 +565,9 @@ const loadSubjectCounts = async (context: ListRequest) => {
   }
   const subjects = teacherSubjects.value.length > 1 ? [...teacherSubjects.value] : []
   try {
-    const [all, ...perSubject] = await Promise.all([pageTotal(), ...subjects.map(subject => pageTotal(subject))])
+    const perSubject = await Promise.all(subjects.map(subject => pageTotal(subject)))
     if (!context.current()) return
-    subjectCounts.value = { all, bySubject: Object.fromEntries(subjects.map((subject, i) => [subject, perSubject[i]])) }
+    subjectCounts.value = Object.fromEntries(subjects.map((subject, i) => [subject, perSubject[i]]))
   } catch {
     if (context.current()) subjectCounts.value = null
   }
@@ -559,6 +590,7 @@ const loadMistakeRecords = async (context: ListRequest) => {
     pageSize: pageSize.value.toString(),
   })
   if (context.student) params.append('studentId', context.student)
+  params.set('grade', String(context.grade))
   if (context.subject != null) {
     params.append('subject', context.subject.toString())
   }
@@ -611,8 +643,7 @@ const loadHomeworkRecords = async (context: ListRequest) => {
   // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
     studentId: context.student,
-    // 作业页按状态而不是学科筛选；审核/错题页选中的学科不能遮蔽该生的任务。
-    subject: undefined,
+    subject: context.subject ?? undefined,
     page: context.page,
     size: pageSize.value,
   }, context.signal)
@@ -751,62 +782,6 @@ const handleViewProgress = (homeworkId: string, taskTitle = '') => {
   progressTaskTitle.value = taskTitle
   showTaskProgress.value = true
 }
-
-/**
- * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 说明
- * 字段刷新，不重新拉整个列表。applyToItem 同时设置 rootCause 和
- * description 两个字段，因为 RecordCard 展示的是 description。
- * 不改变列表项顺序。
- */
-const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCause: string }) => {
-  const applyToItem = (item: RecordItem): RecordItem => {
-    if (item.id !== itemId) return item
-    return {
-      ...item,
-      rootCause: newRootCause,
-      description: newRootCause,
-    }
-  }
-
-  // 1) 更新 recordList（卡片用）
-  const idx = recordList.value.findIndex(i => i.id === itemId)
-  if (idx >= 0) {
-    const next = [...recordList.value]
-    const updated = applyToItem(next[idx])
-    next[idx] = updated
-    recordList.value = next
-  }
-
-  // 2) 更新 selectedRecord（如果抽屉正是这个 item）
-  if (selectedRecord.value?.id === itemId) {
-    selectedRecord.value = applyToItem(selectedRecord.value)
-  }
-
-  // 3) 更新 detailData（如果详情视图已加载了这个 item）
-  if (detailData.value?.id === itemId) {
-    detailData.value = applyToItem(detailData.value)
-  }
-}
-
-// List-level job-done listener: directly patches recordList for any completed job,
-// not relying on detail drawer being open to the matching item.
-// Handles both 'done' and 'failed' statuses. When a detail drawer (RecordDetail) is open for the same item, the detail's own onJobDone callback shows
-// the toast — here we skip the toast to avoid duplicates, but still patch recordList.
-const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause, errorMessage }) => {
-  if (status === 'done') {
-    handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
-    // Show toast only if no detail drawer is open for this item (avoid duplicate toast)
-    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
-    if (!detailOpen) {
-      showToast('AI 重新分析成功', 'success')
-    }
-  } else if (status === 'failed') {
-    const detailOpen = showDetail.value && selectedRecord.value?.id === itemId
-    if (!detailOpen) {
-      showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')
-    }
-  }
-})
 
 const openImageViewer = (item: RecordItem) => {
   const urls = (item.fullscreenUrls || item.imageUrls)?.map(url => resolveImageUrl(url) || '')
@@ -975,7 +950,8 @@ const openImageViewer = (item: RecordItem) => {
 
 .section-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   margin-top: 2px;
 }
@@ -994,54 +970,168 @@ const openImageViewer = (item: RecordItem) => {
   color: var(--color-text-muted);
 }
 
+/* Homework board: heading and summary on the left, the status filter as one segmented control. */
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 2px;
+}
+.board-title { min-width: 0; }
+.board-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+.board-summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent-green);
+}
+.board-summary.has-waiting { color: var(--color-text-secondary); }
+.board-summary.has-waiting::before { background: var(--color-accent-blue); box-shadow: 0 0 0 3px var(--color-accent-blue-bg); }
+
+.status-filter {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+.status-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+.status-filter-btn:hover { color: var(--color-text-primary); }
+.status-filter-btn.active {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
+}
+.status-filter-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.status-filter-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Waiting submissions keep their count visible from any filter. */
+.filter-submitted.has-count .status-filter-count { background: var(--color-accent-blue); color: var(--color-surface-elevated); }
+@media (prefers-reduced-motion: reduce) { .status-filter-btn { transition: none; } }
+
+@media (max-width: 767px) {
+  .board-head { align-items: stretch; flex-direction: column; }
+  .status-filter-btn { flex: 1; padding: 0 6px; }
+}
+
 .homework-groups {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
+  padding-top: 12px;
 }
 
 .homework-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .group-header {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
-  font-size: 12px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-primary);
 }
+
+.group-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+.group-submitted .group-dot { background: var(--color-accent-blue); }
+.group-ongoing .group-dot { background: var(--color-accent-yellow); }
+.group-reviewed .group-dot { background: var(--color-accent-green); }
 
 .group-header::after {
   content: "";
   flex: 1;
   height: 1px;
+  margin-left: 6px;
   background: var(--color-border);
 }
 
 .group-count {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-text-muted);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .group-items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
+  gap: 12px;
 }
 
 @media (min-width: 1024px) {
   .group-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 16px;
   }
+}
+
+/* The loading placeholder follows the board's own spacing and card padding. */
+.record-list-container :deep(.skeleton-homework) { gap: 12px; padding-top: 12px; }
+.record-list-container :deep(.skeleton-hw-grid) { gap: 12px; }
+.record-list-container :deep(.skeleton-hw-card) { padding: 15px 16px 14px 18px; }
+
+@media (min-width: 1024px) {
+  .record-list-container :deep(.skeleton-hw-grid) { gap: 16px; }
+  .record-list-container :deep(.skeleton-hw-card) { padding: 18px 20px 16px 22px; }
 }
 
 .homework-filter-empty {

@@ -36,12 +36,16 @@ export function useHomeworkList() {
       }
     }))
   }
-  async function loadList() {
+  const loadList = () => readList(false)
+  const refreshPage = () => readList(true)
+  async function readList(keepRows: boolean) {
     listController?.abort(); extrasController?.abort()
     const id = studentId.value, seq = ++sequence
     isLoading.value = false; listError.value = ''
-    allItems.value = []; calendars.value = {}; details.value = {}
-    totalCount.value = 0; totalPages.value = 0; statusCounts.value = null
+    if (!keepRows) {
+      allItems.value = []; calendars.value = {}; details.value = {}
+      totalCount.value = 0; totalPages.value = 0; statusCounts.value = null
+    }
     if (!id) return
     const controller = new AbortController(); listController = controller; isLoading.value = true
     try {
@@ -50,6 +54,7 @@ export function useHomeworkList() {
       if (!current(id, seq) || controller.signal.aborted) return
       if (!result.success || !result.data) throw new Error('Homework unavailable')
       if (result.data.items.some(item => !['Normal', 'PeriodicCheckIn'].includes(item.homeworkType))) throw new Error('Unsupported homework type.')
+      calendars.value = {}; details.value = {}
       allItems.value = result.data.items
       totalCount.value = result.data.pageMeta.totalCount; totalPages.value = result.data.pageMeta.totalPages
       statusCounts.value = result.data.statusCounts ?? null
@@ -88,6 +93,6 @@ export function useHomeworkList() {
   }
   watch(studentId, () => { reset(); void loadList() }, { immediate: true, flush: 'sync' })
   onUnmounted(() => { disposed = true; reset() })
-  return { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, pageSize, totalCount, totalPages, loadList, setStatus, goToPage,
+  return { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, pageSize, totalCount, totalPages, loadList, refreshPage, setStatus, goToPage,
     appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts }
 }

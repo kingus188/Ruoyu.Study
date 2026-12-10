@@ -1,6 +1,6 @@
 # Student image uploads
 
-Students submit worksheet photos to `POST /api/emenda/extractions` through the capture panel. Initial uploads, replacements for failed records and complete-set resubmissions after a return create an ordered Emenda extraction job. A failed request retains the selection and source key for a manual retry. See the [extraction contract and rollout](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
+Students submit worksheet photos to `POST /api/emenda/extractions` through the capture panel. Initial uploads, replacements for failed records and complete-set resubmissions after a return create an ordered Emenda extraction job that waits until the student clicks **分析** on its upload card. A failed request retains the selection for a manual retry. See the [extraction contract and rollout](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
 
 Homework and daily check-ins stage attachments through Student. The shared staging and fingerprint lookup endpoints have the following contracts.
 

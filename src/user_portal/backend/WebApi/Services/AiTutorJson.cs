@@ -7,6 +7,8 @@ namespace WebApi.Services;
 
 internal static class AiTutorJson
 {
+    internal const int ChatBytes = 128 * 1024 * 1024;
+    internal const int ChatImageChars = 4 * ((10 * 1024 * 1024 + 2) / 3) + 23;
     internal const int MaxBytes = 8 * 1024 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
@@ -32,7 +34,11 @@ internal static class AiTutorJson
         }
     }
 
-    internal static JsonDocument Parse(byte[] bytes) => JsonDocument.Parse(StrictUtf8.GetString(bytes), new JsonDocumentOptions { MaxDepth = int.MaxValue });
+    internal static JsonDocument Parse(byte[] bytes)
+    {
+        StrictUtf8.GetCharCount(bytes);
+        return JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = int.MaxValue });
+    }
 
     // JsonElement.GetString normalizes/rejects lone surrogate escapes. JavaScript accepts
     // them as individual units, so preserve the validated JSON string's exact escapes.
@@ -160,7 +166,7 @@ internal static class AiTutorJson
             if (message.TryGetProperty("image", out _))
             {
                 var image = String(message, "image");
-                if (image is null || CodePoints(image) > 6_000_000
+                if (image is null || image.Length > ChatImageChars
                     || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
                         || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal)
                         || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) return null;
@@ -179,14 +185,14 @@ internal static class AiTutorJson
         var firstMessage = true;
         foreach (var fields in projected)
         {
-            var body = Serialize(fields);
-            if (body is null || output.Length + body.Length + suffix.Length + (firstMessage ? 0 : 1) > MaxBytes) return null;
+            var body = Serialize(fields, ChatBytes);
+            if (body is null || output.Length + body.Length + suffix.Length + (firstMessage ? 0 : 1) > ChatBytes) return null;
             if (!firstMessage) output.WriteByte((byte)',');
             firstMessage = false;
             output.Write(body);
         }
         output.Write(suffix);
-        return output.Length > MaxBytes ? null : output.ToArray();
+        return output.Length > ChatBytes ? null : output.ToArray();
     }
 
     // Outbound ASCII JSON preserves lone surrogates and makes escaping expansion explicit.

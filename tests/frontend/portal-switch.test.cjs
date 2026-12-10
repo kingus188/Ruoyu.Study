@@ -7,7 +7,7 @@ const ts = createRequire(path.join(root, 'src/user_portal/frontend/package.json'
 const source = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/utils/portalSwitch.ts'), 'utf8')
 const ctx = vm.createContext({ exports: {}, Set, Map, Error, AbortController, setTimeout, clearTimeout })
 vm.runInContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, ctx)
-const { switchPortal, preferredPortal, portalStorageKeys: keys } = ctx.exports
+const { switchPortal, portalStorageKeys: keys } = ctx.exports
 const roles = ['student', 'teacher']
 const result = (role, account = 'same-account') => ({ success: true, accessToken: role + '-new-access', refreshToken: role + '-new-refresh', userInfo: { userId: account, subjects: [2] }, isTeacher: role === 'teacher', students: [{ id: 'student-id' }], hasStudent: true })
 function fixture(source = 'student', target = 'teacher', responder = () => new Response(JSON.stringify(result(target)))) {
@@ -20,9 +20,10 @@ function fixture(source = 'student', target = 'teacher', responder = () => new R
   return { values, storage, calls, navigation, run }
 }
 
-test('both directions use the source pair, authenticated JSON and the fixed destination', async () => {
-  for (const source of roles) for (const target of roles.filter(r => r !== source)) {
-    const f = fixture(source, target), before = new Map(f.values)
+test('teacher handoff uses the source pair, authenticated JSON and the fixed destination', async () => {
+  {
+    const source = 'student', target = 'teacher'
+    const f = fixture(source, target)
     assert.equal(await f.run(), true)
     assert.equal(f.calls.length, 1)
     const { url, init } = f.calls[0]
@@ -30,22 +31,28 @@ test('both directions use the source pair, authenticated JSON and the fixed dest
     assert.equal(init.headers.Authorization, 'Bearer ' + source + '-access')
     assert.equal(JSON.parse(init.body).refreshToken, source + '-refresh')
     assert.equal(init.method, 'POST'); assert.equal(init.credentials, 'omit')
-    assert.equal(f.storage.getItem(keys[source].refresh), before.get(keys[source].refresh))
+    assert.equal(f.storage.getItem(keys[source].access), null)
+    assert.equal(f.storage.getItem(keys[source].refresh), null)
     assert.equal(f.storage.getItem(keys[target].refresh), target + '-new-refresh')
     assert.deepEqual(f.navigation, [keys[target].path])
     assert.equal(f.storage.getItem('refreshToken'), null)
   }
 })
 
-test('a repeated chain continues from each newly installed Portal credential', async () => {
-  let target
-  const f = fixture('student', 'teacher', () => new Response(JSON.stringify(result(target))))
-  for (const [from, to] of [['student','teacher'],['teacher','student'],['student','teacher'],['teacher','student']]) {
-    target = to; const expected = f.storage.getItem(keys[from].refresh)
-    await f.run(from, to)
-    assert.equal(JSON.parse(f.calls.at(-1).init.body).refreshToken, expected)
+test('reverse handoff requires an explicit student grant and a mapped learner for the same teacher', async () => {
+  for (const enabled of [true, false]) {
+    const f = fixture('teacher', 'student', () => new Response(JSON.stringify({
+      ...result('student'), isTeacher: true, studentPortalEnabled: enabled, studentLookupConfirmed: true,
+    })))
+    f.values.set('defaultPortal:same-account', 'student')
+    if (enabled) {
+      assert.equal(await f.run(), true)
+      assert.deepEqual(f.navigation, ['/'])
+    } else {
+      await assert.rejects(f.run())
+      assert.deepEqual(f.navigation, [])
+    }
   }
-  assert.equal(f.navigation.length, 4)
 })
 
 test('denial, network error, malformed response, wrong account and missing target permission preserve both sessions', async () => {
@@ -83,6 +90,20 @@ test('logout or account replacement on either side discards a late response', as
   }
 })
 
+test('only a successful remembered switch updates this account’s browser default', async () => {
+  const key = 'defaultPortal:same-account', other = 'defaultPortal:another-account'
+  const f = fixture()
+  f.values.set(key, 'student'); f.values.set(other, 'student')
+  await f.run('student', 'teacher', true)
+  assert.equal(f.values.get(key), 'teacher')
+  assert.equal(f.values.get(other), 'student')
+
+  const denied = fixture('student', 'teacher', () => new Response('{}', { status: 403 }))
+  denied.values.set(key, 'student')
+  await assert.rejects(denied.run('student', 'teacher', true))
+  assert.equal(denied.values.get(key), 'student')
+})
+
 test('storage failure restores the prior destination and does not navigate', async () => {
   const f=fixture(), before=[...f.values], original=f.storage.setItem
   f.storage.setItem=(key,value) => { if (key===keys.teacher.refresh && value.endsWith('-new-refresh')) throw new Error('quota'); original(key,value) }
@@ -93,30 +114,4 @@ test('malformed JSON never exposes an upstream credential fragment in the UI err
   const f = fixture('student', 'teacher', () => new Response('{"refreshToken":"SECRET_CANARY'))
   await assert.rejects(f.run(), error => !error.message.includes('SECRET_CANARY'))
   assert.equal(f.navigation.length, 0)
-})
-
-test('only a granted opt-in sets the account default, and a one-time visit preserves it', async () => {
-  let target = 'teacher'
-  const f = fixture('student', target, () => new Response(JSON.stringify(result(target))))
-  await f.run('student', target, true)
-  assert.equal(preferredPortal('same-account', f.storage), 'teacher')
-  assert.equal(preferredPortal('other-account', f.storage), null)
-  target = 'student'
-  await f.run('teacher', target)
-  assert.equal(preferredPortal('same-account', f.storage), 'teacher')
-  await f.run('teacher', target, true)
-  assert.equal(preferredPortal('same-account', f.storage), 'student')
-})
-
-test('a refused target clears only its matching default, transient failure preserves the choice', async () => {
-  for (const status of [401, 403, 503]) {
-    const f = fixture('student', 'teacher', () => new Response(null, { status }))
-    f.values.set('defaultPortal:same-account', 'teacher')
-    f.values.set('defaultPortal:other-account', 'teacher')
-    if (status === 401) assert.equal(await f.run(), false)
-    else await assert.rejects(f.run())
-    assert.equal(preferredPortal('same-account', f.storage), status === 403 ? null : 'teacher')
-    assert.equal(preferredPortal('other-account', f.storage), 'teacher')
-    assert.deepEqual(f.navigation, [])
-  }
 })

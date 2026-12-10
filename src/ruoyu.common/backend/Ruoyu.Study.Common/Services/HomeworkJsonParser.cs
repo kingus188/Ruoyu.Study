@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 
 namespace Ruoyu.Study.Common.Services;
 
@@ -58,6 +59,18 @@ public static class HomeworkJsonParser
             CanonicalName = canonicalName;
             Type = type;
         }
+    }
+
+    public static async Task<ParseResult> ParseRequestAsync(
+        HttpRequest request,
+        IReadOnlyList<FieldDefinition> fieldDefinitions,
+        CancellationToken cancellationToken,
+        bool extractStudentId = true)
+    {
+        request.EnableBuffering();
+        request.Body.Position = 0;
+        using var reader = new StreamReader(request.Body, Encoding.UTF8, leaveOpen: true);
+        return Parse(await reader.ReadToEndAsync(cancellationToken), fieldDefinitions, extractStudentId);
     }
 
     /// <summary>

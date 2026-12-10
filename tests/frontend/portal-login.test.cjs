@@ -12,7 +12,7 @@ const { parse, compileScript, compileTemplate } = portalRequire('@vue/compiler-s
 const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
 const password = { method: 'password', username: 'demo.account', password: '  demo secret  ' }
 const sms = { method: 'sms', phone: '13800000000', code: '123456' }
-const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher'] }, isTeacher: true, students: [], hasStudent: false, ...overrides })
+const reply = (overrides = {}) => ({ success: true, accessToken: 'test-token', refreshToken: 'test-refresh', userInfo: { userId: 'identity-1', username: 'demo.account', subjects: [2], roles: ['teacher'] }, isTeacher: true, studentLookupConfirmed: true, students: [], hasStudent: false, ...overrides })
 const response = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
 const settle = async () => { await new Promise(resolve => setImmediate(resolve)); await vue.nextTick() }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
@@ -58,7 +58,7 @@ for (const portal of ['user', 'teacher']) {
     for (const list of [[], [{ id: 'one', name: 'One', isDefault: false }], [{ id: 'first', name: 'First', isDefault: false }, { id: 'default', name: 'Default', isDefault: true }]]) {
       for (const credentials of [password, sms]) {
         h.auth.logout()
-        data = reply({ students: list, hasStudent: list.length > 0 })
+        data = reply({ isTeacher: portal === 'teacher', students: list, hasStudent: list.length > 0 })
         await h.auth.login(credentials)
         assert.equal(h.auth.isLoggedIn.value, true)
         assert.equal(h.auth.userInfo.value.userId, 'identity-1')
@@ -78,7 +78,7 @@ for (const portal of ['user', 'teacher']) {
     h.auth.logout()
     const lastKey = portal === 'user' ? 'lastSelectedStudentId' : `${portal}LastSelectedStudentId`
     h.storage.set(lastKey, 'last')
-    data = reply({ students: [{ id: 'first', name: 'First' }, { id: 'last', name: 'Last' }] })
+    data = reply({ isTeacher: portal === 'teacher', students: [{ id: 'first', name: 'First' }, { id: 'last', name: 'Last' }] })
     await h.auth.login(password)
     assert.equal(h.auth.selectedStudent.value.id, 'last')
     assert.equal(h.auth.defaultStudentId.value, null)
@@ -113,7 +113,7 @@ for (const portal of ['user', 'teacher']) {
 
   test(`${portal}: refresh restore, logout and 401 retain existing storage isolation`, async () => {
     let unauthorized = false
-    const h = harness(portal, async url => unauthorized ? new Response('', { status: 401 }) : response(url.includes('check-teacher') ? { isTeacher: true } : reply()))
+    const h = harness(portal, async url => unauthorized ? new Response('', { status: 401 }) : response(reply({ isTeacher: portal === 'teacher' })))
     await h.auth.login(password)
     h.auth.isLoggedIn.value = false
     await h.auth.restoreSession()
@@ -263,78 +263,64 @@ function noPrivateOutput(d) {
   for (const secret of [password.password, sms.phone, sms.code, disabled.message]) assert.equal(output.includes(secret), false)
 }
 
-for (const [portal, target, targetPath] of [['user', 'teacher', '/teacher/'], ['teacher', 'student', '/']]) {
-  test(`${portal}: explicit login follows only its account default and drops it on revoked access`, async () => {
-    let admitted = true
-    const d = dialog(portal, async url => {
-      if (url.includes('login-options')) return json(enabled)
-      if (!url.endsWith('/sso')) return json(reply({ students: [{ id: 'linked', name: 'Student' }], hasStudent: true }))
-      return admitted ? json(reply({ students: [{ id: 'linked', name: 'Student' }] })) : new Response(null, { status: 403 })
+for (const portal of ['user', 'teacher']) {
+  for (const method of ['password', 'sms']) {
+    test(`${portal}: a teacher using ${method} enters the teacher site despite a student preference`, async () => {
+      const calls = [], navigation = []
+      const h = harness(portal, async url => { calls.push(url); return response(reply()) })
+      h.context.window.location = { replace: path => navigation.push(path) }
+      h.storage.set('defaultPortal:identity-1', 'student')
+      await h.auth.login(method === 'sms' ? sms : password)
+      assert.deepEqual(navigation, portal === 'user' ? ['/teacher/'] : [])
+      assert.equal(calls.filter(url => url.endsWith('/sso')).length, portal === 'user' ? 1 : 0)
     })
-    const navigation = []
-    d.context.window.location = { assign: path => navigation.push(path) }
-    try {
-      d.storage.set('defaultPortal:another-account', target)
-      await d.open(); fillPassword(d); await d.ui.handleLogin()
-      assert.equal(d.requests.some(r => r.url.endsWith('/sso')), false)
-
-      d.auth.logout()
-      d.storage.set('defaultPortal:identity-1', target)
-      await d.open(); fillSms(d); await d.ui.handleLogin()
-      assert.deepEqual(navigation, [targetPath])
-      assert.equal(d.requests.at(-1).url, targetPath + 'api/auth/sso')
-
-      admitted = false
-      d.auth.logout()
-      await d.open(); fillPassword(d); await d.ui.handleLogin()
-      assert.deepEqual(navigation, [targetPath])
-      assert.equal(d.auth.isLoggedIn.value, true)
-      assert.equal(d.storage.has('defaultPortal:identity-1'), false)
-      assert.equal(d.storage.get('defaultPortal:another-account'), target)
-    } finally { d.stop() }
-  })
+  }
 }
 
-test('a first SMS login with confirmed teacher-only access enters the teacher portal without saving a default', async () => {
-  const h = harness('user', async url => url.endsWith('/check-teacher') ? response({ isTeacher: true })
-    : response(reply({ studentLookupConfirmed: true })))
-  const navigation = []
-  h.context.window.location = { assign: path => navigation.push(path) }
-  await h.auth.login(sms)
+test('restoring a cached learner profile rechecks membership before opening the workspace', async () => {
+  const membership = deferred(), started = deferred(), navigation = []
+  const h = harness('user', async url => {
+    if (url.endsWith('/me')) { started.resolve(); return membership.promise }
+    return response(reply())
+  })
+  h.context.window.location = { replace: path => navigation.push(path) }
+  h.storage.set('authToken', 'test-token')
+  h.storage.set('userRefreshToken', 'test-refresh')
+  h.storage.set('userData', JSON.stringify(reply({ isTeacher: false, students: [{ id: 'old-student' }] })))
+  const restore = h.auth.restoreSession()
+  await started.promise
+  assert.equal(h.auth.studentLanding.value, 'checking')
+  membership.resolve(response(reply()))
+  await restore
   assert.deepEqual(navigation, ['/teacher/'])
-  assert.equal(h.storage.has('defaultPortal:identity-1'), false)
+  assert.equal(h.storage.has('userData'), false)
 })
 
-test('a stale teacher membership reply after logout cannot start a teacher exchange', async () => {
-  const membership = deferred()
-  const started = deferred()
-  const calls = []
+test('logout during a teacher exchange discards its late answer', async () => {
+  const exchange = deferred(), started = deferred(), navigation = []
   const h = harness('user', async url => {
-    calls.push(url)
-    if (url.endsWith('/check-teacher')) {
-      started.resolve()
-      return membership.promise
-    }
-    return response(reply({ studentLookupConfirmed: true }))
+    if (url.endsWith('/sso')) { started.resolve(); return exchange.promise }
+    return response(reply())
   })
+  h.context.window.location = { replace: path => navigation.push(path) }
   const login = h.auth.login(sms)
   await started.promise
   h.auth.logout()
-  membership.resolve(response({ isTeacher: true }))
+  exchange.resolve(response(reply()))
   await login
   assert.equal(h.auth.isLoggedIn.value, false)
-  assert.equal(calls.some(url => url.endsWith('/sso')), false)
+  assert.deepEqual(navigation, [])
+  assert.equal(h.storage.has('teacherAuthToken'), false)
 })
 
-test('a student reminder takes precedence over a remembered teacher site on sign-in', async () => {
+test('a learner with an old teacher preference stays in the student workspace', async () => {
   const d = dialog('user', url => url.includes('login-options') ? json(enabled) :
-    json(reply({ students: [{ id: 'linked', name: 'Student' }], hasStudent: true })), { stayOnSite: true })
+    json(reply({ isTeacher: false, students: [{ id: 'linked', name: 'Student' }], hasStudent: true })))
   try {
     d.storage.set('defaultPortal:identity-1', 'teacher')
     await d.open(); fillPassword(d); await d.ui.handleLogin()
-    assert.equal(d.auth.isLoggedIn.value, true)
+    assert.equal(d.auth.studentLanding.value, 'ready')
     assert.equal(d.requests.some(r => r.url.endsWith('/sso')), false)
-    assert.equal(d.storage.get('defaultPortal:identity-1'), 'teacher')
   } finally { d.stop() }
 })
 

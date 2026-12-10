@@ -33,14 +33,20 @@ public class AuthControllerTests : TestBase
     }
 
     [Theory]
+    [InlineData("test-user-id", "student-id", 200, true)]
+    [InlineData("test-user-id", null, 403, true)]
     [InlineData("test-user-id", "student-id", 200)]
     [InlineData("other-account", "student-id", 401)]
     [InlineData("test-user-id", "", 403)]
     [InlineData("test-user-id", null, 403)]
     [InlineData("test-user-id", null, 503)]
-    public async Task Sso_RequiresTheSameAccountAndAValidStudentMapping(string accountId, string? studentId, int status)
+    public async Task Sso_RequiresTheSameAccountAndAValidStudentMapping(string accountId, string? studentId, int status, bool dual = false)
     {
         SetupAuthenticatedClient();
+        if (dual)
+            Factory.MockTeacherHandler.Protected()
+                .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = JsonContent.Create(new { isTeacher = true, studentPortalEnabled = true }) });
         Factory.AllowedStudents = studentId == null ? [] : [new Ruoyu.Study.PortalAuthBff.Shared.Models.StudentInfo { Id = studentId, Name = "Test student" }];
         SetupIdentityHttpSuccess(new IdentityTokenResponse
         {
@@ -52,6 +58,13 @@ public class AuthControllerTests : TestBase
             if (status == 503) Factory.StudentFetcherException = new HttpRequestException("Mapping service unavailable");
             var response = await Client.PostAsJsonAsync("/api/auth/sso", new { refreshToken = "source-refresh" });
             ((int)response.StatusCode).Should().Be(status);
+            if (dual && status == 200)
+            {
+                var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+                result!.StudentPortalEnabled.Should().BeTrue();
+                result.IsTeacher.Should().BeTrue();
+                result.StudentLookupConfirmed.Should().BeTrue();
+            }
             if (status != 200) (await response.Content.ReadAsStringAsync()).Should().NotContain("target-access").And.NotContain("target-refresh");
         }
         finally { Factory.StudentFetcherException = null; Factory.AllowedStudents = null; Client.DefaultRequestHeaders.Clear(); }
@@ -363,20 +376,5 @@ public class AuthControllerTests : TestBase
         var response = await Client.GetAsync("/api/auth/check-teacher");
 
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task GetTeacherPortalConfig_ReturnsConfig()
-    {
-        // Arrange
-        // Act
-        var response = await Client.GetAsync("/api/auth/teacher-portal-config");
-
-        // Assert — url is intentionally empty (same-origin relative path SSO design);
-        // ssoPath is read from TeacherPortal:SsoPath config
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("url").GetString().Should().BeEmpty();
-        result.GetProperty("ssoPath").GetString().Should().NotBeNullOrEmpty();
     }
 }

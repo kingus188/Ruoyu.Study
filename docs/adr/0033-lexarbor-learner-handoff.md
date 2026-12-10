@@ -8,7 +8,7 @@ The User and Teacher Portals retain authentication and student-level authorizati
 
 An explicit operator handoff drains requests, copies all ten relations, verifies every stored column and changes the route only after the destination commits. A store UUID and rotating generation fence a delayed request. The per-student route and pending operation survive a process restart. The previous copy is kept and checked for independent edits before reuse. A rollback copies back subsequent learning before returning ownership. Mixed teacher queries resolve each plan against its authoritative owner.
 
-Earlier Homework and Student backups can contribute original historical records to a separate, verified audit archive. Old tasks do not become due again. Formerly missing facts stay missing when no original evidence survives. The [operational procedure](../../src/services/ruoyu.student/docs/development/LearningHandoff.md) defines cutover, evidence import, recovery and verification.
+Earlier Homework and Student backups can contribute original historical records to a separate, verified audit archive. Old tasks do not become due again. Formerly missing facts stay missing when no original evidence survives. The [operational procedure](https://github.com/philfanzhou/Studia/blob/main/docs/development/LearningHandoff.md) defines cutover, evidence import, recovery and verification.
 
 Once all existing and new learners use Lexarbor, an operator may close the rollback window and permanently retire Student's frozen vocabulary tables. The verified retirement and its routing constraints commit together. Student retains profile ownership, routing and deletion delivery. Restarts honor retirement. The operational procedure above covers verification and recovery.
 

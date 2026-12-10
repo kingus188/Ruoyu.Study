@@ -2,77 +2,102 @@
   <section>
     <div class="cx-page-head">
       <div>
+        <p class="cx-eyebrow">MISTAKES</p>
         <h1>错题管理</h1>
         <p>按学生、学科、年级和审核状态查询错题，必要时修正学科或年级。数据由错题服务保存。</p>
       </div>
     </div>
 
-    <form class="cx-toolbar" @submit.prevent="search">
-      <input v-model="studentQuery" class="cx-input" type="search" placeholder="学生姓名（可选）" aria-label="学生姓名" @input="findStudents">
-      <select v-if="studentOptions.length" v-model="filters.studentId" class="cx-select" aria-label="选择学生">
-        <option value="">全部学生</option>
-        <option v-for="s in studentOptions" :key="s.id" :value="s.id">{{ s.name }} · {{ label(GRADES, s.grade) }}</option>
-      </select>
-      <select v-model.number="filters.subject" class="cx-select" aria-label="学科">
-        <option :value="0">全部学科</option>
-        <option v-for="s in SUBJECTS" :key="s.value" :value="s.value">{{ s.label }}</option>
-      </select>
-      <select v-model.number="filters.grade" class="cx-select" aria-label="年级">
-        <option :value="0">全部年级</option>
-        <option v-for="g in GRADES" :key="g.value" :value="g.value">{{ g.label }}</option>
-      </select>
-      <select v-model.number="filters.reviewStatus" class="cx-select" aria-label="审核状态">
-        <option :value="0">全部状态</option>
-        <option v-for="s in REVIEW_STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
-      </select>
-      <button type="submit" class="cx-btn">查询</button>
-    </form>
-
-    <p v-if="studentMessage" class="cx-muted student-message" role="status">{{ studentMessage }}</p>
     <p v-if="notice" class="cx-alert cx-alert-ok" role="status">{{ notice }}</p>
     <p v-if="error" class="cx-alert" role="alert">{{ error }}</p>
 
     <div class="cx-card">
-      <div v-if="loading && !page" class="cx-state" aria-busy="true">正在加载…</div>
-      <div v-else-if="page && page.items.length === 0" class="cx-state">没有符合条件的错题</div>
+      <form class="cx-toolbar" @submit.prevent="search">
+        <input v-model="studentQuery" class="cx-input cx-search student-query" type="search" placeholder="学生姓名（可选）" aria-label="学生姓名" @input="findStudents">
+        <select v-if="studentOptions.length" v-model="filters.studentId" class="cx-select" aria-label="选择学生">
+          <option value="">全部学生</option>
+          <option v-for="s in studentOptions" :key="s.id" :value="s.id">{{ s.name }} · {{ label(GRADES, s.grade) }}</option>
+        </select>
+        <select v-model.number="filters.subject" class="cx-select" aria-label="学科">
+          <option :value="0">全部学科</option>
+          <option v-for="s in SUBJECTS" :key="s.value" :value="s.value">{{ s.label }}</option>
+        </select>
+        <select v-model.number="filters.grade" class="cx-select" aria-label="年级">
+          <option :value="0">全部年级</option>
+          <option v-for="g in GRADES" :key="g.value" :value="g.value">{{ g.label }}</option>
+        </select>
+        <select v-model.number="filters.reviewStatus" class="cx-select" aria-label="审核状态">
+          <option :value="0">全部状态</option>
+          <option v-for="s in REVIEW_STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
+        </select>
+        <button type="submit" class="cx-btn">查询</button>
+        <span v-if="page" class="cx-toolbar-end">共 <b>{{ page.total }}</b> 道</span>
+        <p v-if="studentMessage" class="cx-muted student-message" role="status">{{ studentMessage }}</p>
+      </form>
+
+      <div v-if="loading && !page" class="cx-skeleton" aria-busy="true" aria-label="正在加载"><span v-for="n in 6" :key="n"></span></div>
+      <div v-else-if="page && page.items.length === 0" class="cx-state">
+        <span class="cx-state-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 12h6M9 16h4"/></svg></span>
+        <strong>没有符合条件的错题</strong>
+      </div>
       <div v-else-if="page" class="cx-table-wrap">
         <table class="cx-table" :aria-busy="loading">
           <thead>
             <tr><th>学生</th><th>学科</th><th>年级</th><th>状态</th><th>图片</th><th>创建时间</th><th class="cx-actions">操作</th></tr>
           </thead>
           <tbody>
-            <tr v-for="row in page.items" :key="row.id">
-              <td><strong>{{ row.studentName || '未知学生' }}</strong><span class="cx-mono row-id">{{ row.studentId.slice(0, 8) }}</span></td>
-              <td>{{ label(SUBJECTS, row.subject) }}</td>
-              <td>{{ label(GRADES, row.grade) }}</td>
-              <td><span class="cx-tag">{{ label(REVIEW_STATUSES, row.reviewStatus) }}</span></td>
-              <td>{{ row.images.length }} 张</td>
-              <td class="cx-muted">{{ formatTime(row.createdAt) }}</td>
-              <td class="cx-actions"><button type="button" class="cx-link" @click="open(row)">查看</button></td>
+            <tr v-for="row in page.items" :key="row.id" class="cx-row-link" @click="hasTextSelection() || open(row)">
+              <td class="cx-cell-main">
+                <div class="cx-who">
+                  <span class="cx-avatar" :class="avatarTone(row.studentId)" aria-hidden="true">{{ (row.studentName || '?').slice(0, 1) }}</span>
+                  <span class="cx-who-copy">
+                    <strong>{{ row.studentName || '未知学生' }}</strong>
+                    <small class="cx-mono">{{ row.studentId.slice(0, 8) }}</small>
+                  </span>
+                </div>
+              </td>
+              <td data-label="学科"><span class="cx-tag">{{ label(SUBJECTS, row.subject) }}</span></td>
+              <td data-label="年级">{{ label(GRADES, row.grade) }}</td>
+              <td data-label="状态"><span class="cx-status" :class="reviewTone(row.reviewStatus)">{{ label(REVIEW_STATUSES, row.reviewStatus) }}</span></td>
+              <td data-label="图片" class="cx-num">{{ row.images.length }} 张</td>
+              <td data-label="创建时间" class="cx-muted cx-num">{{ formatTime(row.createdAt) }}</td>
+              <td class="cx-actions">
+                <button type="button" class="cx-link" @click.stop="open(row)">
+                  查看<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
       <div v-if="page && page.total > 0" class="cx-pager">
-        <span>共 {{ page.total }} 道 · 第 {{ page.page }} / {{ pageCount }} 页</span>
-        <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">上一页</button>
-        <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">下一页</button>
+        <span>第 {{ page.page }} / {{ pageCount }} 页</span>
+        <span class="cx-pager-nav">
+          <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>上一页
+          </button>
+          <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">
+            下一页<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </span>
       </div>
     </div>
 
     <ConsoleDialog :open="opened !== null" title="错题" width="760px" :locked="saving" @close="opened = null">
       <template v-if="opened">
-        <dl class="facts">
+        <dl class="cx-facts">
           <div><dt>学生</dt><dd>{{ opened.studentName || opened.studentId }}</dd></div>
-          <div><dt>审核状态</dt><dd>{{ label(REVIEW_STATUSES, opened.reviewStatus) }}</dd></div>
+          <div><dt>审核状态</dt><dd><span class="cx-status" :class="reviewTone(opened.reviewStatus)">{{ label(REVIEW_STATUSES, opened.reviewStatus) }}</span></dd></div>
           <div><dt>创建时间</dt><dd>{{ formatTime(opened.createdAt) }}</dd></div>
           <div v-if="opened.rootCause"><dt>错因</dt><dd>{{ opened.rootCause }}</dd></div>
         </dl>
+        <h3 class="cx-section-title">图片 <em class="count">{{ opened.images.length }}</em></h3>
         <div class="images">
           <a v-for="(path, i) in opened.images" :key="path" :href="imageUrl(path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${i + 1} 张原图`">
             <img :src="imageUrl(path)" :alt="`第 ${i + 1} 张`" loading="lazy">
           </a>
         </div>
+        <h3 class="cx-section-title">修正</h3>
         <div class="edit-row">
           <label class="cx-field">
             <span>学科</span>
@@ -115,6 +140,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
+import { avatarTone, hasTextSelection } from '@shared/composables/useConsoleCopy'
 import { GRADES, REVIEW_STATUSES, SUBJECTS, formatTime, imageUrl, label } from './options'
 
 interface MistakeRow {
@@ -154,6 +180,8 @@ let studentTimer: ReturnType<typeof setTimeout> | undefined
 let moveTimer: ReturnType<typeof setTimeout> | undefined
 let moveSequence = 0
 
+const REVIEW_TONES: Record<number, string> = { 1: 'cx-status--warn', 2: 'cx-status--ok', 3: 'cx-status--muted' }
+const reviewTone = (status: number) => REVIEW_TONES[status] ?? 'cx-status--muted'
 const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE_SIZE)))
 
 async function load(target = 1) {
@@ -268,51 +296,69 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.student-query {
+  width: 200px;
+}
+
 .student-message {
-  margin: -6px 0 12px;
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
 }
 
-.row-id {
-  display: block;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 10px 18px;
-  margin-bottom: 16px;
-}
-
-.facts dt {
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-}
-
-.facts dd {
-  margin-top: 2px;
-  font-size: 14px;
+.count {
+  margin-left: 4px;
+  color: var(--color-text-muted);
+  font-style: normal;
+  font-weight: 500;
 }
 
 .images {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 4px;
+}
+
+.images a {
+  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.images a:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-hover);
+}
+
+.images a:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 .images img {
   display: block;
   width: 100%;
   height: 160px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
   object-fit: contain;
   background: var(--color-surface-subtle);
 }
 
 .edit-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 12px;
+}
+
+@media (max-width: 640px) {
+  .images {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .images img {
+    height: 130px;
+  }
 }
 </style>

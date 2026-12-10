@@ -10,6 +10,7 @@ using Moq;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Controllers;
+using TeacherWebApi.Database.Entity;
 using TeacherWebApi.Models;
 using Ruoyu.Study.MistakeBff.HttpClients;
 
@@ -30,6 +31,16 @@ public class AuthControllerTests : TestBase
             _mockAuthLogger.Object
         );
         SetupControllerContext();
+    }
+
+    private void SetTeacherProfile(string userId, params int[] subjects)
+    {
+        _mockTeacherDbService.Setup(db => db.GetByUserId(userId)).Returns(new TeacherAccount
+        {
+            UserId = userId,
+            Username = "Registered teacher",
+            Subjects = subjects.Select(subject => new TeacherSubject { Subject = subject }).ToList()
+        });
     }
 
     private void SetupControllerContext()
@@ -90,7 +101,6 @@ public class AuthControllerTests : TestBase
     private IdentityTokenResponse CreateSuccessfulTokenResponse(
         string userId = "user-123",
         string username = "testteacher",
-        string phone = "13800138000",
         string[]? roles = null,
         string accessToken = "access-token-123",
         string refreshToken = "refresh-token-123")
@@ -278,7 +288,7 @@ public class AuthControllerTests : TestBase
         var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-456", roles: new[] { "teacher" });
         SetupTokenExchangeSuccess(tokenResponse);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-456")).Returns(new List<int> { 1, 2 });
+        SetTeacherProfile("user-456", 1, 2);
 
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -302,7 +312,7 @@ public class AuthControllerTests : TestBase
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "teacher" });
         SetupTokenExchangeSuccess(tokenResponse);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-123")).Returns(new List<int> { 1 });
+        SetTeacherProfile("user-123", 1);
 
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -333,7 +343,7 @@ public class AuthControllerTests : TestBase
             refreshToken: "rt-456");
         SetupTokenExchangeSuccess(tokenResponse);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-789")).Returns(new List<int> { 1, 2 });
+        SetTeacherProfile("user-789", 1, 2);
 
         var students = new List<StudentInfo>
         {
@@ -395,7 +405,7 @@ public class AuthControllerTests : TestBase
         var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-student-test", roles: new[] { "teacher" });
         SetupTokenExchangeSuccess(tokenResponse);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-student-test")).Returns(new List<int> { 1 });
+        SetTeacherProfile("user-student-test", 1);
 
         var students = new List<StudentInfo>
         {
@@ -448,6 +458,21 @@ public class AuthControllerTests : TestBase
         ((bool)payload["isTeacher"]).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("teacher-account", true)]
+    [InlineData("other-account", false)]
+    public async Task CheckTeacher_ExposesStudentGrantOnlyForAuthenticatedAccount(string caller, bool expected)
+    {
+        SetupHttpContextWithClaims([new(ClaimTypes.NameIdentifier, caller)]);
+        _controller.Request.QueryString = new QueryString("?userId=teacher-account");
+        _mockRoleStore.Setup(s => s.IsRoleByUserIdAsync("teacher-account", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _mockTeacherDbService.Setup(d => d.HasStudentPortalAccess("teacher-account")).Returns(true);
+
+        var response = AssertResult<OkObjectResult>(await _controller.CheckTeacher());
+        var payload = AssertValue<Dictionary<string, object>>(response);
+        Assert.Equal(expected, payload["studentPortalEnabled"]);
+    }
+
     // ========== GetCurrentUser (Me) tests ==========
 
     [Fact]
@@ -464,7 +489,7 @@ public class AuthControllerTests : TestBase
         };
         SetupHttpContextWithClaims(claims);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-1")).Returns(new List<int> { 1, 2 });
+        SetTeacherProfile("me-user-1", 1, 2);
 
         var students = new List<StudentInfo>
         {
@@ -484,6 +509,7 @@ public class AuthControllerTests : TestBase
         var userInfo = response.UserInfo.Should().BeOfType<TeacherUserInfo>().Subject;
         userInfo.UserId.Should().Be("me-user-1");
         userInfo.Username.Should().Be("TestTeacher");
+        userInfo.DisplayName.Should().Be("Registered teacher");
         userInfo.Phone.Should().Be("13800138000");
         userInfo.Roles.Should().Contain("teacher");
         userInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
@@ -501,7 +527,7 @@ public class AuthControllerTests : TestBase
         };
         SetupHttpContextWithClaims(claims);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-2")).Returns(new List<int>());
+        SetTeacherProfile("me-user-2");
 
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -529,7 +555,7 @@ public class AuthControllerTests : TestBase
         };
         SetupHttpContextWithClaims(claims);
 
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-3")).Returns(new List<int> { 1 });
+        SetTeacherProfile("me-user-3", 1);
 
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

@@ -2,6 +2,16 @@
 
 `POST /api/student/homework/{id}/daily-submit` 提交周期性打卡任务当天的图片。`id` 是该学生自己的打卡作业 ID（PeriodicCheckIn 每个学生一行）。图片转正规则遵循 [ADR-0005](../../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)。
 
+## Student panel
+
+“今日签到”, or a click on today in the calendar, expands a check-in panel inside the
+homework detail drawer. The student can take a photo or choose up to 9 from the
+album. Each photo is staged through `/api/image/upload-part` as soon as it is
+chosen. A failed photo can be retried in place or removed. “签到” stays disabled
+until every photo is staged. If the sign-in fails, the photos are staged again
+before the next attempt. Verification:
+`node --test tests/frontend/student-homework-submit.test.cjs`.
+
 ## 请求体
 
 ```json
@@ -49,4 +59,4 @@
 
 发布顺序：User Portal API → Homework → User Portal Web。新 API 只转发转正后的路径，新旧 Homework 都能接受。Web 和 Homework 可以随时回滚；User Portal API 只能在 Homework 回滚之后回滚，因为旧 API 会转发新 Homework 拒绝的暂存路径。
 
-Homework 侧的路径规则见 [周期性打卡提交](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/PeriodicCheckInSubmission.md)，Student 转正接口见 [Homework 图片转正](../../../../services/ruoyu.student/docs/Integration/Oss/HomeworkImagePromotion.md)。
+Homework 侧的路径规则见 [周期性打卡提交](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/PeriodicCheckInSubmission.md)，Student 转正接口见 [Homework 图片转正](https://github.com/philfanzhou/Studia/blob/main/docs/Integration/Oss/HomeworkImagePromotion.md)。

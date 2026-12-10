@@ -74,11 +74,31 @@ public sealed class ConsoleTeacherTests : IDisposable
         }
         Assert.Equal("test-app-secret", _factory.Identity.Requests.Single().Headers["X-Admin-AppSecret"]);
 
+        var db = _factory.Services.GetRequiredService<TeacherDbService>();
+        Assert.False(db.HasStudentPortalAccess(Account));
+        foreach (var enabled in new[] { true, false })
+        {
+            using var changed = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{Account}/student-access", new { enabled });
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+            Assert.Equal(enabled, db.HasStudentPortalAccess(Account));
+            using var listing = await Admin(HttpMethod.Get, "/teacher/api/console/teachers");
+            var row = (await Body(listing)).GetProperty("data").GetProperty("items")[0];
+            Assert.Equal(enabled, row.GetProperty("studentPortalEnabled").GetBoolean());
+        }
+
+
         using (var again = await Admin(HttpMethod.Post, "/teacher/api/console/teachers", new { userId = Account, subjects = new[] { 1 } }))
             Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
 
         using (var list = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?keyword=13800000009"))
             Assert.Equal(1, (await Body(list)).GetProperty("data").GetProperty("total").GetInt32());
+
+        using (var distant = await Admin(HttpMethod.Get, "/teacher/api/console/teachers?page=2147483647&pageSize=2"))
+        {
+            var data = (await Body(distant)).GetProperty("data");
+            Assert.Equal(1, data.GetProperty("total").GetInt32());
+            Assert.Empty(data.GetProperty("items").EnumerateArray());
+        }
 
         using (var subjects = await Admin(HttpMethod.Put, $"/teacher/api/console/teachers/{Account}/subjects", new { subjects = new[] { 9 } }))
             Assert.Equal([9], (await Body(subjects)).GetProperty("data").GetProperty("subjects").EnumerateArray().Select(s => s.GetInt32()));

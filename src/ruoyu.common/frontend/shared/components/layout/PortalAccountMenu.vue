@@ -16,10 +16,15 @@
           <span class="menu-avatar" aria-hidden="true">{{ avatarText }}</span>
           <div class="menu-identity">
             <h2 class="dialog-title" id="portal-account-title">{{ userName }}</h2>
-            <p>{{ account || currentSiteLabel }}</p>
+            <p>{{ role === 'teacher' ? '教师账号' : account || currentSiteLabel }}</p>
           </div>
           <CloseButton variant="quiet" aria-label="关闭账号菜单" @click="emit('close')" />
         </header>
+
+        <div v-if="role === 'teacher' && teachingSubjects.length" class="menu-subjects">
+          <span>任教学科</span>
+          <span v-for="subject in teachingSubjects" :key="subject" class="subject-tag">{{ subject }}</span>
+        </div>
 
         <nav class="menu-sites" aria-label="切换站点">
           <p class="menu-label">切换站点 <span>WORKSPACE</span></p>
@@ -65,13 +70,14 @@ import CloseButton from '../common/CloseButton.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
-import { apiUrl } from '../../utils/url'
-import { resolvePortalAccess } from '../../utils/portalAccess'
+import { readDualPortalAccess } from '../../utils/portalAccess'
 import type { PortalRole } from '../../utils/portalAccess'
 
 const props = defineProps<{
   role: PortalRole
   userName: string
+  avatarText: string
+  teachingSubjects: string[]
   account?: string
   accountId: string
   authToken: string
@@ -86,14 +92,13 @@ const emit = defineEmits<{
 }>()
 
 const sites = [
-  { role: 'student' as const, label: '学生', mark: '学', description: '学习记录、作业与背单词', href: '/' },
-  { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务', href: '/teacher/' },
+  { role: 'student' as const, label: '学生', mark: '学', description: '学习记录、作业与背单词' },
+  { role: 'teacher' as const, label: '教师', mark: '教', description: '审核错题、布置学习任务' },
 ]
 const currentSiteLabel = computed(() => ({ student: '学生', teacher: '教师' }[props.role]))
 const allowedRoles = ref<PortalRole[]>([props.role])
 const availableSites = computed(() => sites.filter(site => allowedRoles.value.includes(site.role)))
 const checkingAccess = ref(false)
-const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role]))
 const panel = ref<HTMLElement | null>(null)
 const position = ref<CSSProperties>({})
 const { openModal, closeModal } = useModalManager()
@@ -116,11 +121,8 @@ watch(() => [props.accountId, props.authToken, props.role], async () => {
   accessController = controller
   accessTimer = setTimeout(() => controller.abort(), 4000)
   try {
-    const roles = await resolvePortalAccess({
-      role: props.role, accountId: props.accountId, token: props.authToken,
-      meUrl: apiUrl('api/auth/me'), signal: controller.signal,
-    })
-    if (accessController === controller && !controller.signal.aborted) allowedRoles.value = roles
+    const dual = await readDualPortalAccess(props.accountId, props.authToken, controller.signal)
+    if (accessController === controller && !controller.signal.aborted && dual) allowedRoles.value = ['student', 'teacher']
   } catch { /* Aborted checks never publish an obsolete account's destinations. */ }
   finally {
     if (accessController === controller) {
@@ -211,6 +213,9 @@ onUnmounted(() => {
 .menu-header { display: flex; align-items: center; gap: 12px; padding: 8px; }
 .menu-avatar { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font-family: var(--font-display); font-size: 21px; }
 .menu-identity { min-width: 0; flex: 1; }
+.menu-identity h2 { overflow-wrap: anywhere; }
+.menu-subjects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 14px; font-size: 12px; color: var(--color-text-secondary); }
+.subject-tag { padding: 2px 8px; border-radius: 6px; background: var(--color-surface-subtle); color: var(--color-text-primary); }
 .menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .menu-sites { padding: 16px 0; border-block: 1px solid var(--color-border); }
 .menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }

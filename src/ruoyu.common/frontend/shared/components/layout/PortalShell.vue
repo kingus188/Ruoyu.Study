@@ -22,6 +22,8 @@
           type="button"
           class="rail-nav-item"
           :class="{ active: activeTab === tab.id }"
+          :aria-label="tab.badgeDescription ? tab.label : undefined"
+          :aria-description="tab.badgeDescription"
           :aria-current="activeTab === tab.id ? 'page' : undefined"
           @click="$emit('select', tab.id)"
         >
@@ -36,7 +38,7 @@
           <span class="rail-avatar">{{ avatarText }}</span>
           <span class="rail-account-copy">
             <b>{{ userName }}</b>
-            <small>{{ roleName }}</small>
+            <small>{{ role === 'teacher' ? subjectSummary : roleName }}</small>
           </span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
@@ -88,12 +90,28 @@
           @click="openAccountMenu"
         >
           <span class="account-avatar">{{ avatarText }}</span>
-          <span class="account-site-label">{{ roleName }}</span>
+          <span v-if="role === 'teacher'" class="teacher-identity">
+            <strong>{{ userName }}</strong>
+            <small :class="{ 'wide-subjects': teachingSubjects.length > 2 }">{{ subjectSummary }}</small>
+            <small v-if="teachingSubjects.length > 2" class="compact-subjects">任教 {{ teachingSubjects.length }} 科</small>
+          </span>
+          <span v-else class="account-site-label">{{ roleName }}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </header>
 
-      <main class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
+      <main ref="view" class="portal-view" :class="{ 'portal-view--bare': !isAuthenticated }">
+        <Transition name="pull">
+          <div v-if="busy || distance" class="pull-status" :class="{ 'pull-status--busy': busy }" role="status"
+            :style="{ '--pull-height': (busy ? 42 : pullHeight) + 'px' }">
+            <span class="pull-label">
+              <span v-if="busy" class="pull-spinner" aria-hidden="true"></span>
+              <span v-else class="pull-arrow" :class="{ ready }" aria-hidden="true">↓</span>
+              {{ busy ? '正在刷新…' : ready ? '松手刷新' : '下拉刷新' }}
+            </span>
+          </div>
+        </Transition>
+        <PortalUpdateNotice :scroll-area="view" :blocked="updateDeferred || immersive || menuOpen || !!switchTarget || busy || !!distance" />
         <slot :request-portal-switch="requestPortalSwitch" />
       </main>
 
@@ -104,6 +122,8 @@
           type="button"
           class="tabbar-item"
           :class="{ active: activeTab === tab.id }"
+          :aria-label="tab.badgeDescription ? tab.label : undefined"
+          :aria-description="tab.badgeDescription"
           :aria-current="activeTab === tab.id ? 'page' : undefined"
           @click="$emit('select', tab.id)"
         >
@@ -117,6 +137,8 @@
       v-if="menuOpen && isAuthenticated && menuAnchor"
       :role="role"
       :user-name="userName"
+      :teaching-subjects="teachingSubjects"
+      :avatar-text="avatarText"
       :account="account"
       :account-id="accountId"
       :auth-token="authToken || ''"
@@ -148,10 +170,14 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { usePullRefresh } from '../../composables/usePullRefresh'
+import { switchPortal } from '../../utils/portalSwitch'
+import { useToast } from '../../composables/useToast'
 import type { PortalRole } from '../../utils/portalAccess'
 import { vPortalTouchFocus } from '../../utils/portalTouchFocus'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PortalAccountMenu from './PortalAccountMenu.vue'
+import PortalUpdateNotice from './PortalUpdateNotice.vue'
 
 export interface PortalTab {
   id: string
@@ -159,6 +185,7 @@ export interface PortalTab {
   icon: string
   /** Pending count shown on the navigation item; hidden when absent or zero. */
   badge?: number
+  badgeDescription?: string
 }
 
 const props = withDefaults(defineProps<{
@@ -166,7 +193,7 @@ const props = withDefaults(defineProps<{
   roleName: string
   roleEn: string
   userName: string
-  userSubtitle?: string
+  teachingSubjects?: string[]
   account?: string
   accountId?: string
   authToken?: string | null
@@ -180,8 +207,10 @@ const props = withDefaults(defineProps<{
   hideStudentSwitch?: boolean
   /** A full-screen page layer is open above the shell. */
   immersive?: boolean
+  updateDeferred?: boolean
+  refreshPage?: () => Promise<void>
 }>(), {
-  userSubtitle: '',
+  teachingSubjects: () => [],
   account: '',
   accountId: '',
   authToken: '',
@@ -192,11 +221,13 @@ const props = withDefaults(defineProps<{
   immersive: false,
 })
 
+const view = ref<HTMLElement | null>(null)
+const { distance, pullHeight, busy, ready } = usePullRefresh(view, () => props.isAuthenticated ? props.refreshPage : undefined)
+
 const emit = defineEmits<{
   select: [tab: string]
   students: []
   logout: []
-  'switch-portal': [role: PortalRole, remember: boolean]
 }>()
 
 const switchTarget = ref<PortalRole | null>(null)
@@ -209,14 +240,29 @@ function requestPortalSwitch(target: PortalRole) {
   switchTarget.value = target
 }
 
-function confirmSwitch() {
-  if (switchTarget.value) emit('switch-portal', switchTarget.value, rememberTarget.value)
+const { showToast } = useToast()
+async function confirmSwitch() {
+  const target = switchTarget.value
+  if (!target) return
   switchTarget.value = null
+  try {
+    if (!await switchPortal(props.role, target, props.accountId, props.authToken || '', { remember: rememberTarget.value }))
+      showToast('请重新登录后再切换站点', 'warning')
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : '切换失败，请重试', 'warning')
+  }
 }
 
 const menuOpen = ref(false)
 const menuAnchor = shallowRef<HTMLElement | null>(null)
-const accountMenuLabel = computed(() => `账号菜单，当前${props.roleName}`)
+const subjectSummary = computed(() => {
+  const subjects = props.teachingSubjects
+  if (!subjects.length) return '未分配学科'
+  if (subjects.length <= 2) return subjects.join('、')
+  return `${subjects.slice(0, 2).join('、')} 等 ${subjects.length} 科`
+})
+const accountMenuLabel = computed(() => props.role === 'teacher'
+  ? `账号菜单，${props.userName}，${subjectSummary.value}` : `账号菜单，当前${props.roleName}`)
 
 const openAccountMenu = (event: MouseEvent) => {
   if (!props.isAuthenticated) return
@@ -231,19 +277,17 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const badgeText = (count: number) => count > 99 ? '99+' : String(count)
-const avatarText = computed(() => ({ student: '学', teacher: '教' }[props.role] || '若'))
+const avatarText = computed(() => props.role === 'teacher' ? Array.from(props.userName)[0] || '教' : '学')
 const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
 
 const icons: Record<string, string> = {
   records: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>',
   mistakes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M8 8h7M8 12h5M8 16h3"/></svg>',
   homework: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4M9 18h2"/></svg>',
-  vocabulary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5"/></svg>',
   daily: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   tutor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4zM19 3v4M17 5h4"/></svg>',
   me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>',
   review: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.4 3 7.3 7.5 9.5 4.5-2.2 7.5-5.1 7.5-9.5V6z"/><path d="m8.5 11.8 2.2 2.2 4.8-4.8"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.5"/><path d="m8 8 4-4 4 4M12 4v12"/></svg>',
 }
 </script>
 
@@ -447,16 +491,45 @@ const icons: Record<string, string> = {
 
 .account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); }
 .account-site-label { font-family: var(--font-sans); font-size: 11px; white-space: nowrap; }
+.teacher-identity { display: flex; flex-direction: column; gap: 2px; text-align: left; max-width: min(26vw, 15em); line-height: 1.15; }
+.teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
+.teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
+.teacher-identity .compact-subjects { display: none; }
+@media (max-width: 600px) {
+  .teacher-identity strong { font-size: 14px; }
+  .teacher-identity small { font-size: 10px; }
+  .teacher-identity .wide-subjects { display: none; }
+  .teacher-identity .compact-subjects { display: block; }
+}
 .topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
 .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
+.pull-status { height: var(--pull-height); display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.pull-status--busy, .pull-leave-active { transition: height 300ms cubic-bezier(.2, .85, .25, 1.08); }
+.pull-leave-to { height: 0; }
+.portal-view:has(> .pull-status) { overflow-anchor: none; }
+.pull-label { display: inline-flex; align-items: center; gap: 7px; color: var(--color-brand); font-size: 13px; font-weight: 600; }
+.pull-arrow { transition: transform .16s ease; }
+.pull-arrow.ready { transform: rotate(180deg); }
+.pull-spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pull-spin .75s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pull-arrow, .pull-status--busy, .pull-leave-active { transition: none; }
+  .pull-spinner { animation: none; }
+}
+
 .portal-view--bare {
   display: flex;
+  flex-direction: column;
 }
 
 .portal-view--bare > * {
   margin: auto;
+  /* A short viewport must scroll the landing card, not shrink it until overflow: hidden clips its content. */
+  flex: none;
 }
+.portal-view--bare > .release-notice { margin: 4px auto 16px; }
 
 .portal-view {
   flex: 1;

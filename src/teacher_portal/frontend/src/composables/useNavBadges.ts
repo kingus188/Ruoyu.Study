@@ -7,7 +7,7 @@ let badgeGeneration = 0
 let badgeController: AbortController | null = null
 
 export function useNavBadges() {
-  const { isLoggedIn, selectedStudent } = useAuth()
+  const { isLoggedIn, selectedStudent, selectedSubject } = useAuth()
   const { fetchTeacherTasks } = useHomework()
 
   /**
@@ -30,7 +30,7 @@ export function useNavBadges() {
     const student = selectedStudent.value?.id
     if (!readHomework) return
     try {
-      const result = student ? await fetchTeacherTasks({ studentId: student, status: 2, page: 1, size: 1 }, request.signal) : null
+      const result = student ? await fetchTeacherTasks({ studentId: student, subject: selectedSubject.value ?? undefined, status: 2, page: 1, size: 1 }, request.signal) : null
       if (generation === badgeGeneration) homeworkBadge.value = result?.success ? result.totalCount ?? 0 : 0
     } catch {
       if (generation === badgeGeneration) homeworkBadge.value = 0

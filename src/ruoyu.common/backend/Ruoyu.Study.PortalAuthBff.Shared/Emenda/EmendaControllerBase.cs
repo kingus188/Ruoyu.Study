@@ -30,9 +30,9 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
     }
 
     protected bool ReanalysisEnabled => EmendaEnabled && options.TaskReanalysisEnabled;
-    protected bool AnalysisEnabled => EmendaEnabled && options.RegionAnalysisEnabled;
     protected abstract Task<string> RevisionStudentAsync(string? requested, CancellationToken ct);
     protected virtual bool HasRevisionAccess(EmendaJob job) => true;
+    protected virtual bool CanReanalyze(EmendaJob job) => HasRevisionAccess(job);
     protected virtual bool CanEditSubject(int subject) => subject is >= 1 and <= 9;
 
     [HttpGet("extractions/{id:guid}/reviews")]
@@ -62,11 +62,15 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         return Ok(new { success = true, data = result });
     }
 
-    protected async Task<EmendaJob> RequireJobAsync(Guid id, string studentId, CancellationToken ct)
+    protected async Task<EmendaJob> RequireJobAsync(Guid id, string studentId, CancellationToken ct, bool allowProcessing = false)
     {
         var job = await client.GetJobAsync(id, ct);
         if (job.Id != id || !string.Equals(job.StudentId, studentId, StringComparison.OrdinalIgnoreCase))
             throw new EmendaResourceException(403, "EMENDA_FORBIDDEN");
+        if (allowProcessing) return job;
+        if (job.Status == "AwaitingStart") throw new EmendaResourceException(409, "EMENDA_NOT_STARTED");
+        if (job.Status is "Staging" or "Queued" or "Running" || job.ReanalysisStatus is "Queued" or "Running")
+            throw new EmendaResourceException(409, "EMENDA_PROCESSING");
         return job;
     }
 
@@ -85,7 +89,6 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         if (item is null) throw new EmendaResourceException(404, "EMENDA_NOT_FOUND");
         if (!Guid.TryParse(item.Id, out var actualItem) || actualItem != itemId ||
             !string.Equals(item.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase) ||
-            !Guid.TryParse(item.QuestionId, out var actualQuestion) || actualQuestion != questionId ||
             item.SourceUploadId != $"extract:{job.Id:N}" || item.Subject != question.Question.Subject)
             throw new EmendaResourceException(502, "EMENDA_INVALID_RESPONSE");
         return item;

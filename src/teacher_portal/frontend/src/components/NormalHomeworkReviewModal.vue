@@ -26,7 +26,7 @@
         <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
       </section>
 
-      <HomeworkAttachments :attachments="homework.attachments" />
+      <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
 
       <section v-if="imagePaths.length || submissionComments || submittedText" class="submission">
         <div class="section-head">
@@ -116,6 +116,8 @@
 <script setup lang="ts">
 import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
 import HomeworkContextTags from './HomeworkContextTags.vue'
+import { useAuth } from '@/composables/useAuth'
+const { apiFetch } = useAuth()
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { computed, ref, watch } from 'vue'
 import {

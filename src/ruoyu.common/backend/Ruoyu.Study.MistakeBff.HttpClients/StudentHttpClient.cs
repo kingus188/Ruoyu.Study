@@ -49,20 +49,6 @@ public class UploadRecordDto
     public string UpdatedAt { get; set; } = string.Empty;
 }
 
-public class DuplicateImageInfoDto
-{
-    public int ImageIndex { get; set; }
-    public string UploadRecordId { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
-}
-
-public class UploadImagesResult
-{
-    public bool Success { get; set; }
-    public UploadRecordDto? Record { get; set; }
-    public List<DuplicateImageInfoDto> Duplicates { get; set; } = new();
-}
-
 public class ImageExistenceInfoDto
 {
     public int ImageIndex { get; set; }
@@ -99,19 +85,6 @@ public class RemoveImageResult
 }
 
 public class DeleteRecordResult
-{
-    public bool Success { get; set; }
-}
-
-public class AppendImagesResult
-{
-    public bool Success { get; set; }
-    public string ErrorMessage { get; set; } = string.Empty;
-    public UploadRecordDto? Record { get; set; }
-    public List<DuplicateImageInfoDto> Duplicates { get; set; } = new();
-}
-
-public class ResetStatusResult
 {
     public bool Success { get; set; }
 }
@@ -161,7 +134,6 @@ public interface IStudentHttpClient
     Task DeleteHomeworkImagesAsync(string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default);
     Task<HomeworkImagesResult> PromoteHomeworkAssignmentImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
     Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(string objectPath, CancellationToken ct = default);
-    Task<UploadImagesResult> UploadImagesByPathsAsync(string studentId, List<string> stagingPaths, List<string>? clientHashes, string? comments, CancellationToken ct = default);
     Task<CheckImagesExistResult> CheckImagesExistAsync(string studentId, List<string> imageHashes, CancellationToken ct = default);
     Task<PresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
     Task<UploadRecordsPage> GetUploadRecordsAsync(string studentId, int status, int page, int pageSize, CancellationToken ct = default);
@@ -169,9 +141,6 @@ public interface IStudentHttpClient
     Task<UploadRecordDto?> GetUploadRecordStrictAsync(string studentId, string recordId, CancellationToken ct = default);
     Task<RemoveImageResult> RemoveImageFromRecordAsync(string studentId, string recordId, int imageIndex, CancellationToken ct = default);
     Task<DeleteRecordResult> DeleteUploadRecordAsync(string studentId, string recordId, bool deleteOssFiles, CancellationToken ct = default);
-    Task<AppendImagesResult> AppendImagesToRecordAsync(string studentId, string recordId, List<string> stagingPaths, List<string>? clientHashes, CancellationToken ct = default);
-    Task<ResetStatusResult> ResetUploadRecordStatusAsync(string studentId, string recordId, int targetStatus, CancellationToken ct = default);
-    Task MarkUploadRecordAsReturnedAsync(string studentId, string recordId, string? comments, string? returnReason, CancellationToken ct = default);
     Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdAsync(string accountId, CancellationToken ct = default);
     Task<StudentsByAccountResult> GetStudentsByIdentityAccountIdStrictAsync(string accountId, CancellationToken ct = default);
     Task<SetDefaultResult> SetDefaultStudentAsync(string studentId, string identityAccountId, CancellationToken ct = default);
@@ -296,29 +265,6 @@ public class StudentHttpClient : IStudentHttpClient
         {
             _logger.LogError(ex, "Homework image download failed");
             return new HomeworkImageContentResult();
-        }
-    }
-
-    public async Task<UploadImagesResult> UploadImagesByPathsAsync(string studentId, List<string> stagingPaths, List<string>? clientHashes, string? comments, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { stagingPaths, clientHashes, comments };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/by-paths", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<UploadImagesResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "UploadImagesByPaths failed";
-                _logger.LogWarning("UploadImagesByPaths failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new UploadImagesResult { Success = false };
-            }
-
-            return envelope.Data ?? new UploadImagesResult { Success = false };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "UploadImagesByPaths HTTP request failed");
-            return new UploadImagesResult { Success = false };
         }
     }
 
@@ -492,71 +438,6 @@ public class StudentHttpClient : IStudentHttpClient
         {
             _logger.LogError(ex, "DeleteUploadRecord HTTP request failed");
             return new DeleteRecordResult { Success = false };
-        }
-    }
-
-    public async Task<AppendImagesResult> AppendImagesToRecordAsync(string studentId, string recordId, List<string> stagingPaths, List<string>? clientHashes, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { stagingPaths, clientHashes };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/{recordId}/append", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<AppendImagesResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "AppendImagesToRecord failed";
-                _logger.LogWarning("AppendImagesToRecord failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new AppendImagesResult { Success = false, ErrorMessage = msg };
-            }
-
-            return envelope.Data ?? new AppendImagesResult { Success = false };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "AppendImagesToRecord HTTP request failed");
-            return new AppendImagesResult { Success = false, ErrorMessage = ex.Message };
-        }
-    }
-
-    public async Task<ResetStatusResult> ResetUploadRecordStatusAsync(string studentId, string recordId, int targetStatus, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { targetStatus };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/{recordId}/reset-status", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "ResetUploadRecordStatus failed";
-                _logger.LogWarning("ResetUploadRecordStatus failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new ResetStatusResult { Success = false };
-            }
-
-            return new ResetStatusResult { Success = true };
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "ResetUploadRecordStatus HTTP request failed");
-            return new ResetStatusResult { Success = false };
-        }
-    }
-
-    public async Task MarkUploadRecordAsReturnedAsync(string studentId, string recordId, string? comments, string? returnReason, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { comments, returnReason };
-            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/{recordId}/mark-returned", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "MarkUploadRecordAsReturned failed";
-                _logger.LogWarning("MarkUploadRecordAsReturned failed: {Message}, Status: {Status}", msg, response.StatusCode);
-            }
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "MarkUploadRecordAsReturned HTTP request failed");
         }
     }
 

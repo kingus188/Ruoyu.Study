@@ -153,9 +153,12 @@ async function scenario(browser, base, engine, viewport) {
         assert((await drawer.locator('.image-limit-tip').innerText()).includes('30'))
       } else if (row.homeworkType === 'Normal' || !row.checkedToday) {
         const label = row.homeworkType === 'PeriodicCheckIn' ? '今日签到' : row.status === 1 ? '提交作业' : '继续上传'
-        const modal = page.locator(row.homeworkType === 'PeriodicCheckIn' ? '.daily-submit-drawer' : '.submit-modal-drawer')
-        await drawer.getByRole('button', {name:label,exact:true}).click(); await modal.waitFor()
-        await modal.locator('> .drawer-header .close-btn').click(); await modal.waitFor({state:'hidden'})
+        // Submitting expands a panel inside this drawer; no second drawer opens.
+        const panel = drawer.locator('.composer')
+        await drawer.getByRole('button', {name:label,exact:true}).click(); await panel.waitFor()
+        assert.equal(await page.locator('.drawer-container').count(), 1, 'the submit panel stays inside the detail drawer')
+        assert.equal(await panel.locator('.composer-title').innerText(), label)
+        await drawer.locator('.drawer-footer .composer-cancel').click(); await panel.waitFor({state:'hidden'})
       } else {
         await drawer.getByRole('button', {name:'查看今日打卡',exact:true}).click()
         await page.locator('.image-preview-overlay').waitFor()

@@ -1,7 +1,7 @@
 # Real textbook audio deployment acceptance
 
 Textbook recordings are owned by Doctheca ([ADR-0021](../adr/0021-textbook-audio-from-doctheca.md)).
-The [Student adapter](../../src/services/ruoyu.student/docs/modules/TextbookAudio.md),
+The [Student adapter](https://github.com/philfanzhou/Studia/blob/main/docs/modules/TextbookAudio.md),
 [User Portal boundary and player](../../src/user_portal/docs/modules/TextbookAudio.md) and
 Doctheca's [structure audio](https://github.com/philfanzhou/Doctheca/blob/main/docs/modules/StructureAudio.md)
 and [internal API](https://github.com/philfanzhou/Doctheca/blob/main/docs/Integration/InternalApi.md#direct-node-audio-and-temporary-playback)
@@ -34,7 +34,7 @@ insufficient; retain the actual digest and source-revision label in the report.
 4. Deploy Student with `Doctheca__BaseUrl` (Consul `Doctheca:BaseUrl`) pointing to
    the trusted internal Doctheca address including any PathBase, and the User Portal
    BFF with `StudentService:Url` pointing to Student. See
-   [Student deployment](../../src/services/ruoyu.student/docs/development/Deployment.md).
+   [Student deployment](https://github.com/philfanzhou/Studia/blob/main/docs/development/Deployment.md).
    Existing Identity authority, issuer, audience and User application credentials must
    match the actual provider.
 5. Deploy the User frontend containing the 听课文 daily module. Run this real-service

@@ -1,6 +1,7 @@
 // Serve the actual production build with controlled same-origin streaming and synthetic identity.
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises'), path = require('node:path'), http = require('node:http')
+const { randomUUID } = require('node:crypto')
 const { chromium } = require('playwright')
 const directory = process.env.AI_TUTOR_DIST || path.resolve(__dirname, '../../src/user_portal/frontend/dist')
 const students = [{ id: '11111111-1111-1111-1111-111111111111', name: '验收学生甲', gradeName: '七年级', isDefault: true }, { id: '22222222-2222-2222-2222-222222222222', name: '验收学生乙', gradeName: '八年级', isDefault: false }]
@@ -8,34 +9,148 @@ const userInfo = { userId: 'fixture-account', username: 'fixture-account', authM
 const errors = [], expectedHttpErrors = [], requests = [], external = []
 let browser, base, checks = 0, nextReply = {}, gates = [], chats = [], disconnected = 0
 function check(condition, message) { assert.ok(condition, message); checks++ }
+const conversations = new Map(), executions = new Map(), resumed = []
+const viewers = new Map()
+const sse = (event, data) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
+function streamHeaders(res, run) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform',
+    'X-Conversation-Id': run.conversationId, 'X-Execution-Id': run.id })
+}
+function finishRun(run, status) {
+  run.status = status
+  for (const viewer of viewers.get(run.id) ?? []) {
+    viewer.end(sse('terminal', { status, errorCode: run.errorCode ?? null }))
+  }
+  viewers.delete(run.id)
+}
+function streamAnswer(res, run, config) {
+  const text = config.text ?? '1. 理解条件：解方程 x + 1 = 3。\n2. 两边减去 1：x = 2。\n答：x = 2。𠮷😀'
+  const split = config.split ?? text.indexOf('\n') + 1
+  const chunks = config.chunks ?? [{ type: 'text', text: text.slice(0, split) }, { type: 'text', text: text.slice(split) }]
+  const frames = chunks.map(({ type, text }) => Buffer.from(sse(type, { text })))
+  if (config.splitUtf8) {
+    const astral = frames[1].indexOf(Buffer.from('𠮷'))
+    assert.ok(astral >= 0)
+    // The browser sees the first event while the second ends mid-codepoint.
+    // The test releases the remaining bytes after checking the rendered first event.
+    frames[0] = Buffer.concat([frames[0], frames[1].subarray(0, astral + 1)])
+    frames[1] = frames[1].subarray(astral + 1)
+  }
+  const conversation = conversations.get(run.conversationId)
+  streamHeaders(res, run)
+  res.on('close', () => { if (!res.writableEnded) disconnected++ })
+  function emit(i) {
+    if (run.status !== 'running') return
+    const { type, text } = chunks[i]
+    if (type === 'text') {
+      run.answer += text
+      for (const viewer of viewers.get(run.id) ?? []) viewer.write(sse('text', { text }))
+    }
+    if (!res.destroyed) res.write(frames[i])
+    if (i + 1 < chunks.length) {
+      if (config.gate || config.chunks) gates.push(() => emit(i + 1))
+      else setImmediate(() => emit(i + 1))
+    } else if (config.interrupt) {
+      run.errorCode = 'STREAM_INTERRUPTED'
+      finishRun(run, 'interrupted')
+      res.end(sse('error', { code: 'STREAM_INTERRUPTED', message: 'Answer interrupted.' }))
+    } else {
+      conversation.messages.push(...run.inputs, { role: 'assistant', content: run.answer })
+      finishRun(run, 'completed')
+      res.end(sse('done', { conversationId: run.conversationId, executionId: run.id }))
+    }
+  }
+  if (config.hold) gates.push(() => emit(0))
+  else emit(0)
+}
+async function requestJson(req) {
+  const parts = []
+  for await (const part of req) parts.push(part)
+  return JSON.parse(Buffer.concat(parts).toString('utf8'))
+}
+async function startChat(req, res, studentId, json) {
+  assert.equal(req.method, 'POST')
+  assert.equal(req.headers.accept, 'text/event-stream')
+  const executionId = req.headers['x-client-execution-id']
+  assert.match(executionId, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
+  const body = await requestJson(req)
+  chats.push(body)
+  const config = nextReply
+  nextReply = {}
+  const failure = { error: { code: 'FIXTURE_ERROR', message: 'PRIVATE-GATEWAY-BODY' } }
+  if (config.status && config.status < 500) return json(failure, config.status)
+
+  const id = body.conversationId ?? randomUUID()
+  if (!body.conversationId) conversations.set(id, { id, studentId, messages: [] })
+  const conversation = conversations.get(id)
+  if (conversation?.studentId !== studentId) return json({}, 404)
+  const run = { id: executionId, conversationId: id, inputs: body.messages, answer: '', status: 'running' }
+  executions.set(run.id, run)
+  conversation.execution = run
+  if (config.status) {
+    run.status = 'failed'
+    res.setHeader('X-Execution-Id', run.id)
+    res.setHeader('X-Conversation-Id', id)
+    return json(failure, config.status)
+  }
+  streamAnswer(res, run, config)
+}
+async function serveTutor(req, res, url, json) {
+  const studentId = url.searchParams.get('studentId')
+  assert.ok(students.some(s => s.id === studentId), 'tutor requests specify the selected student')
+  const [resource, id, action] = url.pathname.slice('/api/ai-tutor/tutoring/'.length).split('/')
+  if (resource === 'chat') return startChat(req, res, studentId, json)
+  if (resource === 'conversations') {
+    if (req.method === 'DELETE' && id) {
+      const target = conversations.get(id)
+      if (target?.studentId !== studentId || target.hidden) return json({ error: { code: 'CONVERSATION_NOT_FOUND' } }, 404)
+      target.hidden = true
+      return json({ id })
+    }
+    assert.equal(req.method, 'GET')
+    if (!id) {
+      const rows = [...conversations.values()].filter(c => c.studentId === studentId && !c.hidden)
+      return json(rows.map(c => ({ id: c.id, title: c.title || 'Fixture', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' })))
+    }
+    const conversation = conversations.get(id)
+    return conversation?.studentId === studentId && !conversation.hidden
+      ? json({ id, messages: conversation.messages, execution: conversation.execution }) : json({}, 404)
+  }
+  const run = executions.get(id)
+  if (resource !== 'executions' || !run || conversations.get(run.conversationId).studentId !== studentId) return json({}, 404)
+  if (action === 'stop' || action === 'resume') {
+    assert.equal(req.method, 'POST')
+    assert.deepEqual(await requestJson(req), {})
+    if (action === 'stop') {
+      finishRun(run, 'cancelled')
+      return json(run)
+    }
+    assert.equal(req.headers['x-client-execution-id'], id)
+    assert.ok(['cancelled', 'interrupted', 'failed'].includes(run.status))
+    resumed.push(id)
+    run.status = 'running'
+    run.answer = ''
+    delete run.errorCode
+    return streamAnswer(res, run, {})
+  }
+  assert.equal(req.method, 'GET')
+  if (!action) return json(run)
+  if (action !== 'events') return json({}, 404)
+  streamHeaders(res, run)
+  res.write(sse('snapshot', { text: run.answer }))
+  if (run.status !== 'running') return res.end(sse('terminal', { status: run.status }))
+  if (!viewers.has(id)) viewers.set(id, new Set())
+  viewers.get(id).add(res)
+  res.once('close', () => viewers.get(id)?.delete(res))
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture')
-  const json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
+  const json = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)) }
   if (url.pathname.startsWith('/api/')) {
     requests.push({ method: req.method, path: url.pathname })
-    if (url.pathname === '/api/ai-tutor/tutoring/chat') {
-      let raw = ''; for await (const part of req) raw += part
-      chats.push(JSON.parse(raw)); const config = nextReply; nextReply = {}
-      res.on('close', () => { if (!res.writableEnded) disconnected++ })
-      if (config.status) { res.writeHead(config.status, { 'Content-Type': 'text/html' }); res.end('<h1>PRIVATE-GATEWAY-BODY</h1>'); return }
-      res.writeHead(200, { 'Content-Type': `${config.ndjson ? 'application/x-ndjson' : 'text/plain'}; charset=utf-8`, 'Cache-Control': 'no-store, no-transform' })
-      if (config.chunks) {
-        const emit = index => {
-          if (res.destroyed) return
-          res.write(config.chunks[index])
-          if (index + 1 < config.chunks.length) gates.push(() => emit(index + 1)); else res.end()
-        }
-        emit(0); return
-      }
-      const text = config.text || '1. 理解条件：解方程 x + 1 = 3。\n2. 两边减去 1：x = 2。\n答：x = 2。𠮷😀'
-      const bytes = Buffer.from(text), split = config.split ?? Math.min(bytes.length - 2, 31)
-      const finish = () => { if (!res.destroyed) { res.write(bytes.subarray(split)); if (config.malformed) res.write(Buffer.from([0xf0, 0x9f])); if (config.network) res.destroy(); else res.end() } }
-      const start = () => { if (res.destroyed) return; res.write(bytes.subarray(0, split)); if (config.gate) gates.push(finish); else setTimeout(finish, 25) }
-      if (config.hold) gates.push(start); else start()
-      return
-    }
-    if (url.pathname === '/api/auth/me') { json({ success: true, userInfo, students: req.headers['x-fixture-no-student'] ? [] : students, hasStudent: !req.headers['x-fixture-no-student'] }); return }
-    if (url.pathname === '/api/auth/check-teacher') { json({ isTeacher: false }); return }
+    if (url.pathname.startsWith('/api/ai-tutor/tutoring/')) return serveTutor(req, res, url, json)
+    if (url.pathname === '/api/auth/me') { json({ success: true, userInfo, students: req.headers['x-fixture-no-student'] ? [] : students, hasStudent: !req.headers['x-fixture-no-student'], studentLookupConfirmed: true, isTeacher: false }); return }
+    if (url.pathname === '/api/auth/check-teacher') { json({ success: true, isTeacher: false }); return }
     if (url.pathname === '/api/student/open-subjects') { json({ success: true, data: [{ subject: 2, subjectName: '数学' }] }); return }
     if (url.pathname === '/api/enum-options') { json({ success: true, subjects: [{ value: 2, displayName: '数学' }], grades: [] }); return }
     json({ success: true, data: [], items: [], total: 0, totalCount: 0, totalPages: 1 }); return
@@ -69,7 +184,11 @@ async function open(width, height, empty = false, keyboard = false) {
     }
   }, { students, userInfo, empty, keyboard })
   await page.goto(base)
-  await page.getByRole('heading', { name: '错题', exact: true }).waitFor()
+  if (empty) {
+    await page.getByRole('heading', { name: '当前账号暂无可用站点' }).waitFor()
+    return page
+  }
+  await page.getByRole('button', { name: '答疑', exact: true }).first().waitFor()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click())
   await page.locator('[data-ai-tutor]').waitFor()
@@ -105,10 +224,23 @@ async function layout(page) {
     }), 'mobile tutoring covers the whole viewport and the portal shell is inert')
   }
 }
-async function exitTutor(page) {
-  await click(page, '[data-tutor-exit]')
-  if (await page.locator('[data-tutor-leave]').count()) await click(page, '[data-tutor-leave]')
-  await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
+async function verifyReturn(page, reopen) {
+  const run = [...executions.values()].at(-1)
+  const before = chats.length
+  assert.equal(run.status, 'running')
+  gates.shift()()
+  await reopen()
+  const summary = page.locator('.tutor-reasoning-excerpt')
+  await summary.filter({ hasText: '先读题。再列式。' }).waitFor()
+  gates.shift()()
+  await summary.filter({ hasText: '先读题。再列式。检查单位。' }).waitFor()
+  check(run.answer === '' && await page.locator('[data-tutor-stop]').isVisible(), 'thinking remains live before the first answer token')
+  gates.shift()()
+  await settle(page)
+  await page.locator('.tutor-message--assistant').filter({ hasText: '答：x = 2。𠮷😀' }).waitFor()
+  check(await page.locator('.tutor-message--user').innerText() === 'Leave while streaming' && chats.length === before,
+    'returning restores the saved turn without submitting another chat')
+  await reset(page)
 }
 async function reset(page) { await click(page, '[data-tutor-new]'); await page.waitForFunction(() => !document.querySelector('.tutor-message')) }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
@@ -120,6 +252,21 @@ async function screenshot(page, name) {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
+  for (const width of [390, 1440]) {
+    const page = await open(width, 900)
+    await send(page, '第一道练习')
+    const target = conversations.get([...executions.values()].at(-1).conversationId)
+    target.title = '第一道练习'
+    await page.locator('#ai-tutor-input').fill('未提交的草稿')
+    await page.locator('.tutor-history-toggle').click()
+    const remove = page.getByRole('button', { name: '删除对话：第一道练习', exact: true })
+    await remove.click()
+    await page.locator('.tutor-intro').waitFor()
+    check(target.hidden && target.messages.length === 2 && await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'single deletion opens a fresh chat and retains the draft')
+    await page.locator('.tutor-history-toggle').click()
+    await page.getByText('还没有保存的对话。', { exact: true }).waitFor()
+    await page.close()
+  }
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
     const page = await open(width, height)
     await noOverflow(page)
@@ -127,24 +274,39 @@ async function screenshot(page, name) {
     await layout(page)
     check(await page.locator('.tutor-material, .tutor-capture, .tutor-classroom-heading, .tutor-message-avatar').count() === 0, 'single conversation omits the old card/banner/avatar hierarchy')
     check(await page.locator('.tutor-intro').isVisible() && await page.locator('[data-tutor-example],.tutor-note,.tutor-example-row').count() === 0, 'empty state is one short question without example or disclaimer filler')
-    check(await page.getByRole('heading', { name: '答疑', exact: true }).isVisible(), 'tutoring navigation opens the real component')
+    check(await page.getByRole(width >= 1024 ? 'region' : 'dialog', { name: '答疑', exact: true }).isVisible() &&
+      !await page.locator('.tutor-bar').getByRole('heading').count(), 'the conversation has an accessible name without a duplicate visible title')
+    check(await page.getByRole('button', { name: '辅导记忆' }).count() === 0, 'the tutor header omits the memory action')
+    check(await page.locator('.tutor-bar').getByRole('button', { name: /学生/ }).count() === 0, 'the tutor header omits the student switch')
     check(await page.locator('[data-tutor-solution]').count() === 0, 'no detailed-answer unlock exists')
     check(await page.locator('[data-tutor-image]').count() === 1 && await page.locator('[data-tutor-file]').count() === 1, 'one image entry replaces separate photo and album buttons')
     check(await page.locator('[data-tutor-file]').getAttribute('capture') === null, 'the system picker offers both camera and album')
     check(await page.locator('[data-tutor-file]').getAttribute('accept') === 'image/jpeg,image/png,image/webp', 'only compatible file formats are advertised')
     await screenshot(page, `student-tutor-${width}-entry`)
     if (width === 390) await page.clock.install()
-    nextReply = { gate: true, hold: true }
+    nextReply = { gate: true, hold: true, splitUtf8: true }
     await page.locator('#ai-tutor-input').fill('Solve x + 1 = 3 with detailed steps.')
     await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-typing]').waitFor()
+    check(await page.locator('#ai-tutor-input').getAttribute('placeholder') === '还想问点什么？', 'the active conversation invites another question')
+    const historyButton = await page.locator('.tutor-history-toggle').boundingBox()
+    const newChat = await page.locator('[data-tutor-new]').boundingBox()
+    if (width < 1024) {
+      const exitButton = await page.locator('[data-tutor-exit]').boundingBox()
+      check(exitButton.y === newChat.y && historyButton.y >= newChat.y + newChat.height &&
+        historyButton.x === exitButton.x && historyButton.x + historyButton.width === newChat.x + newChat.width,
+        'mobile history spans the row below exit and new conversation')
+    } else {
+      check(Math.abs(historyButton.y + historyButton.height / 2 - newChat.y - newChat.height / 2) < 2, 'desktop history and new conversation share one toolbar')
+    }
+    if (width === 1440) check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'desktop conversation uses the wider reading column')
     check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
     check(await page.locator('[data-tutor-typing]').innerText().then(text => text.includes('正在等待解答') && text.includes('已等待')), 'waiting status and elapsed time are visible without reasoning output')
     check(await page.locator('[data-tutor-reasoning]').count() === 0, 'no summary is invented while waiting')
     if (width === 390) {
       await page.clock.fastForward(16000)
       check(await page.locator('[data-tutor-elapsed]').innerText().then(text => /已等待 1[6-9] 秒/.test(text)), 'elapsed time advances while the provider has sent no headers')
-      check(await page.locator('.tutor-wait-hint').isVisible(), 'a long wait offers an honest wait-or-stop choice')
+      check(!(await page.locator('.tutor-thread').innerText()).includes('停止生成'), 'a long wait does not repeat the stop control in the conversation')
       check(await page.locator('[data-tutor-stop]').isVisible(), 'stop remains available throughout a long wait')
     }
     await screenshot(page, `student-tutor-${width}-waiting`)
@@ -164,20 +326,37 @@ async function screenshot(page, name) {
     gates.shift()(); await settle(page)
     check((await page.locator('.tutor-message--assistant').innerText()).includes('答：x = 2。𠮷😀'), 'detailed first answer and split UTF-8 stay readable')
     await screenshot(page, `student-tutor-${width}-detailed-first`); await send(page, 'What is 7 × 8?')
-    check(chats.at(-1).messages.length === 3 && chats.at(-1).messages[2].content === 'What is 7 × 8?', 'different real question and ordered completed history')
+    check(chats.at(-1).messages.length === 1 && chats.at(-1).messages[0].content === 'What is 7 × 8?' && conversations.get(chats.at(-1).conversationId).messages.length === 4, 'different real question and ordered completed history')
     await reset(page)
-    const event = (type, text) => JSON.stringify({ type, text }) + '\n'
+    const event = (type, text) => ({ type, text })
     const stablePrefix = '### 第 1 题\n\n第一题答案为 $x=2$。\n\n```text\n' + 'wide_equation_'.repeat(70) + '\n```\n\n'
       + '已完成的解释段落。\n\n'.repeat(16) + '### 第 2 题\n\n继续'
     const stableTail = '解答第二题，结果为 $y=3$。\n\n检查完毕。'
-    nextReply = { ndjson: true, chunks: [event('reasoning', '先检查已知条件。'), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
-    await page.locator('#ai-tutor-input').fill('Explain two questions'); await click(page, '[data-tutor-send]')
+    const longExcerpt = '先整理题目给出的数量关系，再把每一步用到的条件写清楚。'.repeat(6) + '列出两个方程。'
+    const nextExcerpt = '接下来用代入法消去未知数，再检查结果是否满足原题。'
+    nextReply = { chunks: [event('reasoning', longExcerpt), event('reasoning', nextExcerpt), event('reasoning', '再确认单位。'), event('text', stablePrefix), event('text', stableTail)] }
+    await page.locator('#ai-tutor-input').fill('这两道方程题该怎么解？'); await click(page, '[data-tutor-send]')
     await page.locator('[data-tutor-reasoning]').waitFor()
-    check(await page.locator('[data-tutor-reasoning] summary').innerText() === '思路摘要 · 正在接收', 'real summary events have a clear receiving label')
+    check(await page.locator('.tutor-reasoning-excerpt').innerText() === longExcerpt, 'a real summary fragment previews inside the disclosure')
+    check(await page.locator('[data-tutor-reasoning] [data-tutor-elapsed]').isVisible() && !await page.locator('[data-tutor-typing]').count(), 'summary and elapsed time share one row')
     check(!(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open)), 'summary is compact by default')
+    const excerpt = page.locator('.tutor-reasoning-excerpt')
+    function excerptBounds(el) {
+      const row = el.getBoundingClientRect(), text = el.firstElementChild.getBoundingClientRect()
+      return { start: text.left - row.left, end: text.right - row.right, height: row.height, lines: text.height / row.height }
+    }
+    const before = await excerpt.evaluate(excerptBounds)
+    if (width === 390) await screenshot(page, 'folded-reasoning-before')
+    gates.shift()()
+    await page.waitForFunction(tail => document.querySelector('.tutor-reasoning-excerpt')?.textContent.endsWith(tail), nextExcerpt)
+    const after = await excerpt.evaluate(excerptBounds)
+    check(after.start < before.start && Math.abs(after.end) < 1 && after.height === before.height && after.lines === 1,
+      'appended text beyond 120 characters moves the folded single line left and keeps its end visible')
+    if (width === 390) await screenshot(page, 'folded-reasoning-after')
     await click(page, '[data-tutor-reasoning] summary'); gates.shift()()
     await page.waitForFunction(() => document.querySelector('[data-tutor-reasoning] p')?.textContent.includes('再确认单位'))
     check(await page.locator('[data-tutor-reasoning]').evaluate(el => el.open), 'incoming summary fragments preserve the reader expansion choice')
+    check(!await page.locator('.tutor-reasoning-excerpt').isVisible(), 'opening the full text hides the duplicate excerpt')
     await screenshot(page, `student-tutor-${width}-summary`)
     gates.shift()()
     await page.locator('.tutor-answer h3').nth(1).waitFor()
@@ -200,7 +379,7 @@ async function screenshot(page, name) {
     check(await page.locator('[data-tutor-reasoning] summary').innerText() === '思路摘要', 'summary remains available after the answer')
     check(await page.locator('[data-tutor-typing]').count() === 0, 'elapsed status ends when answer text arrives')
     await send(page, 'Continue')
-    check(chats.at(-1).messages[1].content === stablePrefix + stableTail && !JSON.stringify(chats.at(-1)).includes('再确认单位'), 'render caching preserves original history and excludes summaries')
+    check(conversations.get(chats.at(-1).conversationId).messages[1].content === stablePrefix + stableTail && !JSON.stringify(chats.at(-1)).includes('再确认单位'), 'render caching preserves original history and excludes summaries')
     await reset(page)
     await page.locator('#ai-tutor-input').fill('<img src=x onerror=alert(1)> CANARY-TUTOR')
     await page.locator('#ai-tutor-input').dispatchEvent('keydown', { key: 'Enter', isComposing: true })
@@ -230,10 +409,10 @@ async function screenshot(page, name) {
     await page.keyboard.press('Escape'); await page.locator('.image-preview-overlay').waitFor({ state: 'detached' })
     check(await page.locator('[data-tutor-leave]').count() === 0 && await page.locator('.tutor-message').count() === 2, 'Escape closes the enlarged photo and keeps the conversation')
     await send(page, 'Explain the units')
-    check(chats.at(-1).messages[0].image.endsWith(png.toString('base64')) && Array.from(chats.at(-1).messages[1].content).length > 2000, 'photo and long assistant history retained')
+    check(chats.at(-1).messages.length === 1 && !chats.at(-1).messages[0].image && conversations.get(chats.at(-1).conversationId).messages[0].image.endsWith(png.toString('base64')) && Array.from(conversations.get(chats.at(-1).conversationId).messages[1].content).length > 2000, 'photo and long assistant history retained')
     if (width === 390) {
       await reset(page)
-      // A photo whose PNG encoding exceeds the 6,000,000-code-point budget: smooth worksheet-like
+      // A PNG above the 10 MiB single-file threshold: smooth worksheet-like
       // content plus one incompressible noise band, so the re-encoded JPEG shrinks well below it.
       const oversized = await page.evaluate(() => {
         const canvas = document.createElement('canvas')
@@ -244,22 +423,22 @@ async function screenshot(page, name) {
         context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height)
         context.fillStyle = '#2c2620'; context.font = '600 120px sans-serif'
         for (let row = 0; row < 14; row++) context.fillText(`第 ${row + 1} 题 计算与证明 ${(row * 7) % 90 + 1}`, 160, 300 + row * 200)
-        const noise = context.getImageData(1400, 1800, 1600, 1100)
+        const noise = context.getImageData(0, 1200, 3500, 1600)
         for (let i = 0; i < noise.data.length; i += 4) {
           noise.data[i] = Math.random() * 256 | 0; noise.data[i + 1] = Math.random() * 256 | 0; noise.data[i + 2] = Math.random() * 256 | 0; noise.data[i + 3] = 255
         }
-        context.putImageData(noise, 1400, 1800)
+        context.putImageData(noise, 0, 1200)
         return new Promise(resolve => canvas.toBlob(blob => {
           const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob)
         }, 'image/png'))
       })
-      check(oversized.length > 6000000, 'synthetic photo starts beyond the encoded budget')
+      check(Buffer.from(oversized.split(',')[1], 'base64').length > 10 * 1024 * 1024, 'synthetic photo starts beyond the encoded budget')
       await page.locator('[data-tutor-file]').setInputFiles({ name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.from(oversized.split(',')[1], 'base64') })
       await page.locator('.tutor-preview img').waitFor()
       check(await page.locator('.tutor-preview span').innerText() === 'oversized.png', 'the compressed photo keeps its original name')
       await click(page, '[data-tutor-send]'); await settle(page)
       const sent = chats.at(-1).messages.at(-1).image
-      check(sent.startsWith('data:image/jpeg;base64,') && sent.length <= 6000000 && sent.length < oversized.length, 'an over-budget photo is automatically compressed into an in-budget JPEG before sending')
+      check(sent.startsWith('data:image/jpeg;base64,') && Buffer.from(sent.split(',')[1], 'base64').length <= 10 * 1024 * 1024 && sent.length < oversized.length, 'an over-budget photo is automatically compressed into an in-budget JPEG before sending')
       check(await page.evaluate(async url => {
         const decoded = await createImageBitmap(await (await fetch(url)).blob())
         const longest = Math.max(decoded.width, decoded.height); decoded.close()
@@ -282,7 +461,7 @@ async function screenshot(page, name) {
 $$\frac{x+1}{2}=3$$
 
 \[
-` + Array.from({ length: 25 }, (_, i) => `x_{${i + 1}}`).join(' + ') + String.raw`
+` + Array.from({ length: 50 }, (_, i) => `x_{${i + 1}}`).join(' + ') + String.raw`
 \]
 
 | 项目 | 结果 |
@@ -297,7 +476,7 @@ $\includegraphics{https://untrusted.invalid/math.png}$
 $\href{javascript:alert(1)}{click}$
 $\htmlStyle{background:url(https://untrusted.invalid/style)}{x}$
 $\errmessage{PRIVATE-CONSOLE-CANARY}$`
-    nextReply = { text: formatted, split: Buffer.byteLength(prefix), gate: true }
+    nextReply = { text: formatted, split: prefix.length, gate: true }
     await page.locator('#ai-tutor-input').fill('**原题**：请解释分数和平方根。')
     await click(page, '[data-tutor-send]')
     await page.locator('.tutor-answer h2').waitFor()
@@ -316,33 +495,49 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     await page.locator('.tutor-thread').evaluate(el => el.scrollTop = 0)
     await screenshot(page, `student-tutor-${width}-formatted`)
     await send(page, '继续解释这一步')
-    check(chats.at(-1).messages[1].content === formatted, 'follow-up history retains original Markdown and LaTeX rather than HTML')
+    check(conversations.get(chats.at(-1).conversationId).messages[1].content === formatted, 'follow-up history retains original Markdown and LaTeX rather than HTML')
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Stop this answer'); await click(page, '[data-tutor-send]')
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
     await click(page, '[data-tutor-stop]'); await settle(page)
     check((await page.locator('.tutor-message--assistant small').innerText()).includes('未完成'), 'stop retains incomplete display')
+    const stoppedRun = [...executions.values()].at(-1)
+    const beforeRetry = chats.length
+    assert.equal(stoppedRun.status, 'cancelled')
     gates.shift()(); await click(page, '[data-tutor-retry]'); await settle(page)
-    check(chats.at(-1).messages.length === 1, 'explicit retry excludes partial turns')
+    check(resumed.at(-1) === stoppedRun.id && stoppedRun.status === 'completed' && chats.length === beforeRetry,
+      'explicit retry resumes the stopped execution')
     if (width === 390) {
       for (const status of [400, 413, 502, 503, 504]) {
         await reset(page); nextReply = { status }; expectedHttpErrors.push(status); await send(page, 'error scenario')
         check(await page.locator('[data-tutor-retry]').count() === 1 && !(await page.getByRole('alert').innerText()).includes('PRIVATE'), `safe ${status} and explicit retry`)
       }
-      await reset(page); nextReply = { text: 'Partial detail（连接中断了，请再发一次）' }; await send(page, 'known suffix')
-      check((await page.locator('.tutor-message--assistant').innerText()).includes('连接中断'), 'genuine interruption remains visible')
-      await click(page, '[data-tutor-retry]'); await settle(page); check(chats.at(-1).messages.length === 1, 'interruption excluded from retry history')
+      await reset(page); nextReply = { text: 'Partial detail', interrupt: true }; await send(page, 'interrupted answer')
+      await page.getByRole('alert').filter({ hasText: '上次回答未完成' }).waitFor()
+      check((await page.locator('.tutor-message--assistant').innerText()).includes('Partial detail'), 'interrupted answer retains its partial text')
+      const interruptedRun = [...executions.values()].at(-1)
+      const beforeResume = chats.length
+      await click(page, '[data-tutor-retry]'); await settle(page)
+      check(resumed.at(-1) === interruptedRun.id && chats.length === beforeResume &&
+        conversations.get(interruptedRun.conversationId).messages.length === 2, 'resume completes the original question once')
     }
     await reset(page); nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Old student'); await click(page, '[data-tutor-send]')
     await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
-    check(await page.locator('.tutor-student').count() === (width >= 1024 ? 0 : 1), 'the tutor header repeats the student switch only where the portal top bar is hidden')
-    await page.locator(width >= 1024 ? '.student-switch' : '.tutor-student').click(); await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click(); await page.locator('.confirm-btn').click()
-    check(true, 'the student selector opens above the tutor and accepts real pointer clicks')
+    if (width < 1024) {
+      await page.locator('[data-tutor-exit]').click()
+      await page.locator('[data-tutor-leave]').click()
+    }
+    await page.locator('.student-switch').click()
+    await page.locator('.student-card').filter({ hasText: '验收学生乙' }).click()
+    await page.locator('.confirm-btn').click()
+    if (width < 1024) await page.getByRole('button', { name: '答疑', exact: true }).click()
+    await page.locator('.tutor-intro').waitFor()
     await page.waitForFunction(() => !document.querySelector('.tutor-message')); gates.shift()()
     check(await page.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'student switch releases previews')
     await page.waitForFunction(() => document.activeElement?.closest('[data-ai-tutor]'))
     check(true, 'focus stays inside the tutor after switching student')
-    nextReply = { gate: true }; await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
-    await page.waitForFunction(() => document.querySelector('.tutor-message--assistant')?.textContent.length > 0)
+    nextReply = { chunks: [event('reasoning', '先读题。'), event('reasoning', '再列式。'), event('reasoning', '检查单位。'), event('text', '答：x = 2。𠮷😀')] }
+    await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
+    await page.locator('.tutor-reasoning-excerpt').filter({ hasText: '先读题。' }).waitFor()
     await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '2000px'; el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
     await page.locator('[data-tutor-jump]').waitFor()
     await click(page, '[data-tutor-jump]')
@@ -352,26 +547,24 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '' })
     if (width < 1024) {
       await click(page, '[data-tutor-exit]')
-      check(await page.getByRole('alertdialog', { name: '结束这次辅导？' }).isVisible(), 'leaving an active conversation asks once')
+      check(await page.getByRole('alertdialog', { name: '离开答疑？' }).isVisible(), 'leaving an active conversation asks once')
       check(await page.evaluate(() => ['.tutor-bar', '.tutor-stage', '.tutor-composer'].every(selector => document.querySelector(selector).inert)), 'the confirmation keeps keyboard focus out of the conversation behind it')
       await click(page, '[data-tutor-stay]')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'continuing keeps the conversation')
       await page.keyboard.press('Escape')
       check(await page.locator('[data-tutor-leave]').count() === 1, 'Escape asks to leave as well')
-      await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
+      await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
       check(await page.evaluate(() => !document.querySelector('.portal-shell').inert && document.body.style.overflow === ''), 'leaving restores the portal shell and page scrolling')
-      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'leaving returns to the previous destination')
-      await page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click())
-      check(await page.locator('.tutor-message').count() === 0, 'leaving clears the conversation')
+      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'leaving returns to the previous destination')
+      await verifyReturn(page, () => page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click()))
       await page.keyboard.press('Escape'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
       check(await page.locator('[data-tutor-leave]').count() === 0, 'an empty tutor closes without confirmation')
     } else {
       await page.keyboard.press('Escape')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'desktop Escape keeps the in-page conversation')
-      await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' }); gates.shift()()
-      check(await page.getByRole('heading', { name: '错题', exact: true }).isVisible(), 'the navigation rail stays usable beside the desktop tutor')
-      await page.locator('.rail-nav-item').filter({ hasText: '答疑' }).click()
-      check(await page.locator('.tutor-message').count() === 0, 'leaving the desktop tutor clears the conversation')
+      await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
+      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'the navigation rail stays usable beside the desktop tutor')
+      await verifyReturn(page, () => page.locator('.rail-nav-item').filter({ hasText: '答疑' }).click())
     }
     await page.getByRole('button', { name: '我的', exact: true }).evaluate(el => el.click()); await page.getByRole('button', { name: /退出登录/ }).evaluate(el => el.click())
     check(await page.getByRole('button', { name: '答疑', exact: true }).count() === 0, 'logout hides navigation')
@@ -412,12 +605,12 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
   check(await keyboard.evaluate(() => window.__tutorUrls.created === window.__tutorUrls.revoked), 'keyboard photo cleanup releases its preview')
   await keyboard.close()
   const empty = await open(390, 844, true)
-  check(await empty.getByRole('heading', { name: '先选择一名学生' }).isVisible(), 'missing student empty state')
+  check(await empty.getByRole('button', { name: '答疑', exact: true }).count() === 0, 'an unmapped student cannot enter the tutor')
   check(await empty.locator('#ai-tutor-input').count() === 0, 'missing student cannot compose'); await empty.close()
-  check(chats.every(body => Object.keys(body).sort().join() === 'messages,reasoning' && body.reasoning === true
-    && body.messages.every(m => ['user', 'assistant'].includes(m.role))), 'real chat payloads contain only messages and the existing reasoning opt-in')
+  check(chats.every(body => Object.keys(body).every(key => ['conversationId','messages','reasoning'].includes(key)) && body.reasoning === true
+    && body.messages.every(m => m.role === 'user')), 'real chat payloads contain only messages and the existing reasoning opt-in')
   check(!requests.some(r => /ai-tutor.*(recognize|solve)/.test(r.path)), 'no recognition or solve preflight')
-  check(disconnected >= 4, 'stop/exit cancels live HTTP streams')
+  check(disconnected >= 4, 'closing a viewer disconnects its HTTP stream')
   check(errors.length === expectedHttpErrors.length && errors.every((text, i) => text === `Failed to load resource: the server responded with a status of ${expectedHttpErrors[i]} (${{400:'Bad Request',413:'Payload Too Large',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout'}[expectedHttpErrors[i]]})`), errors.join('\n')); check(external.length === 0, 'only loopback/data/blob requests')
   console.log(`Student AI tutor: 6 viewport flows and 6 keyboard-only states, ${checks} assertions, ${chats.length} controlled chat requests, ${disconnected} stream disconnects, no unexpected browser errors or external requests.`)
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => { for (const gate of gates) gate(); if (browser) await browser.close(); server.close() })

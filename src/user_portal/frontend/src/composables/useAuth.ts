@@ -1,6 +1,6 @@
 import type { EmendaRequestInit } from '@shared/types/emenda'
-import { switchPortal, switchToDefaultPortal } from '@shared/utils/portalSwitch'
-import type { PortalRole } from '@shared/utils/portalAccess'
+import { hasDualPortalAccess } from '@shared/utils/portalAccess'
+import { switchPortal } from '@shared/utils/portalSwitch'
 import { ref, provide, computed } from 'vue'
 import { requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
@@ -22,10 +22,17 @@ const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
-const isTeacher = ref(false)
-type StudentLanding = 'ready' | 'checking' | 'noAccess' | 'lookupFailed' | 'switchFailed'
-let loginHadPendingAction = false
+type StudentLanding = 'ready' | 'checking' | 'noAccess' | 'noLinkedLearner' | 'lookupFailed' | 'switchFailed'
 const studentLanding = ref<StudentLanding>('ready')
+const dualPortalAccess = ref(false)
+
+// Shared guides keep the reader on the article through password, SMS and session restoration.
+export function currentGuide() {
+  switch (window.location?.pathname) {
+    case '/guides/book-screening.html': return 'book-screening'
+    case '/guides/worksheet-upload.html': return 'worksheet-upload'
+  }
+}
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -169,9 +176,7 @@ export function useAuth() {
     signal?.throwIfAborted()
 
     sessionGeneration++
-    loginHadPendingAction = !!pendingAction.value
-    isTeacher.value = false
-    studentLanding.value = data.students?.length ? 'ready' : 'checking'
+    studentLanding.value = 'checking'
     isLoggedIn.value = true
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
@@ -189,14 +194,14 @@ export function useAuth() {
     }
     saveUserData()
 
-    if (students.value.length) void checkTeacherPermission()
-    else await routeWithoutStudents(data)
+    await resolveLanding(data)
 
     return data
   }
 
   const logout = () => {
     sessionGeneration++
+    dualPortalAccess.value = false
     studentLanding.value = 'ready'
     isLoggedIn.value = false
     userInfo.value = null
@@ -205,7 +210,6 @@ export function useAuth() {
     hasStudent.value = true
     selectedStudent.value = null
     defaultStudentId.value = null
-    isTeacher.value = false
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
     localStorage.removeItem('userRefreshToken')
@@ -265,89 +269,46 @@ export function useAuth() {
     return fetch(url, { ...options, headers })
   })
 
-  const checkTeacherPermission = async (): Promise<boolean | null> => {
-    const token = authToken.value || localStorage.getItem('authToken')
-    if (!token || isTokenExpired(token)) {
-      isTeacher.value = false
-      return null
-    }
-
+  async function enterTeacherPortal() {
     const generation = sessionGeneration
-    let allowed: boolean | null = null
+    studentLanding.value = 'checking'
     try {
-      const response = await fetch('/api/auth/check-teacher', {
-        headers: { 'Authorization': `Bearer ${token}` },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(ME_TIMEOUT_MS),
-      })
-      if (response.ok) {
-        const result = await response.json()
-        if (typeof result?.isTeacher === 'boolean') allowed = result.isTeacher
-      }
-    } catch { /* An unavailable permission check keeps the shortcut hidden. */ }
-    if (generation !== sessionGeneration || authToken.value !== token) return null
-    isTeacher.value = allowed === true
-    return allowed
+      if (await switchPortal('student', 'teacher', userInfo.value?.userId || '', authToken.value || '')) return
+    } catch { /* Keep the handoff retry available. */ }
+    if (sessionGeneration === generation) studentLanding.value = 'switchFailed'
   }
 
-  async function routeWithoutStudents(data: LoginResponse) {
-    if (data.studentLookupConfirmed !== true || data.hasStudent !== false || data.students?.length !== 0) {
+  async function resolveLanding(data: LoginResponse) {
+    dualPortalAccess.value = hasDualPortalAccess(data, userInfo.value?.userId || '')
+    if (data.isTeacher === true && data.studentPortalEnabled !== true && !currentGuide()) {
+      await enterTeacherPortal()
+      return
+    }
+    if (typeof data.isTeacher !== 'boolean' || !data.studentLookupConfirmed) {
       studentLanding.value = 'lookupFailed'
       return
     }
-
-    const generation = sessionGeneration
-    const accountId = userInfo.value?.userId
-    const token = authToken.value
-    const current = () => isLoggedIn.value && sessionGeneration === generation && userInfo.value?.userId === accountId
-    const teacher = await checkTeacherPermission()
-    if (!current() || !accountId || !token) return
-    if (teacher !== true) {
-      studentLanding.value = teacher === false ? 'noAccess' : 'lookupFailed'
-      return
-    }
-    try {
-      if (await switchPortal('student', 'teacher', accountId, token, { preserveDefaultOnDenial: true })) return
-    } catch { /* Keep the source session and offer a fresh access check. */ }
-    if (current()) studentLanding.value = 'switchFailed'
+    studentLanding.value = data.students?.length ? 'ready' : data.isTeacher ? 'noLinkedLearner' : 'noAccess'
   }
 
-  async function retryStudentLanding(stayOnSite = false) {
+  async function retryStudentLanding() {
     if (!isLoggedIn.value || studentLanding.value === 'checking') return
     const generation = sessionGeneration
-    const accountId = userInfo.value?.userId
     studentLanding.value = 'checking'
     try {
       const response = await apiFetch('/api/auth/me', { cache: 'no-store', signal: AbortSignal.timeout(ME_TIMEOUT_MS) })
       if (!response.ok) throw new Error()
       const data: LoginResponse = await response.json()
-      if (sessionGeneration !== generation || !isLoggedIn.value) return
-      if (!data.success || data.userInfo?.userId !== accountId || data.studentLookupConfirmed !== true || !Array.isArray(data.students)) {
-        studentLanding.value = 'lookupFailed'
-        return
-      }
-      students.value = data.students
-      hasStudent.value = data.students.length > 0
+      if (sessionGeneration !== generation) return
+      if (!data.success || data.userInfo?.userId !== userInfo.value?.userId) throw new Error()
+      students.value = data.students || []
+      hasStudent.value = students.value.length > 0
       initSelectedStudent()
       saveUserData()
-      if (hasStudent.value) {
-        void checkTeacherPermission()
-        if (!stayOnSite && !loginHadPendingAction && accountId && authToken.value) {
-          try {
-            await switchToDefaultPortal('student', accountId, authToken.value)
-          } catch { /* Student access was confirmed, so this site is available. */ }
-        }
-        if (sessionGeneration === generation) studentLanding.value = 'ready'
-      } else {
-        await routeWithoutStudents(data)
-      }
+      await resolveLanding(data)
     } catch {
-      if (sessionGeneration === generation && isLoggedIn.value) studentLanding.value = 'lookupFailed'
+      if (sessionGeneration === generation) studentLanding.value = 'lookupFailed'
     }
-  }
-
-  const navigateToPortal = async (target: PortalRole, remember: boolean) => {
-    if (!await switchPortal('student', target, userInfo.value?.userId || '', authToken.value || '', { remember })) showLogin()
   }
 
   const restoreSession = async () => {
@@ -367,7 +328,6 @@ export function useAuth() {
         isLoggedIn.value = false
         userInfo.value = null
         students.value = []
-        isTeacher.value = false
       },
     }
     let token: string
@@ -385,7 +345,7 @@ export function useAuth() {
 
     const loaded = loadUserData()
     if (loaded) {
-      if (!students.value.length) studentLanding.value = 'checking'
+      studentLanding.value = 'checking'
       initSelectedStudent()
       isLoggedIn.value = true
     }
@@ -399,30 +359,27 @@ export function useAuth() {
         signal: controller.signal,
       }))
 
-      if (response.ok) {
-          const data = await response.json()
-          // A logout or another sign-in while /me was in flight discards its answer.
-          if (data.success && authToken.value && generation === sessionGeneration) {
-            userInfo.value = data.userInfo
-            students.value = data.students || []
-            hasStudent.value = data.hasStudent !== false
-            studentLanding.value = !hasStudent.value && data.studentLookupConfirmed !== true ? 'lookupFailed' : 'ready'
-            initSelectedStudent()
-            isLoggedIn.value = true
-            saveUserData()
-          }
-
-          checkTeacherPermission()
-      }
-      } catch {
-      } finally {
-        clearTimeout(timer)
-        if (generation === sessionGeneration && isLoggedIn.value && studentLanding.value === 'checking')
-          studentLanding.value = 'lookupFailed'
-      }
+      if (!response.ok) return
+      const data: LoginResponse = await response.json()
+      if (!data.success || !data.userInfo || !authToken.value || generation !== sessionGeneration) return
+      userInfo.value = data.userInfo
+      students.value = data.students || []
+      hasStudent.value = data.hasStudent !== false
+      studentLanding.value = 'checking'
+      initSelectedStudent()
+      isLoggedIn.value = true
+      saveUserData()
+      await resolveLanding(data)
+    } catch {
+      // Keep the current session available for a retry after a transient failure.
+    } finally {
+      clearTimeout(timer)
+      if (generation === sessionGeneration && isLoggedIn.value && studentLanding.value === 'checking')
+        studentLanding.value = 'lookupFailed'
+    }
   }
 
-  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail)
+  // provide StudentContext for StudentSelector and RecordDetail
   // 本地 Student 类型含 SharedStudent 全部字段（id/name/isDefault），通过 as unknown as 适配 Ref 不变性
   provide(STUDENT_CONTEXT_KEY, {
     currentStudentId: computed(() => selectedStudent.value?.id ?? null),
@@ -448,7 +405,6 @@ export function useAuth() {
     showStudentSelector,
     defaultStudentId,
     pendingAction,
-    isTeacher,
     login,
     logout,
     showLogin,
@@ -459,10 +415,10 @@ export function useAuth() {
     closeStudentSelector,
     initSelectedStudent,
     apiFetch,
-    checkTeacherPermission,
     restoreSession,
-    navigateToPortal,
     studentLanding,
     retryStudentLanding,
+    dualPortalAccess,
+    enterTeacherPortal,
   }
 }

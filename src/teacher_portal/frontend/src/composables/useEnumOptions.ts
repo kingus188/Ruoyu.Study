@@ -53,25 +53,9 @@ export function useEnumOptions() {
     return enumMap.value.subject.get(value) ?? '其他'
   }
 
-  function getGradeName(value: number): string {
-    return enumMap.value.grade.get(value) ?? '其他'
-  }
-
-  function getUploadStatusName(value: number): string {
-    return enumMap.value.uploadStatus.get(value) ?? '未知'
-  }
-
-  function getReviewStatusName(value: number): string {
-    return enumMap.value.reviewStatus.get(value) ?? '未知'
-  }
-
   return {
     enumOptions,
-    enumMap,
     loadEnumOptions,
     getSubjectName,
-    getGradeName,
-    getUploadStatusName,
-    getReviewStatusName,
   }
 }

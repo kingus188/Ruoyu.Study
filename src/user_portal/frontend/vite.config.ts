@@ -1,9 +1,18 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import { randomUUID } from 'node:crypto'
+
+const buildId = randomUUID()
 
 export default defineConfig({
-  plugins: [vue()],
+  define: { 'import.meta.env.VITE_PORTAL_BUILD_ID': JSON.stringify(buildId) },
+  plugins: [vue(), {
+    name: 'portal-release-manifest',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ buildId }) })
+    },
+  }],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
@@ -32,6 +41,8 @@ export default defineConfig({
       // The administration console (ADR-0030) is its own page, so student bundles never load it.
       input: {
         index: resolve(__dirname, 'index.html'),
+        worksheetGuide: resolve(__dirname, 'guides/worksheet-upload.html'),
+        screeningGuide: resolve(__dirname, 'guides/book-screening.html'),
         console: resolve(__dirname, 'console/index.html'),
       },
       output: {

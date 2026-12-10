@@ -4,7 +4,9 @@ User Portal hosts the administration console for the student side of the platfor
 
 ## Current scope
 
-The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace the retired Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool).
+The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace the retired Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool). The side navigation lists them and the URL hash (`#students`, `#uploads`, `#quotes`) keeps the open one.
+
+On the Students page a student's short id copies the full id, which the Upload Records student filter takes. Upload Records filters by status with chips that apply at once; clicking a row opens the record. On the 激励语 page each line has an on/off switch, deleting asks for confirmation in a dialog, and typing a line shows it in a sign-in page preview.
 
 ### Students
 
@@ -45,11 +47,11 @@ Rotate and remove read the record first and answer `409 record_changed` when the
 
 Each group reports `created`, `not_authorized`, `rejected`, `unavailable` or `not_attempted`. The console stops after the first failed group. `not_authorized` means Emenda rejected the Portal credential. Rejections can include an `errorKind` for the page to display.
 
-A record Student has frozen for Mistake's processing answers `409 source_frozen`; rotating an image while the record is 处理中 is refused.
+Rotating an image while the record is 处理中 is refused.
 
 ### Login quotes
 
-The student sign-in page shows one random enabled line from Student's pool ([Login Quotes](../../../services/ruoyu.student/docs/modules/LoginQuotes.md)); the anonymous `GET /api/auth/login-quote` answers `{ text }`, null (the page shows its default line) when the pool is empty or Student does not answer within 2 seconds, with `no-store`. The page asks only while signed out.
+The student sign-in page shows one random enabled line from Student's pool ([Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md)); the anonymous `GET /api/auth/login-quote` answers `{ text }`, null (the page shows its default line) when the pool is empty or Student does not answer within 2 seconds, with `no-store`. The page asks only while signed out.
 
 | Console route | What it does |
 |---|---|

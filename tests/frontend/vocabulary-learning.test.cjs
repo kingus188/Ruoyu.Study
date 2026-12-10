@@ -38,10 +38,21 @@ function harness(fetcher, media = {}) {
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?hooks:name.endsWith('/useQuestionAudio')?audioModule:name.endsWith('/utils/uuid')?ids:name.endsWith('/types/vocabulary')?vocabularyTypes():{useAuth:()=>auth},context.exports)
  const scope=vue.effectScope(),state=scope.run(()=>context.exports.useVocabularyLearning())
- return {state,auth,requests,audio,storage,logs,timers,dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
+ return {state,auth,requests,audio,storage,logs,timers, get unmountHookCount() { return lifecycle.length }, dispose(){lifecycle.forEach(fn=>fn());scope.stop()}}
 }
 const reviewSnapshot = count => ({studentId:'student-a',localDate:'2026-10-11',allDue:count})
 const basic = (url,options) => response(url.includes('/reviews?')?reviewSnapshot(3):url.includes('/today?')?snapshot():url.includes('/questions/next?')?{status:'question',question}:score('Correct'))
+test('keyboard shortcuts do not register additional audio cleanup hooks', async () => {
+ const h = harness(basic)
+ try {
+  await flush()
+  const hooksAtSetup = h.unmountHookCount
+  for (const key of ['Escape', 'Enter', '1']) h.state.shortcut(key)
+  assert.equal(h.unmountHookCount, hooksAtSetup)
+ } finally {
+  h.dispose()
+ }
+})
 test('actual Vue learning component compiles and exposes options and correct answer only after scoring',()=>{
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
  const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0);compiler.compileScript(parsed.descriptor,{id:'learning'})
@@ -86,6 +97,19 @@ test('part-of-speech review displays its clue and answers by keyboard without re
  assert.match(after, /aria-label="播放英音"/)
  h.dispose()
 })
+test('the word card names the daily group and the footer shows keycap shortcuts', async () => {
+ let kind='New'
+ const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,kind}}):basic(url,options))
+ await flush();await h.state.start('new')
+ let html=layer(await rendered(h.state))
+ assert.match(html,/<span class="study-kind" data-kind="New">新词<\/span>/)
+ assert.match(html.replace(/<!--[\s\S]*?-->/g,''),/<kbd>1–4<\/kbd>选择<\/span><span><kbd>Enter<\/kbd>下一题<\/span><span><kbd>Esc<\/kbd>退出/)
+ assert.match(html,/aria-label="播放英音"><svg class="audio-icon"[\s\S]*?<span>英<\/span><\/button>/)
+ await h.state.answer('a');kind='Review';await h.state.next('review')
+ html=layer(await rendered(h.state))
+ assert.match(html,/<span class="study-kind" data-kind="Review">复习<\/span>/)
+ h.dispose()
+})
 test('a new question displays the saved word-family hint before answering', async () => {
  const familyQuestion={...question,prompt:'went',familySource:{word:'go',relationType:'past_tense',direction:'outgoing'}}
  const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:familyQuestion}):basic(url,options))
@@ -108,7 +132,7 @@ test('score survives failed today refresh and next failure, retry refresh does n
   if(url.includes('/next?')&&nextFails)return response(null,503)
   if(url.includes('/answer?'))refreshFails=true
   return basic(url,options)
- });await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.ok(h.state.error.value)
+ });await flush();await h.state.start('new');await h.state.answer('a');assert.equal(h.state.result.value.result,'Correct');assert.match(h.state.error.value,/答案已保存，进度刷新失败/)
  refreshFails=false;await h.state.retry();assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
  nextFails=true;await h.state.next();assert.equal(h.state.result.value.result,'Correct');assert.equal(h.state.question.value.id,'question');h.dispose()
 })
@@ -279,7 +303,7 @@ test('a stale learning queue hands off directly and retries the failed review re
 test('free review completion offers only the return to today',async()=>{
  let left=1;const h=harness((url,o)=>url.includes('/reviews/next?')?response(left?{status:'question',question:{...question,kind:'Review'}}:{status:'done',reason:'no-due-reviews'}):url.includes('/answer?')?(left=0,response(score('Wrong'))):free(url,o));await flush()
  await h.state.start('review');await h.state.answer('b');await h.state.next();assert.equal(h.state.finished.value,'no-due-reviews');assert.equal(h.state.nextMode.value,null)
- const html=layer(await rendered(h.state));assert.match(html,/到期复习已完成/);assert.match(html,/答对 <b>0<\/b> 题/);assert.doesNotMatch(html,/继续 ·|今天已打卡/);assert.match(html,/<button class="study-btn primary">返回今日<\/button>/);h.dispose()
+ const html=layer(await rendered(h.state));assert.match(html,/到期复习已完成/);assert.match(html,/<dt>答对<\/dt><dd><b>0<\/b>题<\/dd>/);assert.match(html,/aria-label="本轮正确率 0%"/);assert.doesNotMatch(html,/继续 ·|今天已打卡/);assert.match(html,/<button class="study-btn primary">返回今日<\/button>/);h.dispose()
 })
 test('exit closes the layer at any time, never submits the unscored question and refreshes today',async()=>{
  let learned=0,hold=false,resolve;const pending=new Promise(r=>resolve=r)
@@ -914,10 +938,11 @@ test('extra batches resume server word progress, stop at twenty and require an e
     :{status:'question',question:{...question,id:'extra-'+(++issued),kind:'Review'},extraBatch:{...batch}})
   }
   batch.completed++;if(batch.completed===20)batch.completedAt='2026-10-26T12:00:00Z'
-  return response({...score('Correct'),questionId:'extra-'+issued})
+  return response({...score('Correct'),questionId:'extra-'+issued,extraBatch:{...batch}})
  });await flush();assert.equal(h.state.canStartExtra.value,true)
  await h.state.start('extra');assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:7,total:20})
  await h.state.answer('a');assert.equal(h.state.progress.value[0].done,8)
+ assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,1)
  await h.state.exit();await h.state.start('extra');assert.equal(h.state.progress.value[0].done,8)
  while(batch.completed<20){await h.state.answer('a');if(batch.completed<20)await h.state.next()}
  assert.equal(h.state.progress.value[0].done,20);assert.match(layer(await rendered(h.state)),/>本组完成<\/button>/)
@@ -927,6 +952,26 @@ test('extra batches resume server word progress, stop at twenty and require an e
  const before=issued;await h.state.next('extra');assert.equal(issued,before)
  const completedId=batch.id;await h.state.start('extra');assert.notEqual(batch.id,completedId)
  assert.deepEqual({...h.state.progress.value[0]},{label:'本组复习进度',done:0,total:20});h.dispose()
+})
+
+test('a mismatched answer batch falls back to Today and a refresh failure still allows the next word', async () => {
+ const batch = {id:'batch-1',target:2,required:2,completed:0,completedAt:null}
+ let scored = false
+ const h = harness((url, options) => {
+  if (url.includes('/today?')) return scored ? response(null,503) : response({...snapshot(true),extraReviewBatch:batch})
+  if (url.includes('/next?')) return response({status:'question',question:{...question,id:scored?'q2':'q1'},extraBatch:{...batch,completed:scored?1:0}})
+  if (url.includes('/answer?')) { scored = true; return response({...score('Correct'),questionId:'q1',extraBatch:{...batch,id:'another-batch'}}) }
+  return basic(url, options)
+ })
+ await flush(); await h.state.start('extra'); await h.state.answer('a')
+ assert.match(h.state.error.value,/答案已保存/)
+ assert.equal(h.state.extraBatch.value.id,batch.id)
+ await h.state.next()
+ assert.equal(h.state.question.value.id,'q2')
+ assert.equal(h.state.extraBatch.value.completed,1)
+ assert.equal(h.requests.filter(r=>r.url.includes('/answer?')).length,1)
+ assert.equal(h.requests.filter(r=>r.url.includes('/today?')).length,2)
+ h.dispose()
 })
 
 test('extra issuance retry keeps the same batch request id and server progress',async()=>{
@@ -969,4 +1014,123 @@ test('plain HTTP can start an extra batch without crypto.randomUUID',async()=>{
  const id=JSON.parse(h.requests.find(r=>r.url.includes('/next?')).options.body).extraBatchId
  assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
  assert.equal(h.state.error.value,'');h.dispose()
+})
+
+test('the daily word count comes from dailyWords, keeps rising past the target and leaves unfinished words optional',async()=>{
+ const modes=[]
+ const h=harness((url,o)=>{
+  if(url.includes('/today?'))return response({...snapshot(),
+   newWords:{target:25,learned:5,exhausted:false},
+   learning:{required:25,completed:5,fillReviewRequired:0,fillReviewCompleted:0},
+   review:{inScopeRequired:25,inScopeCompleted:0,allDue:40},
+   dailyWords:{counted:80,target:50},dayCompleted:true,completedAt:'2026-10-11T10:00:00Z',canLearnExtra:true})
+  if(url.includes('/questions/next?'))modes.push(JSON.parse(o.body).mode)
+  return basic(url,o)
+ })
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:80,total:50})
+ assert.equal(h.state.dailyAvailable.value,true);assert.equal(h.state.recommended.value,'extra')
+ const html=await rendered(h.state)
+ assert.match(html,/今日学习进度<\/span><b>80 \/ 50<\/b>/);assert.match(html,/width:100%/)
+ assert.match(html,/今天已打卡/);assert.match(html,/今日任务还没做完，可以点「开始学习」接着做/)
+ assert.match(html,/<button>开始学习<\/button>/);assert.match(html,/<button data-recommended="true">再来一组<\/button>/)
+ await h.state.start('daily');assert.deepEqual(modes,['new']);h.dispose()
+})
+
+test('older snapshots without dailyWords keep the group counter and close daily work after the check-in',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(true),
+  learning:{required:1,completed:1,fillReviewRequired:0,fillReviewCompleted:0}}):basic(url,o))
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:2,total:2})
+ assert.equal(h.state.dailyAvailable.value,false)
+ assert.doesNotMatch(await rendered(h.state),/今日任务还没做完/);h.dispose()
+})
+
+test('a day without assigned words or without dailyWords gives unit practice no count of its own',async()=>{
+ let words={counted:12,target:0}
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),newWords:{target:0,learned:0},review:{inScopeRequired:0,inScopeCompleted:0,allDue:0},
+  dailyWords:words}):basic(url,o))
+ await flush()
+ assert.deepEqual({...h.state.dailyProgress.value},{label:'今日学习进度',done:0,total:0});assert.equal(h.state.dailyWords.value,null)
+ words=undefined;await h.state.refresh();assert.equal(h.state.dailyWords.value,null)
+ words={counted:3,target:2};await h.state.refresh();assert.deepEqual({...h.state.dailyWords.value},{done:3,total:2,checkedIn:false});h.dispose()
+})
+
+test('unit practice re-reads today when its summary opens and after it closes, after any read in flight',async()=>{
+ let hold=null
+ const h=harness((url,o)=>url.includes('/today?')&&hold?hold.then(()=>basic(url,o)):basic(url,o))
+ await flush()
+ const reads=()=>h.requests.filter(r=>r.url.includes('/today?')).length
+ const page=vue.ref('closed');h.state.followPractice(()=>page.value)
+ const before=reads()
+ page.value='pick';await flush();page.value='answer';await flush();assert.equal(reads(),before)
+ page.value='summary';await flush();assert.equal(reads(),before+1)
+ page.value='closed';await flush();assert.equal(reads(),before+2)
+ // The summary opens while the periodic read is in flight; a second read follows it.
+ let release;hold=new Promise(r=>release=r)
+ void h.state.refresh();await flush();assert.equal(reads(),before+3)
+ page.value='pick';await flush();page.value='summary';await flush();assert.equal(reads(),before+3)
+ hold=null;release();await flush();assert.equal(reads(),before+4);h.dispose()
+})
+
+test('optional daily work after the check-in names the reason it stopped',async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),review:{inScopeRequired:1,inScopeCompleted:0,allDue:5},
+  dailyWords:{counted:3,target:2},dayCompleted:true,canLearnExtra:true}):url.includes('/questions/next?')?response({status:'done',reason:'no-reviewable-due-cards'}):basic(url,o))
+ await flush();await h.state.start('daily')
+ assert.equal(h.state.finished.value,'no-reviewable-due-cards')
+ const html=layer(await rendered(h.state))
+ assert.match(html,/<h2>暂时无法出题<\/h2>/);assert.doesNotMatch(html,/今日学习已完成/);h.dispose()
+})
+
+test('the unit practice summary shows today\'s word count and the check-in only when today is known',async()=>{
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/UnitPracticePanel.vue'),'utf8')
+ const parsed=compiler.parse(source);assert.equal(parsed.errors.length,0)
+ const script=compiler.compileScript(parsed.descriptor,{id:'practice-ssr',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{practiceModes:[]},context.exports)
+ const p=vue.reactive({page:'summary',books:[],busy:false,error:'',retryAction:null,outstanding:0,membershipReady:true,added:new Set(),unavailable:new Set(),
+  modeLabel:()=>'选择',unitLabel:()=>'Unit 1',open(){},close(){},
+  session:{bookId:'book',unitId:'one',mode:'choice',round:1,total:3,firstPassCorrect:3,mistakes:[],roundAnswered:3,roundTotal:3}})
+ const render=daily=>renderToString(vue.createSSRApp(context.exports.default,{p,daily}))
+ assert.match(await render({done:32,total:50,checkedIn:false}),/今日已背 32 \/ 50 词<\/small>/)
+ assert.match(await render({done:52,total:50,checkedIn:true}),/今日已背 52 \/ 50 词 · ✓ 今日已打卡<\/small>/)
+ assert.doesNotMatch(await render(null),/今日已背/)
+})
+test('the unit practice summary shows the first-pass rate and each missed word\'s state, and unit tiles show word counts',async()=>{
+ const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/UnitPracticePanel.vue'),'utf8')
+ const script=compiler.compileScript(compiler.parse(source).descriptor,{id:'practice-ssr-2',inlineTemplate:true})
+ const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const context=vm.createContext({exports:{}})
+ vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:{practiceModes:[]},context.exports)
+ const miss=(word,corrected)=>({target:{word,meaningId:'m-'+word,meaning:'释义',partOfSpeech:'n.'},corrected})
+ const base={books:[],busy:false,error:'',retryAction:null,membershipReady:true,added:new Set(['m-two']),unavailable:new Set(),confirming:false,ready:true,
+  modeLabel:()=>'混合',unitLabel:()=>'Unit 2',open(){},close(){}}
+ const render=p=>renderToString(vue.createSSRApp(context.exports.default,{p:vue.reactive({...base,...p})}))
+ const summary=await render({page:'summary',outstanding:1,session:{bookId:'book',unitId:'u',mode:'mixed',round:1,total:28,firstPassCorrect:23,roundAnswered:28,roundTotal:28,
+  mistakes:[miss('one',false),miss('two',true)]}})
+ assert.equal(summary.match(/<strong>/g).length,1,'the cover keeps a single strong score')
+ assert.match(summary,/<strong>23<\/strong> \/ 28 题/)
+ assert.match(summary,/class="score-rate">82<small>%<\/small>/)
+ assert.match(summary,/class="miss"[^>]*>.*?待订正.*?\+ 生词本/s)
+ assert.match(summary,/class="miss corrected"[^>]*>.*?已订正.*?is-added[^>]*>\s*已加入\s*</s)
+ const pick=await render({page:'pick',session:null,selectedUnitId:'b',units:[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'',wordCount:0}]})
+ assert.match(pick,/<label class="unit"><input type="radio"[^>]*>.*?问候.*?20 词/s)
+ assert.match(pick,/<label class="unit selected"><input type="radio"[^>]*checked[^>]*>.*?Unit 2<\/span><span class="unit-meta"><!--v-if-->/s,'a unit without words shows no count')
+ assert.doesNotMatch(pick,/unit-tag/)
+ const session=(nextQuestion)=>({bookId:'book',unitId:'b',mode:'choice',round:1,total:28,firstPassCorrect:9,roundAnswered:12,roundTotal:28,nextQuestion,mistakes:[]})
+ const units=[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'学校',wordCount:30}]
+ const open=await render({page:'pick',bookId:'book',selectedUnitId:'a',confirming:true,units,session:session({questionId:'q'})})
+ assert.match(open,/学校.*?class="unit-tag is-open">未完成</s,'the unfinished session\'s unit is marked')
+ assert.match(open,/上次练习还没做完.*?上次：Unit 2 · 混合 · 12 \/ 28 题.*?替换并开始/s)
+ const done=await render({page:'pick',bookId:'book',selectedUnitId:'',units,session:session(null)})
+ assert.match(done,/class="unit-tag">上次练习</)
+ assert.doesNotMatch(await render({page:'pick',bookId:'other',selectedUnitId:'',units,session:session(null)}),/unit-tag/,'another book shows no marker')
+})
+// The Today header shows the server learning date (ADR-0025) and the capped percentage; a malformed date shows no subtitle.
+for (const [localDate, subtitle] of [['2026-10-11','10 月 11 日 · 周日'],['2026-03-02','3 月 2 日 · 周一'],['not-a-date',null]]) test(`Today header date for ${localDate}`,async()=>{
+ const h=harness((url,o)=>url.includes('/today?')?response({...snapshot(),localDate}):basic(url,o));await flush()
+ const html=await rendered(h.state)
+ if(subtitle)assert.ok(html.includes(`<small class="card-date">${subtitle}</small>`),subtitle);else assert.doesNotMatch(html,/class="card-date"/)
+ assert.match(html,/class="card-percent"[^>]*>0<small>%<\/small>/);h.dispose()
 })

@@ -41,7 +41,7 @@ public sealed class EmendaTransportPrivacyTests
         var image = new FormFile(bytes, 0, bytes.Length, "images", "private.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
         var error = await Assert.ThrowsAsync<EmendaFailureException>(() => provider.GetRequiredService<IEmendaHttpClient>().UploadAsync("Opaque_Student-1", [image], deadline.Token));
         var wire = await serve;
-        wire.Should().StartWith("POST /api/intake/extractions/images HTTP/1.1");
+        wire.Should().StartWith("POST /api/intake/extractions/images?start=manual HTTP/1.1");
         var header = wire.Split("\r\n").Single(line => line.StartsWith("X-Emenda-Student-Assertion: ", StringComparison.OrdinalIgnoreCase));
         var assertion = header[(header.IndexOf(':') + 1)..].Trim();
         signing.Verify(assertion, "Opaque_Student-1");

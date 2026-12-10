@@ -18,6 +18,8 @@ export interface UserInfo {
 export type { LoginCredentials } from '@shared/types/auth'
 
 export interface LoginResponse {
+  isTeacher?: boolean
+  studentPortalEnabled?: boolean
   studentLookupConfirmed?: boolean
   success: boolean
   message?: string

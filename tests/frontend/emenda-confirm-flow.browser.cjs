@@ -1,4 +1,4 @@
-// Exercise both built portals against the same versioned worksheet and shared review state.
+// Two linked family sessions exercise version conflicts and older review receipts without jobDeleted.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -31,7 +31,7 @@ async function run() {
     }
     const initialCrop = await renderedCrop({...q12,y1:q12.y1-.055})
     const completeCrop = await renderedCrop(q12)
-    let adjustmentStarted, releaseAdjustment, adjustmentWrites
+    let adjustmentStarted, releaseAdjustment, adjustmentWrites, processing
     let missingCrop = await renderedCrop(q13)
     let version, questions, reviews, savedBy, reviewWrites, crops
     function question(n, statement, answer, evidence, r) {
@@ -40,20 +40,27 @@ async function run() {
         itemId:'item-'+n, itemDeleted:false, images:[{sourceId:r.sourceId,width:650,height:150}] }
     }
     function reset() {
+      processing = false
       adjustmentStarted = Promise.withResolvers(); releaseAdjustment = Promise.withResolvers(); adjustmentWrites = 0
       version=2; crops=new Map([['q12',initialCrop]]); reviews=new Map([['q12',1]]); savedBy=[]; reviewWrites=0
       questions=[question(12,'解方程：3(x − 2) = 12。','x = 14/3','展开括号时漏乘了常数项。',{...q12,y1:q12.y1-.055})]
     }
     reset()
-    for (const [role,width,height] of [['user',390,844],['teacher',320,640]]) {
+    for (const [role,width,height] of [['user',390,844],['parent',320,640]]) {
       const p = await browser.newPage({viewport:{width,height},deviceScaleFactor:1.5,locale:'zh-CN',hasTouch:true})
       p.setDefaultTimeout(8000); p.on('pageerror', e=>errors.push(e.message))
       await p.route('**/api/emenda/**',async route=>{
         const pathname=new URL(route.request().url()).pathname
         const request=route.request(), ok=data=>route.fulfill({json:{success:true,data}})
-        if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:role==='user', canReview:true, canReadOriginals:true,
-          canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true, canAnalyzeRegion:true })
+        if (pathname.endsWith('/options')) return ok({ enabled:true, canUpload:true, canReview:true, canReadOriginals:true,
+          canAdjustQuestion:true, canReanalyze:true, canRemoveMistake:true })
+        const busy = () => route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_PROCESSING'}})
+        if (pathname.endsWith('/extractions') && processing) {
+          const result = await (await route.fetch()).json()
+          return ok(result.data.map(row => ({...row, reanalysisScope:'question', reanalysisStatus:'Running'})))
+        }
         if (pathname.endsWith('/sample-job')) {
+          if (processing) return busy()
           const result=await (await route.fetch()).json()
           return ok(withImageLinks({...result.data,version,questions,summary:{total:3,incorrect:questions.length},sources:[{id:'source-2',width:740,height:1080}]}))
         }
@@ -62,19 +69,20 @@ async function run() {
         if (pathname.includes('/images/') && view) return route.fulfill({contentType:'image/png',body:crops.get(id)})
         if (pathname.endsWith('/mistake')) return ok({id:view.itemId,reviewStatus:reviews.get(id),rootCause:id === 'q12' ? '没有把分配律用到括号里的每一项。' : ''})
         if (request.method()!=='POST') return route.continue()
+        if (processing) return busy()
         const body=request.postDataJSON()
         if (pathname.endsWith('/reanalyze')) {
           assert.deepEqual(Object.keys(body).sort(), ['expectedVersion','instruction','requestKey'])
           assert.equal(body.instruction, role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
           assert.equal(body.expectedVersion,version)
-          const correct = role === 'teacher'
+          const correct = role === 'parent'
           const added = question(13, '解方程：2x + 5 = 17。', correct ? 'x = 6' : 'x = 11',
             correct ? '原作答与参考答案相同。' : '移项时符号出错。', q13)
           added.includedByRequest = true
           if (correct) added.question.outcome = 'correct'
           questions.push(added); crops.set('q13', missingCrop); reviews.set('q13', 1)
           version++; savedBy.push(role)
-          return ok({jobId:'sample-job',version})
+          return route.fulfill({status:202,json:{success:true,data:{jobId:'sample-job',requestKey:body.requestKey,status:'Queued'}}})
         }
         const conflict = () => route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_CONFLICT'}})
         if (body.expectedVersion !== version) return conflict()
@@ -86,10 +94,8 @@ async function run() {
           adjustmentStarted.resolve()
           await releaseAdjustment.promise
           if (reviews.get(id) !== 1 || body.expectedVersion !== version) return conflict()
-          view.question.regions = [q12]
-          crops.set(id, completeCrop)
-          adjustmentWrites++
-          return ok({jobId:'sample-job',questionId:id,version:++version})
+          processing = true
+          return route.fulfill({status:202,json:{success:true,data:{jobId:'sample-job',questionId:id,requestKey:body.requestKey,status:'Queued'}}})
         }
         if (pathname.endsWith('/remove-mistake')) {
           if (reviews.get(id) !== 1) return route.fulfill({status:409,json:{success:false,errorCode:'EMENDA_REVIEW_REJECTED'}})
@@ -105,7 +111,7 @@ async function run() {
         }
         return route.continue()
       })
-      await p.goto(base+(role==='user'?'/':'/'+role+'/'))
+      await p.goto(base+'/')
       await p.locator('.login-landing-btn').click()
       await p.getByLabel('账号',{exact:true}).fill('fixture-account')
       await p.getByLabel('密码',{exact:true}).fill('fixture-password')
@@ -120,7 +126,7 @@ async function run() {
     for (const portal of portals) {
       reset()
       const {role,p}=portal
-      if (role === 'teacher') {
+      if (role === 'parent') {
         await paper.locator('article').nth(2).locator('.work').evaluate(node => { node.innerHTML = '解：2x = 17 − 5 = 12<br>　　　x = 6' })
         original = await paper.screenshot()
         missingCrop = await renderedCrop(q13)
@@ -134,7 +140,7 @@ async function run() {
 
       await portal.open()
       await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
-      const countHeading = count => p.getByRole('heading',{name:(role === 'teacher' ? '任教学科识别' : '识别')+' 3 题 · 收录 '+count+' 题',exact:true})
+      const countHeading = count => p.getByRole('heading',{name:('识别')+' 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
       const savedCause = '错因：没有把分配律用到括号里的每一项。'
       await card(12).getByText(savedCause, {exact:true}).waitFor()
@@ -170,7 +176,7 @@ async function run() {
       await retryRead.waitFor()
       assert.equal(await confirm(card(12)).count(), 0)
       if (output) {
-        await p.setViewportSize(role === 'teacher' ? { width: 1280, height: 900 } : mobile)
+        await p.setViewportSize(role === 'parent' ? { width: 1280, height: 900 } : mobile)
         await retryRead.scrollIntoViewIfNeeded()
         await p.locator('dialog.extraction-dialog[open]').screenshot({
           path: path.join(output, role + '-confirmed-read-failure.png'), animations: 'disabled'
@@ -201,11 +207,12 @@ async function run() {
       await addDialog.getByRole('textbox').fill(role === 'user' ? '第13题也是错题' : '虽然第13题做对了，但是我依然想加入错题本')
       await capture('add-instruction')
       await addDialog.getByRole('button',{name:'开始分析'}).click()
+      await p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+      await portal.open()
       await card(13).waitFor()
       assert.equal(await card(13).locator('.root-cause').count(), 0)
-      await p.waitForFunction(()=>document.activeElement?.classList.contains('recognition-summary'))
       await countHeading(2).waitFor()
-      if (role === 'teacher') {
+      if (role === 'parent') {
         const summary = p.getByRole('region', { name: '识别结果概览' })
         await summary.getByText('判错 1', { exact: true }).waitFor()
         await summary.getByText('主动收录 1', { exact: true }).waitFor()
@@ -248,18 +255,68 @@ async function run() {
       await portal.open()
       await remove(card(12)).click()
       await card(12).getByRole('button',{name:'确定移除'}).click()
-      await p.getByText('已移除这道错题，并清理了关联题图。').waitFor()
+      await p.getByText('这道错题已从本次清单移除。').waitFor()
       await card(12).waitFor({state:'detached'})
       assert(!crops.has('q12')); assert.equal(questions.length,0)
       console.log(role+': inline prompts, pending-only removal, task reanalysis and shared confirmation passed')
     }
-    const [learner, teacher] = portals
-    await teacher.p.setViewportSize({width:1280,height:900})
+    // Check the viewport deep inside a mobile upload, including the network read after removal.
+    const student = portals[0]
+    for (const [action, number, focus] of [['移除', 19, 20], ['确认', 19, 19], ['移除', 24, 23]]) {
+      reset()
+      for (let n = 13; n <= 24; n++) {
+        questions.push(question(n, '题目 ' + n, '作答', '判定依据', q13))
+        crops.set('q' + n, completeCrop); reviews.set('q' + n, 1)
+      }
+      await student.open()
+      const page = student.p, scroller = page.locator('dialog[open] .detail-body')
+      const card = page.locator('[data-question-id=q' + number + ']')
+      await card.getByRole('button', {name:action, exact:true}).click()
+      const commit = card.getByRole('button', {name:action === '确认' ? '确定收录' : '确定移除'})
+      await commit.scrollIntoViewIfNeeded()
+      // Leave room above a visible question so that forcing it to the top would be observable.
+      await card.evaluate(el => {
+        const body = el.closest('.detail-body')
+        if (body.clientHeight > el.clientHeight + 110)
+          body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 100
+      })
+      const offset = el => el.getBoundingClientRect().top - el.closest('.detail-body').getBoundingClientRect().top
+      const oldTop = await card.evaluate(offset)
+      const before = await scroller.evaluate(el => el.scrollTop)
+      assert(before > 1000)
+      const started = Promise.withResolvers(), resume = Promise.withResolvers()
+      if (action === '移除') {
+        await page.route('**/extractions/sample-job?*', async route => {
+          started.resolve(); await resume.promise; await route.fallback()
+        }, {times:1})
+      }
+      await commit.click()
+      if (action === '移除') {
+        await started.promise
+        const visible = await card.isVisible(), during = await scroller.evaluate(el => el.scrollTop)
+        resume.resolve()
+        await page.getByText('这道错题已从本次清单移除。').waitFor()
+        assert(visible, 'keep the current question visible while fetching the updated upload')
+        assert(Math.abs(during - before) < 80)
+      }
+      const id = 'q' + focus
+      await page.waitForFunction(id => document.activeElement?.getAttribute('data-question-id') === id, id)
+      if (action === '确认') {
+        assert(oldTop > 50, 'the test begins with the card below the top of the viewport')
+        assert(Math.abs(await card.evaluate(offset) - oldTop) < 60, 'a visible confirmation must not snap to the top')
+      }
+      assert(await page.locator('[data-question-id=' + id + ']').evaluate(el => {
+        const rect = el.getBoundingClientRect(), body = el.closest('.detail-body').getBoundingClientRect()
+        return rect.bottom > body.top && rect.top < body.bottom
+      }))
+    }
+    const [learner, parent] = portals
+    await parent.p.setViewportSize({width:1280,height:900})
     const learnerCard = learner.p.locator('[data-question-id=q12]')
-    const teacherCard = teacher.p.locator('[data-question-id=q12]')
+    const parentCard = parent.p.locator('[data-question-id=q12]')
     async function startEdit() {
       reset()
-      await Promise.all([learner.open(), teacher.open()])
+      await Promise.all([learner.open(), parent.open()])
       await learnerCard.getByRole('button',{name:'修改',exact:true}).click()
       await learnerCard.getByRole('textbox').first().fill('请把解答的最后一行也裁进来。')
       await learnerCard.getByRole('button',{name:'调整题目',exact:true}).click()
@@ -267,8 +324,8 @@ async function run() {
       await learnerCard.getByRole('button',{name:'处理中…'}).waitFor()
     }
     async function confirmTeacher() {
-      await teacherCard.getByRole('button',{name:'确认',exact:true}).click()
-      await teacherCard.getByRole('button',{name:'确定收录'}).click()
+      await parentCard.getByRole('button',{name:'确认',exact:true}).click()
+      await parentCard.getByRole('button',{name:'确定收录'}).click()
     }
     async function captureRace(portal, card, file) {
       if (!output) return
@@ -283,7 +340,7 @@ async function run() {
     await startEdit()
     await captureRace(learner,learnerCard,'race-1-student-editing')
     await confirmTeacher()
-    await teacherCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
+    await parentCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
     releaseAdjustment.resolve()
     await learnerCard.getByText('这道题已确认，本次修改未应用。').waitFor()
     assert(await learnerCard.getByRole('button',{name:/已确认.*展开/}).isVisible())
@@ -293,14 +350,22 @@ async function run() {
     await captureRace(learner,learnerCard,'race-2-student-confirmed')
     await startEdit()
     releaseAdjustment.resolve()
-    await learnerCard.getByText('本次修改已保存。').waitFor()
+    await learner.p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+    const locked = learner.p.locator('.upload-card[aria-disabled=true]').first()
+    await locked.getByText('正在修改题目', {exact:true}).waitFor()
+    await locked.dispatchEvent('click')
+    await locked.locator('.upload-thumb').dispatchEvent('click')
+    await locked.dispatchEvent('keydown', {key:'Enter'})
+    assert.equal(await learner.p.locator('dialog.extraction-dialog[open]').count(), 0)
     await confirmTeacher()
-    await teacherCard.getByText('这道题已修改，请核对最新题图后再确认。').waitFor()
-    assert.equal(adjustmentWrites,1); assert.equal(version,3); assert.equal(reviewWrites,0)
-    assert.equal(crops.get('q12'),completeCrop); assert.equal(reviews.get('q12'),1)
-    await captureRace(teacher,teacherCard,'race-3-teacher-review')
+    await parent.p.locator('dialog.extraction-dialog').waitFor({state:'hidden'})
+    assert.equal(reviewWrites,0)
+    questions[0].question.regions = [q12]; crops.set('q12',completeCrop)
+    adjustmentWrites++; version++; processing = false
+    await parent.open()
+    assert.equal(crops.get('q12'),completeCrop)
     await confirmTeacher()
-    await teacherCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
+    await parentCard.getByRole('button',{name:/已确认.*展开/}).waitFor()
     assert.equal(reviewWrites,1)
     console.log('Confirmation-first and adjustment-first races passed across two signed-in sessions.')
     for (const {p} of portals) await p.unrouteAll({behavior:'wait'})

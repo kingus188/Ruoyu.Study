@@ -5,67 +5,85 @@
       <div v-if="!detail" class="cx-state" aria-busy="true">{{ loadFailed ? '无法加载这条记录' : '正在加载…' }}</div>
 
       <template v-else>
-        <dl class="facts">
+        <dl class="cx-facts">
           <div><dt>学生</dt><dd>{{ detail.studentName || detail.studentId }}</dd></div>
-          <div><dt>状态</dt><dd>{{ uploadStatusLabel(detail.status) }}</dd></div>
-          <div><dt>上传时间</dt><dd>{{ formatDateTime(detail.createdAt) }}</dd></div>
+          <div><dt>状态</dt><dd><span class="cx-status" :class="statusTone(detail.status)">{{ uploadStatusLabel(detail.status) }}</span></dd></div>
+          <div><dt>上传时间</dt><dd class="cx-num">{{ formatDateTime(detail.createdAt) }}</dd></div>
           <div v-if="detail.comments"><dt>备注</dt><dd>{{ detail.comments }}</dd></div>
           <div v-if="detail.returnReason"><dt>退回原因</dt><dd>{{ detail.returnReason }}</dd></div>
         </dl>
 
         <div class="status-row">
-          <label class="cx-field status-field">
+          <label class="status-field">
             <span>重置状态</span>
             <select v-model.number="targetStatus" class="cx-select">
               <option v-for="s in RESETTABLE_STATUSES" :key="s" :value="s">{{ uploadStatusLabel(s) }}</option>
             </select>
           </label>
           <button type="button" class="cx-btn" :disabled="busy || targetStatus === detail.status" @click="resetStatus">设为此状态</button>
-          <span class="cx-muted">设为“待处理”或“处理中”都会交给错题服务自动处理。</span>
+          <span class="cx-muted status-note">设为“待处理”或“处理中”都会交给错题服务自动处理。</span>
         </div>
 
-        <h3 class="section">图片（{{ detail.images.length }} 张）</h3>
+        <h3 class="cx-section-title section-head">
+          <span>图片 <em>{{ detail.images.length }}</em></span>
+          <small v-if="picked.length" class="picked-count">已选 {{ picked.length }} 张</small>
+        </h3>
         <div class="images">
-          <figure v-for="image in detail.images" :key="image.path" class="image" :class="{ picked: picked.includes(image.index) }">
-            <a :href="imageUrl(image.path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${image.index + 1} 张原图`">
+          <figure v-for="image in detail.images" :key="image.path" class="image" :class="{ picked: picked.includes(image.index), locked: !isMistakeImage(image) }">
+            <a class="image-frame" :href="imageUrl(image.path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${image.index + 1} 张原图`">
               <img :src="imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
+              <span v-if="!isMistakeImage(image)" class="image-type">非错题图片</span>
+              <span class="image-open" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
             </a>
             <figcaption>
               <label class="pick" :title="isMistakeImage(image) ? undefined : '不是错题图片，不能分配'">
                 <input v-model="picked" type="checkbox" :value="image.index" :disabled="!isMistakeImage(image)">第 {{ image.index + 1 }} 张
               </label>
               <span class="image-actions">
-                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向左转`" @click="rotate(image, 270)">左转</button>
-                <button type="button" class="cx-link" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向右转`" @click="rotate(image, 90)">右转</button>
-                <button type="button" class="cx-link cx-link-danger" :disabled="busy" :aria-label="`删除第 ${image.index + 1} 张`" @click="removing = image">删除</button>
+                <button type="button" class="cx-icon-btn" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向左转`" title="向左转" @click="rotate(image, 270)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 1 1 1.6 7.6"/><path d="M4 4v5h5"/></svg>
+                </button>
+                <button type="button" class="cx-icon-btn" :disabled="busy" :aria-label="`第 ${image.index + 1} 张向右转`" title="向右转" @click="rotate(image, 90)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9a8 8 0 1 0-1.6 7.6"/><path d="M20 4v5h-5"/></svg>
+                </button>
+                <button type="button" class="cx-icon-btn is-danger" :disabled="busy" :aria-label="`删除第 ${image.index + 1} 张`" title="删除" @click="removing = image">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+                </button>
               </span>
             </figcaption>
           </figure>
         </div>
 
-        <h3 class="section">分配为错题</h3>
-        <p class="cx-muted">勾选上面的图片，选好学科和年级后加入分组；每组会创建为一道错题。全部加好后一起提交。</p>
-        <div class="group-form">
-          <select v-model.number="draft.subject" class="cx-select" aria-label="学科">
-            <option :value="0" disabled>学科</option>
-            <option v-for="s in options?.subjects ?? []" :key="s.value" :value="s.value">{{ s.label }}</option>
-          </select>
-          <select v-model.number="draft.grade" class="cx-select" aria-label="年级">
-            <option :value="0" disabled>年级</option>
-            <option v-for="g in options?.grades ?? []" :key="g.value" :value="g.value">{{ g.label }}</option>
-          </select>
-          <input v-model="draft.comments" class="cx-input group-comment" maxlength="2000" placeholder="备注（可选）" aria-label="备注">
-          <button type="button" class="cx-btn" :disabled="busy" @click="addGroup">加入分组</button>
-        </div>
-
-        <div v-for="(group, i) in groups" :key="group.requestKey" class="cx-list-row">
-          <div>
-            <strong>第 {{ i + 1 }} 组 · {{ optionLabel(options?.subjects ?? [], group.subject) }} · {{ optionLabel(options?.grades ?? [], group.grade) }}</strong>
-            <span class="cx-muted">图片 {{ group.imageIndices.map(n => n + 1).join('、') }}<template v-if="group.comments"> · {{ group.comments }}</template></span>
-            <span v-if="group.state" class="group-state" :class="group.state === 'created' ? 'ok' : 'bad'">{{ assignStateMessage(group.state, group.errorKind) }}</span>
+        <section class="assign">
+          <h3 class="cx-section-title">分配为错题</h3>
+          <p class="cx-muted assign-lead">勾选上面的图片，选好学科和年级后加入分组；每组会创建为一道错题。全部加好后一起提交。</p>
+          <div class="group-form">
+            <select v-model.number="draft.subject" class="cx-select" aria-label="学科">
+              <option :value="0" disabled>学科</option>
+              <option v-for="s in options?.subjects ?? []" :key="s.value" :value="s.value">{{ s.label }}</option>
+            </select>
+            <select v-model.number="draft.grade" class="cx-select" aria-label="年级">
+              <option :value="0" disabled>年级</option>
+              <option v-for="g in options?.grades ?? []" :key="g.value" :value="g.value">{{ g.label }}</option>
+            </select>
+            <input v-model="draft.comments" class="cx-input group-comment" maxlength="2000" placeholder="备注（可选）" aria-label="备注">
+            <button type="button" class="cx-btn" :disabled="busy" @click="addGroup">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>加入分组<template v-if="picked.length">（{{ picked.length }} 张）</template>
+            </button>
           </div>
-          <button v-if="group.state !== 'created'" type="button" class="cx-link cx-link-danger" :disabled="busy" @click="groups.splice(i, 1)">移除</button>
-        </div>
+
+          <div v-if="groups.length" class="cx-list groups">
+            <div v-for="(group, i) in groups" :key="group.requestKey" class="cx-list-row">
+              <span class="group-index" :class="group.state === 'created' ? 'ok' : group.state ? 'bad' : ''" aria-hidden="true">{{ i + 1 }}</span>
+              <div class="group-copy">
+                <strong>第 {{ i + 1 }} 组 · {{ optionLabel(options?.subjects ?? [], group.subject) }} · {{ optionLabel(options?.grades ?? [], group.grade) }}</strong>
+                <span class="cx-muted">图片 {{ group.imageIndices.map(n => n + 1).join('、') }}<template v-if="group.comments"> · {{ group.comments }}</template></span>
+                <span v-if="group.state" class="group-state" :class="group.state === 'created' ? 'ok' : 'bad'">{{ assignStateMessage(group.state, group.errorKind) }}</span>
+              </div>
+              <button v-if="group.state !== 'created'" type="button" class="cx-link cx-link-danger" :disabled="busy" @click="groups.splice(i, 1)">移除</button>
+            </div>
+          </div>
+        </section>
       </template>
     </template>
 
@@ -117,6 +135,8 @@ const removing = ref<ConsoleUploadImage | null>(null)
 let groupsRevision: string | null = null
 let sequence = 0
 
+const STATUS_TONES: Record<number, string> = { 1: 'cx-status--warn', 2: 'cx-status--info', 3: 'cx-status--info', 4: 'cx-status--danger', 5: 'cx-status--muted' }
+const statusTone = (status: number) => STATUS_TONES[status] ?? 'cx-status--muted'
 const pending = computed(() => groups.value.filter(g => g.state !== 'created'))
 const base = () => `/api/console/uploads/${props.record!.studentId}/${props.record!.id}`
 
@@ -257,92 +277,227 @@ function assign() {
 </script>
 
 <style scoped>
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px 18px;
-  margin-bottom: 16px;
-}
-
-.facts dt {
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-}
-
-.facts dd {
-  margin-top: 2px;
-  font-size: 14px;
-  word-break: break-all;
-}
-
 .status-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
 }
 
 .status-field {
-  margin-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
-.section {
-  margin: 20px 0 10px;
-  font-size: 14px;
+.status-note {
+  flex: 1 1 220px;
+  font-size: 12px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+
+.section-head em {
+  margin-left: 4px;
+  color: var(--color-text-muted);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.picked-count {
+  color: var(--color-brand);
+  font-size: 12px;
   font-weight: 500;
 }
 
 .images {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 12px;
 }
 
 .image {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 12px;
+  background: var(--paper-high);
   overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.image:hover {
+  border-color: var(--color-border-hover);
 }
 
 .image.picked {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 1px var(--color-brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-brand) 30%, transparent);
 }
 
-.image img {
+.image-frame {
+  position: relative;
+  display: block;
+  background: var(--color-surface-subtle);
+}
+
+.image-frame img {
   display: block;
   width: 100%;
-  height: 160px;
+  height: 168px;
   object-fit: contain;
-  background: var(--color-surface-subtle);
+}
+
+.image-frame:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+
+.image-type {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(24, 34, 28, 0.66);
+  color: #fbf8f0;
+  font-size: 11px;
+}
+
+.image-open {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: rgba(251, 248, 240, 0.92);
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.image-frame:hover .image-open,
+.image-frame:focus-visible .image-open {
+  opacity: 1;
 }
 
 .image figcaption {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 8px;
-  font-size: 13px;
+  padding: 6px 6px 6px 10px;
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: 12.5px;
 }
 
 .pick {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   cursor: pointer;
+  font-weight: 500;
+}
+
+.pick input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-brand);
+}
+
+.image.locked .pick {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.image-actions {
+  display: inline-flex;
+}
+
+.image-actions .cx-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.assign {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 55%, var(--paper-high));
+}
+
+.assign .cx-section-title {
+  margin-top: 0;
+}
+
+.assign-lead {
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 
 .group-form {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 10px 0;
+  margin-top: 12px;
 }
 
 .group-comment {
   flex: 1 1 200px;
+}
+
+.groups {
+  margin-top: 12px;
+}
+
+.groups .cx-list-row {
+  justify-content: flex-start;
+}
+
+.group-index {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group-index.ok {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.group-index.bad {
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+}
+
+.group-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-copy .cx-muted {
+  display: block;
+  font-size: 12px;
 }
 
 .group-state {
@@ -357,5 +512,30 @@ function assign() {
 
 .group-state.bad {
   color: var(--color-accent-red);
+}
+
+@media (max-width: 640px) {
+  .images {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .image-frame img {
+    height: 132px;
+  }
+
+  .image figcaption {
+    flex-wrap: wrap;
+    padding-left: 8px;
+  }
+
+  .image-open {
+    opacity: 1;
+  }
+
+  .assign {
+    margin-inline: -4px;
+    padding: 14px 12px;
+  }
 }
 </style>

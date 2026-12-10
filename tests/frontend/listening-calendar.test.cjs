@@ -92,3 +92,51 @@ test('closing cancels pending detail and a student switch folds and clears previ
  assert.equal(p.ui.details.value,null);assert.doesNotMatch(await p.html(),/<li>/)
  p.ui.toggle();p.props.studentId='student-b';await flush();assert.equal(p.ui.open.value,false);assert.equal(p.ui.details.value,null);assert.equal(p.ui.calendar.value.studentId,'student-b');p.dispose()
 })
+
+test('open month marks today, meters unfinished days, explains the goal per day and dedupes repeated paths',async()=>{
+ const days=[['2026-10-25',null,false,'noData'],['2026-10-26',240000,false,'missed'],['2026-10-27',270000,false,'pending'],['2026-10-28',null,false,'future']]
+ const month=id=>({...calendar(id),days:days.map(([date,listenedMs,completed,state])=>({date,listenedMs,completed,state}))})
+ const day=(id,date)=>{const row=days.find(d=>d[0]===date);return{...detail(id,date),listenedMs:row[1],completed:row[2],totalCount:row[1]?2:0,items:row[1]?detail(id,'2026-10-27').items:[]}}
+ const p=page(false,(url,options,id)=>Promise.resolve(reply(url.includes('listening-days')?day(id,url.match(/\d{4}-\d{2}-\d{2}/)[0]):month(id))))
+ await flush();p.ui.toggle();await flush();let html=await p.html()
+ assert.match(html,/class="day pending selected today"[^>]*aria-pressed="true" aria-current="date"/)
+ assert.equal((html.match(/class="day-meter"/g)||[]).length,2,'only missed and pending days show the ten-minute meter')
+ assert.match(html,/10月27日 周二 · 今天/);assert.match(html,/今日未完成/);assert.match(html,/再听超过 5分30秒 即可打卡/)
+ assert.match(html,/教材 · Unit 1 &gt; Section A/);assert.doesNotMatch(html,/Unit 1 · Unit 1/)
+ await p.ui.select('2026-10-26');html=await p.html();assert.match(html,/未打卡/);assert.match(html,/当天未超过 10 分钟/)
+ await p.ui.select('2026-10-25');html=await p.html();assert.match(html,/暂无统计数据/);assert.doesNotMatch(html,/status-pill/)
+ days[2][1]=600000;await p.ui.select('2026-10-27');assert.match(await p.html(),/再多听一会儿即可打卡/)
+ p.dispose()
+})
+
+test('progress, legend and goal notes follow the goalMs that Studia returns',async()=>{
+ const days=[['2026-10-26',700000,false,'missed'],['2026-10-27',450000,false,'pending']]
+ const month=id=>({...calendar(id),goalMs:900000,days:days.map(([date,listenedMs,completed,state])=>({date,listenedMs,completed,state}))})
+ const day=(id,date)=>{const row=days.find(d=>d[0]===date);return{...detail(id,date),goalMs:900000,listenedMs:row[1],completed:row[2]}}
+ const p=page(false,(url,options,id)=>Promise.resolve(reply(url.includes('listening-days')?day(id,url.match(/\d{4}-\d{2}-\d{2}/)[0]):month(id))))
+ await flush();assert.equal(p.ui.todayProgress.value,0.5,'the folded ring measures today against the server goal')
+ p.ui.toggle();await flush();let html=await p.html()
+ assert.match(html,/每日有效收听超过 15 分钟即打卡/);assert.match(html,/未满 15 分钟/);assert.doesNotMatch(html,/10 分钟/)
+ assert.match(html,/再听超过 7分30秒 即可打卡/);assert.match(html,/style="width:50%;?"/)
+ await p.ui.select('2026-10-26');html=await p.html();assert.match(html,/当天未超过 15 分钟/)
+ p.dispose()
+})
+
+test('a past month offers a way back to this month and arrow keys skip future days',async()=>{
+ const p=page(false,(url,options,id)=>{
+  if(url.includes('listening-days'))return Promise.resolve(reply(detail(id,url.match(/\d{4}-\d{2}-\d{2}/)[0])))
+  const data=calendar(id);if(url.includes('month=2026-09'))Object.assign(data,{month:'2026-09',trackingFrom:'2026-09-01',days:[{date:'2026-09-30',listenedMs:650000,completed:true,state:'checkedIn'}]})
+  return Promise.resolve(reply(data))
+ })
+ await flush();p.ui.toggle();await flush()
+ await p.ui.load('2026-09');await flush();let html=await p.html()
+ assert.match(html,/2026年9月<\/strong>/);assert.match(html,/回到本月/)
+ p.ui.goToCurrent();await flush();html=await p.html()
+ assert.equal(p.ui.calendar.value.month,'2026-10');assert.doesNotMatch(html,/回到本月/);assert.equal(p.ui.details.value.date,'2026-10-27')
+ const focused=[],button=date=>({dataset:{date},focus:()=>focused.push(date)})
+ const key=(key,date)=>{let prevented=false;const from={...button(date),closest:()=>from,parentElement:{querySelector:selector=>button(selector.match(/\d{4}-\d{2}-\d{2}/)[0])}};p.ui.moveFocus({key,target:from,preventDefault:()=>prevented=true});return prevented}
+ assert.equal(key('ArrowLeft','2026-10-27'),true);assert.deepEqual(focused,['2026-10-26'])
+ key('ArrowRight','2026-10-27');assert.deepEqual(focused,['2026-10-26'],'future days are not focus targets')
+ assert.equal(key('Enter','2026-10-27'),false,'other keys keep their default behavior')
+ p.dispose()
+})

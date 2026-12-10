@@ -92,6 +92,15 @@ builder.Services.AddHttpClient("IdentityService", client =>
 // BFF 是唯一鉴权边界：controller [Authorize] 拦截未认证请求，不透传 JWT 给 homework 服务。
 // homework 服务信任 BFF，不做鉴权。teacherId 由 BFF 从 JWT claims 读取后注入 body。
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("WorksheetCatalog", client =>
+{
+    if (Uri.TryCreate(builder.Configuration["WorksheetCatalog:Url"], UriKind.Absolute, out var uri)
+        && !string.IsNullOrWhiteSpace(builder.Configuration["WorksheetCatalog:ReaderKey"]))
+    {
+        client.BaseAddress = new Uri(uri.ToString().TrimEnd('/') + "/internal/v1/worksheet-catalog/");
+        client.DefaultRequestHeaders.Add("X-Worksheet-Reader", builder.Configuration["WorksheetCatalog:ReaderKey"]);
+    }
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["HomeworkService:Url"] ?? "http://localhost:5009");
@@ -141,11 +150,6 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
-// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
-// TTL=1h. Shared by ImageUploadController and UploadRecordController so append-images
-// can read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
-builder.Services.AddMemoryCache();
-builder.Services.AddMistakeImages();
 
 // HTTP listen port is hardcoded to 5004 (not configurable via ASPNETCORE_URLS).
 // host port mapping is controlled by start-api.sh: -p ${Port}:5004.
@@ -248,6 +252,16 @@ using (var scope = app.Services.CreateScope())
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         // A legacy database gets its migrations stamped without running; this recreates login_quote there.
         await DatabaseInitializer.InitializeAsync(db, loggerFactory, LoginQuoteModel.TableCreationSql);
+        // Older EnsureCreated databases can have all migration IDs stamped without applying column changes.
+        await db.Database.ExecuteSqlRawAsync("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
+                               AND table_name = 'teacher_accounts' AND column_name = 'student_portal_enabled') THEN
+                    ALTER TABLE teacher_accounts ADD COLUMN IF NOT EXISTS student_portal_enabled boolean NOT NULL DEFAULT false;
+                END IF;
+            END $$;
+            """);
     }
     else
     {

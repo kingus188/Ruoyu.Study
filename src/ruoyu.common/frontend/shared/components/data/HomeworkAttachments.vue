@@ -1,5 +1,10 @@
 <template>
-  <div v-if="images.length || links.length" class="assignment-attachments">
+  <div v-if="images.length || links.length || worksheet" class="assignment-attachments">
+    <section v-if="worksheet" class="worksheet-download">
+      <div><h3>作业题单</h3><span>{{ worksheet.displayName }}</span></div>
+      <button type="button" :disabled="downloading" @click="download">{{downloading?'下载中…':'下载题单 PDF'}}</button>
+      <p v-if="downloadError" role="alert">{{downloadError}}</p>
+    </section>
     <section v-if="images.length" class="attachment-section" aria-label="附件">
       <h3>附件<span class="attachment-count">{{ images.length }} 张</span></h3>
       <div class="attachment-images">
@@ -30,7 +35,21 @@ import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
 import { resolveImageUrl } from '../../utils/url'
 export interface HomeworkAttachment { id?: string; kind: string; imagePath?: string | null; url?: string | null; displayName?: string | null; sortOrder?: number }
-const props = defineProps<{ attachments?: HomeworkAttachment[] | null }>()
+const props = defineProps<{ attachments?: HomeworkAttachment[] | null; fetcher?: (url:string)=>Promise<Response>; studentId?:string }>()
+const worksheet = computed(()=>props.attachments?.find(a=>a.kind==='worksheet' && a.id))
+const downloading=ref(false),downloadError=ref('')
+async function download(){
+  const file=worksheet.value
+  if(!props.fetcher || !file?.id || downloading.value)return
+  downloading.value=true;downloadError.value=''
+  try{
+    const res=await props.fetcher('/api/homework/'+encodeURIComponent(file.id)+'/worksheet'+(props.studentId?'?studentId='+encodeURIComponent(props.studentId):''))
+    if(!res.ok || res.headers.get('content-type')?.split(';')[0]!=='application/pdf') throw Error()
+    const url=URL.createObjectURL(await res.blob()),link=document.createElement('a')
+    link.href=url;link.download=file.displayName||'作业题单.pdf';document.body.appendChild(link);link.click();link.remove()
+    window.setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }catch{downloadError.value='题单下载失败，请重试。'}finally{downloading.value=false}
+}
 const preview = ref(false)
 const previewIndex = ref(0)
 const safeUrl = (value?: string | null) => {
@@ -47,6 +66,8 @@ const imageUrl = (path: string, size: string) => resolveImageUrl(`/api/image?pat
 watch(() => props.attachments, () => { preview.value = false; previewIndex.value = 0 })
 </script>
 <style scoped>
+.worksheet-download{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f3f5f2;border:1px solid #d6dfd7;border-radius:10px;padding:14px}
+.worksheet-download h3{margin:0 0 4px}.worksheet-download span{font-size:13px;color:#58655c;overflow-wrap:anywhere}.worksheet-download button{cursor:pointer;border:1px solid #b6c9bc;border-radius:7px;background:white;color:#2f513d;padding:8px 12px}.worksheet-download p{width:100%}
 .assignment-attachments { display: flex; flex-direction: column; gap: 24px; min-width: 0; margin: 20px 0; }
 h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); margin: 0 0 12px; }
 .attachment-count { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }

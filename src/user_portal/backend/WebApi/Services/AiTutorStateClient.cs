@@ -5,11 +5,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
-public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students)
+public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
-    private const int MaximumStateBytes = 2 * AiTutorJson.MaxBytes + 64 * 1024;
+    private const int MaximumStateBytes = 2 * AiTutorJson.ChatBytes + 2 * AiTutorJson.MaxBytes;
     public Task<IActionResult> ClearConversationsAsync(HttpContext context)
         => ExecuteCoreAsync(context, "conversations", null, HttpMethod.Delete, false);
+
+    public Task<IActionResult> DeleteConversationAsync(HttpContext context, Guid id)
+        => ExecuteCoreAsync(context, "conversations", id, HttpMethod.Delete, false);
 
     public Task<IActionResult> ExecuteAsync(HttpContext context, string resource, Guid? id = null, bool stop = false)
         => ExecuteCoreAsync(context, resource, id, stop ? HttpMethod.Post : HttpMethod.Get, stop);
@@ -30,6 +33,8 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
             request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+            using var lease = id.HasValue && method != HttpMethod.Delete ? learning.ForRequest(request, context, student.Id, ct,
+                resource == "conversations" ? id : null, AiTutorLearningLeases.Operation.Detail) : null;
             using var client = factory.CreateClient(AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream();
@@ -51,7 +56,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
                 }
                 return Upstream();
             }
-            var content = method == HttpMethod.Delete ? Cleared(root) : resource == "executions" ? Execution(root)
+            var content = method == HttpMethod.Delete ? (id.HasValue ? Fields(root, "id") : Cleared(root)) : resource == "executions" ? Execution(root)
                 : id.HasValue ? Conversation(root) : Array(root, Summary);
             if (id.HasValue && AiTutorJson.String(root, "id") != id.Value.ToString("D")) return Upstream();
             if (Encoding.UTF8.GetByteCount(content) > MaximumStateBytes) return Upstream();
@@ -133,7 +138,7 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         if (message.TryGetProperty("image", out _))
         {
             var image = AiTutorJson.String(message, "image");
-            if (image is null || AiTutorJson.CodePoints(image) > 6_000_000 || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
+            if (image is null || image.Length > AiTutorJson.ChatImageChars || !(image.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)
                 || image.StartsWith("data:image/png;base64,", StringComparison.Ordinal) || image.StartsWith("data:image/webp;base64,", StringComparison.Ordinal))) throw new JsonException();
             var projected = Fields(message, "role", "content", "image");
             return projected[..^1] + metadata + "}";

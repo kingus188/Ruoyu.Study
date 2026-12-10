@@ -32,32 +32,48 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
-        // MistakeReviewBff.Shared
-        ("GET", "/api/mistake/review-detail/source-1"),
-        ("POST", "/api/mistake/review-item"),
-        ("POST", "/api/mistake/add-item"),
+        // MistakeReviewBff.Shared MistakeReviewController
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
         ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
         ("POST", $"/api/mistake/{ItemId}/images/0/print?studentId=student-1&size=medium"),
-        ("POST", $"/api/mistake/{ItemId}/reanalyze?studentId=student-1"),
-        ("GET", "/api/mistake/reanalyze/jobs?ids=job-1"),
-        ("GET", "/api/mistake/reanalyze/active-jobs"),
-        ("POST", $"/api/mistake/{ItemId}/return?studentId=student-1"),
-        // MistakeUploadBff.Shared UploadRecordController (8 actions)
+        // MistakeUploadBff.Shared UploadRecordController
         ("GET", "/api/pending/list?studentId=student-1"),
         ("POST", "/api/pending/batch-status"),
-        ("GET", "/api/upload-record/list?studentId=student-1"),
         ("GET", "/api/upload-record/record-1?studentId=student-1"),
         ("DELETE", "/api/upload-record/record-1/image/0?studentId=student-1"),
         ("DELETE", "/api/upload-record/record-1?studentId=student-1"),
-        ("POST", "/api/upload-record/record-1/append-images"),
-        ("POST", "/api/upload-record/record-1/resubmit?studentId=student-1"),
         // MistakeUploadBff.Shared ImageUploadController (all but anonymous GET /api/image)
         ("POST", "/api/image/upload-part"),
-        ("POST", "/api/image/upload"),
         ("POST", "/api/image/check-images"),
     };
+
+    [Theory]
+    [InlineData("/api/image/upload")]
+    [InlineData("/api/upload-record/record-1/append-images")]
+    [InlineData("/api/upload-record/record-1/resubmit?studentId=student-1")]
+    public async Task StaffCannotUseRetiredUploadWriters(string path)
+    {
+        using var factory = new StaffFactory();
+        using var client = factory.CreateClient(Token("teacher-1", "teacher"));
+        using var response = await client.SendAsync(Request("POST", path));
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        factory.AssertNoDownstreamCalls(path);
+    }
+
+    [Theory]
+    [InlineData("/api/mistake/review-item")]
+    [InlineData("/api/mistake/add-item")]
+    [InlineData("/api/mistake/10000000-0000-0000-0000-000000000001/return?studentId=student-1")]
+    [InlineData("/api/mistake/10000000-0000-0000-0000-000000000001/reanalyze?studentId=student-1")]
+    public async Task StaffCannotUseRetiredReviewWriters(string path)
+    {
+        using var factory = new StaffFactory();
+        using var client = factory.CreateClient(Token("teacher-1", "teacher"));
+        using var response = await client.SendAsync(Request("POST", path));
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        factory.AssertNoDownstreamCalls(path);
+    }
 
     [Fact]
     public async Task StudentToken_IsForbiddenWithoutDownstreamCalls()

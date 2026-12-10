@@ -54,13 +54,11 @@ const props = defineProps<{
 const index = ref(0)
 const gallery = ref<HTMLElement | null>(null)
 const { state: { shouldLoad } } = useLazyImage(gallery)
-function showPage(page: number) {
-  if (!props.sources[page - 1]) return
-  index.value = page - 1
+function focusGallery() {
   gallery.value?.focus({ preventScroll: true })
   gallery.value?.scrollIntoView({ block: 'nearest' })
 }
-defineExpose({ showPage })
+defineExpose({ focusGallery })
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
 const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@detailUrl']?.url || ''))
@@ -107,14 +105,14 @@ watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) 
 </script>
 
 <style scoped>
-.original-gallery { min-width: 0; align-self: start; padding: 16px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-high); }
+.original-gallery { min-width: 0; align-self: start; padding: 10px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-high); }
 header, nav, .thumbs { display: flex; align-items: center; }
 header, nav { justify-content: space-between; gap: 8px; }
 header { margin-bottom: 12px; }
 h3 { font: 600 .9375rem/1.5 var(--font-sans); }
 .counter { color: var(--ink-muted); font: 12px/1.4 var(--font-mono); }
 button { font: inherit; color: inherit; cursor: pointer; }
-.photo { position: relative; display: grid; place-items: center; width: 100%; height: clamp(260px, 46dvh, 440px); overflow: hidden; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
+.photo { position: relative; display: grid; place-items: center; width: 100%; height: 156px; overflow: hidden; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
 .photo img { height: 100%; width: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 3px rgb(32 43 38 / 15%)); }
 .placeholder { align-content: center; gap: 10px; padding: 18px; cursor: default; color: var(--color-text-secondary); font-size: 14px; text-align: center; }
 .placeholder:has(img) { grid-template-rows: minmax(0, 1fr); padding: 10px; }
@@ -130,7 +128,6 @@ nav { margin-top: 10px; }
 .arrow:disabled { opacity: .4; cursor: default; }
 .viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; background: var(--ink); }
 @media (max-width: 959px) {
-  .original-gallery { padding: 12px; }
-  .photo { height: clamp(175px, 28dvh, 280px); }
+  .photo { height: 112px; }
 }
 </style>

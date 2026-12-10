@@ -1,27 +1,14 @@
 # Teacher Portal 前端 Spec
 
+The teacher portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
+
+The normal homework form keeps the question selection scoped to the chosen student and subject. Catalog and selected-list views share selection by question ID. The PDF preview displays the stored A4 pages and enables publication after rendering. See [teacher homework](../../docs/modules/H/Homework.md).
+
 Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview. The preview frame is sized by the layout. Each image fits in full, so switching between landscape and portrait keeps the controls and record details in place.
 
-## Independent Emenda review
+## Confirmed mistake book
 
-See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
-
-Completed **上传记录** cards open the recognition result. The detail shows **任教学科识别 X 题 · 收录 Y 题** using the Emenda summary groups for the teacher’s assigned subjects. A correct answer explicitly collected by request has a card and can be confirmed in an assigned subject. Every listed question counts once, including uncertain answers and correct answers collected on request. The list and detail responses contain only questions in the teacher’s assigned subjects. A zero-mistake result retains the task hint.
-
-On a completed upload with original images, **重新分析** opens a text field beneath the result summary. A hint applies to the original pages and current results of the whole upload. **修改** opens a separate field beneath the selected pending mistake’s heading (an incorrect answer or a question the AI could not judge). If the question is confirmed during editing, the portal shows its confirmed status and the result of the edit next to the question. If an edit precedes a stale confirmation, the reviewer must inspect the refreshed card and confirm again. Unavailable AI operations display **即将开放**. Ordered crops use the confirmed-record gallery with selectable thumbnails. All pending cards use **移除** and **确认**. Each opens an inline explanation with **取消** and either **确定移除** or **确定收录**. Removing a correct answer collected on request reduces the collection count by one and preserves the recognized question and its answer. These actions require a verified pending item in scope. Confirmed cards remain available for inspection.
-
-The Mistakes page opens the selected student’s uploads in the shared `EmendaWorkspace`. The component discovers the Portal's Emenda options; disabled capability hides the entire section. Its `reviewer` mode uses the existing `apiFetch` with relative `api/emenda/*` paths, so `/teacher/` is applied exactly once by the Portal fetcher. Upstream hosts, API keys and object paths are never browser configuration.
-
-The BFF lists uploads of the linked student that contain a question in an assigned subject. The card previews the first original. Inside the upload, teachers can page through and enlarge every original. Candidate details, crops and pending counts use the teacher’s assigned subjects. Review and removal remain subject-scoped. The workspace displays ordered authenticated crops, printed question numbers as safe text (including duplicates and HTML-looking labels), result evidence, and separately fetched current item status and root cause. Current-version confirmation is an explicit per-question write; refresh the item after success. Do not return the whole upload.
-
-Review controls exist only for a pending item in the current positive version. Writes carry the inspected job revision in `expectedVersion`; upstream serializes its check with content revisions and returns a conflict rather than approving unseen content. Confirmation is terminal until an explicit content revision returns the item to pending. Per-question read sequences invalidate pre-write item refreshes so late responses cannot overwrite the saved state or current root-cause draft.
-
-Session/account/token/student changes and unmount cancel requests and polling, invalidate late fetch/JSON/blob/finally completions, clear forms and revoke object URLs. Closing details independently cancels its reads/writes and releases images. Selected queued/running jobs poll read-only at four-second intervals for at most 30 reads; pagination stops at page 100. No failed write is automatically replayed. Existing queue counts remain independent.
-
-Behavioral tests, multi-Portal loopback fixture commands, prerequisites and evidence limitations are specified in the [student frontend Emenda section](../../../user_portal/frontend/docs/frontend-spec.md#independent-emenda-workspace). Build this Portal before opening the fixture's `/teacher/` route; check desktop and 375px layouts, student switching during delayed requests, per-question confirmation, current crops and disabled options. Browser fixture data is synthetic and cannot establish deployed subject authorization or real extraction accuracy.
-
-
-Daily learning dates use the server Beijing calendar ([ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md)). Shared `ListeningCalendar` shows month totals/check-ins and separate effective passes on date selection; student entry is 日常 → 听课文, teacher entry is a student's detail drawer on the 日常 → 听课文 class roster. Earlier dates have no statistics. Device clock/timezone does not select the learning day.
+Teachers can read confirmed mistakes for their linked students and assigned subjects. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
 ## Continuous daily vocabulary (current)
 
@@ -61,14 +48,13 @@ src/teacher_portal/frontend/src/
 ├── App.vue                          # 主应用：PortalShell + 双语眉题 + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
-│   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有：依赖 useReanalyzePolling）
+│   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有）
 │   ├── HomeworkCard.vue             # 作业页任务卡片（通用作业、打卡任务）
 │   └── RecordList.vue               # 审核/错题/作业/日常页共用列表（嵌入时隐藏内部分类条，teacher_portal 独有逻辑）
 ├── composables/
 │   ├── useAuth.ts                   # 认证与用户状态（provide StudentContext）
 │   ├── useEnumOptions.ts            # 枚举选项加载
-│   ├── useModalManager.ts           # 模态层管理
-│   └── useReanalyzePolling.ts       # AI 重新分析 Job 轮询
+│   └── useModalManager.ts           # 模态层管理
 ├── styles/
 │   └── global.css                   # 全局样式（CSS 自定义属性）
 └── types/
@@ -77,7 +63,7 @@ src/teacher_portal/frontend/src/
 
 ### @shared 引用（共享组件，路径 `src/ruoyu.common/frontend/shared/`）
 
-> 2026-10 起 App 使用共享 `PortalShell`；`BrandHeader` / `FloatingParticles` 仍保留在共享库但不再由 App 引入。
+> The app uses the shared `PortalShell` layout.
 >
 > 完整清单与抽取历史见 [`src/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)
 
@@ -92,7 +78,6 @@ src/teacher_portal/frontend/src/
 | data 组件 | `HomeworkAnnotationThumbnail.vue` | `@shared/components/data/HomeworkAnnotationThumbnail.vue`（批注渲染规则在 `@shared/utils/homeworkAnnotation`，与学生端共用） |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
 | data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
-| data 组件 | `ReviewDetail.vue` | `@shared/components/data/ReviewDetail.vue`（教师审核详情） |
 | data 组件 | `RecordDetail.vue` | `@shared/components/data/RecordDetail.vue`（错题详情，teacher 共用版本） |
 | composable | `useStudentContext.ts` | `@shared/composables/useStudentContext`（由 useAuth provide） |
 | composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（两端字节级一致已合并） |
@@ -107,10 +92,10 @@ src/teacher_portal/frontend/src/
 
 ```
 PortalShell（共享布局）
-├─ 未登录：LoginLanding（纸面欢迎页） + LoginDialog
+├─ 未登录：LoginLanding（极简欢迎页） + LoginDialog
 └─ 已登录
-   ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单（按权限显示切站目标）
-   ├─ Mistakes: shared MistakeBook (upload history, pending questions and confirmed archive)
+   ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单
+   ├─ Mistakes: shared MistakeBook (confirmed archive)
    ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
    ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
    └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
@@ -122,11 +107,13 @@ The shared mistake book uses the teacher palette. The confirmed archive and home
 
 ### 账号菜单
 
-顶栏头像与侧栏账号打开共享账号菜单。当前站点始终显示；本站 `/me` 新鲜确认当前账号的有效学生关联后展示学生端。个人中心进入“我的”，退出沿用本站处理。桌面弹出、手机底部展开，完整权限/取消/焦点与验证合同见 [共享账号菜单](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#账号菜单与站点权限)。未登录时不显示账号菜单。
+The teacher's name and assigned subjects appear in the account button. One or two subjects appear in full. For three or more, larger screens show the first two and the total, and phones show the count. The menu lists every assigned subject and identifies the current site. The sidebar and profile use the same name. Accounts without a registered display name fall back to the login name, or the last four digits for a phone login.
+
+The shared account menu opens the profile and provides sign-out. It offers the student portal to a teacher with an explicit student portal grant and a confirmed learner mapping. Dual accounts can switch once or save the destination as their default for later sign-ins in this browser. Selecting a student inside the teacher workspace keeps teacher-mode subject restrictions.
 
 ### 未登录状态
 
-未登录时 `PortalShell` 隐藏左侧 rail 与底部导航，只显示精简顶栏和 `LoginLanding` 纸面欢迎页（小标 `TEACHER PORTAL · 纸间`、标题、说明与登录按钮）。点击登录按钮打开共享 `LoginDialog`（`role="teacher"`）；不再有 BrandHeader 和独立登录提示卡片。
+未登录时 `PortalShell` 隐藏左侧 rail 与底部导航，只显示精简顶栏和 `LoginLanding` 极简欢迎页（小标 `TEACHER PORTAL · 纸间`、标题、说明与登录按钮）。点击登录按钮打开共享 `LoginDialog`（`role="teacher"`）；不再有 BrandHeader 和独立登录提示卡片。
 
 ---
 
@@ -175,7 +162,7 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 3. Reviewing questions in an upload
 
-Open an upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
+Open an available upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
 
 ### 4. 错题本
 
@@ -183,9 +170,12 @@ Open an upload for the selected student to inspect its recognized questions, req
 |------|------|
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
+| Grade filter | Opening the archive or switching students selects the learner’s current profile grade. On desktop and mobile, the selector initially shows the selected grade and the next two lower grades in descending order. Near 小一 it shows the lowest three grades. A slim scroll indicator shows the position within the grade list. Teachers can scroll or use the arrow keys to reach any of the twelve grades. If the profile has no valid grade, the teacher selects a grade before the archive loads. Changing the grade returns to page one. The list, total and subject counts all use the selected grade, including after a pull-to-refresh. |
+| Loading | The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
+| 列表读取失败 | 就地显示「列表暂不可用，请重试」与「重试列表」按钮，并且不显示「暂无错题记录」空状态（读取失败不等于没有错题）；已有记录时保留当前页并显示错误行 |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
-| 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除，可在详情中“AI 重新分析根因”且不改变审核状态 |
+| 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除 |
 | 图片预览 | 点击卡片图片弹出 ImagePreview |
 | 分页 | 数字页码导航 |
 | 试卷打印 | 错题本支持跨分页读取当前筛选下的已确认错题，选择题目后按 A4 试卷版式重新排版；题图、题干和带横线答题空隙进入浏览器打印预览，可选择保存为 PDF。 |
@@ -218,14 +208,16 @@ Open an upload for the selected student to inspect its recognized questions, req
 
 ### 4.1 作业本任务卡片
 
-作业页不再显示学科筛选和“共 N 条记录”统计行，请求作业列表时不带学科参数（审核、错题页选中的学科不影响作业页）。
+Teachers with multiple assigned subjects select a subject on the homework or confirmed mistakes page. Lists, totals and pending review counts are scoped to the selected subject.
 
 | 功能 | 说明 |
 |------|------|
-| 状态筛选 | “全部 / 待批阅 / 进行中 / 已批阅”，数量按当前已加载的一页统计；切换学生或退出后回到“全部” |
-| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。组标题带细分隔线和条数，桌面两列、手机一列 |
-| Card | `HomeworkCard` matches the student cards: a status color strip, subject/status labels and the latest assignment date (`assignedAt ?? createdAt`). |
-| 通用作业 | 截止时间（“今天 / 明天 / 昨天 / M月D日 HH:mm”，无截止为“不限截止”）与批阅方式；待学生提交且已过截止时显示“已过截止”；已批阅显示分数（正确率为“N%”，分数制为“N / 满分”，仅评语不显示分数）与批阅日期；底部“已提交 N 张图片 · 有学生备注 / 尚未提交”与“去批阅 / 查看批阅 / 查看详情” |
+| Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
+| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
+| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Cards sit in two equal-height columns from 1024px, so footers line up, and in one column below. |
+| Card | `HomeworkCard` stays in the student cards' family: a status color strip (yellow waiting for the student, blue waiting for review, green reviewed, brand for check-ins), a status label with a dot and the latest assignment date (`assignedAt ?? createdAt`). The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). |
+| 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
+| 通用作业 | Deadline with a clock icon (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red and the header adds “已过截止”. A waiting submission (status=2) quotes the student's note on the card, and its “去批阅” action is a filled button. Reviewed work shows the score (“N%” for percentage, “N / 满分” for points) and the review date; comment-only work shows “评语：…” instead. The footer reads “已提交 N 张图片 · {date time} 提交” or “尚未提交”, with “去批阅 / 查看批阅 / 查看详情”. When a card has less than about 300px of content width, the submission time is dropped so it never runs into the action. |
 | Check-in task | Latest assignment date in the header, start date on a separate line, student count and daily frequency, the current student's completion ratio and progress bar, duration and calendar/progress actions. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
 
@@ -365,8 +357,6 @@ The 学习计划 tab includes 补充生词 (`VocabularyNotebook`, teacher mode) 
 | 登录与发送验证码 | — | 合同见[后端认证能力](../../docs/modules/Auth/Login.md) |
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
-| `/api/mistake/review-item` | POST | 单条审核（确认/退回，含 root_cause；退回时必填 returnReason） |
-| `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/admin/vocabulary/assign` | POST | 指派背单词计划并布置作业（只给无进行中计划的学生新建；BFF 编排，逐学生结果） |
@@ -499,7 +489,7 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 ### RecordDetail 组件
 
-错题详情抽屉，展示错题图片、根因分析、学科/年级标签，并支持 AI 重新分析根因。
+错题详情抽屉，展示错题图片、根因分析与学科/年级标签。
 
 **Props**：
 
@@ -516,37 +506,25 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 |-------|------|------|
 | ``close`` | - | 关闭抽屉 |
 | ``open-preview`` | urls: string[], index: number | 打开图片预览 |
-| ``reanalyzed`` | payload: { itemId: string; newRootCause: string } | AI 重新分析成功后，传递新根因给父组件就地更新 |
+| ``retry`` | - | 详情读取失败后重新读取 |
 
-**AI 重新分析根因流程**：
-
-1. 教师点击"AI 重新分析根因"按钮，弹出确认模态框
-2. 可选输入补充描述，点击"开始分析"
-3. 前端调用 POST /api/mistake/{id}/reanalyze，后端返回 202 + jobId
-4. 模态框立即关闭，卡片角标显示"AI 重新分析中"
-5. 前端每 5s 轮询 GET /api/mistake/reanalyze/jobs?ids=...
-6. Job 完成时，通过 onJobDone 回调 emit ``reanalyzed`` 事件通知父组件就地更新
-7. **不**触发整个列表重新加载（避免列表顺序跳动和加载闪烁）
-
-> **实现约束**：子组件不得直接修改 prop（Vue 反模式），必须通过事件通知父组件更新。`RecordDetail` 通过 `useReanalyzePolling` 跟踪异步 Job 状态，完成后 emit ``reanalyzed``；`RecordList.handleReanalyzed` 仅更新 `recordList`、`selectedRecord`、`detailData` 中对应项，并将该项移至列表顶部。
-> **2026-06-26 bug fix**：`applyToItem` 必须同时设置 `rootCause` 和 `description`，因为 `RecordCard` 展示的是 `description` 字段。Job 完成后不改变列表项顺序，仅就地更新数据字段。
+旧版"AI 重新分析根因"按钮、Job 轮询与 `reanalyzed` 事件已于 2026-11-30 移除。
 
 ### SkeletonCard 组件
 
-记录卡片骨架屏，用于列表加载时提供视觉占位。
+Loading placeholder for lists. It mirrors the cards that replace it, so the page does not shift when data arrives.
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | 可选，骨架卡片数量，默认 3 |
+| `count` | `number` | Optional number of placeholder cards, default 3 |
+| `variant` | `'record' \| 'homework'` | Optional, default `record`. The homework board passes `homework` |
 
 **样式规范**：
-- 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
-- 左侧占位块 96x96，圆角 14px
-- 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
-- 占位色使用 `--color-surface-subtle`
-- shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
+- `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail and title/tag/two description bars.
+- `homework`: a status group header, then the homework card grid (one column, two from 1024px), each card with a 3px status rail, pills, title, deadline and a dashed footer with the action pill. The board's RecordList adjusts gaps and padding to its own HomeworkCard.
+- Bones use `--color-surface-subtle` with one soft highlight sweep (1.6s, staggered per card); the sweep stops under `prefers-reduced-motion`.
 
 ### 2026-06-26 科目筛选修复
 
@@ -566,14 +544,6 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 - 加载中显示统一的 loading spinner（旋转动画），图片加载完成（@load）或失败（@error）后隐藏
 - 复用已有的 `placeholderImage`（内联 SVG）作为 @error 回退
 
-### 2026-06-27 待审核列表卡片 AI 分析角标
-
-- `RecordCard` 的 reanalyze-badge 角标不再限定 `record.type === 'mistake'`，待审核条目（`type === 'pending'`）同样显示
-- 角标状态来自 `useReanalyzePolling.getStatusForItem(record.id)`，与卡片类型无关（单例按 item ID 查询）
-- 显示规则：`pending`/`running` → "AI 分析中" + spinner（蓝色）；`failed` → "AI 重新分析失败"（红色）；`done` 或无 Job → 不显示
-- 样式与错题本卡片完全一致（共用同一 `.reanalyze-badge` CSS）
-- 待审核列表 `RecordList.onMounted` 调用 `loadActiveOnMount()` 恢复活跃 Job，刷新页面后角标可恢复
-
 ## 自助修改密码
 
 “我的”页仅在 `isLoggedIn && userInfo?.authMethod === 'Password'` 时显示“修改密码”（区分大小写），并保留 `aria-label`。恢复后的 `/me` 更新入口资格。两端共用 [ChangePasswordDialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md)，调用本站 `apiFetch` 与既有 token/路径前缀，成功后只清除本站登录状态并打开登录框。
@@ -592,3 +562,9 @@ overview does not hide independently available check-ins. Navigation badges refr
 student changes and completed reviews, not each tab switch; superseded badge requests are aborted.
 Pending-review list responses carry all authorized subject counts, so that list does not issue
 additional per-subject page-size-one queries.
+
+Teachers see crops for questions in their assigned subjects. The original worksheet image is available when it belongs to visible questions and contains no questions classified in an unassigned subject. Whole-task reanalysis requires access to every question.
+
+## Mobile pull to refresh
+
+Homework, the confirmed mistake archive and the daily class board support the gesture. The board reloads only the selected vocabulary or listening module. Start a single-finger downward drag at the top of the main scroll area and release after the prompt changes to 松手刷新. The page continues to follow the finger with increasing resistance past the release threshold. Moving back below it cancels the refresh. On release the page settles to the loading indicator or returns to rest. Reduced-motion mode skips the settling animation. A refresh keeps the current filters and selection. A second pull during the same refresh, scrolling back to the top, and gestures inside a dialog or drawer do not trigger another read.

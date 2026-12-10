@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -29,7 +28,7 @@ public abstract class MistakePortalBoundaryScenarios
     protected abstract BoundarySession Open(MistakeBoundaryWire wire);
     private IEnumerable<string> Actions => IsUser
         ? new[] { "list", "detail", "delete", "image" }
-        : new[] { "review-detail", "review-item", "add-item", "list", "detail", "reanalyze", "jobs", "active-jobs", "return", "image" };
+        : new[] { "list", "detail", "image" };
 
     [Fact]
     public async Task EveryActualActionUsesSafeFailureStatusAndStopsTheFlowAsync()
@@ -37,7 +36,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var fault in new[] { "transport", "schema", "media", "empty", "401", "403", "429", "500", "302", "400", "409", "problem", "timeout" })
-        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "review-item" or "reanalyze" or "return")))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action == "delete"))
         {
             wire.Reset(fault, at); session.Student.Invocations.Clear(); session.Logs.Entries.Clear();
             using var response = await SendAsync(session.Client, action);
@@ -56,7 +55,7 @@ public abstract class MistakePortalBoundaryScenarios
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         foreach (var action in Actions)
         foreach (var phase in new[] { "cancel-send", "cancel-read" })
-        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action is ("delete" or "review-item" or "reanalyze" or "return")))
+        foreach (var at in new[] { 1, 2 }.Where(at => at == 1 || at == 2 && action == "delete"))
         {
             wire.Reset(phase, at); session.Student.Invocations.Clear();
             using var caller = new CancellationTokenSource();
@@ -82,7 +81,7 @@ public abstract class MistakePortalBoundaryScenarios
     }
 
     [Fact]
-    public async Task LegalEmptyDetail404FalsePendingAndRedirectKeepTheirShapesAsync()
+    public async Task LegalEmptyDetail404FalseAndRedirectKeepTheirShapesAsync()
     {
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
         wire.Reset("success", int.MaxValue);
@@ -102,40 +101,22 @@ public abstract class MistakePortalBoundaryScenarios
         }
         wire.Reset("empty-presign", int.MaxValue);
         using (var image = await SendAsync(session.Client, "image")) Assert.Equal(HttpStatusCode.NotFound, image.StatusCode);
+        if (!IsUser) return; // Only the User Portal deletes mistakes.
         wire.Reset("false", int.MaxValue);
-        using (var falseResult = await SendAsync(session.Client, IsUser ? "delete" : "return"))
-        {
-            Assert.Equal(HttpStatusCode.OK, falseResult.StatusCode);
-            Assert.Contains("\"success\":false", await falseResult.Content.ReadAsStringAsync());
-            Assert.Empty(session.Student.Invocations);
-        }
-        if (!IsUser)
-        {
-            foreach (var outcome in new[] { "pending", "completed" })
-            {
-                wire.Reset(outcome, int.MaxValue);
-                using var review = await SendAsync(session.Client, "review-item");
-                var body = await review.Content.ReadAsStringAsync();
-                Assert.Equal(HttpStatusCode.OK, review.StatusCode);
-                Assert.Contains(outcome == "pending" ? "\"success\":false" : "\"success\":true", body);
-                if (outcome == "pending") Assert.Contains("退回处理中，请稍后重试", body);
-                Assert.DoesNotContain(MistakeBoundaryWire.Canary, body);
-            }
-            wire.Reset("success", int.MaxValue); session.Student.Invocations.Clear();
-            using var returned = await SendAsync(session.Client, "return");
-            Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
-            Assert.Contains("\"success\":true", await returned.Content.ReadAsStringAsync());
-            Assert.Single(session.Student.Invocations);
-        }
+        using var falseResult = await SendAsync(session.Client, "delete");
+        Assert.Equal(HttpStatusCode.OK, falseResult.StatusCode);
+        Assert.Contains("\"success\":false", await falseResult.Content.ReadAsStringAsync());
+        Assert.Empty(session.Student.Invocations);
     }
 
     [Fact]
-    public async Task ReturnPreconditionAndConfirmedDeleteNeverContinueIntoWritesAsync()
+    public async Task ConfirmedDeleteNeverContinuesIntoWritesAsync()
     {
+        if (!IsUser) return; // Only the User Portal deletes mistakes.
         var wire = new MistakeBoundaryWire(); using var session = Open(wire);
-        wire.Reset(IsUser ? "confirmed" : "missing-source", int.MaxValue);
-        using var response = await SendAsync(session.Client, IsUser ? "delete" : "return");
-        Assert.Equal(IsUser ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+        wire.Reset("confirmed", int.MaxValue);
+        using var response = await SendAsync(session.Client, "delete");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(1, wire.Calls); Assert.Equal(0, wire.UnsafeCalls); Assert.Empty(session.Student.Invocations);
     }
 
@@ -161,6 +142,7 @@ public abstract class MistakePortalBoundaryScenarios
     [Fact]
     public async Task ActualDeleteWireDisconnectDoesNotReplayOrContinueStudentWritesAsync()
     {
+        if (!IsUser) return; // Only the User Portal deletes mistakes.
         var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); listener.Start();
         try
         {
@@ -177,7 +159,7 @@ public abstract class MistakePortalBoundaryScenarios
                 if (length != null) Assert.Equal("0", length.Split(':', 2)[1].Trim());
                 Assert.DoesNotContain("Transfer-Encoding:", text, StringComparison.OrdinalIgnoreCase);
             });
-            using var response = await SendAsync(session.Client, IsUser ? "delete" : "return");
+            using var response = await SendAsync(session.Client, "delete");
             Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode); await server.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(listener.Pending()); Assert.Equal(1, wire.UnsafeCalls); Assert.Equal(2, wire.Calls); Assert.Empty(session.Student.Invocations);
             Assert.DoesNotContain("未提交", await response.Content.ReadAsStringAsync());
@@ -212,15 +194,10 @@ public abstract class MistakePortalBoundaryScenarios
         var path = action switch
         {
             "list" => "/api/mistake/list?studentId=student", "detail" or "delete" => "/api/mistake/10000000-0000-0000-0000-000000000001",
-            "review-detail" => "/api/mistake/review-detail/source", "reanalyze" => "/api/mistake/10000000-0000-0000-0000-000000000001/reanalyze?studentId=student",
-            "return" => "/api/mistake/10000000-0000-0000-0000-000000000001/return?studentId=student", "jobs" => "/api/mistake/reanalyze/jobs?ids=job",
-            "active-jobs" => "/api/mistake/reanalyze/active-jobs", "image" => "/api/image?path=mistakes/safe.png",
+            "image" => "/api/image?path=mistakes/safe.png",
             _ => "/api/mistake/" + action
         };
-        var method = action == "delete" ? HttpMethod.Delete : action is "review-item" or "add-item" or "reanalyze" or "return" ? HttpMethod.Post : HttpMethod.Get;
-        var request = new HttpRequestMessage(method, path);
-        if (method == HttpMethod.Post)
-            request.Content = JsonContent.Create(action == "review-item" ? new { id = "10000000-0000-0000-0000-000000000001", reviewStatus = 3, returnReason = "Reason" } : (object)new { studentId = "student", subject = 1, grade = 7, sourceUploadId = "source", sourceRegions = Array.Empty<object>(), returnReason = "Reason" });
+        var request = new HttpRequestMessage(action == "delete" ? HttpMethod.Delete : HttpMethod.Get, path);
         if (preCanceled) request.Headers.Add("X-Boundary-Precancel", "true");
         return client.SendAsync(request, ct);
     }

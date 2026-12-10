@@ -102,7 +102,7 @@ Private/loopback proxy hops may supply the original client address, but their ow
 - Each Portal hosts a network-restricted administrator surface: hosted login, session, CSRF and the role check. Implementing the API boundary once in `ruoyu.common` keeps this from being written three times, but each Portal's deployment must configure its own HTTPS callback, secret and client networks in both Web and API.
 - The platform no longer observes unreferenced objects in object storage. Orphaned objects can accumulate unnoticed until a new decision restores some form of audit.
 - [PD-004](../pending-decisions.md) loses Ruoyu.Admin as a consumer of the Identity gateway headers, and User Portal becomes one if its console searches Identity accounts the same way. [PD-007](../pending-decisions.md) loses the Ruoyu.Admin Mistake list as an affected caller.
-- The rotating login-page lines are the first feature built on these consoles. Each Portal's pool is owned by that Portal's side (User Portal's by Student, Teacher Portal's and Assistant Portal's by their own databases). Its behavior is specified in a separate capability document, not in this ADR: [Login Quotes](../../src/services/ruoyu.student/docs/modules/LoginQuotes.md) for the student side.
+- The rotating login-page lines are the first feature built on these consoles. Each Portal's pool is owned by that Portal's side (User Portal's by Student, Teacher Portal's and Assistant Portal's by their own databases). Its behavior is specified in a separate capability document, not in this ADR: [Login Quotes](https://github.com/philfanzhou/Studia/blob/main/docs/modules/LoginQuotes.md) for the student side.
 
 ## Alternatives considered
 

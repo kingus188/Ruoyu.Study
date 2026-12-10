@@ -104,17 +104,6 @@ done
 
 # 0.4 确认 Consul Token
 : "${CONSUL_TOKEN:?CONSUL_TOKEN must come from deployment secrets}"
-# Validate the optional Student credential file before stopping any containers.
-if [ -n "${STUDENT_LEXARBOR_ENV_FILE:-}" ] &&
-   { [[ "$STUDENT_LEXARBOR_ENV_FILE" != /* ]] ||
-     [ ! -f "$STUDENT_LEXARBOR_ENV_FILE" ] ||
-     [ ! -r "$STUDENT_LEXARBOR_ENV_FILE" ] ||
-     [ "$(stat -c '%a' "$STUDENT_LEXARBOR_ENV_FILE")" != 600 ]; }; then
-    echo "FAIL: STUDENT_LEXARBOR_ENV_FILE must be an absolute path to a readable mode-0600 file." >&2
-    exit 1
-fi
-echo ""
-
 # Require an explicit deployment secret before stopping any containers. Lexarbor
 # validates the PostgreSQL connection string; this script never rewrites old data.
 LEXARBOR_DATABASE_CONNECTION_STRING="${LEXARBOR_DATABASE_CONNECTION_STRING:-}"
@@ -123,13 +112,18 @@ if [[ -z "${LEXARBOR_DATABASE_CONNECTION_STRING//[[:space:]]/}" ]]; then
     exit 1
 fi
 
+# Verify the external learner service before changing any running containers.
+if ! curl -fsS --max-time 5 "${STUDIA_READY_URL:-http://localhost:5005/health}" >/dev/null; then
+    echo "Studia must be healthy before starting the Portals." >&2
+    exit 1
+fi
+
 # 0.5 确认业务数据库存在
 # DocLibrary 已随 ADR-0012 迁出为外部仓库 Doctheca（数据库更名 doctheca），本脚本
 # 不再供给其库或部署其容器；待 Doctheca 自身 CI 发布镜像后按外部服务方式部署。
 echo "  确认业务数据库..."
 # Emenda 的数据库归 Emenda 自己管理，不在这里创建。
-for db in ruoyu_identity ruoyu_study_student \
-          ruoyu_teacher; do
+for db in ruoyu_identity ruoyu_teacher; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
         echo "  [OK] $db"
@@ -155,7 +149,7 @@ echo ""
 BUSINESS_CONTAINERS=(
     ruoyu-user-web ruoyu-teacher-web
     ruoyu-user-api ruoyu-teacher-api
-    ruoyu-student "$SIGNACORE_CONTAINER_NAME"
+    "$SIGNACORE_CONTAINER_NAME"
     structadoc "$LEXARBOR_CONTAINER_NAME"
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
@@ -338,7 +332,7 @@ if docker image inspect "$LEXARBOR_IMAGE" >/dev/null 2>&1; then
       -e "AdminAuthentication__OidcCode__ClientSecret=${IDENTITY_APP_SECRET_LEXARBOR}"
       -e "AdminAuthentication__OidcCode__RedirectUri=${LEXARBOR_REDIRECT_URI:?LEXARBOR_REDIRECT_URI is required (or set LEXARBOR_REDIRECT_URIS, as registered by register-apps.sh)}"
     )
-    if [ -z "${STUDENT_LEXARBOR_ENV_FILE:-}" ]; then
+    if [ "${LEXARBOR_LEGACY_PUBLIC_LIMIT:-${STUDENT_LEXARBOR_ENV_FILE:+off}}" != off ]; then
         # Keep the existing rate limit for deployments still using pre-API-key Lexarbor.
         LEXARBOR_ENV+=(-e "RateLimits__PublicApi__PermitLimit=$LEXARBOR_PUBLIC_API_PERMIT_LIMIT")
     fi
@@ -392,21 +386,6 @@ else
     echo "  [WARN] Emenda 未通过 $EMENDA_READY_URL：错题采集、审核和查询不可用；不影响其他服务。"
     echo "         Emenda 由其仓库的 start.sh 部署，见 https://github.com/philfanzhou/Emenda/blob/main/docs/development/Deployment.md"
 fi
-echo ""
-
-# 3.3 Student
-echo "--- 3.3 启动微服务 ---"
-MICROSERVICES=(
-    "src/services/ruoyu.student/start.sh"
-)
-for script in "${MICROSERVICES[@]}"; do
-    name=$(basename "$(dirname "$script")")
-    echo "  Starting $name..."
-    bash "$REPO_ROOT/$script" &
-    SCRIPT_PID=$!
-    sleep 10
-    kill $SCRIPT_PID 2>/dev/null || true  # 杀掉 docker logs -f
-done
 echo ""
 
 # 3.4 BFF 门户后端 API

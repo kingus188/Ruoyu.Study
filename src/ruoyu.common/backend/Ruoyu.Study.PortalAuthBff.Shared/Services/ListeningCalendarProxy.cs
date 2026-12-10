@@ -20,6 +20,7 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
             var root = await response.Content.ReadFromJsonAsync<JsonObject>(ct);
             if (root?["success"]?.GetValue<bool>() != true || root["data"] is not JsonObject data || data["studentId"]?.GetValue<Guid>() != student) return Error(503);
             var result = Fields(data, details ? "studentId:g today:d trackingFrom:d date:d listenedMs:n? completed:b page:n pageSize:n totalCount:n" : "studentId:g today:d trackingFrom:d month:m");
+            CopyGoal(data, result);
             var list = data[details ? "items" : "days"] as JsonArray ?? throw new JsonException();
             if (list.Count > (details ? 100 : 31)) throw new JsonException();
             result[details ? "items" : "days"] = new JsonArray(list.Select(item => Fields(item as JsonObject ?? throw new JsonException(),
@@ -44,6 +45,17 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
         foreach (var key in names.Skip(5).Take(3)) { var n = data.GetProperty(key).GetInt64(); if (n < 0 || n > 86400000 || key == "durationMs" && n == 0) throw new JsonException(); result[key] = n; }
         if (result["coveredMs"]!.GetValue<long>() > result["listenedMs"]!.GetValue<long>() || result["listenedMs"]!.GetValue<long>() > result["durationMs"]!.GetValue<long>()) throw new JsonException();
         result["completed"] = data.GetProperty("completed").GetBoolean(); return result;
+    }
+    /// <summary>
+    /// Copies Studia's daily check-in goal. It is optional so that the calendar keeps working against a Studia
+    /// released before the field existed; when present it must be a positive whole number of milliseconds within one day.
+    /// </summary>
+    private static void CopyGoal(JsonObject source, JsonObject result)
+    {
+        if (!source.TryGetPropertyValue("goalMs", out var value)) return;
+        var goal = value?.GetValue<long>() ?? throw new JsonException();
+        if (goal is <= 0 or > 86_400_000) throw new JsonException();
+        result["goalMs"] = goal;
     }
     private static JsonObject Fields(JsonObject source, string fields)
     {

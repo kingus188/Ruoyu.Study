@@ -25,7 +25,6 @@ function harness({realEnums=false,realLogin=false}={}){
   if(!realEnums && name==='@/composables/useEnumOptions')return {useEnumOptions:()=>({enumOptions:vue.ref({subjects:[]}),loadEnumOptions:async()=>{},getSubjectName:()=> '英语'})}
   if(name==='@/composables/useNudge')return {studentLink:()=>'https://fixture/',useNudge:()=>({})}
   if(name==='@/utils/nudge')return {homeworkNudge:()=>null,checkInNudge:()=>'',nudgeKey:()=>''}
-  if(name==='@/composables/useReanalyzePolling')return {useReanalyzePolling:()=>({onJobDone:()=>()=>{},loadActiveOnMount:async()=>{},getStatusForItem:()=>null})}
   if(name==='./useAuth')return {useAuth:()=>auth}
   if(name==='@/composables/useAuth')return {useAuth:()=>auth}
   if(name==='./useHomework'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/composables/useHomework.ts','utf8')));return cache.get(name)}
@@ -33,7 +32,7 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name.endsWith('.vue'))return {default:{render:()=>null}}
   throw new Error('Unexpected import '+name)
  }
- auth=load(fs.readFileSync(frontend+'/src/composables/useAuth.ts','utf8')).useAuth();auth.isLoggedIn.value=true;auth.selectedStudent.value={id:student,name:'Alice'};auth.selectedSubject.value=3;auth.teacherSubjects.value=[3]
+ auth=load(fs.readFileSync(frontend+'/src/composables/useAuth.ts','utf8')).useAuth();auth.isLoggedIn.value=true;auth.selectedStudent.value={id:student,name:'Alice',grade:8};auth.selectedSubject.value=3;auth.teacherSubjects.value=[3]
  storage.setItem('teacherAuthToken','e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture')
  handler=(url,init)=>{if(url.includes('/plans/stats?'))return response([stats(new URL(url,'http://fixture').searchParams.get('studentId'))]);if(url.endsWith('/batch-get'))return response({plans:[plan(auth.selectedStudent.value?.id)]});if(url.startsWith('/api/homework?'))return response({items:[{id:'task',homeworkType:'Normal',status:1,studentId:auth.selectedStudent.value?.id,subject:3,title:'Fixture assignment'}],pageMeta:{totalCount:1,totalPages:2}});return response([])}
  const scope=vue.effectScope()
@@ -74,7 +73,7 @@ for(const category of ['mistake'])test(`cold login directly into ${category} loa
 
 for(const category of ['mistake'])test(`real cold ${category} login initializes token before authenticated loading`,async()=>{
  const h=harness({realEnums:true,realLogin:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic(),errors=[],listener=error=>errors.push(error);process.on('unhandledRejection',listener)
- h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
+ h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',grade:8,isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
  try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes('mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
 })
 

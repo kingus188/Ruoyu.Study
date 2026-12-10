@@ -1,7 +1,9 @@
 // Full-size image preview gestures on phones: a one-finger drag follows the finger without the
 // settle animation, moves are drawn straight onto one transformed stage at most once per frame
 // (no component re-render per touch event), pinch zooms around the fingers and hands over to the
-// remaining finger, and nothing blurs the backdrop behind or above the moving picture.
+// remaining finger, a deliberate tap on the dark area around the picture closes the preview while
+// taps on the picture, drags, pinches and long presses never do, and nothing blurs the backdrop
+// behind or above the moving picture.
 // Executes the real shared ImagePreview.vue and useFrameTransform.ts with real Vue refs; only the
 // modal manager, the stage/container elements and animation frames are replaced.
 const { test } = require('node:test')
@@ -48,18 +50,18 @@ function harness() {
     vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)
     return exports
   }
-  function preview(props) {
+  function preview(props, emitted = []) {
     const { descriptor } = parse(fs.readFileSync(previewFile, 'utf8'), { filename: previewFile })
     const script = compileScript(descriptor, { id: 'image-preview' })
     const template = compileTemplate({ source: descriptor.template.content, filename: previewFile, id: 'image-preview', compilerOptions: { bindingMetadata: script.bindings } })
     assert.deepEqual(template.errors, [])
-    const ui = scope.run(() => load(previewFile + '.script', script.content).default.setup(props, { expose: () => {}, emit: () => {} }))
+    const ui = scope.run(() => load(previewFile + '.script', script.content).default.setup(props, { expose: () => {}, emit: (...event) => emitted.push(event) }))
     const render = load(previewFile + '.render', template.code).render
     const draw = () => render({ $slots: {} }, [], props, vue.proxyRefs(ui), {}, {})
     // Counts how often the template would re-render: every reactive read of a render is tracked.
     let renders = 0
     scope.run(() => vue.watchEffect(() => { collect(draw()); renders++ }, { flush: 'sync' }))
-    return { ui, view: () => rendered(draw), renders: () => renders }
+    return { ui, emitted, view: () => rendered(draw), renders: () => renders }
   }
   const runFrames = () => { const due = [...frames.values()]; frames.clear(); due.forEach(fn => fn()) }
   return { preview, pendingFrames: () => frames.size, runFrames, stop: () => scope.stop() }
@@ -81,14 +83,15 @@ function rendered(render) {
   const classes = node => typeof node?.props?.class === 'string' ? node.props.class.split(' ') : []
   return { classed: cls => nodes.filter(x => classes(x).includes(cls)), classes }
 }
-const touches = (...points) => ({ touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), preventDefault: () => {} })
+const touches = (...points) => ({ touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), changedTouches: [], preventDefault: () => {}, timeStamp: 0 })
+const release = (clientX, clientY, timeStamp = 100) => ({ touches: [], changedTouches: [{ clientX, clientY }], timeStamp })
 const css = (x, y, scale) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`
 
 async function open(h, extra = {}) {
   const props = vue.reactive({ visible: false, imageUrls: ['/a-full.jpg', '/b-full.jpg'], thumbnailUrls: ['/a-thumb.jpg', '/b-thumb.jpg'], initialIndex: 0, ...extra })
   const p = h.preview(props)
-  const stage = { style: {} }
-  p.ui.imageContainerRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }
+  const stage = { style: {}, offsetWidth: 360 }
+  p.ui.imageContainerRef.value = { clientWidth: 400, setPointerCapture: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 }) }
   props.visible = true
   await flush()
   p.ui.stageRef.value = stage
@@ -135,7 +138,6 @@ test('releasing an unzoomed drag snaps back and a pending frame cannot overwrite
     await flush()
     const stage = p.view().classed('preview-stage')[0]
     assert.ok(!p.view().classes(stage).includes('is-gesturing'), 'the recentre animates')
-    assert.match(fs.readFileSync(previewFile, 'utf8'), /@touchcancel="handleTouchEnd"/, 'a cancelled touch settles the same way')
   } finally { h.stop() }
 })
 
@@ -169,6 +171,74 @@ test('pinch zooms around the fingers and the remaining finger keeps panning afte
   } finally { h.stop() }
 })
 
+test('mistake previews stop at the fitted size for buttons, wheel and pinch', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    p.ui.zoomIn()
+    p.ui.zoomOut()
+    p.ui.zoomOut()
+    assert.equal(p.ui.scale.value, 1)
+    assert.ok(p.view().classed('toolbar-btn').find(button => button.props['aria-label'] === '缩小').props.disabled)
+    p.ui.handleWheel({ deltaY: 1, clientX: 80, clientY: 70, preventDefault() {} })
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
+    p.ui.handleTouchStart(touches([100, 400], [300, 400]))
+    p.ui.handleTouchMove(touches([175, 400], [225, 400]))
+    h.runFrames()
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
+    p.ui.handleTouchEnd(touches([225, 400]))
+    p.ui.handleTouchEnd(release(50, 400))
+    assert.equal(p.ui.currentIndex.value, 0, 'finishing a pinch never turns into a swipe')
+  } finally { h.stop() }
+})
+
+test('a touch swipe selects one adjacent image on release and stops at either end', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    async function swipe(dx, dy = 0) {
+      p.ui.handleTouchStart(touches([200, 400]))
+      p.ui.handleTouchMove(touches([200 + dx, 400 + dy]))
+      p.ui.handleTouchEnd(release(200 + dx, 400 + dy))
+      await flush()
+      return p.ui.currentIndex.value
+    }
+    assert.equal(await swipe(100), 0)
+    assert.equal(await swipe(-63), 0)
+    assert.equal(await swipe(-80, 120), 0)
+    p.ui.handleTouchStart(touches([200, 400]))
+    p.ui.handleTouchMove(touches([80, 400]))
+    p.view().classed('preview-image-container')[0].props.onTouchcancel(touches())
+    p.ui.handleTouchEnd(release(80, 400))
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.equal(await swipe(-64), 1)
+    assert.equal(await swipe(-100), 1)
+    assert.equal(await swipe(100), 0)
+  } finally { h.stop() }
+})
+
+test('a mouse drag pans a zoomed mistake before an edge swipe selects the next image', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    for (let i = 0; i < 4; i++) p.ui.zoomIn()
+    const down = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 300, clientY: 400 }
+    const drag = dx => {
+      p.ui.handlePointerDown(down)
+      p.ui.handlePointerUp({ ...down, clientX: 300 + dx })
+    }
+    drag(-150)
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.equal(p.stage.style.transform, css(-150, 0, 2))
+    drag(-40)
+    assert.equal(p.stage.style.transform, css(-160, 0, 2), 'short overshoot settles at the edge')
+    drag(-80)
+    await flush()
+    assert.equal(p.ui.currentIndex.value, 1)
+    assert.equal(p.stage.style.transform, css(0, 0, 1))
+  } finally { h.stop() }
+})
+
 test('the blurred placeholder leaves the preview once the full image has loaded', async () => {
   const h = harness()
   try {
@@ -186,4 +256,87 @@ test('nothing re-blurs the backdrop behind or above a moving picture', () => {
     const style = fs.readFileSync(file, 'utf8').split('<style')[1]
     assert.doesNotMatch(style, /backdrop-filter/, `${path.basename(file)} keeps controls and backdrops unblurred`)
   }
+})
+
+// The picture is displayed in the box (20, 200)–(380, 600) of a 400×800 container.
+async function openWithPicture(h, extra) {
+  const p = await open(h, extra)
+  p.stage.querySelectorAll = () => [{ getBoundingClientRect: () => ({ left: 20, top: 200, right: 380, bottom: 600, width: 360, height: 400 }) }]
+  return p
+}
+const closed = p => p.emitted.some(([name, value]) => name === 'update:visible' && value === false)
+const click = (clientX, clientY) => ({ clientX, clientY })
+const mouse = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX, clientY, timeStamp, preventDefault: () => {} })
+
+test('a tap on the dark area around the picture closes the preview, a tap on the picture does not', async () => {
+  const h = harness()
+  try {
+    const p = await openWithPicture(h)
+    p.ui.handleTouchStart(touches([200, 400]))
+    p.ui.handleTouchEnd(release(200, 400))
+    p.ui.handleContainerClick(click(200, 400))
+    p.ui.handleTouchStart(touches([375, 605]))
+    p.ui.handleTouchEnd(release(375, 605))
+    p.ui.handleContainerClick(click(375, 605))
+    assert.ok(!closed(p), 'taps on the picture, or just past its edge, keep it open')
+
+    p.ui.handleTouchStart(touches([200, 700]))
+    p.ui.handleTouchMove(touches([204, 703]))
+    p.ui.handleTouchEnd(release(204, 703))
+    p.ui.handleContainerClick(click(204, 703))
+    assert.ok(closed(p), 'a tap below the picture closes it, even with a little finger jitter')
+  } finally { h.stop() }
+})
+
+test('pinching, panning, swiping and long presses never close the preview', async () => {
+  const h = harness()
+  try {
+    const p = await openWithPicture(h, { galleryGestures: true })
+    // Pinch whose fingers end up over the dark area; browsers may still deliver a click.
+    p.ui.handleTouchStart(touches([200, 400], [210, 410]))
+    p.ui.handleTouchEnd(touches([210, 410]))
+    p.ui.handleTouchEnd(release(210, 410))
+    p.ui.handleContainerClick(click(210, 410))
+    // The first finger stays put over the dark area while the second one spreads, then both lift.
+    p.ui.handleTouchStart(touches([200, 700]))
+    p.ui.handleTouchStart(touches([200, 700], [260, 700]))
+    p.ui.handleTouchMove(touches([200, 700], [360, 700]))
+    p.ui.handleTouchEnd(touches([200, 700]))
+    p.ui.handleTouchEnd(release(200, 700))
+    p.ui.handleContainerClick(click(200, 700))
+    assert.ok(!closed(p), 'a second finger turns the whole touch sequence into a pinch')
+
+    p.ui.handleTouchStart(touches([200, 700]))
+    p.ui.handleTouchMove(touches([200, 300]))
+    p.ui.handleTouchMove(touches([200, 703]))
+    p.ui.handleTouchEnd(release(200, 703))
+    p.ui.handleContainerClick(click(200, 703))
+    assert.ok(!closed(p), 'a pan never counts as a tap, even when it returns near where it started')
+
+    p.ui.handleTouchStart(touches([200, 700]))
+    p.ui.handleTouchEnd(release(200, 700, 800))
+    p.ui.handleContainerClick(click(200, 700))
+    p.ui.handleTouchStart(touches([200, 700]))
+    p.view().classed('preview-image-container')[0].props.onTouchcancel(touches())
+    p.ui.handleContainerClick(click(200, 700))
+    p.ui.handleContainerClick(click(200, 700))
+    assert.ok(!closed(p), 'long presses, cancelled touches and clicks without a press keep it open')
+  } finally { h.stop() }
+})
+
+test('a mouse click outside the picture closes the preview, a mouse drag released there does not', async () => {
+  const h = harness()
+  try {
+    const p = await openWithPicture(h)
+    p.ui.handlePointerDown(mouse(200, 700))
+    p.ui.handlePointerMove(mouse(200, 300))
+    p.ui.handlePointerMove(mouse(202, 702))
+    p.ui.handlePointerUp(mouse(202, 702))
+    p.ui.handleContainerClick(click(202, 702))
+    assert.ok(!closed(p), 'dragging the picture and releasing over the dark area keeps it open')
+    p.ui.handlePointerDown(mouse(10, 100, 0))
+    p.ui.handlePointerUp(mouse(10, 100, 2000))
+    p.ui.handleContainerClick(click(10, 100))
+    assert.ok(closed(p), 'a click on the dark area closes it, however long the button was held')
+  } finally { h.stop() }
 })

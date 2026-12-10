@@ -1,5 +1,3 @@
-using System.Net.Http.Headers;
-using Microsoft.Extensions.DependencyInjection;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 namespace Ruoyu.Study.MistakeBff.HttpClients;
@@ -7,13 +5,14 @@ namespace Ruoyu.Study.MistakeBff.HttpClients;
 /// <summary>Mistake pictures never expose an anonymous signing path or a storage URL.</summary>
 public static class MistakeImages
 {
-    public const string ClientName = "MistakeImages";
-
     /// <summary>
     /// The prefix Emenda's retired conversation collection wrote to (mistake-http-v11). Its objects belong to no
     /// mistake any more and may hold other students' evidence, so Portal never signs or links them.
     /// </summary>
-    public static bool IsRetiredConversationPath(string path)
+    public static bool IsRetiredConversationPath(string path) => Under(path, "mistakes", "conversation");
+    public static bool IsSharedOriginalPath(string path) => Under(path, "uploads", "originals");
+
+    private static bool Under(string path, string root, string folder)
     {
         // Match the provider's decoded, separator-normalized namespace, including encoded aliases.
         for (var pass = 0; pass < 4; pass++)
@@ -29,8 +28,8 @@ public static class MistakeImages
             if (part == "..") { if (segments.Count > 0) segments.RemoveAt(segments.Count - 1); continue; }
             segments.Add(part);
         }
-        return segments.Count >= 2 && segments[0].Equals("mistakes", StringComparison.OrdinalIgnoreCase)
-            && segments[1].Equals("conversation", StringComparison.OrdinalIgnoreCase);
+        return segments.Count >= 2 && segments[0].Equals(root, StringComparison.OrdinalIgnoreCase)
+            && segments[1].Equals(folder, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -66,10 +65,6 @@ public static class MistakeImages
                 size => LocalUrl(item, region.SourceImagePath, index, size), list);
         }).ToList();
     }
-
-    public static IHttpClientBuilder AddMistakeImages(this IServiceCollection services)
-        => services.AddHttpClient(ClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
-            .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
     /// <summary>Reads one picture of an already authorized mistake through Emenda, at a display size.</summary>
     public static async Task<(byte[] Bytes, string MediaType)> ReadAsync(IEmendaHttpClient emenda, MistakeItemDto item, int index,

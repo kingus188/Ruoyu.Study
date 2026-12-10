@@ -21,7 +21,8 @@ const units = [
 ]
 fs.writeFileSync(path.join(temp, 'auth.ts'), `import { ref } from 'vue';
 const students = ref([{id:'student-1',name:'Fixture student'}]); const teacherSubjects = ref([3]);
-export const useAuth = () => ({students,teacherSubjects,apiFetch:(url,init)=>fetch(url,init)});`)
+const selectedStudent = ref(students.value[0]); const userInfo = ref({userId:'fixture-teacher',username:'fixture-teacher'});
+export const useAuth = () => ({students,teacherSubjects,selectedStudent,userInfo,apiFetch:(url,init)=>fetch(url,init)});`)
 fs.writeFileSync(path.join(temp, 'enum.ts'), `import { ref } from 'vue'; export const useEnumOptions=()=>({enumOptions:ref({subjects:[]})});`)
 fs.writeFileSync(path.join(temp, 'homework.ts'), `export const useHomework=()=>({});`)
 fs.writeFileSync(path.join(temp, 'toast.ts'), `export const useToast=()=>({showToast:()=>{}});`)
@@ -30,7 +31,7 @@ import { ref } from 'vue';
 import Create from ${JSON.stringify(path.join(frontend, 'src/components/CreateTaskModal.vue'))};
 const create=ref(false);
 </script><template><button @click="create=true">Open create</button>
-<Create :visible="create" @close="create=false"/></template>`)
+<Create :visible="create" initial-task-type="vocabulary" @close="create=false"/></template>`)
 fs.writeFileSync(path.join(temp, 'main.ts'), `import {createApp} from 'vue'; import App from './App.vue'; import ${JSON.stringify(path.join(frontend,'src/styles/global.css'))}; createApp(App).mount('#app');`)
 async function main() {
   const { createServer } = await import(pathToFileURL(portalRequire.resolve('vite')).href)

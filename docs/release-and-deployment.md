@@ -1,6 +1,6 @@
 # Release and Deployment Policy
 
-This is the operational contract for Ruoyu.Study and the companion services deployed with it: SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda, Exercita and AI Tutor. Quaestura joins a deployment only when explicitly included; it is not a current platform dependency. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
+This is the operational contract for Ruoyu.Study and the companion services deployed with it: Studia, SignaCore, StructaDoc, Lexarbor, Doctheca, Emenda, Exercita and AI Tutor. Teacher question-bank worksheets also require Quaestura and a private SeaweedFS S3 bucket. Product repositories retain ownership of their build pipelines, data and migrations. The platform owns the tested combination and deployment record.
 
 ## Release boundaries
 
@@ -17,7 +17,7 @@ This identifies the server only. Its SSH reachability, operating system, reposit
 
 ### Ruoyu.Study image tags on 192.168.55.10
 
-For Ruoyu.Study images deployed to `192.168.55.10`, use the release date in `Asia/Shanghai` followed immediately by a lowercase letter. Tag the first release of the day `YYYYMMDDa`, the second `YYYYMMDDb`, the third `YYYYMMDDc`, and continue alphabetically for later releases that day. Start again at `a` on the next release date. For example, the first two Student releases on November 20, 2026 use `ruoyu.study.student:20261120a` and `ruoyu.study.student:20261120b`.
+For Ruoyu.Study images deployed to `192.168.55.10`, use the release date in `Asia/Shanghai` followed immediately by a lowercase letter. Tag the first release of the day `YYYYMMDDa`, the second `YYYYMMDDb`, the third `YYYYMMDDc`, and continue alphabetically for later releases that day. Start again at `a` on the next release date. Studia images use their own semantic versions.
 
 Pin the tagged image in the service startup script. In the deployment record, pair the exact image reference with the full Gitee `master` commit SHA used to build it and the image ID verified on the running container.
 
@@ -77,12 +77,14 @@ Do not populate unknown versions, hosts or acceptance results with guesses. A mi
 | Change | Ordering and acceptance boundary |
 |---|---|
 | Authentication | SignaCore and exact registered clients/callbacks before dependent Portal authentication; verify sign-in, sign-out and administrator isolation |
+| Question-bank homework worksheets | Provision a private SeaweedFS bucket. Deploy Quaestura with the worksheet reader key and Exercita with storage credentials, renderer and allowed image origins. Configure the matching key and catalog URL on Teacher Portal, then release both portal APIs and frontends. Verify that the preview and the student's authorized download are byte-identical and a different student cannot download. Roll back portal entry points before removing service support. Retain published objects and metadata. |
 | Worksheet extraction | StructaDoc and AI Tutor analysis endpoint before Emenda, then Portal BFF and frontend; verify an authorized fixture through extraction, review and student visibility |
 | AI tutoring | AI Tutor before User Portal; verify trusted student ownership, streaming, saved history and recovery |
 | Vocabulary | Compatible Lexarbor database/image/authentication before Student; verify lookup and the changed learning flow |
 | Textbook audio | StructaDoc when parsing changes, then Doctheca before Student and Portal; verify playback and student authorization |
 | Homework | Deploy the signed Exercita image against its existing database. Verify the root response and a read through each Portal network before accepting the change. |
-| Platform services | Student and changed shared contracts before dependent BFFs, then frontend assets |
+| Studia | Deploy the pinned Studia release with the existing Student database, OSS and service keys. Check `/health` and a learner read through each Portal. |
+| Platform services | Changed shared contracts before dependent BFFs, then frontend assets |
 
 Apply only rows affected by the change. Deploy compatible additive contracts first; remove old contracts only after consumers have migrated. When backward compatibility is impossible, record the coordinated interruption and rollback combination in advance.
 

@@ -2,7 +2,7 @@
 
 只使用仓库已有 TypeScript、Vue 编译器与原生 Node 测试，不新增测试依赖。两个门户仍分别运行 `npm ci`、`npm run build`，确认真实构建退出码。
 
-当前裁图与退役重分析回归：`node --test tests/frontend/conversation-images.test.cjs tests/frontend/reanalyze-capability.test.cjs`。覆盖带会话的当前裁图读取、URL 回收，以及能力关闭或不可用时不调用旧重分析接口。
+当前裁图回归：`node --test tests/frontend/conversation-images.test.cjs`。覆盖带会话的当前裁图读取与 URL 回收。
 
 ## Homework creation and editing
 
@@ -77,7 +77,10 @@ produce a single transform write and never re-render the template. Releasing an 
 recentres it immediately, and a pending frame cannot overwrite that. Pinch zooms around the finger
 midpoint, two fingers pan together, and the remaining finger keeps dragging. The toolbar/overlay
 `scale` updates when the gesture ends. The blurred placeholder leaves the DOM after the full image
-loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. The editor's
+loads, and neither the preview nor the Teacher annotation editor uses `backdrop-filter`. A tap or click on the
+dark area around the picture closes the preview. Taps on the picture, pans and swipes, pinches
+(even when the last finger lifts over the dark area), long presses, cancelled touches and mouse
+drags released there keep it open. The editor's
 frame-batched pan and pinch are covered in `teacher-annotation-editor.test.cjs`. Stage elements and
 animation frames are controlled stand-ins; real-device smoothness remains a manual phone check.
 
@@ -266,7 +269,7 @@ Messages needs real phones.
 
 两端分别 `npm ci && npm run build` 后，在仓库根执行 `node --test tests/frontend/portal-access.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`，再执行 `node tests/frontend/portal-account-menu.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。浏览器脚本自建动态 loopback 服务与独立 Chromium 上下文，运行真实 dist 和既有 `login-fixture.cjs` 的受控响应。
 
-检查两端 320×568、360×800、390×844、768×1024、1024×900、1440×900：顶栏账号默认/悬停/展开均无外框底色和阴影且保留触摸高度、头像和侧栏菜单定位、当前站点、仅展示已授权目标、普通学生/无关联学生/已有多身份/非法响应/取消迟到、Escape/外部点击/键盘焦点、个人中心与本站退出、学生和教职站点往返、原教师 POST SSO。额外在两端 390×844 与 1440×900 验证两端权限同时存在时全部入口可见，检查教师双向跳转保留各端会话、撤销身份后只移除对应目标。`PORTAL_ACCOUNT_SCREENSHOT_DIR` 可保存截图；fixture 不保留凭据值，菜单不复制 token 或缓存权限。本地受控验收不等于真实 SignaCore、部署同源代理、Safari/物理手机或跨站会话互通验收。
+Check both account menus at widths from 320 to 1440 pixels. Verify positioning, keyboard focus, Escape, outside click, profile access and local sign-out. The switch appears only for an explicitly granted dual account with a confirmed learner mapping. Use `PORTAL_ACCOUNT_SCREENSHOT_DIR` for screenshots.
 
 ## 两端学生选择器
 
@@ -280,7 +283,7 @@ Node 专项执行实际 Vue composable 与 SFC 编译器，以可控文件 / fet
 
 浏览器专项另以不改变 844px 布局视口的方式模拟 380/320/260px 可视高度，覆盖空白/已选图片两种状态、视口偏移、输入/发送/移除位置与键盘收起恢复；此模拟不等于真实手机键盘验收。
 
-## Continuous Portal switching
+## Automatic teacher portal handoff
 
 The focused regression runs actual TypeScript with the existing Vue/Node tools:
 
@@ -305,7 +308,7 @@ node tests/frontend/portal-switch.browser.cjs /absolute/path/provider.json /abso
 
 Use the existing external Playwright runtime through `NODE_PATH`; no frontend dependency is added. The consumer host serves production builds and proxies authentication through the actual two BFFs. Their JWT middleware validates real SignaCore signatures, issuer, audience and expiry using its public JWKS. SignaCore's callbacks reach the actual Teacher controllers and role stores. The test uses the existing EF InMemory test provider for membership and a controlled account-to-student fetcher; SignaCore uses its real SQLite schema and issuance/admission logic. The fake SMS sender delivers no external SMS, while real code issuance and OTP verification run.
 
-Four fresh-browser cases start with password/SMS in each Portal, without prior destination login. Each performs two round trips, checks the same account and source-session preservation, and asserts one form login. Further cases cover replacement of another destination account, membership revoked after menu lookup, invalid bearer signature, removed trust and disabled account. Unit tests separately cover malformed/network failures, storage rollback and late results after either account changes. This proves the local integrated path, not a production deployment or external SMS delivery.
+Four fresh-browser cases start with password or SMS at each portal. All four reach the teacher workspace after one form login. The student entry exchanges credentials once. The teacher-only account menu has no student destination. The loopback `teacher-only-login.browser.cjs` case also verifies a granted account can switch both ways. Unit tests cover rejected exchanges, storage rollback and late responses after account changes.
 
 Ctrl+C both owned hosts after acceptance. Their temporary fixture database/bootstrap files are disposed; remove the output JSON files. No running service, real account, deployment configuration or production database is used.
 
@@ -317,7 +320,7 @@ The same routine checks the photo import in mobile WebKit and desktop Chromium w
 
 ### Listening calendar and server dates
 
-Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](../../src/services/ruoyu.student/docs/modules/ListeningCalendar.md).
+Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md).
 
 ## Vocabulary notebook
 

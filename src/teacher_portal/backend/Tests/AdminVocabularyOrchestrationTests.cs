@@ -27,7 +27,6 @@ public class AdminVocabularyOrchestrationTests
     private const string NonTeacherUserId = "00000000-0000-0000-0000-000000000002";
     private const string EnglishSubjectStudentId = "00000000-0000-0000-0001-000000000001";
     private const string OtherStudentId = "00000000-0000-0000-0001-000000000002";
-    private const string SecondManagedStudentId = "00000000-0000-0000-0001-000000000003";
     private const string OtherTeacherUserId = "00000000-0000-0000-0000-000000000009";
 
     private readonly Mock<TeacherDbService> _mockTeacherDb;

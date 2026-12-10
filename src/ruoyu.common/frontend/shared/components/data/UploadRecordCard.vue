@@ -3,13 +3,14 @@
     class="upload-card"
     :class="`status-${record.status}`"
     role="button"
-    tabindex="0"
-    :aria-label="`查看上传记录，${statusLabel}`"
-    @click="emit('view-detail', record)"
-    @keydown.space.self.prevent="emit('view-detail', record)"
-    @keydown.enter.self.prevent="emit('view-detail', record)"
+    :tabindex="locked ? -1 : 0"
+    :aria-disabled="locked || undefined"
+    :aria-label="locked ? statusLabel : `查看上传记录，${statusLabel}`"
+    @click="!locked && emit('view-detail', record)"
+    @keydown.space.self.prevent="!locked && emit('view-detail', record)"
+    @keydown.enter.self.prevent="!locked && emit('view-detail', record)"
   >
-    <span ref="imageContainerRef" class="upload-thumb" @click.stop="emit('view-images', record)">
+    <span ref="imageContainerRef" class="upload-thumb" @click.stop="!locked && emit('view-images', record)">
       <template v-if="record.type === 'extraction'">
         <img v-if="thumbnail && thumbnail !== brokenThumbnail" :key="thumbnail" :src="thumbnail" alt="" @error="onThumbnailError" />
         <svg v-else-if="!record.thumbnailUrl || thumbnailFailed || thumbnail && thumbnail === brokenThumbnail" class="worksheet-icon" aria-hidden="true" width="32" height="36" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -33,7 +34,7 @@
       </span>
       <span class="upload-title">{{ record.imageCount || 1 }} 张图片</span>
       <span v-if="record.status === 'returned'" class="upload-desc">{{ record.returnReason || '教师已退回此记录，请重新上传' }}</span>
-      <span v-if="record.status !== 'processing' && record.status !== 'completed'" class="upload-foot">
+      <span v-if="!['processing', 'completed', 'reanalysisQueued', 'reanalysisRunning'].includes(record.status)" class="upload-foot">
         <button
           v-if="record.status === 'returned'"
           type="button"
@@ -41,19 +42,21 @@
           @click.stop="emit('view-detail', record)"
         >处理</button>
         <button
-          v-else-if="record.status === 'failed' && !reviewer"
+          v-else-if="record.status === 'awaitingStart' && canStart && !reviewer"
+          type="button"
+          class="upload-action primary"
+          :disabled="starting"
+          :aria-busy="starting || undefined"
+          @click.stop="emit('start', record)"
+        >{{ starting ? '正在开始…' : '分析' }}</button>
+        <span v-else-if="record.status === 'awaitingStart'" class="upload-activity">等待开始分析</span>
+        <button
+          v-else-if="record.status === 'failed'"
           type="button"
           class="upload-action"
-          @click.stop="emit('reupload', record)"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-            <polyline points="21 3 21 9 15 9"/>
-          </svg>
-          重新拍摄
-        </button>
-        <span v-else-if="reviewer && record.status === 'failed'" class="upload-activity">查看详情 ›</span>
-        <span v-else-if="record.status === 'recognized'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
+          @click.stop="record.type === 'extraction' || reviewer || !canUpload ? emit('view-detail', record) : emit('reupload', record)"
+        >{{ reviewer || !canUpload ? '查看详情' : record.type === 'extraction' ? '查看并处理' : '重新上传照片' }}</button>
+        <span v-else-if="record.status === 'recognized' || record.status === 'reanalysisFailed'" class="upload-activity">{{ record.type === 'extraction' ? '查看结果' : '去核对' }} ›</span>
         <span v-else-if="record.status === 'unknown'" class="upload-activity">查看结果 ›</span>
         <span v-else class="upload-activity">
           <span class="upload-spinner" aria-hidden="true"></span>
@@ -74,12 +77,16 @@ import { useAuth } from '@/composables/useAuth'
 const props = defineProps<{
   record: RecordItem
   reviewer?: boolean
+  canUpload?: boolean
+  canStart?: boolean
+  starting?: boolean
 }>()
 
 const emit = defineEmits<{
   'view-detail': [record: RecordItem]
   'view-images': [record: RecordItem]
   'reupload': [record: RecordItem]
+  'start': [record: RecordItem]
 }>()
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
@@ -103,16 +110,25 @@ const handleImgError = (e: Event) => {
 
 // The BFF maps Student UnderReview to "completed": the AI is done and a teacher still has to confirm.
 const STATUS_LABELS: Record<string, string> = {
+  reanalysisQueued: '重新分析已排队',
+  reanalysisRunning: '正在重新分析',
+  reanalysisFailed: '重新分析失败',
+  awaitingStart: '待分析',
   pending: '等待处理',
   recognized: '识别完成',
   unknown: '状态待确认',
-  processing: 'AI 识别中',
+  processing: '系统处理中',
   completed: '待老师确认',
-  failed: '识别失败',
+  failed: '处理失败',
   returned: '老师已退回',
 }
-
-const statusLabel = computed(() => STATUS_LABELS[props.record.status] || props.record.status)
+const locked = computed(() => props.record.type === 'extraction' &&
+  ['awaitingStart', 'pending', 'processing', 'reanalysisQueued', 'reanalysisRunning'].includes(props.record.status))
+const adjustmentLabels: Record<string, string> = {
+  reanalysisQueued: '单题修改已排队', reanalysisRunning: '正在修改题目', reanalysisFailed: '单题修改失败',
+}
+const statusLabel = computed(() => (props.record.reanalysisScope === 'question' && adjustmentLabels[props.record.status])
+  || STATUS_LABELS[props.record.status] || props.record.status)
 
 const timeLabel = computed(() => {
   if (!props.record.createdAt) return ''
@@ -132,34 +148,38 @@ const timeLabel = computed(() => {
   --status-color: var(--color-text-tertiary);
   --status-bg: var(--color-surface-subtle);
   --status-border: var(--color-border);
+  position: relative;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
   height: 100%;
-  padding: 12px;
-  position: relative;
+  /* Upload record cards fill their grid row; other lists keep their own sizing. */
+  align-self: stretch;
+  padding: 12px 14px 12px 16px;
   overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
   text-align: left;
   cursor: pointer;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-rest);
   transition: border-color 0.2s var(--ease-out-quart), transform 0.3s var(--ease-out-quart), box-shadow 0.3s var(--ease-out-quart);
 }
 
 .upload-card::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
+  inset: 10px auto 10px 0;
+  width: 3px;
   border-radius: 2px;
   background: var(--status-color);
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
+.upload-card[aria-disabled="true"] { cursor: default; }
+
+.upload-card.status-reanalysisQueued,
+.upload-card.status-reanalysisRunning,
 .upload-card.status-processing,
 .upload-card.status-pending {
   --status-color: var(--color-accent-blue);
@@ -167,6 +187,7 @@ const timeLabel = computed(() => {
   --status-border: var(--color-accent-blue-border);
 }
 
+.upload-card.status-awaitingStart,
 .upload-card.status-completed {
   --status-color: var(--color-accent-yellow);
   --status-bg: var(--color-accent-yellow-bg);
@@ -179,6 +200,7 @@ const timeLabel = computed(() => {
   --status-border: var(--color-accent-orange-border);
 }
 
+.upload-card.status-reanalysisFailed,
 .upload-card.status-failed {
   --status-color: var(--color-accent-red);
   --status-bg: var(--color-accent-red-bg);
@@ -191,7 +213,7 @@ const timeLabel = computed(() => {
 }
 
 @media (hover: hover) {
-  .upload-card:hover {
+  .upload-card:not([aria-disabled="true"]):hover {
     transform: translateY(-1px);
     border-color: var(--color-border-hover);
     box-shadow: var(--shadow-hover);
@@ -201,12 +223,12 @@ const timeLabel = computed(() => {
 .upload-thumb {
   position: relative;
   flex: none;
-  width: 82px;
-  height: 76px;
+  width: 68px;
+  height: 88px;
   overflow: hidden;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
+  border-radius: 10px;
+  background: var(--paper);
 }
 
 .worksheet-icon { position: absolute; inset: 0; margin: auto; color: var(--ink-muted); }
@@ -215,6 +237,7 @@ const timeLabel = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: top center;
 }
 
 .upload-thumb-badge {
@@ -223,7 +246,7 @@ const timeLabel = computed(() => {
   bottom: 5px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(24, 33, 29, 0.7);
+  background: rgba(24, 33, 29, 0.72);
   color: #fffdf8;
   font-family: var(--font-mono);
   font-size: 9px;
@@ -235,13 +258,14 @@ const timeLabel = computed(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .upload-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 8px;
 }
 
 .upload-status {
@@ -249,13 +273,13 @@ const timeLabel = computed(() => {
   align-items: center;
   gap: 5px;
   flex: none;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-full);
   border: 1px solid var(--status-border);
   background: var(--status-bg);
   color: var(--status-color);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   line-height: 1.5;
 }
 
@@ -271,12 +295,13 @@ const timeLabel = computed(() => {
   margin-left: auto;
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .upload-title {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.4;
   color: var(--color-text-primary);
@@ -287,7 +312,7 @@ const timeLabel = computed(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--color-text-tertiary);
 }
@@ -297,6 +322,7 @@ const timeLabel = computed(() => {
   align-items: center;
   gap: 7px;
   margin-top: auto;
+  padding-top: 2px;
 }
 
 .upload-action {
@@ -304,15 +330,21 @@ const timeLabel = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 9px;
   border: 1px solid var(--color-border-hover);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+
+.upload-action:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
 }
 
 .upload-action.primary {
@@ -321,13 +353,19 @@ const timeLabel = computed(() => {
   color: #fffdf8;
 }
 
+.upload-action.primary:hover:not(:disabled) {
+  border-color: var(--color-brand-light);
+  background: var(--color-brand-light);
+}
+
 .upload-activity {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: var(--color-accent-blue);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-brand);
 }
 
 .upload-spinner {
@@ -348,7 +386,7 @@ const timeLabel = computed(() => {
 }
 
 @media (min-width: 1024px) {
-  .upload-card { padding: 14px; }
-  .upload-thumb { width: 94px; height: 86px; }
+  .upload-card { padding: 14px 16px 14px 18px; }
+  .upload-thumb { width: 76px; height: 98px; }
 }
 </style>

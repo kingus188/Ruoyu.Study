@@ -1,5 +1,8 @@
 # 远程部署与测试入口
 
+Deploy [Studia](https://github.com/philfanzhou/Studia) separately with the existing Student database and configuration. The platform checks `STUDIA_READY_URL` (default `http://localhost:5005/health`) before starting the Portals. The Portals use `StudentService:Url` for their internal calls.
+
+
 Exercita serves the internal Homework API on port 5009. Deploy its [signed release](https://github.com/philfanzhou/Exercita/releases) separately and set `HomeworkService:Url` for both Portals. The platform rebuild leaves its container and database under the provider operator’s control. See [ADR-0035](../adr/0035-extract-exercita.md).
 
 Follow the [release and deployment policy](../release-and-deployment.md). The full rebuild below is test-only, interrupts the business stack, and is not a production release procedure.
@@ -138,7 +141,7 @@ Lexarbor is deployed by section 3.2b of `rebuild-and-test.sh` as an external ima
 
 SignaCore 侧由 `register-apps.sh` 注册/校验 `LEXARBOR` 应用（Confidential Code 客户端、PerApplication 受众、精确回调与 post-logout URI，禁用短信），凭据写入同一 0600 交接文件并由部署脚本注入容器环境。Lexarbor 管理端要求访问令牌含 `role=admin`，由 SignaCore bootstrap 管理员天然满足。**首次部署后**：打开 `http://<测试机>:5008/admin/auth/start`，经 SignaCore 托管登录进入 Lexarbor 管理端创建并导入词书——Lexarbor 镜像不随附任何词书数据，`/api/vocabulary-books/all` 返回空书单属正常。冒烟检查：`curl http://<测试机>:5008/health/ready` 返回 200；check `GET /api/vocabulary-books/all` with a `catalog` key on API-key-capable builds.
 
-私网 HTTP 管理登录只用于隔离测试网络：SignaCore 0.1.16+ 对 http 与 https Redirect URI 在所有环境等效输入，Lexarbor 亦接受 `http://` 回调（无需任何 Testing 环境开关；历史 `LEXARBOR_HOSTED_LOGIN_HTTP_TEST_ORIGINS` 变量已移除，设置它会阻止启动）。**生产部署必须注册并使用 HTTPS 回调**，不得沿用测试机的私网 HTTP 回调；Keep port 5008 on the internal network. For API-key-capable Lexarbor, use an explicitly pinned image and follow the [Student key setup](../../src/services/ruoyu.student/docs/development/Deployment.md#lexarbor-business-api-keys).
+私网 HTTP 管理登录只用于隔离测试网络：SignaCore 0.1.16+ 对 http 与 https Redirect URI 在所有环境等效输入，Lexarbor 亦接受 `http://` 回调（无需任何 Testing 环境开关；历史 `LEXARBOR_HOSTED_LOGIN_HTTP_TEST_ORIGINS` 变量已移除，设置它会阻止启动）。**生产部署必须注册并使用 HTTPS 回调**，不得沿用测试机的私网 HTTP 回调；Keep port 5008 on the internal network. For API-key-capable Lexarbor, use an explicitly pinned image and follow the [Student key setup](https://github.com/philfanzhou/Studia/blob/main/docs/development/Deployment.md#lexarbor-business-api-keys).
 
 Upgrade and backup: installations still using SQLite must first run Lexarbor `v0.2.0-rc.2` and complete its verified import before moving to a PostgreSQL-only image. This platform script does not perform that migration or delete old files. Preserve the same PostgreSQL database, the `/app/data` configuration and the Data Protection root key. Back up the database with PostgreSQL tools and protect the root-key backup separately; copying `/app/data` alone does not back up vocabulary data. A container rollback does not undo schema migrations: use a compatible image or an explicitly planned restore. Follow [Lexarbor Deployment.md](https://github.com/philfanzhou/Lexarbor/blob/main/docs/development/Deployment.md) for the migration and recovery procedure.
 

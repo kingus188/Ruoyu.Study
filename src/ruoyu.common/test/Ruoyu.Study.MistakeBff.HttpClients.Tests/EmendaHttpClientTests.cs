@@ -41,29 +41,99 @@ public sealed class EmendaHttpClientTests
         var local = $"/api/emenda/extractions/{job.Id}";
         Assert.Equal(local + sourcePath + $"?studentId={Student}&size=thumbnail", projected.Sources[0].Links!.DisplayUrl);
         Assert.Equal(local + cropPath + $"?studentId={Student}&size=medium", projected.Questions[0].Images[0].Links!.FullscreenUrl);
-        body = body with { Sources = [source with { Links = Links(upstream + cropPath) }] };
+        var itemPath = $"/api/mistakes/{q.ItemId}/images/0";
+        body = body with { Questions = [q with { Images = [crop with { Links = Links(itemPath) }] }] };
+        var itemImage = (await client.GetJobAsync(job.Id)).Questions[0].Images[0].Links!;
+        Assert.Equal($"/api/mistake/{q.ItemId}/images/0?studentId={Student}&size=medium", itemImage.FullscreenUrl);
+        body = body with { Questions = [q with { Images = [crop with { Links = Links(itemPath) with { DetailUrl = $"/api/mistakes/{Guid.NewGuid()}/images/0?size=small" } }] }] };
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+        body = job with { Sources = [source with { Links = Links(upstream + cropPath) }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+    }
+
+    [Fact]
+    public async Task PrimaryImageIsOptionalAndCanOnlyLinkToTheQuestionsAuthorizedMistake()
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        var first = view.Images.Single();
+        var secondRegion = first.Region with { X0 = 0.2, X1 = 0.5 };
+        var itemPath = $"/api/mistakes/{view.ItemId}/images/0";
+        EmendaDisplayLinks Links(string path) => new(path + "?size=thumbnail", path + "?size=thumbnail",
+            path + "?size=small", path + "?size=medium", path);
+        var updated = view with
+        {
+            Question = view.Question with { Regions = [first.Region, secondRegion] },
+            Images = [first, first with { Region = secondRegion }],
+            PrimaryImage = new("composite.png", 80, 110, 160, first.Sha256, Links(itemPath))
+        };
+        var fixture = job with { Questions = [updated] };
+        using var http = new HttpClient(new Handler(_ => Response(fixture)));
+        var client = CreateClient(http, Options());
+        var active = Assert.Single((await client.GetJobAsync(job.Id)).Questions);
+        Assert.Equal(2, active.Images.Count);
+        Assert.Equal($"/api/mistake/{view.ItemId}/images/0?studentId={Student}&size=medium", active.PrimaryImage?.Links.FullscreenUrl);
+        fixture = job with { Questions = [updated with { PrimaryImage = null }] };
+        Assert.Null(Assert.Single((await client.GetJobAsync(job.Id)).Questions).PrimaryImage);
+        fixture = job with { Questions = [updated with { Images = [first] }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+        fixture = job with { Questions = [updated with { Images = [], PrimaryImage = updated.PrimaryImage! with
+            { Links = Links($"/api/mistakes/{Guid.NewGuid()}/images/0") } }] };
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetJobAsync(job.Id));
+    }
+
+    [Theory]
+    [InlineData("incorrect", false, false)]
+    [InlineData("correct", true, false)]
+    [InlineData("incorrect", false, true)]
+    public async Task JobDetailAndListAcceptPrimaryImageForSingleRegion(string outcome, bool includedByRequest, bool keepCrop)
+    {
+        var job = Job();
+        var view = job.Questions.Single();
+        var crop = view.Images.Single();
+        var path = $"/api/mistakes/{view.ItemId}/images/0";
+        var links = new EmendaDisplayLinks(path + "?size=thumbnail", path + "?size=thumbnail",
+            path + "?size=small", path + "?size=medium", path);
+        job.Questions[0] = view with
+        {
+            Question = view.Question with { Outcome = outcome },
+            IncludedByRequest = includedByRequest,
+            Images = keepCrop ? [crop] : [],
+            PrimaryImage = new("composite.png", 80, 110, 160, crop.Sha256, links)
+        };
+        using var http = new HttpClient(new Handler(request => request.RequestUri!.AbsolutePath.EndsWith("/extractions")
+            ? Response(new[] { job }) : Response(job)));
+        var client = CreateClient(http, Options());
+        var detail = await client.GetJobAsync(job.Id);
+        var listed = Assert.Single(await client.ListJobsAsync(Student, 1));
+        foreach (var result in new[] { detail, listed })
+        {
+            var question = Assert.Single(result.Questions);
+            Assert.Equal(keepCrop ? 1 : 0, question.Images.Count);
+            Assert.Equal(includedByRequest, question.IncludedByRequest);
+            Assert.Equal($"/api/mistake/{view.ItemId}/images/0?studentId={Student}", question.PrimaryImage?.Links.OriginalUrl);
+        }
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task BatchReviewsUseOneUploadReadAndValidateVisibleBindings(bool wrongItem)
+    public async Task BatchReviewsUseOneUploadReadAndValidateVisibleBindings(bool wrongSubject)
     {
         var job = Job();
         var view = job.Questions.Single();
-        var entry = new { id = wrongItem ? Guid.NewGuid() : view.ItemId, studentId = job.StudentId,
-            subject = view.Question.Subject, sourceUploadId = $"extract:{job.Id:N}", questionId = view.Question.Id,
+        var entry = new { id = view.ItemId, studentId = job.StudentId,
+            subject = wrongSubject ? 0 : view.Question.Subject, sourceUploadId = $"extract:{job.Id:N}", questionId = "",
             sourceKind = MistakeSourceKind.Extraction, reviewStatus = 2, rootCause = "Fixture" };
         var calls = 0;
         using var http = new HttpClient(new Handler(req =>
         {
             calls++;
             Assert.Equal($"/prefix/api/mistakes/by-upload/extract:{job.Id:N}", req.RequestUri!.AbsolutePath);
-            return Response(new { items = new[] { entry, entry with { questionId = Guid.NewGuid(), subject = 3 } } });
+            return Response(new { items = new[] { entry, entry with { id = Guid.NewGuid(), subject = 3 } } });
         }));
         var client = CreateClient(http, Options());
-        if (wrongItem)
+        if (wrongSubject)
             await Assert.ThrowsAsync<EmendaFailureException>(() => client.GetReviewItemsAsync(job, default));
         else
             Assert.Equal(new EmendaReviewItem(view.ItemId!.Value, 2, "Fixture"),
@@ -185,7 +255,7 @@ public sealed class EmendaHttpClientTests
         var item = new MistakeItemDto
         {
             Id = ItemId.ToString(), StudentId = Student, Subject = 1, Grade = grade,
-            QuestionId = QuestionId.ToString(), SourceUploadId = $"extract:{JobId:N}",
+            QuestionId = hasText ? Guid.NewGuid().ToString() : "", SourceUploadId = $"extract:{JobId:N}",
             ReviewStatus = MistakeReviewStatus.PendingReview, SourceKind = MistakeSourceKind.Extraction, Content = content,
             SourceRegions = [new MistakeSourceRegionDto { SourceImagePath = "private/crop.png", BoundingBox = null }]
         };
@@ -196,12 +266,14 @@ public sealed class EmendaHttpClientTests
             if (request.Method == HttpMethod.Get) return Response(item);
             request.RequestUri.AbsolutePath.Should().EndWith($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/review");
             reviewPayload = request.Content!.ReadAsStringAsync();
-            return Response(new ReviewMistakeItemResult { Success = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
+            var legacy = new { success = true, errorMessage = "", studentId = Student, sourceUploadId = item.SourceUploadId, removedImagePaths = Array.Empty<string>() };
+            if (!hasText) return Response(legacy);
+            return Response(new ReviewMistakeItemResult { Success = true, JobArchived = true, StudentId = Student, SourceUploadId = item.SourceUploadId });
         });
         using var http = new HttpClient(handler);
         var client = CreateClient(http, Options());
         var result = await client.GetMistakeAsync(ItemId);
-        result!.QuestionId.Should().Be(QuestionId.ToString());
+        result!.QuestionId.Should().Be(item.QuestionId);
         result.Grade.Should().Be(grade);
         result.SourceKind.Should().Be(MistakeSourceKind.Extraction);
         var route = $"/api/mistake/{ItemId}/images/0?studentId={Student}";
@@ -211,7 +283,10 @@ public sealed class EmendaHttpClientTests
         expectedImage.FullscreenUrl = route + "&size=medium";
         expectedImage.OriginalUrl = route;
         result.Content.Should().BeEquivalentTo(content);
-        (await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null)).Success.Should().BeTrue();
+        var receipt = await client.ReviewAsync(JobId, QuestionId, 2, ItemId, 2, "trusted-reviewer", null);
+        receipt.Success.Should().BeTrue();
+        receipt.JobArchived.Should().Be(hasText);
+        receipt.JobDeleted.Should().BeFalse();
         using var payload = JsonDocument.Parse(await reviewPayload!);
         payload.RootElement.TryGetProperty("rootCause", out _).Should().BeFalse();
         payload.RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(2);
@@ -546,6 +621,21 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task FailedLearnerDetailPreservesAttemptsBeyondSelfServiceLimit()
+    {
+        var payload = JsonSerializer.SerializeToNode(Job(), Json)!.AsObject();
+        payload["status"] = "Failed";
+        payload["version"] = 0;
+        payload["questions"] = new JsonArray();
+        payload["attempt"] = 6;
+        using var handler = new Handler(_ => Response(payload));
+        using var http = new HttpClient(handler);
+        var current = await CreateClient(http, Options()).GetJobAsync(JobId);
+        current.Attempt.Should().Be(6);
+        current.ForSubjects(new HashSet<int> { 1 }).Attempt.Should().BeNull();
+    }
+
+    [Fact]
     public async Task IdentityStudentSubjectOutcomeAndOrder_AreValidated()
     {
         var question = Job().Questions[0];
@@ -667,6 +757,42 @@ public sealed class EmendaHttpClientTests
     }
 
     [Fact]
+    public async Task Start_PostsWithoutBodyAndAcceptsAwaitingAndStartedJobs()
+    {
+        var status = "Queued";
+        using var handler = new Handler(request =>
+        {
+            request.Method.Should().Be(HttpMethod.Post);
+            request.RequestUri!.AbsolutePath.Should().Be($"/prefix/api/intake/extractions/{JobId:D}/start");
+            request.Content.Should().BeNull();
+            return Response(Job() with { Status = status, Version = 0, Questions = [] });
+        });
+        using var http = new HttpClient(handler);
+        var client = CreateClient(http, Options());
+        (await client.StartAsync(JobId)).Status.Should().Be("Queued");
+        status = "AwaitingStart";
+        (await client.StartAsync(JobId)).Status.Should().Be("AwaitingStart");
+        status = "Paused";
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.StartAsync(JobId));
+        handler.Calls.Should().Be(3);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.StartAsync(Guid.Empty));
+        handler.Calls.Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    [InlineData(HttpStatusCode.NotImplemented)]
+    public async Task Start_OnEmendaWithoutTheRoute_IsReportedAsUnavailable(HttpStatusCode status)
+    {
+        using var handler = new Handler(_ => new HttpResponseMessage(status));
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).StartAsync(JobId));
+        error.StatusCode.Should().Be(503);
+        error.ErrorCode.Should().Be("EMENDA_START_UNAVAILABLE");
+    }
+
+    [Fact]
     public async Task InvalidInputs_DoNotMakeRequests()
     {
         using var handler = new Handler(_ => Response(Job())); using var http = new HttpClient(handler);
@@ -702,13 +828,15 @@ public sealed class EmendaHttpClientTests
     private static EmendaServiceOptions Options() => new() { Enabled = true, BaseUrl = "https://emenda.invalid/prefix/", ApiKey = Secret };
     private static EmendaHttpClient CreateClient(HttpClient http, EmendaServiceOptions options) => new(http, options, new EmendaStudentAssertionSigner(options));
     [Theory]
+    [InlineData(200, true, true, 200, "jobArchived")]
+    [InlineData(200, true, true, 200, "jobDeleted")]
     [InlineData(200, true, true, 200)]
     [InlineData(200, false, true, 502)]
     [InlineData(200, true, false, 502)]
     [InlineData(202, true, true, 502)]
     [InlineData(405, true, true, 503)]
     [InlineData(409, false, true, 409)]
-    public async Task RemoveMistakeRequiresBoundReceiptAndCompletedCleanup(int status, bool cleaned, bool matchesTarget, int expected)
+    public async Task RemoveMistakeRequiresBoundReceiptAndCompletedCleanup(int status, bool cleaned, bool matchesTarget, int expected, string? terminalFlag = null)
     {
         var job = Job();
         var target = job.Questions.Single();
@@ -720,23 +848,26 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(job.Version, json.RootElement.GetProperty("expectedVersion").GetInt32());
             Assert.Equal(target.ItemId, json.RootElement.GetProperty("itemId").GetGuid());
             Assert.Equal((int)MistakeReviewStatus.PendingReview, json.RootElement.GetProperty("expectedReviewStatus").GetInt32());
-            return Response(new { jobId = JobId, studentId = Student, questionId = matchesTarget ? QuestionId : Guid.NewGuid(),
-                itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }, (HttpStatusCode)status);
+            var body = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(new { jobId = JobId, studentId = Student,
+                questionId = matchesTarget ? QuestionId : Guid.NewGuid(), itemId = ItemId, version = job.Version + 1, cleanupComplete = cleaned }))!;
+            if (terminalFlag != null) body[terminalFlag] = true;
+            return Response(body, (HttpStatusCode)status);
         }));
         var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var remove = () => client.RemoveMistakeAsync(job, target, default);
-        if (expected == 200) await remove();
+        if (expected == 200) Assert.Equal((terminalFlag == "jobArchived", terminalFlag == "jobDeleted"), await remove());
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(remove)).StatusCode);
     }
 
     [Theory]
-    [InlineData(200, 0, true, 200)]
-    [InlineData(200, 1, true, 200)]
-    [InlineData(200, 2, true, 502)]
-    [InlineData(200, 1, false, 502)]
-    [InlineData(405, 1, true, 503)]
-    [InlineData(409, 1, true, 409)]
-    public async Task ReanalysisValidatesTaskReceiptAndCurrentVersion(int status, int increment, bool matchingKey, int expected)
+    [InlineData(202, "Queued", true, 202)]
+    [InlineData(202, "Succeeded", true, 202)]
+    [InlineData(202, "Unknown", true, 502)]
+    [InlineData(202, "Running", false, 502)]
+    [InlineData(200, "Queued", true, 502)]
+    [InlineData(405, "Queued", true, 503)]
+    [InlineData(409, "Queued", true, 409)]
+    public async Task ReanalysisRequiresBoundAdmissionReceipt(int status, string state, bool matchingKey, int expected)
     {
         var job = Job();
         var key = Guid.NewGuid();
@@ -744,7 +875,7 @@ public sealed class EmendaHttpClientTests
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/reanalyze", request.RequestUri!.AbsolutePath);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/reanalysis-requests", request.RequestUri!.AbsolutePath);
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
             var body = json.RootElement;
             Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
@@ -752,57 +883,25 @@ public sealed class EmendaHttpClientTests
             Assert.Equal(instruction, body.GetProperty("instruction").GetString());
             Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
             return Response(new { jobId = JobId, studentId = Student, requestKey = matchingKey ? key : Guid.NewGuid(),
-                version = job.Version + increment }, (HttpStatusCode)status);
+                status = state }, (HttpStatusCode)status);
         }));
         var client = CreateClient(http, new() { Enabled = true, TaskReanalysisEnabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var run = () => client.ReanalyzeAsync(job, job.Version, key, instruction, [2], default);
-        if (expected == 200) Assert.Equal(job.Version + increment, await run());
+        if (expected == 202) Assert.Equal(state, await run());
         else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(run)).StatusCode);
     }
 
     [Theory]
-    [InlineData(200, 2, 200)]
-    [InlineData(200, 3, 502)]
-    [InlineData(202, 2, 502)]
-    [InlineData(404, 2, 503)]
-    [InlineData(403, 2, 403)]
-    [InlineData(422, 2, 422)]
-    public async Task AddMistakeSendsOnlyTheInstructionKeyAndSubjectScope(int upstream, int subject, int expected)
-    {
-        var job = Job();
-        var key = Guid.NewGuid();
-        const string instruction = "Include question 6 even though it was correct.";
-        using var http = new HttpClient(new AsyncHandler(async request =>
-        {
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/add-mistake", request.RequestUri!.AbsolutePath);
-            Assert.Equal(Secret, Assert.Single(request.Headers.GetValues("X-Emenda-Api-Key")));
-            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-            var body = json.RootElement;
-            Assert.Equal(3, body.EnumerateObject().Count());
-            Assert.Equal(key, body.GetProperty("requestKey").GetGuid());
-            Assert.Equal(instruction, body.GetProperty("instruction").GetString());
-            Assert.Equal(2, Assert.Single(body.GetProperty("allowedSubjects").EnumerateArray()).GetInt32());
-            return Response(new EmendaAddedMistake(JobId, Student, key, QuestionId, ItemId, subject), (HttpStatusCode)upstream);
-        }));
-        var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
-        var add = () => client.AddMistakeAsync(job, key, instruction, [2], default);
-        if (expected == 200) Assert.Equal(ItemId, (await add()).ItemId);
-        else Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(add)).StatusCode);
-    }
-
-    [Theory]
-    [InlineData("current", 200)]
-    [InlineData("superseded", 409)]
+    [InlineData("current", 202)]
+    [InlineData("unknown status", 502)]
     [InlineData("wrong student", 502)]
     [InlineData("wrong question", 502)]
     [InlineData("wrong job", 502)]
     [InlineData("wrong item", 502)]
+    [InlineData("wrong key", 502)]
     [InlineData("confirmed concurrently", 409)]
-    [InlineData("cross question", 422)]
-    [InlineData("wrong revision", 502)]
-    [InlineData("uncertain", 200)]
-    [InlineData("changed judgment", 502)]
+    [InlineData("synchronous response", 502)]
+    [InlineData("uncertain", 202)]
     public async Task EditingQuestionSendsOnlyTheTargetAndValidatesTheReceipt(string scenario, int status)
     {
         var job = Job();
@@ -813,7 +912,7 @@ public sealed class EmendaHttpClientTests
         using var http = new HttpClient(new AsyncHandler(async request =>
         {
             Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/adjust", request.RequestUri!.AbsolutePath);
+            Assert.Equal($"/api/intake/extractions/{JobId:D}/questions/{QuestionId:D}/adjustment-requests", request.RequestUri!.AbsolutePath);
             using var doc = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
             Assert.Equal(key, doc.RootElement.GetProperty("requestKey").GetGuid());
             Assert.Equal(job.Version, doc.RootElement.GetProperty("expectedVersion").GetInt32());
@@ -822,45 +921,20 @@ public sealed class EmendaHttpClientTests
             Assert.False(doc.RootElement.TryGetProperty("question", out _));
             Assert.False(doc.RootElement.TryGetProperty("questions", out _));
             if (scenario == "confirmed concurrently") return new(System.Net.HttpStatusCode.Conflict);
-            if (scenario == "cross question") return new(System.Net.HttpStatusCode.UnprocessableEntity);
             return Response(new
             {
-                id = scenario == "wrong job" ? Guid.NewGuid() : JobId,
+                jobId = scenario == "wrong job" ? Guid.NewGuid() : JobId,
                 studentId = scenario == "wrong student" ? "another" : Student,
-                version = scenario == "wrong revision" ? 3 : 2,
-                superseded = scenario == "superseded",
-                question = scenario == "superseded" ? null : scenario == "wrong item" ? target with { ItemId = Guid.NewGuid() }
-                    : scenario == "changed judgment" ? target with { Question = target.Question with { Outcome = "unknown" } } : scenario == "wrong question"
-                    ? target with { Question = target.Question with { Id = Guid.NewGuid() } } : target
-            });
+                questionId = scenario == "wrong question" ? Guid.NewGuid() : QuestionId,
+                itemId = scenario == "wrong item" ? Guid.NewGuid() : ItemId,
+                requestKey = scenario == "wrong key" ? Guid.NewGuid() : key,
+                status = scenario == "unknown status" ? "Unknown" : "Queued"
+            }, scenario == "synchronous response" ? HttpStatusCode.OK : HttpStatusCode.Accepted);
         }));
         var client = CreateClient(http, new() { Enabled = true, BaseUrl = "https://fixture.test", ApiKey = Secret });
         var update = client.AdjustQuestionAsync(job, target, job.Version, key, "Include the last line.", default);
-        if (status == 200) Assert.Equal(2, await update);
+        if (status == 202) Assert.Equal("Queued", await update);
         else Assert.Equal(status, (await Assert.ThrowsAsync<EmendaFailureException>(() => update)).StatusCode);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(40)]
-    public async Task RegionAnalysisSendsOnlyTheSelectedSourceAndUsesTheDedicatedTutorCredential(int count)
-    {
-        var q = Job().Questions[0].Question;
-        var questions = Enumerable.Range(1, count).Select(n => q with { Id = Guid.NewGuid(), QuestionNumber = n.ToString() }).ToList();
-        using var http = new HttpClient(new AsyncHandler(async request =>
-        {
-            Assert.Equal("/api/v1/problems/analyze-images", request.RequestUri!.AbsolutePath);
-            Assert.Equal("tutor-test-key", Assert.Single(request.Headers.GetValues("X-Emenda-Analysis-Key")));
-            Assert.False(request.Headers.Contains("X-Emenda-Api-Key"));
-            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
-            var image = Assert.Single(body.RootElement.GetProperty("images").EnumerateArray());
-            Assert.Equal(SourceId, image.GetProperty("sourceId").GetGuid());
-            Assert.Equal(SourceId, Assert.Single(image.GetProperty("regions").EnumerateArray()).GetProperty("sourceId").GetGuid());
-            return Raw(JsonSerializer.Serialize(new { model = "fixture", questions }, Json));
-        }));
-        var analyzer = new EmendaAnalysisClient(http, new() { TutorAnalysisKey = "tutor-test-key", TutorBaseUrl = "https://tutor.test" });
-        var result = await analyzer.AnalyzeAsync(7, q.Regions[0], "data:image/jpeg;base64,/9j/test", 100, 140, default);
-        Assert.Equal(questions.Select(question => question.Id), result.Select(question => question.Id));
     }
 
     [Theory]
@@ -891,7 +965,7 @@ public sealed class EmendaHttpClientTests
             var scoped = await client.WithResultSummaryAsync(job, default, new HashSet<int> { subject });
             Assert.Equal(new EmendaResultCounts(total, count, 0, 0, count), scoped.Summary);
             Assert.Equal(found ? new[] { target.Question.Id } : [], scoped.Questions.Select(q => q.Question.Id).ToArray());
-            Assert.Equal(job.Sources, scoped.Sources);
+            Assert.Empty(scoped.Sources); // Both subject groups use the same original.
         }
     }
 
@@ -958,6 +1032,21 @@ public sealed class EmendaHttpClientTests
             groups = new[] { new { summary = new { subject = scenario == "wrong group subject" ? 2 : 1, total = 1, incorrect = scenario == "invalid count" ? 0 : 1 },
                 mistakes = new[] { new { questionId = scenario == "foreign" ? Guid.NewGuid() : QuestionId } } } } })));
         await Assert.ThrowsAsync<EmendaFailureException>(() => CreateClient(http, Options()).WithResultSummaryAsync(job, default));
+    }
+
+    [Fact]
+    public void SubjectProjectionHidesSharedOriginalButKeepsTheAssignedQuestionAndItsCrop()
+    {
+        var job = Job();
+        var own = job.Questions.Single();
+        var other = own with { Question = own.Question with { Id = Guid.NewGuid(), Subject = 2 } };
+        var mixed = job with { Questions = [own, other] };
+
+        var projected = mixed.ForSubjects(new HashSet<int> { 1 });
+
+        projected.Questions.Should().Equal(own);
+        projected.Sources.Should().BeEmpty();
+        job.ForSubjects(new HashSet<int> { 1 }).Sources.Should().Equal(job.Sources);
     }
 
     private static EmendaJob Job()

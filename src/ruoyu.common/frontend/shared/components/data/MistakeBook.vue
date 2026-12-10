@@ -1,18 +1,19 @@
 <template>
-  <div class="ip-page">
+  <div class="ip-page mistake-book">
     <div class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
     <slot name="select-student" />
-    <EmendaWorkspace :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
+    <EmendaWorkspace ref="workspace" v-if="!reviewer" :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
       :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++" @reupload="emit('reupload', $event)">
       <template #upload="upload"><slot name="upload" v-bind="upload" /></template>
       <template #records="records">
-        <section class="workspace-section" aria-labelledby="processing-heading">
+        <section class="workspace-section workspace-section--records" aria-labelledby="processing-heading">
           <div class="workspace-section-head">
             <h2 id="processing-heading">上传记录</h2>
           </div>
           <p v-if="records.listError" class="compact-empty" role="alert">
             {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
           </p>
+          <p v-if="records.startError" class="compact-empty" role="alert">{{ records.startError }}</p>
           <slot name="processing" v-bind="records">
             <div v-if="records.jobs.length" class="upload-grid">
               <UploadRecordCard v-for="job in records.jobs" :key="job.id" reviewer
@@ -47,9 +48,14 @@ defineProps<{
 }>()
 const emit = defineEmits<{ reupload: [status: string] }>()
 const archiveRevision = ref(0)
+const workspace = ref<InstanceType<typeof EmendaWorkspace> | null>(null)
+defineExpose({ refreshUploads: () => workspace.value?.refreshUploads() })
 </script>
 
 <style scoped>
+.mistake-book:has(> .extraction-dialog[open]) { max-width: none; height: 100%; }
+.mistake-book:has(> .extraction-dialog[open]) > :deep(:not(.extraction-dialog)) { display: none; }
+:global(.portal-view:has(.mistake-book > .extraction-dialog[open])) { padding: 0 clamp(12px, 2vw, 32px); }
 .upload-grid { display:grid; gap:12px; }
 .paging { display:flex; justify-content:center; gap:12px; align-items:center; }
 .paging button { padding:6px 10px; }
@@ -74,6 +80,21 @@ const archiveRevision = ref(0)
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.03em;
+}
+
+/* The upload records section carries a rule under its heading; the confirmed archive keeps the plain heading. */
+.workspace-section--records {
+  gap: 14px;
+}
+
+.workspace-section--records .workspace-section-head {
+  align-items: center;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.workspace-section--records .workspace-section-head h2 {
+  font-size: 20px;
 }
 
 .page-overline {

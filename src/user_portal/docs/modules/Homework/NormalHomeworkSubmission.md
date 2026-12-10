@@ -6,10 +6,22 @@ BFF 先验证账号与 Student 关联并预检作业归属，再调用 Student �
 
 Normal 在 `Pending`、`Submitted` 和 `Reviewed` 状态都允许上传图片。首次提交把 `Pending` 更新为 `Submitted`；后续上传将新图片追加到已有图片，保持当前状态及已有批阅结果。单次最多上传 9 张，单个作业累计最多 30 张；未提供新备注时保留原提交备注。详情分别展示 `assignmentInstructions`、`submissionComments`、`score`、`reviewComments`。
 
+Submitting expands a panel inside the homework detail drawer; no second drawer
+opens. Chosen pictures are uploaded one by one after the footer's “提交作业” is
+pressed, and each picture shows its state. If some fail, nothing is submitted. The student can tap a
+failed picture to re-send only that one, or remove it, and then submit. Pictures
+already sent are not sent again. On desktop, pictures can also be dropped on the
+upload area under the same 9 and 30 limits. Verification: run
+`node --test tests/frontend/student-homework-submit.test.cjs` from the repository root.
+
 In “我的提交”, submitted and reviewed homework shows the latest successful
 submission date and time (`detail.submittedAt`) in the student's device time
 zone, to the minute. Appending a submission refreshes this time. Pending work
 and older records without a valid timestamp omit the time row.
+
+## Assigned worksheet
+
+A normal assignment with a question-bank worksheet displays a PDF download in its attachments. The download runs through the authenticated portal for the selected learner and returns the A4 PDF reviewed by the teacher. The learner can print it and submit work through the usual assignment action.
 
 ## 教师批注
 

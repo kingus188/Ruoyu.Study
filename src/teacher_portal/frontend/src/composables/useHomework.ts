@@ -7,6 +7,7 @@ export type TaskType = 'normal' | 'periodic' | 'vocabulary'
 export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
 export interface NormalHomeworkPayload {
+  worksheetId?: string
   studentId: string
   subject: number
   title: string
@@ -180,6 +181,7 @@ export function useHomework() {
     const response = await apiFetch('/api/homework', {
       method: 'POST',
       body: JSON.stringify({
+        worksheetId: payload.worksheetId,
         studentId: payload.studentId,
         subject: payload.subject,
         title: payload.title,
@@ -279,65 +281,6 @@ export function useHomework() {
       success: false,
       errorCode: result.errorCode,
       message: getHomeworkErrorMessage(result.errorCode, result.message || '获取进度失败'),
-    }
-  }
-
-  /**
-   * 查询当前教师的打卡任务批次列表（教师视角，按 teacherId 过滤，BFF 注入 teacherId）。
-   * GET /api/admin/homework/teacher/periodic-tasks?subject=&page=&size=
-   * 响应信封: { success, data: { items: PeriodicBatchSummary[], pageMeta: { page, size, totalCount, totalPages } } }
-   *
-   * 一个批次 = 一次教师指派请求（一个 BatchId），而不是"一名学生 = 一个列表项"。
-   * 每个批次摘要包含：batchId、representativeHomeworkId、title、subject、startDate、
-   * periodDays、createdAt、studentCount、homeworkType。
-   *
-   * 注意：教师列表不再使用 /api/homework（该接口按 studentId 过滤，教师不传 studentId 会导致刷新后为空）。
-   * 本接口由 BFF 从 JWT claims 注入 teacherId，前端不传。
-   */
-  const fetchTeacherPeriodicTasks = async (params: {
-    subject?: number
-    page?: number
-    size?: number
-  }): Promise<HomeworkListResult> => {
-    const query = new URLSearchParams()
-    if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
-    query.set('page', String(params.page ?? 1))
-    query.set('size', String(params.size ?? 20))
-
-    const response = await apiFetch(`/api/admin/homework/teacher/periodic-tasks?${query.toString()}`)
-    const result = await response.json()
-
-    if (response.ok && result.success) {
-      // 后端返回 items 为批次摘要列表，直接映射为 HomeworkListItem。
-      // 注意：PeriodicCheckIn 批次无稳定批次状态，不伪造 status（如 status: 0），
-      // 前端应允许 status 缺失，不得展示无意义的"0"状态。
-      const batches: Record<string, unknown>[] = result.data?.items ?? []
-      const items: HomeworkListItem[] = batches.map((b) => ({
-        id: (b.representativeHomeworkId ?? b.batchId ?? '') as string,
-        batchId: (b.batchId as string) || undefined,
-        studentId: '',
-        subject: (b.subject as number) ?? 0,
-        title: (b.title as string) ?? '',
-        status: null,
-        startDate: (b.startDate as string) || undefined,
-        periodDays: (b.periodDays as number) || 0,
-        studentCount: (b.studentCount as number) ?? 0,
-        createdAt: (b.createdAt as string) ?? '',
-        assignedAt: (b.assignedAt as string) || undefined,
-        homeworkType: (b.homeworkType as string) || 'PeriodicCheckIn',
-        detail: null,
-      }))
-      return {
-        success: true,
-        items,
-        totalCount: result.data?.pageMeta?.totalCount ?? 0,
-        totalPages: result.data?.pageMeta?.totalPages ?? 0,
-      }
-    }
-    return {
-      success: false,
-      errorCode: result.errorCode,
-      message: getHomeworkErrorMessage(result.errorCode, result.message || '获取作业列表失败'),
     }
   }
 
@@ -474,7 +417,6 @@ export function useHomework() {
     createNormalHomework,
     createPeriodicTask,
     getStudentsProgress,
-    fetchTeacherPeriodicTasks,
     fetchTeacherTasks,
     fetchHomeworkDetail,
     updateAssignment,

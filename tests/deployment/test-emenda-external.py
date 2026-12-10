@@ -13,7 +13,6 @@ SCRIPT = ROOT / "docs/deploy-test/scripts/rebuild-and-test.sh"
 SECRET = "synthetic-emenda-caller-key"
 # Every script that starts a long-running container.
 STARTERS = [SCRIPT, *sorted((ROOT / "script/env-script").glob("*/start.sh")),
-            ROOT / "src/services/ruoyu.student/start.sh",
             ROOT / "src/user_portal/start-api.sh", ROOT / "src/user_portal/start-web.sh",
             ROOT / "src/teacher_portal/start-api.sh", ROOT / "src/teacher_portal/start-web.sh"]
 
@@ -28,12 +27,11 @@ class EmendaExternal(unittest.TestCase):
     def run_bash(self, script, env, curl_status=0):
         with tempfile.TemporaryDirectory(prefix="ruoyu-emenda-") as temp:
             directory = pathlib.Path(temp)
-            for name, status in (("docker", 33), ("curl", curl_status)):
-                tool = directory / name
-                tool.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{directory}/calls"\nexit {status}\n')
-                tool.chmod(0o700)
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script],
-                                    env={"PATH": str(directory) + os.pathsep + os.environ["PATH"], **env},
+            stubs = 'docker() { echo "$*" >> "$CALL_LOG"; return 33; }\n'
+            stubs += 'curl() { echo "$*" >> "$CALL_LOG"; return "$CURL_STATUS"; }\n'
+            result = subprocess.run(["bash", "-euo", "pipefail", "-c", stubs + script],
+                                    env={**os.environ, "CALL_LOG": (directory / "calls").as_posix(),
+                                         "CURL_STATUS": str(curl_status), **env},
                                     capture_output=True, text=True, timeout=10)
             calls = (directory / "calls").read_text() if (directory / "calls").exists() else ""
             return result, calls
@@ -68,12 +66,17 @@ class EmendaExternal(unittest.TestCase):
             self.assertIn("EXPORTED", result.stdout)
 
     def test_readiness_is_only_checked(self):
-        check = 'EMENDA_READY_URL=http://emenda.invalid/health/ready\n' + self.section("# 3.2c Emenda", "# 3.3 Student")
+        check = 'EMENDA_READY_URL=http://emenda.invalid/health/ready\n' + self.section("# 3.2c Emenda", "# 3.4 BFF")
         for status, expected in ((0, "[OK] Emenda ready"), (7, "[WARN] Emenda")):
             result, calls = self.run_bash(check, {}, curl_status=status)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertIn(expected, result.stdout)
             self.assertEqual("-fsS --max-time 5 http://emenda.invalid/health/ready\n", calls)
+
+    def test_studia_is_health_checked_before_any_container_changes(self):
+        self.assertNotIn("ruoyu-student", self.source)
+        self.assertNotIn("ruoyu_study_student", self.source)
+        self.assertLess(self.source.index("STUDIA_READY_URL"), self.source.index("docker stop"))
 
     def test_every_started_container_rotates_its_log(self):
         for script in STARTERS:

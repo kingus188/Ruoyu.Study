@@ -4,15 +4,11 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 1 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、2 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `SignaCore` 提供，文档摄取与结构化解析由独立仓库 `StructaDoc` 提供（ADR-0009），管理后台由两个 Portal 自带的管理端提供（ADR-0030，原独立仓库 `Ruoyu.Admin` 已停用），题库与知识点管理由独立仓库 `Quaestura` 提供（ADR-0011），文档库与检索由独立仓库 `Doctheca` 提供（ADR-0012），错题服务由独立仓库 `Emenda` 提供（ADR-0031，原 `src/services/ruoyu.mistake` 已迁出）。
+仓库内包含 0 个后端微服务和 2 个 BFF 门户服务。
+
+Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platform integration. Studia owns the learner service, its database and its releases. See the external service catalog below.
 
 ## 子项目清单
-
-### 核心微服务 (services/)
-
-| 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
-|--------|------|------|-----------|--------|----------|
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理、显式不可变来源快照、Doctheca 教材录音只读适配与字节转发（ADR-0021）、听课记录（保留历史实际时长；逐遍内容时长、日历打卡与明细，ADR-0025）、学生登录页激励语轮换池（可选 OpenAI 兼容 AI 生成候选） | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -27,28 +23,30 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 
 | 子项目 | 目录 | 职责 | 被依赖方 |
 |--------|------|------|----------|
-| ruoyu.common | `src/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具；同时承载前端共享组件（`frontend/shared/`） | Student、所有 Portal |
-| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并 | Student、所有 Portal |
+| ruoyu.common | `src/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具；同时承载前端共享组件（`frontend/shared/`） | Both Portals (Studia vendors its own copy) |
+| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并 | Both Portals (Studia vendors its own copy) |
 | Ruoyu.Study.MistakeBff.HttpClients | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复）；Mistake 端点现由外部仓库 Emenda 提供且 门户保留错题识别、查看及审核接口（ADR-0031），本库只服务 Portal 面，机器合同以库内 vendored 副本为消费方快照 | PortalAuthBff.Shared、MistakeReviewBff.Shared、MistakeUploadBff.Shared |
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO | teacher_portal |
-| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal |
+| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（8 端点）；在教职 Portal 上只对登记的教职人员开放 | user_portal、teacher_portal |
 | Ruoyu.Study.PortalAuthBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared` | Portal 认证 / 学生 / 枚举 / SSO 公共 BFF 端点共享库 | user_portal、teacher_portal |
 | Ruoyu.Study.AdminConsole.Shared | `src/ruoyu.common/backend/Ruoyu.Study.AdminConsole.Shared` | Portal administration through ASP.NET Core OpenID Connect with SignaCore, authorization code + PKCE, server-side sessions, CSRF, RP-initiated logout, the `role=admin` sign-in gate, and the `AdminConsole` policy（[ADR-0030](docs/adr/0030-portal-hosted-administration.md)） | user_portal、teacher_portal |
-| Ruoyu.Study.LoginQuotes.Shared | `src/ruoyu.common/backend/Ruoyu.Study.LoginQuotes.Shared` | 登录页激励语轮换池：规则、可选 AI 候选生成、EF 存储与路由（ADR-0030） | student（规则与生成器）、teacher_portal |
-| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | LoginQuotes.Shared（登录页激励语候选：student、teacher_portal）（原 doclibrary 已迁出为 Doctheca 并携带 vendored 副本 `Doctheca.Ai`，ADR-0012；原 mistake 已迁出为外部仓库 Emenda，ADR-0031；SSE 流式读取器现无仓内消费方） |
+| Ruoyu.Study.LoginQuotes.Shared | `src/ruoyu.common/backend/Ruoyu.Study.LoginQuotes.Shared` | 登录页激励语轮换池：规则、可选 AI 候选生成、EF 存储与路由（ADR-0030） | teacher_portal; Studia maintains its own copy |
+| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | LoginQuotes.Shared (Teacher Portal; Studia owns its copy)（原 doclibrary 已迁出为 Doctheca 并携带 vendored 副本 `Doctheca.Ai`，ADR-0012；原 mistake 已迁出为外部仓库 Emenda，ADR-0031；SSE 流式读取器现无仓内消费方） |
 | 前端共享组件 | `src/ruoyu.common/frontend/shared/` | 跨 Portal 重复 Vue 3 组件抽取（common/、data/、composables/、utils/），两端通过 `@shared` alias 引用 | user_portal、teacher_portal |
 
 ### 外部依赖服务
 
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
+| Studia (Student) | [Studia](https://github.com/philfanzhou/Studia) | Learner profiles, account mappings, open subjects, learning images, shared originals, listening records, vocabulary gateway and login quotes. Both Portals use `StudentService:Url`. [ADR-0037](docs/adr/0037-extract-studia.md) | Internal HTTP :5005 | Owns the existing `ruoyu_study_student` PostgreSQL database. |
+| Quaestura | [Quaestura](https://github.com/philfanzhou/Quaestura) | Teacher Portal reads questions and tags for homework worksheets via `WorksheetCatalog:Url`. | Internal HTTP | Owns reusable question catalog data. |
 | Exercita | [Exercita](https://github.com/philfanzhou/Exercita) | Homework assignments, submissions, grading and periodic check-ins. Both Portals call its internal API through `HomeworkService:Url`. | HTTP :5009 | Owns the existing Homework PostgreSQL database. |
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 | StructaDoc | [StructaDoc](https://github.com/philfanzhou/StructaDoc) | 文档摄取与结构化解析：持久化 Parse Run、MinerU Cloud/Local Provider 适配、内置 LibreOffice Office→PDF 转换、规范化 Blocks/Assets/Artifacts；由外部仓库 Doctheca（原 DocLibrary，ADR-0012）经版本化 API + scoped API key 调用，原件与解析产物由其主责存储（ADR-0009）。Emenda（原 Mistake，ADR-0031）另以可选能力直接消费其专用非归档版面检测端点（`POST /api/v1/layout/detect`，scoped key + `Mistake:Layout:Enabled` 默认关闭，ADR-0023；配置键与 scoped key 不变，消费方随服务迁至 Emenda），该路由 StructaDoc 不归档任何内容；版面作业的受管 start/status 操作发布于 Emenda 的版本化机器合同 | HTTP :8080 | 自持（SQLite/PostgreSQL + 本地/S3 存储） |
-| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | 识题、解题与按学生归属的答疑会话、执行恢复和辅导记忆；[接入合同](src/user_portal/docs/Integration/AiTutorAgent.md#9-当前实现合同) | HTTP(S) 私有后端或来源受限入口；地址由部署配置 | AI Tutor 保存自身会话、原图、执行检查点及有来源的辅导记忆；Portal 无数据库；部署须两端配套 |
+| AI Tutor (optional) | [kingus188/ai-tutor](https://github.com/kingus188/ai-tutor) | 识题、解题与按学生归属的答疑会话、执行恢复和辅导记忆；[接入合同](src/user_portal/docs/Integration/AiTutorAgent.md#9-当前实现合同) | HTTP(S) 私有后端或来源受限入口；地址由部署配置 | AI Tutor 保存会话、执行检查点及辅导记忆；已启用共享的学生原图由 Student 保存，未启用及历史内联图仍按旧协议读取（[ADR-0036](docs/adr/0036-shared-student-originals.md)）；Portal 无业务数据库 |
 | Lexarbor | [Lexarbor](https://github.com/philfanzhou/Lexarbor) | 词库、出题与单词发音内容主责：business APIs on the internal network and SignaCore-hosted administration。教材录音已在 Lexarbor#323 删除，现由 Doctheca 提供（ADR-0021） | HTTP :5008 | PostgreSQL; `/app/data` retains configuration and Data Protection root keys |
-| Doctheca | [Doctheca](https://github.com/philfanzhou/Doctheca) | 文档库、结构标注与教材录音主责（ADR-0012）；本仓库 Student 消费其始终开启的匿名内部只读 API（`/internal/v1`，公网入口必须屏蔽，仅限内网）读取有录音的文档（含无正文、仅有结构的书籍）、结构树、节点录音与限时代理播放链接（ADR-0021）；需 Doctheca ≥ v0.1.2 且内部 S3 配置完整，见[Student 教材录音](src/services/ruoyu.student/docs/modules/TextbookAudio.md) | HTTP :5012 | 自持（PostgreSQL `doctheca`、OpenSearch、S3） |
-| Emenda | [Emenda](https://github.com/philfanzhou/Emenda) | 错题服务（原 Mistake，ADR-0031）：错题轮询采集、OpenAI 兼容 VL 分析、错题提交与审核、条目 CRUD、原始作答与错因分析；Standalone 产品模式 + per-caller API key（`X-Emenda-Api-Key`），最低版本 v0.1.1-rc.19（列表/详情按 mistake-http-v11 校验，见 [MistakeBff.HttpClients](src/ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md#lifecycle-consumer-contract-mistake-http-v11)）；门户保留错题识别、查看及审核接口，两个 Portal 经 `MistakeService:Url` + `MistakeService:ApiKey` 调用；保留 Student 轮询采集与 ADR-0014 服务身份。Optional source-backed worksheet extraction uses independent `EmendaService:*` configuration, ordered cross-photo groups/crops and generated mistake analysis and review; it does not replace the existing client or Student uploads ([contract and rollout](src/ruoyu.common/docs/bff-shared/EmendaExtraction.md)). | HTTP :5007; extraction origin is operator-configured | 自持（PostgreSQL，接管既有 `ruoyu_study_mistake` 数据库，迁移链一致）；optional extraction uses a dedicated Emenda-owned database/private bucket |
+| Doctheca | [Doctheca](https://github.com/philfanzhou/Doctheca) | 文档库、结构标注与教材录音主责（ADR-0012）；Studia 消费其始终开启的匿名内部只读 API（`/internal/v1`，公网入口必须屏蔽，仅限内网）读取有录音的文档（含无正文、仅有结构的书籍）、结构树、节点录音与限时代理播放链接（ADR-0021）；需 Doctheca ≥ v0.1.2 且内部 S3 配置完整，见[Student 教材录音](https://github.com/philfanzhou/Studia/blob/main/docs/modules/TextbookAudio.md) | HTTP :5012 | 自持（PostgreSQL `doctheca`、OpenSearch、S3） |
+| Emenda | [Emenda](https://github.com/philfanzhou/Emenda) | 错题服务（原 Mistake，ADR-0031）：错题轮询采集、OpenAI 兼容 VL 分析、错题提交与审核、条目 CRUD、原始作答与错因分析；Standalone 产品模式 + per-caller API key（`X-Emenda-Api-Key`），最低版本 v0.1.1-rc.19（列表/详情按 mistake-http-v11 校验，见 [MistakeBff.HttpClients](src/ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md#lifecycle-consumer-contract-mistake-http-v11)）；门户保留错题识别、查看及审核接口，两个 Portal 经 `MistakeService:Url` + `MistakeService:ApiKey` 调用；shared originals use the ADR-0014 service identity。Optional source-backed worksheet extraction uses independent `EmendaService:*` configuration, ordered cross-photo groups/crops and generated mistake analysis and review; it does not replace the existing client or Student uploads ([contract and rollout](src/ruoyu.common/docs/bff-shared/EmendaExtraction.md)). | HTTP :5007; extraction origin is operator-configured | 自持（PostgreSQL，接管既有 `ruoyu_study_mistake` 数据库，迁移链一致）；optional extraction uses a dedicated Emenda-owned database/private bucket |
 
 > 原基础服务 doc-converter（LibreOffice 文档转 PDF）已随 ADR-0009 废弃删除，其能力由 StructaDoc 内置转换回退覆盖。
 >
@@ -89,7 +87,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
    │  :5002      │ └────┬─────┘ │    :5007    │ └──────────────┘
    └─────────────┘      │       └───┬─────┬───┘
                         │           │     │
-                        │           │     │  Emenda → Student（轮询采集/移除图片）
+                        │           │     │  Emenda → Studia (shared originals)
                         │           │     │  Emenda → SeaweedFS（图片迁移/读取）
                         │           │     │  Emenda → VL Provider（视觉语言分析）
                         │           │     │  Emenda → StructaDoc（可选版面检测，ADR-0023）
@@ -104,12 +102,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 ```
 
 **关键调用链：**
-- Emenda → Student HTTP（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）；审核退回不再创建 Student 退回记录（ADR-0031）
+- Emenda → Student HTTP：为抽取任务持有、读取、释放学生共享原图（`emenda-jobs/{jobId}/originals`，ADR-0014 服务身份 `originals.hold`）；Emenda #23 起不再轮询采集，Student 的扫描、移除、退回回执、来源快照与交接接口已删除
 - Emenda → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Emenda → VL Provider (HTTP)：视觉语言图片分析
 - Emenda → StructaDoc (HTTP)：可选版面检测，专用非归档 `POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，ADR-0023）
 - Student → SeaweedFS (S3)：图片上传/读取
-- Student → StructaDoc (HTTP)：可选生词本拍照导入，专用非归档 `POST /api/v1/image/recognize`（`VocabularyPhotoImport:Enabled` 默认关闭，ADR-0027）
 - Student → Lexarbor (HTTP). All learners use the caller-scoped learning API for plans, questions, scheduling, notebooks and reporting. See [ADR-0033](docs/adr/0033-lexarbor-learner-handoff.md). Lexarbor also owns notebook photo recognition.
 - Student、Teacher Portal → OpenAI 兼容 AI 服务（可选，`LoginQuoteAi`）：为各自登录页激励语生成候选
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`）
@@ -118,7 +115,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - User Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`，ADR-0031）：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student HTTP: presigned image URLs and teacher assignment image promotion.
 - Exercita → Student HTTP: durable cleanup of removed teacher assignment images, thumbnails and retained staging copies via `StudentService:Url`; student submission images remain separate.
-- Teacher Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`）：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
+- Teacher Portal → Emenda HTTP（经 `MistakeService:Url` + `MistakeService:ApiKey`）：获取预签名 URL（GetPresignedUrl）、错题列表与详情
 
 ## 基础设施
 
@@ -167,12 +164,12 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；已掌握词与待复习词列表 GET .../words；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；optional vocabulary class summary via `POST /api/vocabulary/roster/summary` (100 managed students per batch), with individual reads by default and on batch failure；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
-| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, DeleteMistakeItem |
+| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem |
 | User Portal API / Teacher Portal API | Exercita | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
 | Student | Lexarbor | HTTP | 5008 | Forwards learner-bound vocabulary requests with the learning key. Book and unit browsing use the catalog key. Notebook search uses the integration key. |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
-| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）；审核退回不再创建 Student 退回记录（ADR-0031），调用以 ADR-0014 RS256 服务身份认证 |
+| Emenda（外部仓库） | Student (Learning) | HTTP | 5005 | 共享原图持有/读取/释放（`emenda-jobs/{jobId}/originals`），调用以 ADR-0014 RS256 服务身份（`originals.hold`）认证 |
 | Emenda（外部仓库） | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Emenda（外部仓库） | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析（`VlAnalyzer:*` 配置注入 Emenda 容器） |
 | Emenda（外部仓库） | StructaDoc（外部仓库） | HTTP | 8080 | 可选非归档版面检测：`POST /api/v1/layout/detect`（`Mistake:Layout:Enabled` 默认关闭，scoped `ruoyu-study-layout` key，ADR-0023；配置键不变，注入 Emenda 容器） |
@@ -198,7 +195,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
-- `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
+- `script/build-script/` — 各服务 Docker 构建scripts for the two Portals
 
 StructaDoc 作为外部依赖以单容器部署（镜像 `ghcr.io/philfanzhou/structadoc`，`/data` 卷自持数据库与文件），部署后在其 `/admin` 配置 MinerU Provider 并为外部仓库 Doctheca（原 DocLibrary，ADR-0012）签发 scoped API key；Doctheca 通过 Consul KV 或环境变量获得 `StructaDoc:BaseUrl/ApiKey`。Emenda（原 Mistake，ADR-0031）的可选版面检测能力直接消费同一部署的专用非归档 layout 端点（ADR-0023）：`Mistake:Layout:Enabled` 默认关闭，启用需配置 `Mistake:Layout:BaseUrl` 与部署密钥中的 scoped `Mistake:Layout:ApiKey`（专用 `ruoyu-study-layout` 客户端，仅 `layout:detect`；配置键不变，注入 Emenda 容器）；关闭时零请求、既有处理不变。
 
@@ -208,7 +205,7 @@ Lexarbor runs as an external container (`ghcr.io/philfanzhou/lexarbor`, port 500
 
 Emenda（原 Mistake，ADR-0031）是外部产品，单容器运行（镜像 `ghcr.io/philfanzhou/emenda`，容器端口 5007），最低版本 v0.1.1-rc.19 (deployed minimum; the Portal lifecycle client now validates mistake-http-v11)。它由 Emenda 仓库的 `start.sh` 部署、升级和备份，数据库、对象存储、识别、版面检测和 Portal 学生断言等配置都在那里（[Emenda 部署](https://github.com/philfanzhou/Emenda/blob/main/docs/development/Deployment.md)）；本仓库不构建、不启动、不升级它，部署脚本只检查它是否就绪。两个 Portal 经 Consul `MistakeService:Url` 指向该容器，并以 `MISTAKE_API_KEY`（部署 secret，即 Emenda 为 Portal 配置的调用方 key）配置 `MistakeService:ApiKey`。`docs/deploy-test/scripts/register-apps.sh` 负责在 Identity 注册其 `EMENDA` 管理端应用（Confidential Code 客户端、PerApplication 受众、redirect `<origin>/admin/auth/oidc/callback`，方式与 Lexarbor 相同；测试环境可用内网 HTTP 回调，生产必须 HTTPS）。
 
-部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc、Lexarbor；Emenda 由其仓库的 start.sh 先行部署）→ 微服务 → Portal → 共部署（Doctheca）。Doctheca 不可用只影响教材录音（Student 返回 503），不阻断其他服务启动。
+部署顺序：基础设施 → 外部依赖服务（SignaCore、StructaDoc、Lexarbor；Emenda 由其仓库的 start.sh 先行部署）→ Studia（外部服务）→ Portal → 共部署（Doctheca）。Doctheca 不可用只影响教材录音（Student 返回 503），不阻断其他服务启动。
 
 各服务配置详见对应项目的 `docs/development/` 目录。
 

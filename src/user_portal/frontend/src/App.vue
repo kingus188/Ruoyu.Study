@@ -1,17 +1,20 @@
 <template>
+  <WorksheetUploadGuide v-if="guideVisible && guidePage === 'worksheet-upload'" />
+  <BookScreeningGuide v-else-if="guideVisible" />
   <PortalShell
+    v-else
     v-slot="{ requestPortalSwitch }"
     role="student"
     role-name="学生"
     role-en="STUDENT"
     :user-name="'学生账号'"
-    :user-subtitle="selectedStudent?.name || '我的学习'"
     :account="userInfo?.username || ''"
     :account-id="userInfo?.userId || ''"
     :auth-token="authToken"
-    @switch-portal="handlePortalSwitch"
     :tabs="tabs"
     :active-tab="activeTab"
+    :refresh-page="refreshPage"
+    :update-deferred="activeTab === 'tutor' || vocabularySession || !!worksheetDraft.length || !!worksheetSubmission"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
@@ -25,7 +28,7 @@
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
       :title="landingTitle"
-      description="登录后上传并核对错题、查看错题本、提交作业，并按计划背单词。"
+      :description="guidePage ? `登录后将打开《${guideTitle}》。` : '一个安静、专注，陪你持续成长的学习空间。'"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -33,31 +36,33 @@
     <div v-else-if="studentLanding !== 'ready'" class="ip-page">
       <section v-if="landingMessage" class="ip-panel access-message" role="status">
         <h2>{{ landingMessage }}</h2>
-        <p>{{ studentLanding === 'noAccess' ? '当前账号尚未关联学生，也未开通教师权限。' : '你仍处于登录状态，可以重新检查。' }}</p>
-        <button v-if="studentLanding !== 'noAccess'" type="button" @click="retryStudentLanding(!!pendingLink)">重试</button>
+        <p v-if="studentLanding === 'noLinkedLearner'">关联学生档案后即可使用学生功能。</p>
+        <p v-else>{{ studentLanding === 'noAccess' ? '当前账号尚未关联学生，也未开通教师权限。' : '你仍处于登录状态，可以重新检查。' }}</p>
+        <button v-if="studentLanding === 'noLinkedLearner'" type="button" @click="enterTeacherPortal()">进入教师端</button>
+        <button v-if="studentLanding !== 'noAccess'" type="button" @click="retryStudentLanding()">重试</button>
         <button type="button" @click="logout(); showLogin()">切换账号</button>
       </section>
     </div>
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes' || worksheetSubmission" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
+      <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch" @reupload="startResubmission">
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
         <template #upload="{ files, busy, percent, admission, error, change, submit }">
-          <WorksheetPhotoUpload ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
+          <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ jobs, openJob, listing, hasMore, loadMore }">
-          <RecordList category="pending" embedded compact-empty
-            :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
-            @open-extraction="openJob" @more-extractions="loadMore"
+        <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, hasMore, loadMore, options }">
+          <RecordList ref="uploads" category="pending" embedded compact-empty
+            :can-upload="!!options?.canUpload" :can-start="!!options?.canStart" :starting-extractions="startingIds" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
+            @open-extraction="openJob" @start-extraction="startJob" @more-extractions="loadMore"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">
-          <RecordList :key="revision" category="mistake" embedded @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded compact-empty @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -66,7 +71,7 @@
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
         </div>
-        <RecordList
+        <RecordList ref="homework"
           category="homework"
           embedded
           @need-select-student="openStudentSelector"
@@ -92,7 +97,7 @@
           <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
           <div v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`" class="plan-settings">
             <VocabularyPlans :initial-edit="openScopeEditor" />
-            <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" />
+            <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" @session="vocabularySession = $event" />
           </div>
           <VocabularyStats v-else embedded />
         </section>
@@ -102,7 +107,7 @@
         v-else-if="activeTab === 'tutor'"
         :key="tutorSessionKey || 'no-student'"
         :session-key="tutorSessionKey"
-        :student-name="selectedStudent?.name || ''"
+        :tutor="tutor"
         :student-id="selectedStudent?.id || null"
         @students="openStudentSelector"
         @exit="activeTab = tabBeforeTutor"
@@ -114,7 +119,6 @@
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
-          role="student"
           role-name="学生"
           role-label="学生"
           :user-name="'学生账号'"
@@ -122,11 +126,12 @@
           :auth-method="userInfo?.authMethod || ''"
           :students="students"
           :current-student-id="selectedStudent?.id || null"
-          :show-teacher-entry="isTeacher"
+          :show-teacher-entry="dualPortalAccess"
+          guide-url="/guides/index.html"
+          @teacher-portal="requestPortalSwitch('teacher')"
           @open-students="openStudentSelector"
           @select-student="selectProfileStudent"
           @change-password="showChangePassword = true"
-          @teacher-portal="requestPortalSwitch('teacher')"
           @logout="handleLogout"
         />
       </div>
@@ -145,7 +150,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" :stay-on-site="!!pendingLink" />
+    <LoginDialog role="student" :stay-on-site="!!guidePage || !!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector />
     <ToastDisplay />
@@ -153,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, nextTick } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from 'vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
@@ -173,7 +178,9 @@ import TextbookAudio from './components/TextbookAudio.vue'
 import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import DailyModules from './components/DailyModules.vue'
 import AiTutor from './components/AiTutor.vue'
-import { useAuth } from './composables/useAuth'
+import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
+import { currentGuide, useAuth } from './composables/useAuth'
+import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
 import { parseStudentLink, stripStudentLink, type StudentLink } from '@shared/utils/studentLink'
@@ -202,11 +209,12 @@ const baseTabs = [
 
 const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, restoreSession, navigateToPortal, studentLanding, retryStudentLanding, pendingAction, isTeacher, logout, selectStudent,
+  showLogin, isRestoringSession, restoreSession, studentLanding, dualPortalAccess, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
 const landingMessage = computed(() => ({
   ready: '', checking: '',
   noAccess: '当前账号暂无可用站点',
+  noLinkedLearner: '学生端已开通，尚未关联学生',
   lookupFailed: '暂时无法确认站点权限',
   switchFailed: '暂时无法进入教师站',
 })[studentLanding.value])
@@ -240,21 +248,51 @@ const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
 
+const mistakes = ref<InstanceType<typeof MistakeBook> | null>(null)
+const uploads = ref<InstanceType<typeof RecordList> | null>(null)
+const archive = ref<InstanceType<typeof RecordList> | null>(null)
+const homework = ref<InstanceType<typeof RecordList> | null>(null)
+async function refreshMistakes() {
+  await Promise.all([mistakes.value?.refreshUploads(), uploads.value?.refreshPage(), archive.value?.refreshPage()])
+}
+const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
+  : activeTab.value === 'homework' ? homework.value?.refreshPage : undefined)
+
+const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
+const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
+  () => isLoggedIn.value && studentLanding.value === 'ready' ? selectedStudent.value?.id : undefined,
+  () => userInfo.value?.userId, workspaceMounted, apiFetch,
+)
+
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
-  badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
+  badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
+  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
 })))
 const tabBeforeTutor = ref<TabId>('mistakes')
-const tutorSessionKey = computed(() => selectedStudent.value && userInfo.value ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
+const tutorSessionKey = computed(() => isLoggedIn.value && studentLanding.value === 'ready' && selectedStudent.value && userInfo.value
+  ? `${userInfo.value.userId}:${selectedStudent.value.id}` : null)
+const tutor = useAiTutor(tutorSessionKey, apiFetch, computed(() => selectedStudent.value?.id || null))
+watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
+  if (tab !== 'tutor' && previous !== 'tutor') return
+  if (tab !== 'tutor') tutor.leavePage()
+  // Track which page was visible independently of turns still running in the background.
+  window.history?.replaceState({ ...window.history.state, tutorSession: tab === 'tutor' ? session : null }, '')
+}, { flush: 'sync' })
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
+const guidePage = currentGuide()
+const guideTitle = guidePage === 'worksheet-upload' ? '上传错题并收录到错题本' : '用单词筛查整理生词本'
+const WorksheetUploadGuide = defineAsyncComponent(() => import('./components/WorksheetUploadGuide.vue'))
+const guideVisible = computed(() => guidePage && isLoggedIn.value && ['ready', 'noAccess', 'noLinkedLearner'].includes(studentLanding.value))
+const BookScreeningGuide = defineAsyncComponent(() => import('./components/BookScreeningGuide.vue'))
 const showChangePassword = ref(false)
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const vocabPageRef = ref<HTMLElement | null>(null)
 
-// A teacher reminder link (?go=...) lands once, after signing in when needed. The parameters are
+// A student link (?go=...) lands once, after signing in when needed. The parameters are
 // removed from the address at once so a reload or a shared screenshot does not repeat them.
 const pendingLink = ref<StudentLink | null>(parseStudentLink(window.location.search))
 if (pendingLink.value) {
@@ -272,20 +310,40 @@ const applyStudentLink = (): boolean => {
   // An account linked to several students switches to the one the reminder is about.
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
   if (target && target.id !== selectedStudent.value?.id) selectStudent(target)
+  if (link.go === 'worksheet-upload') {
+    activeTab.value = 'mistakes'
+    return true
+  }
   if (link.go === 'homework') {
     linkedHomeworkId.value = link.id ?? null
     activeTab.value = 'homework'
     return true
   }
   vocabularySession.value = false
-  dailyModule.value = link.go
   activeTab.value = 'daily'
+  if (link.go === 'book-screening') {
+    dailyModule.value = 'vocabulary'
+    vocabularySection.value = 'plans'
+    void nextTick(() => {
+      const card = document.getElementById('book-screening')
+      card?.focus({ preventScroll: true })
+      card?.scrollIntoView({ block: 'center' })
+    })
+  } else {
+    dailyModule.value = link.go
+  }
   return true
 }
 
 void restoreSession().finally(() => {
   restoringForLink = false
-  applyStudentLink()
+  if (applyStudentLink() || !tutorSessionKey.value || activeTab.value !== 'mistakes') return
+  const session = window.history?.state?.tutorSession
+  const student = students.value.find(item => `${userInfo.value?.userId}:${item.id}` === session)
+  if (student && pendingTutorExecution(session)) {
+    if (student.id !== selectedStudent.value?.id) selectStudent(student)
+    activeTab.value = 'tutor'
+  }
 })
 
 const setTab = (tab: string) => {
@@ -343,8 +401,8 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 // The mounted homework page publishes its badge from the list response it loads anyway, so the
 // count query only serves login/student changes made away from that page. Sign-out always runs
 // so the badge resets instead of surviving into the next session.
-watch(() => [isLoggedIn.value, selectedStudent.value?.id] as const, () => {
-  if (!isLoggedIn.value || activeTab.value !== 'homework') void refreshHomeworkBadge()
+watch(() => [isLoggedIn.value, studentLanding.value, selectedStudent.value?.id] as const, () => {
+  if (!guidePage && (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework'))) void refreshHomeworkBadge()
 }, { immediate: true })
 
 watch([isLoggedIn, studentLanding], ([newVal]) => {
@@ -365,10 +423,7 @@ const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
 }
-async function handlePortalSwitch(target: 'student' | 'teacher', remember: boolean) {
-  try { await navigateToPortal(target, remember) }
-  catch (error) { showToast(error instanceof Error ? error.message : '切换暂时不可用，请稍后重试', 'warning') }
-}
+
 </script>
 
 <style scoped>
@@ -418,14 +473,24 @@ async function handlePortalSwitch(target: 'student' | 'teacher', remember: boole
 @media (min-width: 1024px) {
   .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
   :global(.portal-view:has(.vocabulary-area)) { padding-block: clamp(14px, 2.5vh, 28px); }
+  :global(.portal-view:has(.ai-tutor.is-inline)) { padding: 8px clamp(20px, 2vw, 32px) 16px; }
 }
 
 /* Desktop study session: the card fills the content area; the heading and section tabs step aside. */
 .ip-page.is-session { height: 100%; }
 .ip-page.is-session > :not(.vocabulary-area),
 .ip-page.is-session .vocabulary-tabs { display: none; }
+.ip-page.is-session .plan-settings > :deep(:not(.notebook-page)),
+.ip-page.is-session :deep(.notebook-page > :not(.screening)) { display: none; }
 .ip-page.is-session .vocabulary-area { flex: 1; min-height: 0; }
+.ip-page.is-session .plan-settings,
+.ip-page.is-session :deep(.notebook-page),
+.ip-page.is-session :deep(.screening),
+.ip-page.is-session :deep(.screening > .learning),
 .ip-page.is-session .vocabulary-area > .learning { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+
+.ip-page.is-session :deep(.screening),
+.ip-page.is-session :deep(.notebook-page) { padding: 0; margin: 0; border: 0; background: transparent; }
 
 .vocabulary-tabs {
   display: flex;

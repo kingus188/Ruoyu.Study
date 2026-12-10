@@ -15,7 +15,7 @@ const cannotCompress = '当前浏览器无法压缩这张图片，请选择较�
 function compressionStubs(bitmap = { width: 4096, height: 3072 }, encoded = { name: 'compressed.jpg', size: 1024 }) {
   const evidence = { decodes: [], draws: [], encodes: [], closed: 0 }
   const pendingDecodes = []
-  class Context { drawImage(...args) { evidence.draws.push(args) } }
+  class Context { fillRect() {} drawImage(...args) { evidence.draws.push(args) } }
   class Canvas {
     getContext(type) { return type === '2d' ? new Context() : null }
     toBlob(callback, type, quality) { evidence.encodes.push({ type, quality }); callback(encoded) }
@@ -34,9 +34,9 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
     finish(value = png) { this.result = value; this.readyState = 2; this.onload?.() }
     abort() { this.readyState = 2; this.aborted = true; this.onabort?.() }
   }
-  const context = vm.createContext({ exports: {}, AbortController, TextDecoder, TextEncoder, TypeError, Error, FileReader,
+  const context = vm.createContext({ exports: {}, AbortController, AbortSignal, TextDecoder, TextEncoder, TypeError, Error, FileReader,
     performance: { now: () => now },
-    setInterval: callback => { timers.set(++timerId, callback); return timerId }, clearInterval: id => timers.delete(id),
+    setTimeout, clearTimeout, setInterval: callback => { timers.set(++timerId, callback); return timerId }, clearInterval: id => timers.delete(id),
     URL: { createObjectURL: file => { created.push(file.name); return `blob:fixture-${created.length}` }, revokeObjectURL: url => revoked.push(url) },
     localStorage: { setItem: (...args) => effects.push(['storage', ...args]) }, sessionStorage: { setItem: (...args) => effects.push(['storage', ...args]) },
     console: { log: (...args) => effects.push(['log', ...args]), error: (...args) => effects.push(['log', ...args]) },
@@ -46,10 +46,14 @@ function harness(key = 'account-a:student-a', globals = {}, selectedStudent) {
   const sse = {}, sseSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorSse.ts'), 'utf8')
   const sseCode = ts.transpileModule(sseSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${sseCode}\n})`, context)(sse)
+  const photo = {}
+  const photoSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/chatWorksheetPhoto.ts'), 'utf8')
+  const photoCode = ts.transpileModule(photoSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext('(function(exports){' + photoCode + '\n})', context)(photo)
   const meta = {}, metaSource = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/utils/tutorQuestionMeta.ts'), 'utf8')
   const metaCode = ts.transpileModule(metaSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   vm.runInContext(`(function(exports){${metaCode}\n})`, context)(meta)
-  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === 'vue' ? vue : id === '../utils/tutorQuestionMeta' ? meta : sse, context.exports)
+  vm.runInContext(`(function(require,exports){${code}\n})`, context)(id => id === '../utils/chatWorksheetPhoto' ? photo : id === 'vue' ? vue : id === '../utils/tutorQuestionMeta' ? meta : sse, context.exports)
   const apiFetch = (url, init) => { requests.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined }); const value = deferred(); responses.push(value); return value.promise }
   const student = selectedStudent === undefined ? undefined : vue.ref(selectedStudent)
   const scope = vue.effectScope(), state = scope.run(() => context.exports.useAiTutor(owner, apiFetch, student))
@@ -111,9 +115,9 @@ test('the full multi-image body is budgeted before staging, without dropping old
   const large = 'data:image/png;base64,' + 'A'.repeat(4300000)
   let pending = s.selectImages([image]); h.files[0].finish(large); await pending
   pending = s.selectImages([image]); h.files[1].finish(large); await pending
-  assert.match(s.error.value, /8 MiB/); assert.equal(s.previews.value.length, 1)
-  assert.equal(h.created.length, 1); assert.equal(h.requests.length, 0)
-  h.stop(); assert.equal(h.revoked.length, 1)
+  assert.equal(s.error.value, ''); assert.equal(s.previews.value.length, 2)
+  assert.equal(h.created.length, 2); assert.equal(h.requests.length, 0)
+  h.stop(); assert.equal(h.revoked.length, 2)
 })
 
 test('interrupted multi-image executions restore and explicitly resume the complete input batch', async () => {
@@ -130,7 +134,49 @@ test('interrupted multi-image executions restore and explicitly resume the compl
   const output = stream(h, 1, { 'Content-Type': 'text/event-stream', 'X-Conversation-Id': savedConversation, 'X-Execution-Id': savedExecution })
   output.write(sseEvent('text', { text: 'Complete' }) + doneEvent()); output.end(); await retry
   assert.deepEqual(JSON.parse(JSON.stringify(s.history.value.slice(0, 2))), inputs)
-  assert.ok(s.messages.value.every(message => message.state === 'complete'))
+  assert.deepEqual(Array.from(s.messages.value, m => [m.content, m.state]), [['', 'complete'], ['Both', 'complete'], ['Partial', 'incomplete'], ['Complete', 'complete']])
+  h.stop()
+})
+
+test('single deletion while another chat streams preserves its viewer, draft and remaining history', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const sending = s.send('A'), stream = savedStream(h)
+  stream.write(sseEvent('text', { text: '继续生成' })); await tick()
+  const history = s.refreshHistory()
+  h.responses[1].resolve(Response.json([savedConversation, other].map(id => ({ id, title: id, createdAt: '', updatedAt: '' }))))
+  await history
+  s.draft.value = '未发送的追问'
+  const removing = s.deleteConversation(other)
+  assert.equal(h.requests[2].init.method, 'DELETE')
+  assert.equal(h.requests[2].url, '/api/ai-tutor/tutoring/conversations/' + other + '?studentId=s')
+  h.responses[2].resolve(Response.json({ id: other }))
+  assert.equal(await removing, true); assert.equal(s.busy.value, true)
+  assert.deepEqual(Array.from(s.conversations.value, c => c.id), [savedConversation])
+  assert.equal(s.draft.value, '未发送的追问'); assert.equal(h.requests[0].init.signal.aborted, false)
+  stream.write(doneEvent()); stream.end(); await sending
+  assert.equal(s.conversationId.value, savedConversation)
+  assert.equal(s.history.value.at(-1).content, '继续生成')
+  const current = s.deleteConversation(savedConversation)
+  h.responses[3].resolve(Response.json({ id: savedConversation }))
+  assert.equal(await current, true); assert.equal(s.conversationId.value, null)
+  assert.equal(s.messages.value.length, 0); assert.equal(s.draft.value, '未发送的追问')
+  h.stop()
+})
+
+test('a failed or stale delete cannot remove local history for a different conversation or student', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  s.conversations.value = [{ id: savedConversation }]
+  for (const response of [Response.json({ id: savedExecution }), Response.json({}, { status: 409 })]) {
+    const deleting = s.deleteConversation(savedConversation)
+    h.responses.at(-1).resolve(response)
+    assert.equal(await deleting, false); assert.equal(s.conversations.value.length, 1)
+  }
+  const pending = s.deleteConversation(savedConversation)
+  h.owner.value = 'a:new'; h.student.value = 'new'
+  s.conversations.value = [{ id: savedConversation }]
+  h.responses.at(-1).resolve(Response.json({ id: savedConversation }))
+  assert.equal(await pending, false); assert.equal(s.conversations.value.length, 1)
   h.stop()
 })
 
@@ -228,7 +274,8 @@ test('SSE EOF without done stays incomplete and explicit retry targets the same 
   pending = s.retry(); assert.match(h.requests[1].url, /executions\/33333333-3333-3333-3333-333333333333\/resume\?studentId=student-a$/)
   assert.deepEqual(h.requests[1].body, {})
   output = savedStream(h); output.write(sseEvent('text', { text: '完整回答' }) + doneEvent()); output.end(); await pending
-  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 2)
+  assert.equal(s.history.value.length, 2); assert.equal(s.messages.value.length, 3)
+  assert.equal(s.messages.value[1].content, '未完成'); assert.equal(s.messages.value[1].state, 'incomplete')
   assert.equal(s.history.value[1].content, '完整回答'); h.stop()
 })
 
@@ -269,11 +316,146 @@ test('saved history restores completed messages and partial execution separately
   assert.equal(s.messages.value.length, 0); assert.equal(s.execution.value, null); assert.equal(s.conversationId.value, null); h.stop()
 })
 
+test('a turn can finish off page and its summary stays in memory until the student leaves the completed conversation', async () => {
+  const h = harness('a:student-a', {}, 'student-a'), s = h.state
+  const sending = s.send('题目')
+  s.draft.value = '未发送的追问'
+  s.leavePage()
+  assert.equal(s.draft.value, '')
+  assert.equal(h.requests[0].init.signal.aborted, false)
+  const output = savedStream(h)
+  output.write(sseEvent('reasoning', { text: '先列式' }) + sseEvent('text', { text: '答案' }) + doneEvent())
+  output.end(); await sending
+  await s.restorePending()
+  assert.equal(h.requests.length, 1)
+  assert.equal(s.messages.value[1].reasoning, '先列式')
+  assert.equal(s.history.value[1].content, '答案')
+  assert.equal(s.history.value[1].reasoning, undefined)
+  s.leavePage()
+  assert.equal(s.messages.value.length, 0)
+  h.stop()
+})
+
+test('reloading before headers remembers only the scoped ID; remount follows the same execution', async () => {
+  const items = new Map()
+  const globals = { crypto: require('node:crypto').webcrypto, sessionStorage: {
+    setItem: (k,v) => items.set(k,v), getItem: k => items.get(k), removeItem: k => items.delete(k)
+  } }
+  const h = harness('a:student-a', globals, 'student-a')
+  const pending = h.state.send('private question')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  assert.match(id, /^[0-9a-f-]{36}$/)
+  assert.deepEqual([...items.values()], [id])
+  h.advance(5000)
+  const statusFeed = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':id})
+  statusFeed.write(sseEvent('status', {retrying:true}))
+  await tick(); assert.match(h.state.status.value, /自动重试/)
+  h.stop()
+  assert.equal(h.requests.length, 2)
+  h.responses[0].reject(new TypeError('viewer left')); await pending
+
+  const again = harness('a:student-a', globals, 'student-a')
+  const opening = again.state.restorePending()
+  const run = {id, conversationId:savedConversation, status:'running', answer:'', input:{role:'user',content:'private question'}}
+  assert.match(again.requests[0].url, new RegExp(id))
+  again.responses[0].resolve(Response.json(run)); await tick()
+  again.responses[1].resolve(Response.json({id:savedConversation, messages:[], execution:run})); await opening
+  const feed = stream(again, 2, {'Content-Type':'text/event-stream','X-Execution-Id':id,'X-Conversation-Id':savedConversation})
+  feed.write(sseEvent('snapshot',{text:'first '}) + sseEvent('text',{text:'part'}))
+  await tick(); assert.equal(last(again), 'first part')
+  assert.equal(again.requests.some(r => r.init.method === 'POST'), false)
+  again.stop()
+})
+
 test('a delayed history response cannot enter a replacement student session', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), pending = h.state.refreshHistory()
   h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'
   h.responses[0].resolve(new Response(JSON.stringify([{ id: savedConversation, title: '旧学生', createdAt: '2026-11-02', updatedAt: '2026-11-02' }]), { headers: { 'Content-Type': 'application/json' } }))
   await pending; assert.equal(h.state.conversations.value.length, 0); h.stop()
+})
+
+test('waking during upload preserves the POST until admission and ignores a late probe for a different student', async () => {
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
+  const sending = s.send('题目'), post = h.requests[0].init
+  const pending = s.reconnect()
+  await s.reconnect()
+  assert.equal(h.requests.length, 2)
+  h.responses[1].resolve(new Response('{}', { status: 404 }))
+  await pending
+  assert.equal(post.signal.aborted, false)
+  const waking = s.reconnect()
+  h.owner.value = 'a:other'; h.student.value = 'other'
+  h.responses[2].resolve(Response.json({id: post.headers['X-Client-Execution-Id'], conversationId: savedConversation, status:'running', answer:''}))
+  await waking
+  assert.equal(s.messages.value.length, 0)
+  assert.equal(h.requests.length, 3)
+  h.responses[0].reject(new TypeError('cancelled')); await sending; h.stop()
+})
+
+test('a silent stream and a dropped recovery feed reattach by snapshot without duplicating the question or text', async () => {
+  const backoff = deferred()
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto, setTimeout(callback, ms) {
+    assert.equal(ms, 500); backoff.resolve(callback)
+  } }, 's'), s = h.state
+  const sending = s.send('题目'), original = savedStream(h)
+  original.write(sseEvent('reasoning', { text:'先读题。' }))
+  await tick(); s.draft.value = '草稿'
+  h.advance(31000)
+  assert.match(h.requests[1].url, /\/events\?studentId=s$/)
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  await sending
+  const feed = savedStream(h)
+  feed.write(sseEvent('snapshot', {text:'第一步。'}))
+  await tick()
+  assert.equal(s.messages.value[1].reasoning, '先读题。', 'a legacy answer-only snapshot preserves the visible summary')
+  feed.end()
+  const resumeRead = await backoff.promise
+  resumeRead(); await tick()
+  assert.match(h.requests[2].url, /\/events\?studentId=s$/)
+  const next = savedStream(h)
+  next.write(sseEvent('snapshot', {reasoning:'先读题。', text:'第一步。'}) + sseEvent('text',{text:'第二步。'}))
+  await tick()
+  assert.equal(last(h), '第一步。第二步。')
+  assert.equal(s.messages.value.length, 2)
+  assert.equal(s.draft.value, '草稿')
+  assert.equal(h.requests.filter(r => r.init.method === 'POST').length, 1)
+  h.stop()
+})
+
+test('an admitted upload can reattach before chat headers and stop targets the same execution', async () => {
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
+  const sending = s.send('题目'), id = h.requests[0].init.headers['X-Client-Execution-Id']
+  const run = {id, conversationId:savedConversation, status:'running', answer:''}
+  const waking = s.reconnect()
+  h.responses[1].resolve(Response.json(run)); await waking
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  assert.match(h.requests[2].url, new RegExp(id + '/events'))
+  const feed = stream(h, 2, {'Content-Type':'text/event-stream', 'X-Execution-Id':id, 'X-Conversation-Id':savedConversation})
+  feed.write(sseEvent('snapshot', {reasoning:'已接回', text:''}))
+  await tick()
+  assert.equal(s.messages.value[1].reasoning, '已接回')
+  h.responses[0].reject(new TypeError('old connection closed')); await sending
+  s.stop(); await s.reconnect()
+  assert.equal(h.requests.length, 4)
+  assert.match(h.requests[3].url, new RegExp(id + '/stop'))
+  h.responses[3].resolve(Response.json({...run,status:'cancelled'}))
+  await new Promise(resolve => setImmediate(resolve))
+  await s.reconnect(); assert.equal(h.requests.length, 4)
+  h.stop()
+})
+
+test('waking before resume is admitted leaves the explicit resume request running', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  const previous = {id:savedExecution, conversationId:savedConversation, status:'interrupted', answer:'', input:{role:'user', content:'题目'}}
+  const opening = s.loadConversation(savedConversation)
+  h.responses[0].resolve(Response.json({id:savedConversation, messages:[], execution:previous})); await opening
+  const resuming = s.retry()
+  const waking = s.reconnect()
+  h.responses[2].resolve(Response.json(previous)); await waking
+  assert.equal(h.requests[1].init.signal.aborted, false)
+  const output = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':savedExecution,'X-Conversation-Id':savedConversation})
+  output.write(sseEvent('text', {text:'答案'}) + doneEvent()); output.end(); await resuming
+  assert.equal(last(h), '答案'); h.stop()
 })
 
 test('loaded running execution blocks the shared send entry, including Enter submission', async () => {
@@ -282,8 +464,47 @@ test('loaded running execution blocks the shared send entry, including Enter sub
   h.responses[0].resolve(new Response(JSON.stringify({ id: savedConversation, messages: [], execution: { id: savedExecution, conversationId: savedConversation, status: 'running', answer: '部分', input: { role: 'user', content: '执行中的题目' } } }), { headers: { 'Content-Type': 'application/json' } }))
   await pending; s.draft.value = '不能抢占的新题目'
   assert.equal(s.canSend.value, false); await s.send()
-  assert.equal(h.requests.length, 1); assert.equal(s.execution.value.id, savedExecution)
-  assert.equal(s.messages.value[1].content, '部分'); h.stop()
+  assert.equal(h.requests.length, 2); assert.match(h.requests[1].url, /executions\/.+\/events/)
+  assert.equal(s.execution.value.id, savedExecution)
+  const feed = savedStream(h)
+  feed.write(sseEvent('snapshot', {text:'部分'}) + sseEvent('text', {text:'答案'}))
+  await tick(); assert.equal(s.messages.value[1].content, '部分答案'); assert.equal(s.phase.value, 'streaming')
+  feed.write(sseEvent('terminal', {status:'completed'})); feed.end()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.match(h.requests[2].url, /conversations\//)
+  h.responses[2].resolve(Response.json({id:savedConversation,messages:[{role:'user',content:'执行中的题目'},{role:'assistant',content:'部分答案'}]}))
+  await new Promise(resolve => setImmediate(resolve)); assert.equal(s.phase.value, 'complete'); assert.equal(s.history.value.length,2)
+  assert.equal(h.requests.some(r => r.init.method === 'POST'), false)
+  h.stop()
+})
+
+test('stop before response headers blocks resubmission until the original run is confirmed', async () => {
+  const h = harness('a:s', {crypto:require('node:crypto').webcrypto}, 's'), s = h.state
+  const sending = s.send('original')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  s.stop(); h.responses[0].reject(new TypeError('left')); await sending
+  s.draft.value = 'next'
+  assert.equal(s.canSend.value, false); assert.equal(s.canRetry.value, false)
+  await s.send(); await s.retry(); assert.equal(h.requests.length, 2)
+  h.responses[1].resolve(Response.json({id, conversationId:savedConversation, status:'cancelled', answer:''}))
+  await tick(); assert.equal(s.canRetry.value, true); assert.equal(s.execution.value.id, id)
+  h.stop()
+})
+
+test('history read failure after locating an admitted request never creates a second execution', async () => {
+  const h = harness('a:s', {crypto:require('node:crypto').webcrypto}, 's'), s = h.state
+  const sending = s.send('original')
+  const id = h.requests[0].init.headers['X-Client-Execution-Id']
+  h.responses[0].reject(new TypeError('lost headers')); await sending
+  const run = {id, conversationId:savedConversation, status:'completed', answer:''}
+  h.responses[1].resolve(Response.json(run)); await tick()
+  h.responses[2].resolve(new Response('{}',{status:502})); await tick()
+  const retry = s.retry()
+  assert.equal(h.requests[3].init.method ?? 'GET', 'GET')
+  h.responses[3].resolve(Response.json(run)); await tick()
+  h.responses[4].resolve(Response.json({id:savedConversation,execution:run,messages:[{role:'user',content:'original'},{role:'assistant',content:'saved'}]}))
+  await retry; assert.equal(last(h),'saved')
+  assert.equal(h.requests.filter(r=>r.init.method==='POST').length,1); h.stop()
 })
 
 test('stop racing with a committed answer reloads server history before allowing the next question', async () => {
@@ -441,15 +662,15 @@ test('inclusive Unicode, message, image and exact UTF-8 serialized byte boundari
   }
   assert.throws(() => h.serialize([]), /80/); assert.doesNotThrow(() => h.serialize(Array.from({ length: 80 }, () => user('')))); assert.throws(() => h.serialize(Array.from({ length: 81 }, () => user(''))), /80/)
   for (const prefix of ['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,']) {
-    assert.doesNotThrow(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000000 - prefix.length) }]))
-    assert.throws(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(6000001 - prefix.length) }]), /6,000,000/)
+    assert.doesNotThrow(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 23 - prefix.length) }]))
+    assert.throws(() => h.serialize([{ ...user(''), image: prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 24 - prefix.length) }]), /10 MiB/)
   }
   for (const prefix of ['blob:x', 'data:image/svg+xml;base64,AAA', 'data:image/PNG;base64,AAA', 'https://example.test/a.png']) assert.throws(() => h.serialize([{ ...user(''), image: prefix }]), /JPEG/)
   const turns = [{ ...user('😀'), image: 'data:image/png;base64,' }, { ...user(''), image: 'data:image/png;base64,' }]
   const overhead = Buffer.byteLength(h.serialize(turns)), filler = 8388608 - overhead
   turns[0].image += 'A'.repeat(4500000); turns[1].image += 'A'.repeat(filler - 4500000)
   assert.equal(Buffer.byteLength(h.serialize(turns)), 8388608)
-  turns[1].image += 'A'; assert.throws(() => h.serialize(turns), /8 MiB/); h.stop()
+  turns[1].image += 'A'; assert.equal(Buffer.byteLength(h.serialize(turns)), 8388609); h.stop()
 })
 
 for (const status of [400, 401, 413, 415, 502, 503, 504]) test(`safe HTTP ${status} without injected gateway body or automatic retry`, async () => {
@@ -509,7 +730,7 @@ test('file cancellation, validation, stale preview errors, additions and disposa
   const h = harness(), s = h.state
   await s.selectImages([{ ...image, type: 'image/svg+xml' }])
   assert.equal(s.error.value, '请选择 JPEG、PNG 或 WebP 图片。', 'format rejection names only the format cause')
-  await s.selectImages([{ ...image, size: 4500000 }])
+  await s.selectImages([{ ...image, size: 10 * 1024 * 1024 + 1 }])
   assert.equal(s.error.value, cannotCompress, 'over-budget files without the compression capability keep the plain rejection')
   assert.equal(h.files.length, 0)
   let pending = s.selectImages([image]); h.files[0].finish(); await pending
@@ -537,7 +758,7 @@ test('in-budget files bypass compression entirely and keep the byte-for-byte Fil
 
 test('one over-budget file gets a single EXIF-oriented 2560px JPEG compression before staging', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
-  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }
   const pending = s.selectImages([big])
   assert.equal(stubs.evidence.decodes.length, 1, 'the decode starts immediately inside the image phase')
   stubs.resolveDecode(); await tick()
@@ -560,10 +781,10 @@ test('one over-budget file gets a single EXIF-oriented 2560px JPEG compression b
 test('a compression result that still exceeds the budget is rejected by cause and stages nothing', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
   const prefix = 'data:image/jpeg;base64,'
-  const pending = s.selectImages([{ name: 'huge.png', type: 'image/png', size: 9000000 }])
+  const pending = s.selectImages([{ name: 'huge.png', type: 'image/png', size: 11 * 1024 * 1024 }])
   stubs.resolveDecode({ width: 6000, height: 8000 }); await tick()
-  h.files[0].finish(prefix + 'A'.repeat(6000001 - prefix.length)); await pending
-  assert.equal(s.error.value, '图片压缩后仍然超过 6,000,000 个字符（约 4.5 MB），请选择较小的图片。')
+  h.files[0].finish(prefix + 'A'.repeat(4 * Math.ceil(10 * 1024 * 1024 / 3) + 24 - prefix.length)); await pending
+  assert.equal(s.error.value, '图片压缩后仍超过 10 MiB，请选择较小的图片。')
   assert.equal(s.previews.value.length, 0); assert.equal(h.created.length, 0); assert.equal(s.busy.value, false); assert.equal(s.phase.value, 'idle')
   assert.equal(h.requests.length, 0)
   h.stop()
@@ -571,18 +792,18 @@ test('a compression result that still exceeds the budget is rejected by cause an
 
 test('missing capability, failed decode and a null encoded blob all degrade to the same safe rejection', async () => {
   const plain = harness(), s = plain.state
-  await s.selectImages([{ name: 'big.jpg', type: 'image/jpeg', size: 4500000 }])
+  await s.selectImages([{ name: 'big.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   assert.equal(s.error.value, cannotCompress); assert.equal(plain.files.length, 0); assert.equal(s.previews.value.length, 0); assert.equal(s.busy.value, false)
   plain.stop()
   const failing = compressionStubs(), fh = harness('account-a:student-a', failing.globals)
-  const decode = fh.state.selectImages([{ name: 'big2.jpg', type: 'image/jpeg', size: 4500000 }])
+  const decode = fh.state.selectImages([{ name: 'big2.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   failing.pendingDecodes[0].reject(new TypeError('The source image could not be decoded.'))
   await decode
   assert.equal(fh.state.error.value, cannotCompress, 'engine decode failures never leak their raw message')
   assert.equal(fh.files.length, 0); assert.equal(fh.state.previews.value.length, 0)
   fh.stop()
   const nullBlob = compressionStubs({ width: 3000, height: 4000 }, null), nh = harness('account-a:student-a', nullBlob.globals)
-  const encode = nh.state.selectImages([{ name: 'big3.jpg', type: 'image/jpeg', size: 4500000 }])
+  const encode = nh.state.selectImages([{ name: 'big3.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }])
   nullBlob.resolveDecode(); await tick(); await encode
   assert.equal(nh.state.error.value, cannotCompress); assert.equal(nh.created.length, 0)
   nh.stop()
@@ -590,7 +811,7 @@ test('missing capability, failed decode and a null encoded blob all degrade to t
 
 test('student change or disposal during compression discards the late result without touching the replacement', async () => {
   const stubs = compressionStubs(), h = harness('account-a:student-a', stubs.globals), s = h.state
-  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 4500000 }
+  const big = { name: 'photo.jpg', type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }
   const pending = s.selectImages([big])
   h.owner.value = 'account-a:student-b'
   assert.equal(s.busy.value, false); assert.equal(s.previews.value.length, 0)

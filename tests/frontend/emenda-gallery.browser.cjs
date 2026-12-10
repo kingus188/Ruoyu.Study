@@ -6,6 +6,12 @@ const { chromium } = require('playwright')
 const { createFixture, withImageLinks } = require('./emenda-fixture.cjs')
 
 async function main() {
+  const longStatement = [
+    '解方程：3(x − 2) = 12。',
+    '（1）先去括号，再移项求出 x。写出每一步变形后的等式，并说明括号外的 3 分别乘了哪两项。',
+    '（2）一位同学把第一步写成 3x − 2 = 12。请指出出错的位置，并用分配律说明理由。',
+    '（3）将你得到的解代回原方程，分别计算等号两边的值，检验它们是否相等。'
+  ].join('\n')
   const { server } = createFixture()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const browser = await chromium.launch()
@@ -41,7 +47,7 @@ async function main() {
         await firstDetail
         const result = await (await route.fetch()).json()
         const view = result.data.questions[0]
-        Object.assign(view.question, { questionNumber: '12', subject: 2, statement: '解方程：3(x − 2) = 12。', studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6', explanation: '将括号外的系数分配给每一项，再移项。', evidence: '第一行把 3(x − 2) 展开为 3x − 2。' })
+        Object.assign(view.question, { questionNumber: '12', subject: 2, grade: 7, statement: longStatement, studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6', explanation: '将括号外的系数分配给每一项，再移项。', evidence: '第一行把 3(x − 2) 展开为 3x − 2。' })
         const [_, correct, unknown] = result.data.questions
         Object.assign(correct.question, { subject: 2, questionNumber: '11', statement: 'Only in the correct question' })
         Object.assign(unknown.question, { subject: 2, questionNumber: '14', statement: 'Only in the unknown question' })
@@ -83,6 +89,7 @@ async function main() {
       await page.route('**/api/emenda/options', async route => {
         const result = await (await route.fetch()).json()
         result.data.canReadReviewBatch = true
+        result.data.canRemoveMistake = true
         await route.fulfill({ json: result })
       })
       await page.route('**/sample-job/reviews?*', route => {
@@ -129,18 +136,23 @@ async function main() {
       await page.locator('button[type=submit]').click()
       await page.locator('.upload-card.status-recognized img').evaluate(img => img.decode())
       reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
-      await page.locator('.upload-card.status-recognized').first().click()
+      await Promise.all([
+        page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/sample-job')),
+        page.locator('.upload-card.status-recognized').first().click()
+      ])
       const dialog = page.locator('.extraction-dialog[open]')
       try {
-        await dialog.getByText(/Read the passage and choose the correct answer/).first().waitFor()
+        assert.equal(await dialog.count(), 0, 'The detail must stay closed until the server allows access')
         assert.equal(reviewReads, 0)
         assert.equal(cropReads.length, 0)
-        assert.equal(await dialog.getByRole('button', { name: '确认', exact:true }).count(), 0)
       } finally { releaseDetail() }
       await dialog.locator('.question[aria-label="题号 12"]').waitFor()
       const gallery = dialog.getByRole('region', { name: '原图', exact: true })
       const photo = gallery.getByRole('button', { name: '放大第 1 张原图' })
-      await gallery.scrollIntoViewIfNeeded()
+      assert.equal(await dialog.evaluate(el => el.matches(':modal')), false, 'the upload detail opens within the portal')
+      assert.equal(await page.getByRole('heading', { name: '上传记录', exact: true }).isVisible(), false)
+      await dialog.getByRole('button', { name: '2 张原图', exact: true }).click()
+      assert(await gallery.evaluate(el => el === document.activeElement))
       await photo.waitFor()
       assert.equal((await photo.innerText()).trim(), '')
       assert(await photo.locator('svg[aria-hidden=true]').isVisible())
@@ -159,7 +171,24 @@ async function main() {
         await page.evaluate(() => document.fonts.ready)
         await page.screenshot({ path: path.join(directory, name + '.png'), animations: 'disabled' })
       }
+      await dialog.locator('.detail-body').evaluate(el => el.scrollTo(0, 0))
+      const cropBounds = await firstCard.locator('.detail-image-wrapper').boundingBox()
+      assert(cropBounds.height <= 112, 'the inline crop is a compact preview')
+      const body = await dialog.locator('.detail-body').boundingBox()
+      for (const name of ['移除', '确认']) {
+        const action = await firstCard.getByRole('button', { name, exact: true }).boundingBox()
+        assert(action.y >= body.y && action.y + action.height <= body.y + body.height, 'short question actions are visible without scrolling')
+      }
       await capture(String(width))
+      const statement = firstCard.locator('.question-statement')
+      assert.equal(await statement.isVisible(), false)
+      await firstCard.getByRole('button', { name: '查看题干' }).press('Enter')
+      assert.equal(await statement.innerText(), longStatement)
+      assert.equal(await dialog.locator('[data-question-id=q13] .question-statement').isVisible(), false)
+      assert.equal(await firstCard.locator('.analysis-details').evaluate(el => el.open), false)
+      await capture(width + '-statement')
+      await firstCard.getByRole('button', { name: '收起题干' }).click()
+      assert.equal(await statement.isVisible(), false)
       const summary = dialog.getByRole('region', { name: '识别结果概览' })
       assert.match(await summary.innerText(), /识别 4 题 · 收录 2 题/)
       assert.doesNotMatch(await summary.innerText(), /待核对|待审核/)
@@ -171,10 +200,15 @@ async function main() {
       await summary.getByRole('button', { name: '重新分析' }).waitFor()
       await card.scrollIntoViewIfNeeded()
       await capture(width + '-mistakes')
-      await card.locator('.analysis-details summary').click()
-      await card.getByText('解题过程', { exact: true }).waitFor()
+      const answerToggle = card.getByText('查看答案与解题过程', { exact: true })
+      const answerFields = ['我的作答', '参考答案', '解题过程'].map(label => card.getByText(label, { exact: true }))
+      for (const field of answerFields) assert.equal(await field.isVisible(), false)
+      assert(await card.getByText('判定依据', { exact: true }).isVisible())
+      await answerToggle.click()
+      for (const field of answerFields) assert(await field.isVisible())
       await capture(width + '-upload-analysis')
-      await card.locator('.analysis-details summary').click()
+      await answerToggle.click()
+      for (const field of answerFields) assert.equal(await field.isVisible(), false)
       await card.getByRole('button',{name:'显示第 2 张题图'}).click()
       const tile = card.getByRole('button', { name: '放大第 2 张图片' })
       await tile.click()
@@ -254,7 +288,11 @@ async function main() {
       await secondPhoto.waitFor()
       await disclosure.click()
       await card.getByRole('button', { name: '放大第 1 张图片' }).waitFor()
+      assert.equal(await card.getByText(/^查看第\s*\d+\s*张原图$/).count(), 0)
       assert.equal(await card.getByRole('button', { name: /调整这道题|补图|修改第|添加裁图|^确认$/ }).count(), 0)
+      await answerToggle.waitFor()
+      assert.equal(await card.getByText('解题过程', { exact: true }).isVisible(), false)
+      await answerToggle.click()
       await card.getByText('解题过程', { exact: true }).waitFor()
       assert.equal(await card.getByLabel('本次文字订正').count(), 0)
       await card.getByRole('button', { name: /已确认.*收起/ }).click()
@@ -339,7 +377,8 @@ async function main() {
         if (item === archived) await checkGallery('student')
         else assert.equal(await drawer.locator('.gallery-controls').count(), 0)
         const enlarge = drawer.getByRole('button', { name: '放大第 1 张图片' })
-        assert.equal((await enlarge.innerText()).trim(), '')
+        assert.equal(await enlarge.locator('img').count(), 1)
+        assert.equal(await drawer.locator('.detail-image-wrapper svg').count(), 0)
         if (item === archived) {
           assert(archiveSizes.includes('small'))
           assert(!archiveSizes.includes('full'))
@@ -369,6 +408,16 @@ async function main() {
           assert.equal(await panel.locator('.original-action').count(), 0)
           await capture('original-loaded-' + width)
           assert(archiveSizes.includes(null))
+          assert(await panel.getByRole('button', { name: '缩小' }).isDisabled())
+          const { x, y, width: imageWidth, height } = await panel.locator('.preview-image-container').boundingBox()
+          const startX = x + imageWidth / 2
+          const startY = y + height / 2
+          await page.mouse.move(startX, startY)
+          await page.mouse.down()
+          await page.mouse.move(startX - 90, startY, { steps: 5 })
+          await page.mouse.up()
+          await panel.getByText('2 / 2', { exact: true }).waitFor()
+          assert(await panel.getByRole('button', { name: '缩小' }).isDisabled())
         }
         if (width === 390) await page.getByRole('button', { name: '关闭大图' }).click()
         else await page.keyboard.press('Escape')
@@ -410,7 +459,10 @@ async function main() {
       await old.getByRole('button', { name: '放大第 1 张图片' }).press('Enter')
       await page.locator('.preview-image-highres.highres-loaded:visible').waitFor()
       await page.getByRole('button', { name: '关闭大图' }).click()
-      await old.getByRole('button', { name: '关闭上传详情' }).click()
+      assert.equal(await old.getByRole('button', { name: /^(追加图片|再次提交)$/ }).count(), 0)
+      await old.getByRole('button', { name: '整组重新提交' }).click()
+      await old.waitFor({ state: 'hidden' })
+      await page.getByRole('heading', { name: '退回后整组重交' }).waitFor()
       await page.route(/\/teacher\/api\/auth\/(?:[^/]+-login|me|refresh)$/, async route => {
         const result = await (await route.fetch()).json()
         Object.assign(result.userInfo, { subjects: [2], subjectsName: '数学' })

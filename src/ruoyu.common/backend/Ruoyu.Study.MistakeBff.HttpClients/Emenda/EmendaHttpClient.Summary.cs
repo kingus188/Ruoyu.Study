@@ -4,13 +4,16 @@ public sealed partial class EmendaHttpClient
 {
     private sealed record UploadItems(List<UploadItem> Items);
     private sealed record UploadItem(Guid Id, string StudentId, int Subject, string SourceUploadId,
-        Guid QuestionId, string SourceKind, int ReviewStatus, string RootCause);
+        string SourceKind, int ReviewStatus, string RootCause);
 
     public async Task<Dictionary<Guid, EmendaReviewItem>> GetReviewItemsAsync(EmendaJob job, CancellationToken ct)
     {
-        var visible = job.Questions
-            .Where(q => q.ItemId.HasValue && !q.ItemDeleted && (q.Question.IsJudgedMistake() || q.IncludedByRequest))
-            .ToDictionary(q => q.Question.Id);
+        var visible = new Dictionary<Guid, EmendaQuestionView>();
+        foreach (var question in job.Questions)
+        {
+            if (question.ItemId is { } id && !question.ItemDeleted && (question.Question.IsJudgedMistake() || question.IncludedByRequest))
+                RequireValidResponse(visible.TryAdd(id, question));
+        }
         var reviews = new Dictionary<Guid, EmendaReviewItem>();
         if (visible.Count == 0) return reviews;
 
@@ -18,11 +21,11 @@ public sealed partial class EmendaHttpClient
         var result = await ReadAsync<UploadItems>(HttpMethod.Get, $"api/mistakes/by-upload/{source}", null, ct);
         foreach (var item in result.Items)
         {
-            if (!visible.TryGetValue(item.QuestionId, out var view)) continue;
-            Valid(view.ItemId == item.Id && item.SourceKind == MistakeSourceKind.Extraction && item.SourceUploadId == source
+            if (!visible.TryGetValue(item.Id, out var view)) continue;
+            RequireValidResponse(item.SourceKind == MistakeSourceKind.Extraction && item.SourceUploadId == source
                 && string.Equals(item.StudentId, job.StudentId, StringComparison.OrdinalIgnoreCase)
                 && item.Subject == view.Question.Subject && item.ReviewStatus is >= 1 and <= 3);
-            Valid(reviews.TryAdd(item.QuestionId, new(item.Id, item.ReviewStatus, item.RootCause)));
+            RequireValidResponse(reviews.TryAdd(view.Question.Id, new(item.Id, item.ReviewStatus, item.RootCause)));
         }
         return reviews;
     }
@@ -37,7 +40,7 @@ public sealed partial class EmendaHttpClient
         var visible = subjects is null ? job : job.ForSubjects(subjects);
         if (job.Status != "Succeeded") return visible;
         var result = await ReadAsync<JobSummary>(HttpMethod.Get, $"{Extractions}/{job.Id:D}/summary", null, ct);
-        Valid(result.Id == job.Id && result.Status == job.Status);
+        RequireValidResponse(result.Id == job.Id && result.Status == job.Status);
         if (result.Version != job.Version) throw Failure(409, "EMENDA_VERSION_CONFLICT");
 
         long total = 0;
@@ -46,20 +49,20 @@ public sealed partial class EmendaHttpClient
         foreach (var group in result.Groups)
         {
             var counts = group.Summary;
-            Valid(counts.Subject is >= 1 and <= 9 && counts.Total >= group.Mistakes.Count);
+            RequireValidResponse(counts.Subject is >= 1 and <= 9 && counts.Total >= group.Mistakes.Count);
             int groupIncorrect = 0;
             foreach (var mistake in group.Mistakes)
             {
-                Valid(ids.Add(mistake.QuestionId));
+                RequireValidResponse(ids.Add(mistake.QuestionId));
                 if (!byId.TryGetValue(mistake.QuestionId, out var view)) throw Failure(502, "EMENDA_INVALID_RESPONSE");
-                Valid(view.Question.Subject == counts.Subject);
+                RequireValidResponse(view.Question.Subject == counts.Subject);
                 if (view.Question.Outcome == "incorrect") groupIncorrect++;
-                else if (view.Question.Outcome == "correct") Valid(view.IncludedByRequest);
+                else if (view.Question.Outcome == "correct") RequireValidResponse(view.IncludedByRequest);
             }
-            Valid(counts.Incorrect == groupIncorrect);
+            RequireValidResponse(counts.Incorrect == groupIncorrect);
             if (subjects is null || subjects.Contains(counts.Subject)) total += counts.Total;
         }
-        Valid(total <= int.MaxValue);
+        RequireValidResponse(total <= int.MaxValue);
         var mistakes = visible.Questions.Where(q => !q.ItemDeleted && ids.Contains(q.Question.Id)).ToList();
         var incorrect = mistakes.Count(q => q.Question.Outcome == "incorrect");
         var uncertain = mistakes.Count(q => q.Question.Outcome == "unknown");

@@ -12,7 +12,7 @@ public static class GuardedImageDecoder
     /// <summary>Inspect bounded question-image headers before allocating decoded pixels.</summary>
     public static DecodedImage LoadQuestion(byte[] bytes)
     {
-        if (bytes.Length is 0 or > 4_500_000) throw new ArgumentException("Question image exceeds the byte budget.");
+        if (bytes.Length is 0 or > 10 * 1024 * 1024) throw new ArgumentException("Question image exceeds the byte budget.");
         var png = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         var jpeg = bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 });
         var webp = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8);

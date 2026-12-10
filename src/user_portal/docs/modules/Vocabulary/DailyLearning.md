@@ -8,7 +8,7 @@ Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous
 
 Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../../../../../docs/adr/0026-vocabulary-plan-requires-book.md)); the page then shows the free-review card for due cards (no check-in) and points to the 学习计划 tab for setup. Both N-sized groups support all-history learned words, due first and early review for any gap. The learning group first uses new words from the scope. The existing learning/review response fields and cancellation/answer/audio protections remain; daily completion never ends the long-term task. Saved history is retained.
 
-“背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
+“背单词”下的“每日学习”提供今日学习、限量复习和有限批次的继续学习。计划管理入口继续独立使用；统计和作业卡片不在本页面。状态与调度引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)，下游 DTO 与判分规则引用 [Student DailyLearning](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)。没有进行中计划（含已结束）时，仍显示独立到期复习和创建计划入口，见[无计划复习](./FreeReview.md)。
 
 ## BFF
 
@@ -25,7 +25,7 @@ Without Active settings today returns 404 VOCAB_PLAN_NOT_FOUND ([ADR-0026](../..
 
 日期严格为 `yyyy-MM-dd`，偏移为 UTC 加到本地的分钟数（-720..840），用时为 0..86400000 毫秒。重复 query 或冲突大小写/同名 JSON 字段返回 400；等价 JSON 字段规范为唯一 camelCase。ID 当作不透明值，不由文本推断答案。
 
-Both next routes support the [seven Student question types](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#linked-word-family-questions). Choice questions include four `{optionId,text}` entries with
+Both next routes support the [seven Student question types](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md#linked-word-family-questions). Choice questions include four `{optionId,text}` entries with
 `id,kind,direction,prompt,options,expiresAt`. For part-of-speech choice the BFF also
 projects `anchorWord` and `partOfSpeech` for Review. The student sees the clue word, the
 English word class and a target slot that holds the definition, selects an option by touch or keys 1–4, and can
@@ -61,7 +61,7 @@ number of blanks, judges and owns replay; the BFF forwards the letters unchanged
 validated owner. Retry returns the saved Student result rather than judging locally.
 
 Successful answer data is limited to `questionId,result,correctOptionId,rating,dueAt`, plus
-`correctWord` for a fill answer. The question ID must match the requested nonempty GUID;
+`correctWord` for a fill answer and optional `extraBatch` progress for an extra-review answer. The question ID must match the requested nonempty GUID;
 result is `Correct|Wrong|Unknown`, rating is `Again|Hard|Good|Easy`, and dueAt is a valid date-time.
 Fill answers require a nonempty string correctWord and explicit `correctOptionId:null`;
 choice answers require a nonempty GUID correctOptionId and no correctWord field. Missing,
@@ -73,33 +73,35 @@ All daily/free next-question and answer responses have `Cache-Control: no-store`
 success, protocol failure and authentication/ownership/input failures (401/403/400). Audio
 keeps the same policy.
 
-today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最近一次教师修改参数的 UTC 时间，未被老师调整时为 null，口径见 [Student DailyLearning](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md)）。
+today 响应原样透传，包括 Student 的 `teacherAdjustedAt`（该计划最近一次教师修改参数的 UTC 时间，未被老师调整时为 null，口径见 [Student DailyLearning](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md)）。
 
 预期 400/403/404/409/410/422/503 保留 HTTP 状态，已知 code 转 errorCode，消息固定且不含原文；其他状态、无效响应、超时与网络错误为 503。复用计划入口注册的无凭据 StudentVocabulary HttpClient 与 5 秒超时。
 
 发音先校验登录与学生关联，再转发服务端规范 studentId 与非空 GUID questionId；重复或非法 locale 返回400 `VOCAB_INVALID_REQUEST`。成功只投影 `locale/status/url/expiresAt`：口音须匹配请求，ready/stale 须为绝对 HTTP(S) URL 与合法时间，missing 两字段须为 null，缺失字段/非法类型/未知状态等返回503 `VOCAB_UNAVAILABLE`。额外词库/资源元数据丢弃。所有发音响应（含认证401、关联403及参数失败）均 `Cache-Control: no-store`。复用匿名 StudentVocabulary 客户端，不记录签名 URL。
 
-发音错误固定按 code 映射：409 `VOCAB_AUDIO_LOCKED` 为“作答后才能听这道题的发音”；503 `VOCAB_AUDIO_UNAVAILABLE` 为“发音暂不可用，请稍后再试”；400 `VOCAB_AUDIO_LOCALE_INVALID` 为“发音口音无效”。404及原有学习接口保留既有安全消息。底层权限、只读事件与数据不变保证引用 [Student 题目发音](../../../../services/ruoyu.student/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)，前端不另维护解锁状态。
+发音错误固定按 code 映射：409 `VOCAB_AUDIO_LOCKED` 为“作答后才能听这道题的发音”；503 `VOCAB_AUDIO_UNAVAILABLE` 为“发音暂不可用，请稍后再试”；400 `VOCAB_AUDIO_LOCALE_INVALID` 为“发音口音无效”。404及原有学习接口保留既有安全消息。底层权限、只读事件与数据不变保证引用 [Student 题目发音](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/DailyLearning.md#题目发音)，前端不另维护解锁状态。
 
 ## 页面
 
-The Today card and study header share one word counter. The numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`. For older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
+The Today card and study header share one word counter: `dailyWords.counted / dailyWords.target`, the day's Daily Word Count and Daily Word Target ([ADR-0040](../../../../../docs/adr/0040-daily-word-count-check-in.md)). The count includes finished words of both groups, extra-batch words and Unit Practice words answered correctly, once per word. It keeps rising after the target, for example 80 / 50, while the bar stops at full. The card header shows the snapshot's server learning date with its weekday (`localDate`, never the device clock) and the bar's percentage, which also stops at 100%. The two study actions sit inside the same card. When a Lexarbor build without `dailyWords` answers, the numerator is `learning.completed + review.inScopeCompleted` and the denominator is `learning.required + review.inScopeRequired`; for still older snapshots, substitute the capped new-word count and target for the learning group. The Today card also shows the actual allocation: new words equal the learning requirement less its fill reviews, and reviews include both fill reviews and assigned reviews. A 50-word target normally schedules 25 of each. Lexarbor supplies the available work, including replacements, and determines check-in and extra eligibility.
 
-Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. The second opens a review batch after check-in. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
+Today offers **开始学习** and **再来一组**. The first starts or resumes the unfinished daily assignment. After the check-in, unfinished daily words stay available through **开始学习** as optional work and still count. The second opens a review batch after check-in. When no tasks are available, the card directs students to 学习计划 to expand scope for a future schedule. The teacher adjustment notice keeps its seven-day window.
 
 ### 专注答题层
 
 The study layer is full-screen on phones and tablets below 1024 px. While a fill question sizes the layer to the visual viewport for the on-screen keyboard, an opaque full-screen backdrop stays behind it, so the Today page never shows through or receives taps when the browser moves the viewport before the layer catches up. On desktop, Today pairs the daily task and its actions with the 单元突击 entry. During study, the portal navigation stays visible. Choice questions show the prompt and pronunciation alongside the answers, with shortcuts and actions below. Exiting restores Today. The header has a close button with the accessible name “退出背单词” and shows progress for the current session. Progress values use the same sans-serif typeface and tabular digits as the Today Tasks card.
 
+Choice questions place the prompt on a framed word card that fills the space above the options; desktop fill questions use the same card at their natural height. On daily questions the card's top-left label names the question's group from its `kind`: 新词 (`New`), 复习 (`Review`) or 加练 (`Extra`). Screening and unit practice questions show no label, and the label and most card padding drop away on short phones, where the relation diagram also drops the card frame. Options are keycap-numbered cards; the desktop shortcut hints in the footer are keycaps as well.
+
 The learner answers the learning group first, including any fill reviews. The next question automatically comes from the assigned review group when needed. Answer feedback, keyboard navigation and round statistics continue across the boundary. Leaving and returning resumes the remaining assignment using the server snapshot.
 
-Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and extra words.
+Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and includes extra-batch words.
 
 一屏只显示一道题：选择题的作答方向说明、题干与发音区居中于上方空白，四个选项贴近底部操作区；填字母题的题干与完整词形保持在一起居中。底部操作区固定在拇指区同一位置，判分前为“不认识”（填字母题为“不认识”与“提交”并排），判分后同一位置换为“下一题”。375×667 及以上视口内题目、选项与底部操作无需滚动即可完整显示；更矮的视口或桌面卡片内题目空间不足时，先按题目区实际高度收紧间距与选项高度，内容仍放不下时只滚动题目区域，题干开头保持可达，选项滚动或聚焦后与底部裁切边界保留留白，底部操作区始终可见。原“不认识不扣分，蒙错会更频繁复习”说明不再显示。
 
 判分结果只由选项标记表达，不再显示额外的答对/答错提示条：正确选项绿色并带勾，所选错误项红色并带叉，“不认识”只标出正确选项；其余选项减弱显示。填字母题按下方规则逐格标记并显示完整单词。
 
-The completion view shows round answers, correct answers and any recorded check-in. Exhausted scope offers **去追加词书或单元**. **返回今日** closes the session. **再来一组** is available when the server permits extra learning.
+The completion view shows the round's accuracy as a ring (correct answers out of answered questions), then tiles for answered, correct, and wrong or unknown answers, and any recorded check-in as a seal stamp. When nothing was answered, or no question could be issued, it shows a status mark instead of the ring. Exhausted scope offers **去追加词书或单元**. **返回今日** closes the session. **再来一组** is available when the server permits extra learning.
 
 ✕、桌面 Esc 和完成页“返回今日”随时退出专注层并刷新今日卡片；已判分的题目已由服务端记录，未判分题不提交、不计入进度。切换学生、退出登录、离开每日学习组件或路由变化时同样关闭专注层，并按下文取消规则处理在途请求。桌面可按 1–4 选择选项、Enter 进入下一题、Esc 退出；快捷键只在专注层打开时作用于当前题目（计划结束后被隐藏的未判分题不响应），焦点在输入控件时数字与 Enter 不响应（Esc 仍退出），焦点在按钮上时 Enter 保持按钮本身行为。底部的按键提示只在桌面宽度显示，触屏设备不显示。
 
@@ -107,7 +109,7 @@ FillLetters shows the Chinese prompt and one inline Unicode-letter input per nul
 
 同一时间只发一个学习请求；发音请求独立。作答失败后的重试保留原题与原选项、日期、计时，不偷偷改成另一答案；已判分结果在进度刷新或下一题失败后保留。过期/不存在题目可重新获取；503/网络失败有重试。切换学生、退出、离开每日学习组件会取消请求，并拒绝迟到响应更新新学生。页面不保证离线恢复或客户端计时精确度。
 
-英译中题在题干旁显示“英 🔊”“美 🔊”（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后显示同样两个按钮；判分前该位置通常预留但隐藏且不可聚焦，避免判分后布局跳动；填字母题的上述紧凑高度状态省略空占位，判分后的真实发音按钮仍保留。发音按钮位于专注层题干下方，不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
+英译中题在题干旁显示带扬声器图标的“英”“美”发音按钮（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后显示同样两个按钮；判分前该位置通常预留但隐藏且不可聚焦，避免判分后布局跳动；填字母题的上述紧凑高度状态省略空占位，判分后的真实发音按钮仍保留。发音按钮位于专注层题干下方，不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
 
 每道题默认自动尝试一次美音 en-US，时机按方向区分：英译中题干本身就是英文单词或短语，题目一显示即朗读，判分后不再自动重播；中译英与填字母先朗读会泄露答案，仍在当前题目判分结果（答对、答错或不认识）到达后、进度刷新之前尝试。不等待发音即可作答或继续学习，作答不打断在途或正在播放的题干朗读。英译中显示时的尝试若被浏览器播放策略拒绝（如移动端未获手势授权），判分时再补一次（拒绝在判分后才返回则在返回时补），仍拒绝则不再重试；缺失、HTTP/网络/无效响应或媒体错误不补。每日学习与自由复习共用规则。当前题目曾成功手动播放任一口音时不再自动尝试；判分时手动请求在途则优先等待它完成，成功则跳过，失败才进行仍属当前题目的单次判分尝试。手动点击可随时取代在途自动播放。自动尝试在异步请求前即消耗次数，缺失、HTTP/网络/无效响应、浏览器策略拒绝或媒体错误均静默降级，不改变已有提示、polite live 区域或其清空时间，不影响学习；进度刷新重试或下一题失败不重播、不重复判分。只有新题或会话才重置次数，无持久化标记；浏览器不保证允许自动播放，仍可手动收听。
 
@@ -128,7 +130,7 @@ Student 未升级时发音404/503只显示暂不可用，其他学习功能继�
 
 ## 有限继续学习批次
 
-**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The portal requests `mode: "extra-review"`. The batch targets the daily total (50 for a 25+25 plan) and counts distinct previously learned words. Due words come first, then early reviews. The independent batch counter uses the actual available count, even when all new words in scope have been learned. Answers update memory scheduling.
+**再来一组** resumes an open batch with its server ID, or starts a new one with a fresh UUID. Requests and retries use the same batch ID. An unfinished batch from a previous day can resume once today is complete. The portal requests `mode: "extra-review"`. The batch targets the daily total (50 for a 25+25 plan) and counts distinct previously learned words. Due words come first, then early reviews. The independent batch counter uses the actual available count, even when all new words in scope have been learned. Answers update memory scheduling. The layer takes batch progress directly from issuance and from a matching answer snapshot. Older providers, missing or unusable answer progress, and mismatched batch IDs fall back to the Today read. Completion and exit refresh Today. A transient refresh failure after grading keeps the score visible and lets the student continue or retry the progress read.
 
 After the last word, **本组完成** requests the final status. On `extra-batch-completed` the summary shows the actual completed batch size, including a short batch. With no eligible cards, the portal displays 暂无可复习的词. Another batch requires an explicit **再来一组**. The button is enabled only when the provider advertises `extraReviewBatchSize`. Legacy `extra` batches are kept separate.
 

@@ -608,12 +608,7 @@ public class AdminVocabularyController : ControllerBase
     private async Task<(string? ErrorCode, string? ErrorMessage, JsonObject? Normalized)> ParseRequestBodyAsync(
         CancellationToken ct, IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields)
     {
-        Request.EnableBuffering();
-        Request.Body.Position = 0;
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(ct);
-
-        var result = HomeworkJsonParser.Parse(body, fields, extractStudentId: false);
+        var result = await HomeworkJsonParser.ParseRequestAsync(Request, fields, ct, extractStudentId: false);
         if (!result.IsValid || result.Normalized == null)
         {
             return ("VOCAB_INVALID_REQUEST", "请求体格式无效或存在冲突的重复字段", null);

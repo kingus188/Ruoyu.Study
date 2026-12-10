@@ -10,7 +10,7 @@
 | 服务 | 服务类型 | 自动测试重点 | 参考文档 |
 |------|---------|-------------|---------|
 | **ruoyu.common** | 共享库 | S3OssService / DatabaseInitializer 基础能力 | `src/ruoyu.common/docs/` |
-| **ruoyu.student** | 微服务 | gRPC 接口、去重/哈希、上传下载 | `src/services/ruoyu.student/docs/modules/` |
+| **Studia** | External service | Internal HTTP, learner records and image reads | [Provider tests](https://github.com/philfanzhou/Studia/tree/main/src/Tests) |
 | **Exercita** | External HTTP service | Portal assignment, submission and check-in integration | [Homework contract](https://github.com/philfanzhou/Exercita/blob/main/docs/modules/Homework/Homework.md) |
 | **SignaCore** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/SignaCore/tree/main/docs) |
 | **门户 BFF** (2) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/` |

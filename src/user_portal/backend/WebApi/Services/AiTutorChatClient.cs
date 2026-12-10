@@ -10,34 +10,44 @@ namespace WebApi.Services;
 public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger,
     StudentAuthorizationService students, AiTutorLearningLeases learning)
 {
-    public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null)
+    public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null, Guid? watchExecution = null)
     {
         using var total = new CancellationTokenSource(options.ChatTotalTimeout);
         using var first = new CancellationTokenSource(options.ChatFirstOutputTimeout);
         using var idle = new CancellationTokenSource();
-        using var operation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, total.Token, first.Token, idle.Token);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(total.Token, first.Token, idle.Token);
+        using var viewer = context.RequestAborted.Register(operation.Cancel);
         var ct = operation.Token;
         var output = false;
         try
         {
             ct.ThrowIfCancellationRequested();
             if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
-            var scoped = context.Request.Query.ContainsKey("studentId") || resumeExecution.HasValue;
+            var scoped = context.Request.Query.ContainsKey("studentId") || resumeExecution.HasValue || watchExecution.HasValue;
             var student = scoped ? await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct) : null;
             if (scoped && student is null) return StudentAuthorizationService.StudentForbidden();
             var request = context.Request;
+            if (watchExecution is Guid watching && student is not null)
+            {
+                using var read = new HttpRequestMessage(HttpMethod.Get, new Uri(options.BaseAddress, $"api/v1/tutoring/executions/{watching:D}/events"));
+                read.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
+                read.Headers.Accept.ParseAdd("text/event-stream");
+                return await RelayAsync(read, true, false, false, watching);
+            }
             if (!AiTutorJson.IsJson(request.ContentType, request.Headers.ContentEncoding.SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))))
                 return Error(415, "UNSUPPORTED_MEDIA_TYPE", "Use unencoded UTF-8 application/json.");
-            var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct);
+            var bytes = await AiTutorJson.ReadAsync(request.Body, request.ContentLength, ct, AiTutorJson.ChatBytes);
             if (bytes is null) return TooLarge();
             byte[]? body;
             bool reasoning;
+            Guid? conversation = null;
             try
             {
                 using var json = AiTutorJson.Parse(bytes);
                 var invalid = json.RootElement.ValueKind != JsonValueKind.Object;
                 reasoning = false;
                 body = resumeExecution.HasValue ? "{}"u8.ToArray() : AiTutorJson.ChatRequest(json.RootElement, out invalid, out reasoning);
+                if (!resumeExecution.HasValue && !invalid && Guid.TryParseExact(AiTutorJson.String(json.RootElement, "conversationId"), "D", out var id)) conversation = id;
                 if (invalid) return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request.");
                 if (!scoped && json.RootElement.TryGetProperty("conversationId", out _)) return Error(400, "INVALID_REQUEST", "A student is required for a saved conversation.");
             }
@@ -49,8 +59,16 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             ct.ThrowIfCancellationRequested();
             var path = resumeExecution.HasValue ? $"api/v1/tutoring/executions/{resumeExecution.Value:D}/resume" : "api/v1/tutoring/chat";
             using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, path));
+            var detached = false;
             if (student is not null)
             {
+                if (request.Headers.TryGetValue("X-Client-Execution-Id", out var ids))
+                {
+                    if (ids.Count != 1 || !Guid.TryParseExact(ids[0], "D", out var proposed) || proposed.Version != 4 || (resumeExecution.HasValue && resumeExecution != proposed))
+                        return Error(400, "INVALID_REQUEST", "Invalid execution ID.");
+                    if (!resumeExecution.HasValue) outbound.Headers.Add("X-Client-Execution-Id", proposed.ToString("D"));
+                    detached = true;
+                }
                 outbound.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
                 outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
             }
@@ -61,49 +79,12 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             }
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            using var lease = student is null ? null : learning.Open(context, student.Id, ct);
-            if (lease is not null) outbound.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
-            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
-            using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
-            var identity = new Dictionary<string, string>();
-            if (scoped)
-                foreach (var name in new[] { "X-Conversation-Id", "X-Execution-Id" })
-                    if (response.Headers.TryGetValues(name, out var ids) && ids.Count() == 1 && Guid.TryParseExact(ids.Single(), "D", out var id) && id != Guid.Empty)
-                        identity[name] = id.ToString("D");
-            if (identity.Count == 2)
-                foreach (var pair in identity) context.Response.Headers[pair.Key] = pair.Value;
-            if ((int)response.StatusCode != 200) return await PublicErrorAsync(response, ct);
-            // A provider without reasoning support ignores the flag and still answers in plain text.
-            var media = scoped ? IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/event-stream") ? "text/event-stream" : null
-                : IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/plain") ? "text/plain"
-                : reasoning && IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, NdjsonMedia) ? NdjsonMedia : null;
-            if (media is null) return Upstream(ct);
-            if (scoped && identity.Count != 2) return Upstream(ct);
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            idle.CancelAfter(options.ChatInactivityTimeout);
-            var target = context.Response;
-            target.StatusCode = 200;
-            target.ContentType = media + "; charset=utf-8";
-            target.Headers.CacheControl = "no-store, no-transform";
-            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-            var buffer = new byte[16 * 1024];
-            while (true)
-            {
-                var read = await stream.ReadAsync(buffer, ct);
-                ct.ThrowIfCancellationRequested();
-                if (read == 0) break;
-                first.CancelAfter(Timeout.InfiniteTimeSpan);
-                idle.CancelAfter(options.ChatInactivityTimeout);
-                // Copy bytes unchanged: transport reads may split a Unicode code point.
-                output = true;
-                await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
-                await target.Body.FlushAsync(ct);
-                // Progress delivered to the caller also refreshes the total budget: once bytes flow,
-                // the total is a resettable per-gap ceiling instead of a wall clock over the answer.
-                total.CancelAfter(options.ChatTotalTimeout);
-            }
-            ct.ThrowIfCancellationRequested();
-            return new EmptyResult();
+            // Keep an opted-in, fully uploaded turn and its bounded tool lease alive while
+            // the viewer is away. Explicit stop uses the student-authorized execution route.
+            if (detached) { viewer.Dispose(); ct.ThrowIfCancellationRequested(); }
+            using var lease = student is null ? null : learning.ForRequest(outbound, context, student.Id, ct, conversation,
+                resumeExecution.HasValue ? AiTutorLearningLeases.Operation.Resume : AiTutorLearningLeases.Operation.Chat);
+            return await RelayAsync(outbound, scoped, reasoning, detached);
         }
         catch (Exception) when (context.RequestAborted.IsCancellationRequested)
         {
@@ -131,6 +112,60 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             // Also honor cancellation racing a synchronous validation/error return.
             context.RequestAborted.ThrowIfCancellationRequested();
         }
+
+        async Task<IActionResult> RelayAsync(HttpRequestMessage outbound, bool scoped, bool reasoning, bool detached, Guid? expected = null)
+        {
+            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
+            using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
+            var identity = new Dictionary<string, string>();
+            if (scoped)
+                foreach (var name in new[] { "X-Conversation-Id", "X-Execution-Id" })
+                    if (response.Headers.TryGetValues(name, out var ids) && ids.Count() == 1 && Guid.TryParseExact(ids.Single(), "D", out var id) && id != Guid.Empty)
+                        identity[name] = id.ToString("D");
+            if (expected.HasValue && (int)response.StatusCode == 200 && (!identity.TryGetValue("X-Execution-Id", out var watched) || watched != expected.Value.ToString("D"))) return Upstream(ct);
+            if (identity.Count == 2 && !context.RequestAborted.IsCancellationRequested)
+                foreach (var pair in identity) context.Response.Headers[pair.Key] = pair.Value;
+            if ((int)response.StatusCode != 200) return await PublicErrorAsync(response, ct);
+            // A provider without reasoning support ignores the flag and still answers in plain text.
+            var media = scoped ? IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/event-stream") ? "text/event-stream" : null
+                : IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, "text/plain") ? "text/plain"
+                : reasoning && IsStream(response.Content.Headers.ContentType, response.Content.Headers.ContentEncoding, NdjsonMedia) ? NdjsonMedia : null;
+            if (media is null) return Upstream(ct);
+            if (scoped && identity.Count != 2) return Upstream(ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            idle.CancelAfter(options.ChatInactivityTimeout);
+            var target = context.Response;
+            target.StatusCode = 200;
+            target.ContentType = media + "; charset=utf-8";
+            target.Headers.CacheControl = "no-store, no-transform";
+            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+            var buffer = new byte[16 * 1024];
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, ct);
+                ct.ThrowIfCancellationRequested();
+                if (read == 0) break;
+                first.CancelAfter(Timeout.InfiniteTimeSpan);
+                idle.CancelAfter(options.ChatInactivityTimeout);
+                // Copy bytes unchanged: transport reads may split a Unicode code point.
+                output = true;
+                if (!detached || !context.RequestAborted.IsCancellationRequested)
+                {
+                    try
+                    {
+                        await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
+                        await target.Body.FlushAsync(ct);
+                    }
+                    catch (Exception ex) when (detached && context.RequestAborted.IsCancellationRequested && ex is IOException or OperationCanceledException) { }
+                }
+                // Progress delivered to the caller also refreshes the total budget: once bytes flow,
+                // the total is a resettable per-gap ceiling instead of a wall clock over the answer.
+                total.CancelAfter(options.ChatTotalTimeout);
+            }
+            ct.ThrowIfCancellationRequested();
+            return new EmptyResult();
+        }
+
     }
 
     private async Task<IActionResult> PublicErrorAsync(HttpResponseMessage response, CancellationToken ct)
@@ -149,6 +184,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
                 var code = AiTutorJson.String(error, "code"); var message = AiTutorJson.String(error, "message");
                 var status = (int)response.StatusCode;
                 if (message is not null && code is not null && (status == 400 && code is "INVALID_REQUEST" or "REQUEST_CANCELLED" or "MODEL_UNAVAILABLE"
+                    || status == 503 && code == "UPSTREAM_BUSY" || status == 409 && code == "EXECUTION_ID_IN_USE"
                     || status == 413 && code == "PAYLOAD_TOO_LARGE" || status == 502 && code == "LLM_UNAVAILABLE"
                     || status == 404 && code is "CONVERSATION_NOT_FOUND" or "EXECUTION_NOT_FOUND"
                     || status == 409 && code is "CONVERSATION_BUSY" or "CONVERSATION_CONTEXT_MISMATCH" or "EXECUTION_BUSY" or "EXECUTION_CONTEXT_MISMATCH" or "EXECUTION_STATE_CHANGED"
@@ -171,7 +207,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
         return SafeUpstream();
     }
     private static IActionResult SafeUpstream() => Error(502, "AI_TUTOR_UPSTREAM_ERROR", "AI Tutor returned an unavailable or invalid response.");
-    private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor request exceeds 8 MiB.");
+    private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor chat request exceeds 128 MiB.");
     private static ContentResult Error(int status, string code, string message)
     {
         var body = AiTutorJson.Serialize(new Dictionary<string, string> { ["code"] = code, ["message"] = message }, escapeUnicode: false)!;

@@ -10,7 +10,7 @@ public sealed class AiTutorQuestionPreparer
     internal object Prepare(JsonElement root, CancellationToken ct)
     {
         if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 2
-            || AiTutorJson.String(root, "image") is not { } image || image.Length > 6_000_000
+            || AiTutorJson.String(root, "image") is not { } image || image.Length > AiTutorJson.ChatImageChars
             || !root.TryGetProperty("regions", out var regions) || regions.ValueKind != JsonValueKind.Array || regions.GetArrayLength() is < 1 or > 10)
             throw new ArgumentException("Invalid question preparation request.");
         var comma = image.IndexOf(',');

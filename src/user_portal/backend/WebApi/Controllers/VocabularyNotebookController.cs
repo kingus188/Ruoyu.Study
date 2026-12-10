@@ -146,25 +146,25 @@ public sealed class VocabularyNotebookController(
     /// student is verified before the photo is read or forwarded; nothing is added until candidates are confirmed.
     /// </summary>
     [HttpPost("photo")]
-    [RequestSizeLimit(StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestSizeLimit(VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
     public async Task<IActionResult> PhotoAsync(CancellationToken ct)
     {
         var (studentId, error) = await VerifyAsync(ct);
         if (error != null) return error;
-        var photo = await StudentVocabularyProxyService.ReadPhotoAsync(Request, ct);
+        var photo = await VocabularyNotebookPhoto.ReadAsync(Request, ct);
         if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return StudentVocabularyProxyService.ToResult(await proxy.SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, ct));
     }
 
     [HttpPut("photo")]
-    [RequestSizeLimit(StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = StudentVocabularyProxyService.MaxPhotoBytes + 1024 * 1024)]
+    [RequestSizeLimit(VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VocabularyNotebookPhoto.MaxPhotoBytes + 1024 * 1024)]
     public async Task<IActionResult> StartPhotoAsync(CancellationToken ct, [FromQuery] Guid? importId = null)
     {
         var (studentId, error) = await VerifyAsync(ct);
         if (error != null) return error;
-        var photo = await StudentVocabularyProxyService.ReadPhotoAsync(Request, ct);
+        var photo = await VocabularyNotebookPhoto.ReadAsync(Request, ct);
         if (photo == null) return Fail(400, "VOCAB_PHOTO_INVALID", "请上传一张 20 MB 以内的 JPG 或 PNG 图片");
         return imports.Start(PhotoOwner(studentId!), async (services, token) => StudentVocabularyProxyService.ToResult(
             await services.GetRequiredService<StudentVocabularyProxyService>().SendPhotoAsync($"students/{studentId}/notebook/photo", photo.Value, token)), ct, importId, Request.Form.Files[0].FileName);

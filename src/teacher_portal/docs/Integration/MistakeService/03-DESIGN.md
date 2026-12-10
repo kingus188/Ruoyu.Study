@@ -19,70 +19,11 @@ builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(...)
 
 ## 关键设计决策
 
-- ReviewMistakeItem 返回 removedImagePaths，由 Teacher Portal 决定是否调用 Student Service 清理
 - 上传记录审核不再由 Teacher Portal 调用 CompleteUploadReview 收尾：该步骤已废弃（批量审核端点于 2026-06-20 移除；Emenda 对受管来源的 CompleteReview 返回 409）
 
-## AI 重新分析：异步 Job 架构（2026-06 重构）
+## AI 重新分析：异步 Job 架构（已移除）
 
-### 问题描述
-
-旧版 `POST /api/mistake/{id}/reanalyze` 同步调用 VL API（60s 超时 × 2 次重试 = 最坏 3 分钟），教师点击后 UI 阻塞、刷新页面后丢失状态，体验差。
-
-### 解决方案
-
-改造为**异步任务模型**：
-
-```
-[Frontend]  POST /api/mistake/{id}/reanalyze
-            ↓ (202 + jobId, < 200ms)
-[BFF]       MistakeController.StartReanalyzeJob
-            ↓ gRPC ReanalyzeMistakeItem（仅校验 + 写库）
-[Mistake]   ReanalyzeJobService.StartJobAsync
-            └─ 写 Job{Status=Pending} → 返回
-
-[HostedService] ReanalyzeJobHostedService
-                ├─ 启动时 RecoverStaleRunningJobs（崩溃恢复）
-                ├─ ClaimPendingJobs（循环拉 DB）
-                ├─ 2 个 Worker 并发（MaxConcurrency = 2 写死）
-                └─ 每个 Job:
-                    ├─ MarkRunningAsync
-                    ├─ IVlAnalyzer.ReAnalyzeAsync
-                    ├─ MarkCompletedAsync → 更新 mistake_item.root_cause + ProcessLog
-                    └─ MarkFailedAsync → 仅 ProcessLog
-
-[Frontend]  5s 轮询 GET /api/mistake/reanalyze/jobs?ids=...
-            └─ 拿到 Completed/Failed → 刷新根因 / 角标
-```
-
-### BFF 端点
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/mistake/{id}/reanalyze?studentId=xxx` | 启动 Job，202 + jobId |
-| GET | `/api/mistake/reanalyze/jobs?ids=a,b,c` | 批量状态查询（1-100 个） |
-| GET | `/api/mistake/reanalyze/active-jobs` | 教师当前活跃 Job（Pending/Running） |
-
-### 前端 composable
-
-`useReanalyzePolling.ts`（teacher_portal 前端）：
-
-- 维护 `Set<Guid> activeJobIds`
-- `setInterval(5000ms)`：批量查询所有 active jobId
-- 终态（Completed / Failed）从 Set 移除 + 触发回调
-- 卸载时 `clearInterval`
-
-### 关键约束
-
-- **MaxConcurrency = 2 写死**（Hosted Service 静态字段，**不**走配置）
-- **不支持取消**（业务决策）
-- **VL 失败保留 root_cause**（沿用旧版）
-- **30 天保留**（Cleanup Service 每日 03:00 跑）
-- **跨教师隔离**（WHERE reviewer_id = JWT.sub）
-
-### 详细文档
-
-- Mistake 服务侧 ReanalyzeMistakeItem 设计（现随服务位于外部仓库 Emenda，ADR-0031）
-- [BFF 集成规格（02-SPEC.md）](./02-SPEC.md)
+2026-06 引入的旧版根因重分析（BFF `reanalyze` 三个端点 + 前端 5 秒轮询 `useReanalyzePolling.ts`）已于 2026-11-30 移除：能力 `canLegacyReanalyze` 一直为 false，上游 Emenda 端点已在 Emenda #23 删除。现行按整次上传的重新分析见 [Emenda 工作区](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md)。
 
 ## 错题本查询优化（2026-06-19）
 

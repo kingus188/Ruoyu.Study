@@ -134,11 +134,11 @@ JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` �
 | `GradeConstantsTests.cs` | MinValue/MaxValue、DisplayNames/FullDisplayNames/EnglishNames 计数、GetFullDisplayName（有效/无效） |
 | `ClassificationConstantsTests.cs` | Mistake/Homework 常量、DisplayNames/EnglishNames 计数 |
 | `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetEnglishName（有效/无效） |
-| `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效） |
+| `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数 |
 | `OssPathPrefixConstantsTests.cs` | Uploads/Mistakes/Homework 常量值、`All` 列表计数与顺序、所有常量以 `/` 结尾、`All` 包含全部已知前缀 |
 | `RoleConstantsTests.cs` | Student/Teacher/Admin 常量值、`StaffRoles` 包含 Teacher/Admin 但不含 Student |
 
 ### 测试设计要点
 
-- 保留的名称辅助方法（`SubjectConstants.GetDisplayName`、`GradeConstants.GetFullDisplayName`、`ReviewStatusConstants.GetDisplayName`、`UploadStatusConstants.GetEnglishName`）必须覆盖**有效值**和**无效值**（0、负数、超出 MaxValue）两类场景
-- `GetEnglishName`/`FromDisplayName` 等仅被测试使用的辅助方法已移除（2026-11-29），不再有对应用例
+- 保留的名称辅助方法（`SubjectConstants.GetDisplayName`、`GradeConstants.GetFullDisplayName`、`UploadStatusConstants.GetEnglishName`）必须覆盖**有效值**和**无效值**（0、负数、超出 MaxValue）两类场景
+- `GetEnglishName`/`FromDisplayName` 等仅被测试使用的辅助方法已移除（2026-11-29），`ReviewStatusConstants.GetDisplayName` 随旧审核详情端点移除（2026-11-30），不再有对应用例

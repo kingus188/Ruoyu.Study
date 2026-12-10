@@ -50,6 +50,25 @@ public sealed class AiTutorLearningTests
             It.IsAny<int>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(value);
 
     [Fact]
+    public async Task TutorCannotSubmitAMistakeWithAnActiveLearningToken()
+    {
+        using var f = Factory();
+        using var client = f.CreateClient();
+        using var lease = Open(f);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ai-tutor/learning/mistakes");
+        request.Headers.Add(AiTutorLearningLeases.Header, lease.Token);
+        request.Content = System.Net.Http.Json.JsonContent.Create(new
+        {
+            image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+        });
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Empty(f.Uploads.Invocations);
+        Assert.Empty(f.Mistakes.Invocations);
+    }
+
+    [Fact]
     public async Task Capabilities_AreRequiredActiveBoundedAndRevocable()
     {
         using var f = Factory(); using var client = f.CreateClient();
@@ -226,7 +245,7 @@ public sealed class AiTutorLearningTests
     }
 
     [Fact]
-    public async Task Image_ReadsOnlyOwnedSourceAndReturnsModelReadyBytesWithoutSignedUrl()
+    public async Task Image_ReadsOnlyOwnedSourceAndReturnsOriginalBytesWithoutSignedUrl()
     {
         using var f = Factory(); using var client = f.CreateClient(); using var lease = Open(f);
         f.Mistakes.Setup(m => m.GetMistakeItemAsync(Item, It.IsAny<CancellationToken>())).ReturnsAsync(Mistake());
@@ -239,7 +258,8 @@ public sealed class AiTutorLearningTests
         var body = await response.Content.ReadAsStringAsync(); Assert.DoesNotContain("PRIVATE", body);
         using var parsed = JsonDocument.Parse(body);
         var bytes = Convert.FromBase64String(parsed.RootElement.GetProperty("data").GetString()!);
-        Assert.Equal(0xff, bytes[0]); Assert.Equal(0xd8, bytes[1]);
+        Assert.Equal("image/png", parsed.RootElement.GetProperty("mediaType").GetString());
+        Assert.Equal("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", Convert.ToBase64String(bytes));
         using var invalid = await client.SendAsync(Tool($"/{Item}/images/1", lease.Token)); Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Single(f.Images.Calls);
     }

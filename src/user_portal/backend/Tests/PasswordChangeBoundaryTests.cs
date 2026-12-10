@@ -165,6 +165,7 @@ public sealed class PasswordChangeBoundaryTests
             builder.UseEnvironment("Testing");
             builder.ConfigureTestServices(services =>
             {
+                services.AddHttpClient("TeacherPortal").ConfigurePrimaryHttpMessageHandler(() => new LearnerMembershipHandler());
                 services.AddHttpClient(IdentityPasswordChangeClient.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => Handler);
 
