@@ -1,6 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Hosting;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -30,6 +35,65 @@ public sealed class MistakeImageBoundaryTests
             response.Content.Headers.ContentType = new("image/jpeg"); return Task.FromResult(response);
         };
         return factory;
+    }
+
+    [Fact]
+    public async Task PrintCopyRequiresAuthenticationAndOwnershipBeforeReadingSource()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var route = $"/api/mistake/{Item}/images/0/print?studentId={Student}&size=medium";
+        using var anonymous = await client.PostAsync(route, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Empty(f.Emenda.Invocations);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        using var foreign = await client.PostAsync($"/api/mistake/{Item}/images/0/print?studentId=other&size=medium", null);
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        Assert.Empty(f.Emenda.Invocations);
+        using var unavailable = await client.PostAsync(route, null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        Assert.Equal("no-store", unavailable.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task PrintCopyUsesAuthorizedSourceWithoutChangingOriginalAndRechecksRevokedAccess()
+    {
+        using var f = Factory();
+        var settings = new Dictionary<string, string?>
+        {
+            ["WorksheetPrint:BaseUrl"] = "https://provider.invalid/v1",
+            ["WorksheetPrint:ApiKey"] = "test-only-key",
+            ["WorksheetPrint:Model"] = "gpt-image-2",
+        };
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1MAAAAASUVORK5CYII=");
+        f.Images.Respond = (request, _) =>
+        {
+            Assert.Equal("https://provider.invalid/v1/images/edits", request.RequestUri!.ToString());
+            Assert.Equal("test-only-key", request.Headers.Authorization?.Parameter);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { data = new[] { new { b64_json = Convert.ToBase64String(png) } } }),
+            });
+        };
+        using var host = f.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
+            builder.ConfigureTestServices(services =>
+                services.AddHttpClient<WorksheetPrintImageClient>().ConfigurePrimaryHttpMessageHandler(() => f.Images));
+        });
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        var route = $"/api/mistake/{Item}/images/0";
+        using var copy = await client.PostAsync(route + $"/print?studentId={Student}&size=medium", null);
+        Assert.Equal(HttpStatusCode.OK, copy.StatusCode);
+        Assert.Equal("image/png", copy.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("no-store", copy.Headers.CacheControl?.ToString());
+        Assert.Equal(png, await copy.Content.ReadAsByteArrayAsync());
+        using var original = await client.GetAsync(route + $"?studentId={Student}");
+        Assert.Equal(new byte[] { 255, 216, 255, 217 }, await original.Content.ReadAsByteArrayAsync());
+        f.Students.Clear();
+        using var revoked = await client.PostAsync(route + $"/print?studentId={Student}&size=medium", null);
+        Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+        Assert.Single(f.Images.Calls);
     }
 
     [Fact]

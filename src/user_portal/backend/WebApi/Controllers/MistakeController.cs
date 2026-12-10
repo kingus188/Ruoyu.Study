@@ -190,8 +190,10 @@ public class MistakeController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
+    [HttpPost("{id:guid}/images/{index:int}/print")]
     public async Task<IActionResult> MistakeImage(Guid id, int index, [FromQuery] string? size,
-        [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct)
+        [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct,
+        [FromServices] WorksheetPrintImageClient? printImages = null)
     {
         Response.Headers.CacheControl = "no-store";
         var display = Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImageSize.Normalize(size);
@@ -203,10 +205,17 @@ public class MistakeController : ControllerBase
             var item = await _mistakeClient.GetMistakeItemAsync(id.ToString("D"), ct);
             if (item is null || item.StudentId != student.Id || item.Id != id.ToString("D") || index < 0 || index >= item.SourceRegions.Count) return NotFound();
             var image = await MistakeImages.ReadAsync(emenda, item, index, display, ct);
+            if (HttpMethods.IsPost(Request.Method))
+            {
+                if (printImages is null) return StatusCode(503);
+                var copy = await printImages.CreateAsync(image.Bytes, image.MediaType, item.Content.Statement, ct);
+                return File(copy, "image/png");
+            }
             return File(image.Bytes, image.MediaType);
         }
         // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.
         catch (Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaFailureException failure) when (failure.StatusCode is 400 or 404) { return StatusCode(failure.StatusCode); }
+        catch (WorksheetPrintImageClient.Failure failure) { return StatusCode(failure.StatusCode); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) { return StatusCode(504); }
         catch (Exception) { return StatusCode(502); }

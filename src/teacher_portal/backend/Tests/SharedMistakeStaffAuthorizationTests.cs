@@ -32,13 +32,14 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
-        // MistakeReviewBff.Shared (12 actions)
+        // MistakeReviewBff.Shared
         ("GET", "/api/mistake/review-detail/source-1"),
         ("POST", "/api/mistake/review-item"),
         ("POST", "/api/mistake/add-item"),
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
         ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
+        ("POST", $"/api/mistake/{ItemId}/images/0/print?studentId=student-1&size=medium"),
         ("POST", $"/api/mistake/{ItemId}/reanalyze?studentId=student-1"),
         ("GET", "/api/mistake/reanalyze/jobs?ids=job-1"),
         ("GET", "/api/mistake/reanalyze/active-jobs"),

@@ -80,6 +80,8 @@ builder.Services.AddMistakeHttpClient(
     builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
     builder.Configuration["MistakeService:ApiKey"]);
 builder.Services.AddEmendaHttpClient(builder.Configuration);
+builder.Services.AddHttpClient<WorksheetPrintImageClient>(client => client.Timeout = TimeSpan.FromSeconds(180))
+    .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
 builder.Services.AddHttpClient("IdentityService", client =>
 {
