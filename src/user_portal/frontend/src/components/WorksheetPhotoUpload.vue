@@ -22,7 +22,7 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 8l5-5 5 5M12 3v12"/>
         </svg>
       </span>
-      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30 张 · JPG / PNG · 按上传限制自动调整尺寸</small></span>
+      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30&nbsp;张 · JPG&nbsp;/&nbsp;PNG · 按上传限制自动调整尺寸</small></span>
       <span class="upload-zone-cta" aria-hidden="true">选择照片</span>
     </button>
     <template v-else>
