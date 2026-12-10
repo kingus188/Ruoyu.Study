@@ -49,7 +49,6 @@ defineEmits<{
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent);
   text-align: center;
-  animation: emptyRise 0.45s var(--ease-out-quart) both;
 }
 
 .empty-icon-wrapper {
@@ -120,11 +119,6 @@ defineEmits<{
 
 .empty-action-btn:active { transform: translateY(0); }
 
-@keyframes emptyRise {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-
 @media (max-width: 480px) {
   .empty-state { padding: 34px 18px 36px; }
   .empty-icon-wrapper { width: 46px; height: 46px; margin-bottom: 12px; }
@@ -133,7 +127,6 @@ defineEmits<{
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .empty-state { animation: none; }
   .empty-action-btn { transition: none; }
 }
 </style>
