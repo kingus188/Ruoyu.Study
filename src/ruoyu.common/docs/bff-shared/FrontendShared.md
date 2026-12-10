@@ -79,7 +79,7 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 | `CloseButton.vue` | `common/CloseButton.vue` | 通用关闭按钮（× 图标） |
 | `ConfirmDialog.vue` | `common/ConfirmDialog.vue` | 通用确认对话框（含遮罩、标题、消息、确认/取消） |
 | `ToastDisplay.vue` | `common/ToastDisplay.vue` | Global toast. It appears under the top bar, centred over the content column (beside the desktop navigation rail). Each type (success/warning/info) has its own solid icon badge. A persistent `role="status"` region announces every message to screen readers, including a repeated one. Hovering holds the toast, and a click dismisses it. |
-| `SkeletonCard.vue` | `common/SkeletonCard.vue` | Loading placeholder that mirrors the cards it replaces: `variant="record"` (default, thumbnail and text rows for mistake lists) or `variant="homework"` (status group header and the one-column, two-column-from-1024px homework card grid). Exposes `role="status"`; the shimmer stops under reduced motion. |
+| `SkeletonCard.vue` | `common/SkeletonCard.vue` | Loading placeholder that mirrors the cards it replaces: `variant="record"` (default, thumbnail and text rows for mistake lists) or `variant="homework-rows"` (status group header and one grouped surface of list rows, used by the student homework list and the teacher homework board). Exposes `role="status"`; the shimmer stops under reduced motion. |
 
 ### common/（A 级，props 化文案差异）
 

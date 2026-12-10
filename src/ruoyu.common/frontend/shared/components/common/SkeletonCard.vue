@@ -1,24 +1,18 @@
 <template>
   <!-- Placeholders mirror the cards that replace them, so the page does not jump when data arrives. -->
-  <div v-if="variant === 'homework'" class="skeleton-homework" role="status" aria-label="正在加载">
+  <div v-if="variant === 'homework-rows'" class="skeleton-homework" role="status" aria-label="正在加载">
     <div class="skeleton-group-head" aria-hidden="true">
       <span class="bone bone-dot"></span>
       <span class="bone bone-group-label"></span>
-      <span class="skeleton-group-rule"></span>
     </div>
-    <div class="skeleton-hw-grid" aria-hidden="true">
-      <div v-for="i in count" :key="i" class="skeleton-hw-card" :style="{ '--skeleton-delay': `${(i - 1) * 90}ms` }">
-        <div class="skeleton-hw-head">
-          <span class="bone bone-pill"></span>
-          <span class="bone bone-pill bone-pill-wide"></span>
-          <span class="bone bone-time"></span>
-        </div>
-        <span class="bone bone-hw-title" :class="{ 'is-short': i % 2 === 0 }"></span>
-        <span class="bone bone-hw-sub"></span>
-        <div class="skeleton-hw-foot">
-          <span class="bone bone-status"></span>
-          <span class="bone bone-cta"></span>
-        </div>
+    <div class="skeleton-hw-rows" aria-hidden="true">
+      <div v-for="i in count" :key="i" class="skeleton-hw-row" :style="{ '--skeleton-delay': `${(i - 1) * 90}ms` }">
+        <span class="bone bone-mark"></span>
+        <span class="skeleton-hw-row-main">
+          <span class="bone bone-hw-title" :class="{ 'is-short': i % 2 === 0 }"></span>
+          <span class="bone bone-hw-sub"></span>
+        </span>
+        <span class="bone bone-cta"></span>
       </div>
     </div>
   </div>
@@ -39,8 +33,8 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
   count?: number
-  /** `record`: thumbnail + text rows (mistake lists). `homework`: the homework card grid. */
-  variant?: 'record' | 'homework'
+  /** `record`: thumbnail + text rows (mistake lists). `homework-rows`: the grouped homework list of both portals. */
+  variant?: 'record' | 'homework-rows'
 }>(), {
   count: 3,
   variant: 'record',
@@ -122,7 +116,7 @@ withDefaults(defineProps<{
   .skeleton-image { width: 108px; height: 108px; border-radius: var(--radius-lg); }
 }
 
-/* ---- homework variant: status group header + the same one/two-column card grid ---- */
+/* ---- homework-rows variant: status group header + one grouped surface of list rows ---- */
 .skeleton-homework {
   display: flex;
   flex-direction: column;
@@ -139,72 +133,27 @@ withDefaults(defineProps<{
 .bone-dot { width: 6px; height: 6px; border-radius: 50%; }
 .bone-group-label { width: 52px; height: 10px; }
 
-.skeleton-group-rule {
-  flex: 1;
-  height: 1px;
-  background: var(--color-border-subtle);
-}
-
-.skeleton-hw-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
-
-
-.skeleton-hw-card {
-  position: relative;
+.skeleton-hw-rows {
   display: flex;
   flex-direction: column;
-  padding: 14px 14px 14px 16px;
-  overflow: hidden;
-  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 16px;
+  background: var(--color-surface-elevated);
   box-shadow: var(--shadow-rest);
+  overflow: hidden;
 }
-
-.skeleton-hw-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--color-border);
-}
-
-.skeleton-hw-head {
+.skeleton-hw-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 7px;
+  gap: 14px;
+  min-height: 72px;
+  padding: 14px 18px 14px 16px;
 }
-
-.bone-pill { width: 36px; height: 22px; }
-.bone-pill-wide { width: 58px; border-radius: var(--radius-full); }
-.bone-time { width: 52px; height: 10px; margin-left: auto; }
-.bone-hw-title { width: 62%; height: 17px; margin: 4px 0 3px; }
-.bone-hw-title.is-short { width: 48%; }
-.bone-hw-sub { width: 34%; height: 11px; margin: 8px 0 3px; }
-
-.skeleton-hw-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--color-border);
-}
-
-@media (min-width: 1024px) {
-  .skeleton-hw-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .skeleton-hw-card { padding: 18px 18px 18px 20px; }
-}
-
-.bone-status { width: 64px; height: 11px; }
-.bone-cta { width: 64px; height: 28px; border-radius: var(--radius-full); }
+.skeleton-hw-row + .skeleton-hw-row { box-shadow: inset 0 1px 0 var(--color-border-subtle); }
+.skeleton-hw-row-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.bone-mark { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+.bone-hw-title { width: 46%; height: 17px; }
+.bone-hw-title.is-short { width: 34%; }
+.bone-hw-sub { width: 28%; height: 11px; margin-top: 9px; }
+.bone-cta { flex: none; width: 64px; height: 28px; border-radius: var(--radius-full); }
 </style>

@@ -110,7 +110,7 @@ test('check-in card shows the window, the seven days ending today and the checke
   ] }
   const item = { ...base, id: 'c', subject: 3, title: '晨读', homeworkType: 'PeriodicCheckIn', status: 1, detail: null }
   let html = await renderCard({ item, calendar })
-  assert.match(text(html), /打卡任务/); assert.match(text(html), /今天待打卡/)
+  assert.match(text(html), /打卡任务/); assert.match(text(html), /今天待打卡/); assert.match(text(html), /每天传一张照片/)
   assert.match(text(html), /已打卡 2 \/ 21 天/); assert.match(text(html), /查看日历/)
   assert.equal((html.match(/class="d /g) || []).length, 7)
   assert.equal((html.match(/class="d ok"/g) || []).length, 2)
@@ -150,6 +150,27 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.match(template, /class="status-tabs" role="group" aria-label="作业状态"/)
   assert.match(template, /class="status-tab"[\s\S]*?:aria-pressed="selectedStatus === opt.value"/)
   assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
+  assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tile shows its range total, muted at zero')
+  assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
+  assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
+  assert.match(sfc, /return segments\.length > 0 \? segments : null/, 'a range with no status counts draws no empty bar')
+})
+
+test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {
+  const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
+  const item = { ...base, id: 's', subject: 2, title: '周末卷', homeworkType: 'Normal', deadline, gradingType: 'Points', maxScore: 120, detail: null }
+  const submitted = text(await renderCard({ item: { ...item, status: 2 }, detail: { imagePaths: ['a'] } }))
+  assert.doesNotMatch(submitted, /截止/, 'a submitted row does not repeat its deadline')
+  assert.match(submitted, /120 分制/)
+  const reviewed = text(await renderCard({ item: { ...item, status: 3 }, detail: { imagePaths: ['a'], gradeValue: 108 } }))
+  assert.match(reviewed, /108 \/ 120 分/)
+  assert.doesNotMatch(reviewed, /分制/, 'the score already states the scale')
+  const raw = await renderCard({ item: { ...item, status: 1 } })
+  assert.match(raw, /class="hw-mark math"[^>]*>数学</, 'the subject is set in the row mark')
+  assert.doesNotMatch(raw.match(/<span class="hw-mark[^>]*>/)[0], /aria-hidden/, 'screen readers still hear the subject')
+  assert.doesNotMatch(raw, /is-soon/, 'three days away is not flagged as due soon')
+  const soon = await renderCard({ item: { ...item, status: 1, deadline: new Date(Date.now() + 3600e3).toISOString() } })
+  assert.match(soon, /hw-deadline is-soon/)
 })
 
 test('date helpers use local calendar days and individual offsets across DST', () => {
