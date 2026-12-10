@@ -19,6 +19,26 @@ public sealed class EmendaHttpClientTests
     private const string Canary = "private-body-token-url-student-canary";
 
     [Fact]
+    public async Task CollectionUsesTheServiceRouteForAssertionsBehindAProxyPrefix()
+    {
+        using var signing = new EmendaSigningFixture();
+        signing.Options.BaseUrl = "https://emenda.invalid/proxy/";
+        var student = Guid.NewGuid();
+        var path = $"/api/intake/extractions/collection/{student}/exams";
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal("/proxy" + path + "?page=2", request.RequestUri!.PathAndQuery);
+            signing.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), student.ToString(),
+                "worksheet-collection:GET", path);
+            return Response(new { items = Array.Empty<object>() });
+        }));
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        var response = await client.CollectionAsync(student, HttpMethod.Get, "exams?page=2", null, false, default);
+        Assert.Equal("application/json", response.ContentType);
+    }
+
+    [Fact]
     public async Task WorksheetLinksKeepUpstreamVariantsOnThePortalsStudentAndRevisionRoutes()
     {
         var job = Job();
