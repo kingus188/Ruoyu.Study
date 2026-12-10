@@ -1,0 +1,82 @@
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const { createFixture } = require('./emenda-fixture.cjs')
+
+async function run() {
+  const { server } = createFixture()
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' })
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
+    const photo = { name: 'paper.png', mimeType: 'image/png', buffer: png }
+    let exam, listReads = 0, starts = 0, closed = false
+    await page.route('**/api/students/*/exams**', route => {
+      const req = route.request(), url = new URL(req.url()), parts = url.pathname.split('/').slice(5)
+      const ok = data => route.fulfill({ json: { success: true, data } })
+      if (!parts.length) {
+        listReads++
+        return ok({ items: exam && (!url.searchParams.has('subject') || url.searchParams.get('subject') === '2') ? [exam] : [], subjects: [2,3], hasMore: false })
+      }
+      if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
+      if (parts[1] === 'score') { Object.assign(exam, req.postDataJSON()); return ok({}) }
+      if (parts[1] === 'analysis') {
+        if (req.method() === 'POST') { starts++; exam.analysisJob = 'sample-job'; return ok({ id: exam.analysisJob }) }
+        return ok(closed ? { status: 'Closed' } : { status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
+      }
+      if (req.method() === 'PUT') {
+        const form = req.postDataBuffer().toString('utf8')
+        assert.match(form, /数学月考/)
+        assert.equal((form.match(/name="pages"/g) || []).length, 2)
+        exam = { id:parts[0], subject:2, title:'数学月考', examDate:'2026-12-08', pageCount:2, score:null, maxScore:null, analysisJob:null }
+      }
+      return ok(exam)
+    })
+    await page.goto('http://127.0.0.1:' + server.address().port)
+    await page.locator('.login-landing-btn').click()
+    await page.getByLabel('账号', { exact:true }).fill('fixture-account')
+    await page.getByLabel('密码', { exact:true }).fill('fixture-password')
+    await page.locator('button[type=submit]').click()
+    const button = name => page.getByRole('button', { name, exact:true })
+    await page.locator('.mistake-capture').waitFor()
+    assert.equal(listReads, 0)
+    assert.equal(await page.locator('.portal-tabbar .active .tabbar-label').innerText(), '收录')
+    await page.locator('.mistake-capture input[type=file]').setInputFiles(photo)
+    await button('考试档案').click()
+    await button('＋　存入试卷').click()
+    await page.getByLabel('考试名称').fill('数学月考')
+    await page.locator('.exams input[type=file]').setInputFiles([photo, { ...photo, name:'paper2.png' }])
+    await button('第 2 页前移').click()
+    await button('错题本').click()
+    await button('提交 1 张').waitFor()
+    await button('考试档案').click()
+    await button('保存到考试档案').click()
+    await button('放大原卷').waitFor()
+    assert.equal(starts, 0)
+    await button('下一页').click()
+    await page.getByText('2 / 2', {exact:true}).waitFor()
+    await button('编辑成绩').click()
+    await page.getByLabel('实得分').fill('92.5')
+    await page.getByLabel('满分', {exact:true}).fill('100')
+    await button('保存成绩').click()
+    await page.getByText('92.5 / 100 分', {exact:true}).waitFor()
+    await button('开始分析错题').click()
+    await page.getByText('识别 3 题 · 判错 1 题 · 待核实 1 题').waitFor()
+    assert.equal(starts, 1)
+    await button('查看上传记录详情').click()
+    const review = page.getByRole('dialog', {name:'上传记录详情'})
+    await review.waitFor()
+    assert(await review.getByRole('button', {name:'确认',exact:true}).first().isVisible())
+    await review.getByRole('button',{name:'关闭详情'}).click()
+    closed = true
+    await button('考试档案').click()
+    await button('英语').click()
+    await page.getByText('暂无英语考试档案。').waitFor()
+    await button('数学').click()
+    await page.locator('.exams .record').click()
+    await page.getByText(/上传记录已结束或已移除/).waitFor()
+    await button('放大原卷').waitFor()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)) }
+}
+run().catch(error => {console.error(error);process.exitCode=1})

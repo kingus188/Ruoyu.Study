@@ -16,6 +16,8 @@ Confirming or removing the last pending question closes the upload detail, remov
 
 ## Default worksheet extraction
 
+The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Studia. See [Exam Archive](../../docs/modules/ExamArchive.md).
+
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
 The **上传记录** cards show recognition status and open the task result. A newly uploaded set waits as **待分析** until the learner clicks its **分析** button; only then does recognition start (see [manual start](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#manual-start)). A waiting card cannot open a detail and is not polled.

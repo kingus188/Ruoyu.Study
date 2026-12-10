@@ -283,7 +283,7 @@ const grades: Record<number, string> = {
 }
 function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
 function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
-defineExpose({ refreshUploads })
+defineExpose({ refreshUploads, openUpload: showDetail })
 </script>
 
 <style scoped>

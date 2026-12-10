@@ -42,6 +42,8 @@ The Shared Kernel does not own any context's state machines, entity lifecycles o
 
 ## Adapters and Infrastructure
 
+- The student collection groups the existing mistake workspace and the learner's [exam archive](./src/user_portal/docs/modules/ExamArchive.md). Studia owns the exam, ordered originals and observed analysis totals. Explicit analysis links an exam to an Emenda job; Emenda owns recognition and review.
+
 - User Portal is the student-facing BFF and owns no business data. Its optional [AI Tutor adapter](./src/user_portal/docs/modules/AiTutor/JsonAdapter.md) handles questions and [student-side tutoring](./src/user_portal/docs/modules/AiTutor/Conversation.md), verifying Account Mapping before supplying student ownership and necessary background. External AI Tutor owns its conversations, execution records and source-backed tutoring memories; it does not own student profiles or business learning records ([ADR-0029](./docs/adr/0029-student-scoped-ai-tutor-state.md)) and adds no domain context to this repository. In the opt-in shared-original flow, Learner owns the image bytes; AI Tutor conversations and Emenda extraction jobs hold independent references; no legacy Student upload record is created ([ADR-0036](./docs/adr/0036-shared-student-originals.md)).
 - Apart from Teaching Staff, the capabilities of Teacher Portal are BFF adapters.
 - Each Portal's administration console is an administrative adapter for that Portal's business, restricted to explicitly configured client networks and signed in with the SignaCore administrator role; it owns no domain data of its own ([ADR-0030](./docs/adr/0030-portal-hosted-administration.md)). User Portal and Teacher Portal each host one.

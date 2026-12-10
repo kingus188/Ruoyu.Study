@@ -94,7 +94,7 @@ test('navigation has five destinations without 记录, and login lands on 错题
   try {
     const app = h.app()
     assert.deepEqual(plain(app.ui.tabs.value.map(tab => tab.id)), ['tutor', 'mistakes', 'homework', 'daily', 'me'])
-    assert.deepEqual(plain(app.ui.tabs.value.map(tab => tab.label)), ['答疑', '错题', '作业', '日常', '我的'])
+    assert.deepEqual(plain(app.ui.tabs.value.map(tab => tab.label)), ['答疑', '收录', '作业', '日常', '我的'])
     const shell = app.render().named('/PortalShell.vue')[0]
     assert.equal(shell.props.tabs.some(tab => tab.id === 'records' || tab.label === '记录'), false)
     assert.equal(app.render().named('/LoginLanding.vue').length, 1)

@@ -555,7 +555,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
       check(await page.locator('[data-tutor-leave]').count() === 1, 'Escape asks to leave as well')
       await click(page, '[data-tutor-leave]'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
       check(await page.evaluate(() => !document.querySelector('.portal-shell').inert && document.body.style.overflow === ''), 'leaving restores the portal shell and page scrolling')
-      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'leaving returns to the previous destination')
+      check(await page.getByRole('button', { name: '收录', exact: true }).first().isVisible(), 'leaving returns to the previous destination')
       await verifyReturn(page, () => page.getByRole('button', { name: '答疑', exact: true }).evaluate(el => el.click()))
       await page.keyboard.press('Escape'); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
       check(await page.locator('[data-tutor-leave]').count() === 0, 'an empty tutor closes without confirmation')
@@ -563,7 +563,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
       await page.keyboard.press('Escape')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'desktop Escape keeps the in-page conversation')
       await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
-      check(await page.getByRole('button', { name: '错题', exact: true }).first().isVisible(), 'the navigation rail stays usable beside the desktop tutor')
+      check(await page.getByRole('button', { name: '收录', exact: true }).first().isVisible(), 'the navigation rail stays usable beside the desktop tutor')
       await verifyReturn(page, () => page.locator('.rail-nav-item').filter({ hasText: '答疑' }).click())
     }
     await page.getByRole('button', { name: '我的', exact: true }).evaluate(el => el.click()); await page.getByRole('button', { name: /退出登录/ }).evaluate(el => el.click())

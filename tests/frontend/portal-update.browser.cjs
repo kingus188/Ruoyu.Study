@@ -126,7 +126,7 @@ test('student worksheet upload, list scrolling and tutor defer a pending update'
   await page.locator('.tutor-bar button').first().click()
   await banner.waitFor()
   await page.setViewportSize({ width: 390, height: 440 })
-  await nav.getByRole('button', { name: '错题' }).click()
+  await nav.getByRole('button', { name: '收录' }).click()
   const main = page.locator('.portal-view')
   await banner.getByText('稍后').click()
   await main.evaluate(el => { el.scrollTop = 250 })

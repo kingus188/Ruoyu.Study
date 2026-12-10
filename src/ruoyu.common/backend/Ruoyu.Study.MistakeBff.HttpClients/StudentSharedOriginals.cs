@@ -11,7 +11,7 @@ namespace Ruoyu.Study.MistakeBff.HttpClients;
 public sealed class StudentSharedOriginals(IHttpClientFactory factory)
 {
     public const int MaxBytes = 10 * 1024 * 1024;
-    internal const string ClientName = "StudentSharedOriginals";
+    public const string ClientName = "StudentSharedOriginals";
     private record Envelope<T>(bool Success, T? Data);
     private record Attachment(Guid ImageId, string Sha256, string MimeType, int ByteLength);
 
