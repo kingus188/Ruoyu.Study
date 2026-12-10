@@ -6,7 +6,7 @@ Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous
 
 Homework list APIs exclude VocabularyPlan before counts and pagination, including legacy rows. Only Normal and PeriodicCheckIn appear in the student homework list. Vocabulary is reached and configured from the daily page. This supersedes the VocabularyPlan card description below; historical references stay stored.
 
-学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。页面沿用纸间主题与紧凑眉题；移动端单列，桌面每个状态分组两列。
+学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。页面沿用纸间主题与紧凑眉题。Each status group is one surface of list rows. A row shows the subject mark, the title with one meta line and the next step on the right: **去提交** for pending work (red once past its deadline), the score for reviewed work, otherwise a detail arrow. On phones a check-in row puts its seven days on a second line.
 
 ## 时间与状态筛选
 
@@ -17,7 +17,7 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 - 日期缺失、无效、倒置、结束日期晚于今天或跨度超过 90 天时就地提示，保留之前有效的结果，不发送无界查询。
 - 不提供学科过滤、不加载学科筛选选项，也不继承错题页选中的学科；卡片仍显示其学科标签。
 - 状态筛选为全部、待提交、已提交、已批阅。按钮数量来自整个日期范围内当前学生的状态计数，不是当前页的卡片数量；分组标题数量表示本页该组卡片数。不重复显示日期范围或总数汇总行。
-- The date range is one line above the status filter. The status filter is a row of underline tabs directly above the cards.
+- The date range is one line above the status filter; its two shortcuts form one segmented control. The status filter is four count tiles directly above the list. A zero count is muted and an unknown count shows a dash. A thin bar under **全部** shows the share of pending, submitted and reviewed work in the range. Empty status groups are not drawn.
 - 切换时间或状态回到第一页；翻页和提交后的刷新保留有效筛选。切换学生重置为最近 2 周和全部状态，关闭原学生详情；退出、切学生、重查和卸载取消旧请求并拒绝迟到结果。
 
 ## 作业导航角标
@@ -48,7 +48,7 @@ responses fall back to `createdAt`. Cards keep check-in windows on a separate li
 ## 卡片与详情
 
 - Normal：显示标题、学科、状态、布置时间、截止日期和批阅方式；详情在提交前显示详情及要求、正确率/分数制/仅评语方案，批阅后显示当前结果。提交、追加和图片引用规则见[一次性作业提交](./NormalHomeworkSubmission.md)。
-- A Normal card names its status once, in its footer, next to the submit or detail action.
+- A Normal row names its status once, at the start of its meta line. The deadline appears only while the work is pending and is highlighted within 36 hours. The grading scheme appears until a score replaces it.
 - The Normal detail puts the teacher review above the assignment requirements once reviewed. Pending work shows how many days remain before the deadline, and unreviewed work past its deadline shows “已过截止”. Submitted pictures are numbered, and annotated ones are marked “批注”. Appending more pictures is a secondary action that shows the uploaded count out of 30.
 - PeriodicCheckIn：卡片后台读取日历展示周期、今日状态和完成天数；详情展示 `submitted/absent` 日历。只允许当天提交，已打卡照片可预览，不伪造迟到或评分状态。见[每日打卡提交](./DailyCheckInSubmission.md)。
 - VocabularyPlan：当前页按 `planId` 一次批量读取进度，点击进入每日学习，不走普通提交或打卡日历。状态、缺失计划与统计口径见[统计与作业进度](../Vocabulary/Statistics.md)。

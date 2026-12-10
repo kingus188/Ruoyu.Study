@@ -1,55 +1,65 @@
 <template>
-  <!-- 催一下 sits beside the card button, not inside it: a button cannot contain another button. -->
-  <div class="homework-card-shell">
-  <button type="button" class="homework-card" :class="`kind-${cardKind}`" @click="emit('click', item)">
-    <span class="hw-head">
-      <span v-if="subjectName && !hideSubject" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
-      <span v-if="kind === 'checkin'" class="hw-pill status-checkin"><i aria-hidden="true"></i>打卡任务</span>
-      <span v-else-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}</span>
-      <span v-if="overdue" class="hw-pill warn">已过截止</span>
-      <span class="hw-time">{{ headTime }}</span>
+  <!-- One row of the board. 催一下 sits beside the row button, not inside it: a button cannot contain another button. -->
+  <div class="homework-card-shell" :class="{ 'has-nudge': !!nudge }">
+  <button type="button" class="homework-card" :class="[`kind-${cardKind}`, { 'is-late': overdue }]" @click="emit('click', item)">
+    <span class="hw-mark" aria-hidden="true">
+      <CalendarIcon v-if="kind === 'checkin'" />
+      <ReviewIcon v-else-if="status === 2" />
+      <CheckIcon v-else-if="status === 3" />
+      <DocIcon v-else />
     </span>
 
-    <span class="hw-title">{{ item.title || '未命名任务' }}</span>
+    <span class="hw-main">
+      <span class="hw-title">{{ item.title || '未命名任务' }}</span>
 
-    <!-- 打卡任务 -->
-    <template v-if="kind === 'checkin'">
-      <span v-if="item.startDate" class="hw-sub">{{ item.startDate }} 开始</span>
-      <span class="hw-sub">
-        <span v-if="item.studentCount">{{ item.studentCount }} 名学生 · 每人每天一次</span>
-        <span v-else>每人每天一次</span>
-        <span v-if="progress" class="hw-sub-side">{{ studentName }} {{ progress.actualDays }} / {{ progress.requiredDays }} 天</span>
+      <!-- 打卡任务 -->
+      <span v-if="kind === 'checkin'" class="hw-meta">
+        <span v-if="subjectName && !hideSubject" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span class="hw-pill status-checkin"><i aria-hidden="true"></i>打卡任务</span>
+        <span v-if="item.startDate" class="hw-meta-item">{{ item.startDate }} 开始</span>
+        <span v-if="item.periodDays" class="hw-meta-item">连续 {{ item.periodDays }} 天</span>
+        <span class="hw-meta-item">{{ item.studentCount ? `${item.studentCount} 名学生 · 每人每天一次` : '每人每天一次' }}</span>
+        <span class="hw-meta-item hw-time">{{ headTime }}</span>
       </span>
-      <span v-if="progress" class="hw-progress">
-        <span class="hw-meter"><i :style="{ width: `${checkinPercent}%` }"></i></span>
-        <b>{{ checkinPercent }}%</b>
-      </span>
-      <span class="hw-spacer" aria-hidden="true"></span>
-      <span class="hw-foot">
-        <span class="meta">{{ item.periodDays ? `连续 ${item.periodDays} 天 · ` : '' }}查看逐人日历</span>
-        <span class="hw-link">查看进度 <ChevronIcon /></span>
-      </span>
-    </template>
 
-    <!-- 普通作业 -->
-    <template v-else>
-      <span class="hw-sub">
-        <span class="hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
-        <span class="hw-grading">{{ gradingText }}</span>
+      <!-- 普通作业 -->
+      <span v-else class="hw-meta">
+        <span v-if="subjectName && !hideSubject" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span v-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}</span>
+        <span v-if="overdue" class="hw-pill warn">已过截止</span>
+        <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
+        <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
+        <span class="hw-meta-item hw-time">{{ headTime }}</span>
       </span>
+
       <span v-if="noteText" class="hw-note" :title="noteText"><NoteIcon /><span>{{ noteText }}</span></span>
       <span v-else-if="reviewCommentText" class="hw-note is-review" :title="reviewCommentText"><NoteIcon /><span>评语：{{ reviewCommentText }}</span></span>
-      <span v-if="scoreText" class="hw-score">
-        <b>{{ scoreText }}</b>
-        <small>{{ scoreUnit }}</small>
-        <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
-      </span>
-      <span class="hw-spacer" aria-hidden="true"></span>
-      <span class="hw-foot" :class="{ 'has-nudge': !!nudge }">
-        <span class="meta"><PhotoIcon v-if="status > 1" />{{ submissionText }}<span v-if="submittedText" class="meta-time">{{ submittedText }}</span></span>
+    </span>
+
+    <span class="hw-trail">
+      <template v-if="kind === 'checkin'">
+        <span v-if="progress" class="hw-checkin">
+          <span class="hw-sub-side">{{ studentName }} {{ progress.actualDays }} / {{ progress.requiredDays }} 天</span>
+          <span class="hw-progress">
+            <span class="hw-meter"><i :style="{ width: `${checkinPercent}%` }"></i></span>
+            <b>{{ checkinPercent }}%</b>
+          </span>
+        </span>
+        <span class="hw-link">查看进度 <ChevronIcon /></span>
+      </template>
+      <template v-else>
+        <span v-if="scoreText" class="hw-score">
+          <b>{{ scoreText }}</b>
+          <small>{{ scoreUnit }}</small>
+        </span>
+        <span v-if="status > 1" class="hw-submission">
+          <span class="meta"><PhotoIcon />{{ submissionText }}<span v-if="submittedText && !reviewedText" class="meta-time">{{ submittedText }}</span></span>
+          <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
+        </span>
+        <span v-if="nudge" class="hw-nudge-slot" aria-hidden="true"></span>
         <span class="hw-link" :class="{ 'is-primary': status === 2 }">{{ actionText }} <ChevronIcon /></span>
-      </span>
-    </template>
+      </template>
+    </span>
   </button>
   <NudgeButton v-if="nudge" class="hw-nudge" :request="nudge" />
   </div>
@@ -84,6 +94,10 @@ const icon = (size: number, ...children: ReturnType<typeof h>[]) => h('svg', { w
 const ChevronIcon = () => icon(13, h('polyline', { points: '9 18 15 12 9 6' }))
 const ClockIcon = () => icon(13, h('circle', { cx: 12, cy: 12, r: 9 }), h('polyline', { points: '12 7 12 12 15 14' }))
 const PhotoIcon = () => icon(13, h('rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }), h('circle', { cx: 9, cy: 10, r: 1.6 }), h('path', { d: 'm21 16-5-5-9 8' }))
+const DocIcon = () => icon(18, h('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }), h('polyline', { points: '14 3 14 8 19 8' }), h('line', { x1: 9, y1: 13, x2: 15, y2: 13 }), h('line', { x1: 9, y1: 17, x2: 13, y2: 17 }))
+const ReviewIcon = () => icon(18, h('path', { d: 'M12 20h9' }), h('path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }))
+const CheckIcon = () => icon(18, h('circle', { cx: 12, cy: 12, r: 9 }), h('polyline', { points: '8 12.5 11 15.5 16 9.5' }))
+const CalendarIcon = () => icon(18, h('rect', { x: 3, y: 5, width: 18, height: 16, rx: 2 }), h('line', { x1: 3, y1: 10, x2: 21, y2: 10 }), h('line', { x1: 8, y1: 3, x2: 8, y2: 7 }), h('line', { x1: 16, y1: 3, x2: 16, y2: 7 }))
 const NoteIcon = () => icon(13, h('path', { d: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z' }))
 
 const kind = computed(() => {
@@ -142,7 +156,6 @@ const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
 const submissionText = computed(() => {
-  if (status.value === 1) return '尚未提交'
   const count = new Set(props.detail?.imagePaths ?? []).size
   return count > 0 ? `已提交 ${count} 张图片` : '已提交'
 })
@@ -159,93 +172,122 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 </script>
 
 <style scoped>
+/* A list row: the group surface draws the card and the hairlines between rows. */
 .homework-card-shell { position: relative; min-width: 0; }
-/* Over the footer, left of 查看详情; the footer's content box keeps the chip's height below the dashed line. */
-.hw-nudge { position: absolute; right: 92px; bottom: 14px; }
-.hw-foot.has-nudge { box-sizing: content-box; min-height: 28px; }
 
 .homework-card {
-  container: hwcard / inline-size;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "mark main trail";
+  align-items: center;
+  column-gap: 14px;
   width: 100%;
-  height: 100%;
-  padding: 15px 16px 14px 18px;
+  min-height: 74px;
+  padding: 15px 20px 15px 16px;
   position: relative;
-  overflow: hidden;
   text-align: left;
   font: inherit;
   color: var(--color-text-primary);
   cursor: pointer;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-rest);
-  transition: transform 0.3s var(--ease-out-quart), box-shadow 0.3s var(--ease-out-quart), border-color 0.3s var(--ease-out-quart);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  transition: background-color 0.2s var(--ease-out-quart);
+  -webkit-tap-highlight-color: transparent;
 }
-
-.homework-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--color-border);
-}
-
-.homework-card.kind-pending::before { background: var(--color-accent-yellow); }
-.homework-card.kind-submitted::before { background: var(--color-accent-blue); }
-.homework-card.kind-reviewed::before { background: var(--color-accent-green); }
-.homework-card.kind-checkin::before { background: var(--color-brand); }
-
-.homework-card:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
+.homework-card:focus-visible { z-index: 1; outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.homework-card:active { background: color-mix(in srgb, var(--color-surface-subtle) 70%, transparent); }
 
 @media (hover: hover) {
-  .homework-card:hover {
-    transform: translateY(-1px);
-    border-color: var(--color-border-hover);
-    box-shadow: var(--shadow-hover);
-  }
-  .homework-card:hover .hw-link { gap: 4px; }
+  .homework-card:hover { background: color-mix(in srgb, var(--color-surface-subtle) 55%, transparent); }
+  .homework-card:hover .hw-title { color: var(--color-brand); }
+  .homework-card:hover .hw-link:not(.is-primary) { color: var(--color-brand); }
+  .homework-card:hover .hw-link svg { transform: translateX(2px); }
   .homework-card:hover .hw-link.is-primary { background: color-mix(in srgb, var(--color-brand) 86%, black); }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .homework-card, .hw-link { transition: none; }
-  .homework-card:hover { transform: none; }
+  .homework-card, .hw-link, .hw-link svg { transition: none; }
 }
 
-.hw-head {
+/* Lead mark: the task's state as an icon seal, so a scan down the left edge reads the board. */
+.hw-mark {
+  grid-area: mark;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-tertiary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.kind-pending .hw-mark { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
+.kind-submitted .hw-mark { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.kind-reviewed .hw-mark { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.kind-checkin .hw-mark { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); color: var(--color-brand); }
+.is-late .hw-mark { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+
+.hw-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  /* Clips the separator dot that would otherwise lead a wrapped meta line. */
+  overflow: hidden;
+}
+
+.hw-title {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease-out-quart);
+}
+
+/* Meta line: short facts separated by thin dots; pills sit next to each other without one. */
+.hw-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 4px 0;
+  min-width: 0;
+  margin-left: -15px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
 }
-
-.hw-time {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
+.hw-meta > * { position: relative; display: inline-flex; align-items: center; margin-left: 15px; white-space: nowrap; }
+.hw-meta > *::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--color-border-hover);
 }
+.hw-meta > :first-child::before,
+.hw-meta > .hw-pill + .hw-pill::before,
+.hw-meta > .subject-pill + .hw-pill::before { display: none; }
+.hw-meta > .hw-pill + .hw-pill,
+.hw-meta > .subject-pill + .hw-pill { margin-left: 6px; }
+.hw-time { color: var(--color-text-muted); }
 
 .subject-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
+  height: 20px;
+  padding: 0 7px;
   border: 1px solid transparent;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
-  white-space: nowrap;
 }
-
 .subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
 .subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
 .subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
@@ -258,18 +300,15 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
 .hw-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
-  height: 22px;
-  padding: 0 9px;
+  height: 20px;
+  padding: 0 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
 }
 .hw-pill > i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .hw-pill.status-reviewed { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
@@ -278,158 +317,129 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 .hw-pill.status-checkin { border-color: color-mix(in srgb, var(--color-brand) 28%, transparent); background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated)); color: var(--color-brand); }
 .hw-pill.warn { border-color: var(--color-accent-red-border); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 
-.hw-title {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.015em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hw-sub {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 6px;
-  font-size: 12.5px;
-  color: var(--color-text-tertiary);
-}
-.hw-sub-side { margin-left: auto; white-space: nowrap; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-
-.hw-deadline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
+.hw-deadline { gap: 4px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .hw-deadline svg { flex: none; color: var(--color-text-muted); }
 .hw-deadline.is-due-today,
 .hw-deadline.is-due-today svg { color: var(--color-accent-yellow); font-weight: 600; }
 .hw-deadline.is-overdue,
 .hw-deadline.is-overdue svg { color: var(--color-accent-red); font-weight: 600; }
+.hw-grading { color: var(--color-text-muted); }
 
-.hw-grading { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-muted); }
-.hw-grading::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.7; }
-
-/* The student's note on a waiting submission: what the teacher should read before opening it. */
+/* The student's note (or the comment-only result): one quoted line under the meta. */
 .hw-note {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-top: 10px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  max-width: 100%;
+  margin-top: 3px;
+  padding: 4px 10px 4px 9px;
+  align-self: flex-start;
+  border-radius: 8px;
   background: var(--color-accent-blue-bg);
   color: var(--color-text-secondary);
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .hw-note svg { flex: none; color: var(--color-accent-blue); }
 .hw-note.is-review { background: var(--color-accent-green-bg); }
 .hw-note.is-review svg { color: var(--color-accent-green); }
 .hw-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.hw-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--color-brand);
-  white-space: nowrap;
-  transition: gap 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
-}
-/* Waiting submissions are the teacher's to-do: their action reads as a button. */
-.hw-link.is-primary {
-  height: 30px;
-  padding: 0 10px 0 14px;
-  border-radius: var(--radius-full);
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.hw-foot {
+/* Trail: score, submission facts and the next step. */
+.hw-trail {
+  grid-area: trail;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding-top: 11px;
-  border-top: 1px dashed var(--color-border);
-}
-/* At least 12px above the footer; it grows so footers line up across a row of cards. */
-.hw-spacer { flex: 1 0 12px; }
-.hw-foot .meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  justify-content: flex-end;
+  gap: 18px;
   min-width: 0;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-}
-.hw-foot .meta svg { flex: none; color: var(--color-text-muted); }
-.hw-foot .meta { overflow: hidden; }
-.meta-time { color: var(--color-text-muted); }
-.meta-time::before { content: "·"; margin: 0 5px 0 1px; }
-/* A narrow card keeps the image count and the action; the submission time is in the detail. */
-@container hwcard (max-width: 300px) {
-  .meta-time { display: none; }
 }
 
-.hw-score {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  margin-top: 10px;
-}
+.hw-score { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .hw-score b {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1;
   font-weight: 600;
   color: var(--color-accent-green);
   font-variant-numeric: tabular-nums;
 }
-.hw-score small { font-size: 12px; color: var(--color-text-tertiary); }
-.hw-score-note { margin-left: auto; font-size: 12px; color: var(--color-text-muted); }
+.hw-score small { font-size: 11.5px; color: var(--color-text-tertiary); }
 
-.hw-progress {
-  display: flex;
+.hw-submission { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.hw-submission .meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
+.hw-submission .meta svg { flex: none; color: var(--color-text-muted); }
+.meta-time { color: var(--color-text-muted); }
+.meta-time::before { content: "·"; margin: 0 5px 0 1px; }
+.hw-score-note { font-size: 11.5px; color: var(--color-text-muted); white-space: nowrap; }
+
+.hw-link {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-.hw-meter {
-  flex: 1;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  overflow: hidden;
-}
-.hw-meter i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-brand);
-}
-.hw-progress b {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 64px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
   white-space: nowrap;
+  transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
+}
+.hw-link svg { transition: transform 0.2s var(--ease-out-quart); }
+/* Waiting submissions are the teacher's to-do: their action reads as a button. */
+.hw-link.is-primary {
+  height: 32px;
+  padding: 0 10px 0 15px;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-@media (min-width: 1024px) {
-  .homework-card { padding: 18px 20px 16px 22px; }
-  .hw-nudge { right: 100px; bottom: 16px; }
+/* 催一下 overlays the row, in the slot reserved left of 查看详情. */
+.hw-nudge-slot { width: 92px; height: 28px; flex: none; }
+.hw-nudge { position: absolute; top: 50%; right: 102px; transform: translateY(-50%); }
+
+/* Check-in: this student's progress against the window. */
+.hw-checkin { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.hw-sub-side { font-size: 12px; color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hw-progress { display: flex; align-items: center; gap: 8px; }
+.hw-meter { width: 120px; height: 6px; border-radius: var(--radius-full); background: var(--color-surface-subtle); overflow: hidden; }
+.hw-meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand); }
+.hw-progress b { min-width: 32px; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A narrow row keeps the image count and the action; the submission time is in the detail. */
+@media (max-width: 479px) {
+  .meta-time { display: none; }
+  .hw-score + .hw-submission .meta { display: none; }
+}
+
+/* Below desktop the trail drops under the title so the meta keeps its width. */
+@media (max-width: 1023px) {
+  .homework-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "mark main" "mark trail";
+    align-items: start;
+    row-gap: 10px;
+    padding: 14px 14px 13px 12px;
+    column-gap: 12px;
+  }
+  .hw-mark { width: 40px; height: 40px; border-radius: 11px; margin-top: 1px; }
+  .hw-title { font-size: 15px; }
+  .hw-meta { margin-left: -12px; font-size: 11.5px; }
+  .hw-meta > * { margin-left: 12px; }
+  .hw-meta > *::before { left: -7.5px; }
+  .hw-trail { justify-content: flex-start; gap: 12px; min-height: 28px; }
+  .hw-trail > .hw-link { margin-left: auto; }
+  .hw-submission { align-items: flex-start; min-width: 0; overflow: hidden; }
+  .hw-link { flex: none; }
+  .hw-checkin { flex: 1; align-items: stretch; }
+  .hw-meter { flex: 1; width: auto; }
+  .hw-score b { font-size: 22px; }
+  .hw-nudge { top: auto; bottom: 13px; right: 90px; transform: none; }
+  .hw-nudge-slot { order: 9; margin-left: auto; }
+  .hw-nudge-slot + .hw-link { margin-left: 0; order: 10; }
 }
 </style>

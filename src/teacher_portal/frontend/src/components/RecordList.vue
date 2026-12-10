@@ -91,7 +91,7 @@
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading">
-          <SkeletonCard :variant="isHomeworkBoard ? 'homework' : 'record'" :count="isHomeworkBoard ? 4 : 3" />
+          <SkeletonCard :variant="isHomeworkBoard ? 'homework-rows' : 'record'" :count="isHomeworkBoard ? 5 : 3" />
         </div>
         <EmptyState
           v-else-if="isMistakeBook && selectedStudent && !archiveGrade"
@@ -1111,28 +1111,23 @@ const openImageViewer = (item: RecordItem) => {
   font-variant-numeric: tabular-nums;
 }
 
+/* One surface per group; rows are separated by inset hairlines. */
 .group-items {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
 }
+.group-items > :deep(.homework-card-shell + .homework-card-shell) { box-shadow: inset 0 1px 0 var(--color-border-subtle); }
+.group-items > :deep(.homework-card-shell:first-child) { border-radius: 15px 15px 0 0; }
+.group-items > :deep(.homework-card-shell:last-child) { border-radius: 0 0 15px 15px; }
+.group-items > :deep(.homework-card-shell:only-child) { border-radius: 15px; }
 
-@media (min-width: 1024px) {
-  .group-items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-}
-
-/* The loading placeholder follows the board's own spacing and card padding. */
+/* The loading placeholder follows the board's own spacing. */
 .record-list-container :deep(.skeleton-homework) { gap: 12px; padding-top: 12px; }
-.record-list-container :deep(.skeleton-hw-grid) { gap: 12px; }
-.record-list-container :deep(.skeleton-hw-card) { padding: 15px 16px 14px 18px; }
 
-@media (min-width: 1024px) {
-  .record-list-container :deep(.skeleton-hw-grid) { gap: 16px; }
-  .record-list-container :deep(.skeleton-hw-card) { padding: 18px 20px 16px 22px; }
-}
 
 .homework-filter-empty {
   margin: 0;

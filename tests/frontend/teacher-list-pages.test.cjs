@@ -295,11 +295,14 @@ test('homework cards show the deadline, grading, score, submission and progress'
     assert.equal(textOf(reviewed.classed('hw-link')[0]), '查看批阅')
     assert.equal(reviewed.classed('hw-note').length, 0)
     assert.equal(reviewed.classed('is-primary').length, 0)
+    assert.doesNotMatch(reviewed.text, /截止|正确率（/, 'a reviewed row drops its deadline and the scheme its score already states')
+    assert.match(reviewed.text, /已提交 1 张图片/); assert.doesNotMatch(reviewed.text, /提交$|\d\d:\d\d 提交/, 'the review date replaces the submission time')
+    assert.match(reviewed.text, /10月13日 批阅/)
 
     const overdue = h.homeworkCard({ item: { ...base, id: 'c', taskType: 'Normal', status: '1', title: 'Reading', gradingType: 'CommentOnly', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' } }).render()
     assert.equal(textOf(overdue.classed('hw-pill')[0]), '待学生提交')
     assert.match(overdue.text, /已过截止/); assert.match(overdue.text, /仅评语，不打分/)
-    assert.equal(textOf(overdue.classed('meta')[0]), '尚未提交')
+    assert.equal(overdue.classed('meta').length, 0, 'the status pill already says the student has not submitted')
     assert.equal(overdue.classed('is-overdue').length, 1, 'an overdue deadline is marked')
 
     const commented = h.homeworkCard({ item: { ...base, id: 'e', taskType: 'Normal', status: '3', title: 'Essay', gradingType: 'CommentOnly', createdAt: '2026-10-09T08:00:00Z' }, detail: { imagePaths: ['a.jpg'], reviewComments: 'Clear structure', reviewedAt: '2026-10-13T09:00:00Z' } }).render()
