@@ -524,7 +524,8 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 </script>
 
 <style scoped>
-.daily-board { color: var(--color-text-primary); }
+/* The roster lays out by the board's own width: the rail beside it takes ~290px of a laptop screen. */
+.daily-board { container: daily-board / inline-size; color: var(--color-text-primary); }
 .text-link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dz-state { margin: 12px 0; font-size: 13px; color: var(--color-text-tertiary); }
 .dz-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--color-accent-red-border); border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-size: 13px; }
@@ -601,7 +602,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
 
-/* roster: cards below 1280px, a table above */
+/* roster: cards on a narrow board, a table once the board itself is 884px wide */
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }
 .rr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart); }
 .rr--link { cursor: pointer; }
@@ -681,7 +682,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 
 @media (min-width: 560px) {
 }
-@media (min-width: 760px) {
+@container daily-board (min-width: 620px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 900px) {
@@ -704,9 +705,12 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .dz-trend { padding-left: 24px; border-left: 1px dashed var(--color-border); }
   .dz-tb-track { height: 72px; }
 }
-@media (min-width: 1280px) {
+/* Table, compact columns: a 1280–1439px screen with the rail open. Every row is its own grid, so the
+   tracks are fixed widths that line up row to row; 催一下 and 管理 sit side by side in the last one. */
+@container daily-board (min-width: 884px) {
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 136px; column-gap: 14px; align-items: center; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .rr { grid-template-columns: minmax(112px, 1fr) 136px 144px minmax(284px, 2.2fr) 126px; column-gap: 12px; align-items: center; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .roster--listen .rr { grid-template-columns: minmax(112px, 1fr) 136px 144px minmax(216px, 2.2fr) 96px; }
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
@@ -715,9 +719,11 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
   .wk-dot { width: 17px; height: 17px; }
-  .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); align-items: center; padding: 0; border: 0; }
+  .rr-nums { grid-template-columns: repeat(4, minmax(43px, 1fr)) minmax(88px, 1.3fr); column-gap: 6px; align-items: center; padding: 0; border: 0; }
+  .rr-prog { gap: 8px; }
+  .rr-bar { min-width: 32px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
-  .rr-go { justify-content: flex-end; }
+  .rr-go { justify-content: flex-end; flex-wrap: nowrap; }
   /* Keep 催一下 and 管理 inside the action column of the table. */
   .rr-go :deep(.nudge-chip) { padding: 0 8px; font-size: 12px; }
   .rr-num > span { display: none; }
@@ -729,13 +735,12 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr--head:hover { border-color: transparent; }
   .rr--head .wk em { font-size: 10.5px; }
 }
-/* Up to 1439px the table has no room for 催一下 beside 管理: they stack in a narrower column. */
-@media (min-width: 1280px) and (max-width: 1439px) {
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(282px, 2.4fr) 88px; column-gap: 10px; }
-  .rr-go { flex-wrap: wrap; row-gap: 4px; }
-  /* Listening has one number column fewer and only an arrow beside 催一下, so both stay on one line. */
+/* Table, roomy columns: a 1440px+ screen. */
+@container daily-board (min-width: 1020px) {
+  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(314px, 2.4fr) 136px; column-gap: 14px; padding: 12px 20px; }
   .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(220px, 2.4fr) 104px; }
-  .roster--listen .rr-go { flex-wrap: nowrap; }
+  .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); column-gap: 8px; }
+  .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
 }
 /* Narrow phones: tighter actions so the student's plan line is not cut short. */
 @media (max-width: 399px) {

@@ -410,7 +410,11 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
 
 .root-cause { margin: 6px 0 0; font-size: 14px; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
-.emenda-discovery { margin-block: 16px; font-size: 14px; }
+/* Discovery failed or the service is off: a quiet notice with its retry at the end of the line. */
+.emenda-discovery { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-block: 16px; padding: 12px 12px 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-size: 13.5px; line-height: 1.5; color: var(--color-text-secondary); }
+.emenda-discovery button { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); font: inherit; font-size: 13px; font-weight: 600; color: var(--color-brand); cursor: pointer; transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart); }
+.emenda-discovery button:hover { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); }
+.emenda-discovery button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 @media (min-width: 651px) {
   .recognition-summary > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; }
 }

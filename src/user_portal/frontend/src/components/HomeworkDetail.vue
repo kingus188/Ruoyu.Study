@@ -920,6 +920,10 @@ watch(() => props.homeworkId, (val) => {
 }
 .homework-detail-drawer > .drawer-body { padding: 22px 28px 28px; }
 .homework-detail-drawer > .drawer-footer { padding: 14px 28px max(14px, env(safe-area-inset-bottom)); }
+/* A title-only assignment (no deadline, requirements, attachments or submission yet) has nothing for the
+   body: drop the empty band so the heading sits right above the action, divided by a single rule. */
+.homework-detail-drawer > .drawer-body:has(> .detail-content:empty) { display: none; }
+.homework-detail-drawer:has(> .drawer-body > .detail-content:empty) > .drawer-header { padding-bottom: 14px; border-bottom-color: transparent; }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
