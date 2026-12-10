@@ -16,6 +16,18 @@ namespace WebApi.Controllers;
 public sealed class VocabularyLearningController(
     StudentAuthorizationService authorization, StudentVocabularyProxyService proxy) : ControllerBase
 {
+    /// <summary>Smallest accepted UTC offset, in minutes (UTC-12).</summary>
+    private const int MinTimeZoneOffsetMinutes = -720;
+
+    /// <summary>Largest accepted UTC offset, in minutes (UTC+14).</summary>
+    private const int MaxTimeZoneOffsetMinutes = 840;
+
+    /// <summary>Smallest accepted answer duration, in milliseconds.</summary>
+    private const int MinElapsedMilliseconds = 0;
+
+    /// <summary>Largest accepted answer duration, in milliseconds (24 hours).</summary>
+    private const int MaxElapsedMilliseconds = 86_400_000;
+
     [HttpGet("students/{studentId}/today")]
     public async Task<IActionResult> TodayAsync(string studentId, CancellationToken ct)
         => await DailyAsync(studentId, false, ct);
@@ -47,8 +59,8 @@ public sealed class VocabularyLearningController(
             new HomeworkJsonParser.FieldDefinition("tzOffsetMinutes", HomeworkJsonParser.FieldType.Int)
         }, ct);
         if (body == null || !body.ContainsKey("elapsedMs") || !body.ContainsKey("tzOffsetMinutes")
-            || !ValidDate(Text(body["localDate"])) || body["tzOffsetMinutes"]!.GetValue<int>() is < -720 or > 840
-            || body["elapsedMs"]!.GetValue<int>() is < 0 or > 86400000) return Invalid();
+            || !ValidDate(Text(body["localDate"])) || body["tzOffsetMinutes"]!.GetValue<int>() is < MinTimeZoneOffsetMinutes or > MaxTimeZoneOffsetMinutes
+            || body["elapsedMs"]!.GetValue<int>() is < MinElapsedMilliseconds or > MaxElapsedMilliseconds) return Invalid();
         var unknown = body["unknown"]?.GetValue<bool>() == true;
         if ((unknown ? 1 : 0) + (body.ContainsKey("optionId") ? 1 : 0) + (body.ContainsKey("letters") ? 1 : 0) != 1) return Invalid();
         if (body.ContainsKey("optionId") && (!Guid.TryParse(Text(body["optionId"]), out var option) || option == Guid.Empty)) return Invalid();
@@ -95,7 +107,7 @@ public sealed class VocabularyLearningController(
         var date = Query("localDate");
         if (!Single("localDate") || !Single("tzOffsetMinutes") || !ValidDate(date)
             || !int.TryParse(Query("tzOffsetMinutes"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var offset)
-            || offset is < -720 or > 840) return Invalid();
+            || offset is < MinTimeZoneOffsetMinutes or > MaxTimeZoneOffsetMinutes) return Invalid();
         JsonObject? body = null;
         if (next)
         {
