@@ -91,6 +91,8 @@ Today offers **开始学习** and **再来一组**. The first starts or resumes 
 
 The study layer is full-screen on phones and tablets below 1024 px. While a fill question sizes the layer to the visual viewport for the on-screen keyboard, an opaque full-screen backdrop stays behind it, so the Today page never shows through or receives taps when the browser moves the viewport before the layer catches up. On desktop, Today pairs the daily task and its actions with the 单元突击 entry. During study, the portal navigation stays visible. Choice questions show the prompt and pronunciation alongside the answers, with shortcuts and actions below. Exiting restores Today. The header has a close button with the accessible name “退出背单词” and shows progress for the current session. Progress values use the same sans-serif typeface and tabular digits as the Today Tasks card.
 
+Choice questions place the prompt on a framed word card that fills the space above the options; desktop fill questions use the same card at their natural height. On daily questions the card's top-left label names the question's group from its `kind`: 新词 (`New`), 复习 (`Review`) or 加练 (`Extra`). Screening and unit practice questions show no label, and the label and most card padding drop away on short phones, where the relation diagram also drops the card frame. Options are keycap-numbered cards; the desktop shortcut hints in the footer are keycaps as well.
+
 The learner answers the learning group first, including any fill reviews. The next question automatically comes from the assigned review group when needed. Answer feedback, keyboard navigation and round statistics continue across the boundary. Leaving and returning resumes the remaining assignment using the server snapshot.
 
 Extra learning shows its batch progress, and free review shows its remaining due count. The daily counter excludes the unassigned review backlog and includes extra-batch words.
@@ -99,7 +101,7 @@ Extra learning shows its batch progress, and free review shows its remaining due
 
 判分结果只由选项标记表达，不再显示额外的答对/答错提示条：正确选项绿色并带勾，所选错误项红色并带叉，“不认识”只标出正确选项；其余选项减弱显示。填字母题按下方规则逐格标记并显示完整单词。
 
-The completion view shows round answers, correct answers and any recorded check-in. Exhausted scope offers **去追加词书或单元**. **返回今日** closes the session. **再来一组** is available when the server permits extra learning.
+The completion view shows the round's accuracy as a ring (correct answers out of answered questions), then tiles for answered, correct, and wrong or unknown answers, and any recorded check-in as a seal stamp. When nothing was answered, or no question could be issued, it shows a status mark instead of the ring. Exhausted scope offers **去追加词书或单元**. **返回今日** closes the session. **再来一组** is available when the server permits extra learning.
 
 ✕、桌面 Esc 和完成页“返回今日”随时退出专注层并刷新今日卡片；已判分的题目已由服务端记录，未判分题不提交、不计入进度。切换学生、退出登录、离开每日学习组件或路由变化时同样关闭专注层，并按下文取消规则处理在途请求。桌面可按 1–4 选择选项、Enter 进入下一题、Esc 退出；快捷键只在专注层打开时作用于当前题目（计划结束后被隐藏的未判分题不响应），焦点在输入控件时数字与 Enter 不响应（Esc 仍退出），焦点在按钮上时 Enter 保持按钮本身行为。底部的按键提示只在桌面宽度显示，触屏设备不显示。
 
@@ -107,7 +109,7 @@ FillLetters shows the Chinese prompt and one inline Unicode-letter input per nul
 
 同一时间只发一个学习请求；发音请求独立。作答失败后的重试保留原题与原选项、日期、计时，不偷偷改成另一答案；已判分结果在进度刷新或下一题失败后保留。过期/不存在题目可重新获取；503/网络失败有重试。切换学生、退出、离开每日学习组件会取消请求，并拒绝迟到响应更新新学生。页面不保证离线恢复或客户端计时精确度。
 
-英译中题在题干旁显示“英 🔊”“美 🔊”（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后显示同样两个按钮；判分前该位置通常预留但隐藏且不可聚焦，避免判分后布局跳动；填字母题的上述紧凑高度状态省略空占位，判分后的真实发音按钮仍保留。发音按钮位于专注层题干下方，不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
+英译中题在题干旁显示带扬声器图标的“英”“美”发音按钮（aria-label 为“播放英音”“播放美音”），包括已作答和过期题。中译英与填字母只在收到当前题目的判分结果（答对、答错或不认识）后显示同样两个按钮；判分前该位置通常预留但隐藏且不可聚焦，避免判分后布局跳动；填字母题的上述紧凑高度状态省略空占位，判分后的真实发音按钮仍保留。发音按钮位于专注层题干下方，不嵌入选项、不作答或翻页；焦点在发音按钮时 Enter 沿用原生播放行为。每天学习与自由复习共用规则。
 
 每道题默认自动尝试一次美音 en-US，时机按方向区分：英译中题干本身就是英文单词或短语，题目一显示即朗读，判分后不再自动重播；中译英与填字母先朗读会泄露答案，仍在当前题目判分结果（答对、答错或不认识）到达后、进度刷新之前尝试。不等待发音即可作答或继续学习，作答不打断在途或正在播放的题干朗读。英译中显示时的尝试若被浏览器播放策略拒绝（如移动端未获手势授权），判分时再补一次（拒绝在判分后才返回则在返回时补），仍拒绝则不再重试；缺失、HTTP/网络/无效响应或媒体错误不补。每日学习与自由复习共用规则。当前题目曾成功手动播放任一口音时不再自动尝试；判分时手动请求在途则优先等待它完成，成功则跳过，失败才进行仍属当前题目的单次判分尝试。手动点击可随时取代在途自动播放。自动尝试在异步请求前即消耗次数，缺失、HTTP/网络/无效响应、浏览器策略拒绝或媒体错误均静默降级，不改变已有提示、polite live 区域或其清空时间，不影响学习；进度刷新重试或下一题失败不重播、不重复判分。只有新题或会话才重置次数，无持久化标记；浏览器不保证允许自动播放，仍可手动收听。
 
