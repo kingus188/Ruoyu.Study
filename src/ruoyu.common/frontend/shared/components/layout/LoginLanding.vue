@@ -60,7 +60,8 @@ defineEmits<{ login: [] }>()
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
   width: min(1120px, 100%);
-  min-height: min(620px, calc(100dvh - 150px));
+  /* 151px = desktop top bar (69px) + portal-view padding (28px + 54px); any less overflows the view by a pixel. */
+  min-height: min(620px, calc(100dvh - 151px));
   margin: auto;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
