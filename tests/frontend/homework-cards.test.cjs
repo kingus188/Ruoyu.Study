@@ -110,7 +110,7 @@ test('check-in card shows the window, the seven days ending today and the checke
   ] }
   const item = { ...base, id: 'c', subject: 3, title: '晨读', homeworkType: 'PeriodicCheckIn', status: 1, detail: null }
   let html = await renderCard({ item, calendar })
-  assert.match(text(html), /打卡任务/); assert.match(text(html), /今天待打卡/)
+  assert.match(text(html), /打卡任务/); assert.match(text(html), /今天待打卡/); assert.match(text(html), /每天传一张照片/)
   assert.match(text(html), /已打卡 2 \/ 21 天/); assert.match(text(html), /查看日历/)
   assert.equal((html.match(/class="d /g) || []).length, 7)
   assert.equal((html.match(/class="d ok"/g) || []).length, 2)
@@ -153,6 +153,7 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tile shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
   assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
+  assert.match(sfc, /return segments\.length > 0 \? segments : null/, 'a range with no status counts draws no empty bar')
 })
 
 test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {
@@ -166,6 +167,7 @@ test('rows keep one meta line: deadlines only while pending, grading only until 
   assert.doesNotMatch(reviewed, /分制/, 'the score already states the scale')
   const raw = await renderCard({ item: { ...item, status: 1 } })
   assert.match(raw, /class="hw-mark math"[^>]*>数学</, 'the subject is set in the row mark')
+  assert.doesNotMatch(raw.match(/<span class="hw-mark[^>]*>/)[0], /aria-hidden/, 'screen readers still hear the subject')
   assert.doesNotMatch(raw, /is-soon/, 'three days away is not flagged as due soon')
   const soon = await renderCard({ item: { ...item, status: 1, deadline: new Date(Date.now() + 3600e3).toISOString() } })
   assert.match(soon, /hw-deadline is-soon/)

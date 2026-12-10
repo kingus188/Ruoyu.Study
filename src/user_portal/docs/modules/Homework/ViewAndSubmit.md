@@ -35,7 +35,7 @@ retaining each UTC offset across daylight saving changes. Filter by student and
 `assignedAt ?? createdAt`, then status; pages contain 20 items ordered by assignment
 time and ID descending. Normal and check-in tasks follow the same range. Teacher
 edits refresh assignment time; submissions/reviews do not. Old rows and service
-responses fall back to `createdAt`. Cards keep check-in windows on a separate line.
+responses fall back to `createdAt`. A check-in row names its window and the daily photo (“每天传一张照片”) in its meta line.
 
 响应为 `success/data` 信封，`data` 含 `items`、`pageMeta` 与 `statusCounts`。新前端兼容旧服务暂未返回 `statusCounts` 的情况：隐藏状态数量，不用当前页数量冒充总计。先部署 Homework 后端，再部署学生前端。
 

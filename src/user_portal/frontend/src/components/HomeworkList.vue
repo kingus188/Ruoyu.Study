@@ -179,7 +179,8 @@ const groupedItems = computed<ItemGroup[]>(() => {
 const progress = computed(() => {
   const counts = statusCounts.value
   if (!counts || !(counts[0] > 0)) return null
-  return [3, 2, 1].map(status => ({ status, count: counts[status] ?? 0 })).filter(segment => segment.count > 0)
+  const segments = [3, 2, 1].map(status => ({ status, count: counts[status] ?? 0 })).filter(segment => segment.count > 0)
+  return segments.length > 0 ? segments : null
 })
 
 const visiblePages = computed(() => {

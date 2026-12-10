@@ -1,7 +1,7 @@
 <template>
   <!-- One row of the homework list: subject mark · title with a single meta line · the next step. -->
   <button type="button" class="homework-card" :class="[`kind-${cardKind}`, { 'is-overdue': overdue }]" @click="handleClick">
-    <span class="hw-mark" :class="getSubjectClass(subjectName)" aria-hidden="true">{{ subjectName || '作业' }}</span>
+    <span class="hw-mark" :class="getSubjectClass(subjectName)" :aria-hidden="subjectName ? undefined : 'true'">{{ subjectName || '作业' }}</span>
 
     <span class="hw-main">
       <span class="hw-title">{{ item.title || '未命名作业' }}</span>
@@ -10,6 +10,7 @@
       <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-meta">
         <span class="hw-pill checkin-badge">打卡任务</span>
         <span v-if="windowText" class="hw-meta-item">{{ windowText }}</span>
+        <span class="hw-meta-item">每天传一张照片</span>
         <span v-if="checkedToday" class="hw-pill ok">今天已打卡</span>
         <span v-else-if="inWindowToday" class="hw-pill warn">今天待打卡</span>
         <span class="hw-meta-item hw-time">{{ headTime }}</span>
