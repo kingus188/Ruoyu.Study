@@ -54,7 +54,9 @@ public sealed class EmendaStudentAssertionSigner : IDisposable
         }
     }
 
-    public string Sign(string studentId)
+    public string Sign(string studentId) => Sign(studentId, "worksheet-images-upload", "/api/intake/extractions/images");
+
+    internal string Sign(string studentId, string purpose, string route)
     {
         if (!ValidStudent(studentId)) throw new EmendaFailureException(400, "EMENDA_INVALID_REQUEST");
         lock (gate)
@@ -66,7 +68,7 @@ public sealed class EmendaStudentAssertionSigner : IDisposable
                 var payload = Encode(JsonSerializer.SerializeToUtf8Bytes(new
                 {
                     iss = issuer, aud = audience, caller, sub = studentId,
-                    purpose = "worksheet-images-upload", route = "/api/intake/extractions/images", iat = issued, exp = issued + 60
+                    purpose, route, iat = issued, exp = issued + 60
                 }));
                 var signingInput = Header + "." + payload;
                 return signingInput + "." + Encode(key.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));

@@ -115,7 +115,7 @@
       </div>
       <div class="viewer">
         <h3>原卷</h3>
-        <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="zoom = true">
+        <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="openOriginal">
           <img :src="imageUrl" :alt="'原卷第 ' + position + ' 页'" />
         </button>
         <button v-else-if="imageError" type="button" class="original original--state" @click="loadImage">本页读取失败，点击重新加载</button>
@@ -126,7 +126,7 @@
           <button type="button" :disabled="position === selected.pageCount" @click="turn(1)">下一页</button>
         </div>
       </div>
-      <ImagePreview v-if="imageUrl" v-model:visible="zoom" :image-urls="[imageUrl]" :initial-index="0" />
+      <ImagePreview v-if="originalUrl" v-model:visible="zoom" :image-urls="[originalUrl]" :initial-index="0" />
       <div class="analysis">
         <div class="analysis-copy">
           <h3>错题分析</h3>
@@ -221,6 +221,8 @@ const photos = ref<{ file: File; url: string }[]>([]),
   admissionId = ref(''),
   editing = ref(false)
 const imageUrl = ref(''),
+  originalUrl = ref(''),
+  loadingOriginal = ref(false),
   imageError = ref(false),
   position = ref(1),
   zoom = ref(false)
@@ -309,6 +311,9 @@ function releasePhotos() {
 function clearImage() {
   imageGeneration++
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
+  if (originalUrl.value) URL.revokeObjectURL(originalUrl.value)
+  originalUrl.value = ''
+  loadingOriginal.value = false
   imageUrl.value = ''
   zoom.value = false
 }
@@ -420,12 +425,32 @@ async function loadImage() {
   imageError.value = false
   const token = imageGeneration
   try {
-    const res = await request(base + '/' + exam.id + '/pages/' + position.value)
+    const res = await request(base + '/' + exam.id + '/pages/' + position.value + '?size=medium')
     if (!res.ok) throw new Error()
     const blob = await res.blob()
     if (token === imageGeneration) imageUrl.value = URL.createObjectURL(blob)
   } catch {
     if (token === imageGeneration) imageError.value = true
+  }
+}
+async function openOriginal() {
+  const exam = selected.value
+  if (!exam || loadingOriginal.value) return
+  const token = imageGeneration
+  loadingOriginal.value = true
+  try {
+    if (!originalUrl.value) {
+      const response = await request(base + '/' + exam.id + '/pages/' + position.value)
+      if (!response.ok) throw new Error()
+      const blob = await response.blob()
+      if (token !== imageGeneration) return
+      originalUrl.value = URL.createObjectURL(blob)
+    }
+    zoom.value = true
+  } catch {
+    if (token === imageGeneration) error.value = '原卷加载失败，请重试。'
+  } finally {
+    if (token === imageGeneration) loadingOriginal.value = false
   }
 }
 function turn(delta: number) {
