@@ -8,7 +8,7 @@
 
 Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platform integration. Studia owns the learner service, its database and its releases. See the external service catalog below.
 
-The User Portal presents the student [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. Studia owns the exam records and original pages; explicit analysis uses Emenda.
+The User Portal presents the student [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. Emenda owns exam records, original pages, display variants and explicit analysis.
 
 ## 子项目清单
 

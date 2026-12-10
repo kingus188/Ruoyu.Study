@@ -155,7 +155,7 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | `{expectedVersion,reviewStatus:2}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only confirmation, with jobArchived on the final receipt |
 
-Page receipts come from `PUT /api/students/{student}/worksheet-pages`. Reference admission requires the Studia integration signing key in Emenda. Legacy multipart admission remains available for rollout. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
+Page receipts come from `PUT /api/students/{student}/worksheet-pages`. Emenda v19 issues and resolves these IDs in its own worksheet registry. The portal signs collection operations with the existing Emenda student assertion key. Legacy multipart admission remains available for rollout. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
 
 Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Single-question saves use the caller revision API. Administrative endpoints and their sessions remain separate.
 

@@ -1165,6 +1165,9 @@ const openImageViewer = (item: RecordItem) => {
   padding-right: 4px;
 }
 
+/* The empty slip starts where the first card would, below the same gap the skeleton keeps. */
+.record-list-container > .empty-state { margin-top: 12px; }
+
 .loading-state {
   display: flex;
   flex-direction: column;

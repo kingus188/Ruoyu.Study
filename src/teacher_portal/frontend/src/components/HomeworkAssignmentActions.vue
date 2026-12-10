@@ -36,7 +36,7 @@
           <label for="edit-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
           <button v-if="deadline" type="button" class="hw-clear" :disabled="saving" @click="deadline = ''">清除截止日期</button>
         </div>
-        <input id="edit-homework-deadline" v-model="deadline" class="hw-input" name="deadline" type="date" :disabled="saving" aria-describedby="assignment-deadline-hint" />
+        <input id="edit-homework-deadline" v-model="deadline" class="hw-input" name="deadline" type="date" :data-empty="!deadline || undefined" :disabled="saving" aria-describedby="assignment-deadline-hint" />
         <p id="assignment-deadline-hint" class="hw-help">{{ deadline ? '新设或修改日期后，当天 23:59 截止。' : '不限截止日期，选择日期后当天 23:59 截止。' }}</p>
       </div>
     </template>
@@ -44,7 +44,7 @@
       <div class="hw-row">
         <div class="hw-field">
           <label for="edit-homework-start" class="hw-label">开始日期</label>
-          <input id="edit-homework-start" v-model="startDate" class="hw-input" type="date" :disabled="saving || homework.hasSubmissions" />
+          <input id="edit-homework-start" v-model="startDate" class="hw-input" type="date" :data-empty="!startDate || undefined" :disabled="saving || homework.hasSubmissions" />
         </div>
         <div class="hw-field">
           <label for="edit-homework-days" class="hw-label">打卡天数</label>
