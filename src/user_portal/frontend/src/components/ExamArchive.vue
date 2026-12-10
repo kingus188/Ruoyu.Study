@@ -429,6 +429,11 @@ async function readAnalysis() {
   try {
     const result = await json<Result>(base + '/' + exam.id + '/analysis')
     if (token !== generation || requestId !== analysisRequest) return
+    if (result.summary) {
+      exam.resultTotal = result.summary.total
+      exam.resultIncorrect = result.summary.incorrect
+      exam.resultUncertain = result.summary.uncertain
+    }
     if (result.status === 'Closed') {
       analysisState.value = 'closed'
       const saved = exam.resultTotal == null ? '' :
@@ -440,11 +445,6 @@ async function readAnalysis() {
       analysisState.value = 'waiting'
       analysisText.value = '等待开始分析'
       return
-    }
-    if (result.summary) {
-      exam.resultTotal = result.summary.total
-      exam.resultIncorrect = result.summary.incorrect
-      exam.resultUncertain = result.summary.uncertain
     }
     analysisState.value =
       result.status === 'Failed' ? 'failed' : result.status === 'Succeeded' ? 'ready' : 'processing'

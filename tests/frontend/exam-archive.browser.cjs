@@ -29,7 +29,7 @@ async function run() {
       if (parts[1] === 'score') { Object.assign(exam, req.postDataJSON()); return ok({}) }
       if (parts[1] === 'analysis') {
         if (req.method() === 'POST') { starts++; exam.analysisJob = 'sample-job'; return ok({ id: exam.analysisJob }) }
-        return ok(closed ? { status: 'Closed' } : { status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
+        return ok(closed ? { status: 'Closed', summary:{ total:4, incorrect:2, uncertain:1 } } : { status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
       }
       if (req.method() === 'PUT') {
         const manifest = req.postDataJSON()
@@ -82,7 +82,7 @@ async function run() {
     await page.getByText('暂无英语考试档案。').waitFor()
     await button('数学').click()
     await page.locator('.exams .record').click()
-    await page.getByText(/上传记录已结束或已移除/).waitFor()
+    await page.getByText(/上次分析：识别 4 题 · 判错 2 题 · 待核实 1 题。上传记录已结束或已移除/).waitFor()
     await button('放大原卷').waitFor()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)) }

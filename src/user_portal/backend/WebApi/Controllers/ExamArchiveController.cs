@@ -13,7 +13,7 @@ namespace WebApi.Controllers;
 public sealed class ExamArchiveController(StudentAuthorizationService authorization, SharedOriginalsAccess access,
     IHttpClientFactory factory, IEmendaHttpClient emenda) : ControllerBase
 {
-    private sealed record Exam(int PageCount, Guid? AnalysisJob);
+    private sealed record Exam(int PageCount, Guid? AnalysisJob, int? ResultTotal, int? ResultIncorrect, int? ResultUncertain);
     private sealed record PageEnvelope(Guid[] Data);
     private sealed record Envelope(Exam Data);
 
@@ -62,11 +62,18 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
             var exam = (await lookup.Content.ReadFromJsonAsync<Envelope>(ct))?.Data;
             if (exam?.AnalysisJob is not Guid bound) return NotFound();
             EmendaJob job;
-            try { job = await emenda.GetJobAsync(bound, ct); }
+            try
+            {
+                job = await emenda.GetJobAsync(bound, ct);
+                if (job.StudentId != student.ToString() || job.Id != bound) return StatusCode(502);
+                job = await emenda.WithResultSummaryAsync(job, ct);
+            }
             catch (EmendaFailureException e) when (e.StatusCode == 404)
-            { return Ok(new { success = true, data = new { status = "Closed" } }); }
-            if (job.StudentId != student.ToString() || job.Id != bound) return StatusCode(502);
-            job = await emenda.WithResultSummaryAsync(job, ct);
+            {
+                var summary = exam.ResultTotal is int total && exam.ResultIncorrect is int incorrect && exam.ResultUncertain is int uncertain
+                    ? new { total, incorrect, uncertain } : null;
+                return Ok(new { success = true, data = new { status = "Closed", summary } });
+            }
             if (job.Summary is { } counts)
             {
                 using var snapshot = await client.PutAsJsonAsync($"{path}/analysis/{bound:D}/result",

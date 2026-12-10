@@ -11,6 +11,26 @@ namespace WebApi.Tests;
 public sealed class ExamArchiveTests
 {
     [Fact]
+    public async Task ClosedJobReturnsTheArchiveSnapshotEvenWhenTheListIsStale()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid().ToString();
+        var job = Guid.NewGuid();
+        var path = $"/api/students/{student}/exams/{Guid.NewGuid()}";
+        factory.Students.Add(new StudentInfo { Id = student });
+        factory.OriginalsConfiguration["SharedOriginals:PortalKey"] = "fixture-key-for-exam-archive-with-32-bytes";
+        factory.Originals.Respond = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content =
+            JsonContent.Create(new { data = new { pageCount = 2, analysisJob = job, resultTotal = 4, resultIncorrect = 2, resultUncertain = 1 } }) });
+        factory.Emenda.Setup(x => x.GetJobAsync(job, It.IsAny<CancellationToken>())).ThrowsAsync(new EmendaFailureException(404, "EMENDA_NOT_FOUND"));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        var response = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/analysis");
+        var data = response.GetProperty("data");
+        Assert.Equal("Closed", data.GetProperty("status").GetString());
+        Assert.Equal(4, data.GetProperty("summary").GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task PhotoUploadForwardsOnePageOnlyAfterOwnershipCheck()
     {
         using var factory = new AiTutorFactory();
