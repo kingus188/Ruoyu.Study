@@ -448,6 +448,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 - 共享组件（见 `FrontendShared.md` 清单，含 `PortalShell`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`EmptyState`/`UploadRecordDetail` 等）在两端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
+- `BaseDrawer` 的页头、正文和页脚共用 `--drawer-inset`（默认 24px）作为同一条内容边；弹窗变体只改容器上的该变量，不单独写页头或页脚的左右内边距。页头右侧取 `calc(var(--drawer-inset) - 14px)`，使 44px 关闭按钮内的图标与正文右缘对齐。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
 - 所有 `transition`、`animation` 的缓动函数必须使用上述 CSS 变量（如 `var(--ease-out-quart)`），禁止写死 `cubic-bezier(...)`。
 - 组件局部阴影优先复用 `--shadow-rest` / `--shadow-hover` / `--shadow-active` / `--shadow-elevated`；若需品牌色投影，使用 `color-mix(in srgb, var(--color-brand) N%, transparent)` 或对应文本色的 `color-mix`，保持透明度与另一端一致。

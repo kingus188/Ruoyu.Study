@@ -10,12 +10,13 @@
   overflow: hidden;
 }
 
+.homework-form-drawer.drawer-container { --drawer-inset: 28px; }
 .homework-form-drawer > .drawer-header {
   z-index: 1;
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 8px 24px;
+  padding: 8px calc(var(--drawer-inset) - 14px) 8px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .homework-form-drawer .hw-form-header { flex: 1; min-width: 0; }
@@ -26,10 +27,10 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.homework-form-drawer > .drawer-body { padding: 22px 28px 28px; }
+.homework-form-drawer > .drawer-body { padding: 22px var(--drawer-inset) 28px; }
 .homework-form-drawer > .drawer-footer {
   gap: 12px;
-  padding: 16px 28px max(16px, env(safe-area-inset-bottom));
+  padding: 16px var(--drawer-inset) max(16px, env(safe-area-inset-bottom));
   box-shadow: 0 -5px 18px color-mix(in srgb, var(--color-text-primary) 3%, transparent);
 }
 .homework-form-drawer .hw-field { margin: 0 0 22px; min-width: 0; }
@@ -131,9 +132,10 @@
 }
 @media (max-width: 767px) {
   .homework-form-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
-  .homework-form-drawer > .drawer-header { padding: 6px 16px; }
-  .homework-form-drawer > .drawer-body { padding: 18px 20px 24px; }
-  .homework-form-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
+  .homework-form-drawer.drawer-container { --drawer-inset: 20px; }
+  .homework-form-drawer > .drawer-header { padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset); }
+  .homework-form-drawer > .drawer-body { padding: 18px var(--drawer-inset) 24px; }
+  .homework-form-drawer > .drawer-footer { padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
   .homework-form-drawer .hw-field .hw-input { font-size: 16px; }
 }
 @media (max-width: 359px) {

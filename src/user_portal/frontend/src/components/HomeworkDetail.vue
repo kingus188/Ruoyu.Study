@@ -911,15 +911,16 @@ watch(() => props.homeworkId, (val) => {
   max-height: 92dvh;
   overflow: hidden;
 }
+.homework-detail-drawer.drawer-container { --drawer-inset: 28px; }
 .homework-detail-drawer > .drawer-header {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding: 8px 24px;
+  padding: 8px calc(var(--drawer-inset) - 14px) 8px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
-.homework-detail-drawer > .drawer-body { padding: 22px 28px 28px; }
-.homework-detail-drawer > .drawer-footer { padding: 14px 28px max(14px, env(safe-area-inset-bottom)); }
+.homework-detail-drawer > .drawer-body { padding: 22px var(--drawer-inset) 28px; }
+.homework-detail-drawer > .drawer-footer { padding: 14px var(--drawer-inset) max(14px, env(safe-area-inset-bottom)); }
 /* A title-only assignment (no deadline, requirements, attachments or submission yet) has nothing for the
    body: drop the empty band so the heading sits right above the action, divided by a single rule. */
 .homework-detail-drawer > .drawer-body:has(> .detail-content:empty) { display: none; }
@@ -927,8 +928,9 @@ watch(() => props.homeworkId, (val) => {
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
-  .homework-detail-drawer > .drawer-header { padding: 6px 16px; gap: 12px; }
-  .homework-detail-drawer > .drawer-body { padding: 20px 20px 24px; }
-  .homework-detail-drawer > .drawer-footer { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
+  .homework-detail-drawer.drawer-container { --drawer-inset: 20px; }
+  .homework-detail-drawer > .drawer-header { padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset); gap: 12px; }
+  .homework-detail-drawer > .drawer-body { padding: 20px var(--drawer-inset) 24px; }
+  .homework-detail-drawer > .drawer-footer { padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
 }
 </style>
