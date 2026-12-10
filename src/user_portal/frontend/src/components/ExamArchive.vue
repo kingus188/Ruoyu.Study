@@ -398,7 +398,7 @@ async function save() {
 }
 function back() {
   if (editing.value && selected.value) {
-    open(selected.value)
+    finishEdit()
     return
   }
   clearTimeout(analysisTimer)
@@ -476,6 +476,12 @@ function editDetails() {
   error.value = ''
   showTop()
 }
+function finishEdit() {
+  emit('draft', false)
+  screen.value = 'detail'
+  error.value = ''
+  showTop()
+}
 async function saveDetails() {
   const exam = selected.value
   if (!exam || busy.value || !scoresValid()) return
@@ -487,7 +493,7 @@ async function saveDetails() {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
     })
     Object.assign(exam, details)
-    open(exam)
+    finishEdit()
   } catch (e) {
     error.value = failed(e)
   } finally {
