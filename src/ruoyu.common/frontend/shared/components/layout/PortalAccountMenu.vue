@@ -158,7 +158,9 @@ function updatePosition() {
   // The narrow rail has no room above its avatar, so the menu opens beside it, bottoms aligned.
   const beside = !!props.anchor.closest('.portal-rail.is-collapsed')
   const left = beside ? bounds.right + 12 : inRail ? bounds.left : bounds.right - width
-  const top = beside ? bounds.bottom - height : inRail ? bounds.top - height - 12 : bounds.bottom + 12
+  // From the top bar, open just below its edge, not over it.
+  const below = (props.anchor.closest<HTMLElement>('.portal-topbar') ?? props.anchor).getBoundingClientRect().bottom + 8
+  const top = beside ? bounds.bottom - height : inRail ? bounds.top - height - 12 : below
   position.value = {
     left: `${Math.max(16, Math.min(left, window.innerWidth - width - 16))}px`,
     top: `${Math.max(16, Math.min(top, window.innerHeight - height - 16))}px`,
@@ -244,7 +246,7 @@ button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover { backgrou
 .account-menu :focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 @media (min-width: 1024px) {
   .account-menu-overlay { background: transparent; }
-  .account-menu { right: auto; bottom: auto; width: 332px; padding: 0 12px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .account-menu { right: auto; bottom: auto; width: 332px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .menu-handle { display: none; }
   .menu-header { padding: 8px 10px; }
   .menu-site { min-height: 66px; padding: 10px; }
