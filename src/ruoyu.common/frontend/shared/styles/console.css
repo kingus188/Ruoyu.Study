@@ -495,6 +495,7 @@
 .cx-copy:focus-visible svg,
 .cx-copy.is-copied svg { opacity: 1; }
 .cx-copy.is-copied { color: var(--color-accent-green); }
+.cx-copy.is-failed { color: var(--color-accent-red); }
 .cx-copy:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 
 /* ---------- Tags, status pills and switches ---------- */

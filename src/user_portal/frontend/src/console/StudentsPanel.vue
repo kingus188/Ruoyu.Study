@@ -53,11 +53,11 @@
                       <button
                         type="button"
                         class="cx-copy"
-                        :class="{ 'is-copied': copied === row.id }"
+                        :class="{ 'is-copied': copied === row.id, 'is-failed': failed === row.id }"
                         :title="`复制完整 ID：${row.id}`"
                         :aria-label="`复制 ${row.name} 的学生 ID`"
                         @click="copy(row.id)"
-                      >{{ copied === row.id ? '已复制' : row.id.slice(0, 8) }}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+                      >{{ copied === row.id ? '已复制' : failed === row.id ? '复制失败' : row.id.slice(0, 8) }}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
                     </small>
                   </span>
                 </div>
@@ -199,7 +199,7 @@ const saving = ref(false)
 const formError = ref('')
 let loadSequence = 0
 
-const { copied, copy } = useConsoleCopy()
+const { copied, failed, copy } = useConsoleCopy()
 const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE_SIZE)))
 const gradeLabel = (value: number) => optionLabel(options.value?.grades ?? [], value)
 const subjectLabel = (value: number) => optionLabel(options.value?.subjects ?? [], value)

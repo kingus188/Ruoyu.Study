@@ -49,7 +49,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in page.items" :key="row.id" class="cx-row-link" @click="opened = row">
+            <tr v-for="row in page.items" :key="row.id" class="cx-row-link" @click="hasTextSelection() || (opened = row)">
               <td class="cx-cell-main">
                 <div class="cx-who">
                   <span class="cx-avatar" :class="avatarTone(row.studentId)" aria-hidden="true">{{ (row.studentName || '?').slice(0, 1) }}</span>
@@ -98,7 +98,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
-import { avatarTone } from '@shared/composables/useConsoleCopy'
+import { avatarTone, hasTextSelection } from '@shared/composables/useConsoleCopy'
 import UploadDetailDialog from './UploadDetailDialog.vue'
 import { UPLOAD_STATUSES, formatDateTime, uploadStatusLabel, type ConsoleUploadPage, type ConsoleUploadRow } from './uploads'
 

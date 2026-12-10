@@ -46,7 +46,7 @@
             <tr><th>学生</th><th>学科</th><th>年级</th><th>状态</th><th>图片</th><th>创建时间</th><th class="cx-actions">操作</th></tr>
           </thead>
           <tbody>
-            <tr v-for="row in page.items" :key="row.id" class="cx-row-link" @click="open(row)">
+            <tr v-for="row in page.items" :key="row.id" class="cx-row-link" @click="hasTextSelection() || open(row)">
               <td class="cx-cell-main">
                 <div class="cx-who">
                   <span class="cx-avatar" :class="avatarTone(row.studentId)" aria-hidden="true">{{ (row.studentName || '?').slice(0, 1) }}</span>
@@ -140,7 +140,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
-import { avatarTone } from '@shared/composables/useConsoleCopy'
+import { avatarTone, hasTextSelection } from '@shared/composables/useConsoleCopy'
 import { GRADES, REVIEW_STATUSES, SUBJECTS, formatTime, imageUrl, label } from './options'
 
 interface MistakeRow {

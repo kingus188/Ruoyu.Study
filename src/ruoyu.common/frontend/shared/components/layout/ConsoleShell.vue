@@ -143,7 +143,12 @@ const { state, displayName, notice, busy, refresh, signIn, logout, expire, fetch
 const initial = computed(() => (displayName.value || '管').trim().slice(0, 1))
 
 const fromHash = () => {
-  const id = decodeURIComponent(window.location.hash.slice(1))
+  let id = ''
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1))
+  } catch {
+    // A malformed escape in a pasted link falls back to the first area.
+  }
   return props.sections.some(s => s.id === id) ? id : props.sections[0]?.id ?? ''
 }
 const active = ref(fromHash())
