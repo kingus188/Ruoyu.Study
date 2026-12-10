@@ -16,7 +16,7 @@
         <span class="empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h3"/></svg></span>
         <p class="hint">暂无{{ subject ? subjectName(subject) : '' }}考试档案。</p>
       </div>
-      <section v-for="group in groups" :key="group.month" class="month" :aria-label="group.label">
+      <section v-for="(group, index) in groups" :key="`${group.month}:${index}`" class="month" :aria-label="group.label">
         <h3 class="month-label">{{ group.label }}<span>{{ group.items.length }} 场</span></h3>
         <ul class="month-list">
           <li v-for="exam in group.items" :key="exam.id">
@@ -237,13 +237,14 @@ const weekday = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
   return y && m && d ? weekdays[new Date(y, m - 1, d).getDay()] : ''
 }
+// Consecutive exams of one month share a card; the server order decides the sequence.
 const groups = computed(() => {
   const months: { month: string; label: string; items: Exam[] }[] = []
   for (const exam of rows.value) {
     const month = exam.examDate.slice(0, 7)
     let group = months[months.length - 1]
     if (group?.month !== month) {
-      group = { month, label: month.replace('-', ' 年 ') + ' 月', items: [] }
+      group = { month, label: `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`, items: [] }
       months.push(group)
     }
     group.items.push(exam)
