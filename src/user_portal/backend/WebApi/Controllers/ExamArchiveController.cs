@@ -31,6 +31,10 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     public Task<IActionResult> SaveAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, $"exams/{id:D}", ct);
 
+    [HttpPut("{id:guid}/details"), Consumes("application/json"), RequestSizeLimit(2048)]
+    public Task<IActionResult> DetailsAsync(Guid student, Guid id, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Put, $"exams/{id:D}/details", ct);
+
     [HttpPut("{id:guid}/score"), Consumes("application/json"), RequestSizeLimit(1024)]
     public Task<IActionResult> ScoreAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, $"exams/{id:D}/score", ct);
