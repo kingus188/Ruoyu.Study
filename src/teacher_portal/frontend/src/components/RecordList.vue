@@ -77,7 +77,9 @@
     </div>
     <MistakeWorksheetPrint
       v-if="isMistakeBook && recordList.length"
+      :key="`${selectedStudent?.id}:${selectedSubject}`"
       ref="worksheetPrinter"
+      :fetcher="apiFetch"
       :records="recordList"
       :student-name="selectedStudent?.name"
       :subject-name="sectionSubjectName"

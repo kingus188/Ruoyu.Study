@@ -11,17 +11,17 @@
     </div>
 
     <p v-if="loading" class="worksheet-status" role="status">正在读取全部错题…</p>
-    <p v-else-if="error" class="worksheet-status worksheet-status-error" role="alert">
+    <p v-if="error" class="worksheet-status worksheet-status-error" role="alert">
       {{ error }} <button type="button" @click="open">重试</button>
     </p>
-    <template v-else>
+    <template v-if="!loading">
       <div class="worksheet-actions">
         <label class="worksheet-check-all">
-          <input type="checkbox" :checked="allSelected" @change="toggleAll" />
+          <input type="checkbox" :checked="allSelected" :disabled="printing" @change="toggleAll" />
           <span>全选</span>
         </label>
         <span class="worksheet-selected-count">已选 {{ selectedRecords.length }} / {{ allRecords.length }}</span>
-        <button type="button" class="worksheet-secondary" :disabled="selectedRecords.length === 0" @click="clearSelection">清空</button>
+        <button type="button" class="worksheet-secondary" :disabled="selectedRecords.length === 0 || printing" @click="clearSelection">清空</button>
         <button type="button" class="worksheet-primary" :disabled="selectedRecords.length === 0 || printing" @click="printWorksheet">
           {{ printing ? '正在准备…' : '打印 / 保存 PDF' }}
         </button>
@@ -29,7 +29,7 @@
 
       <div v-if="allRecords.length" class="worksheet-selection-list">
         <label v-for="(record, index) in allRecords" :key="record.id" class="worksheet-selection-item">
-          <input v-model="selectedIds" type="checkbox" :value="record.id" />
+          <input v-model="selectedIds" type="checkbox" :value="record.id" :disabled="printing" />
           <span class="worksheet-selection-number">{{ index + 1 }}</span>
           <span class="worksheet-selection-text">{{ record.questionText || '图片题目' }}</span>
           <span v-if="record.subject || record.grade" class="worksheet-selection-meta">{{ [record.subject, record.grade].filter(Boolean).join(' · ') }}</span>
@@ -39,16 +39,16 @@
     </template>
   </section>
 
-  <div ref="printRoot" class="worksheet-print-root" :class="{ 'is-printing': printing }" aria-hidden="true">
+  <Teleport to="body">
+  <div v-if="printSources" ref="printRoot" class="worksheet-print-root">
     <section
-      v-for="(page, pageIndex) in printPages"
+      v-for="page in printPages"
       :key="page.key"
       class="worksheet-print-page"
     >
       <header class="worksheet-print-header">
         <div class="worksheet-print-heading">
           <h1>{{ page.gradeLabel }}{{ page.subjectLabel }} · 错题重练</h1>
-          <span>打印样张 {{ pageIndex + 1 }} / {{ printPages.length }}</span>
         </div>
       </header>
 
@@ -62,9 +62,9 @@
             <img
               v-for="(url, imageIndex) in recordPrintImages(record)"
               :key="`${record.id}:${imageIndex}`"
-              :src="url"
+              :src="printSources.get(url)"
+              :data-question="questionNumber(record.id)"
               alt="题目图片"
-              @error="hideBrokenImage"
             />
           </div>
         </article>
@@ -72,16 +72,21 @@
       </main>
     </section>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { isProtectedMistakeImage, readProtectedMistakeImage } from '../../composables/useProtectedMistakeImage'
+import { resolveImageUrl } from '../../utils/url'
 
 export interface MistakeWorksheetRecord {
   id: string
   questionText?: string
   subject?: string | number
   grade?: string | number
+  gradeName?: string
+  subjectName?: string
   imageUrl?: string
   imageUrls?: string[]
   fullscreenUrls?: string[]
@@ -92,6 +97,7 @@ const props = withDefaults(defineProps<{
   studentName?: string
   subjectName?: string
   loadAll?: () => Promise<MistakeWorksheetRecord[]>
+  fetcher: (url: string, init?: RequestInit) => Promise<Response>
 }>(), {
   studentName: '',
   subjectName: '',
@@ -104,12 +110,13 @@ const error = ref('')
 const allRecords = ref<MistakeWorksheetRecord[]>([])
 const selectedIds = ref<string[]>([])
 const printRoot = ref<HTMLElement | null>(null)
+const printSources = ref<Map<string, string | undefined> | null>(null)
+const objectUrls = new Set<string>()
+let printRequest: AbortController | undefined
+let disposed = false
 
 const selectedRecords = computed(() => allRecords.value.filter(record => selectedIds.value.includes(record.id)))
 const allSelected = computed(() => allRecords.value.length > 0 && selectedRecords.value.length === allRecords.value.length)
-const printDate = computed(() => new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric', month: 'long', day: 'numeric',
-}).format(new Date()))
 const subjectLabels: Record<string, string> = {
   '1': '语文', '2': '数学', '3': '英语', '4': '物理', '5': '化学',
   '6': '生物', '7': '历史', '8': '地理', '9': '政治',
@@ -118,7 +125,7 @@ const gradeLabels: Record<string, string> = {
   '1': '一年级', '2': '二年级', '3': '三年级', '4': '四年级', '5': '五年级',
   '6': '六年级', '7': '七年级', '8': '八年级', '9': '九年级',
 }
-const gradeLabel = (grade: string | number | undefined) => gradeLabels[String(grade)] || (grade == null || grade === '' ? '全部年级' : `${grade}年级`)
+const gradeLabel = (grade: string | number | undefined) => gradeLabels[String(grade)] || (grade == null || grade === '' ? '全部年级' : String(grade))
 const subjectLabel = (subject: string | number | undefined) => subjectLabels[String(subject)] || String(subject || '综合')
 const cleanQuestionText = (text?: string) => String(text || '')
   .replace(/\[图[：:][^\]]*\]/g, '')
@@ -131,33 +138,18 @@ const cleanQuestionText = (text?: string) => String(text || '')
 const printPages = computed(() => {
   const grouped = new Map<string, { gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }>()
   for (const record of selectedRecords.value) {
-    const key = `${record.grade ?? ''}:${record.subject ?? ''}`
-    const group = grouped.get(key) || { gradeLabel: gradeLabel(record.grade), subjectLabel: subjectLabel(record.subject), records: [] }
+    const grade = record.gradeName || record.grade
+    const subject = record.subjectName || record.subject
+    const key = `${grade ?? ''}:${subject ?? ''}`
+    const group = grouped.get(key) || { gradeLabel: gradeLabel(grade), subjectLabel: subjectLabel(subject), records: [] }
     group.records.push(record)
     grouped.set(key, group)
   }
 
-  const pages: { key: string; gradeLabel: string; subjectLabel: string; records: MistakeWorksheetRecord[] }[] = []
-  for (const group of grouped.values()) {
-    let records: MistakeWorksheetRecord[] = []
-    let units = 0
-    let pageIndex = 0
-    for (const record of group.records) {
-      const cost = Math.max(1, Math.ceil(cleanQuestionText(record.questionText).length / 420)) + recordPrintImages(record).length * 2
-      if (records.length && (units + cost > 6 || records.length >= 3)) {
-        pages.push({ key: `${group.gradeLabel}:${group.subjectLabel}:${pageIndex++}`, gradeLabel: group.gradeLabel, subjectLabel: group.subjectLabel, records })
-        records = []
-        units = 0
-      }
-      records.push(record)
-      units += cost
-    }
-    if (records.length) pages.push({ key: `${group.gradeLabel}:${group.subjectLabel}:${pageIndex}`, gradeLabel: group.gradeLabel, subjectLabel: group.subjectLabel, records })
-  }
-  return pages
+  return [...grouped].map(([key, group]) => ({ key, ...group }))
 })
 
-const questionNumber = (id: string) => selectedRecords.value.findIndex(record => record.id === id) + 1
+const questionNumber = (id: string) => printPages.value.flatMap(page => page.records).findIndex(record => record.id === id) + 1
 
 const uniqueRecords = (records: MistakeWorksheetRecord[]) => {
   const seen = new Set<string>()
@@ -174,6 +166,7 @@ const open = async () => {
   error.value = ''
   try {
     const records = props.loadAll ? await props.loadAll() : props.records
+    if (disposed) return
     allRecords.value = uniqueRecords(records)
     selectedIds.value = allRecords.value.map(record => record.id)
   } catch {
@@ -200,39 +193,82 @@ const clearSelection = () => {
 
 const recordPrintImages = (record: MistakeWorksheetRecord) => {
   const images = record.fullscreenUrls?.length ? record.fullscreenUrls : record.imageUrls?.length ? record.imageUrls : record.imageUrl ? [record.imageUrl] : []
-  return images.filter(Boolean)
+  const prefix = import.meta.env.BASE_URL
+  return images.filter(Boolean).map(value => prefix !== '/' && (value.startsWith(prefix + 'api/mistake/')
+    || value.startsWith(prefix + 'api/emenda/extractions/')) ? '/' + value.slice(prefix.length) : value)
 }
 
-const hideBrokenImage = (event: Event) => {
-  ;(event.target as HTMLImageElement).hidden = true
-}
+const imageError = (number: string | number | undefined) => new Error(`第 ${number} 题的题图读取失败，请重试或取消勾选该题。`)
 
-const waitForImages = async () => {
+const prepareImages = async (signal: AbortSignal) => {
+  const pending = new Map(selectedRecords.value.flatMap(record => recordPrintImages(record).map(path => [path, questionNumber(record.id)] as const)))
+  const sources = new Map<string, string | undefined>()
+  const queue = [...pending]
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (next < queue.length) {
+      signal.throwIfAborted()
+      const [path, number] = queue[next++]!
+      if (!isProtectedMistakeImage(path)) {
+        sources.set(path, resolveImageUrl(path))
+        continue
+      }
+      try {
+        const blob = await readProtectedMistakeImage(path, props.fetcher, signal)
+        signal.throwIfAborted()
+        const url = URL.createObjectURL(blob)
+        objectUrls.add(url)
+        sources.set(path, url)
+      } catch { throw imageError(number) }
+    }
+  }))
+  signal.throwIfAborted()
+  printSources.value = sources
   await nextTick()
-  const images = Array.from(printRoot.value?.querySelectorAll('img') ?? [])
-  await Promise.all(images.map(image => image.complete
-    ? Promise.resolve()
-    : new Promise<void>(resolve => {
-      const timeout = window.setTimeout(resolve, 5000)
-      image.addEventListener('load', () => { window.clearTimeout(timeout); resolve() }, { once: true })
-      image.addEventListener('error', () => { window.clearTimeout(timeout); resolve() }, { once: true })
-    })))
+  signal.throwIfAborted()
+  if (!printRoot.value) throw new Error('打印内容未能就绪，请重试。')
+  const images = Array.from(printRoot.value.querySelectorAll('img'))
+  await Promise.all(images.map(image => image.decode().catch(() => { throw imageError(image.dataset.question) })))
+  if ('fonts' in document) await document.fonts.ready
 }
 
 const finishPrinting = () => {
   printing.value = false
   window.removeEventListener('afterprint', finishPrinting)
+  printRequest?.abort()
+  for (const url of objectUrls) URL.revokeObjectURL(url)
+  objectUrls.clear()
+  printSources.value = null
 }
 
 const printWorksheet = async () => {
   if (!selectedRecords.value.length || printing.value) return
+  error.value = ''
+  const missing = selectedRecords.value.find(record => !cleanQuestionText(record.questionText) && !recordPrintImages(record).length)
+  if (missing) {
+    error.value = `第 ${questionNumber(missing.id)} 题缺少可打印内容，请取消勾选后重试。`
+    return
+  }
   printing.value = true
-  await waitForImages()
-  if ('fonts' in document) await document.fonts.ready
-  window.addEventListener('afterprint', finishPrinting, { once: true })
-  window.print()
+  const { signal } = printRequest = new AbortController()
+  let timeout: number | undefined
+  try {
+    await Promise.race([
+      prepareImages(signal),
+      new Promise<never>((_, reject) => { timeout = window.setTimeout(() => reject(new Error('题图加载超时，请重试。')), 60000) }),
+    ])
+    signal.throwIfAborted()
+    window.addEventListener('afterprint', finishPrinting, { once: true })
+    window.print()
+  } catch (cause) {
+    if (!disposed) error.value = cause instanceof Error ? cause.message : '打印准备失败，请重试。'
+    finishPrinting()
+  } finally {
+    window.clearTimeout(timeout)
+  }
 }
 
+onBeforeUnmount(() => { disposed = true; finishPrinting() })
 defineExpose({ open })
 </script>
 
@@ -409,10 +445,6 @@ defineExpose({ open })
 }
 
 .worksheet-print-root {
-  display: none;
-}
-
-.worksheet-print-root.is-printing {
   display: block;
   position: fixed;
   top: 0;
@@ -420,19 +452,18 @@ defineExpose({ open })
   width: 182mm;
   color: #111;
   background: #fff;
+  color-scheme: light;
+  font: 10.5pt/1.6 'Noto Serif SC', 'Songti SC', SimSun, serif;
 }
 
-.worksheet-print-page {
-  break-after: page;
-}
-
-.worksheet-print-page:last-child {
-  break-after: auto;
+.worksheet-print-page + .worksheet-print-page {
+  break-before: page;
 }
 
 .worksheet-print-header {
   padding-bottom: 4mm;
   border-bottom: 1px solid #222;
+  break-after: avoid;
 }
 
 .worksheet-print-heading {
@@ -474,11 +505,13 @@ defineExpose({ open })
   white-space: pre-wrap;
   font-size: 10.5pt;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+  orphans: 2;
+  widows: 2;
 }
 
 .worksheet-question-images {
-  display: grid;
-  gap: 2mm;
+  display: block;
   margin: 2mm 0;
 }
 
@@ -487,6 +520,8 @@ defineExpose({ open })
   max-width: 100%;
   max-height: 70mm;
   object-fit: contain;
+  break-inside: avoid;
+  margin: 2mm 0;
 }
 
 .worksheet-answer-space {
@@ -497,37 +532,58 @@ defineExpose({ open })
   color: #444;
   font-size: 9pt;
   text-align: left;
+  break-inside: avoid;
 }
 @media print {
-  :global(body > *) {
-    visibility: hidden !important;
+  :global(body:has(> .worksheet-print-root) > :not(.worksheet-print-root)) {
+    display: none !important;
   }
 
-  :global(body) {
+  :global(html:has(.worksheet-print-root)),
+  :global(body:has(> .worksheet-print-root)) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     margin: 0;
-    background: #fff;
+    padding: 0;
+    background: #fff !important;
+    background-image: none !important;
+    color-scheme: light;
   }
 
-  .worksheet-print-root,
-  .worksheet-print-root.is-printing {
-    visibility: visible !important;
-    position: absolute;
-    inset: 0;
+  .worksheet-print-root {
+    position: static;
     display: block;
+    page: mistake-worksheet;
     width: auto;
     padding: 0;
     color: #111;
     background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
-  .worksheet-builder {
-    display: none !important;
+  .worksheet-print-root * {
+    color: #111;
+    background-color: #fff;
+    background-image: none;
+    box-shadow: none;
+    text-shadow: none;
   }
 }
 
-@page {
+@page mistake-worksheet {
   size: A4;
   margin: 14mm;
+  background: #fff;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    color: #444;
+    font: 9pt sans-serif;
+  }
 }
 
 @media (max-width: 560px) {

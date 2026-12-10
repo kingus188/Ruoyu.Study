@@ -8,6 +8,18 @@ const variant = /&size=(?:medium|small|thumbnail)$/i
 const sourceThumbnail = new RegExp(`^/api/emenda/extractions/${guid}/sources/${guid}\\?studentId=[A-Za-z0-9%._~-]+&size=(?:thumbnail|small|medium)$`, 'i')
 export const isProtectedMistakeImage = (value: string) => protectedImage.test(value) || sourceThumbnail.test(value)
 
+export async function readProtectedMistakeImage(path: string, fetcher: Fetcher, signal: AbortSignal): Promise<Blob> {
+  if (!isProtectedMistakeImage(path)) throw new Error('Invalid image URL')
+  const response = await fetcher(path, { signal, cache: 'no-store', redirect: 'error' })
+  if (!response.ok) throw new Error('Image unavailable')
+  const media = response.headers.get('Content-Type')?.split(';')[0]
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(media || '')) throw new Error('Invalid image')
+  const image = await response.blob()
+  const limit = variant.test(path) ? 4 * 1024 * 1024 : 64 * 1024 * 1024
+  if (!image.size || image.size > limit) throw new Error('Invalid image')
+  return image
+}
+
 /** No signing redirects: authenticated bytes become revocable, component-local URLs. */
 export function useProtectedMistakeImage(source: Ref<string | undefined>, session: Ref<string | null>, student: Ref<string | null>, fetcher: Fetcher) {
   const display = ref<string>(), failed = ref(false)
@@ -25,14 +37,8 @@ export function useProtectedMistakeImage(source: Ref<string | undefined>, sessio
     const own = new AbortController(); pending = own
     const current = () => pending === own && !own.signal.aborted
     try {
-      const response = await fetcher(path, { signal: AbortSignal.any([own.signal, AbortSignal.timeout(15000)]), cache: 'no-store', redirect: 'error' })
-      if (!response.ok) throw new Error('Image unavailable')
-      const media = response.headers.get('Content-Type')?.split(';')[0]
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(media || '')) throw new Error('Invalid image')
-      const image = await response.blob()
+      const image = await readProtectedMistakeImage(path, fetcher, AbortSignal.any([own.signal, AbortSignal.timeout(15000)]))
       if (!current()) return
-      const limit = variant.test(path) ? 4 * 1024 * 1024 : path.startsWith('/api/emenda/') || path.startsWith('/api/mistake/') ? 64 * 1024 * 1024 : 15 * 1024 * 1024
-      if (!image.size || image.size > limit) throw new Error('Invalid image')
       blob = URL.createObjectURL(image); display.value = blob
     } catch { if (current()) failed.value = true }
   }, { immediate: true, flush: 'sync' })

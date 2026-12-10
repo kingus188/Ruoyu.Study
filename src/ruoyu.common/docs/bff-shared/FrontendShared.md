@@ -149,6 +149,14 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | `VocabularyNotebook.vue` | `data/VocabularyNotebook.vue` | props: `studentId: string`、`fetcher: (url, options?) => Promise<Response>`、`teacher?: boolean` | 学生生词本（ADR-0027）：搜索 Lexarbor 释义、加入、提交新释义审核、移除；`teacher` 切换到 Teacher Portal 路由并允许移除任何条目（user + teacher 共用） | ADR-0027 |
 | `VocabularyScopeBooks.vue` | `data/VocabularyScopeBooks.vue` | props: `books`、`rows: { bookId, unitIds, locked?, lockedUnitIds? }[]`、`current`、`units`、`unitsLoading?`、`unitsReady?`、`unitsError?`、`booksLoading?`、`booksError?`、`disabled?`；emits: `select-row`、`select-book`、`add-row`、`remove-row`、`toggle-unit`、`whole-book`、`retry-units`、`retry-books` | 背单词学习设置的词书列表（user 学习设置页 + teacher 学习设置抽屉共用）：平时只列计划里的书（顺序号、书名、整本书或 N 个单元）；点“调整单元”才在该书下展开单元（按勾选顺序编号、清空为整本书、约词数）；点“添加词书 / 换书”才出现书名搜索、分类 / 学段 / 年级筛选和只显示书名的书单，已在计划中的书不可选；没有书时直接打开书单。行数据、当前书的单元加载与保存由使用方负责；`locked` 的书（学生看到的老师安排）不能换书或移除，`lockedUnitIds` 不能取消 | 学习设置统一 |
 
+#### Worksheet print preparation
+
+`MistakeWorksheetPrint.vue` uses the Portal `fetcher` for protected image bytes, including Teacher Portal relative links. Preparation checks image decoding and font readiness before opening the browser print dialog. An unavailable or corrupt image blocks printing with the affected question number and leaves the selection editable; it is never silently omitted. At most four protected image reads run concurrently. Print URLs are revoked after printing or unmount, and changing student or subject replaces the print context.
+
+The output is teleported to the document body and isolated from Portal layout and theme styles. A named A4 page uses a white background, 14 mm margins and browser-generated page counters. Questions flow according to their rendered size, grouped by grade and subject; no character/image-count estimate is presented as a physical page count. Long questions may continue onto the next page. Each group ends with an answer area. Existing marks and answers already present in stored source images remain visible.
+
+Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests/frontend/conversation-images.test.cjs`, both Portal builds, and browser PDF inspection with multi-page questions and image failures. Real-data verification must distinguish a locally previewed candidate using the test BFF from an actual deployed Web image.
+
 ### composables/
 
 | 文件 | 路径 | 用途 |

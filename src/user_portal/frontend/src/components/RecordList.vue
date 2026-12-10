@@ -40,7 +40,9 @@
     <!-- List content (when pending/mistake tab is active) -->
     <MistakeWorksheetPrint
       v-if="activeCategory === 'mistake' && recordList.length"
+      :key="`${selectedStudent?.id}:${selectedSubject}`"
       ref="worksheetPrinter"
+      :fetcher="apiFetch"
       :records="recordList"
       :student-name="selectedStudent?.name"
       :load-all="loadAllMistakeRecordsForPrint"
