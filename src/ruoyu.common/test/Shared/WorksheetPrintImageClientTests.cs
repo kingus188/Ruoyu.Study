@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using ImageMagick;
+using ImageMagick.Drawing;
 using Microsoft.Extensions.Configuration;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Xunit;
@@ -8,7 +11,6 @@ namespace Ruoyu.Study.BoundaryTests;
 
 public sealed class WorksheetPrintImageClientTests
 {
-    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1MAAAAASUVORK5CYII=");
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
         public int Calls { get; private set; }
@@ -23,33 +25,61 @@ public sealed class WorksheetPrintImageClientTests
     {
         ["WorksheetPrint:BaseUrl"] = "https://provider.invalid/v1",
         ["WorksheetPrint:ApiKey"] = "test-only-key",
-        ["WorksheetPrint:Model"] = "gpt-image-2",
+        ["WorksheetPrint:VisionModel"] = "locator-model",
     }).Build();
 
+    private static byte[] Source()
+    {
+        using var image = new MagickImage(MagickColors.Red, 8, 8);
+        new Drawables().FillColor(MagickColors.Blue).Rectangle(4, 0, 7, 3)
+            .FillColor(MagickColors.Green).Rectangle(0, 4, 3, 7).Draw(image);
+        return image.ToByteArray(MagickFormat.Png);
+    }
+
+    private static HttpResponseMessage Reply(string result, string finish = "stop", string? refusal = null) => new(HttpStatusCode.OK)
+    {
+        Content = JsonContent.Create(new { choices = new[] { new { finish_reason = finish, message = new { content = result, refusal } } } }),
+    };
+
     [Fact]
-    public async Task UsesServerConfiguredProviderAndRequestsOnlyFigures()
+    public async Task ReturnsNoImageForAnExplicitlyTextOnlyCrop()
     {
         using var handler = new Handler(async (request, ct) =>
         {
-            Assert.Equal("https://provider.invalid/v1/images/edits", request.RequestUri!.ToString());
+            Assert.Equal("https://provider.invalid/v1/chat/completions", request.RequestUri!.ToString());
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("test-only-key", request.Headers.Authorization!.Parameter);
-            var body = await request.Content!.ReadAsStringAsync(ct);
-            Assert.Contains("Extract ONLY the necessary printed figures", body);
-            Assert.Contains("Do not output a full question image", body);
-            Assert.Contains("completely blank pure white", body);
-            Assert.Contains("scales, dimensions, symbols, shading", body);
-            Assert.Contains("Find angle ABC", body);
-            Assert.Contains("gpt-image-2", body);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new { data = new[] { new { b64_json = Convert.ToBase64String(Png) } } }),
-            };
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            Assert.Equal("locator-model", body.RootElement.GetProperty("model").GetString());
+            var content = body.RootElement.GetProperty("messages")[1].GetProperty("content");
+            Assert.Contains("33 + 34 = ?", content[0].GetProperty("text").GetString());
+            Assert.StartsWith("data:image/png;base64,", content[1].GetProperty("image_url").GetProperty("url").GetString());
+            return Reply("""{"status":"none","regions":[]}""");
         });
         using var http = new HttpClient(handler);
-        var bytes = await new WorksheetPrintImageClient(http, Settings()).CreateAsync(Png, "image/png", "Find angle ABC", default);
-        Assert.Equal(Png, bytes);
+        Assert.Null(await new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "33 + 34 = ?", default));
         Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task CropsTwoRegionsInReadingOrderWithoutReplacingPixelsOrIncludingTheSurroundings()
+    {
+        var source = Source();
+        using var handler = new Handler((_, _) => Task.FromResult(Reply("""
+            {"status":"figures","regions":[[500,0,1000,500],[0,500,500,1000]]}
+            """)));
+        using var http = new HttpClient(handler);
+        var bytes = await new WorksheetPrintImageClient(http, Settings()).CreateAsync(source, "image/png", "Compare the diagrams.", default);
+        Assert.NotNull(bytes);
+        using var strip = new MagickImage(bytes);
+        using var original = new MagickImage(source);
+        Assert.Equal(4u, strip.Width);
+        Assert.Equal(8u, strip.Height);
+        using var resultPixels = strip.GetPixels();
+        using var sourcePixels = original.GetPixels();
+        for (var row = 0; row < 8; row++)
+            for (var col = 0; col < 4; col++)
+                Assert.Equal(sourcePixels.GetPixel(row < 4 ? col + 4 : col, row).ToColor(), resultPixels.GetPixel(col, row).ToColor());
     }
 
     [Fact]
@@ -58,23 +88,41 @@ public sealed class WorksheetPrintImageClientTests
         using var handler = new Handler((_, _) => throw new InvalidOperationException());
         using var http = new HttpClient(handler);
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
-            new WorksheetPrintImageClient(http, new ConfigurationBuilder().Build()).CreateAsync(Png, "image/png", "", default));
+            new WorksheetPrintImageClient(http, new ConfigurationBuilder().Build()).CreateAsync(Source(), "image/png", "", default));
         Assert.Equal(503, failure.StatusCode);
         Assert.Equal(0, handler.Calls);
     }
 
     [Theory]
-    [InlineData("{\"data\":[{\"url\":\"https://other.invalid/private.png\"}]}")]
-    [InlineData("{\"data\":[{\"b64_json\":\"not-base64\"}]}")]
-    [InlineData("{\"data\":[{\"b64_json\":\"aGVsbG8=\"}]}")]
-    public async Task InvalidOutputIsRejectedWithoutReadingAnyReturnedUrl(string body)
+    [InlineData("not-json", 502)]
+    [InlineData("{\"status\":\"none\",\"regions\":[[100,100,200,200]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[100,100,1001,500]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[600,100,400,500]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,1000,1000]]}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,1000,500],[0,500,1000,1000]]}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,500,500],[400,400,800,800]]}", 422)]
+    [InlineData("{\"status\":\"uncertain\",\"regions\":[]}", 422)]
+    public async Task RejectsInvalidOrUnsafeRegionsInsteadOfSilentlyDroppingFigures(string result, int status)
     {
-        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) }));
+        using var handler = new Handler((_, _) => Task.FromResult(Reply(result)));
         using var http = new HttpClient(handler);
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
-            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Png, "image/png", "", default));
-        Assert.Equal(502, failure.StatusCode);
+            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "", default));
+        Assert.Equal(status, failure.StatusCode);
         Assert.Equal(1, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData("length", null)]
+    [InlineData("stop", "refused")]
+    public async Task DoesNotMistakeAnIncompleteOrRefusedResponseForNoFigure(string finish, string? refusal)
+    {
+        using var handler = new Handler((_, _) => Task.FromResult(Reply("""{"status":"none","regions":[]}""", finish, refusal)));
+        using var http = new HttpClient(handler);
+        var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
+            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "", default));
+        Assert.Equal(502, failure.StatusCode);
     }
 
     [Fact]
@@ -86,7 +134,7 @@ public sealed class WorksheetPrintImageClientTests
         }));
         using var http = new HttpClient(handler);
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
-            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Png, "image/png", "", default));
+            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "", default));
         Assert.Equal(429, failure.StatusCode);
         Assert.DoesNotContain("upstream-sensitive", failure.Message);
         Assert.Equal(1, handler.Calls);

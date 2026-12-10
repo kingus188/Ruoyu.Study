@@ -162,7 +162,7 @@ public class MistakeReviewController : ControllerBase
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpGet("{id:guid}/images/{index:int}")]
-    [HttpPost("{id:guid}/images/{index:int}/print-figure")]
+    [HttpPost("{id:guid}/images/{index:int}/print-figures")]
     public async Task<IActionResult> MistakeImage(Guid id, int index, [FromQuery] string? size,
         [FromServices] Ruoyu.Study.MistakeBff.HttpClients.Emenda.IEmendaHttpClient emenda, CancellationToken ct,
         [FromServices] WorksheetPrintImageClient? printImages = null)
@@ -187,7 +187,7 @@ public class MistakeReviewController : ControllerBase
             {
                 if (printImages is null) return StatusCode(503);
                 var figure = await printImages.CreateAsync(image.Bytes, image.MediaType, item.Content.Statement, ct);
-                return File(figure, "image/png");
+                return figure is null ? NoContent() : File(figure, "image/png");
             }
             return File(image.Bytes, image.MediaType);
         }

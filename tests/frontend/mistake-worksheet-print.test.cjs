@@ -51,7 +51,8 @@ function setup(records, fetcher) {
 }
 
 const figure = (pixel, status = 200) => new Response(Uint8Array.of(pixel), { status, headers: { 'Content-Type': 'image/png' } })
-const figureRoute = (index = 0) => `/api/mistake/a/images/${index}/print-figure?studentId=student-1&size=medium`
+const noFigure = () => new Response(null, { status: 204 })
+const figureRoute = (index = 0) => `/api/mistake/a/images/${index}/print-figures?studentId=student-1&size=medium`
 
 test('protected print images require successful authenticated reads and are revoked after printing', async () => {
   let broken = true
@@ -116,17 +117,17 @@ test('unmount aborts pending image reads and prevents a late print', async () =>
   assert.deepEqual(revoked, [])
 })
 
-test('legacy detail supplies missing text and blank crop adds no figure', async () => {
+test('legacy detail supplies missing text and explicit no-figure adds no image', async () => {
   const reads = []
   const { picker, window, prints } = setup([{ id: 'a', imageUrls: ['.' + image] }], async (path, init) => {
     reads.push([path, init.method])
-    return path === figureRoute() ? figure(255) : Response.json({ success: true, data: { questionText: '４２、1.5 + 2 = __' } })
+    return path === figureRoute() ? noFigure() : Response.json({ success: true, data: { questionText: '４２、33 + 34 = ?' } })
   })
   await picker.open()
   await picker.printWorksheet()
   assert.deepEqual(reads, [['/api/mistake/a?studentId=student-1', undefined], [figureRoute(), 'POST']])
   assert.equal(prints(), 1)
-  assert.equal(picker.printContent.value.get('a').text, '1.5 + 2 = __')
+  assert.equal(picker.printContent.value.get('a').text, '33 + 34 = ?')
   assert.deepEqual(Array.from(picker.printContent.value.get('a').figures), [])
   window.dispatchEvent(new Event('afterprint'))
 })
@@ -141,15 +142,25 @@ test('unreadable transcription prevents figure requests and printing', async () 
   assert.match(picker.error.value, /第 1 题缺少完整题干/)
 })
 
-test('explicit figure and table references prevent printing when absent or extracted as blank', async () => {
+test('explicit figure and table references prevent printing even after an explicit no-figure response', async () => {
   for (const questionText of ['See [图:三角形]', '求图中的角。', '比较图甲、图乙。', '根据表中的数据求平均值。', '完成【表：调查结果】。']) {
     for (const urls of [[], [image]]) {
-      const { picker, prints } = setup([{ id: 'a', questionText, fullscreenUrls: urls }], async () => figure(255))
+      const { picker, prints } = setup([{ id: 'a', questionText, fullscreenUrls: urls }], async () => noFigure())
       await picker.open()
       await picker.printWorksheet()
       assert.equal(prints(), 0, questionText)
       assert.match(picker.error.value, /第 1 题的插图准备失败/)
     }
+  }
+})
+
+test('a blank success or an uncertain figure blocks printing rather than silently dropping it', async () => {
+  for (const response of [figure(255), new Response(null, { status: 422 })]) {
+    const { picker, prints } = setup([{ id: 'a', questionText: 'Find x.', fullscreenUrls: [image] }], async () => response)
+    await picker.open()
+    await picker.printWorksheet()
+    assert.equal(prints(), 0)
+    assert.match(picker.error.value, /第 1 题的插图准备失败/)
   }
 })
 

@@ -36,7 +36,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
         ("GET", $"/api/mistake/{ItemId}/images/0?studentId=student-1"),
-        ("POST", $"/api/mistake/{ItemId}/images/0/print-figure?studentId=student-1&size=medium"),
+        ("POST", $"/api/mistake/{ItemId}/images/0/print-figures?studentId=student-1&size=medium"),
         // MistakeUploadBff.Shared UploadRecordController
         ("GET", "/api/pending/list?studentId=student-1"),
         ("POST", "/api/pending/batch-status"),

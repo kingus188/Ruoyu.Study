@@ -286,21 +286,22 @@ const prepareWorksheet = async (signal: AbortSignal) => {
     const number = questionNumber(id)
     try {
       if (!props.studentId) throw figureError(number)
-      const endpoint = '/api/mistake/' + encodeURIComponent(id) + '/images/' + index + '/print-figure?' + params
+      const endpoint = '/api/mistake/' + encodeURIComponent(id) + '/images/' + index + '/print-figures?' + params
       const response = await props.fetcher(endpoint, {
         ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       })
-      if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') throw figureError(number)
-      const blob = await response.blob()
-      if (!blob.size || blob.size > 16 * 1024 * 1024) throw figureError(number)
-      signal.throwIfAborted()
-      const visible = await hasVisibleFigure(blob)
-      signal.throwIfAborted()
-      if (visible) {
+      if (response.status !== 204) {
+        if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') throw figureError(number)
+        const blob = await response.blob()
+        if (!blob.size || blob.size > 16 * 1024 * 1024) throw figureError(number)
+        signal.throwIfAborted()
+        if (!await hasVisibleFigure(blob)) throw figureError(number)
+        signal.throwIfAborted()
         const url = URL.createObjectURL(blob)
         objectUrls.add(url)
         question.figures[index] = url
       }
+      signal.throwIfAborted()
       preparationLabel.value = '正在提取插图 ' + (++completed) + ' / ' + queue.length
     } catch { throw figureError(number) }
   }, signal)

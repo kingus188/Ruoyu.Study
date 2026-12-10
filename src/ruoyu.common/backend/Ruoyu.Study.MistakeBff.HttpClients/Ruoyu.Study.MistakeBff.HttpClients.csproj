@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Contracts/mistake-http-v3.json" LogicalName="mistake-http-v3.json" />
     <EmbeddedResource Include="Contracts/mistake-http-v11.json" LogicalName="mistake-http-v11.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Ruoyu.Study.Common/Ruoyu.Study.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -69,6 +69,27 @@ public sealed class DecodedImage : IDisposable
 
     public byte[] ToJpeg(int? quality = null) => FrameToJpeg(0, quality);
 
+    public void OrientForDisplay() => _frames[0].AutoOrient();
+
+    public byte[] ToPng() => _frames[0].ToByteArray(MagickFormat.Png);
+
+    /// <summary>Crop validated regions from the displayed frame without resizing or redrawing the figures.</summary>
+    public byte[] CropStripToPng(IReadOnlyList<(int Left, int Top, int Right, int Bottom)> regions)
+    {
+        using var crops = new MagickImageCollection();
+        foreach (var (left, top, right, bottom) in regions)
+        {
+            var crop = _frames[0].Clone();
+            crops.Add(crop);
+            crop.Crop(new MagickGeometry(left, top, (uint)(right - left), (uint)(bottom - top)));
+            crop.ResetPage();
+            crop.BackgroundColor = MagickColors.White;
+        }
+        if (crops.Count == 1) return crops[0].ToByteArray(MagickFormat.Png);
+        using var strip = crops.AppendVertically();
+        return strip.ToByteArray(MagickFormat.Png);
+    }
+
     /// <summary>Crop a question in displayed orientation, in normalized 0–1000 coordinates.</summary>
     public (byte[] Data, int Width, int Height) CropQuestion(int x1, int y1, int x2, int y2)
     {
