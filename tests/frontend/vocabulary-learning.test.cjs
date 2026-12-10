@@ -97,6 +97,19 @@ test('part-of-speech review displays its clue and answers by keyboard without re
  assert.match(after, /aria-label="播放英音"/)
  h.dispose()
 })
+test('the word card names the daily group and the footer shows keycap shortcuts', async () => {
+ let kind='New'
+ const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:{...question,kind}}):basic(url,options))
+ await flush();await h.state.start('new')
+ let html=layer(await rendered(h.state))
+ assert.match(html,/<span class="study-kind" data-kind="New">新词<\/span>/)
+ assert.match(html.replace(/<!--[\s\S]*?-->/g,''),/<kbd>1–4<\/kbd>选择<\/span><span><kbd>Enter<\/kbd>下一题<\/span><span><kbd>Esc<\/kbd>退出/)
+ assert.match(html,/aria-label="播放英音"><svg class="audio-icon"[\s\S]*?<span>英<\/span><\/button>/)
+ await h.state.answer('a');kind='Review';await h.state.next('review')
+ html=layer(await rendered(h.state))
+ assert.match(html,/<span class="study-kind" data-kind="Review">复习<\/span>/)
+ h.dispose()
+})
 test('a new question displays the saved word-family hint before answering', async () => {
  const familyQuestion={...question,prompt:'went',familySource:{word:'go',relationType:'past_tense',direction:'outgoing'}}
  const h=harness((url,options)=>url.includes('/next?')?response({status:'question',question:familyQuestion}):basic(url,options))
@@ -290,7 +303,7 @@ test('a stale learning queue hands off directly and retries the failed review re
 test('free review completion offers only the return to today',async()=>{
  let left=1;const h=harness((url,o)=>url.includes('/reviews/next?')?response(left?{status:'question',question:{...question,kind:'Review'}}:{status:'done',reason:'no-due-reviews'}):url.includes('/answer?')?(left=0,response(score('Wrong'))):free(url,o));await flush()
  await h.state.start('review');await h.state.answer('b');await h.state.next();assert.equal(h.state.finished.value,'no-due-reviews');assert.equal(h.state.nextMode.value,null)
- const html=layer(await rendered(h.state));assert.match(html,/到期复习已完成/);assert.match(html,/答对 <b>0<\/b> 题/);assert.doesNotMatch(html,/继续 ·|今天已打卡/);assert.match(html,/<button class="study-btn primary">返回今日<\/button>/);h.dispose()
+ const html=layer(await rendered(h.state));assert.match(html,/到期复习已完成/);assert.match(html,/<dt>答对<\/dt><dd><b>0<\/b>题<\/dd>/);assert.match(html,/aria-label="本轮正确率 0%"/);assert.doesNotMatch(html,/继续 ·|今天已打卡/);assert.match(html,/<button class="study-btn primary">返回今日<\/button>/);h.dispose()
 })
 test('exit closes the layer at any time, never submits the unscored question and refreshes today',async()=>{
  let learned=0,hold=false,resolve;const pending=new Promise(r=>resolve=r)

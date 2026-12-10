@@ -87,6 +87,7 @@
           <div v-if="fullSpelling || (q && qVisible)" :key="fullSpelling?.questionId ?? q?.id" ref="questionArea" class="study-main"
             :class="{ fill: fullSpelling || qSpelling, choice: !fullSpelling && !qSpelling, linked: !!link, 'practice-spelling': !!fullSpelling }">
             <div ref="promptBlock" class="study-prompt" :class="{ linked: link }">
+              <span v-if="kindLabel" class="study-kind" :data-kind="q?.kind">{{ kindLabel }}</span>
               <template v-if="fullSpelling">
                 <p class="practice-meta">{{ practice.unitLabel(practice.session!.unitId, practice.session!.bookId) }} · {{ fullSpelling.partOfSpeech || '英文拼写' }}</p>
                 <h3 lang="zh">{{ fullSpelling.meaning }}</h3>
@@ -115,8 +116,8 @@
                 <p v-if="q.familySource" class="study-dir">来自 <span lang="en">{{ q.familySource.word }}</span> · {{ familyRelationLabel(q.familySource.relationType, q.familySource.direction) }}</p>
               </template>
               <div v-if="qShowsTarget || qResult" class="audio-row">
-                <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')">英 🔊</button>
-                <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')">美 🔊</button>
+                <button class="secondary audio" aria-label="播放英音" :disabled="audioLoading === 'en-GB'" @click="playAudio('en-GB')"><svg class="audio-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2" /></svg><span>英</span></button>
+                <button class="secondary audio" aria-label="播放美音" :disabled="audioLoading === 'en-US'" @click="playAudio('en-US')"><svg class="audio-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2" /></svg><span>美</span></button>
                 <span class="audio-message" aria-live="polite">{{ audioMessage }}</span>
               </div>
               <div v-else-if="!fullSpelling" class="audio-row reserved" aria-hidden="true"></div>
@@ -148,18 +149,29 @@
             <div v-else-if="q && !qSpelling" class="options">
               <button v-for="(option, index) in q.options" :key="option.optionId" :disabled="qBusy || !!qResult || qLocked"
                 :lang="q.direction === 'EnglishToChinese' ? undefined : 'en'" :class="optionMark(option.optionId)"
-                @click="choose(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span v-if="q.direction === 'RelationChoice'" class="text">{{ familyRelationEnglish(option.text) }}<small v-if="qResult" class="text-zh" lang="zh">{{ familyRelationLabel(option.text) }}</small></span><span v-else class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" aria-label="正确答案">✓</span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" aria-label="你的选择">✕</span></button>
+                @click="choose(option.optionId)"><span class="key" aria-hidden="true">{{ index + 1 }}</span><span v-if="q.direction === 'RelationChoice'" class="text">{{ familyRelationEnglish(option.text) }}<small v-if="qResult" class="text-zh" lang="zh">{{ familyRelationLabel(option.text) }}</small></span><span v-else class="text">{{ option.text }}</span><span v-if="optionMark(option.optionId) === 'correct'" class="mark" role="img" aria-label="正确答案"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span><span v-else-if="optionMark(option.optionId) === 'wrong'" class="mark" role="img" aria-label="你的选择"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></span></button>
             </div>
           </div>
           <div v-else-if="finished" class="study-main done">
             <div class="study-done">
-              <span class="done-mark" :data-unavailable="(finished === 'no-reviewable-due-cards' || finished === 'no-reviewable-words') || undefined" aria-hidden="true">{{ (finished === 'no-reviewable-due-cards' || finished === 'no-reviewable-words') ? '!' : '✓' }}</span>
+              <div v-if="unavailableFinish || !answered" class="done-mark" :data-unavailable="unavailableFinish || undefined" aria-hidden="true">
+                <svg v-if="unavailableFinish" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6.5M12 17.2v.1" /></svg>
+                <svg v-else width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+              </div>
+              <div v-else class="done-ring" :style="{ '--accuracy': accuracy }" role="img" :aria-label="`本轮正确率 ${accuracy}%`">
+                <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="done-ring-track" cx="60" cy="60" r="52" /><circle v-if="accuracy > 0" class="done-ring-value" cx="60" cy="60" r="52" pathLength="100" /></svg>
+                <span class="done-ring-text" aria-hidden="true"><b>{{ accuracy }}</b><small>%</small><em>正确率</em></span>
+              </div>
               <h2>{{ finishedTitle }}</h2>
-              <p v-if="finishedDetail">{{ finishedDetail }}</p>
+              <p v-if="finishedDetail" class="done-detail">{{ finishedDetail }}</p>
               <button v-if="finished === 'scope-exhausted'" class="secondary" @click="openPlans">去追加词书或单元</button>
-              <p v-if="finished === 'extra-batch-completed' && extraBatch">本组已复习 <b>{{ extraBatch.completed }} / {{ extraBatch.required }}</b> 个词</p>
-              <p>本轮作答 <b>{{ answered }}</b> 题 · 答对 <b>{{ answeredCorrect }}</b> 题</p>
-              <p v-if="today?.dayCompleted && !noPlan" class="checkin done"><span aria-hidden="true">✓</span>今天已打卡</p>
+              <p v-if="finished === 'extra-batch-completed' && extraBatch" class="done-batch">本组已复习 <b>{{ extraBatch.completed }} / {{ extraBatch.required }}</b> 个词</p>
+              <dl class="done-stats">
+                <div><dt>本轮作答</dt><dd><b>{{ answered }}</b>题</dd></div>
+                <div><dt>答对</dt><dd><b>{{ answeredCorrect }}</b>题</dd></div>
+                <div><dt>答错或不认识</dt><dd><b>{{ Math.max(0, answered - answeredCorrect) }}</b>题</dd></div>
+              </dl>
+              <p v-if="today?.dayCompleted && !noPlan" class="checkin done stamp"><span aria-hidden="true">✓</span>今天已打卡</p>
             </div>
           </div>
           <div v-else class="study-main">
@@ -172,7 +184,7 @@
               <template v-if="q">
                 <button v-if="q.options?.length" class="secondary study-btn" :disabled="qBusy || qLocked" @click="screening.answer({ unknown: true })">想不起来</button>
                 <template v-else><p>这个词暂时无法生成选择题。</p><button class="secondary study-btn" :disabled="qBusy || qLocked" @click="screening.answer({ skip: true })">跳过此词</button></template>
-                <p v-if="q.options?.length" class="study-keys" aria-hidden="true">1–4 选择 · Esc 退出</p>
+                <p v-if="q.options?.length" class="study-keys" aria-hidden="true"><span v-for="hint in keyHints('screening')" :key="hint.label"><kbd v-for="key in hint.keys" :key="key">{{ key }}</kbd>{{ hint.label }}</span></p>
               </template>
             </template>
             <template v-else-if="practicing">
@@ -184,7 +196,7 @@
                 <button class="secondary study-btn" :class="{ half: !practiceChoice }" :disabled="practice.busy || !!practice.retryAction || composing" @click="practice.answer(true)">不认识</button>
                 <button v-if="!practiceChoice" class="primary study-btn half" :disabled="practice.busy || !!practice.retryAction || composing || !practice.canSubmit" @click="practice.answer()">提交</button>
               </template>
-              <p v-if="practiceQuestion" class="study-keys" aria-hidden="true">{{ practiceChoice ? '1–4 选择 · Enter 下一题' : 'Enter 提交 / 下一题' }} · Esc 退出</p>
+              <p v-if="practiceQuestion" class="study-keys" aria-hidden="true"><span v-for="hint in keyHints(practiceChoice ? 'choice' : 'fill')" :key="hint.label"><kbd v-for="key in hint.keys" :key="key">{{ key }}</kbd>{{ hint.label }}</span></p>
             </template>
             <template v-else>
             <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
@@ -197,7 +209,7 @@
                 <button v-if="isSpelling" key="submit" class="primary study-btn half"
                   :disabled="!canSubmitLetters || composing || loading || expired || answerLocked" @click="submitLetters">提交</button>
               </template>
-              <p class="study-keys" aria-hidden="true">{{ isSpelling ? 'Enter 提交 / 下一题' : '1–4 选择 · Enter 下一题' }} · Esc 退出</p>
+              <p class="study-keys" aria-hidden="true"><span v-for="hint in keyHints(isSpelling ? 'fill' : 'choice')" :key="hint.label"><kbd v-for="key in hint.keys" :key="key">{{ key }}</kbd>{{ hint.label }}</span></p>
             </template>
             <template v-else-if="finished">
               <button v-if="nextMode" key="continue" :disabled="loading" class="primary study-btn" @click="start(nextMode)">再来一组</button>
@@ -457,6 +469,17 @@ function focusLetter(index: number) {
   const input = letterInputs.get(index)
   input?.focus(); input?.select()
 }
+const kindLabels: Record<VocabularyQuestion['kind'], string> = { New: '新词', Review: '复习', Extra: '加练' }
+// Only daily questions name their group; screening and unit practice questions are not daily cards.
+const kindLabel = computed(() => !props.screening && !practicing.value && q.value ? kindLabels[q.value.kind] ?? '' : '')
+type KeyHint = { keys: string[]; label: string }
+function keyHints(kind: 'choice' | 'fill' | 'screening'): KeyHint[] {
+  const hints: KeyHint[] = kind === 'fill' ? [{ keys: ['Enter'], label: '提交 / 下一题' }]
+    : [{ keys: ['1–4'], label: '选择' }, ...(kind === 'choice' ? [{ keys: ['Enter'], label: '下一题' }] : [])]
+  return [...hints, { keys: ['Esc'], label: '退出' }]
+}
+const unavailableFinish = computed(() => finished.value === 'no-reviewable-due-cards' || finished.value === 'no-reviewable-words')
+const accuracy = computed(() => answered.value > 0 ? Math.round(answeredCorrect.value / answered.value * 100) : 0)
 const percent = (done: number, total: number) => total > 0 ? Math.min(100, Math.round(done / total * 100)) : 100
 // The result shows only on the options: correct gets a check, the chosen wrong one a cross.
 function optionMark(optionId: string) {
@@ -667,13 +690,13 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 /* Focus study layer: covers the app chrome and the today card, one question per screen,
    with the answer slot fixed in the thumb zone. */
 .study-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--color-surface); touch-action: none; }
-.study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
+.study { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top); background: radial-gradient(140% 55% at 50% 0%, color-mix(in srgb, var(--color-brand) 6%, transparent), transparent 70%), var(--color-surface); overscroll-behavior: contain; outline: none; animation: study-in 0.26s var(--ease-out-quart); }
 dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border: 0; color: var(--color-text-primary); }
 .study-head .switch-book { flex: none; }
 .study-head { flex: none; width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px 8px; }
 .study-progress { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .study-progress-item { display: grid; gap: 4px; }
-.study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
+.study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 12px; letter-spacing: .04em; color: var(--color-text-tertiary); }
 .screening-book::before { content: '· '; }
 @media (max-width: 600px) {
   .study-progress-text.screening-progress { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; }
@@ -681,7 +704,9 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
   .screening-book::before { content: none; }
 }
 .study-progress-text b { margin-inline-start: auto; white-space: nowrap; }
-.study-progress .bar { height: 4px; }
+.study-progress .bar { height: 6px; background: color-mix(in srgb, var(--color-border) 75%, transparent); box-shadow: inset 0 1px 1px rgba(32, 43, 38, .06); }
+.study-progress .bar i { min-width: 6px; background: linear-gradient(90deg, var(--color-brand), var(--color-brand-lighter)); box-shadow: 0 0 10px -2px color-mix(in srgb, var(--color-brand-lighter) 70%, transparent); }
+.study-progress .bar[data-full] i { background: var(--color-accent-green); }
 /* Overflow starts at the reachable top; focused options keep their borders clear of the footer. */
 .study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; scroll-padding-block: 8px; animation: study-q 0.24s var(--ease-out-quart); }
 /* The prompt centers in the free space above; options sit next to the answer slot. */
@@ -690,6 +715,15 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 .study-main:not(.fill) { container: choice-question / size; }
 /* Fill questions keep the prompt and word together. */
 .study-main.fill .study-prompt { margin-block: 0; }
+/* Choice questions sit on a word card: a framed paper flashcard filling the space above the options. */
+.study-main.choice .study-prompt { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-block: 0; padding: 44px 18px 20px; }
+.study-main.choice .study-prompt, .study.is-inline .study-main.fill:not(.practice-spelling) .study-prompt { position: relative; background: linear-gradient(175deg, var(--paper-high) 30%, color-mix(in srgb, var(--color-accent-green-bg) 70%, var(--paper-high))); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: 0 1px 0 var(--paper-high) inset, 0 16px 34px -28px rgba(32, 43, 38, .45); isolation: isolate; }
+.study-main.choice .study-prompt::before, .study.is-inline .study-main.fill:not(.practice-spelling) .study-prompt::before { content: ''; position: absolute; inset: 6px; z-index: -1; border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); border-radius: calc(var(--radius-xl) - 5px); pointer-events: none; }
+.study-main.choice .study-prompt > .study-kind { position: absolute; top: 16px; left: 16px; margin: 0; }
+.study-kind { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 3px 10px 3px 8px; font: 600 11px/1.5 var(--font-sans); letter-spacing: .14em; color: var(--color-brand); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-full); }
+.study-kind::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
+.study-kind[data-kind='Review'] { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-color: var(--color-accent-blue-border); }
+.study-kind[data-kind='Extra'] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); border-color: var(--color-accent-yellow-border); }
 .study-dir { font-size: 12px; letter-spacing: 0.04em; color: var(--color-text-muted); }
 /* Word-family relation diagram. The prompt becomes a column so scored audio sits after the target. */
 .study-prompt.linked { display: flex; flex-direction: column; }
@@ -711,11 +745,14 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 .study-prompt.linked .letter-word { margin-top: 0; }
 .text-zh { margin-inline-start: 10px; font-size: 13px; color: var(--color-text-tertiary); animation: pop 0.26s var(--ease-spring); }
 .correct .text-zh, .wrong .text-zh { color: inherit; opacity: 0.8; }
-h3 { margin-top: 6px; font-family: var(--font-latin); font-size: clamp(32px, 10vw, 44px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-h3:lang(zh) { font-family: var(--font-sans); font-size: clamp(24px, 7vw, 30px); letter-spacing: 0.04em; }
+h3 { margin-top: 6px; font-family: var(--font-latin); font-size: clamp(34px, 10.5vw, 46px); font-weight: 600; letter-spacing: -.015em; line-height: 1.2; overflow-wrap: anywhere; }
+h3:lang(zh) { font-family: var(--font-display); font-size: clamp(26px, 7.5vw, 32px); letter-spacing: 0.06em; }
 .audio-row { min-height: 34px; margin-top: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--color-text-tertiary); }
 .audio-row.reserved { visibility: hidden; }
-button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+button.audio { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; color: var(--color-text-secondary); background: color-mix(in srgb, var(--paper-high) 85%, transparent); border-radius: var(--radius-full); box-shadow: var(--shadow-rest); }
+button.audio:hover:not(:disabled) { color: var(--color-brand); border-color: color-mix(in srgb, var(--color-brand) 40%, var(--color-border)); }
+.audio-icon { flex: none; color: var(--color-brand-lighter); }
+button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
 .audio-message:empty { display: none; }
 .letter-word { --letter-cell: 28px; --letter-size: 28px; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
 .letter-word.stacked { flex-direction: column; flex-wrap: nowrap; align-items: center; row-gap: 10px; }
@@ -736,31 +773,63 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .correct-word strong { font-family: var(--font-latin); font-weight: 600; font-size: 22px; letter-spacing: 0.01em; color: var(--color-accent-green); }
 .correct-word.reserved { visibility: hidden; }
 .options { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.options button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; background: var(--color-surface-elevated); }
+.options button { position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 14px 10px 12px; text-align: left; background: var(--paper-high); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart), box-shadow .25s var(--ease-out-quart), transform .2s var(--ease-out-quart), opacity .25s var(--ease-out-quart); }
+@media (hover: hover) {
+  .options button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-border)); box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+  .options button:hover:not(:disabled) .key { color: var(--paper-high); background: var(--color-brand); border-color: var(--color-brand); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); }
+}
+.options button:active:not(:disabled) { transform: scale(.985); box-shadow: var(--shadow-active); }
+.options button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .options button:disabled { opacity: 1; }
-.options button:disabled:not(.correct):not(.wrong) { opacity: 0.5; }
-.key { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: 11px; font-weight: 600; color: var(--color-text-tertiary); background: var(--color-surface-subtle); border-radius: var(--radius-sm); }
-.text { flex: 1; min-width: 0; font-size: 16px; }
-.options button.selected { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
-.options button.correct { color: var(--color-accent-green); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
-.options button.correct .key { color: var(--color-surface-elevated); background: var(--color-accent-green); }
-.options button.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); animation: shake 0.32s var(--ease-out-quart); }
-.options button.wrong .key { color: var(--color-surface-elevated); background: var(--color-accent-red); }
-.mark { flex: none; width: 26px; height: 26px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--color-surface-elevated); border-radius: var(--radius-full); animation: pop 0.26s var(--ease-spring); }
-.correct .mark { background: var(--color-accent-green); } .wrong .mark { background: var(--color-accent-red); }
+.options button:disabled:not(.correct):not(.wrong) { opacity: 0.45; box-shadow: none; }
+/* Keycaps double as the 1–4 shortcuts on desktop. */
+.key { flex-shrink: 0; display: inline-grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; font: 600 12px/1 var(--font-latin); color: var(--color-text-secondary); background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-radius: 8px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color-border-hover) 55%, transparent); transition: color .2s var(--ease-out-quart), background .2s var(--ease-out-quart), border-color .2s var(--ease-out-quart); }
+.text { flex: 1; min-width: 0; font-size: 16px; line-height: 1.4; }
+.options button.selected { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.options button.correct { color: var(--color-accent-green); font-weight: 600; background: var(--color-accent-green-bg); border-color: color-mix(in srgb, var(--color-accent-green) 55%, var(--color-accent-green-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-green) 12%, transparent); }
+.options button.correct .key { color: var(--paper-high); background: var(--color-accent-green); border-color: var(--color-accent-green); box-shadow: none; }
+.options button.wrong { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: color-mix(in srgb, var(--color-accent-red) 45%, var(--color-accent-red-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-red) 10%, transparent); animation: shake 0.32s var(--ease-out-quart); }
+.options button.wrong .key { color: var(--paper-high); background: var(--color-accent-red); border-color: var(--color-accent-red); box-shadow: none; }
+.mark { flex: none; width: 26px; height: 26px; display: grid; place-items: center; color: var(--paper-high); border-radius: var(--radius-full); animation: pop 0.26s var(--ease-spring); }
+.correct .mark { background: var(--color-accent-green); box-shadow: 0 6px 14px -6px var(--color-accent-green); } .wrong .mark { background: var(--color-accent-red); box-shadow: 0 6px 14px -6px var(--color-accent-red); }
+/* Round summary: an accuracy ring, the three round counts and, once checked in, a seal stamp. */
 .study-main.done { text-align: center; }
-.study-done { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.study-done { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: study-in .4s var(--ease-out-quart); }
 .study-done .checkin.done { align-self: center; }
-.done-mark { width: 64px; height: 64px; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: var(--color-accent-green); background: var(--color-accent-green-bg); border-radius: var(--radius-full); }
-.done-mark[data-unavailable] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); }
-.study-done h2 { font-family: var(--font-display); font-size: 26px; }
-.study-done b { font-family: var(--font-mono); color: var(--color-text-primary); }
+.done-mark { width: 72px; height: 72px; display: grid; place-items: center; color: var(--color-accent-green); background: var(--color-accent-green-bg); border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-full); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent-green-bg) 50%, transparent); animation: pop .4s var(--ease-spring); }
+.done-mark[data-unavailable] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); border-color: var(--color-accent-yellow-border); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent-yellow-bg) 50%, transparent); }
+.done-ring { position: relative; width: 136px; height: 136px; margin-bottom: 4px; }
+.done-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.done-ring circle { fill: none; stroke-width: 9; }
+.done-ring-track { stroke: color-mix(in srgb, var(--color-border) 75%, transparent); }
+.done-ring-value { stroke: var(--color-brand); stroke-linecap: round; stroke-dasharray: var(--accuracy) 100; animation: ring-draw 1s .1s var(--ease-out-expo) both; }
+.done-ring-text { position: absolute; inset: 0; display: grid; place-content: center; grid-template-columns: auto auto; align-items: baseline; column-gap: 1px; }
+.done-ring-text b { font: 600 38px/1 var(--font-display); color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.done-ring-text small { font: 600 14px var(--font-sans); color: var(--color-text-tertiary); }
+.done-ring-text em { grid-column: 1 / -1; margin-top: 4px; font: 500 11px var(--font-sans); font-style: normal; letter-spacing: .16em; color: var(--color-text-tertiary); }
+.study-done h2 { font-family: var(--font-display); font-size: 26px; letter-spacing: .04em; }
+.study-done .done-detail { max-width: 420px; }
+.done-batch b, .done-stats b { font-family: var(--font-latin); color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.done-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); margin: 4px 0 0; }
+.done-stats > div { display: grid; gap: 2px; padding: 12px 8px; background: color-mix(in srgb, var(--color-surface-subtle) 65%, transparent); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); }
+.done-stats dt { font-size: 12px; color: var(--color-text-tertiary); }
+.done-stats dd { margin: 0; font-size: 12px; color: var(--color-text-tertiary); }
+.done-stats dd b { margin-right: 2px; font-size: 24px; font-weight: 600; }
+.checkin.done.stamp > span { display: none; }
+.checkin.done.stamp { margin-top: 6px; padding: 6px 14px; font-family: var(--font-display); letter-spacing: .14em; color: var(--seal); background: color-mix(in srgb, var(--seal) 6%, transparent); border: 1.5px solid var(--seal); border-radius: 6px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--seal) 12%, transparent); transform: rotate(-4deg); animation: stamp .5s .35s var(--ease-spring) both; }
 .study-empty { text-align: center; color: var(--color-text-tertiary); }
 .study-foot { flex: none; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
 .study-foot .message, .study-foot .loading { flex: 1 1 100%; }
-.study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; }
+.study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; font-weight: 600; letter-spacing: .06em; border-radius: var(--radius-lg); }
 .study-btn.half { flex: 1 1 0; }
-.study-keys { display: none; flex: 1 1 100%; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+.study-btn.secondary { background: var(--paper-high); }
+.study-btn.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 12px 22px -14px var(--color-brand); }
+.study-btn.primary::after { content: '→' / ''; font-weight: 400; transition: transform .25s var(--ease-out-quart); }
+.study-btn.primary:hover:not(:disabled)::after { transform: translateX(3px); }
+.study-btn.primary:disabled { opacity: .45; box-shadow: none; }
+.study-keys { display: none; flex: 1 1 100%; align-items: center; gap: 16px; font-size: 12px; color: var(--color-text-muted); }
+.study-keys > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.study-keys kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 6px; font: 600 11px/1 var(--font-latin); color: var(--color-text-secondary); background: var(--paper-high); border: 1px solid var(--color-border); border-bottom-width: 2px; border-radius: 6px; }
 /* A mobile keyboard can shrink only the visual viewport, leaving height media queries unchanged. */
 .study[data-compact-fill] .study-head { padding-top: 3px; }
 .study[data-compact-fill] .study-main { padding-block: 5px; }
@@ -776,12 +845,14 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 .study[data-compact-fill] .letter-group { padding-block: 4px; }
 .study[data-compact-fill] .study-foot { padding-block: 5px calc(10px + env(safe-area-inset-bottom)); }
 .study[data-compact-fill] .study-btn { min-height: 44px; }
+.study[data-compact-fill] .study-kind { display: none; }
 @media (min-width: 560px) { .card { padding: 24px; } }
 @media (hover: none) { .key { display: none; } }
 @media (max-width: 480px) { .card { padding: 16px; } }
 /* The relation diagram is taller than a single prompt, so common phone heights tighten it first. */
 @media (max-height: 740px) {
   .study:not(.is-inline) .study-main.linked { gap: 10px; }
+  .study:not(.is-inline) .study-main.linked .study-prompt { padding: 40px 14px 12px; }
   .study:not(.is-inline) .study-main.linked .options button { min-height: 50px; padding-block: 8px; }
   .study:not(.is-inline) .link .link-word { font-size: 30px; }
   .study:not(.is-inline) .link-edge::before { height: 8px; margin-top: 4px; }
@@ -790,6 +861,12 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
 /* Short viewports tighten spacing first; only the question area may scroll. */
 @media (max-height: 640px) {
   .study-main { gap: 8px; }
+  .study:not(.is-inline) .study-main.choice .study-prompt { padding: 12px; border-radius: var(--radius-lg); }
+  .study:not(.is-inline) .study-main.choice .study-prompt::before { inset: 4px; border-radius: calc(var(--radius-lg) - 3px); }
+  .study:not(.is-inline) .study-main.choice .study-prompt > .study-kind { display: none; }
+  /* The relation diagram already needs the full height there, so it drops the card chrome. */
+  .study:not(.is-inline) .study-main.linked .study-prompt { padding: 0; background: none; border: 0; box-shadow: none; }
+  .study:not(.is-inline) .study-main.linked .study-prompt::before { display: none; }
   h3 { font-size: 30px; }
   .link .link-word { font-size: 28px; }
   .link-slot { font-size: 24px; }
@@ -800,6 +877,9 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .study-btn { min-height: 48px; }
 }
 @container choice-question (max-height: 420px) {
+  /* Short phones give the space back to the question: the card loses its group label and most padding. */
+  .study-main.choice .study-prompt { padding: 14px 12px 12px; }
+  .study-main.choice .study-prompt > .study-kind { display: none; }
   h3 { font-size: 30px; }
   .link .link-word { font-size: 28px; }
   .link-slot { font-size: 24px; }
@@ -827,30 +907,37 @@ button.audio { height: 34px; padding: 0 12px; font-size: 12px; white-space: nowr
   .entry-copy { padding-right: 56px; }
   .entry-copy strong { font-size: 26px; }
   .daily-tasks { padding: 26px 28px; }
-  .study.is-inline { --desk-pad: clamp(18px, 2.4vw, 36px); position: relative; inset: auto; z-index: auto; flex: 1; min-height: 0; height: auto; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
-  .study-head { max-width: none; padding: 16px var(--desk-pad); border-bottom: 1px solid var(--color-border); }
+  .study.is-inline { --desk-pad: clamp(18px, 2.4vw, 36px); position: relative; inset: auto; z-index: auto; flex: 1; min-height: 0; height: auto; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--paper-high), color-mix(in srgb, var(--paper-high) 70%, var(--color-surface))); border-radius: var(--radius-xl); box-shadow: var(--shadow-rest), 0 30px 60px -48px rgba(32, 43, 38, .35); overflow: hidden; }
+  .study-head { max-width: none; gap: 16px; padding: 16px var(--desk-pad) 16px calc(var(--desk-pad) - 10px); border-bottom: 1px solid var(--color-border-subtle); }
   .study-progress { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 24px; }
   .study-main { max-width: none; padding: var(--desk-pad); }
   .study-main.choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: safe center; gap: var(--desk-pad); }
-  .choice .study-prompt { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; margin: 0; padding: 22px; border: 1px solid var(--color-accent-green-border); border-radius: var(--radius-lg); background: var(--color-accent-green-bg); }
-  .choice h3:lang(en) { font-size: clamp(36px, 3.5vw, 52px); }
+  .study-main.choice .study-prompt { min-height: 100%; margin: 0; padding: 52px 28px 30px; }
+  .study-main.choice .study-prompt > .study-kind { top: 20px; left: 20px; }
+  /* Fill questions keep their natural height so phrase rows can still stack inside the measured area. */
+  .study-main.fill:not(.practice-spelling) .study-prompt { align-self: center; width: min(100%, 680px); box-sizing: border-box; padding: 30px 32px 22px; }
+  .choice h3:lang(en) { font-size: clamp(42px, 4.4vw, 62px); }
+  .choice h3:lang(zh) { font-size: clamp(30px, 2.8vw, 38px); }
+  .choice .audio-row { margin-top: 18px; }
   .choice .audio-row.reserved { display: none; }
   .options { gap: 12px; }
-  .options button { min-height: 52px; }
-  .study-foot { max-width: none; align-items: center; justify-content: flex-end; padding: 14px var(--desk-pad); border-top: 1px solid var(--color-border); }
-  .study-foot .study-btn { flex: 0 1 180px; min-height: 46px; }
-  .study-keys { order: -1; flex: 1; text-align: left; }
+  .options button { min-height: 60px; padding-inline: 14px 16px; }
+  .study-foot { max-width: none; align-items: center; justify-content: flex-end; padding: 14px var(--desk-pad); background: color-mix(in srgb, var(--color-surface-subtle) 35%, transparent); border-top: 1px solid var(--color-border-subtle); }
+  .study-foot .study-btn { flex: 0 1 184px; min-height: 48px; font-size: 15px; }
+  .study-keys { order: -1; flex: 1; }
   .practice-spelling { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto 1fr; align-items: center; }
-  .practice-spelling .study-prompt { grid-column: 1; grid-row: 1 / -1; align-content: center; align-self: stretch; padding: 20px; background: var(--color-accent-green-bg); border-radius: var(--radius-lg); }
+  .practice-spelling .study-prompt { grid-column: 1; grid-row: 1 / -1; align-content: center; align-self: stretch; padding: 20px; background: linear-gradient(175deg, var(--paper-high) 30%, color-mix(in srgb, var(--color-accent-green-bg) 70%, var(--paper-high))); border: 1px solid var(--color-border); border-radius: var(--radius-xl); }
   .practice-spelling .practice-input { grid-column: 2; grid-row: 2; justify-self: center; max-width: 100%; }
   .practice-spelling .practice-scored { grid-column: 2; grid-row: 3; align-self: start; }
 }
-@media (min-width: 1024px) and (hover: hover) { .study-keys { display: block; } }
+@media (min-width: 1024px) and (hover: hover) { .study-keys { display: flex; } }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ring-draw { from { stroke-dasharray: 0 100; } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.6); } to { opacity: 1; transform: rotate(-4deg) scale(1); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .study, .study-main, .options button, .mark, .checkin.done, .link-tag small, .text-zh, .study-done, .done-mark, .done-ring-value { animation: none; } .options button, .key { transition: none; } }
 @media (prefers-reduced-motion: reduce) { button.practice-entry, .practice-book, .entry-arrow, .modes-row button::after { transition: none; transform: none !important; } }
 @media (max-width: 480px) { .daily-tasks { padding: 18px 16px 16px; gap: 14px; } .card-icon { width: 40px; height: 40px; border-radius: 12px; } .card-percent { font-size: 28px; } .daily-tasks .meter { padding: 12px 14px; } }
 .practice-meta,.practice-hint { color:var(--color-text-secondary); font-size:13px; }
