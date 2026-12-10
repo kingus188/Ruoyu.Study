@@ -203,6 +203,10 @@ defineExpose({ startResubmission })
 h2 {
   font: 600 clamp(19px, 2.4vw, 24px)/1.35 var(--font-display);
   letter-spacing: 0.02em;
+  /* Wrap at the "·" and "、" between phrases, in even lines, so no word such as 可以 is split. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 p {

@@ -117,6 +117,13 @@ h2 {
   letter-spacing: 0.03em;
 }
 
+/* A wrapped heading never leaves one character alone on its last line. */
+h1,
+h2,
+h3 {
+  text-wrap: pretty;
+}
+
 .record-photo-zoom {
   position: absolute;
   top: 0;
