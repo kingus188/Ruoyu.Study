@@ -5,6 +5,8 @@ export const portalStorageKeys = {
   teacher: { path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
 } as const
 const pending = new Map<PortalRole, string>()
+// A portal handoff that does not answer within this budget is aborted and retried by the caller.
+const SWITCH_REQUEST_TIMEOUT_MS = 10_000
 const preferenceKey = (accountId: string) => `defaultPortal:${accountId}`
 
 export function preferredPortal(accountId: string, storage: Storage = localStorage): PortalRole | null {
@@ -33,7 +35,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
   const current = () => storage.getItem(from.access) === accessToken && storage.getItem(from.refresh) === refreshToken
     && storage.getItem(to.access) === targetAccess && storage.getItem(to.refresh) === targetRefresh
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 10000)
+  const timer = setTimeout(() => controller.abort(), SWITCH_REQUEST_TIMEOUT_MS)
   pending.set(source, accessToken)
   try {
     const response = await request(`${to.path}api/auth/sso`, {

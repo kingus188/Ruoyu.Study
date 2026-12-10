@@ -13,6 +13,8 @@ export const SESSION_EXPIRED_MESSAGE = '登录已过期，请重新登录'
 export const SESSION_UNAVAILABLE_MESSAGE = '暂时无法续期登录，请稍后重试'
 
 const RENEW_BEFORE_EXPIRY_MS = 60_000
+const RENEW_REQUEST_TIMEOUT_MS = 10_000
+const MS_PER_SECOND = 1000
 const pending = new Map<PortalRole, Promise<SessionRenewal>>()
 
 function claims(token: string | null): { exp?: unknown, sub?: unknown } | null {
@@ -26,7 +28,7 @@ function claims(token: string | null): { exp?: unknown, sub?: unknown } | null {
 
 function expiresAtMs(token: string): number | null {
   const exp = claims(token)?.exp
-  return typeof exp === 'number' ? exp * 1000 : null
+  return typeof exp === 'number' ? exp * MS_PER_SECOND : null
 }
 
 /** Same rule as the existing Portal check: a token without a readable exp is not treated as expired. */
@@ -82,7 +84,7 @@ async function renew(portal: PortalRole, unusable: string | null, url: string,
   if (!refreshToken) return { status: 'rejected' }
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 10000)
+  const timer = setTimeout(() => controller.abort(), RENEW_REQUEST_TIMEOUT_MS)
   try {
     const response = await request(url, {
       method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
