@@ -38,15 +38,15 @@ public sealed class MistakeImageBoundaryTests
     }
 
     [Fact]
-    public async Task PrintCopyRequiresAuthenticationAndOwnershipBeforeReadingSource()
+    public async Task PrintFigureRequiresAuthenticationAndOwnershipBeforeReadingSource()
     {
         using var f = Factory(); using var client = f.CreateClient();
-        var route = $"/api/mistake/{Item}/images/0/print?studentId={Student}&size=medium";
+        var route = $"/api/mistake/{Item}/images/0/print-figure?studentId={Student}&size=medium";
         using var anonymous = await client.PostAsync(route, null);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Empty(f.Emenda.Invocations);
         client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
-        using var foreign = await client.PostAsync($"/api/mistake/{Item}/images/0/print?studentId=other&size=medium", null);
+        using var foreign = await client.PostAsync($"/api/mistake/{Item}/images/0/print-figure?studentId=other&size=medium", null);
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
         Assert.Empty(f.Emenda.Invocations);
         using var unavailable = await client.PostAsync(route, null);
@@ -55,7 +55,7 @@ public sealed class MistakeImageBoundaryTests
     }
 
     [Fact]
-    public async Task PrintCopyUsesAuthorizedSourceWithoutChangingOriginalAndRechecksRevokedAccess()
+    public async Task PrintFigureUsesAuthorizedSourceWithoutChangingOriginalAndRechecksRevokedAccess()
     {
         using var f = Factory();
         var settings = new Dictionary<string, string?>
@@ -83,7 +83,9 @@ public sealed class MistakeImageBoundaryTests
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
         var route = $"/api/mistake/{Item}/images/0";
-        using var copy = await client.PostAsync(route + $"/print?studentId={Student}&size=medium", null);
+        using var oldRoute = await client.PostAsync(route + $"/print?studentId={Student}&size=medium", null);
+        Assert.Equal(HttpStatusCode.NotFound, oldRoute.StatusCode);
+        using var copy = await client.PostAsync(route + $"/print-figure?studentId={Student}&size=medium", null);
         Assert.Equal(HttpStatusCode.OK, copy.StatusCode);
         Assert.Equal("image/png", copy.Content.Headers.ContentType?.MediaType);
         Assert.Equal("no-store", copy.Headers.CacheControl?.ToString());
@@ -91,7 +93,7 @@ public sealed class MistakeImageBoundaryTests
         using var original = await client.GetAsync(route + $"?studentId={Student}");
         Assert.Equal(new byte[] { 255, 216, 255, 217 }, await original.Content.ReadAsByteArrayAsync());
         f.Students.Clear();
-        using var revoked = await client.PostAsync(route + $"/print?studentId={Student}&size=medium", null);
+        using var revoked = await client.PostAsync(route + $"/print-figure?studentId={Student}&size=medium", null);
         Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
         Assert.Single(f.Images.Calls);
     }

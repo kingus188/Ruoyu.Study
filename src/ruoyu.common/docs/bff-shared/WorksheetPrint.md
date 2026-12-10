@@ -1,6 +1,6 @@
-# Worksheet print image copies
+# Reflowed worksheet printing
 
-Both Portal BFFs expose authenticated POST /api/mistake/{id}/images/{index}/print?studentId=...&size=medium. The existing image action performs the same account/student/item/subject checks before reading the selected source from Emenda. GET keeps returning the original bytes. POST calls WorksheetPrintImageClient and returns a transient image/png with Cache-Control: no-store. No source image, mistake, database record or object-store object is updated.
+Both Portal BFFs expose authenticated `POST /api/mistake/{id}/images/{index}/print-figure?studentId=...&size=medium`. The image action checks account, student, item and applicable subject scope before reading the indexed crop from Emenda. GET continues to return the original bytes. The POST returns a transient `image/png` with `Cache-Control: no-store`: only the necessary printed figures and labels, or a white PNG for a crop without figures. The prior `/print` route is not an alias: the two routes have different output contracts. No source image, mistake, database record or object-store object is updated.
 
 ## Server configuration
 
@@ -10,9 +10,9 @@ The client accepts PNG/JPEG/WebP input up to 16 MiB and only a single base64 PNG
 
 ## Accuracy and verification
 
-The editing prompt removes prior student working, answers, scores and correction marks while preserving printed conditions, necessary diagrams, labels and dimensions. Generative image editing cannot guarantee mathematical fidelity for every image; print preview requires user review. No historical answer or answer-key field is included by the worksheet template.
+Both Portals typeset the saved question text and choices in reading order, replace the original leading question number, and place any extracted figures below the text. When the list omits the transcription, the UI loads it from the authenticated mistake detail. Missing or unreadable text, a missing figure for an explicit figure reference, and image preparation errors block printing; the original crop is never used as a fallback. Historical answers, answer keys and explanations are excluded.
 
-Checks: provider contract/output validation tests in shared WorksheetPrintImageClientTests; real-Program student tests for authentication, ownership, successful cleaned bytes, original-image preservation and access revocation; teacher staff authorization tests include the new POST route. Real gateway probes removed blue working and red marks from a geometry sample while preserving A/B/C, 6 cm, 8 cm and the right-angle marker, and removed the historical answer from a test-account arithmetic image. Browser fixture tests used those exact returned PNGs in both built Portals, verified white A4 output and failure blocking.
+Figure extraction uses generative image editing, not lossless cropping. Check the original wording, figures and labels in browser print preview. The figure reference check recognizes common cues; it does not prove that every figure or label was preserved. The deployment below verified the previous whole-image cleanup only, not the reflowed worksheet.
 
 ## Candidate provenance (2026-12-10)
 

@@ -27,7 +27,7 @@ public sealed class WorksheetPrintImageClientTests
     }).Build();
 
     [Fact]
-    public async Task UsesServerConfiguredProviderAndPreservesPrintedQuestionInInstructions()
+    public async Task UsesServerConfiguredProviderAndRequestsOnlyFigures()
     {
         using var handler = new Handler(async (request, ct) =>
         {
@@ -35,8 +35,10 @@ public sealed class WorksheetPrintImageClientTests
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("test-only-key", request.Headers.Authorization!.Parameter);
             var body = await request.Content!.ReadAsStringAsync(ct);
-            Assert.Contains("Preserve ALL original printed question", body);
-            Assert.Contains("point labels", body);
+            Assert.Contains("Extract ONLY the necessary printed figures", body);
+            Assert.Contains("Do not output a full question image", body);
+            Assert.Contains("completely blank pure white", body);
+            Assert.Contains("scales, dimensions, symbols, shading", body);
             Assert.Contains("Find angle ABC", body);
             Assert.Contains("gpt-image-2", body);
             return new HttpResponseMessage(HttpStatusCode.OK)

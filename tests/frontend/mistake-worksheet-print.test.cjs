@@ -18,9 +18,6 @@ const source = compile(compileScript(descriptor, { id: 'worksheet' }).content.re
 const image = '/api/mistake/22222222-2222-4222-8222-222222222222/images/0?studentId=student-1&size=medium'
 
 function setup(records, fetcher) {
-  const helper = {}
-  const helperSource = readFileSync(path.resolve(path.dirname(filename), '../../composables/useProtectedMistakeImage.ts'), 'utf8')
-  vm.runInNewContext(compile(helperSource), { exports: helper, require: () => vue })
   const window = new EventTarget()
   let prints = 0, created = 0, unmount
   const revoked = []
@@ -28,11 +25,24 @@ function setup(records, fetcher) {
   const exports = {}
   const imports = {
     vue: { ...vue, onBeforeUnmount: fn => { unmount = fn } },
-    '../../composables/useProtectedMistakeImage': helper,
-    '../../utils/url': { resolveImageUrl: value => value },
   }
   vm.runInNewContext(source, {
-    exports, require: name => imports[name], window, document: { fonts: { ready: Promise.resolve() } }, AbortController, URLSearchParams,
+    exports, require: name => imports[name], window, AbortController, URLSearchParams,
+    createImageBitmap: async blob => {
+      const data = new Uint8Array(await blob.arrayBuffer())
+      if (data.length !== 1) throw Error('Invalid test bitmap')
+      return { width: 1, height: 1, pixel: data[0], close() {} }
+    },
+    document: {
+      fonts: { ready: Promise.resolve() },
+      createElement() {
+        let pixel = 255
+        return { getContext: () => ({
+          fillRect() {}, drawImage(bitmap) { pixel = bitmap.pixel },
+          getImageData: () => ({ data: [pixel, pixel, pixel, 255] }),
+        }) }
+      },
+    },
     URL: { createObjectURL: () => `blob:worksheet-${++created}`, revokeObjectURL: url => revoked.push(url) },
   })
   const picker = exports.default.setup({ records, fetcher, studentId: 'student-1' }, { expose() {} })
@@ -40,37 +50,40 @@ function setup(records, fetcher) {
   return { picker, window, revoked, unmount: () => unmount(), prints: () => prints }
 }
 
+const figure = (pixel, status = 200) => new Response(Uint8Array.of(pixel), { status, headers: { 'Content-Type': 'image/png' } })
+const figureRoute = (index = 0) => `/api/mistake/a/images/${index}/print-figure?studentId=student-1&size=medium`
+
 test('protected print images require successful authenticated reads and are revoked after printing', async () => {
   let broken = true
   const reads = []
-  const { picker, window, revoked, prints } = setup([{ id: 'a', fullscreenUrls: [image] }], async (path, init) => {
+  const { picker, window, revoked, prints } = setup([{ id: 'a', questionText: '33. 如下图所示，求∠A。\nA. 30°\nB. 45°', fullscreenUrls: [image] }], async (path, init) => {
     reads.push({ path, method: init.method, body: init.body, cache: init.cache, redirect: init.redirect })
-    return new Response(new Uint8Array([137, 80, 78, 71]), { status: broken ? 401 : 200, headers: { 'Content-Type': 'image/png' } })
+    return figure(0, broken ? 503 : 200)
   })
   await picker.open()
   await picker.printWorksheet()
   assert.equal(prints(), 0)
-  assert.match(picker.error.value, /第 1 题的无答案题图生成失败/)
+  assert.match(picker.error.value, /第 1 题的插图准备失败/)
   assert.equal(picker.printing.value, false)
   broken = false
   await picker.printWorksheet()
-  assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
-  assert.deepEqual(reads[0], { path: '/api/mistake/a/images/0/print?studentId=student-1&size=medium', method: 'POST', body: '{}', cache: 'no-store', redirect: 'error' })
+  assert.equal(picker.printContent.value.get('a').text, '如下图所示，求∠A。\nA. 30°\nB. 45°')
+  assert.equal(picker.printContent.value.get('a').figures[0], 'blob:worksheet-1')
+  assert.deepEqual(reads[0], { path: figureRoute(), method: 'POST', body: '{}', cache: 'no-store', redirect: 'error' })
   assert.equal(prints(), 1)
   window.dispatchEvent(new Event('afterprint'))
   assert.deepEqual(revoked, ['blob:worksheet-1'])
-  assert.equal(picker.printSources.value, null)
+  assert.equal(picker.printContent.value, null)
 })
 
 test('a corrupt image blocks print without hiding the failure, and allows retry', async () => {
-  const { picker, prints, revoked } = setup([{ id: 'a', imageUrl: image }], async () =>
+  const { picker, prints, revoked } = setup([{ id: 'a', questionText: '求和。', imageUrl: image }], async () =>
     new Response('not an image', { headers: { 'Content-Type': 'image/png' } }))
   await picker.open()
-  picker.printRoot.value = { querySelectorAll: () => [{ dataset: { question: '1' }, decode: async () => { throw Error('Decode failed') } }] }
   await picker.printWorksheet()
   assert.equal(prints(), 0)
-  assert.match(picker.error.value, /无答案题图生成失败/)
-  assert.deepEqual(revoked, ['blob:worksheet-1'])
+  assert.match(picker.error.value, /插图准备失败/)
+  assert.deepEqual(revoked, [])
   assert.equal(picker.selectedIds.value.length, 1)
 })
 
@@ -88,46 +101,101 @@ test('groups flow naturally without estimating page counts; numbering follows pr
 })
 
 test('unmount aborts pending image reads and prevents a late print', async () => {
-  let release
-  const { picker, unmount, prints, revoked } = setup([{ id: 'a', imageUrl: image }], () =>
-    new Promise(resolve => { release = resolve }))
+  let release, start
+  const started = new Promise(resolve => { start = resolve })
+  const { picker, unmount, prints, revoked } = setup([{ id: 'a', questionText: 'Find x', imageUrl: image }], (_, { signal }) =>
+    new Promise(resolve => { release = resolve; start(signal) }))
   await picker.open()
   const printing = picker.printWorksheet()
+  const signal = await started
   unmount()
-  release(new Response(new Uint8Array([255, 216, 255]), { headers: { 'Content-Type': 'image/jpeg' } }))
+  assert.equal(signal.aborted, true)
+  release(figure(0))
   await printing
   assert.equal(prints(), 0)
   assert.deepEqual(revoked, [])
 })
 
-test('teacher-relative image links keep authenticated byte reads', async () => {
+test('legacy detail supplies missing text and blank crop adds no figure', async () => {
   const reads = []
-  const { picker, window } = setup([{ id: 'a', imageUrls: ['.' + image] }], async path => {
-    reads.push(path)
-    return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } })
+  const { picker, window, prints } = setup([{ id: 'a', imageUrls: ['.' + image] }], async (path, init) => {
+    reads.push([path, init.method])
+    return path === figureRoute() ? figure(255) : Response.json({ success: true, data: { questionText: '４２、1.5 + 2 = __' } })
   })
   await picker.open()
   await picker.printWorksheet()
-  assert.deepEqual(reads, ['/api/mistake/a/images/0/print?studentId=student-1&size=medium'])
-  assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
+  assert.deepEqual(reads, [['/api/mistake/a?studentId=student-1', undefined], [figureRoute(), 'POST']])
+  assert.equal(prints(), 1)
+  assert.equal(picker.printContent.value.get('a').text, '1.5 + 2 = __')
+  assert.deepEqual(Array.from(picker.printContent.value.get('a').figures), [])
+  window.dispatchEvent(new Event('afterprint'))
+})
+
+test('unreadable transcription prevents figure requests and printing', async () => {
+  const { picker, prints } = setup([{ id: 'a', questionText: 'Find [ illegible ]', imageUrl: image }], async () => {
+    assert.fail('Should not fetch a figure for an unreadable question')
+  })
+  await picker.open()
+  await picker.printWorksheet()
+  assert.equal(prints(), 0)
+  assert.match(picker.error.value, /第 1 题缺少完整题干/)
+})
+
+test('explicit figure and table references prevent printing when absent or extracted as blank', async () => {
+  for (const questionText of ['See [图:三角形]', '求图中的角。', '比较图甲、图乙。', '根据表中的数据求平均值。', '完成【表：调查结果】。']) {
+    for (const urls of [[], [image]]) {
+      const { picker, prints } = setup([{ id: 'a', questionText, fullscreenUrls: urls }], async () => figure(255))
+      await picker.open()
+      await picker.printWorksheet()
+      assert.equal(prints(), 0, questionText)
+      assert.match(picker.error.value, /第 1 题的插图准备失败/)
+    }
+  }
+})
+
+test('numeric ratios and instructions to create a figure survive reflow without source images', async () => {
+  const statements = ['1:2 等于几比几？', '１： ２ 化为分数。', '1: x = 2:3，求 x。', '从列表中选择一组数据，绘制统计图。']
+  const records = statements.map((questionText, index) => ({ id: String(index), questionText }))
+  const { picker, window, prints } = setup(records, async () => assert.fail('Text-only questions need no figures'))
+  await picker.open()
+  await picker.printWorksheet()
+  assert.equal(prints(), 1)
+  assert.deepEqual(Array.from(picker.printContent.value.values(), question => question.text), statements)
+  window.dispatchEvent(new Event('afterprint'))
+})
+
+test('two crops retain source order when the second figure resolves first', async () => {
+  let release
+  const { picker, window, prints } = setup([{ id: 'a', questionText: 'Compare both diagrams', imageUrls: [image, image] }], path => {
+    if (path === figureRoute(0)) return new Promise(resolve => { release = resolve })
+    assert.equal(path, figureRoute(1))
+    setImmediate(() => release(figure(0)))
+    return Promise.resolve(figure(0))
+  })
+  await picker.open()
+  await picker.printWorksheet()
+  assert.equal(prints(), 1)
+  assert.deepEqual(Array.from(picker.printContent.value.get('a').figures), ['blob:worksheet-2', 'blob:worksheet-1'])
   window.dispatchEvent(new Event('afterprint'))
 })
 
 test('cancelled preparation cannot clear a newer print or leave an error', async () => {
-  let release, calls = 0
-  const { picker, window, prints } = setup([{ id: 'a', imageUrl: image, studentAnswer: 'old answer', referenceAnswer: 'solution' }], () => {
-    if (++calls === 1) return new Promise(resolve => { release = resolve })
-    return Promise.resolve(new Response('clean image', { headers: { 'Content-Type': 'image/png' } }))
+  let release, start, calls = 0
+  const started = new Promise(resolve => { start = resolve })
+  const { picker, window, prints } = setup([{ id: 'a', questionText: 'Find x', imageUrl: image }], () => {
+    if (++calls === 1) return new Promise(resolve => { release = resolve; start() })
+    return Promise.resolve(figure(0))
   })
   await picker.open()
   const first = picker.printWorksheet()
+  await started
   picker.finishPrinting()
   await picker.printWorksheet()
-  release(new Response('late old image', { headers: { 'Content-Type': 'image/png' } }))
+  release(figure(0))
   await first
   assert.equal(prints(), 1)
   assert.equal(picker.printing.value, true)
   assert.equal(picker.error.value, '')
-  assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
+  assert.equal(picker.printContent.value.get('a').figures[0], 'blob:worksheet-1')
   window.dispatchEvent(new Event('afterprint'))
 })
