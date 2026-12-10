@@ -2,39 +2,62 @@
   <section>
     <div class="cx-page-head">
       <div>
+        <p class="cx-eyebrow">TEACHERS</p>
         <h1>教师管理</h1>
         <p>把若愚统一认证（SignaCore）账户设为教师，并管理他们负责的学科。</p>
       </div>
-      <button type="button" class="cx-btn cx-btn-primary" @click="adding = { account: null, subjects: [] }">添加教师</button>
+      <button type="button" class="cx-btn cx-btn-primary" @click="adding = { account: null, subjects: [] }">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>添加教师
+      </button>
     </div>
-
-    <form class="cx-toolbar" @submit.prevent="search">
-      <input v-model="filters.keyword" class="cx-input" type="search" placeholder="按用户名或手机号搜索" aria-label="搜索教师">
-      <select v-model.number="filters.subject" class="cx-select" aria-label="学科" @change="search">
-        <option :value="0">全部学科</option>
-        <option v-for="s in SUBJECTS" :key="s.value" :value="s.value">{{ s.label }}</option>
-      </select>
-      <button type="submit" class="cx-btn">查询</button>
-    </form>
 
     <p v-if="notice" class="cx-alert cx-alert-ok" role="status">{{ notice }}</p>
     <p v-if="error" class="cx-alert" role="alert">{{ error }}</p>
 
     <div class="cx-card">
-      <div v-if="loading && !page" class="cx-state" aria-busy="true">正在加载…</div>
-      <div v-else-if="page && page.items.length === 0" class="cx-state">没有符合条件的教师</div>
+      <form class="cx-toolbar" @submit.prevent="search">
+        <input v-model="filters.keyword" class="cx-input cx-search keyword" type="search" placeholder="按用户名或手机号搜索" aria-label="搜索教师">
+        <select v-model.number="filters.subject" class="cx-select" aria-label="学科" @change="search">
+          <option :value="0">全部学科</option>
+          <option v-for="s in SUBJECTS" :key="s.value" :value="s.value">{{ s.label }}</option>
+        </select>
+        <button type="submit" class="cx-btn">查询</button>
+        <span v-if="page" class="cx-toolbar-end">共 <b>{{ page.total }}</b> 名教师</span>
+      </form>
+
+      <div v-if="loading && !page" class="cx-skeleton" aria-busy="true" aria-label="正在加载"><span v-for="n in 6" :key="n"></span></div>
+      <div v-else-if="page && page.items.length === 0" class="cx-state">
+        <span class="cx-state-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/></svg></span>
+        <strong>没有符合条件的教师</strong>
+      </div>
       <div v-else-if="page" class="cx-table-wrap">
         <table class="cx-table" :aria-busy="loading">
           <thead>
-            <tr><th>教师</th><th>手机号</th><th>学科</th><th>学生端权限</th><th>添加时间</th><th class="cx-actions">操作</th></tr>
+            <tr><th>教师</th><th>学科</th><th>学生端权限</th><th>添加时间</th><th class="cx-actions">操作</th></tr>
           </thead>
           <tbody>
             <tr v-for="row in page.items" :key="row.id">
-              <td><strong>{{ row.username || '未命名' }}</strong></td>
-              <td class="cx-muted">{{ row.phone || '—' }}</td>
-              <td><span v-for="s in row.subjects" :key="s" class="cx-tag">{{ label(SUBJECTS, s) }}</span></td>
-              <td><button type="button" class="cx-link" :disabled="!row.userId || saving" @click="accessRow = row">{{ row.studentPortalEnabled ? '已开通' : '未开通' }}</button></td>
-              <td class="cx-muted">{{ formatTime(row.createdAt) }}</td>
+              <td class="cx-cell-main">
+                <div class="cx-who">
+                  <span class="cx-avatar" :class="avatarTone(row.userId || row.phone)" aria-hidden="true">{{ (row.username || '师').slice(0, 1).toUpperCase() }}</span>
+                  <span class="cx-who-copy">
+                    <strong>{{ row.username || '未命名' }}</strong>
+                    <small class="cx-num">{{ row.phone || '无手机号' }}</small>
+                  </span>
+                </div>
+              </td>
+              <td data-label="学科"><span class="cx-tags"><span v-for="s in row.subjects" :key="s" class="cx-tag">{{ label(SUBJECTS, s) }}</span></span></td>
+              <td data-label="学生端权限">
+                <button
+                  type="button"
+                  class="access"
+                  :class="{ on: row.studentPortalEnabled }"
+                  :disabled="!row.userId || saving"
+                  :aria-label="`学生端权限：${row.studentPortalEnabled ? '已开通' : '未开通'}，点击更改`"
+                  @click="accessRow = row"
+                >{{ row.studentPortalEnabled ? '已开通' : '未开通' }}</button>
+              </td>
+              <td data-label="添加时间" class="cx-muted cx-num">{{ formatTime(row.createdAt) }}</td>
               <td class="cx-actions">
                 <button type="button" class="cx-link" :disabled="!row.userId" @click="editing = { row, subjects: [...row.subjects] }">学科</button>
                 <button type="button" class="cx-link cx-link-danger" @click="removing = row">移除</button>
@@ -44,17 +67,29 @@
         </table>
       </div>
       <div v-if="page && page.total > 0" class="cx-pager">
-        <span>共 {{ page.total }} 名 · 第 {{ page.page }} / {{ pageCount }} 页</span>
-        <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">上一页</button>
-        <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">下一页</button>
+        <span>第 {{ page.page }} / {{ pageCount }} 页</span>
+        <span class="cx-pager-nav">
+          <button type="button" class="cx-btn" :disabled="loading || page.page <= 1" @click="load(page.page - 1)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>上一页
+          </button>
+          <button type="button" class="cx-btn" :disabled="loading || page.page >= pageCount" @click="load(page.page + 1)">
+            下一页<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </span>
       </div>
     </div>
 
     <ConsoleDialog :open="adding !== null" title="添加教师" :locked="saving" @close="adding = null">
       <template v-if="adding">
-        <div v-if="adding.account" class="cx-list-row picked">
-          <div><strong>{{ accountLabel(adding.account) }}</strong><span class="cx-muted">{{ adding.account.phone || '无手机号' }}</span></div>
-          <button type="button" class="cx-link" @click="adding.account = null">重新选择</button>
+        <div v-if="adding.account" class="cx-field">
+          <span>账户</span>
+          <div class="cx-list"><div class="cx-list-row">
+            <div class="cx-who">
+              <span class="cx-avatar" :class="avatarTone(adding.account.userId)" aria-hidden="true">{{ accountLabel(adding.account).slice(0, 1).toUpperCase() }}</span>
+              <span class="cx-who-copy"><strong>{{ accountLabel(adding.account) }}</strong><small>{{ adding.account.phone || '无手机号' }}</small></span>
+            </div>
+            <button type="button" class="cx-link" @click="adding.account = null">重新选择</button>
+          </div></div>
         </div>
         <div v-else class="cx-field">
           <span>选择账户</span>
@@ -113,6 +148,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AccountSearch from '@shared/components/console/AccountSearch.vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { accountLabel, type ConsoleAccount } from '@shared/utils/consoleAccounts'
+import { avatarTone } from '@shared/composables/useConsoleCopy'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import { SUBJECTS, formatTime, label } from './options'
 
@@ -236,13 +272,46 @@ onMounted(() => { void load(1) })
 </script>
 
 <style scoped>
-.cx-toolbar .cx-input {
+.keyword {
   width: 240px;
 }
 
-.picked {
-  margin-bottom: 14px;
+.access {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 1px dashed var(--color-border-hover);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
+
+.access::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.access.on {
+  border: 1px solid transparent;
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+  font-weight: 500;
+}
+
+.access.on::before { opacity: 1; }
+.access:hover:not(:disabled) { border-color: var(--color-brand); }
+.access:disabled { cursor: not-allowed; opacity: 0.55; }
+.access:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .lead {
   margin-bottom: 12px;

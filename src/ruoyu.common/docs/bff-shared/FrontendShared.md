@@ -32,8 +32,8 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的极简欢迎页，以排版、留白和书本线稿呈现品牌；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 | `AccountSearch.vue`（`components/console/`） | `api`、`excludeIds`、`busyId?`、`searchPath?`；`pick` 事件 | 管理端 SignaCore 账户搜索框；类型与 `accountLabel` 在 `utils/consoleAccounts.ts` |
 | `LoginQuotesPanel.vue`（`components/console/`） | `api`、`readers?` | 管理端“激励语”标签页：AI 候选、手动添加、启停与删除；见 [LoginQuotes](./LoginQuotes.md) |
-| `ConsoleDialog.vue` | `open`、`title`、`width?`、`locked?`；默认 slot 与 `footer` slot；`close` 事件 | 管理端对话框：遮罩点击与 Esc 关闭，`locked` 时保存中不可关闭。 |
-| `ConsoleShell.vue` | `portalName`、`landingPath`、`apiBase?`；默认 slot 收到 `fetch`、`expire` | Portal 管理端页面外壳（ADR-0030）：品牌栏、管理员名与退出、登录卡片和错误提示；状态与请求见 [AdminConsole.Shared](./AdminConsole.md#frontend)。 |
+| `ConsoleDialog.vue` | `open`、`title`、`width?`、`locked?`；默认 slot 与 `footer` slot；`close` 事件 | 管理端对话框：遮罩点击与 Esc 关闭，`locked` 时保存中不可关闭；打开与关闭带淡入/上移过渡（减少动态效果时关闭），640px 以下改为底部弹出、按钮等宽。 |
+| `ConsoleShell.vue` | `portalName`、`landingPath`、`apiBase?`、`sections?`（`ConsoleSection`：`id`、`label`、`icon?`、`hint?`）；默认 slot 收到 `fetch`、`expire`、`section` | Portal 管理端页面外壳（ADR-0030）：1024px 起为深色侧栏导航（品牌、门户标识、`sections` 导航、管理员与退出），以下为顶栏加横向导航；当前区块记在 URL hash。未登录、过期与错误时显示登录卡片（宽屏左侧列出各区块的 `hint`）；状态与请求见 [AdminConsole.Shared](./AdminConsole.md#frontend)。 |
 
 ### 导航与断点
 
@@ -140,6 +140,7 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | `useStudentContext.ts` | `composables/useStudentContext.ts` | provide/inject 模式暴露 `currentStudentId` / `currentStudentIsDefault` / `students` / `selectedStudent` 等；两端 useAuth 内部 provide，共享组件通过 `useStudentContext()` inject 使用 |
 | `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` ref + `showToast(message, type?, duration?)` 函数）；两端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
 | `useLazyImage.ts` | `composables/useLazyImage.ts` | 基于 IntersectionObserver 的图片懒加载 hook；导出 `useLazyImage(containerRef, options?)` 返回 `{ state: { shouldLoad, loading, loaded, errored }, onLoad, onError }`；两端原 `composables/useLazyImage.ts` 字节级一致（101 行），已合并为共享版本，由两端 `RecordCard.vue` 共用 |
+| `useConsoleCopy.ts` | `composables/useConsoleCopy.ts` | 管理端：`useConsoleCopy()` 返回 `{ copied, failed, copy(value) }`，经 `copyText` 复制并短暂标记已复制或复制失败（学生页复制完整学生 ID）；`hasTextSelection()` 让整行可点的表格在选中文字时不打开该行；`avatarTone(key)` 为姓名首字头像返回稳定的 `tone-0`…`tone-4` |
 | `useFrameTransform.ts` | `composables/useFrameTransform.ts` | Writes a pan/zoom `ViewTransform` (`{ x, y, scale }`) straight to an element's `style.transform` as `translate3d(...) scale(...)`. `schedule(view)` batches gesture moves into one write per animation frame; `apply(view)` writes at once and drops a pending frame (discrete zoom, reset, gesture end); the last transform is re-applied when the target element is replaced. Used by `ImagePreview.vue` and the Teacher `HomeworkAnnotationEditor.vue` so dragging never re-renders the viewer |
 
 ### utils/

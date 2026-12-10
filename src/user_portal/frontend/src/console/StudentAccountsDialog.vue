@@ -6,10 +6,14 @@
 
       <div v-if="loading && accounts.length === 0" class="cx-state" aria-busy="true">正在加载…</div>
       <template v-else>
+        <div v-if="accounts.length" class="cx-list">
         <div v-for="a in accounts" :key="a.userId" class="cx-list-row">
-          <div>
-            <strong>{{ accountLabel(a) }}</strong>
-            <span class="cx-muted">{{ a.phone || '无手机号' }}</span>
+          <div class="cx-who">
+            <span class="cx-avatar" :class="avatarTone(a.userId)" aria-hidden="true">{{ accountLabel(a).slice(0, 1).toUpperCase() }}</span>
+            <span class="cx-who-copy">
+              <strong>{{ accountLabel(a) }}</strong>
+              <small>{{ a.phone || '无手机号' }}</small>
+            </span>
           </div>
           <button
             type="button"
@@ -19,9 +23,10 @@
             @click="unlink(a)"
           >{{ busyId === a.userId ? '正在解除…' : '解除' }}</button>
         </div>
+        </div>
         <p v-if="accounts.length === 0" class="cx-muted">还没有关联账户</p>
 
-        <h3 class="section">添加账户</h3>
+        <h3 class="cx-section-title section">添加账户</h3>
         <AccountSearch :api="api" :exclude-ids="accounts.map(a => a.userId)" :busy-id="busyId" @pick="link" />
       </template>
     </template>
@@ -33,6 +38,7 @@ import { ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import AccountSearch from '@shared/components/console/AccountSearch.vue'
+import { avatarTone } from '@shared/composables/useConsoleCopy'
 import { accountLabel, type ConsoleAccount, type ConsoleStudentRow } from './students'
 
 const props = defineProps<{ api: ConsoleApi, student: ConsoleStudentRow | null }>()
@@ -111,8 +117,6 @@ function unlink(account: ConsoleAccount) {
 }
 
 .section {
-  margin: 18px 0 8px;
-  font-size: 14px;
-  font-weight: 500;
+  margin-top: 22px;
 }
 </style>

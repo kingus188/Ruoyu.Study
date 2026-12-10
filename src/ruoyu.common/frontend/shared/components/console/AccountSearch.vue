@@ -2,17 +2,21 @@
   <div class="account-search">
     <input
       v-model="keyword"
-      class="cx-input"
+      class="cx-input cx-search"
       type="search"
       placeholder="输入用户名或手机号搜索（至少 2 个字符）"
       aria-label="搜索登录账户"
       @input="schedule"
     >
     <p v-if="message" class="cx-muted account-search-note" role="status">{{ message }}</p>
+    <div v-if="visible.length" class="cx-list account-results">
     <div v-for="account in visible" :key="account.userId" class="cx-list-row">
-      <div>
-        <strong>{{ accountLabel(account) }}</strong>
-        <span class="cx-muted">{{ account.phone || '无手机号' }}<template v-if="account.isActive === false"> · 已停用</template></span>
+      <div class="cx-who">
+        <span class="cx-avatar" :class="avatarTone(account.userId)" aria-hidden="true">{{ accountLabel(account).slice(0, 1).toUpperCase() }}</span>
+        <span class="cx-who-copy">
+          <strong>{{ accountLabel(account) }}</strong>
+          <small>{{ account.phone || '无手机号' }}<template v-if="account.isActive === false"> · 已停用</template></small>
+        </span>
       </div>
       <button
         type="button"
@@ -22,6 +26,7 @@
         @click="$emit('pick', account)"
       >{{ busyId === account.userId ? '正在添加…' : '添加' }}</button>
     </div>
+    </div>
   </div>
 </template>
 
@@ -29,6 +34,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import { accountLabel, type ConsoleAccount } from '@shared/utils/consoleAccounts'
+import { avatarTone } from '@shared/composables/useConsoleCopy'
 
 const props = withDefaults(defineProps<{
   api: ConsoleApi
@@ -87,6 +93,11 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 
 .account-search-note {
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+.account-results {
   margin-top: 8px;
 }
 </style>
