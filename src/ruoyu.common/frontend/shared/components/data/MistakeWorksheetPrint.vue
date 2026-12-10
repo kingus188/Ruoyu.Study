@@ -1,5 +1,8 @@
 <template>
-  <button v-if="!visible" type="button" class="worksheet-open" @click="open">打印试卷（PDF）</button>
+  <button v-if="!visible" type="button" class="worksheet-open" @click="open">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+    打印试卷<span class="worksheet-open-tag">PDF</span>
+  </button>
   <section v-if="visible" class="worksheet-builder" role="dialog" aria-labelledby="worksheet-builder-title">
     <div class="worksheet-builder-head">
       <div>
@@ -295,22 +298,48 @@ defineExpose({ open })
 </script>
 
 <style scoped>
+/* A compact tool button: the host list may place it at the end of its count row. */
 .worksheet-open {
   align-self: flex-start;
-  padding: 9px 14px;
-  border: 1px solid var(--color-brand);
-  border-radius: var(--radius-md);
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px 0 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
   color: var(--color-brand);
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color .2s var(--ease-out-quart), background-color .2s var(--ease-out-quart);
 }
 
 .worksheet-open:hover {
+  border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--role-accent-soft, var(--color-surface-subtle)) 60%, var(--color-surface-elevated));
+}
+
+.worksheet-open:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.worksheet-open-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
   background: var(--color-surface-subtle);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .06em;
 }
 
 .worksheet-builder {
+  flex: 1 0 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -374,7 +403,16 @@ defineExpose({ open })
 .worksheet-selection-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.worksheet-builder input[type="checkbox"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--color-brand);
   cursor: pointer;
 }
 
@@ -386,9 +424,11 @@ defineExpose({ open })
 
 .worksheet-primary,
 .worksheet-secondary {
-  padding: 8px 13px;
-  border-radius: var(--radius-md);
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -431,7 +471,8 @@ defineExpose({ open })
 }
 
 .worksheet-selection-number {
-  width: 24px;
+  flex: none;
+  width: 22px;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: 12px;

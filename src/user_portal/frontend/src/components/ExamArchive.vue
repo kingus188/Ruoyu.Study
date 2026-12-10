@@ -1,34 +1,46 @@
 <template>
-  <section class="ip-page exams" aria-label="考试档案" :aria-busy="busy">
+  <section ref="root" class="ip-page exams" aria-label="考试档案" :aria-busy="busy">
     <template v-if="screen === 'list'">
-      <button class="primary" @click="begin">＋　存入试卷</button>
-      <div v-if="filterSubjects.length" class="filters" aria-label="按学科筛选">
-        <button v-for="s in subjects.filter(s => !s.id || filterSubjects.includes(s.id))" :key="s.id" :aria-pressed="subject === s.id" @click="filterBy(s.id)">
-          {{ s.name }}
+      <div class="exams-toolbar">
+        <div v-if="filterSubjects.length" class="filters" role="group" aria-label="按学科筛选">
+          <button v-for="s in subjects.filter(s => !s.id || filterSubjects.includes(s.id))" :key="s.id" type="button" :aria-pressed="subject === s.id" @click="filterBy(s.id)">
+            {{ s.name }}
+          </button>
+        </div>
+        <button type="button" class="primary add" @click="begin">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          存入试卷
         </button>
       </div>
-      <p v-if="!rows.length && !busy && !error" class="hint">
-        暂无{{ subject ? subjectName(subject) : '' }}考试档案。
-      </p>
-      <div v-for="(exam, i) in rows" :key="exam.id">
-        <h3 v-if="exam.examDate.slice(0, 7) !== rows[i - 1]?.examDate.slice(0, 7)">
-          {{ exam.examDate.slice(0, 7).replace('-', ' 年 ') }} 月
-        </h3>
-        <button class="record" @click="open(exam)">
-          <span class="day">{{ exam.examDate.slice(-2) }}</span>
-          <span
-            ><strong>{{ subjectName(exam.subject) }} · {{ exam.title }}</strong>
-            <small>{{ exam.pageCount }} 页原卷 · {{ scoreText(exam) }}</small>
-            <small>{{ exam.analysisJob ? '已关联错题分析' : '待分析' }}</small></span
-          ><span>›</span>
-        </button>
+      <div v-if="!rows.length && !busy && !error" class="empty">
+        <span class="empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h3"/></svg></span>
+        <p class="hint">暂无{{ subject ? subjectName(subject) : '' }}考试档案。</p>
       </div>
-      <button v-if="more" :disabled="busy" @click="list(page + 1)">查看更多考试</button>
+      <section v-for="group in groups" :key="group.month" class="month" :aria-label="group.label">
+        <h3 class="month-label">{{ group.label }}<span>{{ group.items.length }} 场</span></h3>
+        <ul class="month-list">
+          <li v-for="exam in group.items" :key="exam.id">
+            <button type="button" class="record" @click="open(exam)">
+              <span class="day" aria-hidden="true"><b>{{ exam.examDate.slice(-2) }}</b><small>{{ weekday(exam.examDate) }}</small></span>
+              <span class="record-main">
+                <strong><span class="record-subject">{{ subjectName(exam.subject) }}</span>{{ exam.title }}</strong>
+                <small>{{ exam.pageCount }} 页原卷<i aria-hidden="true">·</i><span :class="{ 'score-pending': exam.score == null }">{{ scoreText(exam) }}</span></small>
+              </span>
+              <span class="status" :class="exam.analysisJob ? 'status--done' : 'status--todo'">{{ exam.analysisJob ? '已分析' : '待分析' }}</span>
+              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </li>
+        </ul>
+      </section>
+      <button v-if="more" type="button" class="more" :disabled="busy" @click="list(page + 1)">查看更多考试</button>
     </template>
     <template v-else-if="screen === 'create'">
-      <button class="back" :disabled="busy" @click="back">‹　考试档案</button>
+      <button type="button" class="back" aria-label="返回考试档案" :disabled="busy" @click="back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        考试档案
+      </button>
       <h2>存入试卷</h2>
-      <form @submit.prevent="save" @input="admissionId = newId()">
+      <form class="sheet" @submit.prevent="save" @input="admissionId = newId()">
         <fieldset :disabled="busy">
           <label
             >考试名称<input v-model.trim="title" required maxlength="100" placeholder="例如：十二月月考"
@@ -41,80 +53,88 @@
             >
             <label>考试日期<input v-model="date" type="date" required /></label>
           </div>
-          <h3>试卷照片</h3>
-          <label class="picker"
-            >＋ 添加照片<input type="file" accept="image/jpeg,image/png" multiple @change="pick"
-          /></label>
-          <p class="hint">按页序添加，最多 60 张，每张不超过 15 MiB。</p>
-          <ol v-if="photos.length" class="photos">
-            <li v-for="(photo, i) in photos" :key="photo.url">
-              <img :src="photo.url" :alt="'第 ' + (i + 1) + ' 页'" />
-              <small>第 {{ i + 1 }} 页</small>
-              <div>
-                <button
-                  type="button"
-                  :aria-label="'第 ' + (i + 1) + ' 页前移'"
-                  :disabled="!i"
-                  @click="move(i, -1)"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  :aria-label="'第 ' + (i + 1) + ' 页后移'"
-                  :disabled="i === photos.length - 1"
-                  @click="move(i, 1)"
-                >
-                  ›
-                </button>
-                <button type="button" :aria-label="'移除第 ' + (i + 1) + ' 页'" @click="remove(i)">×</button>
-              </div>
-            </li>
-          </ol>
-          <h3>卷面成绩 <small>（可后补）</small></h3>
-          <div class="pair">
-            <label>实得分<input v-model="score" type="number" step="any" min="0" placeholder="选填" /></label>
-            <label>满分<input v-model="maxScore" type="number" step="any" min="0" placeholder="选填" /></label>
+          <div class="field-group">
+            <h3>试卷照片<small v-if="photos.length">已添加 {{ photos.length }} 页</small></h3>
+            <label class="picker">
+              <span class="picker-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+              <span class="picker-copy"><strong>{{ photos.length ? '继续添加照片' : '添加试卷照片' }}</strong><small>按页序添加，最多 60 张，每张不超过 15 MiB</small></span>
+              <input class="visually-hidden" type="file" accept="image/jpeg,image/png" multiple @change="pick" />
+            </label>
+            <ol v-if="photos.length" class="photos">
+              <li v-for="(photo, i) in photos" :key="photo.url">
+                <img :src="photo.url" :alt="'第 ' + (i + 1) + ' 页'" />
+                <span class="photo-page">{{ i + 1 }}</span>
+                <div class="photo-tools">
+                  <button type="button" :aria-label="'第 ' + (i + 1) + ' 页前移'" :disabled="!i" @click="move(i, -1)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                  </button>
+                  <button type="button" :aria-label="'第 ' + (i + 1) + ' 页后移'" :disabled="i === photos.length - 1" @click="move(i, 1)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                  </button>
+                  <button type="button" class="photo-remove" :aria-label="'移除第 ' + (i + 1) + ' 页'" @click="remove(i)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                  </button>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div class="field-group">
+            <h3>卷面成绩<small>可以之后再补</small></h3>
+            <div class="pair">
+              <label>实得分<input v-model="score" type="number" step="any" min="0" placeholder="选填" /></label>
+              <label>满分<input v-model="maxScore" type="number" step="any" min="0" placeholder="选填" /></label>
+            </div>
           </div>
           <button class="primary" :disabled="!photos.length">{{ busy ? '正在保存…' : '保存到考试档案' }}</button>
         </fieldset>
       </form>
     </template>
     <template v-else-if="selected">
-      <button class="back" :disabled="busy" @click="back">‹　考试档案</button>
-      <h2>{{ subjectName(selected.subject) }} · {{ selected.title }}</h2>
-      <p class="hint">{{ selected.examDate }} · {{ selected.pageCount }} 页原卷</p>
-      <div class="score">
-        <span
-          >卷面成绩　<strong>{{ scoreText(selected) }}</strong></span
-        >
-        <button :disabled="busy" @click="toggleScore">{{ editing ? '取消' : '编辑成绩' }}</button>
-      </div>
-      <form v-if="editing" @submit.prevent="saveScore">
-        <fieldset :disabled="busy">
-          <div class="pair">
-            <label>实得分<input v-model="score" type="number" step="any" min="0" /></label>
-            <label>满分<input v-model="maxScore" type="number" step="any" min="0" /></label>
-          </div>
-          <button>保存成绩</button>
-        </fieldset>
-      </form>
-      <h3>原卷</h3>
-      <button v-if="imageUrl" class="original" aria-label="放大原卷" @click="zoom = true">
-        <img :src="imageUrl" :alt="'原卷第 ' + position + ' 页'" />
+      <button type="button" class="back" aria-label="返回考试档案" :disabled="busy" @click="back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        考试档案
       </button>
-      <button v-else-if="imageError" @click="loadImage">重新加载本页</button>
-      <p v-else class="hint">正在读取原卷…</p>
-      <div class="pager">
-        <button :disabled="position === 1" @click="turn(-1)">上一页</button
-        ><span>{{ position }} / {{ selected.pageCount }}</span>
-        <button :disabled="position === selected.pageCount" @click="turn(1)">下一页</button>
+      <header class="detail-head">
+        <h2><span class="record-subject">{{ subjectName(selected.subject) }}</span>{{ selected.title }}</h2>
+        <p class="hint">{{ selected.examDate }} · {{ selected.pageCount }} 页原卷</p>
+      </header>
+      <div class="score">
+        <span class="score-copy"
+          ><small>卷面成绩</small><strong :class="{ 'score-pending': selected.score == null }">{{ scoreText(selected) }}</strong></span
+        >
+        <button type="button" :disabled="busy" @click="toggleScore">{{ editing ? '取消' : '编辑成绩' }}</button>
+        <form v-if="editing" class="score-form" @submit.prevent="saveScore">
+          <fieldset :disabled="busy">
+            <div class="pair">
+              <label>实得分<input v-model="score" type="number" step="any" min="0" /></label>
+              <label>满分<input v-model="maxScore" type="number" step="any" min="0" /></label>
+            </div>
+            <button class="primary">保存成绩</button>
+          </fieldset>
+        </form>
+      </div>
+      <div class="viewer">
+        <h3>原卷</h3>
+        <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="zoom = true">
+          <img :src="imageUrl" :alt="'原卷第 ' + position + ' 页'" />
+        </button>
+        <button v-else-if="imageError" type="button" class="original original--state" @click="loadImage">本页读取失败，点击重新加载</button>
+        <p v-else class="original original--state hint">正在读取原卷…</p>
+        <div class="pager">
+          <button type="button" :disabled="position === 1" @click="turn(-1)">上一页</button
+          ><span>{{ position }} / {{ selected.pageCount }}</span>
+          <button type="button" :disabled="position === selected.pageCount" @click="turn(1)">下一页</button>
+        </div>
       </div>
       <ImagePreview v-if="imageUrl" v-model:visible="zoom" :image-urls="[imageUrl]" :initial-index="0" />
       <div class="analysis">
-        <p v-if="analysisText" role="status">{{ analysisText }}</p>
+        <div class="analysis-copy">
+          <h3>错题分析</h3>
+          <p role="status">{{ analysisText || '分析这份试卷后，判错的题会进入上传记录，核对后收录到错题本。' }}</p>
+        </div>
         <button
           v-if="!selected.analysisJob || analysisState === 'waiting'"
+          type="button"
           class="primary"
           :disabled="busy"
           @click="analyze"
@@ -123,23 +143,25 @@
         </button>
         <button
           v-else-if="analysisState === 'ready' || analysisState === 'failed'"
+          type="button"
           class="primary"
           @click="emit('review', selected.analysisJob)"
         >
           查看上传记录详情
         </button>
-        <button v-else-if="analysisState !== 'closed'" :disabled="busy" @click="readAnalysis">刷新分析状态</button>
+        <button v-else-if="analysisState !== 'closed'" type="button" :disabled="busy" @click="readAnalysis">刷新分析状态</button>
       </div>
     </template>
     <p v-if="error" class="error" role="alert">
-      {{ error }} <button v-if="screen === 'list'" @click="refresh">重试</button>
+      {{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button>
     </p>
-    <p v-if="busy && screen === 'list'" class="hint" role="status">正在读取考试档案…</p>
+    <p v-if="busy && screen === 'list'" class="hint loading" role="status">正在读取考试档案…</p>
   </section>
 </template>
 
+
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { worksheetPageUploader } from '@shared/composables/worksheetPages'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
@@ -185,6 +207,16 @@ const title = ref(''),
   score = ref<number | string>(''),
   maxScore = ref<number | string>('')
 const uploadPages = worksheetPageUploader()
+const root = ref<HTMLElement | null>(null)
+// List, form and detail share one scroll area; each screen opens from its top.
+function showTop() {
+  void nextTick(() => {
+    const view = root.value?.closest('.portal-view')
+    if (!view || !root.value) return
+    const top = root.value.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+    view.scrollTop = Math.max(0, Math.min(view.scrollTop, top - 24))
+  })
+}
 const photos = ref<{ file: File; url: string }[]>([]),
   admissionId = ref(''),
   editing = ref(false)
@@ -199,6 +231,25 @@ let generation = 0,
 let analysisTimer: ReturnType<typeof setTimeout> | undefined
 let analysisRequest = 0
 const subjectName = (id: number) => subjects[id]?.name || '未知学科'
+const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+// Date-only strings parse as UTC, so read the parts to keep the learner's calendar day.
+const weekday = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return y && m && d ? weekdays[new Date(y, m - 1, d).getDay()] : ''
+}
+const groups = computed(() => {
+  const months: { month: string; label: string; items: Exam[] }[] = []
+  for (const exam of rows.value) {
+    const month = exam.examDate.slice(0, 7)
+    let group = months[months.length - 1]
+    if (group?.month !== month) {
+      group = { month, label: month.replace('-', ' 年 ') + ' 月', items: [] }
+      months.push(group)
+    }
+    group.items.push(exam)
+  }
+  return months
+})
 const scoreText = (e: Exam) => (e.score == null ? '成绩待补' : e.score + ' / ' + e.maxScore + ' 分')
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -275,6 +326,7 @@ function begin() {
   admissionId.value = newId()
   error.value = ''
   emit('draft', true)
+  showTop()
 }
 function pick(event: Event) {
   const input = event.target as HTMLInputElement,
@@ -343,6 +395,7 @@ function back() {
   emit('draft', false)
   selected.value = null
   screen.value = 'list'
+  showTop()
   void list()
 }
 function open(exam: Exam) {
@@ -355,6 +408,7 @@ function open(exam: Exam) {
   error.value = ''
   analysisState.value = ''
   analysisText.value = ''
+  showTop()
   void loadImage()
   if (exam.analysisJob) void readAnalysis()
 }
@@ -477,158 +531,581 @@ defineExpose({ refresh })
 </script>
 
 <style scoped>
+/* The archive follows the portal's card language: grouped month lists, chip filters,
+   a paper picker for photos and quiet secondary buttons around one primary action. */
 .exams {
-  display: grid;
-  gap: 12px;
+  gap: 16px;
   color: var(--color-text-primary);
 }
-.exams button,
-.picker {
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--paper-high);
-  color: var(--color-text-primary);
-  padding: 8px 12px;
+.exams button {
   font: inherit;
+  cursor: pointer;
 }
 .exams button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
-.exams .primary {
-  background: var(--color-brand);
-  color: white;
-  font-weight: 600;
-  width: 100%;
-  padding: 12px;
+.exams button:focus-visible,
+.picker:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
-.exams h2,
+.exams h2 {
+  margin: 0;
+  font: 600 22px/1.3 var(--font-display);
+  letter-spacing: 0.02em;
+}
 .exams h3 {
   margin: 0;
-  font-family: var(--font-display);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: 600 15px/1.4 var(--font-display);
 }
-.exams small,
-.hint {
+.exams h3 small {
+  font: 400 12px/1.4 var(--font-sans);
   color: var(--color-text-muted);
+}
+.hint {
+  margin: 0;
+  color: var(--color-text-tertiary);
   font-size: 13px;
 }
-.filters,
-.pager,
-.score {
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons */
+.exams .primary,
+.more,
+.pager button,
+.score > button,
+.analysis > button,
+.error button,
+.original--state {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+.more:hover:not(:disabled),
+.pager button:hover:not(:disabled),
+.score > button:hover:not(:disabled),
+.analysis > button:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+}
+.exams .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--paper-high);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--color-brand) 80%, transparent);
+}
+.exams .primary:hover:not(:disabled) {
+  background: var(--color-brand-light);
+  border-color: var(--color-brand-light);
+}
+.back {
+  justify-self: start;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  margin: -4px 0 -6px -6px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+}
+.back:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
+}
+
+/* List */
+.exams-toolbar {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.exams-toolbar .add {
+  padding: 0 20px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .filters button {
-  border-radius: 18px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
   font-size: 13px;
-  padding: 5px 12px;
 }
 .filters [aria-pressed='true'] {
-  color: var(--color-brand);
-  background: var(--role-accent-soft);
   border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--paper-high);
+  font-weight: 600;
+}
+.month {
+  display: grid;
+  gap: 8px;
+}
+.month-label {
+  padding: 0 4px;
+  font: 600 13px/1.4 var(--font-sans) !important;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+.month-label span {
+  font-weight: 400;
+  color: var(--color-text-muted);
+  letter-spacing: 0;
+}
+.month-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+}
+.month-list li + li {
+  border-top: 1px solid var(--color-border-subtle);
 }
 .exams .record {
   width: 100%;
   display: grid;
-  grid-template-columns: 42px 1fr auto;
+  grid-template-columns: 46px minmax(0, 1fr) auto 16px;
   align-items: center;
-  gap: 12px;
-  text-align: left;
-  background: transparent;
+  gap: 14px;
+  padding: 14px 16px;
   border: 0;
-  border-bottom: 1px solid var(--color-border);
-  border-radius: 0;
-  padding: 12px 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  transition: background-color 0.2s var(--ease-out-quart);
 }
-.record small,
-.photos small {
-  display: block;
+.exams .record:hover {
+  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
 }
 .day {
+  display: grid;
+  justify-items: center;
+  padding: 6px 0 5px;
   border: 1px solid var(--color-border);
   border-top: 3px solid var(--color-brand);
-  border-radius: 5px;
-  text-align: center;
-  font:
-    24px/1.5 Georgia,
-    serif;
+  border-radius: 8px;
+  background: var(--paper-high);
+  line-height: 1;
 }
-.back {
-  justify-self: start;
+.day b {
+  font: 600 20px/1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.day small {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+.record-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.record-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/1.4 var(--font-display);
+}
+.record-subject {
+  margin-right: 8px;
+  color: var(--color-brand);
+}
+.record-main small {
+  color: var(--color-text-tertiary);
+  font-size: 12.5px;
+}
+.record-main i {
+  margin: 0 6px;
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+.score-pending {
+  color: var(--color-accent-yellow);
+}
+.status {
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.status--done {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+.status--todo {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-tertiary);
+}
+.chevron {
+  color: var(--color-text-muted);
+}
+.more {
+  justify-self: center;
+  align-self: center;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent);
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-tertiary);
+}
+.loading {
+  text-align: center;
+}
+
+/* Create */
+.sheet {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+}
+fieldset {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+fieldset input,
+fieldset select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--paper-high);
+  color: var(--color-text-primary);
+  font: 400 16px/1.4 var(--font-sans);
+}
+fieldset input:focus,
+fieldset select:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent);
 }
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-fieldset {
+.field-group {
   display: grid;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  gap: 14px;
-  min-width: 0;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-subtle);
 }
-fieldset label {
+.picker {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 14px !important;
+  padding: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-brand) 40%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--role-accent-soft) 55%, transparent);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
+}
+.picker:hover {
+  border-color: var(--color-brand);
+  background: var(--role-accent-soft);
+}
+.picker-icon {
   display: grid;
-  gap: 4px;
-  font-size: 14px;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--color-brand);
+  color: var(--paper-high);
 }
-fieldset input,
-fieldset select {
-  min-width: 0;
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--paper-high);
-  font: inherit;
+.picker-copy {
+  display: grid;
+  gap: 3px;
 }
-.picker input {
-  border: 0;
+.picker-copy strong {
+  font-size: 15px;
+  color: var(--color-brand);
+}
+.picker-copy small {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
 }
 .photos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  margin: 0;
   padding: 0;
-  gap: 8px;
+  list-style: none;
+}
+.photos li {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--paper-high);
 }
 .photos img {
   width: 100%;
-  height: 85px;
+  aspect-ratio: 3 / 4;
   object-fit: contain;
-  background: var(--role-accent-soft);
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
 }
-.photos button {
-  padding: 3px 7px;
+.photo-page {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  color: var(--paper-high);
+  font: 600 11px/22px var(--font-sans);
+  text-align: center;
 }
-.score,
-.pager {
+.photo-tools {
+  display: flex;
   justify-content: space-between;
 }
+.photo-tools button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-tertiary);
+}
+.photo-tools button:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
+}
+.photo-tools .photo-remove:hover:not(:disabled) {
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+}
+
+/* Detail */
+.detail-head {
+  display: grid;
+  gap: 4px;
+}
+.detail-head .record-subject {
+  margin-right: 10px;
+}
 .score {
-  background: var(--role-accent-soft);
-  padding: 10px;
-  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+}
+.score-copy {
+  display: grid;
+  gap: 2px;
+}
+.score-copy small {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.score-copy strong {
+  font: 600 22px/1.3 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.score-form {
+  flex-basis: 100%;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.viewer {
+  display: grid;
+  gap: 10px;
 }
 .exams .original {
-  background: var(--role-accent-soft);
-  padding: 12px;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-subtle);
+  cursor: zoom-in;
 }
 .original img {
-  max-height: 50vh;
+  display: block;
   width: 100%;
+  max-height: 60vh;
   object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 10px 24px -18px rgba(24, 34, 28, 0.5);
+}
+.exams .original--state {
+  min-height: 160px;
+  border-radius: var(--radius-lg);
+  cursor: default;
+}
+button.original--state {
+  cursor: pointer;
+}
+.pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.pager button:first-child {
+  justify-self: start;
+}
+.pager button:last-child {
+  justify-self: end;
+}
+.pager span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+}
+.analysis {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+}
+.analysis-copy {
+  display: grid;
+  gap: 4px;
+}
+.analysis-copy p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 .error {
-  color: var(--color-danger, #9e432f);
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-accent-red-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+  font-size: 14px;
 }
-.analysis p {
-  margin: 0 0 8px;
+.error button {
+  min-height: 32px;
+  margin-left: 8px;
+}
+
+@media (min-width: 760px) {
+  .analysis {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .sheet {
+    padding: 24px 28px;
+  }
+}
+@media (max-width: 600px) {
+  .exams-toolbar .add {
+    order: -1;
+    width: 100%;
+  }
+  .exams .record {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 13px 14px;
+  }
+  .chevron {
+    display: none;
+  }
+  .sheet {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exams button,
+  .exams .record,
+  .picker {
+    transition: none;
+  }
 }
 </style>

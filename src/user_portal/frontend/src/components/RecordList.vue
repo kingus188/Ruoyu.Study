@@ -39,19 +39,20 @@
 
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
-    <MistakeWorksheetPrint
-      v-if="activeCategory === 'mistake' && recordList.length"
-      :key="`${selectedStudent?.id}:${selectedSubject}`"
-      ref="worksheetPrinter"
-      :fetcher="apiFetch"
-      :student-id="selectedStudent?.id || ''"
-      :records="recordList"
-      :student-name="selectedStudent?.name"
-      :load-all="loadAllMistakeRecordsForPrint"
-    />
     <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
+      <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
+      <MistakeWorksheetPrint
+        v-if="activeCategory === 'mistake' && recordList.length"
+        :key="`${selectedStudent?.id}:${selectedSubject}`"
+        ref="worksheetPrinter"
+        :fetcher="apiFetch"
+        :student-id="selectedStudent?.id || ''"
+        :records="recordList"
+        :student-name="selectedStudent?.name"
+        :load-all="loadAllMistakeRecordsForPrint"
+      />
     </div>
 
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
@@ -1134,6 +1135,7 @@ const handleDetailDelete = (record: RecordItem) => {
 
 .list-stats {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 13px;
@@ -1141,6 +1143,16 @@ const handleDetailDelete = (record: RecordItem) => {
   padding: 8px 4px;
   border-bottom: 1px solid var(--color-border-subtle);
   margin-bottom: 4px;
+}
+
+.list-stats :deep(.worksheet-open) {
+  margin-left: auto;
+}
+
+.list-stats :deep(.worksheet-builder) {
+  margin-top: 6px;
+  color: var(--color-text-primary);
+  font-size: 14px;
 }
 
 .list-stats strong {

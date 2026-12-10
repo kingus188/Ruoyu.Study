@@ -51,7 +51,7 @@ async function run() {
     assert.equal(await page.locator('.portal-tabbar .active .tabbar-label').innerText(), '收录')
     await page.locator('.mistake-capture input[type=file]').setInputFiles(photo)
     await button('考试档案').click()
-    await button('＋　存入试卷').click()
+    await button('存入试卷').click()
     await page.getByLabel('考试名称').fill('数学月考')
     await page.locator('.exams input[type=file]').setInputFiles([photo, { ...photo, name:'paper2.png' }])
     await button('第 2 页前移').click()

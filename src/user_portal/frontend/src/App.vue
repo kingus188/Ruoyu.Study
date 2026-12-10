@@ -46,7 +46,7 @@
 
     <template v-else>
       <section v-if="activeTab === 'mistakes'" class="ip-page collection-header">
-        <h1>收录</h1>
+        <div class="page-overline"><span class="cn">收录</span><span lang="en">COLLECTION</span></div>
         <div class="collection-switch" role="group" aria-label="收录分类">
           <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
           <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
@@ -59,7 +59,7 @@
       <button v-else-if="activeTab === 'mistakes' && collection === 'exams'" class="ip-panel" @click="openStudentSelector">选择学生后查看考试档案</button>
       <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes' && collection === 'book'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
-        :fetcher="apiFetch" @reupload="startResubmission">
+        :fetcher="apiFetch" hide-overline @reupload="startResubmission">
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
@@ -455,11 +455,41 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
-.collection-header { display: grid; gap: 10px; padding-bottom: 0; }
-.collection-header h1 { margin: 0; font: 600 27px/1.25 var(--font-display); }
-.collection-switch { display: flex; background: var(--role-accent-soft); border-radius: 9px; padding: 3px; }
-.collection-switch button { flex: 1; padding: 9px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-secondary); }
-.collection-switch button[aria-pressed=true] { color: var(--color-brand); background: var(--paper-high); font-weight: 700; }
+/* 收录 keeps the shared eyebrow like every primary page; the switch sits under it and the section below follows with the page rhythm. */
+.collection-header { gap: 14px; margin-bottom: 18px; }
+.collection-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 360px;
+  padding: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+.collection-switch button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font: 500 14px/1 var(--font-sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+.collection-switch button:hover { color: var(--color-text-primary); }
+.collection-switch button[aria-pressed=true] {
+  color: var(--color-brand);
+  background: var(--color-surface-elevated);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px var(--color-border-subtle);
+}
+.collection-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+@media (max-width: 600px) { .collection-switch { max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .collection-switch button { transition: none; } }
 :global(.portal-view:has(.mistake-book > .extraction-dialog[open]) .collection-header) { display: none; }
 .plan-settings { display: grid; gap: 14px; }
 
@@ -470,31 +500,6 @@ const dismissTip = () => {
 .access-message button:first-of-type { background: var(--color-brand); color: var(--color-surface-elevated); }
 
 
-.page-overline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 1.2;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.page-overline::before {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: var(--color-brand);
-  opacity: 0.7;
-}
-
-.page-overline .cn {
-  color: var(--color-text-tertiary);
-  letter-spacing: 0.08em;
-}
 
 .vocabulary-area,
 .listening-area {
