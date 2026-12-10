@@ -1,4 +1,3 @@
-/** Version 4 UUID; plain-HTTP deployments have no crypto.randomUUID. */
 const UUID_BYTE_LENGTH = 16
 const RANDOM_BYTE_RANGE = 256
 const VERSION_BYTE_INDEX = 6
@@ -7,6 +6,7 @@ const VERSION_NIBBLE_MASK = 0x0f
 const VERSION_4_NIBBLE = 0x40
 const VARIANT_MASK = 0x3f
 const VARIANT_10 = 0x80
+/** Version 4 UUID; plain-HTTP deployments have no crypto.randomUUID. */
 export function newId() {
   const source = globalThis.crypto
   if (source && typeof source.randomUUID === 'function') return source.randomUUID()
