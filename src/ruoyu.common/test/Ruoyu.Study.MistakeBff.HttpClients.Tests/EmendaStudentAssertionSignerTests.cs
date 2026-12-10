@@ -117,7 +117,7 @@ internal sealed class EmendaSigningFixture : IDisposable
         };
     }
 
-    public void Verify(string assertion, string student)
+    public void Verify(string assertion, string student, string purpose = "worksheet-images-upload", string route = "/api/intake/extractions/images")
     {
         var segments = assertion.Split('.');
         Assert.Equal(3, segments.Length);
@@ -133,8 +133,8 @@ internal sealed class EmendaSigningFixture : IDisposable
         Assert.Equal(Options.StudentAssertionAudience, root.GetProperty("aud").GetString());
         Assert.Equal(Options.CallerName, root.GetProperty("caller").GetString());
         Assert.Equal(student, root.GetProperty("sub").GetString());
-        Assert.Equal("worksheet-images-upload", root.GetProperty("purpose").GetString());
-        Assert.Equal("/api/intake/extractions/images", root.GetProperty("route").GetString());
+        Assert.Equal(purpose, root.GetProperty("purpose").GetString());
+        Assert.Equal(route, root.GetProperty("route").GetString());
         var issued = root.GetProperty("iat").GetInt64();
         Assert.Equal(60, root.GetProperty("exp").GetInt64() - issued);
         Assert.InRange(issued, DateTimeOffset.UtcNow.AddSeconds(-10).ToUnixTimeSeconds(), DateTimeOffset.UtcNow.ToUnixTimeSeconds());

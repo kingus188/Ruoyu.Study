@@ -13,7 +13,7 @@ public sealed partial class EmendaHttpClient
         var path = $"api/intake/extractions/collection/{student:D}/{resource}";
         using var request = Request(method, path, body);
         request.Headers.Add("X-Emenda-Student-Assertion", signer.Sign(student.ToString("D"),
-            "worksheet-collection:" + method.Method, request.RequestUri!.AbsolutePath));
+            "worksheet-collection:" + method.Method, "/" + path.Split('?', 2)[0]));
         using var budget = Budget(ct, 120);
         try
         {
