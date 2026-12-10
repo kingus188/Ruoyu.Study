@@ -14,6 +14,9 @@ namespace Ruoyu.Study.Common.Oss;
 /// </summary>
 public static class ThumbnailHelper
 {
+    private const int DefaultMaxPixel = 800;
+    private const string JpegContentType = "image/jpeg";
+
     /// <summary>支持的缩略图尺寸及最大像素</summary>
     public static readonly Dictionary<string, int> SizeMap = new()
     {
@@ -69,7 +72,7 @@ public static class ThumbnailHelper
         IOssService ossService)
     {
         if (!SizeMap.TryGetValue(size, out var maxPixel))
-            maxPixel = 800;
+            maxPixel = DefaultMaxPixel;
 
         if (originalStream.CanSeek) originalStream.Position = 0;
         using var image = await GuardedImageDecoder.LoadAsync(originalStream);
@@ -91,7 +94,7 @@ public static class ThumbnailHelper
         var dir = Path.GetDirectoryName(pathWithoutBucketPrefix)?.Replace("\\", "/");
         var fileName = Path.GetFileName(thumbnailPath);
 
-        await ossService.UploadAsync(thumbnailStream, fileName, "image/jpeg", bucket, dir);
+        await ossService.UploadAsync(thumbnailStream, fileName, JpegContentType, bucket, dir);
 
         return thumbnailPath;
     }
