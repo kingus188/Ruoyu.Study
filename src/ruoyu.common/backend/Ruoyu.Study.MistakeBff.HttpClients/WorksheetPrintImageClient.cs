@@ -14,7 +14,23 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
     private const int ImageLimit = 16 * 1024 * 1024;
     private const int CoordinateScale = 1000;
     private const int MaxRegions = 8;
-    private static readonly SemaphoreSlim Slots = new(2, 2);
+
+    /// <summary>Number of locator requests allowed to run at the same time.</summary>
+    private const int MaxConcurrentRequests = 2;
+
+    /// <summary>Seconds before the locator request is abandoned.</summary>
+    private const int RequestTimeoutSeconds = 180;
+
+    /// <summary>Bytes buffered from the locator answer before it is parsed.</summary>
+    private const int ResponseBufferBytes = 32 * 1024;
+
+    /// <summary>Maximum height, in pixels, of the appended crop strip.</summary>
+    private const int MaxStripHeightPixels = 8192;
+
+    /// <summary>Maximum pixel count of the appended crop strip.</summary>
+    private const long MaxStripPixels = 16_000_000;
+
+    private static readonly SemaphoreSlim Slots = new(MaxConcurrentRequests, MaxConcurrentRequests);
     private const string Prompt = """
         Locate the printed figures needed to answer this exam question, including graphs, diagrams,
         tables, photos and graphical choices. Return JSON only, exactly one of:
@@ -49,7 +65,7 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
             throw new Failure(503);
         if (mediaType is not ("image/png" or "image/jpeg" or "image/webp")) throw new Failure(422);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(180));
+        deadline.CancelAfter(TimeSpan.FromSeconds(RequestTimeoutSeconds));
         ct = deadline.Token;
         if (!await Slots.WaitAsync(0, ct)) throw new Failure(429);
         try
@@ -80,7 +96,7 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
             });
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode) throw new Failure(response.StatusCode == HttpStatusCode.TooManyRequests ? 429 : 502);
-            await response.Content.LoadIntoBufferAsync(32 * 1024, ct);
+            await response.Content.LoadIntoBufferAsync(ResponseBufferBytes, ct);
             using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
             var regions = ReadRegions(body.RootElement, image.Width, image.Height);
             if (regions.Count == 0) return null;
@@ -146,7 +162,7 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
             pixels.Add((left, top, right, bottom));
         }
         // Never accept a whole-source picture, even if the locator labels it as a figure.
-        if (area == (long)width * height || stripHeight > 8192 || (long)stripWidth * stripHeight > 16_000_000)
+        if (area == (long)width * height || stripHeight > MaxStripHeightPixels || (long)stripWidth * stripHeight > MaxStripPixels)
             throw new Failure(422);
         return pixels;
     }
