@@ -45,7 +45,7 @@
           <label class="picker"
             >＋ 添加照片<input type="file" accept="image/jpeg,image/png" multiple @change="pick"
           /></label>
-          <p class="hint">按页序添加，最多 30 张，每张不超过 15 MiB。</p>
+          <p class="hint">按页序添加，最多 60 张，每张不超过 15 MiB。</p>
           <ol v-if="photos.length" class="photos">
             <li v-for="(photo, i) in photos" :key="photo.url">
               <img :src="photo.url" :alt="'第 ' + (i + 1) + ' 页'" />
@@ -140,6 +140,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { worksheetPageUploader } from '@shared/composables/worksheetPages'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 interface Exam {
@@ -183,6 +184,7 @@ const title = ref(''),
   date = ref(''),
   score = ref<number | string>(''),
   maxScore = ref<number | string>('')
+const uploadPages = worksheetPageUploader()
 const photos = ref<{ file: File; url: string }[]>([]),
   admissionId = ref(''),
   editing = ref(false)
@@ -279,10 +281,10 @@ function pick(event: Event) {
     files = Array.from(input.files || [])
   input.value = ''
   if (
-    files.length + photos.value.length > 30 ||
+    files.length + photos.value.length > 60 ||
     files.some((f) => !['image/jpeg', 'image/png'].includes(f.type) || !f.size || f.size > 15 * 1024 * 1024)
   ) {
-    error.value = '请选择最多 30 张 JPG 或 PNG，每张不超过 15 MiB。'
+    error.value = '请选择最多 60 张 JPG 或 PNG，每张不超过 15 MiB。'
     return
   }
   for (const file of files) photos.value.push({ file, url: URL.createObjectURL(file) })
@@ -317,19 +319,13 @@ async function save() {
   }
   busy.value = true
   error.value = ''
-  const data = new FormData()
-  for (const [key, val] of Object.entries({
-    title: title.value,
-    subject: examSubject.value,
-    examDate: date.value,
-    score: score.value,
-    maxScore: maxScore.value,
-  }))
-    data.append(key, String(val))
-  for (const photo of photos.value) data.append('pages', photo.file)
   try {
     const path = base + '/' + admissionId.value
-    await json(path, { method: 'PUT', body: data })
+    const pages = await uploadPages(props.studentId, photos.value.map(photo => photo.file),
+      (url, options) => json<{ imageId: string }>(url, options))
+    await json(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title.value, subject: examSubject.value, examDate: date.value,
+        score: score.value === '' ? null : Number(score.value), maxScore: maxScore.value === '' ? null : Number(maxScore.value), pages }) })
     const exam = await json<Exam>(path)
     releasePhotos()
     emit('draft', false)

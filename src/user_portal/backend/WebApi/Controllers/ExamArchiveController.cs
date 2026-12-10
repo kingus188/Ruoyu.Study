@@ -13,8 +13,8 @@ namespace WebApi.Controllers;
 public sealed class ExamArchiveController(StudentAuthorizationService authorization, SharedOriginalsAccess access,
     IHttpClientFactory factory, IEmendaHttpClient emenda) : ControllerBase
 {
-    private const long UploadLimit = 30L * 15 * 1024 * 1024 + 65536;
     private sealed record Exam(int PageCount, Guid? AnalysisJob);
+    private sealed record PageEnvelope(Guid[] Data);
     private sealed record Envelope(Exam Data);
 
     [HttpGet]
@@ -38,9 +38,15 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
             return File(await response.Content.ReadAsByteArrayAsync(ct), mime);
         }, ct);
 
-    [HttpPut("{id:guid}"), ForwardMultipart, RequestSizeLimit(UploadLimit)]
+    [HttpPut("~/api/students/{student:guid}/worksheet-pages"), Consumes("image/jpeg", "image/png"), RequestSizeLimit(15 * 1024 * 1024)]
+    public Task<IActionResult> UploadPageAsync(Guid student, CancellationToken ct) =>
+        AuthorizedAsync(student, (client, _) => Request.ContentType is "image/png" or "image/jpeg"
+            ? ForwardBodyAsync(client, $"api/students/{student:D}/worksheet-pages", Request.ContentType, ct)
+            : Task.FromResult<IActionResult>(StatusCode(415)), ct);
+
+    [HttpPut("{id:guid}"), Consumes("application/json"), RequestSizeLimit(8192)]
     public Task<IActionResult> SaveAsync(Guid student, Guid id, CancellationToken ct) =>
-        AuthorizedAsync(student, (client, path) => ForwardBodyAsync(client, $"{path}/{id:D}", "multipart/form-data", ct), ct);
+        AuthorizedAsync(student, (client, path) => ForwardBodyAsync(client, $"{path}/{id:D}", "application/json", ct), ct);
 
     [HttpPut("{id:guid}/score"), RequestSizeLimit(1024)]
     public Task<IActionResult> ScoreAsync(Guid student, Guid id, CancellationToken ct) =>
@@ -78,7 +84,7 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
             using var lookup = await client.GetAsync(path, ct);
             if (!lookup.IsSuccessStatusCode) return StatusCode((int)lookup.StatusCode);
             var exam = (await lookup.Content.ReadFromJsonAsync<Envelope>(ct))?.Data;
-            if (exam is not { PageCount: >= 1 and <= 30 }) return StatusCode(502);
+            if (exam is not { PageCount: >= 1 and <= 60 }) return StatusCode(502);
             EmendaJob job;
             if (exam.AnalysisJob is Guid bound)
                 job = await emenda.GetJobAsync(bound, ct);
@@ -120,23 +126,12 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
 
     private async Task<EmendaJob> SubmitPagesAsync(HttpClient client, string path, Guid student, int count, CancellationToken ct)
     {
-        // Spool one verified page at a time. An entire paper can exceed 400 MiB.
-        var files = new List<IFormFile>();
-        using var spool = new FileStream(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew,
-            FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-        for (var position = 1; position <= count; position++)
-        {
-            using var page = await client.GetAsync($"{path}/pages/{position}", HttpCompletionOption.ResponseHeadersRead, ct);
-            page.EnsureSuccessStatusCode();
-            var mime = page.Content.Headers.ContentType?.MediaType;
-            if (mime is not ("image/jpeg" or "image/png")) throw new InvalidDataException("Invalid exam page.");
-            await page.Content.LoadIntoBufferAsync(15 * 1024 * 1024, ct);
-            var start = spool.Position;
-            await page.Content.CopyToAsync(spool, ct);
-            files.Add(new FormFile(spool, start, spool.Position - start, "images", $"page-{position}")
-                { Headers = new HeaderDictionary(), ContentType = mime });
-        }
-        return await emenda.UploadAsync(student.ToString(), files, ct);
+        using var response = await client.GetAsync($"{path}/page-ids", ct);
+        response.EnsureSuccessStatusCode();
+        var manifest = await response.Content.ReadFromJsonAsync<PageEnvelope>(ct);
+        if (manifest?.Data is not { } pages || pages.Length != count || pages.Contains(Guid.Empty))
+            throw new InvalidDataException("Invalid exam page manifest.");
+        return await emenda.SubmitPagesAsync(student.ToString(), pages, ct);
     }
 
     private async Task<IActionResult> AuthorizedAsync(Guid student, Func<HttpClient, string, Task<IActionResult>> action, CancellationToken ct)

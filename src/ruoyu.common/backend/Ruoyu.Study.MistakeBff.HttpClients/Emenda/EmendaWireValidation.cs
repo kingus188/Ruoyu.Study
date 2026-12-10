@@ -67,7 +67,7 @@ internal static class EmendaWireValidation
             && job.ReanalysisScope is null or "upload" or "question"
             && (job.ReanalysisStatus is null || job.Status == "Succeeded" && job.ReanalysisStatus is "Queued" or "Running" or "Succeeded" or "Failed")
             && job.Version >= 0 && job.CreatedAt != default && job.UpdatedAt >= job.CreatedAt
-            && job.Sources.Count is >= 1 and <= EmendaHttpClient.MaxUploadImages && job.Sources.Select(s => s.Id).Distinct().Count() == job.Sources.Count);
+            && job.Sources.Count is >= 1 and <= 60 && job.Sources.Select(s => s.Id).Distinct().Count() == job.Sources.Count);
         foreach (var source in job.Sources)
         {
             RequireValidResponse(source.Id != Guid.Empty && !string.IsNullOrWhiteSpace(source.Path) && source.ContentType is "image/png" or "image/jpeg"

@@ -1,3 +1,4 @@
+import { worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
 
@@ -113,7 +114,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
   }
+  let uploadPages = worksheetPageUploader()
   function reset() {
+    uploadPages = worksheetPageUploader()
     listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
@@ -335,18 +338,19 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   async function upload() {
     if (!options.value?.canUpload || props.reviewer || uploading.value || !files.value.length) return
     const generation = epoch, submitted = [...files.value], studentId = props.studentId
-    const body = new FormData()
-    body.append('studentId', studentId)
-    submitted.forEach(file => body.append('images', file, file.name))
     uploadPercent.value = 0
     uploading.value = true
     uploadError.value = ''
     notice.value = ''
     try {
-      const result = await json<EmendaJob>(`${base()}/extractions`, {
-        method: 'POST', body,
-        onUploadProgress(percent) { if (isCurrent(generation)) uploadPercent.value = percent },
-      })
+      const signal = rootController.signal
+      const pages = await uploadPages(studentId, submitted,
+        async (path, init) => (await json<{ imageId: string }>(path, init, signal)).data,
+        percent => { if (isCurrent(generation)) uploadPercent.value = percent })
+      if (!isCurrent(generation)) return
+      const result = await json<EmendaJob>(`${base()}/extractions?${studentQuery()}`, {
+        method: 'POST', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
+      }, signal)
       if (!isCurrent(generation)) return
       admission.value = { id: result.data.id, count: submitted.length }
       files.value = []

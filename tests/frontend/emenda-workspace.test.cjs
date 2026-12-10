@@ -20,7 +20,8 @@ function page(handler, extra = {}) {
   const vueRuntime = { ...vue, onMounted: fn => fn(), onUnmounted: fn => lifecycle.push(fn) }
   function evaluate(source, requireModule) { const exports = {}; vm.runInContext(`(function(require,exports){${ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText}\n})`, context)(requireModule, exports); return exports }
   const composablePath = path.join(root, 'src/ruoyu.common/frontend/shared/composables/useEmendaWorkspace.ts')
-  const composable = evaluate(fs.readFileSync(composablePath, 'utf8'), () => vueRuntime)
+  const uploader = evaluate(fs.readFileSync(path.join(path.dirname(composablePath), 'worksheetPages.ts'), 'utf8'))
+  const composable = evaluate(fs.readFileSync(composablePath, 'utf8'), name => name === 'vue' ? vueRuntime : uploader)
   const filename = path.join(root, 'src/ruoyu.common/frontend/shared/components/data/EmendaWorkspace.vue')
   const { descriptor } = compiler.parse(fs.readFileSync(filename, 'utf8'))
   const script = compiler.compileScript(descriptor, { id: 'emenda' })
@@ -42,6 +43,7 @@ function page(handler, extra = {}) {
   return { props, ui, calls, timers, created, revoked, document, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
 function routes(url, options, state = {}) {
+  if (url.endsWith('/worksheet-pages')) return ok({ imageId: options.body.name })
   if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true })
   if (/\/extractions\?/.test(url)) return ok([state.job || job()], { hasMore: false })
   if (/\/images\//.test(url) || /\/sources\//.test(url)) return new Response(new Blob(['png'], { type: 'image/png' }))
@@ -191,30 +193,26 @@ test('source and crop retries stay keyed to the requested source/version/index',
   p.dispose()
 })
 
-test('unchanged manual upload retry freezes selected student and ordered image bytes without setting multipart content type', async () => {
-  const p = page((url, options) => options.method === 'POST' ? fail(409) : routes(url, options))
-  await flush()
-  const photos = [new File(['front bytes'], 'second.png', { type: 'image/png' }), new File(['back bytes'], 'first.jpg', { type: 'image/jpeg' })]
-  const payload = async body => ({
-    fields: Array.from(body.keys()), studentId: body.getAll('studentId'),
-    images: await Promise.all(body.getAll('images').map(async file => ({ name: file.name, type: file.type, bytes: Array.from(new Uint8Array(await file.arrayBuffer())) }))),
+test('a failed page retries independently and reordered receipts publish one manifest', async () => {
+  const photos = ['front.png', 'back.png'].map(name => new File([name], name, { type: 'image/png' }))
+  let failSecond = true
+  const p = page((url, options) => {
+    if (options.body === photos[1] && failSecond) { failSecond = false; return fail(503) }
+    if (options.method === 'POST') return fail(409)
+    return routes(url, options)
   })
+  await flush()
   p.ui.chooseFiles(photos)
-  photos.reverse()
-  await p.ui.upload(); await p.ui.upload()
-  const writes = p.calls.filter(call => call.options.method === 'POST')
-  assert.equal(writes.length, 2)
-  const first = await payload(writes[0].options.body)
-  assert.deepEqual(first.fields, ['studentId', 'images', 'images'])
-  assert.deepEqual(first.studentId, ['student-a'])
-  assert.deepEqual(first.images, [
-    { name: 'second.png', type: 'image/png', bytes: Array.from(Buffer.from('front bytes')) },
-    { name: 'first.jpg', type: 'image/jpeg', bytes: Array.from(Buffer.from('back bytes')) },
-  ])
-  assert.deepEqual(await payload(writes[1].options.body), first)
-  assert.ok(writes.every(write => write.options.headers === undefined)); assert.match(p.ui.uploadError.value, /冲突/)
-  p.ui.chooseFiles(photos); await p.ui.upload()
-  assert.deepEqual((await payload(p.calls.at(-1).options.body)).images, [...first.images].reverse())
+  await p.ui.upload()
+  assert.equal(p.calls.filter(c => c.options.method === 'POST').length, 0)
+  await p.ui.upload()
+  assert.deepEqual(p.calls.filter(c => c.options.method === 'PUT').map(c => c.options.body.name),
+    ['front.png', 'back.png', 'back.png'])
+  assert.deepEqual(JSON.parse(p.calls.at(-1).options.body).pages, photos.map(f => f.name))
+  p.ui.chooseFiles([...photos].reverse())
+  await p.ui.upload()
+  assert.deepEqual(JSON.parse(p.calls.at(-1).options.body).pages, ['back.png', 'front.png'])
+  assert.equal(p.calls.filter(c => c.options.method === 'PUT').length, 3)
   p.dispose()
 })
 
@@ -222,7 +220,8 @@ for (const stage of ['fetch', 'json']) test(`account change rejects stale upload
   const old = deferred(), current = deferred()
   let writes = 0
   const p = page((url, options) => {
-    if (options.method === 'POST') {
+    if (options.method === 'POST') return ok(job({ id: 'current-account-admission', status: 'AwaitingStart' }), {}, 202)
+    if (options.method === 'PUT') {
       if (++writes === 1) return stage === 'fetch' ? old.promise : { ok: true, status: 202, json: () => old.promise }
       return current.promise
     }
@@ -232,7 +231,7 @@ for (const stage of ['fetch', 'json']) test(`account change rejects stale upload
   p.ui.chooseFiles([new File(['old account'], 'old.png', { type: 'image/png' })])
   const oldUpload = p.ui.upload()
   await flush()
-  const oldRequest = p.calls.find(call => call.options.method === 'POST').options
+  const oldRequest = p.calls.find(call => call.options.method === 'PUT').options
   p.props.sessionKey = 'account-b:token-b'; await flush()
   assert.equal(oldRequest.signal.aborted, true)
   assert.equal(p.ui.files.value.length, 0)
@@ -250,9 +249,8 @@ for (const stage of ['fetch', 'json']) test(`account change rejects stale upload
   assert.equal(p.ui.admission.value, null)
   assert.deepEqual(Array.from(p.ui.files.value, file => file.name), ['current.png'])
   assert.ok(p.ui.jobs.value.every(job => job.id !== staleJob.id))
-  assert.equal(oldRequest.body.get('studentId'), 'student-a')
-  assert.equal(await oldRequest.body.get('images').text(), 'old account')
-  current.resolve(ok(job({ id: 'current-account-admission', status: 'Queued' }), {}, 202))
+  assert.equal(await oldRequest.body.text(), 'old account')
+  current.resolve(ok({ imageId: 'current-page' }))
   await currentUpload
   assert.equal(p.ui.admission.value.id, 'current-account-admission')
   assert.equal(p.ui.admission.value.count, 1)
@@ -283,7 +281,7 @@ test('30 ordered exam photos create one job and an oversized selection preserves
   const submitting = p.ui.upload()
   const request = p.calls.at(-1).options
   request.onUploadProgress(61)
-  assert.equal(p.ui.uploadPercent.value, 61)
+  assert.equal(p.ui.uploadPercent.value, 2)
   request.onUploadProgress(100)
   assert.equal(p.ui.admission.value, null)
   await p.ui.upload()
@@ -292,8 +290,8 @@ test('30 ordered exam photos create one job and an oversized selection preserves
   assert.equal(p.ui.admission.value.count, 30)
   const writes = p.calls.filter(call => call.options.method === 'POST')
   assert.equal(writes.length, 1)
-  assert.equal(writes[0].url, '/api/emenda/extractions')
-  assert.deepEqual(writes[0].options.body.getAll('images').map(file => file.name), photos.map(file => file.name))
+  assert.equal(writes[0].url, '/api/emenda/extractions?studentId=student-a')
+  assert.deepEqual(JSON.parse(writes[0].options.body).pages, photos.map(file => file.name))
   p.dispose()
 })
 

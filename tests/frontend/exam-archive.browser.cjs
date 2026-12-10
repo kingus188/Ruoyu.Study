@@ -11,6 +11,13 @@ async function run() {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
     const photo = { name: 'paper.png', mimeType: 'image/png', buffer: png }
     let exam, listReads = 0, starts = 0, closed = false
+    const receipts = []
+    await page.route('**/api/students/*/worksheet-pages', async route => {
+      assert.equal(route.request().method(), 'PUT')
+      assert.deepEqual(route.request().postDataBuffer(), png)
+      receipts.push(require('node:crypto').randomUUID())
+      await route.fulfill({ json: { success: true, data: { imageId: receipts.at(-1) } } })
+    })
     await page.route('**/api/students/*/exams**', route => {
       const req = route.request(), url = new URL(req.url()), parts = url.pathname.split('/').slice(5)
       const ok = data => route.fulfill({ json: { success: true, data } })
@@ -25,9 +32,10 @@ async function run() {
         return ok(closed ? { status: 'Closed' } : { status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
       }
       if (req.method() === 'PUT') {
-        const form = req.postDataBuffer().toString('utf8')
-        assert.match(form, /数学月考/)
-        assert.equal((form.match(/name="pages"/g) || []).length, 2)
+        const manifest = req.postDataJSON()
+        assert.equal(manifest.title, '数学月考')
+        assert.equal(receipts.length, 2)
+        assert.deepEqual(manifest.pages, receipts)
         exam = { id:parts[0], subject:2, title:'数学月考', examDate:'2026-12-08', pageCount:2, score:null, maxScore:null, analysisJob:null }
       }
       return ok(exam)

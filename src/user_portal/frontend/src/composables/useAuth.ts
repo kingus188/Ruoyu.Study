@@ -147,12 +147,12 @@ const setDefaultStudent = async (studentId: string | null) => {
 }
 
 // Fetch does not expose upload progress. This transport is used only for worksheet admission.
-function sendWorksheetPhotos(body: FormData, headers: Record<string, string>,
+function sendWorksheetPage(url: string, body: Blob, headers: Record<string, string>,
   signal: AbortSignal | null | undefined, progress: (percent: number) => void): Promise<Response> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted()
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/emenda/extractions')
+    xhr.open('PUT', url)
     for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
     const abort = () => xhr.abort()
     xhr.upload.onprogress = event => {
@@ -260,8 +260,8 @@ export function useAuth() {
       ...(options.headers as Record<string, string> || {}),
     }
     headers['Authorization'] = `Bearer ${token}`
-    if (url === '/api/emenda/extractions' && options.method === 'POST' && options.body instanceof FormData && options.onUploadProgress) {
-      return sendWorksheetPhotos(options.body, headers, options.signal, options.onUploadProgress)
+    if (url.endsWith('/worksheet-pages') && options.method === 'PUT' && options.body instanceof Blob && options.onUploadProgress) {
+      return sendWorksheetPage(url, options.body, headers, options.signal, options.onUploadProgress)
     }
     if (!(options.body instanceof FormData)) {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
