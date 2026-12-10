@@ -52,7 +52,7 @@ Historical Student uploads and the confirmed archive remain readable separately.
 
 ## Per-question review capabilities
 
-Pending mistakes open expanded. A confirmed mistake collapses to its question number, subject, grade and review status, both on opening the task and after confirmation. Expanding it allows inspection of the original answer, crops, explanation, evidence and saved root cause. Confirmed mistakes can be expanded for inspection and have no editing controls.
+Pending mistakes open expanded. A confirmed mistake collapses to its subject, grade, question number and review status, both on opening the task and after confirmation. Expanding it allows inspection of the original answer, crops, explanation, evidence and saved root cause. Confirmed mistakes can be expanded for inspection and have no editing controls.
 
 Recognized question text starts collapsed on desktop and mobile. **查看题干** reveals the full statement for one question, including its line breaks. The statement disclosure works independently of the answer and solution disclosure. Each upload question card shows judgment evidence and any saved root cause directly. On desktop and mobile, one disclosure starts collapsed and reveals the available student answer, reference answer and solution together. This applies to pending questions and to confirmed questions opened for inspection. Use **修改** for question adjustments. Confirmation preserves the stored cause, including an empty one. Deploy Emenda with the extraction v4 review contract before the Portal BFFs. Opening a record from the confirmed archive displays the solution immediately.
 
