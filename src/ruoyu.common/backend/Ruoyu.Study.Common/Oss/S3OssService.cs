@@ -168,21 +168,7 @@ public class S3OssService : IOssService
             // 如果不是缩略图路径，先删除关联缩略图
             if (!ThumbnailHelper.IsThumbnailPath(objectPath))
             {
-                var thumbnailPaths = ThumbnailHelper.GetAllThumbnailPaths(objectPath);
-                foreach (var thumbPath in thumbnailPaths)
-                {
-                    try
-                    {
-                        var removeThumbArgs = new RemoveObjectArgs()
-                            .WithBucket(_bucketName)
-                            .WithObject(thumbPath);
-                        await _internalClient.RemoveObjectAsync(removeThumbArgs);
-                    }
-                    catch
-                    {
-                        // 缩略图不存在时忽略
-                    }
-                }
+                await DeleteThumbnailsAsync(objectPath);
             }
 
             var removeObjectArgs = new RemoveObjectArgs()
@@ -256,6 +242,28 @@ public class S3OssService : IOssService
         }
 
         return objects;
+    }
+
+    /// <summary>
+    /// Removes every thumbnail generated for an object; a thumbnail that cannot be removed is ignored.
+    /// </summary>
+    private async Task DeleteThumbnailsAsync(string objectPath)
+    {
+        var thumbnailPaths = ThumbnailHelper.GetAllThumbnailPaths(objectPath);
+        foreach (var thumbPath in thumbnailPaths)
+        {
+            try
+            {
+                var removeThumbArgs = new RemoveObjectArgs()
+                    .WithBucket(_bucketName)
+                    .WithObject(thumbPath);
+                await _internalClient.RemoveObjectAsync(removeThumbArgs);
+            }
+            catch
+            {
+                // 缩略图不存在时忽略
+            }
+        }
     }
 
     private async Task EnsureBucketExistsAsync()
