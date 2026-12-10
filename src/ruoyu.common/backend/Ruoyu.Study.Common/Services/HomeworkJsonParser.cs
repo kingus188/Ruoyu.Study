@@ -223,6 +223,10 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Compares two values of the same declared type. Two null nodes are equivalent;
+    /// otherwise the typed values must match.
+    /// </summary>
     private static bool AreEquivalent(JsonNode? left, JsonNode? right, FieldType type)
     {
         if (left == null || right == null)
@@ -284,6 +288,10 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Safely reads a decimal through <c>JsonValue.TryGetValue&lt;T&gt;()</c>.
+    /// Non-decimal JSON values return false.
+    /// </summary>
     private static bool TryGetDecimal(JsonNode node, out decimal value)
     {
         if (node is JsonValue jsonValue && jsonValue.TryGetValue<decimal>(out var decimalValue))
@@ -324,6 +332,9 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Builds the invalid parse result returned for every rejected request.
+    /// </summary>
     private static ParseResult Invalid() => new() { IsValid = false };
 
     /// <summary>
