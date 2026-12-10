@@ -155,32 +155,8 @@ public static class HomeworkJsonParser
             if (node == null)
                 return Invalid();
 
-            switch (field.Type)
-            {
-                case FieldType.String:
-                    if (!TryGetString(node, out var strVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = strVal;
-                    break;
-
-                case FieldType.Int:
-                    if (!TryGetInt(node, out var intVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = intVal;
-                    break;
-
-                case FieldType.Decimal:
-                    if (!TryGetDecimal(node, out var decimalVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = decimalVal;
-                    break;
-
-                case FieldType.StringArray:
-                    if (!TryGetStringArray(node, out var arrVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = new JsonArray(arrVal.Select(v => JsonValue.Create(v)!).ToArray());
-                    break;
-            }
+            if (!TryNormalizeField(node, field, normalized))
+                return Invalid();
 
             if (extractStudentId && string.Equals(field.CanonicalName, "studentId", StringComparison.Ordinal))
             {
@@ -191,6 +167,42 @@ public static class HomeworkJsonParser
         }
 
         return new ParseResult { IsValid = true, Normalized = normalized, StudentId = studentId };
+    }
+
+    /// <summary>
+    /// Copies a present node into the normalized object using the field's declared type.
+    /// Returns false when the value does not match the declared type.
+    /// </summary>
+    private static bool TryNormalizeField(JsonNode node, FieldDefinition field, JsonObject normalized)
+    {
+        switch (field.Type)
+        {
+            case FieldType.String:
+                if (!TryGetString(node, out var strVal))
+                    return false;
+                normalized[field.CanonicalName] = strVal;
+                break;
+
+            case FieldType.Int:
+                if (!TryGetInt(node, out var intVal))
+                    return false;
+                normalized[field.CanonicalName] = intVal;
+                break;
+
+            case FieldType.Decimal:
+                if (!TryGetDecimal(node, out var decimalVal))
+                    return false;
+                normalized[field.CanonicalName] = decimalVal;
+                break;
+
+            case FieldType.StringArray:
+                if (!TryGetStringArray(node, out var arrVal))
+                    return false;
+                normalized[field.CanonicalName] = new JsonArray(arrVal.Select(v => JsonValue.Create(v)!).ToArray());
+                break;
+        }
+
+        return true;
     }
 
     /// <summary>
