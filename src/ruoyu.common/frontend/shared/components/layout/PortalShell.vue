@@ -1,15 +1,27 @@
 <template>
   <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
-    <aside v-if="isAuthenticated" class="portal-rail" aria-label="主导航">
-      <button class="rail-brand" type="button" @click="$emit('select', homeTab)">
-        <span class="rail-seal">若</span>
-        <span class="rail-brand-copy">
-          <b>若愚智库</b>
-          <small>RUOYU STUDY</small>
-        </span>
-      </button>
+    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed }" aria-label="主导航">
+      <div class="rail-head">
+        <button class="rail-brand" type="button" :aria-label="railCollapsed ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
+          <span class="rail-seal">若</span>
+          <span class="rail-brand-copy">
+            <b>若愚智库</b>
+            <small>RUOYU STUDY</small>
+          </span>
+        </button>
+        <button
+          class="rail-toggle"
+          type="button"
+          :aria-label="railCollapsed ? '展开侧栏' : '收起侧栏'"
+          :title="railCollapsed ? '展开侧栏' : '收起侧栏'"
+          :aria-expanded="!railCollapsed"
+          @click="toggleRail"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/><path :d="railCollapsed ? 'm13.5 10 2 2-2 2' : 'm16 10-2 2 2 2'"/></svg>
+        </button>
+      </div>
 
-      <div class="rail-role">
+      <div class="rail-role" :title="railCollapsed ? roleName : undefined">
         <span class="rail-role-dot"></span>
         <span class="rail-role-name">{{ roleName }}</span>
         <span class="rail-role-en">{{ roleEn }}</span>
@@ -28,7 +40,7 @@
           @click="$emit('select', tab.id)"
         >
           <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
-          <span class="rail-nav-label">{{ tab.label }}</span>
+          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed }">{{ tab.label }}</span>
           <span v-if="tab.badge" class="nav-badge rail-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
         </button>
       </nav>
@@ -171,6 +183,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { usePullRefresh } from '../../composables/usePullRefresh'
+import { useRailCollapse } from '../../composables/useRailCollapse'
 import { switchPortal } from '../../utils/portalSwitch'
 import { useToast } from '../../composables/useToast'
 import type { PortalRole } from '../../utils/portalAccess'
@@ -229,6 +242,8 @@ const emit = defineEmits<{
   students: []
   logout: []
 }>()
+
+const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapse()
 
 const switchTarget = ref<PortalRole | null>(null)
 const rememberTarget = ref(false)
@@ -686,11 +701,23 @@ const icons: Record<string, string> = {
 
   .portal-rail > * { position: relative; z-index: 1; }
 
+  .portal-rail {
+    z-index: 30;
+    transition: width 0.3s var(--ease-out-quart), padding 0.3s var(--ease-out-quart);
+  }
+
+  .rail-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .rail-brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     border: 0;
     background: transparent;
     color: var(--paper);
@@ -896,6 +923,120 @@ const icons: Record<string, string> = {
     color: rgba(243, 239, 230, 0.26);
   }
 
+  .rail-toggle {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(243, 239, 230, 0.46);
+    cursor: pointer;
+    transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
+  }
+
+  .rail-toggle:hover {
+    color: rgba(243, 239, 230, 0.9);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .rail-toggle:focus-visible,
+  .rail-brand:focus-visible {
+    outline: 2px solid var(--color-brand-lighter);
+    outline-offset: 1px;
+  }
+
+  /* Narrow rail: icons only. Text that would not fit is removed at once rather than squeezed, so the
+     width animation never wraps or spills; labels return as tooltips beside the icons. */
+  .portal-rail.is-collapsed {
+    width: 76px;
+    padding-left: 12px;
+    padding-right: 12px;
+    overflow: visible;
+  }
+
+  .is-collapsed .rail-head {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .is-collapsed .rail-brand {
+    flex: none;
+    padding: 0;
+  }
+
+  .is-collapsed .rail-brand-copy,
+  .is-collapsed .rail-role-name,
+  .is-collapsed .rail-role-en,
+  .is-collapsed .rail-account-copy,
+  .is-collapsed .rail-account > svg,
+  .is-collapsed .rail-signature {
+    display: none;
+  }
+
+  .is-collapsed .rail-role {
+    justify-content: center;
+    margin: 22px 0 12px;
+  }
+
+  .is-collapsed .rail-nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .is-collapsed .rail-badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 4px);
+    margin: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    box-shadow: 0 0 0 2px #1a251f;
+  }
+
+  .rail-tip {
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: #1d2a24;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(243, 239, 230, 0.08);
+    color: #fbf8f0;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    pointer-events: none;
+    transition: opacity 0.16s var(--ease-out-quart), transform 0.16s var(--ease-out-quart);
+  }
+
+  .rail-nav-item:hover .rail-tip,
+  .rail-nav-item:focus-visible .rail-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+
+  .is-collapsed .rail-foot {
+    display: flex;
+    justify-content: center;
+  }
+
+  .is-collapsed .rail-account {
+    width: auto;
+    padding: 5px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .is-collapsed .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+
   .portal-topbar { min-height: 69px; padding: 0 34px; }
 
   .portal-topbar::after {
@@ -925,5 +1066,9 @@ const icons: Record<string, string> = {
   .portal-topbar { padding-left: 44px; padding-right: 44px; }
   .portal-topbar::after { left: 44px; right: 44px; }
   .portal-view { padding-left: 44px; padding-right: 44px; }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .portal-rail, .rail-tip { transition: none; }
 }
 </style>
