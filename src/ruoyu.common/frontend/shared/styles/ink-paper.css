@@ -390,10 +390,12 @@ textarea::placeholder {
 @media (min-width: 1024px) {
   .global-toast { top: 81px; font-size: 13.5px; }
   body:has(.portal-rail) .global-toast { --toast-center: calc(50% + 137px); }
+  body:has(.portal-rail.is-collapsed) .global-toast { --toast-center: calc(50% + 38px); }
 }
 
 @media (min-width: 1280px) {
   body:has(.portal-rail) .global-toast { --toast-center: calc(50% + 143px); }
+  body:has(.portal-rail.is-collapsed) .global-toast { --toast-center: calc(50% + 38px); }
 }
 
 .global-toast-enter-active {

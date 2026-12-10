@@ -155,8 +155,10 @@ function updatePosition() {
   const width = panel.value.offsetWidth
   const height = panel.value.offsetHeight
   const inRail = !!props.anchor.closest('.portal-rail')
-  const left = inRail ? bounds.left : bounds.right - width
-  const top = inRail ? bounds.top - height - 12 : bounds.bottom + 12
+  // The narrow rail has no room above its avatar, so the menu opens beside it, bottoms aligned.
+  const beside = !!props.anchor.closest('.portal-rail.is-collapsed')
+  const left = beside ? bounds.right + 12 : inRail ? bounds.left : bounds.right - width
+  const top = beside ? bounds.bottom - height : inRail ? bounds.top - height - 12 : bounds.bottom + 12
   position.value = {
     left: `${Math.max(16, Math.min(left, window.innerWidth - width - 16))}px`,
     top: `${Math.max(16, Math.min(top, window.innerHeight - height - 16))}px`,

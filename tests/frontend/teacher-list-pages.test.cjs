@@ -486,6 +486,35 @@ test('the shell shows a badge only for a positive count and caps it at 99+', asy
   } finally { h.stop() }
 })
 
+test('the desktop rail collapses to icons with tooltips and remembers the choice in this browser', async () => {
+  const h = harness()
+  try {
+    const tabs = [{ id: 'review', label: '审核', icon: 'review', badge: 3 }, { id: 'me', label: '我的', icon: 'me' }]
+    const props = { role: 'teacher', roleName: '教师', roleEn: 'TEACHER', userName: '王老师', teachingSubjects: ['英语'], tabs, activeTab: 'review', isAuthenticated: true }
+    const shell = h.shell(props)
+    let view = shell.render()
+    const rail = () => view.classed('portal-rail')[0]
+    const toggle = () => view.classed('rail-toggle')[0]
+    assert.equal(rail().props.class.includes('is-collapsed'), false, 'the rail starts expanded')
+    assert.equal(toggle().props['aria-label'], '收起侧栏')
+    assert.equal(toggle().props['aria-expanded'], true)
+    assert.equal(view.classed('rail-tip').length, 0, 'expanded labels are plain text, not tooltips')
+
+    toggle().props.onClick(); await settle(); view = shell.render()
+    assert.equal(rail().props.class.includes('is-collapsed'), true)
+    assert.equal(toggle().props['aria-label'], '展开侧栏')
+    assert.equal(toggle().props['aria-expanded'], false)
+    assert.deepEqual(view.classed('rail-tip').map(textOf), ['审核', '我的'], 'each label becomes its icon tooltip and stays the accessible name')
+    assert.deepEqual(view.classed('rail-badge').map(textOf), ['3'], 'the pending badge stays visible')
+
+    view = h.shell(props).render()
+    assert.equal(rail().props.class.includes('is-collapsed'), true, 'a new page starts collapsed')
+    toggle().props.onClick(); await settle()
+    view = h.shell(props).render()
+    assert.equal(rail().props.class.includes('is-collapsed'), false, 'expanding again is remembered too')
+  } finally { h.stop() }
+})
+
 
 test('a failed list read shows the retry line without the empty state', async () => {
   const h = harness()
