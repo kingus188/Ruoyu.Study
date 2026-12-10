@@ -697,6 +697,8 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 .study-progress { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .study-progress-item { display: grid; gap: 4px; }
 .study-progress-text { display: flex; align-items: baseline; gap: 8px; font-size: 12px; letter-spacing: .04em; color: var(--color-text-tertiary); }
+/* The count keeps the Today card's progress typography at 13px; only the label is quieter. */
+.study-progress-text b { font-size: 13px; letter-spacing: 0; }
 .screening-book::before { content: '· '; }
 @media (max-width: 600px) {
   .study-progress-text.screening-progress { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; }
