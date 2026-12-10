@@ -18,6 +18,26 @@ public sealed class EmendaHttpClientTests
     private const string Secret = "private-service-key";
     private const string Canary = "private-body-token-url-student-canary";
 
+    [Theory]
+    [InlineData(400, "invalid_image", "WORKSHEET_INVALID_IMAGE")]
+    [InlineData(422, "image_dimensions_exceeded", "WORKSHEET_DIMENSIONS_EXCEEDED")]
+    [InlineData(400, "unexpected_detail", "EMENDA_INVALID_REQUEST")]
+    public async Task WorksheetPageErrorsPreserveOnlyRecognizedReasons(int status, string code, string expected)
+    {
+        using var signing = new EmendaSigningFixture();
+        using var http = new HttpClient(new Handler(_ => new HttpResponseMessage((HttpStatusCode)status)
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new { success = false, errorCode = code })
+        }));
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        using var body = new ByteArrayContent([1, 2, 3]);
+        var failure = await Assert.ThrowsAsync<EmendaFailureException>(() =>
+            client.CollectionAsync(Guid.NewGuid(), HttpMethod.Put, "worksheet-pages", body, false, default));
+        Assert.Equal(status, failure.StatusCode);
+        Assert.Equal(expected, failure.ErrorCode);
+    }
+
     [Fact]
     public async Task CollectionUsesTheServiceRouteForAssertionsBehindAProxyPrefix()
     {

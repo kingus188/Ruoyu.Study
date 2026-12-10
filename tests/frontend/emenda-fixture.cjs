@@ -50,6 +50,7 @@ function createFixture() {
         const body = raw ? JSON.parse(raw) : {}
         requests.push({ path: url.pathname + url.search, method: req.method, fields: Object.keys(body), multipart, bearerPresent: /^Bearer /.test(req.headers.authorization || '') })
         const ok = data => json({ success: true, data }), studentId = url.searchParams.get('studentId') || studentA
+        if (route.endsWith('/worksheet-pages/policy')) { ok({ maxUploadBytes: 15728640, maxInputEdge: 16384, maxInputPixels: 48000000, targetEdge: 8192, targetPixels: 16000000 }); return }
         if (route.endsWith('/worksheet-pages') && req.method === 'PUT') { ok({ imageId: require('node:crypto').randomUUID() }); return }
         if (route === '/api/auth/login-options') { json({ passwordEnabled: true, smsLoginEnabled: false }); return }
         if (route.endsWith('-login') || route === '/api/auth/me' || route === '/api/auth/refresh') { json(loginData(role)); return }

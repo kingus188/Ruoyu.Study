@@ -151,6 +151,8 @@ A successful check returns a boolean membership result. Missing account identity
 
 ### Submit an ordered worksheet
 
+`GET /api/students/{student}/worksheet-pages/policy` reports the effective maxUploadBytes, maxInputEdge, maxInputPixels, targetEdge and targetPixels. Both page endpoints require a mapped student. A dimension rejection returns 422 WORKSHEET_DIMENSIONS_EXCEEDED, an undecodable image returns 400 WORKSHEET_INVALID_IMAGE and an oversized request returns 413. Deploy Emenda with the policy endpoint first.
+
 `PUT /api/students/{student}/worksheet-pages` accepts one JPEG/PNG and returns its imageId. `POST /api/emenda/extractions?studentId=...` accepts a JSON array of 1–30 ordered IDs in the pages field. HTTP 202 returns the admitted job in `AwaitingStart`: analysis does not begin until `POST /api/emenda/extractions/{job}/start?studentId=` is called. See the [worksheet extraction contract](../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) for payload limits, status reads and rollout.
 
 ### 检查图片是否已存在

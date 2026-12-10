@@ -4,7 +4,7 @@ The student destination 收录 opens 错题本. Its other section, 考试档案,
 
 ## Archive flow
 
-Save an exam with one to sixty ordered JPEG/PNG photos. The optional section accepts a title, subject, exam date, earned score and maximum score. Each can be filled, changed or cleared later from 编辑考试资料 without uploading pages again. Untitled exams display 未命名试卷. Undated exams are grouped under 考试日期待补, and exams without a subject appear under 全部. Each file can be up to 15 MiB. The portal can read each original independently, including after a related worksheet task has been reviewed or removed. Saving an exam sends no extraction request.
+Save an exam with one to sixty ordered JPEG/PNG photos. The optional section accepts a title, subject, exam date, earned score and maximum score. Each can be filled, changed or cleared later from 编辑考试资料 without uploading pages again. Untitled exams display 未命名试卷. Undated exams are grouped under 考试日期待补, and exams without a subject appear under 全部. Each page uses the shared worksheet upload policy. The BFF caps the effective request at 15 MiB. Pages above the storage targets can be normalized on the client or in Emenda; the archive viewer opens the stored version. The portal can read each original independently, including after a related worksheet task has been reviewed or removed. Saving an exam sends no extraction request.
 
 Emenda stores exams, page IDs and private image bytes. The portal verifies the current account-to-student mapping and signs each call with its existing Emenda caller credentials. The detail view reads a medium preview; opening the viewer fetches the original. Saving a paper uses an idempotent exam ID and preserves subsequent metadata changes on replay.
 

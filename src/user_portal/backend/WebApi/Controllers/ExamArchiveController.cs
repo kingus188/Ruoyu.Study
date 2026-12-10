@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
@@ -8,7 +9,7 @@ namespace WebApi.Controllers;
 
 [ApiController, Authorize, Route("api/students/{student:guid}/exams")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExamArchiveController(StudentAuthorizationService authorization, IEmendaHttpClient emenda) : ControllerBase
+public sealed class ExamArchiveController(StudentAuthorizationService authorization, IEmendaHttpClient emenda, IConfiguration configuration) : ControllerBase
 {
     [HttpGet]
     public Task<IActionResult> ListAsync(Guid student, int page = 1, int? subject = null, CancellationToken ct = default) =>
@@ -23,7 +24,14 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
         ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/pages/{position}" +
             (size == null ? "" : "?size=" + Uri.EscapeDataString(size)), ct, image: true);
 
-    [HttpPut("~/api/students/{student:guid}/worksheet-pages"), Consumes("image/jpeg", "image/png"), RequestSizeLimit(15 * 1024 * 1024)]
+    private const int MaxPageBytes = 15 * 1024 * 1024;
+    private sealed record PagePolicy(int MaxUploadBytes, int MaxInputEdge, int MaxInputPixels, int TargetEdge, int TargetPixels);
+
+    [HttpGet("~/api/students/{student:guid}/worksheet-pages/policy")]
+    public Task<IActionResult> PagePolicyAsync(Guid student, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, "worksheet-pages/policy", ct);
+
+    [HttpPut("~/api/students/{student:guid}/worksheet-pages"), Consumes("image/jpeg", "image/png"), RequestSizeLimit(MaxPageBytes)]
     public Task<IActionResult> UploadPageAsync(Guid student, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, "worksheet-pages", ct);
 
@@ -60,8 +68,22 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
         try
         {
             var result = await emenda.CollectionAsync(student, method, resource, body, image, ct);
+            if (resource == "worksheet-pages/policy")
+            {
+                using var doc = JsonDocument.Parse(result.Bytes);
+                var policy = doc.RootElement.TryGetProperty("data", out var data)
+                    ? data.Deserialize<PagePolicy>(JsonSerializerOptions.Web) : null;
+                if (policy is not { MaxUploadBytes: > 0, TargetPixels: > 0, TargetEdge: > 0 } ||
+                    policy.TargetPixels > policy.MaxInputPixels || policy.TargetEdge > policy.MaxInputEdge)
+                    return StatusCode(502, new { success = false, errorCode = "EMENDA_INVALID_RESPONSE" });
+                var ingressBytes = configuration.GetValue<int?>("WorksheetUpload:IngressMaxBytes") ?? MaxPageBytes;
+                if (ingressBytes <= 0) return StatusCode(503, new { success = false, errorCode = "WORKSHEET_POLICY_UNAVAILABLE" });
+                var effectiveBytes = Math.Min(Math.Min(MaxPageBytes, ingressBytes), policy.MaxUploadBytes);
+                return Ok(new { success = true, data = policy with { MaxUploadBytes = effectiveBytes } });
+            }
             return File(result.Bytes, result.ContentType);
         }
+        catch (JsonException) { return StatusCode(502, new { success = false, errorCode = "EMENDA_INVALID_RESPONSE" }); }
         catch (EmendaFailureException e) { return StatusCode(e.StatusCode, new { success = false, errorCode = e.ErrorCode }); }
     }
 }
