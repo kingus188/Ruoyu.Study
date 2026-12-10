@@ -21,9 +21,9 @@
         <ul class="month-list">
           <li v-for="exam in group.items" :key="exam.id">
             <button type="button" class="record" @click="open(exam)">
-              <span class="day" aria-hidden="true"><b>{{ exam.examDate.slice(-2) }}</b><small>{{ weekday(exam.examDate) }}</small></span>
+              <span class="day" aria-hidden="true"><b>{{ exam.examDate?.slice(-2) || '—' }}</b><small>{{ exam.examDate ? weekday(exam.examDate) : '待补' }}</small></span>
               <span class="record-main">
-                <strong><span class="record-subject">{{ subjectName(exam.subject) }}</span>{{ exam.title }}</strong>
+                <strong><span v-if="exam.subject" class="record-subject">{{ subjectName(exam.subject) }}</span>{{ exam.title || '未命名试卷' }}</strong>
                 <small>{{ exam.pageCount }} 页原卷<i aria-hidden="true">·</i><span :class="{ 'score-pending': exam.score == null }">{{ scoreText(exam) }}</span></small>
               </span>
               <span class="status" :class="exam.analysisJob ? 'status--done' : 'status--todo'">{{ exam.analysisJob ? '已分析' : '待分析' }}</span>
@@ -34,26 +34,15 @@
       </section>
       <button v-if="more" type="button" class="more" :disabled="busy" @click="list(page + 1)">查看更多考试</button>
     </template>
-    <template v-else-if="screen === 'create'">
-      <button type="button" class="back" aria-label="返回考试档案" :disabled="busy" @click="back">
+    <template v-else-if="screen === 'create' || screen === 'edit'">
+      <button type="button" class="back" :aria-label="editing ? '取消编辑' : '返回考试档案'" :disabled="busy" @click="back">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-        考试档案
+        {{ editing ? '取消编辑' : '考试档案' }}
       </button>
-      <h2>存入试卷</h2>
-      <form class="sheet" @submit.prevent="save" @input="admissionId = newId()">
+      <h2>{{ editing ? '编辑考试资料' : '存入试卷' }}</h2>
+      <form class="sheet" @submit.prevent="editing ? saveDetails() : save()" @input="onFormInput">
         <fieldset :disabled="busy">
-          <label
-            >考试名称<input v-model.trim="title" required maxlength="100" placeholder="例如：十二月月考"
-          /></label>
-          <div class="pair">
-            <label
-              >学科<select v-model.number="examSubject">
-                <option v-for="s in subjects.slice(1)" :key="s.id" :value="s.id">{{ s.name }}</option>
-              </select></label
-            >
-            <label>考试日期<input v-model="date" type="date" :data-empty="!date || undefined" required /></label>
-          </div>
-          <div class="field-group">
+          <div v-if="!editing" class="photo-fields">
             <h3>试卷照片<small v-if="photos.length">已添加 {{ photos.length }} 页</small></h3>
             <label class="picker">
               <span class="picker-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
@@ -78,14 +67,26 @@
               </li>
             </ol>
           </div>
-          <div class="field-group">
-            <h3>卷面成绩<small>可以之后再补</small></h3>
-            <div class="pair">
-              <label>实得分<input v-model="score" type="number" step="any" min="0" placeholder="选填" /></label>
-              <label>满分<input v-model="maxScore" type="number" step="any" min="0" placeholder="选填" /></label>
+          <details class="optional-fields" :open="editing">
+            <summary>{{ editing ? '考试资料' : '补充考试资料（选填）' }}</summary>
+            <div class="fields">
+              <label>考试名称<input v-model.trim="title" maxlength="100" placeholder="例如：十二月月考" /></label>
+              <div class="pair">
+                <label>学科<select v-model="examSubject" aria-label="学科">
+                  <option :value="null">未填写</option>
+                  <option v-for="s in subjects.slice(1)" :key="s.id" :value="s.id">{{ s.name }}</option>
+                </select></label>
+                <label>考试日期<input v-model="date" type="date" :data-empty="!date || undefined" /></label>
+              </div>
+              <div class="pair">
+                <label>实得分<input v-model="score" type="number" step="any" min="0" placeholder="选填" /></label>
+                <label>满分<input v-model="maxScore" type="number" step="any" min="0" placeholder="选填" /></label>
+              </div>
             </div>
-          </div>
-          <button class="primary" :disabled="!photos.length">{{ busy ? '正在保存…' : '保存到考试档案' }}</button>
+          </details>
+          <button class="primary" :disabled="!editing && !photos.length">
+            {{ busy ? '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
+          </button>
         </fieldset>
       </form>
     </template>
@@ -95,23 +96,14 @@
         考试档案
       </button>
       <header class="detail-head">
-        <h2><span class="record-subject">{{ subjectName(selected.subject) }}</span>{{ selected.title }}</h2>
-        <p class="hint">{{ selected.examDate }} · {{ selected.pageCount }} 页原卷</p>
+        <h2><span v-if="selected.subject" class="record-subject">{{ subjectName(selected.subject) }}</span>{{ selected.title || '未命名试卷' }}</h2>
+        <p class="hint">{{ selected.examDate || '考试日期待补' }} · {{ selected.pageCount }} 页原卷</p>
       </header>
       <div class="score">
         <span class="score-copy"
           ><small>卷面成绩</small><strong :class="{ 'score-pending': selected.score == null }">{{ scoreText(selected) }}</strong></span
         >
-        <button type="button" :disabled="busy" @click="toggleScore">{{ editing ? '取消' : '编辑成绩' }}</button>
-        <form v-if="editing" class="score-form" @submit.prevent="saveScore">
-          <fieldset :disabled="busy">
-            <div class="pair">
-              <label>实得分<input v-model="score" type="number" step="any" min="0" /></label>
-              <label>满分<input v-model="maxScore" type="number" step="any" min="0" /></label>
-            </div>
-            <button class="primary">保存成绩</button>
-          </fieldset>
-        </form>
+        <button type="button" :disabled="busy" @click="editDetails">编辑考试资料</button>
       </div>
       <div class="viewer">
         <h3>原卷</h3>
@@ -167,9 +159,9 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 interface Exam {
   id: string
-  title: string
-  subject: number
-  examDate: string
+  title: string | null
+  subject: number | null
+  examDate: string | null
   score: number | null
   maxScore: number | null
   pageCount: number
@@ -193,7 +185,7 @@ const subjects = ['全部', '语文', '数学', '英语', '物理', '化学', '�
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/exams'
 const life = new AbortController()
 const filterSubjects = ref<number[]>([])
-const screen = ref<'list' | 'create' | 'detail'>('list'),
+const screen = ref<'list' | 'create' | 'edit' | 'detail'>('list'),
   rows = ref<Exam[]>([]),
   selected = ref<Exam | null>(null)
 const page = ref(1),
@@ -202,7 +194,7 @@ const page = ref(1),
   busy = ref(false),
   error = ref('')
 const title = ref(''),
-  examSubject = ref(2),
+  examSubject = ref<number | null>(null),
   date = ref(''),
   score = ref<number | string>(''),
   maxScore = ref<number | string>('')
@@ -218,8 +210,8 @@ function showTop() {
   })
 }
 const photos = ref<{ file: File; url: string }[]>([]),
-  admissionId = ref(''),
-  editing = ref(false)
+  admissionId = ref('')
+const editing = computed(() => screen.value === 'edit')
 const imageUrl = ref(''),
   originalUrl = ref(''),
   loadingOriginal = ref(false),
@@ -243,17 +235,20 @@ const weekday = (date: string) => {
 const groups = computed(() => {
   const months: { month: string; label: string; items: Exam[] }[] = []
   for (const exam of rows.value) {
-    const month = exam.examDate.slice(0, 7)
+    const month = exam.examDate?.slice(0, 7) || ''
     let group = months[months.length - 1]
     if (group?.month !== month) {
-      group = { month, label: `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`, items: [] }
+      group = { month, label: month ? `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月` : '考试日期待补', items: [] }
       months.push(group)
     }
     group.items.push(exam)
   }
   return months
 })
-const scoreText = (e: Exam) => (e.score == null ? '成绩待补' : e.score + ' / ' + e.maxScore + ' 分')
+function scoreText(e: Exam) {
+  if (e.score == null) return e.maxScore == null ? '成绩待补' : '满分 ' + e.maxScore + ' 分'
+  return e.maxScore == null ? e.score + ' 分' : e.score + ' / ' + e.maxScore + ' 分'
+}
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   bytes[6] = (bytes[6]! & 15) | 64
@@ -288,6 +283,10 @@ async function list(next = 1) {
       base + '?page=' + next + (subject.value ? '&subject=' + subject.value : ''),
     )
     if (token !== generation) return
+    if (subject.value && !data.subjects.includes(subject.value)) {
+      filterBy(0)
+      return
+    }
     filterSubjects.value = data.subjects
     rows.value = next === 1 ? data.items : [...rows.value, ...data.items]
     page.value = next
@@ -323,10 +322,8 @@ function begin() {
   releasePhotos()
   screen.value = 'create'
   title.value = ''
-  examSubject.value = subject.value || 2
-  const local = new Date()
-  local.setMinutes(local.getMinutes() - local.getTimezoneOffset())
-  date.value = local.toISOString().slice(0, 10)
+  examSubject.value = null
+  date.value = ''
   score.value = ''
   maxScore.value = ''
   admissionId.value = newId()
@@ -359,22 +356,29 @@ function remove(i: number) {
   if (p) URL.revokeObjectURL(p.url)
   admissionId.value = newId()
 }
+function onFormInput() {
+  if (!editing.value) admissionId.value = newId()
+}
+function formDetails() {
+  return {
+    title: title.value.trim() || null,
+    subject: examSubject.value,
+    examDate: date.value || null,
+    score: score.value === '' ? null : Number(score.value),
+    maxScore: maxScore.value === '' ? null : Number(maxScore.value),
+  }
+}
 function scoresValid() {
-  return (
-    (score.value === '' && maxScore.value === '') ||
-    (score.value !== '' &&
-      maxScore.value !== '' &&
-      +maxScore.value > 0 &&
-      +score.value >= 0 &&
-      +score.value <= +maxScore.value)
-  )
+  const { score, maxScore } = formDetails()
+  if ((score != null && score < 0) || (maxScore != null && maxScore <= 0) ||
+      (score != null && maxScore != null && score > maxScore)) {
+    error.value = '实得分不能为负，满分须大于零。两项都填写时，实得分不能超过满分。'
+    return false
+  }
+  return true
 }
 async function save() {
-  if (busy.value) return
-  if (!scoresValid()) {
-    error.value = '请同时填写实得分和满分，或都留空。实得分不能超过满分。'
-    return
-  }
+  if (busy.value || !photos.value.length || !scoresValid()) return
   busy.value = true
   error.value = ''
   try {
@@ -382,11 +386,9 @@ async function save() {
     const pages = await uploadPages(props.studentId, photos.value.map(photo => photo.file),
       (url, options) => json<{ imageId: string }>(url, options))
     await json(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: title.value, subject: examSubject.value, examDate: date.value,
-        score: score.value === '' ? null : Number(score.value), maxScore: maxScore.value === '' ? null : Number(maxScore.value), pages }) })
+      body: JSON.stringify({ ...formDetails(), pages }) })
     const exam = await json<Exam>(path)
     releasePhotos()
-    emit('draft', false)
     open(exam)
   } catch (e) {
     error.value = failed(e)
@@ -395,6 +397,10 @@ async function save() {
   }
 }
 function back() {
+  if (editing.value && selected.value) {
+    open(selected.value)
+    return
+  }
   clearTimeout(analysisTimer)
   releasePhotos()
   clearImage()
@@ -405,11 +411,11 @@ function back() {
   void list()
 }
 function open(exam: Exam) {
+  emit('draft', false)
   generation++
   busy.value = false
   selected.value = exam
   screen.value = 'detail'
-  editing.value = false
   position.value = 1
   error.value = ''
   analysisState.value = ''
@@ -457,28 +463,31 @@ function turn(delta: number) {
   position.value += delta
   void loadImage()
 }
-function toggleScore() {
-  editing.value = !editing.value
-  score.value = selected.value?.score ?? ''
-  maxScore.value = selected.value?.maxScore ?? ''
-}
-async function saveScore() {
+function editDetails() {
   const exam = selected.value
-  if (!exam || busy.value) return
-  if (!scoresValid()) {
-    error.value = '请检查实得分和满分，或都留空。'
-    return
-  }
+  if (!exam) return
+  title.value = exam.title ?? ''
+  examSubject.value = exam.subject
+  date.value = exam.examDate ?? ''
+  score.value = exam.score ?? ''
+  maxScore.value = exam.maxScore ?? ''
+  emit('draft', true)
+  screen.value = 'edit'
+  error.value = ''
+  showTop()
+}
+async function saveDetails() {
+  const exam = selected.value
+  if (!exam || busy.value || !scoresValid()) return
   busy.value = true
   error.value = ''
-  const body = {
-    score: score.value === '' ? null : +score.value,
-    maxScore: maxScore.value === '' ? null : +maxScore.value,
-  }
+  const details = formDetails()
   try {
-    await json(base + '/' + exam.id + '/score', { method: 'PUT', body: JSON.stringify(body) })
-    Object.assign(exam, body)
-    editing.value = false
+    await json(base + '/' + exam.id + '/details', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
+    })
+    Object.assign(exam, details)
+    open(exam)
   } catch (e) {
     error.value = failed(e)
   } finally {
@@ -880,9 +889,19 @@ fieldset select:focus {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.field-group {
+.photo-fields,
+.fields {
   display: grid;
-  gap: 10px;
+  gap: 12px;
+}
+.optional-fields summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}
+.optional-fields[open] summary {
+  margin-bottom: 12px;
+}
+.optional-fields {
   padding-top: 16px;
   border-top: 1px solid var(--color-border-subtle);
 }
@@ -1017,11 +1036,6 @@ fieldset select:focus {
 .score-copy strong {
   font: 600 22px/1.3 var(--font-display);
   font-variant-numeric: lining-nums tabular-nums;
-}
-.score-form {
-  flex-basis: 100%;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border-subtle);
 }
 .viewer {
   display: grid;

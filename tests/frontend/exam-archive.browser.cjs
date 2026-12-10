@@ -23,20 +23,20 @@ async function run() {
       const ok = data => route.fulfill({ json: { success: true, data } })
       if (!parts.length) {
         listReads++
-        return ok({ items: exam && (!url.searchParams.has('subject') || url.searchParams.get('subject') === '2') ? [exam] : [], subjects: [2,3], hasMore: false })
+        return ok({ items: exam && (!url.searchParams.has('subject') || url.searchParams.get('subject') === String(exam.subject)) ? [exam] : [], subjects: [2,3], hasMore: false })
       }
       if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
-      if (parts[1] === 'score') { Object.assign(exam, req.postDataJSON()); return ok({}) }
+      if (parts[1] === 'details') { Object.assign(exam, req.postDataJSON()); return ok({}) }
       if (parts[1] === 'analysis') {
         if (req.method() === 'POST') { starts++; exam.analysisJob = 'sample-job'; return ok({ id: exam.analysisJob }) }
         return ok(closed ? { status: 'Closed', summary:{ total:4, incorrect:2, uncertain:1 } } : { status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
       }
       if (req.method() === 'PUT') {
         const manifest = req.postDataJSON()
-        assert.equal(manifest.title, '数学月考')
+        for (const field of ['title', 'subject', 'examDate', 'score', 'maxScore']) assert.equal(manifest[field], null)
         assert.equal(receipts.length, 2)
         assert.deepEqual(manifest.pages, receipts)
-        exam = { id:parts[0], subject:2, title:'数学月考', examDate:'2026-12-08', pageCount:2, score:null, maxScore:null, analysisJob:null }
+        exam = { id:parts[0], ...manifest, pageCount:2, score:null, maxScore:null, analysisJob:null }
       }
       return ok(exam)
     })
@@ -52,7 +52,8 @@ async function run() {
     await page.locator('.mistake-capture input[type=file]').setInputFiles(photo)
     await button('考试档案').click()
     await button('存入试卷').click()
-    await page.getByLabel('考试名称').fill('数学月考')
+    assert(await button('保存到考试档案').isDisabled())
+    assert(!(await page.getByLabel('考试名称').isVisible()))
     await page.locator('.exams input[type=file]').setInputFiles([photo, { ...photo, name:'paper2.png' }])
     await button('第 2 页前移').click()
     await button('错题本').click()
@@ -63,14 +64,26 @@ async function run() {
     assert.equal(starts, 0)
     await button('下一页').click()
     await page.getByText('2 / 2', {exact:true}).waitFor()
-    await button('编辑成绩').click()
+    await page.getByRole('heading', {name:'未命名试卷'}).waitFor()
+    await button('返回考试档案').click()
+    await page.getByRole('heading', {name:/考试日期待补/}).waitFor()
+    await page.locator('.exams .record').click()
+    await button('编辑考试资料').click()
+    await page.getByLabel('考试名称').fill('数学月考')
+    await page.getByLabel('学科', {exact:true}).selectOption('2')
+    await page.getByLabel('考试日期').fill('2026-12-08')
     await page.getByLabel('实得分').fill('92.5')
+    await button('保存资料').click()
+    await page.getByText('92.5 分', {exact:true}).waitFor()
+    await button('编辑考试资料').click()
+    assert.equal(await page.getByLabel('考试名称').inputValue(), '数学月考')
     await page.getByLabel('满分', {exact:true}).fill('100')
-    await button('保存成绩').click()
+    await button('保存资料').click()
     await page.getByText('92.5 / 100 分', {exact:true}).waitFor()
     await button('开始分析错题').click()
     await page.getByText('识别 3 题 · 判错 1 题 · 待核实 1 题').waitFor()
     assert.equal(starts, 1)
+    assert.equal(receipts.length, 2)
     await button('查看上传记录详情').click()
     const review = page.getByRole('dialog', {name:'上传记录详情'})
     await review.waitFor()
