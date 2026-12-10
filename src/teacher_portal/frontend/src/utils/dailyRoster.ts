@@ -72,15 +72,26 @@ export function isBacklog(row: VocabularyRosterRow): boolean {
   return !!row.plan && row.dueReviews != null && row.dueReviews >= BACKLOG_GROUPS * row.plan.dailyNewWords
 }
 
+/** Weights order the roster reminders; the heaviest reminder comes first. */
+const UNREAD_WEIGHT = 0
+const UNSET_WEIGHT = 60
+/** A run of missed days outweighs every single-day reminder. */
+const MISSED_RUN_WEIGHT = 100
+/** Days in a row before the roster reports a run of missed days. */
+const MISSED_RUN_DAYS = 3
+const YESTERDAY_MISSED_WEIGHT = 90
+const BACKLOG_WEIGHT = 50
+const ERRORS_WEIGHT = 40
+
 export function vocabularyFlags(row: VocabularyRosterRow): RosterFlag[] {
-  if (!row.available) return [{ key: 'unavailable', label: '读取失败', tone: 'warn', weight: 0 }]
+  if (!row.available) return [{ key: 'unavailable', label: '读取失败', tone: 'warn', weight: UNREAD_WEIGHT }]
   const flags: RosterFlag[] = []
-  if (!row.plan) flags.push({ key: 'unset', label: '未设置', tone: 'warn', weight: 60 })
+  if (!row.plan) flags.push({ key: 'unset', label: '未设置', tone: 'warn', weight: UNSET_WEIGHT })
   const run = missedRun(row)
-  if (run >= 3) flags.push({ key: 'missed', label: `已 ${run} 天未完成`, tone: 'bad', weight: 100 + run })
-  else if (row.checkIns && checkInState(row, shiftDate(row.checkIns.today, -1)) === 'missed') flags.push({ key: 'missed', label: '昨天未完成', tone: 'bad', weight: 90 })
-  if (isBacklog(row)) flags.push({ key: 'backlog', label: '复习积压', tone: 'warn', weight: 50 })
-  if ((row.errorProne?.total ?? 0) >= MANY_ERRORS) flags.push({ key: 'errors', label: '易错词偏多', tone: 'warn', weight: 40 })
+  if (run >= MISSED_RUN_DAYS) flags.push({ key: 'missed', label: `已 ${run} 天未完成`, tone: 'bad', weight: MISSED_RUN_WEIGHT + run })
+  else if (row.checkIns && checkInState(row, shiftDate(row.checkIns.today, -1)) === 'missed') flags.push({ key: 'missed', label: '昨天未完成', tone: 'bad', weight: YESTERDAY_MISSED_WEIGHT })
+  if (isBacklog(row)) flags.push({ key: 'backlog', label: '复习积压', tone: 'warn', weight: BACKLOG_WEIGHT })
+  if ((row.errorProne?.total ?? 0) >= MANY_ERRORS) flags.push({ key: 'errors', label: '易错词偏多', tone: 'warn', weight: ERRORS_WEIGHT })
   return flags.sort((a, b) => b.weight - a.weight)
 }
 
