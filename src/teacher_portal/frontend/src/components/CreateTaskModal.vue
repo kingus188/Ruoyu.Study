@@ -124,13 +124,13 @@
           <label for="new-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
           <button v-if="deadline" type="button" class="hw-clear" :disabled="isSubmitting" @click="deadline = ''">清除截止日期</button>
         </div>
-        <input id="new-homework-deadline" v-model="deadline" type="date" class="hw-input" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
+        <input id="new-homework-deadline" v-model="deadline" type="date" :data-empty="!deadline || undefined" class="hw-input" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
         <p id="new-homework-deadline-hint" class="hw-help">当天 23:59 截止，留空则不限日期。</p>
       </div>
       <div v-else class="hw-row">
         <div class="hw-field">
           <label for="new-homework-start" class="hw-label">开始日期</label>
-          <input id="new-homework-start" v-model="startDate" type="date" class="hw-input" :disabled="isSubmitting" />
+          <input id="new-homework-start" v-model="startDate" type="date" :data-empty="!startDate || undefined" class="hw-input" :disabled="isSubmitting" />
         </div>
         <div class="hw-field">
           <label for="new-homework-days" class="hw-label">打卡天数</label>

@@ -51,7 +51,7 @@
                 <option v-for="s in subjects.slice(1)" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select></label
             >
-            <label>考试日期<input v-model="date" type="date" required /></label>
+            <label>考试日期<input v-model="date" type="date" :data-empty="!date || undefined" required /></label>
           </div>
           <div class="field-group">
             <h3>试卷照片<small v-if="photos.length">已添加 {{ photos.length }} 页</small></h3>

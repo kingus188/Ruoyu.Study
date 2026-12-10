@@ -65,6 +65,9 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 - 保留旧变量名（`--color-surface`、`--color-brand`、`--radius-*`、`--shadow-*`）供既有组件直接使用，减少组件级改造。
 - 新增共享类：`.ip-page`、`.ip-page--narrow`、`.ip-panel`、`.ip-overline`、`.ip-serif`。
 - `.page-overline` is the eyebrow on each primary page and lives in `ink-paper.css`: a short rule, the Chinese page name at 13px and the English label at 10px mono. Pages do not redefine it.
+- Field text size: `input`, `textarea` and `select` default to 16px. A component may set a smaller size, and that size applies with a mouse and keyboard. On touch screens (`hover: none` or `pointer: coarse`) the shared file forces 16px so that Mobile Safari does not zoom into a focused field.
+- Date fields keep the native picker. `ink-paper.css` gives every `input[type="date"]` tabular digits, muted separators, a softly tinted focused segment, and a calendar icon in the muted ink color. Add `:data-empty="!value || undefined"` to an optional date so its empty 日/月/年 hint is muted like a placeholder.
+- `EmptyState` is a dashed slip in the same style as the compact empty rows for uploads and exams. It shows an icon disc tinted with the role color, a serif title and a muted description. The shared file adds no overrides to it.
 - 状态色映射到纸感低饱和色；页面上不引入通知、统计或未实现能力。
 
 ## 共享组件清单
