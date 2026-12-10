@@ -155,6 +155,7 @@ public class StudentHttpClient : IStudentHttpClient
     private readonly ILogger<StudentHttpClient> _logger;
     private readonly IHttpClientFactory? _clientFactory;
     internal const string StrictUploadRecordClientName = "StudentUploadRecordLookup";
+    private const string EmptyResponseDataMessage = "Empty response data";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -180,15 +181,15 @@ public class StudentHttpClient : IStudentHttpClient
             form.Add(fileContent, "file", "upload.jpg");
 
             using var response = await _httpClient.PostAsync("/api/oss/stage-image", form, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<StageImageResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            var outcome = await ReadEnvelopeAsync(response, static () => new StageImageResult { Success = false, ErrorMessage = EmptyResponseDataMessage }, ct);
+            if (!outcome.Success)
             {
-                var msg = envelope?.Message ?? "StageImage failed";
+                var msg = outcome.Message ?? "StageImage failed";
                 _logger.LogWarning("StageImage failed: {Message}, Status: {Status}", msg, response.StatusCode);
                 return new StageImageResult { Success = false, ErrorMessage = msg };
             }
 
-            return envelope.Data ?? new StageImageResult { Success = false, ErrorMessage = "Empty response data" };
+            return outcome.Data;
         }
         catch (HttpRequestException ex)
         {
@@ -204,14 +205,14 @@ public class StudentHttpClient : IStudentHttpClient
         {
             var body = new { studentId, homeworkId, partIds };
             using var response = await _httpClient.PostAsJsonAsync("/api/oss/homework-images/promote", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<HomeworkImagesResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            var outcome = await ReadEnvelopeAsync(response, static () => new HomeworkImagesResult { Success = false, ErrorMessage = EmptyResponseDataMessage }, ct);
+            if (!outcome.Success)
             {
-                var message = envelope?.Message ?? "PromoteHomeworkImages failed";
+                var message = outcome.Message ?? "PromoteHomeworkImages failed";
                 _logger.LogWarning("PromoteHomeworkImages failed: {Message}, Status: {Status}", message, response.StatusCode);
                 return new HomeworkImagesResult { Success = false, ErrorMessage = message };
             }
-            return envelope.Data ?? new HomeworkImagesResult { Success = false, ErrorMessage = "Empty response data" };
+            return outcome.Data;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException)
         {
