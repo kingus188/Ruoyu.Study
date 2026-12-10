@@ -9,7 +9,7 @@
       <span>加载中...</span>
     </div>
 
-    <p v-else-if="error" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重新读取</button></p>
+    <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重新读取</button></p>
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
         <RecordPhotoGallery

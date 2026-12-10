@@ -60,7 +60,7 @@
       </template>
     </div>
     <footer>
-      <p v-if="p.error" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
+      <p v-if="p.error" class="ip-alert" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
       <p v-if="p.busy" role="status">正在读取…</p>
       <template v-if="p.page === 'pick'">
         <div v-if="p.confirming" class="confirm" role="group" aria-labelledby="practice-replace-title">

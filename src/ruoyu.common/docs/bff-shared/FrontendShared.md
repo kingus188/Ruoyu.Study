@@ -7,7 +7,7 @@
 
 ## Ink & Paper 设计系统（2026-10）
 
-两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
+两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
 
 | 角色 | 主色 | `global.css` 覆盖 |
 |------|------|-------------------|
@@ -73,8 +73,8 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 |------|------|------|
 | `CloseButton.vue` | `common/CloseButton.vue` | 通用关闭按钮（× 图标） |
 | `ConfirmDialog.vue` | `common/ConfirmDialog.vue` | 通用确认对话框（含遮罩、标题、消息、确认/取消） |
-| `ToastDisplay.vue` | `common/ToastDisplay.vue` | 通用 Toast 提示（自动消失） |
-| `SkeletonCard.vue` | `common/SkeletonCard.vue` | 列表骨架屏（加载中占位） |
+| `ToastDisplay.vue` | `common/ToastDisplay.vue` | Global toast. It appears under the top bar, centred over the content column (beside the desktop navigation rail). Each type (success/warning/info) has its own solid icon badge. A persistent `role="status"` region announces every message to screen readers, including a repeated one. Hovering holds the toast, and a click dismisses it. |
+| `SkeletonCard.vue` | `common/SkeletonCard.vue` | Loading placeholder that mirrors the cards it replaces: `variant="record"` (default, thumbnail and text rows for mistake lists) or `variant="homework"` (status group header and the one-column, two-column-from-1024px homework card grid). Exposes `role="status"`; the shimmer stops under reduced motion. |
 
 ### common/（A 级，props 化文案差异）
 
@@ -138,7 +138,7 @@ Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
 | 文件 | 路径 | 用途 |
 |------|------|------|
 | `useStudentContext.ts` | `composables/useStudentContext.ts` | provide/inject 模式暴露 `currentStudentId` / `currentStudentIsDefault` / `students` / `selectedStudent` 等；两端 useAuth 内部 provide，共享组件通过 `useStudentContext()` inject 使用 |
-| `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` ref + `showToast(message, type?, duration?)` 函数）；两端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
+| `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` / `toastId` ref + `showToast(message, type?, duration?)` / `dismissToast` / `pauseToast` / `resumeToast`）。The requested duration is a minimum: longer messages stay up long enough to read (about 8 characters per second, at most 8 s)；两端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
 | `useLazyImage.ts` | `composables/useLazyImage.ts` | 基于 IntersectionObserver 的图片懒加载 hook；导出 `useLazyImage(containerRef, options?)` 返回 `{ state: { shouldLoad, loading, loaded, errored }, onLoad, onError }`；两端原 `composables/useLazyImage.ts` 字节级一致（101 行），已合并为共享版本，由两端 `RecordCard.vue` 共用 |
 | `useConsoleCopy.ts` | `composables/useConsoleCopy.ts` | 管理端：`useConsoleCopy()` 返回 `{ copied, failed, copy(value) }`，经 `copyText` 复制并短暂标记已复制或复制失败（学生页复制完整学生 ID）；`hasTextSelection()` 让整行可点的表格在选中文字时不打开该行；`avatarTone(key)` 为姓名首字头像返回稳定的 `tone-0`…`tone-4` |
 | `useFrameTransform.ts` | `composables/useFrameTransform.ts` | Writes a pan/zoom `ViewTransform` (`{ x, y, scale }`) straight to an element's `style.transform` as `translate3d(...) scale(...)`. `schedule(view)` batches gesture moves into one write per animation frame; `apply(view)` writes at once and drops a pending frame (discrete zoom, reset, gesture end); the last transform is re-applied when the target element is replaced. Used by `ImagePreview.vue` and the Teacher `HomeworkAnnotationEditor.vue` so dragging never re-renders the viewer |

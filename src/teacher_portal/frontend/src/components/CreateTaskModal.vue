@@ -181,7 +181,7 @@
           :action="studentTabs && scopeReadable ? (editingScope ? '取消调整' : vocabPrefill ? '调整范围' : '选择词书') : undefined"
           :disabled="isSubmitting || handingBack || editingCount" @toggle="editingScope = !editingScope">
           <p v-if="!vocabEditorReady" class="empty-hint" role="status">正在读取当前设置…</p>
-          <p v-else-if="studentTabs && !scopeReadable" role="alert">词书范围读取失败。<button type="button" @click="loadVocabPlanStates">重试</button></p>
+          <p v-else-if="studentTabs && !scopeReadable" class="ip-alert" role="alert">词书范围读取失败。<button type="button" @click="loadVocabPlanStates">重试</button></p>
           <div v-else-if="studentTabs && !editingScope" class="scope-summary">
             <template v-if="vocabPrefill">
               <p>{{ vocabPrefill.controller === 'Teacher' ? '老师安排' : '学生管理' }}</p>

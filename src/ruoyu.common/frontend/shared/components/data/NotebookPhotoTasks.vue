@@ -8,7 +8,7 @@
       </label>
     </header>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="read">重试</button></p>
+    <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="read">重试</button></p>
     <p v-if="!items && !error" role="status">正在读取任务…</p>
     <p v-if="items?.length === 0" class="empty">当前没有待处理的任务。添加一张单词表照片即可开始。</p>
     <ul v-if="items?.length">

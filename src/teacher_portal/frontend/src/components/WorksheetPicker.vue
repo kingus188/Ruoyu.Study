@@ -60,7 +60,7 @@
             </button>
           </form>
           <p v-if="loading" role="status">正在读取题库…</p>
-          <p v-else-if="listError" role="alert">{{ listError }} <button @click="search">重试</button></p>
+          <p v-else-if="listError" class="ip-alert" role="alert">{{ listError }} <button @click="search">重试</button></p>
           <p v-else-if="!rows.length" class="empty">这个筛选范围内还没有题目。</p>
         </template>
         <p v-if="tab === 'cart' && !selected.length" class="empty">还没有选题。可返回题库添加。</p>
