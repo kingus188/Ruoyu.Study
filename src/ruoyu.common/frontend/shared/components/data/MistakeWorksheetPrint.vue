@@ -23,9 +23,11 @@
         <span class="worksheet-selected-count">已选 {{ selectedRecords.length }} / {{ allRecords.length }}</span>
         <button type="button" class="worksheet-secondary" :disabled="selectedRecords.length === 0 || printing" @click="clearSelection">清空</button>
         <button type="button" class="worksheet-primary" :disabled="selectedRecords.length === 0 || printing" @click="printWorksheet">
-          {{ printing ? '正在准备…' : '打印 / 保存 PDF' }}
+          {{ printing ? preparationLabel : '打印 / 保存 PDF' }}
         </button>
+        <button v-if="printing" type="button" class="worksheet-secondary" @click="finishPrinting">取消准备</button>
       </div>
+      <p class="worksheet-builder-help">题图会先清除旧作答和批改；打印预览中请核对题干、图形和标注。</p>
 
       <div v-if="allRecords.length" class="worksheet-selection-list">
         <label v-for="(record, index) in allRecords" :key="record.id" class="worksheet-selection-item">
@@ -57,7 +59,7 @@
           <div class="worksheet-question-head">
             <span class="worksheet-question-number">第{{ questionNumber(record.id) }}题</span>
           </div>
-          <p class="worksheet-question-text">{{ cleanQuestionText(record.questionText) || '请根据题图作答。' }}</p>
+          <p v-if="!recordPrintImages(record).length" class="worksheet-question-text">{{ cleanQuestionText(record.questionText) }}</p>
           <div v-if="recordPrintImages(record).length" class="worksheet-question-images">
             <img
               v-for="(url, imageIndex) in recordPrintImages(record)"
@@ -77,8 +79,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { isProtectedMistakeImage, readProtectedMistakeImage } from '../../composables/useProtectedMistakeImage'
-import { resolveImageUrl } from '../../utils/url'
 
 export interface MistakeWorksheetRecord {
   id: string
@@ -98,6 +98,7 @@ const props = withDefaults(defineProps<{
   subjectName?: string
   loadAll?: () => Promise<MistakeWorksheetRecord[]>
   fetcher: (url: string, init?: RequestInit) => Promise<Response>
+  studentId: string
 }>(), {
   studentName: '',
   subjectName: '',
@@ -106,6 +107,7 @@ const props = withDefaults(defineProps<{
 const visible = ref(false)
 const loading = ref(false)
 const printing = ref(false)
+const preparationLabel = ref('正在准备…')
 const error = ref('')
 const allRecords = ref<MistakeWorksheetRecord[]>([])
 const selectedIds = ref<string[]>([])
@@ -198,28 +200,38 @@ const recordPrintImages = (record: MistakeWorksheetRecord) => {
     || value.startsWith(prefix + 'api/emenda/extractions/')) ? '/' + value.slice(prefix.length) : value)
 }
 
-const imageError = (number: string | number | undefined) => new Error(`第 ${number} 题的题图读取失败，请重试或取消勾选该题。`)
+const imageError = (number: string | number | undefined) => new Error(`第 ${number} 题的无答案题图生成失败，请重试或取消勾选该题。`)
 
 const prepareImages = async (signal: AbortSignal) => {
-  const pending = new Map(selectedRecords.value.flatMap(record => recordPrintImages(record).map(path => [path, questionNumber(record.id)] as const)))
+  const pending = new Map(selectedRecords.value.flatMap(record => recordPrintImages(record).map((path, index) =>
+    [path, { id: record.id, index, number: questionNumber(record.id) }] as const)))
   const sources = new Map<string, string | undefined>()
   const queue = [...pending]
   let next = 0
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+  let completed = 0
+  preparationLabel.value = '正在清除旧作答 0 / ' + queue.length
+  await Promise.all(Array.from({ length: Math.min(2, queue.length) }, async () => {
     while (next < queue.length) {
       signal.throwIfAborted()
-      const [path, number] = queue[next++]!
-      if (!isProtectedMistakeImage(path)) {
-        sources.set(path, resolveImageUrl(path))
-        continue
-      }
+      const [path, question] = queue[next++]!
       try {
-        const blob = await readProtectedMistakeImage(path, props.fetcher, signal)
+        if (!props.studentId) throw imageError(question.number)
+        const params = new URLSearchParams({ studentId: props.studentId, size: 'medium' })
+        const endpoint = '/api/mistake/' + encodeURIComponent(question.id) + '/images/' + question.index + '/print?' + params
+        const response = await props.fetcher(endpoint, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+          signal, cache: 'no-store', redirect: 'error',
+        })
+        if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png')
+          throw imageError(question.number)
+        const blob = await response.blob()
+        if (!blob.size || blob.size > 16 * 1024 * 1024) throw imageError(question.number)
         signal.throwIfAborted()
         const url = URL.createObjectURL(blob)
         objectUrls.add(url)
         sources.set(path, url)
-      } catch { throw imageError(number) }
+        preparationLabel.value = '正在清除旧作答 ' + (++completed) + ' / ' + queue.length
+      } catch { throw imageError(question.number) }
     }
   }))
   signal.throwIfAborted()
@@ -230,12 +242,15 @@ const prepareImages = async (signal: AbortSignal) => {
   const images = Array.from(printRoot.value.querySelectorAll('img'))
   await Promise.all(images.map(image => image.decode().catch(() => { throw imageError(image.dataset.question) })))
   if ('fonts' in document) await document.fonts.ready
+  signal.throwIfAborted()
+  preparationLabel.value = '正在准备打印…'
 }
 
 const finishPrinting = () => {
   printing.value = false
   window.removeEventListener('afterprint', finishPrinting)
   printRequest?.abort()
+  printRequest = undefined
   for (const url of objectUrls) URL.revokeObjectURL(url)
   objectUrls.clear()
   printSources.value = null
@@ -250,19 +265,26 @@ const printWorksheet = async () => {
     return
   }
   printing.value = true
-  const { signal } = printRequest = new AbortController()
+  const own = printRequest = new AbortController()
+  const { signal } = own
   let timeout: number | undefined
+  const imageCount = new Set(selectedRecords.value.flatMap(recordPrintImages)).size
   try {
     await Promise.race([
       prepareImages(signal),
-      new Promise<never>((_, reject) => { timeout = window.setTimeout(() => reject(new Error('题图加载超时，请重试。')), 60000) }),
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new Error('无答案题图生成超时，请重试。')),
+          Math.max(60000, Math.ceil(imageCount / 2) * 180000))
+      }),
     ])
     signal.throwIfAborted()
     window.addEventListener('afterprint', finishPrinting, { once: true })
     window.print()
   } catch (cause) {
-    if (!disposed) error.value = cause instanceof Error ? cause.message : '打印准备失败，请重试。'
-    finishPrinting()
+    if (printRequest === own) {
+      if (!disposed && !signal.aborted) error.value = cause instanceof Error ? cause.message : '打印准备失败，请重试。'
+      finishPrinting()
+    }
   } finally {
     window.clearTimeout(timeout)
   }

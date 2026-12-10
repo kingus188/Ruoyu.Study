@@ -32,10 +32,10 @@ function setup(records, fetcher) {
     '../../utils/url': { resolveImageUrl: value => value },
   }
   vm.runInNewContext(source, {
-    exports, require: name => imports[name], window, document: { fonts: { ready: Promise.resolve() } }, AbortController,
+    exports, require: name => imports[name], window, document: { fonts: { ready: Promise.resolve() } }, AbortController, URLSearchParams,
     URL: { createObjectURL: () => `blob:worksheet-${++created}`, revokeObjectURL: url => revoked.push(url) },
   })
-  const picker = exports.default.setup({ records, fetcher }, { expose() {} })
+  const picker = exports.default.setup({ records, fetcher, studentId: 'student-1' }, { expose() {} })
   picker.printRoot.value = { querySelectorAll: () => [{ dataset: { question: '1' }, decode: async () => {} }] }
   return { picker, window, revoked, unmount: () => unmount(), prints: () => prints }
 }
@@ -44,18 +44,18 @@ test('protected print images require successful authenticated reads and are revo
   let broken = true
   const reads = []
   const { picker, window, revoked, prints } = setup([{ id: 'a', fullscreenUrls: [image] }], async (path, init) => {
-    reads.push({ path, cache: init.cache, redirect: init.redirect })
-    return new Response(new Uint8Array([255, 216, 255]), { status: broken ? 401 : 200, headers: { 'Content-Type': 'image/jpeg' } })
+    reads.push({ path, method: init.method, body: init.body, cache: init.cache, redirect: init.redirect })
+    return new Response(new Uint8Array([137, 80, 78, 71]), { status: broken ? 401 : 200, headers: { 'Content-Type': 'image/png' } })
   })
   await picker.open()
   await picker.printWorksheet()
   assert.equal(prints(), 0)
-  assert.match(picker.error.value, /第 1 题的题图读取失败/)
+  assert.match(picker.error.value, /第 1 题的无答案题图生成失败/)
   assert.equal(picker.printing.value, false)
   broken = false
   await picker.printWorksheet()
   assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
-  assert.deepEqual(reads[0], { path: image, cache: 'no-store', redirect: 'error' })
+  assert.deepEqual(reads[0], { path: '/api/mistake/a/images/0/print?studentId=student-1&size=medium', method: 'POST', body: '{}', cache: 'no-store', redirect: 'error' })
   assert.equal(prints(), 1)
   window.dispatchEvent(new Event('afterprint'))
   assert.deepEqual(revoked, ['blob:worksheet-1'])
@@ -69,7 +69,7 @@ test('a corrupt image blocks print without hiding the failure, and allows retry'
   picker.printRoot.value = { querySelectorAll: () => [{ dataset: { question: '1' }, decode: async () => { throw Error('Decode failed') } }] }
   await picker.printWorksheet()
   assert.equal(prints(), 0)
-  assert.match(picker.error.value, /题图读取失败/)
+  assert.match(picker.error.value, /无答案题图生成失败/)
   assert.deepEqual(revoked, ['blob:worksheet-1'])
   assert.equal(picker.selectedIds.value.length, 1)
 })
@@ -104,11 +104,30 @@ test('teacher-relative image links keep authenticated byte reads', async () => {
   const reads = []
   const { picker, window } = setup([{ id: 'a', imageUrls: ['.' + image] }], async path => {
     reads.push(path)
-    return new Response(new Uint8Array([255, 216, 255]), { headers: { 'Content-Type': 'image/png' } })
+    return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } })
   })
   await picker.open()
   await picker.printWorksheet()
-  assert.deepEqual(reads, [image])
+  assert.deepEqual(reads, ['/api/mistake/a/images/0/print?studentId=student-1&size=medium'])
+  assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
+  window.dispatchEvent(new Event('afterprint'))
+})
+
+test('cancelled preparation cannot clear a newer print or leave an error', async () => {
+  let release, calls = 0
+  const { picker, window, prints } = setup([{ id: 'a', imageUrl: image, studentAnswer: 'old answer', referenceAnswer: 'solution' }], () => {
+    if (++calls === 1) return new Promise(resolve => { release = resolve })
+    return Promise.resolve(new Response('clean image', { headers: { 'Content-Type': 'image/png' } }))
+  })
+  await picker.open()
+  const first = picker.printWorksheet()
+  picker.finishPrinting()
+  await picker.printWorksheet()
+  release(new Response('late old image', { headers: { 'Content-Type': 'image/png' } }))
+  await first
+  assert.equal(prints(), 1)
+  assert.equal(picker.printing.value, true)
+  assert.equal(picker.error.value, '')
   assert.equal(picker.printSources.value.get(image), 'blob:worksheet-1')
   window.dispatchEvent(new Event('afterprint'))
 })

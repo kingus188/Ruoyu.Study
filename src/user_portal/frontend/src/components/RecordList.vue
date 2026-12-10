@@ -43,6 +43,7 @@
       :key="`${selectedStudent?.id}:${selectedSubject}`"
       ref="worksheetPrinter"
       :fetcher="apiFetch"
+      :student-id="selectedStudent?.id || ''"
       :records="recordList"
       :student-name="selectedStudent?.name"
       :load-all="loadAllMistakeRecordsForPrint"
