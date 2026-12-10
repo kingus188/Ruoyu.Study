@@ -35,8 +35,14 @@ export function listenGoalLabel(ms: number): string {
   return minutes ? (seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`) : `${seconds} 秒`
 }
 
-export function shiftDate(date: string, days: number): string {
+/** Splits a "YYYY-MM-DD" date into its UTC calendar parts. */
+function parseUtcParts(date: string): [number, number, number] {
   const [y, m, d] = date.split('-').map(Number)
+  return [y, m, d]
+}
+
+export function shiftDate(date: string, days: number): string {
+  const [y, m, d] = parseUtcParts(date)
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
@@ -46,7 +52,7 @@ export function recentDates(today: string): string[] {
 }
 
 export function weekdayLabel(date: string): string {
-  const [y, m, d] = date.split('-').map(Number)
+  const [y, m, d] = parseUtcParts(date)
   return '日一二三四五六'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
 }
 
