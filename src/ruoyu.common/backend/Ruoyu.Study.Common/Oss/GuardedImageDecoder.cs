@@ -9,20 +9,32 @@ namespace Ruoyu.Study.Common.Oss;
 /// </summary>
 public static class GuardedImageDecoder
 {
+    /// <summary>Maximum byte budget accepted for one question image.</summary>
+    private const int MaxQuestionImageBytes = 10 * 1024 * 1024;
+
+    /// <summary>Maximum width or height, in pixels, accepted for one question image.</summary>
+    private const int MaxQuestionDimensionPixels = 8192;
+
+    /// <summary>Maximum total pixel count (width times height) accepted for one question image.</summary>
+    private const long MaxQuestionTotalPixels = 16_000_000;
+
+    /// <summary>Number of header frames read while probing for animated images.</summary>
+    private const int QuestionHeaderFrameCount = 2;
+
     /// <summary>Inspect bounded question-image headers before allocating decoded pixels.</summary>
     public static DecodedImage LoadQuestion(byte[] bytes)
     {
-        if (bytes.Length is 0 or > 10 * 1024 * 1024) throw new ArgumentException("Question image exceeds the byte budget.");
+        if (bytes.Length is 0 or > MaxQuestionImageBytes) throw new ArgumentException("Question image exceeds the byte budget.");
         var png = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         var jpeg = bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 });
         var webp = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8);
         if (!png && !jpeg && !webp) throw new ArgumentException("Only JPEG, PNG and WebP question images are supported.");
         ImageDecoderPolicy.EnsureInitialized();
         using var headers = new MagickImageCollection();
-        headers.Ping(bytes, new MagickReadSettings { FrameCount = 2 });
+        headers.Ping(bytes, new MagickReadSettings { FrameCount = QuestionHeaderFrameCount });
         if (headers.Count != 1) throw new ArgumentException("Question images must contain one frame.");
         var frame = headers[0];
-        if (frame.Width > 8192 || frame.Height > 8192 || (long)frame.Width * frame.Height > 16_000_000)
+        if (frame.Width > MaxQuestionDimensionPixels || frame.Height > MaxQuestionDimensionPixels || (long)frame.Width * frame.Height > MaxQuestionTotalPixels)
             throw new ArgumentException("Question image exceeds the pixel bounds.");
         return Load(bytes);
     }
