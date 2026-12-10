@@ -18,6 +18,8 @@ Confirming or removing the last pending question closes the upload detail, remov
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Studia. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
+The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there. The archive list groups exams by month in cards. Each row shows the day and weekday, subject, title, page count, score and an **已分析** or **待分析** chip. Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
+
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
 The **上传记录** cards show recognition status and open the task result. A newly uploaded set waits as **待分析** until the learner clicks its **分析** button; only then does recognition start (see [manual start](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#manual-start)). A waiting card cannot open a detail and is not polled.

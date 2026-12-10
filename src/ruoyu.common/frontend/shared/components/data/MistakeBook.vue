@@ -1,6 +1,6 @@
 <template>
   <div class="ip-page mistake-book">
-    <div class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
+    <div v-if="!hideOverline" class="page-overline"><span class="cn">错题本</span><span lang="en">MISTAKES</span></div>
     <slot name="select-student" />
     <EmendaWorkspace ref="workspace" v-if="!reviewer" :key="studentId + ':' + sessionKey" :student-id="studentId" :session-key="sessionKey"
       :fetcher="fetcher" :reviewer="reviewer" @saved="archiveRevision++" @reupload="emit('reupload', $event)">
@@ -31,7 +31,8 @@
       </template>
     </EmendaWorkspace>
     <section class="workspace-section" aria-labelledby="confirmed-heading">
-      <div class="workspace-section-head"><div><h2 id="confirmed-heading">错题本</h2></div></div>
+      <!-- The teacher page holds only this archive, so the page eyebrow already names it; the heading stays for assistive technology. -->
+      <div class="workspace-section-head" :class="{ 'visually-hidden': reviewer }"><div><h2 id="confirmed-heading">错题本</h2></div></div>
       <slot name="archive" :revision="archiveRevision" />
     </section>
   </div>
@@ -45,6 +46,8 @@ import { extractionCard } from '../../utils/extractionCard'
 import type { EmendaFetcher } from '../../types/emenda'
 defineProps<{
   studentId: string; sessionKey: string; fetcher: EmendaFetcher; reviewer?: boolean
+  /** The host page already shows its own eyebrow above this book. */
+  hideOverline?: boolean
 }>()
 const emit = defineEmits<{ reupload: [status: string] }>()
 const archiveRevision = ref(0)
@@ -56,6 +59,7 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
 .mistake-book:has(> .extraction-dialog[open]) { max-width: none; height: 100%; }
 .mistake-book:has(> .extraction-dialog[open]) > :deep(:not(.extraction-dialog)) { display: none; }
 :global(.portal-view:has(.mistake-book > .extraction-dialog[open])) { padding: 0 clamp(12px, 2vw, 32px); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .upload-grid { display:grid; gap:12px; }
 .paging { display:flex; justify-content:center; gap:12px; align-items:center; }
 .paging button { padding:6px 10px; }
@@ -97,30 +101,5 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
   font-size: 20px;
 }
 
-.page-overline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 1.2;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.page-overline::before {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: var(--color-brand);
-  opacity: 0.7;
-}
-
-.page-overline .cn {
-  color: var(--color-text-tertiary);
-  letter-spacing: 0.08em;
-}
 
 </style>

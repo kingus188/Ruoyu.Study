@@ -566,30 +566,24 @@ const icons: Record<string, string> = {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
+  padding-top: 1px;
   cursor: pointer;
   transition: color 0.2s var(--ease-out-quart);
-}
-
-.tabbar-item::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 18px;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--color-brand);
-  transform: translateX(-50%) scaleX(0);
-  transition: transform 0.24s var(--ease-out-quart);
 }
 
 .tabbar-item.active {
   color: var(--color-brand);
 }
 
-.tabbar-item.active::before {
-  transform: translateX(-50%) scaleX(1);
+/* The active tab sits on a soft pill behind its icon; the badge rides the pill's corner. */
+.tabbar-item:focus-visible {
+  outline: none;
+}
+
+.tabbar-item:focus-visible .tabbar-icon {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
 }
 
 .nav-badge {
@@ -610,8 +604,8 @@ const icons: Record<string, string> = {
 .tabbar-badge {
   position: absolute;
   top: 4px;
-  left: calc(50% + 4px);
-  box-shadow: 0 0 0 2px var(--color-surface-elevated);
+  left: calc(50% + 11px);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 .rail-badge {
@@ -619,10 +613,12 @@ const icons: Record<string, string> = {
 }
 
 .tabbar-icon {
-  width: 21px;
-  height: 21px;
+  width: 54px;
+  height: 28px;
   display: grid;
   place-items: center;
+  border-radius: var(--radius-full);
+  transition: background-color 0.24s var(--ease-out-quart), transform 0.16s var(--ease-out-quart);
 }
 
 .tabbar-icon :deep(svg) {
@@ -630,10 +626,27 @@ const icons: Record<string, string> = {
   height: 21px;
 }
 
+.tabbar-item.active .tabbar-icon {
+  background: color-mix(in srgb, var(--color-brand) 15%, transparent);
+}
+
+.tabbar-item:active .tabbar-icon {
+  transform: scale(0.94);
+}
+
 .tabbar-label {
-  font-size: 10px;
-  letter-spacing: 0.01em;
+  font-size: 11px;
+  letter-spacing: 0.02em;
   line-height: 1.2;
+}
+
+.tabbar-item.active .tabbar-label {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar-icon { transition: none; }
+  .tabbar-item:active .tabbar-icon { transform: none; }
 }
 
 .portal-rail { display: none; }
@@ -715,56 +728,56 @@ const icons: Record<string, string> = {
   }
 
   .rail-brand-copy small {
-    margin-top: 3px;
+    margin-top: 4px;
     font-family: var(--font-mono);
-    font-size: 7px;
-    letter-spacing: 0.19em;
-    color: rgba(243, 239, 230, 0.42);
+    font-size: 8.5px;
+    letter-spacing: 0.2em;
+    color: rgba(243, 239, 230, 0.46);
   }
 
+  /* The current site reads as a label over the navigation, not as a field. */
   .rail-role {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin: 29px 2px 12px;
-    padding: 8px 9px;
-    border: 1px solid rgba(243, 239, 230, 0.11);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.025);
-    color: rgba(243, 239, 230, 0.72);
+    gap: 12px;
+    margin: 34px 12px 12px;
+    color: rgba(243, 239, 230, 0.62);
   }
 
   .rail-role-dot {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
+    flex: none;
+    /* Centred in the 20px icon column so the site name lines up with the navigation labels. */
+    margin: 0 7px;
     border-radius: 50%;
     background: var(--color-brand-lighter);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 18%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-lighter) 22%, transparent);
   }
 
-  .rail-role-name { font-size: 10px; letter-spacing: 0.06em; }
+  .rail-role-name { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; }
   .rail-role-en {
-    margin-left: auto;
+    margin-left: -4px;
     font-family: var(--font-mono);
-    font-size: 7px;
-    letter-spacing: 0.08em;
-    color: rgba(243, 239, 230, 0.3);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: rgba(243, 239, 230, 0.36);
   }
 
-  .rail-nav { display: flex; flex-direction: column; gap: 3px; }
+  .rail-nav { display: flex; flex-direction: column; gap: 4px; }
 
   .rail-nav-item {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 11px;
-    height: 43px;
+    gap: 12px;
+    height: 44px;
     padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: transparent;
-    color: rgba(243, 239, 230, 0.57);
-    font-size: 12.5px;
+    color: rgba(243, 239, 230, 0.64);
+    font-size: 14px;
     text-align: left;
     cursor: pointer;
     transition: color 0.2s var(--ease-out-quart), background 0.2s var(--ease-out-quart);
@@ -790,21 +803,28 @@ const icons: Record<string, string> = {
 
   .rail-nav-item.active {
     color: #fbf8f0;
-    background: rgba(255, 255, 255, 0.065);
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.075);
+    box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.06);
+  }
+
+  .rail-nav-item:focus-visible {
+    outline: 2px solid var(--color-brand-lighter);
+    outline-offset: 1px;
   }
 
   .rail-nav-item.active::before { transform: translateY(-50%) scaleY(1); }
 
   .rail-nav-icon {
-    width: 19px;
-    height: 19px;
+    width: 20px;
+    height: 20px;
     flex: none;
     display: grid;
     place-items: center;
     opacity: 0.9;
   }
 
-  .rail-nav-icon :deep(svg) { width: 19px; height: 19px; }
+  .rail-nav-icon :deep(svg) { width: 20px; height: 20px; }
   .rail-nav-label { letter-spacing: 0.02em; }
 
   .rail-foot {
@@ -816,11 +836,11 @@ const icons: Record<string, string> = {
   .rail-account {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     width: 100%;
-    padding: 7px;
+    padding: 8px 10px 8px 8px;
     border: 1px solid rgba(243, 239, 230, 0.11);
-    border-radius: 9px;
+    border-radius: 10px;
     background: rgba(255, 255, 255, 0.035);
     color: rgba(243, 239, 230, 0.8);
     text-align: left;
@@ -830,16 +850,16 @@ const icons: Record<string, string> = {
   .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
 
   .rail-avatar {
-    width: 27px;
-    height: 27px;
+    width: 32px;
+    height: 32px;
     flex: none;
-    border-radius: 7px;
+    border-radius: 8px;
     display: grid;
     place-items: center;
     background: color-mix(in srgb, var(--color-brand) 75%, #183126);
     color: #fbf8f0;
     font-family: var(--font-display);
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .rail-account-copy {
@@ -854,25 +874,26 @@ const icons: Record<string, string> = {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 500;
+    color: rgba(243, 239, 230, 0.9);
   }
 
   .rail-account-copy small {
-    margin-top: 2px;
+    margin-top: 3px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 9px;
-    color: rgba(243, 239, 230, 0.38);
+    font-size: 11px;
+    color: rgba(243, 239, 230, 0.5);
   }
 
   .rail-signature {
-    margin-top: 13px;
+    margin: 14px 4px 0;
     font-family: var(--font-mono);
-    font-size: 6.5px;
-    letter-spacing: 0.1em;
-    color: rgba(243, 239, 230, 0.22);
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
+    color: rgba(243, 239, 230, 0.26);
   }
 
   .portal-topbar { min-height: 69px; padding: 0 34px; }

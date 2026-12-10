@@ -252,31 +252,6 @@ watch(isLoggedIn, (signedIn) => {
 </script>
 
 <style scoped>
-.page-overline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 1.2;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.page-overline::before {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: var(--color-brand);
-  opacity: 0.7;
-}
-
-.page-overline .cn {
-  color: var(--color-text-tertiary);
-  letter-spacing: 0.08em;
-}
 
 .page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 
