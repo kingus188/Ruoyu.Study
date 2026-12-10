@@ -146,7 +146,7 @@ async function main() {
         assert.equal(reviewReads, 0)
         assert.equal(cropReads.length, 0)
       } finally { releaseDetail() }
-      await dialog.locator('.question[aria-label="题号 12"]').waitFor()
+      await dialog.locator('.question[aria-label$=" 第 12 题"]').waitFor()
       const gallery = dialog.getByRole('region', { name: '原图', exact: true })
       const photo = gallery.getByRole('button', { name: '放大第 1 张原图' })
       assert.equal(await dialog.evaluate(el => el.matches(':modal')), false, 'the upload detail opens within the portal')
