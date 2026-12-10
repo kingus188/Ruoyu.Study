@@ -41,14 +41,19 @@
     <template v-else>
     <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
-      <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
+      <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
     </div>
 
     <p v-if="listError" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" aria-live="polite">
-          {{ compactEmptyText }}
+        <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
+          <span class="compact-empty-icon" aria-hidden="true">
+            <svg v-if="compactLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
+            <svg v-else-if="activeCategory === 'mistake'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="m9 9.5 2 2 4-4"/></svg>
+            <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          </span>
+          <span>{{ compactEmptyText }}</span>
         </p>
         <div v-else-if="isLoading && !recordList.length && !props.compactEmpty" key="loading">
           <SkeletonCard :count="3" />
@@ -381,8 +386,9 @@ const visiblePages = computed(() => {
   return pages
 })
 
+const compactLoading = computed(() => isLoading.value || !!props.extractionLoading)
 const compactEmptyText = computed(() => {
-  if (isLoading.value || props.extractionLoading) {
+  if (compactLoading.value) {
     return activeCategory.value === 'mistake' ? '正在读取错题…' : '正在读取处理进度…'
   }
   if (activeCategory.value === 'mistake') return '还没有收录错题，核对上传结果后，确认收录的题目会出现在这里。'
@@ -1108,6 +1114,13 @@ const handleDetailDelete = (record: RecordItem) => {
   color: var(--color-text-tertiary);
 }
 
+/* The name follows a centred dot with equal space on both sides. */
+.stats-student::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--color-text-muted);
+}
+
 .record-list-container {
   display: flex;
   flex-direction: column;
@@ -1196,13 +1209,49 @@ const handleDetailDelete = (record: RecordItem) => {
   gap: 12px;
 }
 
+/* An empty or loading list on the Mistakes page: one quiet slot where the cards will appear. */
 .compact-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
-  padding: 10px 2px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface-elevated) 55%, transparent);
+  font-size: 12.5px;
   line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
+.compact-empty-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
+}
+
+.compact-empty.is-loading .compact-empty-icon svg {
+  animation: compact-empty-spin 0.9s linear infinite;
+}
+
+@keyframes compact-empty-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-empty.is-loading .compact-empty-icon svg { animation: none; }
+}
+
+/* Embedded lists sit under a section heading and are followed by cards or the empty slot: no extra rule. */
+.record-list-wrapper.embedded .list-stats {
+  padding: 0 2px;
+  border-bottom: 0;
+  margin-bottom: 0;
 }
 
 .record-list-wrapper.embedded {
