@@ -274,15 +274,11 @@ public class StudentHttpClient : IStudentHttpClient
         {
             var body = new { imageHashes };
             using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/check-images", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<CheckImagesExistResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "CheckImagesExist failed";
-                _logger.LogWarning("CheckImagesExist failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new CheckImagesExistResult();
-            }
+            var outcome = await ReadEnvelopeAsync(response, static () => new CheckImagesExistResult(), ct);
+            if (!outcome.Success)
+                _logger.LogWarning("CheckImagesExist failed: {Message}, Status: {Status}", outcome.Message ?? "CheckImagesExist failed", response.StatusCode);
 
-            return envelope.Data ?? new CheckImagesExistResult();
+            return outcome.Data;
         }
         catch (HttpRequestException ex)
         {
@@ -297,15 +293,11 @@ public class StudentHttpClient : IStudentHttpClient
         {
             var body = new { objectPath, expirySeconds, size };
             using var response = await _httpClient.PostAsJsonAsync("/api/oss/presigned-url", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PresignedUrlResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetPresignedUrl failed";
-                _logger.LogWarning("GetPresignedUrl failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new PresignedUrlResult();
-            }
+            var outcome = await ReadEnvelopeAsync(response, static () => new PresignedUrlResult(), ct);
+            if (!outcome.Success)
+                _logger.LogWarning("GetPresignedUrl failed: {Message}, Status: {Status}", outcome.Message ?? "GetPresignedUrl failed", response.StatusCode);
 
-            return envelope.Data ?? new PresignedUrlResult();
+            return outcome.Data;
         }
         catch (HttpRequestException ex)
         {
@@ -320,15 +312,11 @@ public class StudentHttpClient : IStudentHttpClient
         {
             var url = $"/api/students/{studentId}/uploads?status={status}&page={page}&pageSize={pageSize}";
             using var response = await _httpClient.GetAsync(url, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<UploadRecordsPage>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetUploadRecords failed";
-                _logger.LogWarning("GetUploadRecords failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new UploadRecordsPage();
-            }
+            var outcome = await ReadEnvelopeAsync(response, static () => new UploadRecordsPage(), ct);
+            if (!outcome.Success)
+                _logger.LogWarning("GetUploadRecords failed: {Message}, Status: {Status}", outcome.Message ?? "GetUploadRecords failed", response.StatusCode);
 
-            return envelope.Data ?? new UploadRecordsPage();
+            return outcome.Data;
         }
         catch (HttpRequestException ex)
         {
@@ -342,15 +330,11 @@ public class StudentHttpClient : IStudentHttpClient
         try
         {
             using var response = await _httpClient.GetAsync($"/api/students/{studentId}/uploads/{recordId}", ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<UploadRecordDto>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-            {
-                var msg = envelope?.Message ?? "GetUploadRecord failed";
-                _logger.LogWarning("GetUploadRecord failed: {Message}, Status: {Status}", msg, response.StatusCode);
-                return new UploadRecordDto();
-            }
+            var outcome = await ReadEnvelopeAsync(response, static () => new UploadRecordDto(), ct);
+            if (!outcome.Success)
+                _logger.LogWarning("GetUploadRecord failed: {Message}, Status: {Status}", outcome.Message ?? "GetUploadRecord failed", response.StatusCode);
 
-            return envelope.Data ?? new UploadRecordDto();
+            return outcome.Data;
         }
         catch (HttpRequestException ex)
         {
@@ -519,6 +503,24 @@ public class StudentHttpClient : IStudentHttpClient
             _logger.LogError(ex, "GetStudentOpenSubjects HTTP request failed");
             return new OpenSubjectsResult();
         }
+    }
+
+    /// <summary>
+    /// Reads the shared { success, data, message } envelope used by the student service endpoints and
+    /// returns the payload (or the empty fallback) together with the envelope message, so each caller
+    /// keeps its own log wording.
+    /// </summary>
+    private async Task<(bool Success, T Data, string? Message)> ReadEnvelopeAsync<T>(
+        HttpResponseMessage response,
+        Func<T> fallback,
+        CancellationToken ct)
+        where T : class
+    {
+        var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<T>>(JsonOptions, ct);
+        if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            return (false, fallback(), envelope?.Message);
+
+        return (true, envelope.Data ?? fallback(), null);
     }
 
     // ===== Envelope for deserializing { success, data, message } responses =====
