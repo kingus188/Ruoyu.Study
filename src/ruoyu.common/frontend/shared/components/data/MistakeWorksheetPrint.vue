@@ -63,15 +63,17 @@
             <span class="worksheet-question-number">第{{ questionNumber(record.id) }}题</span>
           </div>
           <p class="worksheet-question-text">{{ printContent.get(record.id)?.text }}</p>
-          <template v-for="(url, index) in printContent.get(record.id)?.figures" :key="index">
+          <div v-for="(row, index) in printContent.get(record.id)?.figureRows" :key="index" class="worksheet-figure-row">
             <img
-              v-if="url"
+              v-for="figure in row"
+              :key="figure.url"
               class="worksheet-question-figure"
-              :src="url"
+              :src="figure.url"
+              :style="{ width: figure.widthMm + 'mm', height: figure.heightMm + 'mm' }"
               :data-question="questionNumber(record.id)"
               alt="题目插图"
             />
-          </template>
+          </div>
         </article>
         <div class="worksheet-answer-space" aria-label="作答区"><span>作答区</span></div>
       </main>
@@ -81,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 export interface MistakeWorksheetRecord {
   id: string
@@ -116,11 +118,17 @@ const loadFailed = ref(false)
 const allRecords = ref<MistakeWorksheetRecord[]>([])
 const selectedIds = ref<string[]>([])
 const printRoot = ref<HTMLElement | null>(null)
-interface PrintQuestion { text: string; figures: (string | undefined)[] }
+interface PrintFigure { url: string; widthMm: number; heightMm: number }
+interface PrintQuestion { text: string; figureRows: PrintFigure[][] }
 const printContent = shallowRef<Map<string, PrintQuestion> | null>(null)
 const objectUrls = new Set<string>()
 let printRequest: AbortController | undefined
 let disposed = false
+let loadGeneration = 0
+const figureBytesLimit = 16 * 1024 * 1024
+const figurePageWidthMm = 182
+const figurePageHeightMm = 230
+const figureGapMm = 8
 
 const selectedRecords = computed(() => allRecords.value.filter(record => selectedIds.value.includes(record.id)))
 const allSelected = computed(() => allRecords.value.length > 0 && selectedRecords.value.length === allRecords.value.length)
@@ -175,22 +183,24 @@ const uniqueRecords = (records: MistakeWorksheetRecord[]) => {
 }
 
 const open = async () => {
+  const generation = ++loadGeneration
   visible.value = true
   loading.value = true
   error.value = ''
   loadFailed.value = false
   try {
     const records = props.loadAll ? await props.loadAll() : props.records
-    if (disposed) return
+    if (disposed || generation !== loadGeneration) return
     allRecords.value = uniqueRecords(records)
     selectedIds.value = allRecords.value.map(record => record.id)
   } catch {
+    if (disposed || generation !== loadGeneration) return
     allRecords.value = []
     selectedIds.value = []
     loadFailed.value = true
     error.value = '错题读取失败，请稍后重试。'
   } finally {
-    loading.value = false
+    if (generation === loadGeneration) loading.value = false
   }
 }
 
@@ -213,7 +223,7 @@ const imageCount = (record: MistakeWorksheetRecord) =>
 const contentError = (number: number | undefined) => new Error(`第 ${number} 题缺少完整题干，请核对错题或取消勾选该题。`)
 const figureError = (number: string | number | undefined) => new Error(`第 ${number} 题的插图准备失败，请重试或取消勾选该题。`)
 
-const hasVisibleFigure = async (blob: Blob) => {
+const inspectFigure = async (blob: Blob) => {
   const bitmap = await createImageBitmap(blob)
   const canvas = document.createElement('canvas')
   try {
@@ -227,13 +237,69 @@ const hasVisibleFigure = async (blob: Blob) => {
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i]! < 250 || pixels[i + 1]! < 250 || pixels[i + 2]! < 250) return true
+      if (pixels[i]! < 250 || pixels[i + 1]! < 250 || pixels[i + 2]! < 250) {
+        // Keep each crop at CSS-pixel scale unless it exceeds one printable page.
+        const mmPerPixel = Math.min(25.4 / 96, figurePageWidthMm / bitmap.width, figurePageHeightMm / bitmap.height)
+        return {
+          widthMm: Math.min(figurePageWidthMm, bitmap.width * mmPerPixel),
+          heightMm: Math.min(figurePageHeightMm, bitmap.height * mmPerPixel),
+        }
+      }
     }
-    return false
+    throw new Error('Worksheet figure is blank.')
   } finally {
     bitmap.close()
     canvas.width = canvas.height = 0
   }
+}
+
+const decodeFigures = async (response: Response, signal: AbortSignal): Promise<PrintFigure[]> => {
+  if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+    throw new Error('Worksheet figure response requires JSON.')
+  }
+  const payload: unknown = await response.json()
+  signal.throwIfAborted()
+  if (!payload || typeof payload !== 'object' || !('figures' in payload) ||
+      !Array.isArray(payload.figures) || payload.figures.length < 1 || payload.figures.length > 8) {
+    throw new Error('Worksheet figure response requires 1–8 PNGs.')
+  }
+  const encodedFigures: unknown[] = payload.figures
+  let totalBytes = 0
+  for (const encoded of encodedFigures) {
+    if (typeof encoded !== 'string' || !encoded.length || encoded.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(encoded)) {
+      throw new Error('Worksheet figure is not base64.')
+    }
+    totalBytes += encoded.length / 4 * 3 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0)
+    if (totalBytes > figureBytesLimit) throw new Error('Worksheet figures exceed the size limit.')
+  }
+  const figures: PrintFigure[] = []
+  for (const encoded of encodedFigures) {
+    signal.throwIfAborted()
+    const binary = atob(encoded as string)
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+    if (bytes.length < 8 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71 ||
+        bytes[4] !== 13 || bytes[5] !== 10 || bytes[6] !== 26 || bytes[7] !== 10) {
+      throw new Error('Worksheet figure is not a PNG.')
+    }
+    const blob = new Blob([bytes], { type: 'image/png' })
+    const dimensions = await inspectFigure(blob)
+    signal.throwIfAborted()
+    const url = URL.createObjectURL(blob)
+    objectUrls.add(url)
+    figures.push({ url, ...dimensions })
+  }
+  return figures
+}
+
+const layoutFigures = (figures: PrintFigure[]) => {
+  const rows: PrintFigure[][] = []
+  for (const figure of figures) {
+    const row = rows[rows.length - 1]
+    if (row?.length === 1 && row[0]!.widthMm + figureGapMm + figure.widthMm <= figurePageWidthMm) row.push(figure)
+    else rows.push([figure])
+  }
+  return rows
 }
 
 const runPreparation = async <T,>(items: readonly T[], process: (item: T) => Promise<void>, signal: AbortSignal) => {
@@ -248,7 +314,8 @@ const runPreparation = async <T,>(items: readonly T[], process: (item: T) => Pro
 
 const prepareWorksheet = async (signal: AbortSignal) => {
   const questions = new Map<string, PrintQuestion>()
-  const queue: { id: string; index: number; question: PrintQuestion }[] = []
+  const cropFigures = new Map<string, PrintFigure[][]>()
+  const queue: { id: string; index: number; figures: PrintFigure[][] }[] = []
   const requiredFigures = new Set<string>()
   const params = new URLSearchParams({ studentId: props.studentId })
   const options = { signal, cache: 'no-store', redirect: 'error' } as const
@@ -269,20 +336,21 @@ const prepareWorksheet = async (signal: AbortSignal) => {
     const statement = cleanQuestionText(text ?? '')
     if (!statement || /\[\s*(?:illegible|unreadable)\s*\]/i.test(statement)) throw contentError(number)
     if (text && (figurePlaceholder.test(text) || figureReference.test(text))) requiredFigures.add(record.id)
-    questions.set(record.id, { text: statement, figures: [] })
+    questions.set(record.id, { text: statement, figureRows: [] })
   }, signal)
 
   for (const record of records) {
     const count = imageCount(record)
     if (!count && requiredFigures.has(record.id)) throw figureError(questionNumber(record.id))
-    const question = questions.get(record.id)!
-    for (let index = 0; index < count; index++) queue.push({ id: record.id, index, question })
+    const figures: PrintFigure[][] = []
+    cropFigures.set(record.id, figures)
+    for (let index = 0; index < count; index++) queue.push({ id: record.id, index, figures })
   }
 
   params.set('size', 'medium')
   let completed = 0
   if (queue.length) preparationLabel.value = '正在提取插图 0 / ' + queue.length
-  await runPreparation(queue, async ({ id, index, question }) => {
+  await runPreparation(queue, async ({ id, index, figures }) => {
     const number = questionNumber(id)
     try {
       if (!props.studentId) throw figureError(number)
@@ -290,25 +358,16 @@ const prepareWorksheet = async (signal: AbortSignal) => {
       const response = await props.fetcher(endpoint, {
         ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       })
-      if (response.status !== 204) {
-        if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') throw figureError(number)
-        const blob = await response.blob()
-        if (!blob.size || blob.size > 16 * 1024 * 1024) throw figureError(number)
-        signal.throwIfAborted()
-        if (!await hasVisibleFigure(blob)) throw figureError(number)
-        signal.throwIfAborted()
-        const url = URL.createObjectURL(blob)
-        objectUrls.add(url)
-        question.figures[index] = url
-      }
+      figures[index] = response.status === 204 ? [] : await decodeFigures(response, signal)
       signal.throwIfAborted()
       preparationLabel.value = '正在提取插图 ' + (++completed) + ' / ' + queue.length
     } catch { throw figureError(number) }
   }, signal)
 
   signal.throwIfAborted()
-  for (const id of requiredFigures) {
-    if (!questions.get(id)!.figures.some(Boolean)) throw figureError(questionNumber(id))
+  for (const [id, question] of questions) {
+    question.figureRows = layoutFigures(cropFigures.get(id)!.flat())
+    if (requiredFigures.has(id) && !question.figureRows.length) throw figureError(questionNumber(id))
   }
   printContent.value = questions
   await nextTick()
@@ -359,6 +418,15 @@ const printWorksheet = async () => {
     window.clearTimeout(timeout)
   }
 }
+
+watch([() => props.studentId, () => props.subjectName, () => props.fetcher], () => {
+  ++loadGeneration
+  finishPrinting()
+  visible.value = loading.value = loadFailed.value = false
+  allRecords.value = []
+  selectedIds.value = []
+  error.value = ''
+}, { flush: 'sync' })
 
 onBeforeUnmount(() => { disposed = true; finishPrinting() })
 defineExpose({ open })
@@ -640,13 +708,19 @@ defineExpose({ open })
   widows: 2;
 }
 
+.worksheet-figure-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8mm;
+  margin: 3mm 0;
+  break-inside: avoid;
+}
+
 .worksheet-question-figure {
   display: block;
-  max-width: 100%;
-  max-height: 70mm;
+  flex: none;
   object-fit: contain;
   break-inside: avoid;
-  margin: 2mm 0;
 }
 
 .worksheet-answer-space {

@@ -206,8 +206,8 @@ public class MistakeController : ControllerBase
             if (HttpMethods.IsPost(Request.Method))
             {
                 if (printImages is null) return StatusCode(503);
-                var figure = await printImages.CreateAsync(image.Bytes, image.MediaType, item.Content.Statement, ct);
-                return figure is null ? NoContent() : File(figure, "image/png");
+                var figures = await printImages.CreateAsync(image.Bytes, image.MediaType, item.Content.Statement, ct);
+                return figures is null ? NoContent() : new JsonResult(new { figures });
             }
             return File(image.Bytes, image.MediaType);
         }

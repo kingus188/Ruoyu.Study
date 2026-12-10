@@ -44,6 +44,7 @@ public sealed class WorksheetPrintImageClientTests
     [Fact]
     public async Task ReturnsNoImageForAnExplicitlyTextOnlyCrop()
     {
+        var calls = 0;
         using var handler = new Handler(async (request, ct) =>
         {
             Assert.Equal("https://provider.invalid/v1/chat/completions", request.RequestUri!.ToString());
@@ -54,32 +55,67 @@ public sealed class WorksheetPrintImageClientTests
             var content = body.RootElement.GetProperty("messages")[1].GetProperty("content");
             Assert.Contains("33 + 34 = ?", content[0].GetProperty("text").GetString());
             Assert.StartsWith("data:image/png;base64,", content[1].GetProperty("image_url").GetProperty("url").GetString());
-            return Reply("""{"status":"none","regions":[]}""");
+            Assert.Equal(2, content.GetArrayLength());
+            return Reply(calls++ == 0 ? """{"status":"none","regions":[]}""" : """{"status":"verified"}""");
         });
         using var http = new HttpClient(handler);
         Assert.Null(await new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "33 + 34 = ?", default));
-        Assert.Equal(1, handler.Calls);
+        Assert.Equal(2, handler.Calls);
     }
 
     [Fact]
-    public async Task CropsTwoRegionsInReadingOrderWithoutReplacingPixelsOrIncludingTheSurroundings()
+    public async Task CropsTwoIndependentRegionsInReadingOrderWithoutReplacingPixels()
     {
         var source = Source();
-        using var handler = new Handler((_, _) => Task.FromResult(Reply("""
-            {"status":"figures","regions":[[500,0,1000,500],[0,500,500,1000]]}
-            """)));
+        var calls = 0;
+        using var handler = new Handler(async (request, ct) =>
+        {
+            if (calls++ == 0) return Reply("""{"status":"figures","regions":[[4,0,8,4],[0,4,4,8]]}""");
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var content = body.RootElement.GetProperty("messages")[1].GetProperty("content");
+            Assert.Equal(4, content.GetArrayLength());
+            AssertCrop(ImageBytes(content[1]), source, 0, 0, 8, 8);
+            AssertCrop(ImageBytes(content[2]), source, 4, 0, 4, 4);
+            AssertCrop(ImageBytes(content[3]), source, 0, 4, 4, 4);
+            return Reply("""{"status":"verified"}""");
+        });
         using var http = new HttpClient(handler);
-        var bytes = await new WorksheetPrintImageClient(http, Settings()).CreateAsync(source, "image/png", "Compare the diagrams.", default);
-        Assert.NotNull(bytes);
-        using var strip = new MagickImage(bytes);
+        var figures = await new WorksheetPrintImageClient(http, Settings()).CreateAsync(source, "image/png", "Compare the diagrams.", default);
+        Assert.NotNull(figures);
+        Assert.Equal(2, figures.Length);
+        AssertCrop(figures[0], source, 4, 0, 4, 4);
+        AssertCrop(figures[1], source, 0, 4, 4, 4);
+    }
+
+    private static byte[] ImageBytes(JsonElement part) => Convert.FromBase64String(
+        part.GetProperty("image_url").GetProperty("url").GetString()!["data:image/png;base64,".Length..]);
+
+    private static void AssertCrop(byte[] bytes, byte[] source, int left, int top, uint width, uint height)
+    {
+        using var crop = new MagickImage(bytes);
         using var original = new MagickImage(source);
-        Assert.Equal(4u, strip.Width);
-        Assert.Equal(8u, strip.Height);
-        using var resultPixels = strip.GetPixels();
+        Assert.Equal(width, crop.Width);
+        Assert.Equal(height, crop.Height);
+        using var resultPixels = crop.GetPixels();
         using var sourcePixels = original.GetPixels();
-        for (var row = 0; row < 8; row++)
-            for (var col = 0; col < 4; col++)
-                Assert.Equal(sourcePixels.GetPixel(row < 4 ? col + 4 : col, row).ToColor(), resultPixels.GetPixel(col, row).ToColor());
+        for (var row = 0; row < height; row++)
+            for (var col = 0; col < width; col++)
+                Assert.Equal(sourcePixels.GetPixel(left + col, top + row).ToColor(), resultPixels.GetPixel(col, row).ToColor());
+    }
+
+    [Theory]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,2]]}", "{\"status\":\"uncertain\"}", 422)]
+    [InlineData("{\"status\":\"none\",\"regions\":[]}", "{\"status\":\"uncertain\"}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,4]]}", "{\"status\":\"verified\",\"extra\":true}", 502)]
+    public async Task NoResultEscapesWithoutExplicitVerification(string location, string verdict, int expectedStatus)
+    {
+        var calls = 0;
+        using var handler = new Handler((_, _) => Task.FromResult(Reply(calls++ == 0 ? location : verdict)));
+        using var http = new HttpClient(handler);
+        var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
+            new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "Compare the diagrams.", default));
+        Assert.Equal(expectedStatus, failure.StatusCode);
+        Assert.Equal(2, handler.Calls);
     }
 
     [Fact]
@@ -95,13 +131,14 @@ public sealed class WorksheetPrintImageClientTests
 
     [Theory]
     [InlineData("not-json", 502)]
-    [InlineData("{\"status\":\"none\",\"regions\":[[100,100,200,200]]}", 502)]
+    [InlineData("{\"status\":\"none\",\"regions\":[[1,1,2,2]]}", 502)]
     [InlineData("{\"status\":\"figures\",\"regions\":[]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[100,100,1001,500]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[600,100,400,500]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,1000,1000]]}", 422)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,1000,500],[0,500,1000,1000]]}", 422)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,500,500],[400,400,800,800]]}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,9,5]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,6,9]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[6,1,4,5]]}", 502)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,8]]}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,4],[0,4,8,8]]}", 422)]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,5,5],[4,4,8,8]]}", 422)]
     [InlineData("{\"status\":\"uncertain\",\"regions\":[]}", 422)]
     public async Task RejectsInvalidOrUnsafeRegionsInsteadOfSilentlyDroppingFigures(string result, int status)
     {

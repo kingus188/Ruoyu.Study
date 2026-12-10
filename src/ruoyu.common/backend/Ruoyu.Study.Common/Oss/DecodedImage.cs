@@ -73,21 +73,13 @@ public sealed class DecodedImage : IDisposable
 
     public byte[] ToPng() => _frames[0].ToByteArray(MagickFormat.Png);
 
-    /// <summary>Crop validated regions from the displayed frame without resizing or redrawing the figures.</summary>
-    public byte[] CropStripToPng(IReadOnlyList<(int Left, int Top, int Right, int Bottom)> regions)
+    /// <summary>Crop one validated region from the displayed frame without resizing or redrawing it.</summary>
+    public byte[] CropToPng(int left, int top, int right, int bottom)
     {
-        using var crops = new MagickImageCollection();
-        foreach (var (left, top, right, bottom) in regions)
-        {
-            var crop = _frames[0].Clone();
-            crops.Add(crop);
-            crop.Crop(new MagickGeometry(left, top, (uint)(right - left), (uint)(bottom - top)));
-            crop.ResetPage();
-            crop.BackgroundColor = MagickColors.White;
-        }
-        if (crops.Count == 1) return crops[0].ToByteArray(MagickFormat.Png);
-        using var strip = crops.AppendVertically();
-        return strip.ToByteArray(MagickFormat.Png);
+        using var crop = _frames[0].Clone();
+        crop.Crop(new MagickGeometry(left, top, (uint)(right - left), (uint)(bottom - top)));
+        crop.ResetPage();
+        return crop.ToByteArray(MagickFormat.Png);
     }
 
     /// <summary>Crop a question in displayed orientation, in normalized 0–1000 coordinates.</summary>

@@ -71,14 +71,17 @@ public sealed class MistakeImageBoundaryTests
         var png = source.ToByteArray(MagickFormat.Png);
         f.Emenda.Setup(e => e.ReadMistakeImageAsync(Guid.Parse(Item), 0, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImage(png, "image/png"));
+        var providerCalls = 0;
         f.Images.Respond = (request, _) =>
         {
             Assert.Equal("https://provider.invalid/v1/chat/completions", request.RequestUri!.ToString());
             Assert.Equal("test-only-key", request.Headers.Authorization?.Parameter);
+            var content = providerCalls++ == 0
+                ? (figures ? """{"status":"figures","regions":[[0,0,4,4],[4,4,8,8]]}""" : """{"status":"none","regions":[]}""")
+                : """{"status":"verified"}""";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(new { choices = new[] { new { finish_reason = "stop", message = new { content = figures
-                    ? """{"status":"figures","regions":[[0,0,500,500]]}""" : """{"status":"none","regions":[]}""" } } } }),
+                Content = JsonContent.Create(new { choices = new[] { new { finish_reason = "stop", message = new { content } } } }),
             });
         };
         using var host = f.WithWebHostBuilder(builder =>
@@ -101,10 +104,16 @@ public sealed class MistakeImageBoundaryTests
         var bytes = await copy.Content.ReadAsByteArrayAsync();
         if (figures)
         {
-            Assert.Equal("image/png", copy.Content.Headers.ContentType?.MediaType);
-            using var crop = new MagickImage(bytes);
-            Assert.Equal(4u, crop.Width);
-            Assert.Equal(4u, crop.Height);
+            Assert.Equal("application/json", copy.Content.Headers.ContentType?.MediaType);
+            using var body = JsonDocument.Parse(bytes);
+            var crops = body.RootElement.GetProperty("figures");
+            Assert.Equal(2, crops.GetArrayLength());
+            foreach (var image in crops.EnumerateArray())
+            {
+                using var crop = new MagickImage(image.GetBytesFromBase64());
+                Assert.Equal(4u, crop.Width);
+                Assert.Equal(4u, crop.Height);
+            }
         }
         else Assert.Empty(bytes);
         using var original = await client.GetAsync(route + $"?studentId={Student}");
@@ -112,7 +121,7 @@ public sealed class MistakeImageBoundaryTests
         f.Students.Clear();
         using var revoked = await client.PostAsync(route + $"/print-figures?studentId={Student}&size=medium", null);
         Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
-        Assert.Single(f.Images.Calls);
+        Assert.Equal(2, f.Images.Calls.Count);
     }
 
     [Fact]

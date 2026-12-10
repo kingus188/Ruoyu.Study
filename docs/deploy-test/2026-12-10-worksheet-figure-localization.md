@@ -1,0 +1,88 @@
+# Worksheet figure localization test deployment (2026-12-10)
+
+## Scope and identity
+
+The maintainer requested deployment and verification on `192.168.1.8`. Only the existing User Portal API/Web and Teacher Portal API/Web were replaced. This is a host-specific fixed-package test deployment, not a published GitHub RC or production release. No registry artifact was published, and no database migration, manual business-data write, credential rotation or unrelated service replacement was performed.
+
+The server had independently advanced to `20261210f`, built from `172973eeb85ddfb687d0cfe721a37f1a722ebd27`, before this deployment. The candidate is the committed source `906428eb0e433645f0cf23e8e11faf56a683b848`, delivered in Gitee master `2de6bc43eb257c4f97de53212dfbdc7c4e558177`. Only worksheet-print files differ from the server's source baseline; unrelated later navigation changes were not deployed.
+
+- Platform: `linux/amd64`.
+- Fixed package SHA-256: `3337cbdbe7463907d6f6903bf48228c7e24eac2c4464f1f1b757d40be91eecd4`.
+- Server artifact/recovery directory: `$HOME/docker/ruoyu/releases/worksheet-locate-20261210T123940Z` for the SSH deployment account.
+- Package entries contain Linux API publishes and both compiled Webs. API appsettings were excluded so existing configuration remains intact.
+
+| Service | Endpoint | Running image | Docker image/config ID |
+|---|---|---|---|
+| User API | `http://192.168.1.8:5003/health` | `ruoyu.user.api:20261210h` | `sha256:f236a3868ad502cd788331f855ce464a9d438923f0eddea74c27e289a0da7c6b` |
+| Teacher API | `http://192.168.1.8:5004/health` | `ruoyu.teacher.api:20261210h` | `sha256:0cf7ca0c00738934aca2ea548008241948345fc840daad97a43cb6009b76ab29` |
+| User Web | `http://192.168.1.8:8001/` | `ruoyu.user.web:20261210h` | `sha256:89656c468ceb64f64c5ab23560d5e1ba482377132d0363d456ffddc77f2aa458` |
+| Teacher Web | `http://192.168.1.8:8002/teacher/` | `ruoyu.teacher.web:20261210h` | `sha256:5f444e7e9dc6dcfeea070b1b86bcabb8e55274eb3a091f607c0a7fcc3d280ff4` |
+
+These are Docker image/config IDs, not registry manifest digests. The package checksum is the artifact identity for this test exception.
+
+## Configuration and compatibility
+
+Both API startup scripts now set `WorksheetPrint__VisionModel=gpt-5.6-terra`, selected from the existing provider's model directory and verified with the actual locator client. Existing `WorksheetPrint__BaseUrl` and `WorksheetPrint__ApiKey` remain in their server-owned environment-file reference; no secret values are recorded here. The previous image-edit model setting is not used by localization.
+
+The coordinated four-service update moves the UI and APIs to `POST /api/mistake/{id}/images/{index}/print-figures`. Its explicit no-figure result is `204`; actual figures return original-pixel PNG crops; uncertainty returns `422`. Both response kinds are `no-store`. See [the print contract](../../src/ruoyu.common/docs/bff-shared/WorksheetPrint.md).
+
+Deployment checks verified API health, anonymous print requests returning `401`, served Web entry/asset bytes matching the package, unchanged API appsettings and Nginx configurations, and unchanged identities of unrelated running containers. Existing runtime settings were preserved except for the new vision-model environment variable.
+
+## Verification
+
+Checks on the exported committed source:
+
+- `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj -m:2 --filter "FullyQualifiedName~WorksheetPrintImageClientTests|FullyQualifiedName~MistakeImageBoundaryTests"`: 28 passed.
+- Teacher equivalent with `TeacherWebApi.Tests.csproj` and `SharedMistakeStaffAuthorizationTests`: 33 passed.
+- `dotnet test src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj --filter FullyQualifiedName~QuestionCropTests`: 8 passed after refreshing restore state from the canonical working directory.
+- `node --test tests/frontend/mistake-worksheet-print.test.cjs tests/frontend/conversation-images.test.cjs`: 17 passed.
+- Both `npm run build` and both `dotnet publish -c Release -r linux-x64 --self-contained false` commands succeeded.
+
+An isolated, portless, automatically removed container used the candidate's actual client assemblies and the configured provider before rollout. The synthetic arithmetic sample returned no figures; the clean geometric sample retained A/B/C, both dimension labels and the right-angle symbol; the marked-up sample returned `422`. The returned clean crop was compared pixel-for-pixel with its source rectangle; all diagram ink was retained and the surrounding question text was excluded. This is real-model verification on synthetic inputs, not real-user geometry acceptance.
+
+After rollout, real Chrome sessions signed into both existing test accounts and exercised the deployed UI, deployed API and real provider:
+
+| Portal | Real arithmetic questions | Authenticated `204` responses | Rendered figures | PDF pages | Original bytes unchanged |
+|---|---:|---:|---:|---:|---|
+| Student | 2 | 2 | 0 | 1 | Yes |
+| Teacher | 2 | 2 | 0 | 1 | Yes |
+
+Both PDFs contain each question's selectable text exactly once, consecutive replacement question numbers, a white A4 page, the answer area and the correct page counter. Both first-page renders were visually inspected. The original protected image bytes were read before and after printing and remained identical.
+
+Local evidence: `/tmp/ruoyu-locate-live-906428eb/acceptance.json`, `student-arithmetic.pdf`, `teacher-arithmetic.pdf`; artifact and model evidence: `/tmp/ruoyu-worksheet-locate-release-906428eb/`. A copy of acceptance evidence is retained in the server release directory.
+
+## Limits and recovery
+
+The test accounts contain no geometric questions. Real geometric and handwritten user-question acceptance remains unverified; no business records were fabricated to fill that gap. Model localization remains fallible, so users must check labels in preview. Unsafe or inseparable marked regions block printing rather than being reconstructed.
+
+The build also reports an existing `NU1903` advisory for transitive `Microsoft.Bcl.Cryptography` 10.0.2 (`GHSA-jhxf-6qff-p2jg`). It was not introduced or resolved by the worksheet slice; this test deployment is not a security clearance or production promotion.
+
+All four prior `20261210f` containers are retained stopped, with original startup scripts in the release directory. No parallel Portal instance is serving. The retained deployment script can restore those exact containers and scripts, including removal of the added vision-model startup setting:
+
+```sh
+python3 "$HOME/docker/ruoyu/releases/worksheet-locate-20261210T123940Z/deploy.py" --rollback
+```
+
+The rollback operation has not been invoked for this arithmetic-verified candidate. Preserve the release directory and previous containers throughout the recovery window. The geometry findings below do not constitute geometry acceptance.
+
+## Extended geometry verification (2026-12-10)
+
+The maintainer explicitly selected isolated verification only. Both test accounts still contain two arithmetic records and no geometry records. No questions were uploaded, confirmed, edited or deleted. The four live `20261210h` services remained unchanged.
+
+Five synthetic geometry cases were run once through the actual deployed User API image's client assemblies and `gpt-5.6-terra`, in a disposable portless container. Independent required-ink and excluded-answer masks checked the chosen regions. Every produced PNG was also compared against the exact original-pixel crop or vertical crop concatenation. No failed model call was retried to obtain a favorable result.
+
+| Case | Observed result | Acceptance |
+|---|---|---|
+| Circle with shaded sector, point names, radius and angle | All 35,410 required pixels retained; no question text included; crop pixels identical | Pixel fidelity passed |
+| Two side-by-side labeled triangles | Model returned `[[50,220,480,535],[590,220,1025,535]]`; `1025` exceeds the normalized `0..1000` contract, so the client returned `502` | Correctly blocked, but usable two-diagram output failed |
+| Four graphical choices A/B/C/D | Four crops retained all choice/diagram pixels in reading order; exact original pixels | Pixel fidelity passed; print sizing needs improvement |
+| Triangle with a separate answer below the figure | Model returned `[[191,177,636,479]]`; accepted crop omitted 2,121 of 4,146 required pixels, including A/B, 8 cm, the base and right-angle marker | Failed: incomplete crop accepted as success |
+| Answer strokes crossing the triangle | Client returned `422` | Correctly blocked |
+
+The accepted incomplete crop proves that valid coordinates and a nonblank image do not establish semantic completeness. Original-pixel cropping avoids redrawing but does not prevent the model from choosing a wrong rectangle. Whole-question fallback, silently clipping out-of-range boxes, or retrying until a call happens to pass would not resolve this failure.
+
+For both deployed Webs, separate Chrome sessions replayed the captured model/client outcomes into isolated browser-only records. These were controlled response fixtures, not server-side mistake records and not complete geometry upload/recognition/confirmation/API acceptance. The successful circle and graphical-choice outputs produced one-page A4 PDFs with selectable question text, consecutive numbers, image bytes matching the model-client output, an answer area and page counters. Both `502` and `422` blocked printing. Both portals nevertheless printed the incomplete `200 image/png` triangle crop, reproducing the missing-completeness-check defect end to end within the isolated replay.
+
+The four graphical choices are concatenated into one 293 by 782 pixel strip. Its displayed size was approximately 99 by 265 CSS pixels: the combined strip is limited to 70 mm height. PDF inspection showed much smaller option letters and figures than the ordinary question text. Pixel retention alone therefore does not establish readable multi-figure print layout.
+
+Evidence is retained at `/tmp/ruoyu-geometry-verification-20261210/`: `pixel-verification.json`, `evidence/fixtures/*-model.json`, source masks/crops, `browser/results.json`, both `*-geometry.pdf` files and both `*-incomplete-crop.pdf` files. The server evidence directory is `$HOME/docker/ruoyu/releases/geometry-verification-20261210`. The running release must not be described as geometry-accepted until incomplete crops are detected and blocked, valid multi-diagram localization succeeds, and multi-figure print readability is verified.
