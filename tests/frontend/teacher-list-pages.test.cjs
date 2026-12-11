@@ -414,6 +414,79 @@ test('the review dialog uses compact context, meaningful submission details and 
   } finally { h.stop() }
 })
 
+test('the review footer keeps the grade beside the submit button; pages and the note say what they are', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    const dialog = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
+    const ui = dialog.ui, work = ui.homework.value
+    let view = dialog.render()
+
+    // The grade sits in the footer dock with the submit button, so it stays in view while the pages scroll.
+    assert.equal(view.classed('grade-dock').length, 1)
+    assert.equal(view.classed('grade-row').length, 0, 'no second grade field in the body')
+    assert.equal(textOf(view.classed('grade-unit')[0]), '/ 120')
+    assert.equal(textOf(view.classed('grade-dock-copy')[0]), '得分 满分 120 分')
+    assert.equal(ui.gradeValue.value, 92)
+    view.classed('grade-step')[1].props.onClick()
+    assert.equal(ui.gradeValue.value, 93, 'plus adds a whole point')
+    ui.gradeValue.value = 119.5
+    dialog.render().classed('grade-step')[1].props.onClick()
+    assert.equal(ui.gradeValue.value, 120, 'stepping stops at full marks')
+    assert.equal(dialog.render().classed('grade-step')[1].props.disabled, true)
+    ui.gradeValue.value = 0.4
+    dialog.render().classed('grade-step')[0].props.onClick()
+    assert.equal(ui.gradeValue.value, 0, 'stepping stops at zero')
+    assert.equal(dialog.render().classed('grade-step')[0].props.disabled, true)
+
+    ui.gradeValue.value = 130
+    view = dialog.render()
+    assert.equal(view.classed('is-invalid').length, 1, 'an out-of-range grade is flagged in the dock')
+    assert.match(textOf(view.classed('grade-dock-copy')[0]), /填 0–120，最多两位小数/)
+    assert.equal(view.classed('task-button')[0].props.disabled, true)
+    dialog.render().classed('grade-step')[0].props.onClick()
+    assert.equal(ui.gradeValue.value, 120, 'minus pulls an out-of-range grade back to full marks')
+
+    work.gradingType = 'Percentage'; ui.gradeValue.value = 100
+    view = dialog.render()
+    assert.equal(textOf(view.classed('grade-unit')[0]), '%')
+    view.classed('grade-step')[0].props.onClick()
+    assert.equal(ui.gradeValue.value, 95, 'a percentage steps by 5%')
+    work.gradingType = 'CommentOnly'
+    view = dialog.render()
+    assert.equal(view.classed('grade-dock').length, 0, 'comment-only work has no grade')
+    assert.deepEqual(view.classed('task-button').map(textOf), ['完成批阅'])
+    work.gradingType = 'Points'
+
+    // How the hand-in compares with the deadline sits beside the submission time.
+    const timing = () => dialog.render().classed('submission-timing').map(textOf)
+    work.detail.submittedAt = '2026-10-15T10:30:00Z'
+    assert.deepEqual(timing(), [], 'no deadline, no timing')
+    work.deadline = '2026-10-15T12:00:00Z'
+    assert.deepEqual(timing(), ['按时提交'])
+    work.deadline = '2026-10-15T10:25:00Z'
+    assert.deepEqual(timing(), ['逾期 5 分钟'])
+    work.deadline = '2026-10-15T08:00:00Z'
+    assert.deepEqual(timing(), ['逾期 2 小时'])
+    work.deadline = '2026-10-13T08:00:00Z'
+    assert.deepEqual(timing(), ['逾期 2 天'])
+    assert.equal(dialog.render().classed('is-late').length, 1)
+
+    // Each page says what a tap does; annotated pages say so.
+    assert.deepEqual(dialog.render().classed('thumb-action').map(textOf), ['批改', '批改', '批改'])
+    work.detail.annotations = [{ id: 'n', sourceImagePath: 'b.jpg', editToken: 't', documentJson: '{}', updatedAt: '2026-10-15T11:00:00Z' }]
+    view = dialog.render()
+    assert.deepEqual(view.classed('thumb-action').map(textOf), ['批改', '已批注', '批改'])
+    assert.equal(view.classed('is-annotated').length, 1)
+    assert.equal(textOf(view.classed('student-message-label')[0]), '学生留言')
+    assert.equal(textOf(view.classed('student-note')[0]), 'Question 6?')
+
+    h.setManage(false)
+    const viewer = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
+    assert.deepEqual(viewer.render().classed('thumb-action').map(textOf), ['查看', '查看', '查看'])
+  } finally { h.stop() }
+})
+
 test('homework tags show the student and compact grading scheme without inventing check-in scores', () => {
   const h = harness()
   try {

@@ -32,10 +32,13 @@
         <div class="section-head">
           <h3>学生提交</h3>
           <span v-if="imagePaths.length" class="section-count">{{ imagePaths.length }} 张</span>
-          <time v-if="submittedText" class="submission-time" :datetime="homework.detail?.submittedAt" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
+          <span v-if="submittedText" class="submission-meta">
+            <time class="submission-time" :datetime="homework.detail?.submittedAt" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
+            <span v-if="submissionTiming" class="submission-timing" :class="`is-${submissionTiming.tone}`">{{ submissionTiming.text }}</span>
+          </span>
         </div>
         <div v-if="imagePaths.length" class="thumb-grid">
-          <div v-for="(path, index) in imagePaths" :key="path" class="thumb">
+          <div v-for="(path, index) in imagePaths" :key="path" class="thumb" :class="{ 'is-annotated': !!annotationFor(path) }">
             <HomeworkAnnotationThumbnail
               :image-url="buildImageUrl(path, 'medium')"
               :document-json="annotationFor(path)?.documentJson"
@@ -43,33 +46,33 @@
               @click="openImage(index)"
             />
             <span class="thumb-index">{{ index + 1 }}</span>
+            <span class="thumb-action" aria-hidden="true">
+              <svg v-if="!canManage" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
+              <svg v-else-if="annotationFor(path)" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+              <svg v-else viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
+              {{ !canManage ? '查看' : annotationFor(path) ? '已批注' : '批改' }}
+            </span>
           </div>
         </div>
-        <p v-if="submissionComments" class="student-note">{{ submissionComments }}</p>
+        <blockquote v-if="submissionComments" class="student-message">
+          <span class="student-message-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>学生留言</span>
+          <p class="student-note">{{ submissionComments }}</p>
+        </blockquote>
       </section>
 
       <section v-if="homework.status === 2 || (homework.status === 3 && (canReview || reviewResultText || homework.detail?.reviewComments))" class="review-section">
         <template v-if="(homework.status === 2 || homework.status === 3) && canReview">
           <div class="section-head">
-            <h3>批阅</h3>
+            <h3>评语</h3>
+            <span class="section-optional">选填</span>
             <span v-if="homework.status === 3" class="section-hint">修改后覆盖当前结果</span>
           </div>
           <div class="review-form">
-            <label v-if="gradingType !== 'CommentOnly'" class="grade-row">
-              <span class="grade-copy">
-                <b>{{ gradingType === 'Percentage' ? '正确率' : '得分' }}</b>
-                <small>{{ gradingType === 'Percentage' ? '0–100%，最多两位小数' : `0–${maxScore} 分，最多两位小数` }}</small>
-              </span>
-              <span class="value-input">
-                <input v-model.number="gradeValue" type="number" min="0" :max="gradingType === 'Percentage' ? 100 : maxScore" step="0.01" />
-                {{ gradingType === 'Percentage' ? '%' : `/ ${maxScore} 分` }}
-              </span>
-            </label>
             <label class="comment-field">
-              <span>评语 <small>（可选，最多 1000 字）</small></span>
-              <textarea v-model="reviewComments" rows="3" maxlength="1000" placeholder="写点鼓励或改进建议。" />
+              <textarea v-model="reviewComments" rows="3" maxlength="1000" aria-label="评语（选填，最多 1000 字）" placeholder="写点鼓励或改进建议。" />
+              <span class="comment-count" :class="{ 'is-near': reviewComments.length > 900 }">{{ reviewComments.length }} / 1000</span>
             </label>
-            <p v-if="imagePaths.length" class="review-note">图片批注自动保存。</p>
+            <p v-if="imagePaths.length" class="review-note">点缩略图在线批改，批注自动保存。</p>
           </div>
         </template>
         <p v-else-if="homework.status === 2" class="state">当前教师无权批阅该学生的作业。</p>
@@ -83,6 +86,33 @@
 
     <template v-if="homework && !loading && (showReviewAction || nudgeRequest)" #footer>
       <NudgeButton v-if="nudgeRequest" variant="task" :request="nudgeRequest" />
+      <div v-if="showReviewAction && gradingType !== 'CommentOnly'" class="grade-dock" :class="{ 'is-invalid': !isReviewValid }">
+        <span class="grade-dock-copy">
+          <b>{{ gradingType === 'Percentage' ? '正确率' : '得分' }}</b>
+          <small role="status">{{ gradeHint }}</small>
+        </span>
+        <span class="grade-stepper">
+          <button type="button" class="grade-step" :aria-label="`减 ${gradeStep}${gradeUnitWord}`" :disabled="submitting || !canStep(-1)" @click="stepGrade(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+          </button>
+          <input
+            v-model.number="gradeValue"
+            class="grade-input"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            :max="gradeMaximum"
+            step="0.01"
+            :aria-label="gradingType === 'Percentage' ? '正确率（%）' : `得分（满分 ${maxScore} 分）`"
+            :aria-invalid="!isReviewValid"
+            :disabled="submitting"
+          />
+          <button type="button" class="grade-step" :aria-label="`加 ${gradeStep}${gradeUnitWord}`" :disabled="submitting || !canStep(1)" @click="stepGrade(1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+          </button>
+        </span>
+        <span class="grade-unit">{{ gradingType === 'Percentage' ? '%' : `/ ${maxScore}` }}</span>
+      </div>
       <button v-if="showReviewAction" type="button" class="task-button task-button--primary" :aria-busy="submitting" :disabled="submitting || !isReviewValid" @click="submitReview">
         <span v-if="submitting" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
@@ -172,6 +202,25 @@ const isReviewValid = computed(() => {
     && gradeValue.value <= maximum
     && Math.abs(scaledValue - Math.round(scaledValue)) <= 1e-8
 })
+const gradeMaximum = computed(() => gradingType.value === 'Percentage' ? 100 : maxScore.value)
+/** The stepper moves whole points, or 5% at a time on a percentage. */
+const gradeStep = computed(() => gradingType.value === 'Percentage' ? 5 : 1)
+const gradeUnitWord = computed(() => gradingType.value === 'Percentage' ? '%' : ' 分')
+const currentGrade = () => typeof gradeValue.value === 'number' && Number.isFinite(gradeValue.value) ? gradeValue.value : null
+const canStep = (direction: 1 | -1) => {
+  const value = currentGrade()
+  if (value === null) return true
+  return direction < 0 ? value > 0 : value < gradeMaximum.value
+}
+const stepGrade = (direction: 1 | -1) => {
+  const value = currentGrade() ?? gradeMaximum.value
+  const next = Math.round((value + direction * gradeStep.value) * 100) / 100
+  gradeValue.value = Math.min(gradeMaximum.value, Math.max(0, next))
+}
+const gradeHint = computed(() => {
+  if (!isReviewValid.value) return `填 0–${gradeMaximum.value}${gradingType.value === 'Percentage' ? '%' : ''}，最多两位小数`
+  return gradingType.value === 'Percentage' ? '0–100%' : `满分 ${maxScore.value} 分`
+})
 const reviewResultText = computed(() => {
   if (gradingType.value === 'CommentOnly') return ''
   const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
@@ -213,6 +262,17 @@ const submittedText = computed(() => {
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return ''
   return `${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+})
+/** On time, or how late the work came in, beside the submission time. */
+const submissionTiming = computed(() => {
+  const submitted = homework.value?.detail?.submittedAt, deadline = homework.value?.deadline
+  if (!submittedText.value || !submitted || !deadline) return null
+  const late = new Date(submitted).getTime() - new Date(deadline).getTime()
+  if (!Number.isFinite(late)) return null
+  if (late <= 0) return { tone: 'on-time', text: '按时提交' }
+  const minutes = Math.max(1, Math.floor(late / 60000))
+  const span = minutes < 60 ? `${minutes} 分钟` : minutes < 1440 ? `${Math.floor(minutes / 60)} 小时` : `${Math.floor(minutes / 1440)} 天`
+  return { tone: 'late', text: `逾期 ${span}` }
 })
 // Managing teachers annotate the tapped picture; others only view it full size.
 const openImage = (index: number) => {
@@ -331,33 +391,71 @@ const submitReview = async () => {
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
 .text { overflow-wrap: anywhere; margin: 6px 0 0; font-size: 13px; line-height: 1.65; }
 .state { margin: 0; font-size: 13px; }
-.student-note { margin: 10px 0 0; font-size: 13px; line-height: 1.65; color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
-.review-note { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; line-height: 1.6; }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 9px; }
 .section-head h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .section-count { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
-.submission-time { margin-left: auto; font-size: 11px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.section-optional { font-size: 11.5px; color: var(--color-text-muted); }
 .section-hint { margin-left: auto; font-size: 11.5px; color: var(--color-text-muted); }
-.thumb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.thumb { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface); }
-.thumb :deep(.homework-thumbnail) { aspect-ratio: 3 / 4; border-radius: 0; }
-.thumb-index { position: absolute; left: 5px; bottom: 5px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-family: var(--font-mono); font-size: 10px; text-align: center; pointer-events: none; }
 .review-result { display: flex; flex-direction: column; gap: 8px; }
 .review-result p { margin: 0; }
-.review-form { display: flex; flex-direction: column; gap: 12px; }
-.grade-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
-.grade-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.grade-copy b { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
-.grade-copy small { font-size: 11.5px; color: var(--color-text-muted); }
-.value-input { display: flex; align-items: center; gap: 6px; flex: none; color: var(--color-text-muted); font-size: 12px; }
-.value-input input { width: 96px; padding: 9px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); font-family: var(--font-mono); font-size: 15px; text-align: center; }
-.comment-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--color-text-secondary); }
-.comment-field small { color: var(--color-text-muted); }
-.comment-field textarea { padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13px; resize: vertical; }
+.submission-meta { display: inline-flex; align-items: baseline; gap: 8px; margin-left: auto; }
+.submission-time { font-size: 11px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.submission-timing { font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+.submission-timing.is-on-time { color: var(--color-accent-green); }
+.submission-timing.is-late { padding: 0 7px; border-radius: var(--radius-full); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.thumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.thumb { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart), transform .2s var(--ease-out-quart); }
+.thumb:hover { border-color: var(--color-border-hover); box-shadow: var(--shadow-rest); transform: translateY(-1px); }
+.thumb:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.thumb.is-annotated { border-color: color-mix(in srgb, var(--color-accent-red) 34%, var(--color-border)); }
+.thumb :deep(.homework-thumbnail) { aspect-ratio: 3 / 4; border-radius: 0; }
+.thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-family: var(--font-mono); font-size: 10px; text-align: center; pointer-events: none; }
+.thumb-action { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
+.thumb-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: #fffdf8; }
+.student-message { position: relative; margin: 14px 0 0; padding: 9px 14px 10px; border: 1px solid var(--color-accent-blue-border); border-radius: 3px var(--radius-md) var(--radius-md) var(--radius-md); background: var(--color-accent-blue-bg); }
+.student-message-label { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; color: var(--color-accent-blue); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+.student-message-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.student-note { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--color-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-form { display: flex; flex-direction: column; gap: 8px; }
+.comment-field { position: relative; display: block; }
+.comment-field textarea { display: block; width: 100%; box-sizing: border-box; min-height: 92px; padding: 11px 12px 24px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13.5px; line-height: 1.65; resize: vertical; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.comment-field textarea:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.comment-count { position: absolute; right: 10px; bottom: 6px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 10.5px; pointer-events: none; }
+.comment-count.is-near { color: var(--color-accent-red); }
+.review-note { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; line-height: 1.6; }
+
+/* Footer grade dock: the score being handed in stays beside the submit button while the pages scroll. */
+.grade-dock { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.grade-dock-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.grade-dock-copy b { font-size: 13px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
+.grade-dock-copy small { font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
+.grade-dock.is-invalid .grade-dock-copy small { color: var(--color-accent-red); }
+.grade-stepper { display: inline-flex; align-items: stretch; height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.grade-stepper:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.grade-dock.is-invalid .grade-stepper { border-color: var(--color-accent-red); box-shadow: 0 0 0 3px var(--color-accent-red-bg); }
+.grade-step { display: grid; place-items: center; width: 36px; padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: background .2s var(--ease-out-quart), color .2s var(--ease-out-quart); }
+.grade-step svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.grade-step:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.grade-step:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.grade-step:disabled { color: var(--color-text-muted); opacity: .45; cursor: not-allowed; }
+.grade-input { width: 64px; padding: 0 4px; border: 0; border-inline: 1px solid var(--color-border-subtle); background: var(--color-surface-elevated); color: var(--color-text-primary); font-family: var(--font-display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.grade-input::-webkit-inner-spin-button, .grade-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.grade-input:focus { outline: none; }
+.grade-dock.is-invalid .grade-input { color: var(--color-accent-red); }
+.grade-unit { color: var(--color-text-tertiary); font-family: var(--font-display); font-size: 15px; white-space: nowrap; }
+
 
 @media (max-width: 600px) {
   .content { gap: 14px; }
   .detail-heading h2 { font-size: 19px; }
   .section-hint { display: none; }
+  .thumb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .thumb-action { right: 4px; bottom: 4px; padding: 2px 5px; font-size: 0; gap: 0; }
+  .thumb-action svg { width: 13px; height: 13px; }
+  .grade-dock { gap: 8px; }
+  .grade-dock-copy { display: none; }
+  .grade-step { width: 34px; }
+  .grade-input { width: 52px; font-size: 20px; }
 }
 </style>
