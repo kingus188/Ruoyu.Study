@@ -20,6 +20,21 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
+    public async Task ExamFilterForwardsAuthorizedStudentAndExam()
+    {
+        SetupAuthenticatedClient();
+        var exam = Guid.NewGuid();
+        Factory.MockMistakeClient.Setup(c => c.GetMistakeItemListAsync(OwnStudentId, 0, 0,
+            MistakeReviewStatus.LearnerVisible, 1, 10, It.IsAny<CancellationToken>(), exam))
+            .ReturnsAsync(new MistakeItemPageResult());
+        (await Client.GetAsync($"/api/mistake/list?studentId={OwnStudentId}&examId={exam}")).EnsureSuccessStatusCode();
+        Factory.MockMistakeClient.Verify(c => c.GetMistakeItemListAsync(OwnStudentId, 0, 0,
+            MistakeReviewStatus.LearnerVisible, 1, 10, It.IsAny<CancellationToken>(), exam), Times.Once);
+        (await Client.GetAsync($"/api/mistake/list?studentId={OwnStudentId}&examId=bad")).StatusCode
+            .Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task MistakeList_WithValidStudentId_ReturnsList()
     {
         // Arrange

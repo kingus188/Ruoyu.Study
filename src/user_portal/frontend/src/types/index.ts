@@ -38,6 +38,7 @@ export interface JwtPayload {
 export type PendingAction = 'view-list' | 'upload' | null
 
 export interface RecordItem extends MistakeReviewContent {
+  sourceExam?: { id: string; title: string | null } | null
   id: string
   recordType?: string
   type?: string

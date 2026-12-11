@@ -104,6 +104,25 @@ async function run() {
     await button('数学').click()
     await page.locator('.exams .record').click()
     await page.getByText(/上次分析：识别 4 题 · 判错 2 题 · 待核实 1 题。上传记录已结束或已移除/).waitFor()
+    const mistake = { id: 'test-item', questionText: '本卷专属题目', createdAt: '2026-12-10T00:00:00Z' }
+    let fromBook = false
+    await page.route('**/api/mistake/list?**', route => {
+      assert.equal(new URL(route.request().url()).searchParams.get('examId'), fromBook ? null : exam.id)
+      return route.fulfill({ json: { success: true, total: 1, totalPages: 1, data: [mistake] } })
+    })
+    await page.route('**/api/mistake/test-item?**', route => route.fulfill({ json: {
+      success: true, data: { ...mistake, sourceExam: { id: exam.id, title: exam.title } },
+    } }))
+    await button('查看本卷错题').click()
+    await page.getByText('本卷专属题目', { exact: true }).click()
+    await button('来源考试：数学月考').click()
+    await page.getByRole('heading', {name:'数学月考'}).waitFor()
+    await button('查看本卷错题').waitFor()
+    fromBook = true
+    await page.reload()
+    await page.getByText('本卷专属题目', { exact: true }).click()
+    await button('来源考试：数学月考').click()
+    await page.getByRole('heading', { name: '数学月考' }).waitFor()
     await button('放大原卷').waitFor()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)) }

@@ -10,6 +10,10 @@ Emenda stores exams, page IDs and private image bytes. The portal verifies the c
 
 Explicit analysis binds and starts an Emenda task using the same ordered pages. The archive returns the live status, or the saved counts after the job closes. Confirmed questions use the existing mistake review workflow.
 
+## Linked mistakes
+
+The exam detail opens the confirmed mistake list with its exam ID. `GET /api/mistake/list?studentId=...&examId=...` uses the same filter for rows and total. `GET /api/mistake/{id}` includes an optional `sourceExam` with the ID and current title. Selecting it opens the original paper, including after task deletion. Untitled exams show 未命名试卷. Ordinary uploads and ambiguous historical sources have no exam link. A closed task reports completed review only when its archive state is known.
+
 ## Deployment
 
-Upgrade Emenda to extraction contract v20 and schema 37. Back up the Emenda database together with its mistakes bucket. Deploy the portal with its configured Emenda service URL, API key and student assertion signer. After switching clients, upgrade Studia to retire its empty worksheet registry. Each public upload is a single JPEG/PNG with a 15 MiB cap. Use the ordinary public API ingress.
+Upgrade Emenda to mistake-http-v15, extraction contract v22 and schema 40 before using exam-linked mistakes. Back up the Emenda database together with its mistakes bucket. Deploy the portal with its configured Emenda service URL, API key and student assertion signer. After switching clients, upgrade Studia to retire its empty worksheet registry. Each public upload is a single JPEG/PNG with a 15 MiB cap. Use the ordinary public API ingress.
