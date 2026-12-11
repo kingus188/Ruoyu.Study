@@ -252,7 +252,7 @@ function dialog(portal, handler, extraProps = {}) {
     const renderer = vue.createRenderer({ createComment: () => ({}), insert: () => {}, remove: () => {}, parentNode: () => null, nextSibling: () => null })
     const app = renderer.createApp({ render: () => { nodes = collect(render({}, [], props, vue.proxyRefs(ui), {}, {})); return null } })
     app.mount({}); app.unmount()
-    return { nodes, text: nodes.filter(x => typeof x === 'string').join(' '), inputs: nodes.filter(x => x?.type === 'input'), buttons: nodes.filter(x => x?.type === 'button') }
+    return { nodes, text: nodes.filter(x => typeof x === 'string').join(' '), inputs: nodes.filter(x => x?.type === 'input'), buttons: nodes.filter(x => x?.type === 'button'), passwordFields: nodes.filter(x => x?.type?.name?.endsWith('/PasswordField.vue')) }
   }
   return { ...h, ui, requests, view, open: async () => { h.auth.showLogin(); await settle() }, stop: () => { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
@@ -364,7 +364,7 @@ for (const portal of ['user', 'teacher']) {
         assert.equal(v.inputs.some(x => ['login-phone', 'login-code'].includes(x.props.id)), false)
         assert.equal(v.buttons.some(x => x.props?.class === 'verify-btn' || x.props?.['aria-pressed'] !== undefined), false)
         assert.equal(v.text.includes('手机号'), false)
-        assert.equal(v.inputs.find(x => x.props.id === 'login-password').props.disabled, false)
+        assert.equal(v.passwordFields.find(x => x.props.id === 'login-password').props.disabled, false)
       }
       hidden()
       for (const value of bad) {

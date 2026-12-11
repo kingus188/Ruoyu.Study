@@ -198,8 +198,9 @@ for (const portal of ['user', 'teacher']) {
       await d.ui.submit(); assert.equal(d.ui.errorMessage.value, '两次输入的新密码不一致'); assert.equal(h.requests.length, 0); assert.equal(d.ui.currentPassword.value, current)
       fill(d)
       const view = d.render()
-      assert.deepEqual(view.nodes.filter(x => x?.type === 'input').map(x => [x.props.type, x.props.autocomplete]), [['password', 'current-password'], ['password', 'new-password'], ['password', 'new-password']])
-      assert.ok(view.text.includes('新密码至少 8 位'))
+      assert.deepEqual(view.nodes.filter(x => x?.type?.name?.endsWith('/PasswordField.vue')).map(x => [x.props.id, x.props.autocomplete, x.props['toggle-label']]), [['change-current-password', 'current-password', '当前密码'], ['change-new-password', 'new-password', '新密码'], ['change-confirm-password', 'new-password', '确认新密码']])
+      assert.equal(view.nodes.find(x => x?.type?.name?.endsWith('/PasswordField.vue') && x.props.id === 'change-new-password').props['aria-describedby'], 'password-policy-hint')
+      assert.ok(view.text.includes('至少 8 位') && view.text.includes('大写与小写字母'))
       await d.ui.submit()
       assert.equal(h.requests.length, 1)
       const { url, init } = h.requests[0]
