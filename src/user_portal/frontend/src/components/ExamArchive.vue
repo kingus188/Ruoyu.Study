@@ -564,7 +564,7 @@ async function readAnalysis() {
         result.reviewed === false ? '任务在核对完成前已移除。' : '上传记录已结束或已移除。')
       return
     }
-    if (result.status === 'AwaitingStart') {
+    if (result.status === 'AwaitingStart' || result.status === 'Staging') {
       analysisState.value = 'waiting'
       analysisText.value = '等待开始分析'
       return

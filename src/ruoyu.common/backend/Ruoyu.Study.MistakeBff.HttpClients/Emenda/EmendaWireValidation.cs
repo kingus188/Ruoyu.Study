@@ -42,6 +42,8 @@ internal static class EmendaWireValidation
                 || (type == typeof(EmendaJob) && property.Name is nameof(EmendaJob.Attempt) or nameof(EmendaJob.ReanalysisStatus) or nameof(EmendaJob.ReanalysisScope))
                 || property.Name is "QuestionNumber" or "StudentAnswer" or "Orientation" or "ErrorCode"
                 || (type == typeof(EmendaQuestion) && property.Name == nameof(EmendaQuestion.Grade))
+                || (type == typeof(MistakeItemDto) && property.Name == nameof(MistakeItemDto.SourceExam))
+                || (type == typeof(MistakeItemPageResult) && property.Name == nameof(MistakeItemPageResult.ExamId))
                 || (type == typeof(MistakeSourceRegionDto) && property.Name == "BoundingBox")
                 || (type == typeof(ReviewMistakeItemResult) && property.Name is "OperationId" or "ReturnState" or "ConfirmedRecordId" or "ErrorKind"))
             {
@@ -49,6 +51,7 @@ internal static class EmendaWireValidation
             }
             // mistake-http-v9 content members are always present but may be null.
             if (type == typeof(MistakeContentDto) && property.Name is "Statement" or "StudentAnswer" or "ReferenceAnswer" or "Explanation" or "Evidence"
+                || type == typeof(MistakeExamSource) && property.Name == nameof(MistakeExamSource.Title)
                 || type == typeof(MistakeContentImageDto) && property.Name == "Box")
             {
                 RequireValidResponse(value.TryGetProperty(JsonNamingPolicy.CamelCase.ConvertName(property.Name), out var member));

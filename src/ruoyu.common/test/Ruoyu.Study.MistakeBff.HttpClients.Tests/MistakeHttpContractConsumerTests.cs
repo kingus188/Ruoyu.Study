@@ -76,6 +76,22 @@ public sealed class MistakeHttpContractConsumerTests
         await cancellation.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExamFilterRequiresMatchingProviderAcknowledgement(bool supported)
+    {
+        var exam = Guid.NewGuid();
+        var page = Fixture(0);
+        if (supported) page["examId"] = exam.ToString("D");
+        using var http = new HttpClient(new WireHandler(0, Envelope(page), expectedExam: exam))
+            { BaseAddress = new Uri("https://mistake.fixture.invalid") };
+        var client = new MistakeHttpClient(http, NullLogger<MistakeHttpClient>.Instance);
+        var read = () => client.GetMistakeItemListAsync("student /?", 1, 7, MistakeReviewStatus.Confirmed, 2, 20, default, exam);
+        if (supported) (await read()).ExamId.Should().Be(exam);
+        else (await Assert.ThrowsAsync<MistakeFailureException>(read)).Kind.Should().Be("exam_filter_unsupported");
+    }
+
     private static string Envelope(JsonObject data) => new JsonObject { ["success"] = true, ["data"] = data }.ToJsonString();
 
     [Theory]
@@ -99,7 +115,7 @@ public sealed class MistakeHttpContractConsumerTests
         _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
 
-    private sealed class WireHandler(int index, string json, int status = 200, string mediaType = "application/json") : HttpMessageHandler
+    private sealed class WireHandler(int index, string json, int status = 200, string mediaType = "application/json", Guid? expectedExam = null) : HttpMessageHandler
     {
         public int Calls { get; private set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -108,7 +124,7 @@ public sealed class MistakeHttpContractConsumerTests
             Calls++;
             string?[] expected = ["GET /api/mistakes", "GET /api/mistakes/" + Id, null, null, null, "DELETE /api/mistakes/" + Id, null, null, null, null, null, null, "POST /api/mistakes/presigned-url"];
             (request.Method + " " + request.RequestUri!.AbsolutePath).Should().Be(expected[index]);
-            if (index == 0) request.RequestUri.Query.Should().Be("?page=2&size=20&subject=1&grade=7&reviewStatus=2&studentId=student%20%2F%3F");
+            if (index == 0) request.RequestUri.Query.Should().Be("?page=2&size=20&subject=1&grade=7&reviewStatus=2&studentId=student%20%2F%3F" + (expectedExam is Guid exam ? $"&examId={exam:D}" : ""));
             if (request.Method == HttpMethod.Delete)
                 (await request.Content!.ReadAsByteArrayAsync(ct)).Should().BeEmpty();
             else if (request.Content != null)
