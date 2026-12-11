@@ -418,24 +418,27 @@ test('upload cards show status, image count, time and the applicable action or r
     const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1); yesterday.setHours(16, 40)
     const older = new Date(2026, 9, 3, 8, 5)
     const cases = [
-      { record: { id: 'q', type: 'extraction', status: 'pending', imageCount: 1, createdAt: today.toISOString() }, status: '等待处理', title: '1 张图片', time: '今天 10:24', activity: '排队中' },
-      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: '系统处理中', title: '3 张图片', time: '今天 10:24' },
-      { record: { id: 'c', status: 'completed', imageCount: 2, createdAt: yesterday.toISOString() }, status: '待老师确认', title: '2 张图片', time: '昨天 16:40' },
-      { record: { id: 'a', status: 'recognized', imageCount: 1, createdAt: today.toISOString() }, status: '识别完成', title: '1 张图片', time: '今天 10:24', activity: '去核对 ›' },
-      { record: { id: 'u', status: 'unknown', imageCount: 1, createdAt: today.toISOString() }, status: '状态待确认', title: '1 张图片', time: '今天 10:24', activity: '查看结果 ›' },
-      { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', action: '处理', event: 'view-detail' },
-      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '处理失败', title: '1 张图片', time: '10月3日 08:05', action: '重新上传照片', event: 'reupload' },
+      { record: { id: 'q', type: 'extraction', status: 'pending', imageCount: 1, createdAt: today.toISOString() }, status: '等待处理', title: '1 张图片', time: '今天 10:24', activity: '排队中', tone: 'active' },
+      { record: { id: 'p', status: 'processing', imageCount: 3, createdAt: today.toISOString() }, status: '系统处理中', title: '3 张图片', time: '今天 10:24', tone: 'active' },
+      { record: { id: 'c', status: 'completed', imageCount: 2, createdAt: yesterday.toISOString() }, status: '待老师确认', title: '2 张图片', time: '昨天 16:40', tone: 'waiting' },
+      { record: { id: 'a', status: 'recognized', imageCount: 1, createdAt: today.toISOString() }, status: '识别完成', title: '1 张图片', time: '今天 10:24', activity: '去核对', tone: 'ready' },
+      { record: { id: 'u', status: 'unknown', imageCount: 1, createdAt: today.toISOString() }, status: '状态待确认', title: '1 张图片', time: '今天 10:24', activity: '查看结果', tone: 'neutral' },
+      { record: { id: 'r', status: 'returned', imageCount: 2, returnReason: '第 2 张照片模糊', createdAt: older.toISOString() }, status: '老师已退回', title: '2 张图片', time: '10月3日 08:05', action: '处理', event: 'view-detail', tone: 'returned' },
+      { record: { id: 'f', status: 'failed', imageCount: 1, createdAt: older.toISOString() }, status: '处理失败', title: '1 张图片', time: '10月3日 08:05', action: '重新上传照片', event: 'reupload', tone: 'attention' },
     ]
     cases.push({record:{id:'failed-task', type:'extraction', status:'failed', imageCount:2, createdAt:today.toISOString()},
-      status:'处理失败', title:'2 张图片', time:'今天 10:24', action:'查看并处理', event:'view-detail'})
+      status:'处理失败', title:'2 张图片', time:'今天 10:24', action:'查看并处理', event:'view-detail', tone:'attention'})
     cases.push({record:{id:'worksheet', type:'extraction', status:'recognized', imageCount:1, createdAt:today.toISOString()},
-      status:'识别完成', title:'1 张图片', time:'今天 10:24', activity:'查看结果 ›'})
+      status:'识别完成', title:'1 张图片', time:'今天 10:24', activity:'查看结果', tone:'ready'})
     for (const c of cases) {
       const events = []
       const card = h.card(c.record, (name, payload) => events.push([name, payload.id]))
       const view = card.render()
       for (const text of [c.status, c.title, c.time]) assert.match(view.text, new RegExp(text), `${c.record.status}: ${text}`)
       assert.doesNotMatch(view.text, /学科由 AI 识别|需要你处理/)
+      const root = view.nodes.find(x => String(x?.props?.class).startsWith('upload-card '))
+      assert.match(String(root.props.class), new RegExp(`\\btone-${c.tone}\\b`), `${c.record.status} tone`)
+      assert.equal(view.nodes.some(x => x?.props?.class === 'upload-progress'), c.tone === 'active', `${c.record.status}: progress line only while queued or recognizing`)
       assert.equal(view.nodes.find(x => x?.props?.class === 'upload-desc')?.children, c.record.returnReason)
       assert.equal(view.nodes.some(x => x?.props?.class === 'upload-foot'), Boolean(c.action || c.activity))
       const buttons = view.nodes.filter(x => x?.type === 'button')
