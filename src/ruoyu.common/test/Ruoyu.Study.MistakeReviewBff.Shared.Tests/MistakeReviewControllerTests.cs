@@ -217,7 +217,7 @@ public class MistakeReviewControllerTests : TestBase
         {
             var content = Calls++ == 0
                 ? (reason == "locator_uncertain" ? """{"status":"uncertain","regions":[]}""" : """{"status":"none","regions":[]}""")
-                : (reason == "review_uncertain" ? """{"status":"uncertain"}""" : """{"status":"verified"}""");
+                : (reason == "review_uncertain" ? """{"status":"uncertain","reason":"uncertain","regions":[]}""" : """{"status":"verified","reason":"none","regions":[]}""");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { provider_canary = "provider-payload-canary", choices = new[] { new { finish_reason = "stop", message = new { content } } } }),

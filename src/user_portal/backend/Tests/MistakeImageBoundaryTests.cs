@@ -80,10 +80,12 @@ public sealed class MistakeImageBoundaryTests
         {
             Assert.Equal("https://provider.invalid/v1/chat/completions", request.RequestUri!.ToString());
             Assert.Equal("test-only-key", request.Headers.Authorization?.Parameter);
+            const string regions = """[{"bounds":[0,0,4,4],"labels":[]},{"bounds":[4,4,8,8],"labels":[]}]""";
             var content = providerCalls++ == 0
                 ? (reason == "locator_uncertain" ? """{"status":"uncertain","regions":[]}"""
-                    : figures ? """{"status":"figures","regions":[[0,0,4,4],[4,4,8,8]]}""" : """{"status":"none","regions":[]}""")
-                : (reason == "review_uncertain" ? """{"status":"uncertain"}""" : """{"status":"verified"}""");
+                    : figures ? $$"""{"status":"figures","regions":{{regions}}}""" : """{"status":"none","regions":[]}""")
+                : (reason == "review_uncertain" ? """{"status":"uncertain","reason":"uncertain","regions":[]}"""
+                    : $$"""{"status":"verified","reason":"none","regions":{{(figures ? regions : "[]")}}}""");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { provider_canary = "provider-payload-canary", choices = new[] { new { finish_reason = "stop", message = new { content } } } }),
