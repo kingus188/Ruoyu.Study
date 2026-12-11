@@ -153,6 +153,15 @@
     </template>
     <p v-if="error" class="ip-alert" role="alert">{{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button></p>
     <p v-if="busy && screen === 'list' && rows.length" class="hint loading" role="status">正在读取考试档案…</p>
+    <ConfirmDialog
+      :visible="!!pendingSource"
+      title="离开当前编辑并查看来源试卷？"
+      description="未保存的内容将丢失。"
+      confirm-text="离开"
+      managed-focus
+      @confirm="confirmLeave"
+      @cancel="pendingSource = null"
+    />
   </section>
 </template>
 
@@ -163,6 +172,7 @@ import { worksheetPageUploader } from '@shared/composables/worksheetPages'
 import RecordList from './RecordList.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
 interface Exam {
   id: string
@@ -421,9 +431,20 @@ function back() {
   void list()
 }
 const showMistakes = ref(false)
-async function openById(id: string) {
+// Leaving an unsaved form for a source paper asks in the portal's own dialog first.
+const pendingSource = ref<string | null>(null)
+function openById(id: string): Promise<void> {
   const leavingForm = screen.value === 'create' || editing.value
-  if (leavingForm && (busy.value || !window.confirm('离开当前编辑并查看来源试卷？未保存的内容将丢失。'))) return
+  if (!leavingForm) return openSource(id, false)
+  if (!busy.value) pendingSource.value = id
+  return Promise.resolve()
+}
+function confirmLeave() {
+  const id = pendingSource.value
+  pendingSource.value = null
+  if (id && !busy.value) void openSource(id, true)
+}
+async function openSource(id: string, leavingForm: boolean) {
   const token = ++generation
   try {
     const exam = await json<Exam>(base + '/' + encodeURIComponent(id))

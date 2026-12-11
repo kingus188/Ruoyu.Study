@@ -11,7 +11,7 @@
       <div class="detail-main">
         <div class="detail-image-section" v-if="imageUrls.length > 0">
           <div class="detail-image-wrapper">
-            <img :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
+            <img v-image-state :src="imageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
             <div v-if="showDelete && canDelete" class="image-delete-btn" @click.stop="$emit('delete-image', currentImageIndex)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"/>
@@ -45,7 +45,7 @@
               :class="{ active: idx === currentImageIndex }"
               @click="currentImageIndex = idx"
             >
-              <img :src="thumb" alt="缩略图" loading="lazy" />
+              <img v-image-state :src="thumb" alt="缩略图" loading="lazy" />
               <button
                 v-if="showDelete && canDelete"
                 class="thumbnail-delete-btn"
@@ -113,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { ref, computed, watch } from 'vue'
 import type { RecordItem } from '@/types'
@@ -508,6 +509,31 @@ const canDelete = computed(() => {
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
+}
+
+/* The main image sizes itself, so hold a frame for it until it has pixels. */
+.detail-image-wrapper:not([data-image-state="loaded"]) {
+  min-height: 240px;
+}
+
+.detail-image-wrapper:not([data-image-state="loaded"]) > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.thumbnail-item:not([data-image-state="loaded"]) {
+  background: var(--color-surface-subtle);
+}
+
+/* A 64px thumbnail only has room for the icon. */
+.thumbnail-item[data-image-state="failed"]::before {
+  top: calc(50% - 11px);
+}
+
+.thumbnail-item[data-image-state="failed"]::after {
+  display: none;
 }
 
 .thumbnail-delete-btn {

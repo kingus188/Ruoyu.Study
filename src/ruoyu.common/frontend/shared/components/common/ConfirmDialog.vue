@@ -160,6 +160,8 @@ const handleKeydown = (event: KeyboardEvent) => {
   color: var(--color-text-tertiary);
   margin-bottom: 24px;
   line-height: 1.5;
+  /* Keeps a lone character or two from wrapping onto the last line. */
+  text-wrap: pretty;
 }
 
 .confirm-actions {
