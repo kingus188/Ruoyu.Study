@@ -41,8 +41,15 @@ internal static class WorksheetFigureEvidence
         for (var i = 0; i < regions.Length; i++)
         {
             var bounds = regions[i].Bounds;
-            // Labels may lie outside the main drawing. Include their full measured extent, not a fixed padding.
-            foreach (var label in regions[i].Labels) bounds = bounds.Include(label.Bounds);
+            // Model boxes estimate glyph extents; give labels half their measured height of clearance
+            // before reviewing the actual crop. Never enlarge a crop after it has been reviewed.
+            foreach (var label in regions[i].Labels)
+            {
+                var box = label.Bounds;
+                var clearance = (box.Bottom - box.Top + 1) / 2;
+                bounds = bounds.Include(new Bounds(Math.Max(0, box.Left - clearance), Math.Max(0, box.Top - clearance),
+                    Math.Min(width, box.Right + clearance), Math.Min(height, box.Bottom + clearance)));
+            }
             regions[i] = regions[i] with { Bounds = bounds };
             for (var j = 0; j < i; j++)
                 if (bounds.Overlaps(regions[j].Bounds)) throw new WorksheetPrintImageClient.Failure(422, "unsafe_overlap");
@@ -80,7 +87,7 @@ internal static class WorksheetFigureEvidence
             var crop = proposed[i].Bounds;
             if (!crop.Contains(reviewed[i].Bounds)
                 || reviewed[i].Labels.Any(label => !crop.Contains(label.Bounds)))
-                throw new WorksheetPrintImageClient.Failure(422, "review_clipped_content");
+                throw new WorksheetPrintImageClient.Failure(422, "review_evidence_outside_crop");
             // Independent review must actually account for every located label, including repeated text at different points.
             if (proposed[i].Labels.Length == 0) continue;
             var matches = new int[reviewed[i].Labels.Length];

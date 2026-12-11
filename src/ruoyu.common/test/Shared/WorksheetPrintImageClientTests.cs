@@ -88,34 +88,34 @@ public sealed class WorksheetPrintImageClientTests
     }
 
     [Fact]
-    public async Task IncludesTheCompleteBoundaryLabelWithoutPaddingOrReplacingPixels()
+    public async Task PreservesLabelInkWhenBothLocatorBoxesUnderestimateItsExtent()
     {
         using var image = new MagickImage(MagickColors.White, 512, 400);
-        new Drawables().FillColor(MagickColors.Blue).Rectangle(153, 178, 443, 350)
+        new Drawables().FillColor(MagickColors.Blue).Rectangle(156, 180, 438, 348)
             .FillColor(MagickColors.Green).Rectangle(443, 269, 448, 276).Draw(image);
         var source = image.ToByteArray(MagickFormat.Png);
         var calls = 0;
         using var handler = new Handler(async (request, ct) =>
         {
             if (calls++ == 0)
-                return Reply("""{"status":"figures","regions":[{"bounds":[153,178,444,351],"labels":[{"text":"S","bounds":[443,269,449,277]}]}]}""");
+                return Reply("""{"status":"figures","regions":[{"bounds":[156,180,448,349],"labels":[{"text":"S","bounds":[440,267,447,277]}]}]}""");
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var content = body.RootElement.GetProperty("messages")[1].GetProperty("content");
-            AssertCrop(ImageBytes(content[2]), source, 153, 178, 296, 173);
-            return Reply("""{"status":"verified","reason":"none","regions":[{"bounds":[153,178,444,351],"labels":[{"text":"S","bounds":[443,269,449,277]}]}]}""");
+            AssertCrop(ImageBytes(content[2]), source, 156, 180, 296, 169);
+            return Reply("""{"status":"verified","reason":"none","regions":[{"bounds":[156,180,449,349],"labels":[{"text":"S","bounds":[443,269,449,277]}]}]}""");
         });
         using var http = new HttpClient(handler);
         var figures = await new WorksheetPrintImageClient(http, Settings()).CreateAsync(source, "image/png", "Find S.", default);
         Assert.NotNull(figures);
         Assert.Equal(1, figures.Length);
-        AssertCrop(figures[0], source, 153, 178, 296, 173);
+        AssertCrop(figures[0], source, 156, 180, 296, 169);
         Assert.Equal(2, handler.Calls);
     }
 
     [Fact]
-    public async Task UnionsEveryLabelOnEverySideOfTheProposedFigure()
+    public async Task IncludesLabelClearanceOnEverySideClampedToTheSource()
     {
-        const string regions = """[{"bounds":[2,2,6,6],"labels":[{"text":"L","bounds":[0,3,3,4]},{"text":"T","bounds":[3,0,4,3]},{"text":"R","bounds":[5,3,8,4]},{"text":"B","bounds":[3,5,4,7]}]}]""";
+        const string regions = """[{"bounds":[2,2,6,6],"labels":[{"text":"L","bounds":[0,3,3,4]},{"text":"T","bounds":[3,0,4,3]},{"text":"R","bounds":[5,3,8,4]},{"text":"B","bounds":[3,5,4,6]}]}]""";
         var source = Source();
         var calls = 0;
         using var handler = new Handler((_, _) => Task.FromResult(Reply(calls++ == 0
@@ -180,9 +180,9 @@ public sealed class WorksheetPrintImageClientTests
     }
 
     [Theory]
-    [InlineData("""[{"bounds":[1,2,6,6],"labels":[{"text":"S","bounds":[4,3,6,4]}]}]""", "review_clipped_content")]
-    [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"S","bounds":[5,3,7,4]}]}]""", "review_clipped_content")]
-    [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"S","bounds":[4,3,6,4]},{"text":"T","bounds":[1,3,3,4]}]}]""", "review_clipped_content")]
+    [InlineData("""[{"bounds":[1,2,6,6],"labels":[{"text":"S","bounds":[4,3,6,4]}]}]""", "review_evidence_outside_crop")]
+    [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"S","bounds":[5,3,8,4]}]}]""", "review_evidence_outside_crop")]
+    [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"S","bounds":[4,3,6,4]},{"text":"T","bounds":[1,3,3,4]}]}]""", "review_evidence_outside_crop")]
     [InlineData("""[{"bounds":[2,2,6,6],"labels":[]}]""", "review_missing_label")]
     [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"s","bounds":[4,3,6,4]}]}]""", "review_missing_label")]
     [InlineData("""[{"bounds":[2,2,6,6],"labels":[{"text":"S","bounds":[2,3,3,4]}]}]""", "review_missing_label")]
@@ -198,7 +198,7 @@ public sealed class WorksheetPrintImageClientTests
 
     [Theory]
     [InlineData("""[{"bounds":[4,0,8,4],"labels":[]}]""", "review_figure_mismatch")]
-    [InlineData("""[{"bounds":[0,4,4,8],"labels":[]},{"bounds":[4,0,8,4],"labels":[]}]""", "review_clipped_content")]
+    [InlineData("""[{"bounds":[0,4,4,8],"labels":[]},{"bounds":[4,0,8,4],"labels":[]}]""", "review_evidence_outside_crop")]
     public async Task DoesNotAcceptMissingOrReorderedFigureEvidence(string regions, string reason)
     {
         await AssertFailureAsync(
@@ -284,6 +284,8 @@ public sealed class WorksheetPrintImageClientTests
     [InlineData("""{"status":"figures","regions":[{"bounds":[0,0,3,3],"labels":[{"text":"S","bounds":[2,2,5,5]}]},{"bounds":[4,4,8,8],"labels":[]}]}""", 422, "unsafe_overlap")]
     [InlineData("""{"status":"figures","regions":[{"bounds":[1,1,7,7],"labels":[{"text":"S","bounds":[0,0,2,2]},{"text":"T","bounds":[6,6,8,8]}]}]}""", 422, "unsafe_whole_source")]
     [InlineData("""{"status":"figures","regions":[{"bounds":[0,0,7,4],"labels":[{"text":"S","bounds":[6,1,8,2]}]},{"bounds":[1,4,8,8],"labels":[{"text":"T","bounds":[0,5,2,6]}]}]}""", 422, "unsafe_whole_source")]
+    [InlineData("""{"status":"figures","regions":[{"bounds":[1,1,3,3],"labels":[{"text":"P","bounds":[2,1,3,3]}]},{"bounds":[3,3,6,6],"labels":[]}]}""", 422, "unsafe_overlap")]
+    [InlineData("""{"status":"figures","regions":[{"bounds":[1,1,7,7],"labels":[{"text":"P","bounds":[1,1,7,7]}]}]}""", 422, "unsafe_whole_source")]
     [InlineData("""{"status":"uncertain","regions":[]}""", 422, "locator_uncertain")]
     [InlineData("""{"status":"none","regions":[],"extra":true}""", 502, "invalid_locator_response")]
     [InlineData("""{"status":"none","status":"none","regions":[]}""", 502, "invalid_locator_response")]

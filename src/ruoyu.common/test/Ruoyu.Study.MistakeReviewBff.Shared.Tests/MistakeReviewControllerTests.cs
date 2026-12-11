@@ -150,6 +150,8 @@ public class MistakeReviewControllerTests : TestBase
     [InlineData(null)]
     [InlineData("locator_uncertain")]
     [InlineData("review_uncertain")]
+    [InlineData("review_clipped_content")]
+    [InlineData("review_evidence_outside_crop")]
     public async Task PrintFiguresKeepTextOnlyAndUncertainOutcomesPrivateAsync(string? reason)
     {
         using var factory = new CustomWebApplicationFactory();
@@ -215,9 +217,20 @@ public class MistakeReviewControllerTests : TestBase
         internal int Calls { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            var content = Calls++ == 0
-                ? (reason == "locator_uncertain" ? """{"status":"uncertain","regions":[]}""" : """{"status":"none","regions":[]}""")
-                : (reason == "review_uncertain" ? """{"status":"uncertain","reason":"uncertain","regions":[]}""" : """{"status":"verified","reason":"none","regions":[]}""");
+            var location = reason switch
+            {
+                "locator_uncertain" => """{"status":"uncertain","regions":[]}""",
+                "review_evidence_outside_crop" => """{"status":"figures","regions":[{"bounds":[2,2,6,6],"labels":[]}]}""",
+                _ => """{"status":"none","regions":[]}""",
+            };
+            var verdict = reason switch
+            {
+                "review_uncertain" => """{"status":"uncertain","reason":"uncertain","regions":[]}""",
+                "review_clipped_content" => """{"status":"uncertain","reason":"clipped_content","regions":[]}""",
+                "review_evidence_outside_crop" => """{"status":"verified","reason":"none","regions":[{"bounds":[1,2,6,6],"labels":[]}]}""",
+                _ => """{"status":"verified","reason":"none","regions":[]}""",
+            };
+            var content = Calls++ == 0 ? location : verdict;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { provider_canary = "provider-payload-canary", choices = new[] { new { finish_reason = "stop", message = new { content } } } }),

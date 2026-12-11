@@ -36,8 +36,9 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
         verbatim and give a separate box enclosing ALL its ink. Check all four sides of the drawing,
         especially detached labels outside the main outline. Never infer a label from the question.
         Then give the figure bounds enclosing the complete drawing, symbols, shading and labels,
-        with a little clear margin where possible. A label box may extend beyond these bounds:
-        the application includes its full extent rather than clipping it at the drawing boundary.
+        with a little clear margin where possible. A label box may extend beyond these bounds.
+        The application adds label-height clearance before cropping, then audits the actual crop;
+        this does not excuse missing labels or inaccurate boxes.
         Return at most eight disjoint regions in reading order, at most 128 labels in total, and
         at most 80 characters per label. Use an empty labels array only for genuinely unlabeled figures.
         The final rectangles INCLUDING every label must exclude surrounding question text, numbers,
