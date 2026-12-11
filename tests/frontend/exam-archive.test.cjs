@@ -75,6 +75,13 @@ test('the page zoom works like the other galleries: every page, a counter, swipe
   assert.match(template, /<img v-image-state :src="imageUrl"/, 'the page tile shimmers and fails calmly like other server images')
 })
 
+test('the exam card only creates the analysis task; the learner starts it in 上传记录', () => {
+  assert.match(template, /<button\s+v-if="!selected\.analysisJob"\s+type="button"\s+class="primary"\s+:disabled="busy"\s+@click="analyze"\s*>\s*建立错题分析任务\s*<\/button>/, 'the action builds the task and disappears once one exists')
+  assert.doesNotMatch(template, /analysisState === 'waiting'/, 'a waiting task offers no start action on the exam card')
+  assert.match(component, /result\.status === 'AwaitingStart'\) \{[\s\S]*?错题分析任务已建立，尚未开始。请到「上传记录」点击「分析」开始。/, 'the waiting state points to 上传记录')
+  assert.match(template, /\{\{ exam\.analysisJob \? '已建任务' : '待分析' \}\}/, 'the list marks a created task, not a started analysis')
+})
+
 test('the linked mistakes open from the analysis card and list below the pages', () => {
   assert.match(template, /<button v-if="selected\.analysisJob" type="button" class="secondary" :aria-expanded="showMistakes"/)
   assert.match(template, /<\/aside>\s*<\/div>\s*<section v-if="showMistakes" class="exam-mistakes"[^>]*>\s*<h3 id="exam-mistakes-heading">本卷错题<\/h3>\s*<RecordList :key="selected\.id" :exam-id="selected\.id"/)

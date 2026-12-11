@@ -26,7 +26,7 @@
               <span class="day" :class="{ 'day--unknown': !exam.examDate }" aria-hidden="true"><b>{{ exam.examDate?.slice(-2) || '—' }}</b><small>{{ exam.examDate ? weekday(exam.examDate) : '待补' }}</small></span>
               <span class="record-main">
                 <strong><span v-if="exam.subject" class="subject-tag">{{ subjectName(exam.subject) }}</span>{{ exam.title || '未命名试卷' }}</strong>
-                <small>{{ exam.pageCount }} 页原卷<i aria-hidden="true">·</i><span class="analysis-mark" :class="exam.analysisJob ? 'is-done' : 'is-todo'">{{ exam.analysisJob ? '已发起分析' : '待分析' }}</span></small>
+                <small>{{ exam.pageCount }} 页原卷<i aria-hidden="true">·</i><span class="analysis-mark" :class="exam.analysisJob ? 'is-done' : 'is-todo'">{{ exam.analysisJob ? '已建任务' : '待分析' }}</span></small>
               </span>
               <span class="record-score" :class="{ 'is-pending': exam.score == null }" :aria-label="'卷面成绩 ' + scoreText(exam)">
                 <span class="record-score-figure"><b v-if="exam.score != null">{{ exam.score }}</b><small>{{ scoreParts(exam).rest }}</small></span>
@@ -165,14 +165,15 @@
             <!-- The full sentence stays the live status; with counts on screen only the plain note shows. -->
             <p role="status" :class="analysisCounts ? 'visually-hidden' : 'analysis-copy'">{{ analysisText || '分析这份试卷后，判错的题会进入上传记录，核对后收录到错题本。' }}</p>
             <p v-if="analysisCounts && analysisLine" class="analysis-copy" aria-hidden="true">{{ analysisLine }}</p>
+            <!-- Creating the analysis only builds the task; the learner starts it from 上传记录. -->
             <button
-              v-if="!selected.analysisJob || analysisState === 'waiting'"
+              v-if="!selected.analysisJob"
               type="button"
               class="primary"
               :disabled="busy"
               @click="analyze"
             >
-              开始分析错题
+              建立错题分析任务
             </button>
             <button
               v-else-if="analysisState === 'ready' || analysisState === 'failed'"
@@ -647,9 +648,14 @@ async function readAnalysis() {
         result.reviewed === false ? '任务在核对完成前已移除。' : '上传记录已结束或已移除。')
       return
     }
-    if (result.status === 'AwaitingStart' || result.status === 'Staging') {
+    if (result.status === 'Staging') {
       analysisState.value = 'waiting'
-      analysisText.value = '等待开始分析'
+      analysisText.value = '错题分析任务正在建立，请稍后到「上传记录」点击「分析」开始。'
+      return
+    }
+    if (result.status === 'AwaitingStart') {
+      analysisState.value = 'waiting'
+      analysisText.value = '错题分析任务已建立，尚未开始。请到「上传记录」点击「分析」开始。'
       return
     }
     analysisState.value =
