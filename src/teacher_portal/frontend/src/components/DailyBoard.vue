@@ -19,10 +19,10 @@
 
     <p v-if="!hasEnglish" class="dz-state">需英语学科授权才能查看日常</p>
     <template v-else>
-      <div v-if="error" class="dz-error" role="alert">
-        {{ error }}<span v-if="hasRows"> · 未刷新，以下为上次成功读取的数据</span>
+      <p v-if="error" class="ip-alert dz-error" role="alert">
+        <span>{{ error }}<template v-if="hasRows"> · 未刷新，以下为上次成功读取的数据</template></span>
         <button type="button" :disabled="loading" @click="reload">重试</button>
-      </div>
+      </p>
       <p v-if="loading && !hasRows" class="dz-state" role="status">正在读取全班情况…</p>
       <div v-if="hasRows && !entries.length" class="dz-empty">
         <h3>还没有关联学生</h3>
@@ -528,8 +528,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .daily-board { container: daily-board / inline-size; color: var(--color-text-primary); }
 .text-link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dz-state { margin: 12px 0; font-size: 13px; color: var(--color-text-tertiary); }
-.dz-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--color-accent-red-border); border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-size: 13px; }
-.dz-error button { padding: 4px 10px; border: 1px solid currentColor; border-radius: var(--radius-full); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.dz-error { margin-bottom: 14px; }
 
 .dz-avatar { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--color-accent-green-bg); color: var(--color-brand); font-family: var(--font-display); font-size: 14px; font-weight: 600; }
 .dz-avatar--lg { width: 44px; height: 44px; font-size: 18px; }

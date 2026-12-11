@@ -7,7 +7,7 @@
       <span class="totals">
         <span v-if="week && week.currentStreak > 0" class="total">已连续打卡 <b>{{ week.currentStreak }}</b> 天</span>
         <span v-else class="total">已打卡 <b>{{ week ? week.totalCheckInDays : '—' }}</b> 天</span>
-        <span class="streak">{{ week ? week.currentStreak > 0 ? `累计已打卡 ${week.totalCheckInDays} 天` : week.totalCheckInDays > 0 ? '每一天的坚持都算数' : '从今天开始积累' : '正在加载打卡记录…' }}</span>
+        <span class="streak">{{ week ? week.currentStreak > 0 ? `累计已打卡 ${week.totalCheckInDays} 天` : week.totalCheckInDays > 0 ? '每一天的坚持都算数' : '从今天开始积累' : weekError ? '暂时读不到打卡记录' : '正在加载打卡记录…' }}</span>
       </span>
       <span class="week" aria-label="本周打卡">
         <span v-for="(day, index) in weekDays" :key="day.date" class="week-day" :class="[`is-${day.state}`, { 'is-today': day.date === week?.today }]">
@@ -17,7 +17,7 @@
       </span>
       <span class="chevron" aria-hidden="true"><span class="toggle-label">{{ open ? '收起日历' : '查看日历' }}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
     </button>
-    <p v-if="weekError" class="error" role="alert">{{ weekError }} <button type="button" class="link" :disabled="weekLoading" @click="loadWeek()">重试</button></p>
+    <p v-if="weekError" class="ip-alert" role="alert">{{ weekError }} <button type="button" :disabled="weekLoading" @click="loadWeek()">重试</button></p>
 
     <div v-if="open" id="vocabulary-checkin-calendar" class="calendar" :aria-busy="monthLoading">
       <div class="calendar-nav">
@@ -38,7 +38,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         </button>
       </div>
-      <p v-if="monthError" class="error" role="alert">{{ monthError }} <button type="button" class="link" :disabled="monthLoading" @click="loadMonth()">重试</button></p>
+      <p v-if="monthError" class="ip-alert" role="alert">{{ monthError }} <button type="button" :disabled="monthLoading" @click="loadMonth()">重试</button></p>
       <template v-else-if="cells.length">
         <div class="calendar-weekdays" aria-hidden="true"><span v-for="d in weekdays" :key="d" class="weekday-cell">{{ d }}</span></div>
         <div class="calendar-days" :class="{ 'is-loading': !monthDays.length }" :aria-hidden="!monthDays.length || undefined">
@@ -161,9 +161,6 @@ function toggle() {
 @keyframes today-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .dot[data-state="pending"]::after, .calendar { animation: none; } .chevron svg { transition: none; } }
 @media (max-width: 360px) { .strip { gap: 6px; padding: 10px; } .total { font-size: 13px; } .total b { font-size: 19px; } .streak { font-size: 11px; } .week { gap: 0; padding: 0; } .dot { width: 14px; height: 14px; border-width: 1.5px; } .dot[data-state="checkedIn"]::after { width: 4px; height: 7px; border-width: 0 1.5px 1.5px 0; } .dot[data-state="pending"]::after { width: 4px; height: 4px; } .week-day small { font-size: 10px; } }
-.error { font-size: 12px; color: var(--color-accent-red); }
-button.link { padding: 4px 8px; border: none; background: transparent; font: inherit; font-size: 14px; color: var(--color-text-secondary); cursor: pointer; }
-button.link:disabled { opacity: 0.4; cursor: default; }
 .calendar { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 14px; background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); animation: calendar-in .25s var(--ease-out-quart); }
 @keyframes calendar-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .calendar-nav { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 8px; }

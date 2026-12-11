@@ -43,9 +43,7 @@
       <!-- Playlist and player share one stage: side by side on wide screens so the controls stay in view. -->
       <div class="listen-stage" :class="{ 'has-player': selectedTrack, playing }" :style="{ '--progress': progress }">
         <div class="listen-main">
-          <div v-if="error" class="audio-error" role="alert">
-            <p>{{ error }}</p><button type="button" @click="retryCatalog">重试目录</button>
-          </div>
+          <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retryCatalog">重试目录</button></p>
           <p v-else-if="loading === 'documents' || loading === 'structure'" role="status" class="audio-hint">{{ loading === 'documents' ? '正在加载教材…' : '正在加载课文目录…' }}</p>
           <template v-else-if="ready || loading === 'audio'">
             <p v-if="!documents.length" class="audio-hint">暂无带录音的教材</p>
@@ -216,8 +214,6 @@ button:hover:not(:disabled) { border-color: var(--color-border-hover); backgroun
 button:disabled, select:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .audio-hint { padding: 24px 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.7; }
-.audio-error { padding: 16px; border: 1px solid var(--color-accent-red-border); border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.audio-error p { margin-bottom: 12px; }
 /* Picker: book cards, then Unit cards carrying their Section chips; selection follows the 日常 module cards. */
 .audio-picker { display: grid; gap: 22px; margin: 22px 0 8px; }
 .picker-step { display: grid; gap: 10px; min-width: 0; }

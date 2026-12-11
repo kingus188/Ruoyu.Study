@@ -44,7 +44,7 @@
             <p class="hint">独立复习不计入计划进度或打卡。</p>
           </div>
           <template v-if="!studying">
-            <p v-if="error" class="message error" role="alert">{{ error }} <button :disabled="loading" class="secondary" @click="retry">重试</button></p>
+            <p v-if="error" class="ip-alert" role="alert">{{ error }} <button :disabled="loading" @click="retry">重试</button></p>
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
             <p v-if="loading" class="loading" role="status">正在读取…</p>
           </template>
@@ -179,7 +179,7 @@
           </div>
           <footer class="study-foot">
             <template v-if="screening">
-              <p v-if="screening.error" class="message error" role="alert">{{ screening.error }} <button @click="screening.retry">重试</button></p>
+              <p v-if="screening.error" class="ip-alert" role="alert">{{ screening.error }} <button @click="screening.retry">重试</button></p>
               <p v-else-if="!q && screening.busy" class="loading" role="status">正在读取下一词…</p>
               <template v-if="q">
                 <button v-if="q.options?.length" class="secondary study-btn" :disabled="qBusy || qLocked" @click="screening.answer({ unknown: true })">想不起来</button>
@@ -188,7 +188,7 @@
               </template>
             </template>
             <template v-else-if="practicing">
-              <p v-if="practice.error" class="message error" role="alert">{{ practice.error }} <button v-if="practice.retryAction" @click="practice.retryAction()">重试</button></p>
+              <p v-if="practice.error" class="ip-alert" role="alert">{{ practice.error }} <button v-if="practice.retryAction" @click="practice.retryAction()">重试</button></p>
               <button v-if="practice.feedback" ref="practiceNext" class="primary study-btn" :disabled="practice.busy || !!practice.retryAction" @click="practice.advance">
                 {{ practice.session!.roundAnswered + 1 >= practice.session!.roundTotal ? '查看小结' : '下一题' }}
               </button>
@@ -199,7 +199,7 @@
               <p v-if="practiceQuestion" class="study-keys" aria-hidden="true"><span v-for="hint in keyHints(practiceChoice ? 'choice' : 'fill')" :key="hint.label"><kbd v-for="key in hint.keys" :key="key">{{ key }}</kbd>{{ hint.label }}</span></p>
             </template>
             <template v-else>
-            <p v-if="error" class="message error" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" class="secondary" @click="retry">重试</button></p>
+            <p v-if="error" class="ip-alert" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" @click="retry">重试</button></p>
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
             <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
             <template v-if="question && questionVisible">
@@ -673,7 +673,6 @@ button.secondary { color: var(--color-text-secondary); }
 button.link { padding: 4px 8px; border: none; background: transparent; font-size: 12px; color: var(--color-text-tertiary); }
 button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .message { padding: 10px 14px; font-size: 13px; background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
-.message.error { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
 .modes-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
@@ -821,7 +820,7 @@ button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
 .checkin.done.stamp { margin-top: 6px; padding: 6px 14px; font-family: var(--font-display); letter-spacing: .14em; color: var(--seal); background: color-mix(in srgb, var(--seal) 6%, transparent); border: 1.5px solid var(--seal); border-radius: 6px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--seal) 12%, transparent); transform: rotate(-4deg); animation: stamp .5s .35s var(--ease-spring) both; }
 .study-empty { text-align: center; color: var(--color-text-tertiary); }
 .study-foot { flex: none; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
-.study-foot .message, .study-foot .loading { flex: 1 1 100%; }
+.study-foot .message, .study-foot .ip-alert, .study-foot .loading { flex: 1 1 100%; }
 .study-btn { flex: 1 1 100%; min-height: 54px; font-size: 16px; font-weight: 600; letter-spacing: .06em; border-radius: var(--radius-lg); }
 .study-btn.half { flex: 1 1 0; }
 .study-btn.secondary { background: var(--paper-high); }

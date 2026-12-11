@@ -70,6 +70,10 @@ test('failed statistics refresh preserves the committed fill-letter row and retr
  fail=true;await h.state.loadPage();let html=await render('VocabularyStats',{...h.state,...format});assert.match(html,/已显示的数据未刷新/);assert.match(html,/填字母：作答 4 次，错误 1 次，正确率 75%/)
  fail=false;data.items[0].fillLetters={attempts:5,errors:1,correctRate:.8};await h.state.loadPage();html=await render('VocabularyStats',{...h.state,...format});assert.match(html,/填字母：作答 5 次，错误 1 次，正确率 80%/);assert.doesNotMatch(html,/已显示的数据未刷新/);h.dispose()
 })
+test('a first statistics read that fails does not mention data that was never shown',async()=>{
+ const h=harness('useVocabularyStats',url=>url.includes('/overview?')?response(overview):response(null,503));await flush()
+ const html=await render('VocabularyStats',{...h.state,...format});assert.match(html,/易错词统计暂时不可用，请重试/);assert.doesNotMatch(html,/已显示的数据未刷新/);assert.match(html,/class="ip-alert"/);h.dispose()
+})
 for(const action of ['switch','logout','dispose'])test(`populated fill-letter counts cannot return after ${action}`,async()=>{
  let delay=false,resolve;const data=prone();data.items=[{...item,fillLetters:{attempts:777,errors:111,correctRate:.857}}]
  const h=harness('useVocabularyStats',url=>delay&&url.includes('/error-prone?')?new Promise(r=>resolve=r):basic(url));await flush();delay=true;const pending=h.state.loadPage();await flush();delay=false

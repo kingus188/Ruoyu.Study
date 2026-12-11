@@ -146,9 +146,7 @@
         <button v-else-if="analysisState !== 'closed'" type="button" :disabled="busy" @click="readAnalysis">刷新分析状态</button>
       </div>
     </template>
-    <p v-if="error" class="error" role="alert">
-      {{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button>
-    </p>
+    <p v-if="error" class="ip-alert" role="alert">{{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button></p>
     <p v-if="busy && screen === 'list' && rows.length" class="hint loading" role="status">正在读取考试档案…</p>
   </section>
 </template>
@@ -634,7 +632,6 @@ defineExpose({ refresh })
 .pager button,
 .score > button,
 .analysis > button,
-.error button,
 .original--state {
   min-height: 40px;
   padding: 0 16px;
@@ -1113,19 +1110,6 @@ button.original--state {
   margin: 0;
   font-size: 14px;
   color: var(--color-text-secondary);
-}
-.error {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--color-accent-red-border);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-red-bg);
-  color: var(--color-accent-red);
-  font-size: 14px;
-}
-.error button {
-  min-height: 32px;
-  margin-left: 8px;
 }
 
 @media (min-width: 760px) {

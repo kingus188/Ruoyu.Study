@@ -34,10 +34,7 @@
       </div>
     </section>
 
-    <p v-if="listError" class="homework-error" role="alert">
-      <span>{{ listError }}</span>
-      <button type="button" class="homework-error-retry" @click="loadList">重试作业</button>
-    </p>
+    <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="loadList">重试作业</button></p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
       <div v-if="isLoading && !allItems.length" key="loading">
@@ -362,36 +359,6 @@ defineExpose({
 @media (prefers-reduced-motion: reduce) {
   .status-tab,
   .status-tab::after { transition: none; }
-}
-
-.homework-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--color-accent-red) 24%, transparent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent-red) 5%, var(--color-surface-elevated));
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.homework-error-retry {
-  flex: none;
-  padding: 6px 14px;
-  border: 1px solid color-mix(in srgb, var(--color-accent-red) 32%, transparent);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-accent-red);
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.homework-error-retry:hover {
-  background: color-mix(in srgb, var(--color-accent-red) 8%, transparent);
 }
 
 .list-groups {

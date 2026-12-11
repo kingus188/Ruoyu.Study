@@ -40,7 +40,7 @@
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
     <div v-if="activeCategory !== 'pending'" class="list-stats">
-      <span class="stats-total">共 <strong>{{ countsPending ? '—' : totalCount }}</strong> 条记录</span>
+      <span class="stats-total">共 <strong>{{ countsUnknown ? '—' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
       <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
       <MistakeWorksheetPrint
@@ -58,7 +58,7 @@
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
+        <p v-if="props.compactEmpty && displayRecords.length === 0 && !listError" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
           <span class="compact-empty-icon" aria-hidden="true">
             <svg v-if="compactLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
             <svg v-else-if="activeCategory === 'mistake'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="m9 9.5 2 2 4-4"/></svg>
@@ -70,14 +70,15 @@
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
-          v-else-if="displayRecords.length === 0"
+          v-else-if="displayRecords.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
           :description="emptyStateDesc"
         />
+        <!-- A failed first read leaves only the alert above: saying "nothing here" would be untrue. -->
         <TransitionGroup
-          v-else
+          v-else-if="displayRecords.length"
           key="list"
           name="list"
           tag="div"
@@ -244,8 +245,8 @@ const recordList = ref<RecordItem[]>([])
 const listError = ref('')
 let listVersion = 0
 const isLoading = ref(false)
-/** Until the first page arrives, the total is unknown rather than zero. */
-const countsPending = computed(() => isLoading.value && recordList.value.length === 0)
+/** Until a first page arrives the total is unknown rather than zero, whether the read is on its way or has failed. */
+const countsUnknown = computed(() => recordList.value.length === 0 && (isLoading.value || !!listError.value))
 const isDeleting = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
