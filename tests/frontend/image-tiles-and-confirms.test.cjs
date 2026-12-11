@@ -172,3 +172,10 @@ test('starting a resubmission over chosen photos asks before dropping them', () 
     assert.deepEqual(empty.emitted.list, [['change', []]])
   } finally { empty.stop() }
 })
+
+test('leaving an unsaved exam form for its source paper asks in the portal dialog', () => {
+  const source = read('src/user_portal/frontend/src/components/ExamArchive.vue')
+  assert.match(source, /<ConfirmDialog\s+:visible="!!pendingSource"\s+title="离开当前编辑并查看来源试卷？"\s+description="未保存的内容将丢失。"\s+confirm-text="离开"\s+managed-focus/)
+  assert.match(source, /if \(!leavingForm\) return openSource\(id, false\)\s*if \(!busy\.value\) pendingSource\.value = id/, 'a list view opens the paper at once; a form waits for the answer')
+  assert.match(source, /function confirmLeave\(\) \{[^}]*if \(id && !busy\.value\) void openSource\(id, true\)/)
+})
