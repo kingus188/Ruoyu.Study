@@ -19,11 +19,7 @@
       <CloseButton variant="quiet" aria-label="关闭作业详情" @click="handleClose" />
     </template>
 
-    <!-- Loading -->
-    <div v-if="loading" class="detail-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" :count="3" />
 
     <div v-else-if="homework" class="detail-content">
       <!-- Basic info -->
@@ -193,6 +189,7 @@ import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
 import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
@@ -476,25 +473,6 @@ watch(() => props.homeworkId, (val) => {
 </script>
 
 <style scoped>
-.detail-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 64px 20px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
-.global-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2.5px solid var(--color-border);
-  border-top-color: var(--color-brand-lighter);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -912,9 +890,11 @@ watch(() => props.homeworkId, (val) => {
   overflow: hidden;
 }
 .homework-detail-drawer.drawer-container { --drawer-inset: 28px; }
+/* The close target centres on the heading block, as in the Teacher Portal's task drawers: a lone loading
+   title and a title with its tag row both sit level with the close glyph. */
 .homework-detail-drawer > .drawer-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   padding: 8px calc(var(--drawer-inset) - 14px) 8px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);

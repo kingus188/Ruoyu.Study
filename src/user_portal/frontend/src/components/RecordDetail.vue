@@ -4,10 +4,7 @@
       <CloseButton variant="floating" :aria-label="record?.type === 'mistake' ? '关闭错题详情' : '关闭'" @click="handleClose" />
     </template>
 
-    <div v-if="loading" class="detail-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" media :count="2" />
 
     <div v-else-if="error" role="alert" class="detail-loading">
       <span>{{ error }}</span>
@@ -112,6 +109,7 @@ import type { RecordItem } from '@/types'
 import { formatTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
   visible: boolean
