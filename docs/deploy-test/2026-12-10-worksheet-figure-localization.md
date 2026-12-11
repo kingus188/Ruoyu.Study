@@ -159,3 +159,46 @@ python3 "$HOME/docker/ruoyu/releases/worksheet-teacher-422-20261211T013819Z/depl
 - Local evidence is retained under `/tmp/ruoyu-figure-evidence-release-2119ace9`, including `verification.json` and `acceptance/student-clean/result.json`. No student data was deleted to make the result appear clean.
 
 The fix remains committed, but promotion requires a new reviewed candidate with successful real geometry-print acceptance. Do not bypass the refusal or retry until a favorable model response appears.
+
+## Label-clearance candidate: acceptance incomplete, rolled back (2026-12-11)
+
+**Release status: not accepted.** Both real clean-geometry print checks passed, but the final contaminated-image case could not complete its read-only prerequisites. The candidate was therefore rolled back. The two APIs again run `20261211a`; this is not a successful rollout of `20261211c`.
+
+### Source, package, and installation
+
+- Repair commit: `3dba91c9bf543140b1d0b1a87e16eb604dac2704`. Concurrent upstream changes were merged without conflict and delivered to Gitee `master` in `a1f6233d`; those unrelated changes were excluded from the deployment package.
+- Scope remained the existing `192.168.1.8` fixed-package exception: two Portal APIs only, with no Web, configuration, model, dependency-manifest, or business-data changes.
+- The package reused the exact DLL from the preceding successful three-sample isolated verification; it was not rebuilt from current `master`. Portable-PDB source checks verified the two authorized product-file changes against the preceding fixed source, with the remaining HttpClients and Common source documents unchanged. All 20 direct assembly-reference identities were unchanged.
+- Package: 350,409 bytes, `linux/amd64`, SHA-256 `f591a3bbcb82023356356972dc7f5aa6c56e810fdaac2e90a880471e93cf147e`. Its only application payload was the two copies of `Ruoyu.Study.MistakeBff.HttpClients.dll` and the paired PDB. DLL SHA-256: `47ba412a862e334ab09ad33572a6bb2ef182f4a7f6158021ca6df712e99cdee5`.
+- Provenance records the standalone build's IdentityModel restore metadata at 8.19.2 versus 8.23.0 in the retained publication manifests. No dependency manifest or dependency assembly was replaced; those manifests are not claimed to be byte-identical to the standalone build's metadata.
+- The temporary API images were `ruoyu.user.api:20261211c` (`sha256:f12823f117840d3150f7af7cec35b504ca1d2aacc4de3984d884c209f92008d1`) and `ruoyu.teacher.api:20261211c` (`sha256:1a6c8e9a5d96909c821ae9bb1710fba38854287369e045dd8810d461d17feec0`).
+- SSH disconnected after the remote deployment transaction completed. Read-only recovery of its receipt and independent runtime checks verified the installation, assembly bytes, startup scripts, unchanged configuration, health `200`, and anonymous print `401`. Deployment was not repeated.
+
+### Checks and real browser results
+
+- After upstream integration, focused `dotnet test --no-restore --nologo` checks passed: student 116, teacher 116, and shared review 110. The filters covered `WorksheetPrintImageClientTests` and the corresponding Portal/image-authorization or review-controller callers. The documentation check passed for 253 Markdown files. The existing `Microsoft.Bcl.Cryptography` 10.0.2 `NU1903` warning remains unresolved.
+- Acceptance reused the three already-uploaded, recognized, and confirmed public HKEAA records. No new question was uploaded or manually transcribed, and no response was replayed.
+
+| Portal | Existing sample | Actual print request | Result |
+| --- | --- | --- | --- |
+| Student | Clean geometry | `200` | One A4 PDF; complete selectable stem once, one renumbered question, independent figure, and answer space |
+| Teacher | Clean geometry | `200` | Same checks passed |
+| Student | Triangle with notes | `422` | Actual error UI; no print or PDF |
+| Student | Triangle with working | `422` | Actual error UI; no print or PDF |
+| Teacher | Triangle with notes | `422` | Actual error UI; no print or PDF |
+| Teacher | Triangle with working | Not sent | Read-only image preflight failed; a bounded completion attempt then failed while reading credentials over SSH |
+
+- Both successful PNGs were exact, unscaled source rectangles. Each retained all 23 S-glyph pixels and all 1,389 checked diagram-foreground pixels. The two one-page PDFs were visually inspected; the real prepared DOM was captured before PDF generation.
+- There were exactly five actual print requests, with no repeated model request. The initial failed schedule and the separate attempt to complete the unattempted last case remain preserved; neither is relabeled as passing. The last case has no live refusal verdict and no completed before/after image check.
+- All five completed cases preserved the protected original/medium hashes and the five notebook records, including the two pre-existing arithmetic problems. No business-data write was observed.
+- SSH also reported `No route to host` and an unresponsive server during this release. The generic browser preflight error does not independently establish its underlying cause. The clean-print fix is demonstrated by the two successful cases, but that is not a substitute for complete release acceptance.
+
+### Recovery and evidence
+
+- The initial rollback connection failed before changing either API; read-only inspection established that both candidates still ran and no recovery process remained. A guarded detached invocation then completed the same bounded rollback independently of the SSH session.
+- Both original API container identities and exact startup scripts were restored. Independent post-recovery checks verified `20261211a`, health `200`, anonymous print `401`, unchanged configuration, and stopped candidate containers. Both Web container/image identities remained unchanged.
+- The test-host release directory is `$HOME/docker/ruoyu/releases/worksheet-label-clearance-3dba91c9`. Its `rolled-back.json` records completed recovery; do not rerun this candidate's rollback procedure.
+- `acceptance-evidence.tar.gz` in that directory contains the original and completion receipts, both successful PDFs, pixel proofs, focused-check logs, sanitized deployment/recovery records, and the temporary verification tools. Local and remote SHA-256 match: `c48ed47a941b3bff7eb7ac39ddb53a29a5bb7234b4ce7a1c948d5801f1540a1b` (3,160,461 bytes).
+- Local evidence remains under `/tmp/ruoyu-label-clearance-release-3dba91c9`, including `verification.json`. Its outcome is `acceptance-incomplete-and-rolled-back`, not a product refusal or successful deployment.
+
+The repair remains committed. Promotion still requires complete live acceptance; neither the successful subset nor an unavailable prerequisite is counted as a passing release.
