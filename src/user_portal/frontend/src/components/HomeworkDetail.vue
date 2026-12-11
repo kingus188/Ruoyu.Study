@@ -182,6 +182,16 @@
         />
       </template>
     </ImagePreview>
+
+    <ConfirmDialog
+      :visible="!!pendingDiscard"
+      :title="composer === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和备注？'"
+      :description="composer === 'checkin' ? '照片还没有提交，放弃后需要重新选择。' : '还没有提交，放弃后需要重新选择和填写。'"
+      confirm-text="放弃"
+      managed-focus
+      @confirm="confirmDiscard"
+      @cancel="pendingDiscard = null"
+    />
   </BaseDrawer>
 </template>
 
@@ -195,6 +205,7 @@ import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
@@ -380,12 +391,22 @@ const loadDetail = async () => {
   }
 }
 
+// Leaving an open draft asks in the portal's own dialog; `next` runs once the student agrees.
+const pendingDiscard = ref<(() => void) | null>(null)
+const afterDiscard = (next: () => void) => {
+  if (!composer.value) { next(); return }
+  if (activeDraft.value.isSubmitting) return
+  if (!activeDraft.value.hasDraft) { next(); return }
+  pendingDiscard.value = next
+}
 const confirmDiscard = () => {
-  if (!composer.value || !activeDraft.value.hasDraft) return true
-  return window.confirm(composer.value === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和备注？')
+  const next = pendingDiscard.value
+  pendingDiscard.value = null
+  next?.()
 }
 
 const closeComposer = () => {
+  pendingDiscard.value = null
   normalDraft.reset()
   checkInDraft.reset()
   composer.value = null
@@ -403,25 +424,23 @@ const openComposer = (kind: 'normal' | 'checkin', date = '') => {
     scrollComposerIntoView()
     return
   }
-  if (composer.value && (activeDraft.value.isSubmitting || !confirmDiscard())) return
-  closeComposer()
-  checkInDate.value = date
-  composer.value = kind
-  scrollComposerIntoView()
+  afterDiscard(() => {
+    closeComposer()
+    checkInDate.value = date
+    composer.value = kind
+    scrollComposerIntoView()
+  })
 }
 
 const cancelComposer = () => {
-  if (activeDraft.value.isSubmitting || !confirmDiscard()) return
-  closeComposer()
+  if (activeDraft.value.isSubmitting) return
+  afterDiscard(closeComposer)
 }
 
-const handleClose = () => {
-  if (composer.value) {
-    if (activeDraft.value.isSubmitting || !confirmDiscard()) return
-    closeComposer()
-  }
+const handleClose = () => afterDiscard(() => {
+  if (composer.value) closeComposer()
   emit('close')
-}
+})
 
 const onDayClick = (day: CalendarDay) => {
   // Note: CalendarGrid only emits clickable days — an already-submitted day, or today.

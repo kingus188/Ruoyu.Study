@@ -94,7 +94,7 @@
         <h3 class="cx-section-title">图片 <em class="count">{{ opened.images.length }}</em></h3>
         <div class="images">
           <a v-for="(path, i) in opened.images" :key="path" :href="imageUrl(path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${i + 1} 张原图`">
-            <img :src="imageUrl(path)" :alt="`第 ${i + 1} 张`" loading="lazy">
+            <img v-image-state :src="imageUrl(path)" :alt="`第 ${i + 1} 张`" loading="lazy">
           </a>
         </div>
         <h3 class="cx-section-title">修正</h3>
@@ -137,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'

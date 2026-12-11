@@ -133,9 +133,8 @@ test('a reviewed detail leads with the result, numbers its pictures and keeps ap
 })
 
 test('submitting expands inside the detail drawer and its footer sends the panel', async () => {
-  let answer = false
-  const asked = []
-  const h = harness({ window: { confirm: message => { asked.push(message); return answer } }, HTMLElement: class {} })
+  let nativeConfirms = 0
+  const h = harness({ window: { confirm: () => { nativeConfirms++; return true } }, HTMLElement: class {} })
   try {
     const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
     await detail.ui.loadDetail(); await flush()
@@ -152,19 +151,31 @@ test('submitting expands inside the detail drawer and its footer sends the panel
     assert.equal(nodes.find(node => node?.props?.class === 'composer-summary').children, '添加图片或填写备注后即可提交')
     assert.equal(buttons(nodes).find(node => /composer-submit/.test(node.props.class)).props.disabled, true)
 
+    const discardDialog = () => detail.render().nodes.find(node => node?.type?.name?.endsWith('/ConfirmDialog.vue'))
     buttons(nodes).find(node => /composer-cancel/.test(node.props.class)).props.onClick()
     assert.equal(detail.ui.composer.value, null, 'an empty panel closes without asking')
-    assert.equal(asked.length, 0)
+    assert.equal(discardDialog().props.visible, false)
 
     detail.ui.openComposer('normal')
     detail.ui.normalDraft.comments = '第 3 题不确定'
     detail.ui.handleClose()
     assert.equal(detail.ui.composer.value, 'normal', 'closing the drawer keeps a draft unless the student confirms')
-    answer = true
+    let dialog = discardDialog()
+    assert.equal(dialog.props.visible, true, 'the portal asks in its own dialog')
+    assert.equal(dialog.props.title, '放弃已选的图片和备注？')
+    assert.equal(dialog.props['confirm-text'], '放弃')
+    assert.ok('managed-focus' in dialog.props, 'the dialog keeps focus and answers Escape')
+    dialog.props.onCancel()
+    assert.equal(discardDialog().props.visible, false)
+    assert.equal(detail.ui.composer.value, 'normal', 'cancelling keeps the draft')
+    assert.equal(detail.ui.normalDraft.comments, '第 3 题不确定')
+
     detail.ui.cancelComposer()
+    discardDialog().props.onConfirm()
     assert.equal(detail.ui.composer.value, null)
     assert.equal(detail.ui.normalDraft.comments, '', 'discarding clears the draft')
-    assert.deepEqual([...asked], ['放弃已选的图片和备注？', '放弃已选的图片和备注？'])
+    assert.equal(discardDialog().props.visible, false)
+    assert.equal(nativeConfirms, 0, 'the browser confirm box is never used')
 
     detail.ui.homework.value = { ...reviewed, homeworkType: 'PeriodicCheckIn', status: 1 }
     detail.ui.openDailySubmit('2026-12-08')

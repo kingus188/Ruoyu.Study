@@ -6,12 +6,13 @@
     :class="{ 'fit-contain': fit === 'contain' }"
     :aria-label="alt"
   >
-    <img ref="imageRef" :src="imageUrl" :alt="alt" loading="lazy" draggable="false" @load="redraw" />
+    <img v-image-state ref="imageRef" :src="imageUrl" :alt="alt" loading="lazy" draggable="false" @load="redraw" />
     <canvas ref="canvasRef" aria-hidden="true" />
   </button>
 </template>
 
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { drawAnnotationMark, parseAnnotationDocument } from '@shared/utils/homeworkAnnotation'
 

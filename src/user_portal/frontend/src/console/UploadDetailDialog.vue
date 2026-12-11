@@ -31,7 +31,7 @@
         <div class="images">
           <figure v-for="image in detail.images" :key="image.path" class="image" :class="{ picked: picked.includes(image.index), locked: !isMistakeImage(image) }">
             <a class="image-frame" :href="imageUrl(image.path, true)" target="_blank" rel="noopener noreferrer" :aria-label="`查看第 ${image.index + 1} 张原图`">
-              <img :src="imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
+              <img v-image-state :src="imageUrl(image.path)" :alt="`第 ${image.index + 1} 张`" loading="lazy">
               <span v-if="!isMistakeImage(image)" class="image-type">非错题图片</span>
               <span class="image-open" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
             </a>
@@ -108,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import { computed, reactive, ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'

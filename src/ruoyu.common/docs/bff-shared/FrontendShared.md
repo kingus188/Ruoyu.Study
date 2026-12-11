@@ -7,7 +7,7 @@
 
 ## Ink & Paper 设计系统（2026-10）
 
-两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
+两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）、服务器图片格子的加载/失败状态（`[data-image-state]`：加载中显示骨架微光，失败时隐藏破图并显示图标与「图片加载失败」，由 `utils/imageState.ts` 的 `v-image-state` 设置）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
 
 | 角色 | 主色 | `global.css` 覆盖 |
 |------|------|-------------------|
@@ -92,7 +92,7 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 
 #### Confirmation focus and pending actions
 
-`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props.
+`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props. Portal pages ask with it instead of `window.confirm`; its description uses `text-wrap: pretty` so a short last line isn't left with one or two characters.
 Teacher assignment deletion and Daily revoke opt into both: focus starts on cancel,
 Tab/Shift+Tab stay inside the dialog, Escape requests cancellation without reaching
 an underlying drawer, and focus returns to the opener after dismissal. While
@@ -167,6 +167,7 @@ Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
 | `homeworkAnnotation.ts` | `utils/homeworkAnnotation.ts` | `parseAnnotationDocument`、`drawAnnotationMark`、`newAnnotationId` 及 Annotation 类型 | 作业批注文档解析与 Canvas 绘制规则（教师编辑器、教师缩略图、学生缩略图与预览共用同一实现）；`newAnnotationId` 仅教师编辑器使用 |
+| `imageState.ts` | `utils/imageState.ts` | `vImageState` directive | 放在服务器图片的 `<img>` 上，按加载结果给父级格子设置 `data-image-state="loading\|loaded\|failed"`；换图时重新进入 loading。样式在 `ink-paper.css`。用于作业附件、作业缩略图、上传记录详情、教师作业附件编辑和两个管理端图片网格 |
 | `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
 | `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 两端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
 | `consoleApi.ts` | `utils/consoleApi.ts` | `createConsoleApi(fetch, expire)` → `get`/`post`/`put`/`del`、`ConsoleApiError`、`consoleErrorMessage` | 管理端页面的 JSON 调用（ADR-0030）：读取 `{ success, data }` 信封，失败带服务端 `message` 与 `errorCode`，401 通知会话过期；详见 [AdminConsole.Shared](./AdminConsole.md#frontend) |
