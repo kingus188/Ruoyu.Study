@@ -43,6 +43,7 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 - The rail can collapse into a narrow icon-only column (76px). The toggle sits beside the brand, labelled 收起侧栏 / 展开侧栏 with `aria-expanded`. Collapsed, the brand, site name, account name and signature are hidden. Each navigation label becomes a tooltip on hover and keyboard focus, and stays the button's accessible name. Pending badges move to the icon's corner. The account menu opens beside the avatar. The choice is stored per browser in `localStorage` under `portalRailCollapsed` (shared by both portals, see `useRailCollapse`); it starts expanded and does not affect widths under 1024px. The toast centring follows the rail width.
 - The bottom navigation marks the active tab with a tinted pill behind its icon. The pending badge sits on the pill's top-right corner. The rail shows the current site as a label above the navigation, not as a boxed field.
 - 品牌名在任何宽度都完整显示为“若愚智库”：桌面 rail 与窄屏顶栏一致，窄屏空间不足时由学生姓名省略让位，不缩写品牌。
+- At 600px and below with the student switch visible, the teacher account entry keeps its avatar and menu affordance while the name and subjects move to the account menu, leaving room for the selected student. Pages without the switch retain the full account identity, and the accessible account label remains complete.
 - 顶栏头像与 rail 账号按钮打开同一个账号菜单；“个人中心”进入“我的”，“退出登录”调用当前门户原有退出方法。“我的”页的改密、退出继续保留。
 
 ### 账号菜单与站点权限

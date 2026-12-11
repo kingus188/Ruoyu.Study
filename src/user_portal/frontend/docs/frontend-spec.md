@@ -292,6 +292,7 @@ The photo picker shows the selected count and the submission receipt shows the s
 
 - 有状态标签时（待处理/处理中/已完成/处理失败/已退回）：学科和年级在独立行显示
 - 无状态标签时（错题本）：学科和年级上移至 `info-header` 行（与导入时间同行），学科按学科类型着色，导入时间右对齐
+- Confirmed cards do not repeat an “已确认” status above their description. Their quiet timestamp has no background, a trailing chevron indicates the detail action, and the content is centred against the thumbnail. Record skeletons use the same compact subject/time header and two-line body.
 - 学科标签按学科类型着色：数学(蓝)、语文(黄)、英语(绿)、物理(橙)、化学(紫)、生物(绿)、历史(红)、地理(蓝)、政治(紫)，未知学科使用默认灰色
 - 年级标签始终使用默认灰色样式
 - 描述文本（`.info-body`）展示优先级（与 RecordDetail 一致）：
@@ -530,7 +531,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 **样式规范**：
 - 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
 - 左侧占位块 96x96，圆角 14px
-- 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
+- 右侧为学科/时间头部占位与两行描述占位，描述行宽度为 100%/80%
 - 占位色使用 `--color-surface-subtle`
 - shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
 

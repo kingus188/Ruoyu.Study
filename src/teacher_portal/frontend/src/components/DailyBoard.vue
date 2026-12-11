@@ -757,5 +757,6 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .dz-faces { gap: 8px 10px; }
   .dz-stat { padding: 12px; }
   .dz-stat-value b { font-size: 22px; }
+  .dz-stat-sub { overflow: visible; margin-top: 2px; line-height: 1.45; white-space: normal; text-overflow: clip; text-wrap: pretty; }
 }
 </style>

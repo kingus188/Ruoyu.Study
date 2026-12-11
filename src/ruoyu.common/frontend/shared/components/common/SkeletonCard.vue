@@ -21,8 +21,10 @@
     <div v-for="i in count" :key="i" class="skeleton-card" aria-hidden="true" :style="{ '--skeleton-delay': `${(i - 1) * 90}ms` }">
       <div class="bone skeleton-image"></div>
       <div class="skeleton-info">
-        <div class="bone skeleton-line skeleton-line-title"></div>
-        <div class="bone skeleton-line skeleton-line-tag"></div>
+        <div class="skeleton-heading">
+          <span class="bone skeleton-subject"></span>
+          <span class="bone skeleton-time"></span>
+        </div>
         <div class="bone skeleton-line skeleton-line-desc"></div>
         <div class="bone skeleton-line skeleton-line-desc-short"></div>
       </div>
@@ -97,13 +99,14 @@ withDefaults(defineProps<{
   min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 10px;
-  padding-top: 4px;
 }
 
+.skeleton-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+.skeleton-subject { width: 76px; height: 20px; }
+.skeleton-time { width: 42px; height: 10px; }
 .skeleton-line { height: 12px; }
-.skeleton-line-title { width: 60%; height: 14px; }
-.skeleton-line-tag { width: 40%; height: 10px; }
 .skeleton-line-desc { width: 100%; }
 .skeleton-line-desc-short { width: 80%; }
 
