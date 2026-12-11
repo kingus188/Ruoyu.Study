@@ -66,9 +66,11 @@ User Portal uses this client to attach and read original images held by a specif
 旧版本共享客户端按当时规格保留列表 HTTP failure-to-empty 和原调用方异常路径；这是历史行为。完整 Portal binary 回退会恢复旧错误报告，不能宣称回退后仍满足这里的新负向断言。回退不得放松 producer 严格入口、managed 数据与永久来源 pins。协议发布/业务验证入口见上述权威合同。
 
 
-## Lifecycle consumer contract (mistake-http-v11)
+## Lifecycle consumer contract (mistake-http-v15)
 
-The current learner list uses the read-only filter `LearnerVisible=4`: confirmed mistakes. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v11.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v11 document and validator are vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5/v7/v9/v10 artifacts remain immutable (only v1, v2, v3 and v11 are embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
+The v15 read contract adds an optional examId list filter and sourceExam detail. The filtered client requires the provider to echo the requested exam ID, so a provider that ignores the filter cannot return an unrelated list.
+
+The current learner list uses the read-only filter `LearnerVisible=4`: confirmed mistakes. It is not a persisted review status. List/detail responses explicitly use the vendored Emenda `mistake-http-v15.json` validator (`Emenda.HttpContracts`), while legacy upload/write callers retain the existing v3 validator namespace. The source-owned v15 document is vendored byte-for-byte from Emenda; no Compile links or deleted service source tree are required. Historical v1/v2/v3/v5/v7/v9/v10 artifacts remain immutable (only v1, v2, v3 and v15 are embedded). `python3 tests/contracts/check_mistake_http.py` checks the existing v3 gate; `--check-v5` separately checks the historical v5 transition against product v4.
 
 v11 retires Emenda conversation collection: the conversation routes, `conversationSource`, `conversationActive` and the `conversation` source kind are gone, and every content image has `role` `question`. Portal no longer reads conversation snapshots, attempts or saved analyses.
 

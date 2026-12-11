@@ -74,7 +74,7 @@
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">
-          <RecordList ref="archive" :key="revision" category="mistake" embedded compact-empty @need-select-student="openStudentSelector" />
+          <RecordList ref="archive" :key="revision" category="mistake" embedded compact-empty @open-exam="openSourceExam" @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -376,6 +376,12 @@ const setTab = (tab: string) => {
   // 听课文 resumes the remembered lesson on mount; unlock audio inside this tap so phones allow it.
   if (tab === 'daily' && dailyModule.value === 'listening') unlockTextbookAudio()
   activeTab.value = tab as TabId
+}
+
+async function openSourceExam(id: string) {
+  collection.value = 'exams'
+  await nextTick()
+  await exams.value?.openById(id)
 }
 
 async function openExamReview(job: string) {

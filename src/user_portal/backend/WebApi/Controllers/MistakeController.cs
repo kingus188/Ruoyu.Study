@@ -49,6 +49,14 @@ public class MistakeController : ControllerBase
         }
         studentId = canonicalStudentId;
 
+        Guid? examId = null;
+        if (Request.Query.TryGetValue("examId", out var exam))
+        {
+            if (!Guid.TryParse(exam, out var parsed) || parsed == Guid.Empty)
+                return BadRequest(new MistakeListResponse { Success = false, Message = "无效的试卷 ID" });
+            examId = parsed;
+        }
+
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
         var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
         if (pageSize <= 0) pageSize = 10;
@@ -67,8 +75,11 @@ public class MistakeController : ControllerBase
 
         try
         {
-            var response = await _mistakeClient.GetMistakeItemListAsync(
-                studentId, subjectVal, gradeVal, MistakeReviewStatus.LearnerVisible, page, pageSize, cancellationToken);
+            var response = examId is Guid sourceExam
+                ? await _mistakeClient.GetMistakeItemListAsync(studentId, subjectVal, gradeVal,
+                    MistakeReviewStatus.LearnerVisible, page, pageSize, cancellationToken, sourceExam)
+                : await _mistakeClient.GetMistakeItemListAsync(studentId, subjectVal, gradeVal,
+                    MistakeReviewStatus.LearnerVisible, page, pageSize, cancellationToken);
 
             var totalCount = response.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
@@ -150,6 +161,7 @@ public class MistakeController : ControllerBase
                 Success = true,
                 Data = new MistakeDetailItem
                 {
+                    SourceExam = item.SourceExam,
                     Id = item.Id,
                     CreatedAt = item.CreatedAt,
                     Subject = item.Subject,

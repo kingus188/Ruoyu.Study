@@ -6,7 +6,7 @@
     </div>
     <div class="images" :class="{ empty: modelValue.images.length === 0 }">
       <div v-for="(item, index) in modelValue.images" :key="item.partId || item.path" class="image">
-        <img :src="imageUrl(item)" :alt="`图片 ${index + 1}`" />
+        <img v-image-state :src="imageUrl(item)" :alt="`图片 ${index + 1}`" />
         <span class="image-number" aria-hidden="true">{{ index + 1 }}</span>
         <button type="button" class="remove-image" :disabled="disabled || uploading" :aria-label="`移除图片 ${index + 1}`" @click="removeImage(index)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
@@ -43,6 +43,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import { ref, onBeforeUnmount } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { resolveImageUrl } from '@shared/utils/url'

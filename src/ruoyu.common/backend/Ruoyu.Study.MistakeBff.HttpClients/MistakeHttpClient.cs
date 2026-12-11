@@ -38,8 +38,11 @@ public class MistakeSourceRegionDto
     public MistakeBoundingBoxDto? BoundingBox { get; set; }
 }
 
+public sealed record MistakeExamSource(Guid Id, string? Title);
+
 public class MistakeItemDto
 {
+    public MistakeExamSource? SourceExam { get; set; }
     public string Id { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
@@ -105,6 +108,7 @@ public class MistakePageMetaDto
 
 public class MistakeItemPageResult
 {
+    public Guid? ExamId { get; set; }
     public List<MistakeItemDto> Items { get; set; } = new();
     public MistakePageMetaDto PageMeta { get; set; } = new();
 }
@@ -140,6 +144,7 @@ public class MistakePresignedUrlResult
 public interface IMistakeHttpClient
 {
     Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default);
+    Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct, Guid examId);
     Task<MistakeItemDto?> GetMistakeItemAsync(string id, CancellationToken ct = default);
     Task<DeleteMistakeItemResult> DeleteMistakeItemAsync(string id, CancellationToken ct = default);
     Task<MistakePresignedUrlResult> GetPresignedUrlAsync(string objectPath, int expirySeconds, string? size, CancellationToken ct = default);
@@ -166,14 +171,23 @@ public class MistakeHttpClient : IMistakeHttpClient
     }
 
     // 1. GET /api/mistakes
-    public async Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default)
+    public Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct = default) =>
+        GetListAsync(studentId, subject, grade, reviewStatus, page, size, ct, null);
+
+    public Task<MistakeItemPageResult> GetMistakeItemListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct, Guid examId) =>
+        GetListAsync(studentId, subject, grade, reviewStatus, page, size, ct, examId);
+
+    private async Task<MistakeItemPageResult> GetListAsync(string studentId, int subject, int grade, MistakeReviewStatus reviewStatus, int page, int size, CancellationToken ct, Guid? examId)
     {
         var query = $"?page={page}&size={size}&subject={subject}&grade={grade}&reviewStatus={(int)reviewStatus}";
         if (!string.IsNullOrWhiteSpace(studentId))
             query += $"&studentId={Uri.EscapeDataString(studentId)}";
 
+        if (examId.HasValue) query += $"&examId={examId:D}";
+
         var data = await SendAsync<MistakeItemPageResult>(HttpMethod.Get, $"/api/mistakes{query}", null, ct);
 
+        if (examId.HasValue && data?.ExamId != examId) throw Failure("exam_filter_unsupported");
         return data!;
     }
 

@@ -19,10 +19,10 @@
 
     <p v-if="!hasEnglish" class="dz-state">需英语学科授权才能查看日常</p>
     <template v-else>
-      <div v-if="error" class="dz-error" role="alert">
-        {{ error }}<span v-if="hasRows"> · 未刷新，以下为上次成功读取的数据</span>
+      <p v-if="error" class="ip-alert dz-error" role="alert">
+        <span>{{ error }}<template v-if="hasRows"> · 未刷新，以下为上次成功读取的数据</template></span>
         <button type="button" :disabled="loading" @click="reload">重试</button>
-      </div>
+      </p>
       <p v-if="loading && !hasRows" class="dz-state" role="status">正在读取全班情况…</p>
       <div v-if="hasRows && !entries.length" class="dz-empty">
         <h3>还没有关联学生</h3>
@@ -528,15 +528,14 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .daily-board { container: daily-board / inline-size; color: var(--color-text-primary); }
 .text-link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dz-state { margin: 12px 0; font-size: 13px; color: var(--color-text-tertiary); }
-.dz-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--color-accent-red-border); border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-size: 13px; }
-.dz-error button { padding: 4px 10px; border: 1px solid currentColor; border-radius: var(--radius-full); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.dz-error { margin-bottom: 14px; }
 
 .dz-avatar { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--color-accent-green-bg); color: var(--color-brand); font-family: var(--font-display); font-size: 14px; font-weight: 600; }
 .dz-avatar--lg { width: 44px; height: 44px; font-size: 18px; }
 
 /* module tabs */
 .dz-tabs { display: flex; align-items: flex-end; gap: 26px; margin: 12px 0 18px; border-bottom: 1px solid var(--color-border); }
-.dz-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 2px 12px; border: 0; background: none; font: inherit; color: var(--color-text-tertiary); cursor: pointer; white-space: nowrap; }
+.dz-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 2px 12px; border: 0; background: none; font: inherit; color: var(--color-text-tertiary); cursor: pointer; white-space: nowrap; }
 .dz-tab b { font-family: var(--font-display); font-size: 18px; font-weight: 600; letter-spacing: .02em; }
 .dz-tab small { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .dz-tab:hover { color: var(--color-text-secondary); }
@@ -596,7 +595,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
 .dz-filters { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
+.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
 .dz-filter span { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .dz-filter:hover { background: var(--color-surface-subtle); }
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
@@ -648,7 +647,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 .rr-prog-none { font-size: 11.5px; color: var(--color-text-tertiary); }
 
 /* last seven days */
-.wk-row--toggle { cursor: pointer; border-radius: var(--radius-sm); }
+.wk-row--toggle { min-height: 44px; margin: -6px; padding: 6px; cursor: pointer; border-radius: var(--radius-sm); }
 .wk-row--toggle:hover .wk-dot { filter: brightness(0.96); }
 .wk-row--toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; }
 .rr-month { grid-column: 1 / -1; margin-top: -4px; }
@@ -741,6 +740,10 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(220px, 2.4fr) 104px; }
   .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); column-gap: 8px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
+}
+@media (pointer: coarse) {
+  .dz-filter { height: 40px; }
+  .rr-edit { min-height: 40px; }
 }
 /* Narrow phones: tighter actions so the student's plan line is not cut short. */
 @media (max-width: 399px) {

@@ -77,6 +77,14 @@ async function open(page, trigger = '.topbar-account') {
       check(panel.y + panel.height <= rail.y + 1, 'sidebar menu opens above account')
       await page.getByRole('button', { name: '个人中心', exact: true }).click()
       await page.locator('.profile-panel').waitFor()
+      for (const [section, content] of [['.profile-students', '.student-grid'], ['.profile-account', '.account-list']]) {
+        const gap = await page.locator(section).evaluate((root, selector) => {
+          const heading = root.querySelector('.profile-section-head')
+          const body = root.querySelector(selector)
+          return body.getBoundingClientRect().top - heading.getBoundingClientRect().bottom
+        }, content)
+        check(gap >= 14, `${role}${section}: content keeps intentional space below its heading without helper copy`)
+      }
       await open(page)
       await page.locator('.account-menu-overlay').click({ position: { x: 2, y: 2 } })
       await page.locator('.account-menu').waitFor({ state: 'detached' })

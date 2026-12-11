@@ -83,7 +83,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
     assert.deepEqual(template.errors, [])
     const ui = scope.run(() => load(filename + '.script', script.content).default.setup(props, { expose: () => {}, emit: onClose }))
     const render = load(filename + '.render', template.code).render
-    return { ui, props, render: () => rendered(() => render({}, [], props, vue.proxyRefs(ui), {}, {})) }
+    return { ui, props, render: () => rendered(() => render({ $emit: onClose }, [], props, vue.proxyRefs(ui), {}, {})) }
   }
   const dialog = () => {
     const props = vue.reactive({ visible: false })
@@ -119,6 +119,42 @@ function privateValues(h, d) {
 async function signedIn(h) { await h.auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 
 for (const portal of ['user', 'teacher']) {
+  test(`${portal}: profile keeps the current student actionable and preserves every account and student event`, () => {
+    const h = harness(portal)
+    try {
+      const students = [{ id: 'a', name: '学生甲', gradeName: '七年级', isDefault: true }, { id: 'b', name: '学生乙', gradeName: '八年级' }]
+      const events = []
+      const profile = h.profile({ students, currentStudentId: 'a', authMethod: 'Password', showTeacherEntry: true }, (...args) => events.push(args))
+      const view = profile.render()
+      const textOf = node => Array.isArray(node) ? node.map(textOf).join('') : typeof node === 'string' ? node : node && typeof node === 'object' ? textOf(node.children) : ''
+      const findNode = (node, predicate) => {
+        if (Array.isArray(node)) {
+          for (const child of node) { const found = findNode(child, predicate); if (found) return found }
+          return null
+        }
+        if (!node || typeof node !== 'object') return null
+        return predicate(node) ? node : findNode(node.children, predicate)
+      }
+      const markup = textOf(view.nodes)
+      assert.equal(view.button('切换当前学生').props.class, 'profile-current-switch')
+      assert.equal(markup.includes('仅保留真实可用的账号与登录操作'), false)
+      assert.equal(markup.includes('学生名单与账号权限由管理员维护'), false)
+      assert.equal(markup.includes('名单、账号和科目权限由管理员维护'), true)
+      assert.equal(markup.includes('七年级'), true)
+      view.button('切换当前学生').props.onClick()
+      assert.deepEqual(events, [['open-students']])
+      const alternate = findNode(view.nodes, node => node.props?.class === 'student-switch-btn')
+      assert.equal(alternate.type, 'button')
+      alternate.props.onClick()
+      assert.deepEqual(events[1], ['select-student', students[1]])
+      view.button('修改密码').props.onClick()
+      findNode(view.nodes, node => node.type === 'button' && node.props?.class === 'account-row' && textOf(node).includes('进入教师端')).props.onClick()
+      findNode(view.nodes, node => node.props?.class === 'profile-logout').props.onClick()
+      assert.deepEqual(events.slice(2), [['change-password'], ['teacher-portal'], ['logout']])
+      const empty = h.profile({ students: [], currentStudentId: null })
+      assert.equal(empty.render().button('选择学生').props.class, 'profile-current-switch')
+    } finally { h.stop() }
+  })
   test(`${portal}: actual App render gates exact-case claim and fresh /me; accessible entry opens shared dialog`, async () => {
     const h = harness(portal)
     try {

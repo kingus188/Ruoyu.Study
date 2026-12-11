@@ -1,0 +1,55 @@
+// Pure display rules for the exam archive, kept apart from ExamArchive.vue so they can be tested directly.
+
+export interface ExamScore { score: number | null; maxScore: number | null }
+export interface AnalysisCounts { total: number; incorrect: number; uncertain: number }
+export type AnalysisState = '' | 'waiting' | 'processing' | 'ready' | 'failed' | 'closed'
+
+const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+// Date-only strings parse as UTC, so read the parts to keep the learner's calendar day.
+export function weekday(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return y && m && d ? weekdays[new Date(y, m - 1, d).getDay()]! : ''
+}
+
+// Consecutive exams of one month share a card; the server order decides the sequence.
+export function groupByMonth<T extends { examDate: string | null }>(rows: T[]) {
+  const months: { month: string; label: string; items: T[] }[] = []
+  for (const exam of rows) {
+    const month = exam.examDate?.slice(0, 7) || ''
+    let group = months[months.length - 1]
+    if (group?.month !== month) {
+      group = { month, label: month ? `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月` : '考试日期待补', items: [] }
+      months.push(group)
+    }
+    group.items.push(exam)
+  }
+  return months
+}
+
+export function scoreText(e: ExamScore): string {
+  if (e.score == null) return e.maxScore == null ? '成绩待补' : '满分 ' + e.maxScore + ' 分'
+  return e.maxScore == null ? e.score + ' 分' : e.score + ' / ' + e.maxScore + ' 分'
+}
+
+/** The score split for display: the figure, what follows it, and its share of full marks when both are known.
+ *  A missing score reads 成绩待补 even when full marks are known, so a bare “满分 100” never looks like a result. */
+export function scoreParts(e: ExamScore): { value: string | null; rest: string; share: number | null } {
+  if (e.score == null) return { value: null, rest: '成绩待补', share: null }
+  if (e.maxScore == null || e.maxScore <= 0) return { value: String(e.score), rest: '分', share: null }
+  return { value: String(e.score), rest: '/ ' + e.maxScore, share: Math.max(0, Math.min(1, e.score / e.maxScore)) }
+}
+
+export function analysisLabel(state: AnalysisState, hasJob: boolean): string {
+  if (!hasJob || state === 'waiting') return '待分析'
+  return { processing: '分析中', ready: '已完成', failed: '分析失败', closed: '已结束', '': '' }[state]
+}
+
+/** The plain line shown under the counts, once the counts carry the numbers. */
+export function analysisNote(state: AnalysisState, reviewed: boolean | null = null): string {
+  if (state === 'ready') return '判错的题已进入上传记录，核对后收录到错题本。'
+  if (state === 'failed') return '分析失败，可在上传记录详情重试。'
+  if (state === 'closed') return reviewed === true ? '本卷已核对。' : reviewed === false ? '任务在核对完成前已移除。' : '上传记录已结束或已移除。'
+  if (state === 'processing') return '分析中，可以稍后回来查看。'
+  return ''
+}

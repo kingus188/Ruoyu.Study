@@ -285,6 +285,11 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     assert.match(view.text, /暂无上传记录/)
     assert.equal(view.named('/EmptyState.vue').length, 0)
     assert.doesNotMatch(view.text, /共/)
+    compact.ui.listError.value = '列表暂不可用，请重试'
+    view = compact.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.doesNotMatch(view.text, /暂无上传记录/, 'a failed read is not an empty upload list')
+    compact.ui.listError.value = ''
 
     compact.ui.recordList.value = [{ id: 'fixture-record', status: 'processing', type: 'upload', imageCount: 1 }]
     compact.ui.totalCount.value = 1
@@ -307,6 +312,11 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     const regular = h.records({ category: 'mistake', embedded: true, compactEmpty: false })
     view = regular.render()
     assert.equal(view.named('/EmptyState.vue').length, 1, 'other lists keep their empty state')
+    regular.ui.listError.value = '列表暂不可用，请重试'
+    view = regular.render()
+    assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty list')
+    regular.ui.listError.value = ''
+    view = regular.render()
     assert.doesNotMatch(view.text, /暂无上传记录/)
 
     const compactArchive = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
@@ -350,6 +360,10 @@ test('the archive reads as loading while its open subjects are still on the way'
     failSubjects(); await read
     assert.equal(failing.ui.isLoading.value, false)
     assert.equal(failing.ui.listError.value, '列表暂不可用，请重试', 'a failed subject read offers the retry instead of an empty archive')
+    view = failing.render()
+    assert.match(view.text, /列表暂不可用，请重试/)
+    assert.doesNotMatch(view.text, /还没有收录错题/, 'a failed read is not an empty archive')
+    assert.match(view.text, /共\s+—\s+条记录/, 'a failed read leaves the total unknown, not zero')
   } finally { h.stop() }
 })
 

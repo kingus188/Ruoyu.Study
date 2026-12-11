@@ -18,7 +18,25 @@ Confirming or removing the last pending question closes the upload detail, remov
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Studia. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
-The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there. The archive list groups exams by month in cards. Each row shows the day and weekday, subject, title, page count, score and an **已分析** or **待分析** chip. Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
+The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there.
+
+**考试档案** follows the 错题本 section's visual language:
+- **List.** A toolbar with the subject filter chips and the **存入试卷** button at the row end. On phones the button comes first, at full width. Exams are grouped by month in cards. Each row shows:
+  - a date tab with the day and weekday, dashed when the date is missing;
+  - a subject tag, the title, the page count and an **已发起分析** / **待分析** dot;
+  - the score on the right (figure and `/ full marks`, with a thin meter when both are known), or a dashed **成绩待补** pill when there is no score.
+- **Form.** It has two numbered steps:
+  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page.
+  - **考试资料**: a collapsible section with a chevron, optional when creating.
+
+  A footer line states the page order that will be saved before **保存到考试档案**. Editing shows only the details.
+- **Detail.** A subject tag, the title, and the date with weekday and page count.
+  - **Score slip**: the figure in a large serif, a meter and 得分率 when full marks are known, and **编辑考试资料**. A missing score shows a yellow 成绩待补 slip.
+  - **错题分析 card**: a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once analysis has started, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
+  - **Layout**: when the section is at least 660px wide, the score slip and analysis card sit sticky beside the page viewer. Narrower screens show them above the pages. The viewer has a 点击放大 hint and a compact pager.
+  - **Zoom**: works like the other galleries (上传记录, 作业详情). It opens at once on the page in view, holds every page with a `n / N` counter, arrows and swipes, and keeps the viewer on the page you leave it at. Display-size pages load on demand and are shared with the viewer. **查看原图** fetches the full photo for that page only.
+
+Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
@@ -130,6 +148,7 @@ src/user_portal/frontend/src/
 ├── types/
 │   └── index.ts                     # 类型定义
 └── utils/
+    ├── examArchive.ts               # Exam archive display rules: score split, month groups, analysis chip and note
     └── record.ts                    # 记录工具函数（re-export 共享 getSubjectClass/formatTime/formatDateTime + user 独有 score/task 函数）
 ```
 
@@ -144,7 +163,7 @@ src/user_portal/frontend/src/
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
 | layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
-| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
+| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` / `ListPagination.vue` | `@shared/components/common/*` |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
 | data 组件 | `HomeworkAnnotationThumbnail.vue` / `HomeworkAnnotationOverlay.vue` | `@shared/components/data/*`（作业详情原图叠加教师批注；预览经 `ImagePreview` 的 `#overlay`） |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
@@ -174,9 +193,9 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed subject read shows the list error with a retry. 考试档案 loads its first page into `homework-rows` placeholders. Its 存入试卷 button stays at the end of the toolbar before the subject filters arrive.“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. Its 存入试卷 button stays at the end of the toolbar before the subject filters arrive.“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
-The student switcher selects a linked student. The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
+The student switcher selects a linked student. On the shared account page the current student's name, grade and 更换 action form one compact context block; the linked-student count belongs to the list below. Administrative ownership is explained once, and sign-out stays secondary. All existing student-selection, password, guide and sign-out events remain unchanged; see the [shared profile contract](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#布局组件componentslayout). The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
 学生端没有单独的“记录”页：图片上传只服务错题（作业在作业页按任务提交，见 [ADR-0005](../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)），所以上传区、处理中的上传记录和已确认错题都放在错题页。
 
@@ -453,6 +472,9 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
 - 所有 `transition`、`animation` 的缓动函数必须使用上述 CSS 变量（如 `var(--ease-out-quart)`），禁止写死 `cubic-bezier(...)`。
 - 组件局部阴影优先复用 `--shadow-rest` / `--shadow-hover` / `--shadow-active` / `--shadow-elevated`；若需品牌色投影，使用 `color-mix(in srgb, var(--color-brand) N%, transparent)` 或对应文本色的 `color-mix`，保持透明度与另一端一致。
+- A page or panel read that fails shows the shared `.ip-alert` from `ink-paper.css`: an icon, the message, and the retry button at the end of the line. It does not use a local red box. Nothing next to the alert may contradict it. No empty state or empty line is shown, totals read “—” rather than 0, and no line still says it is loading. If an earlier page stays on screen, the message says that it was not refreshed. Form validation, chat and console messages keep their own styles.
+- A tile that shows an image from the server marks its `<img>` with `v-image-state` (`@shared/utils/imageState`). While the file loads, the tile shimmers like a skeleton. If the file can't be shown, the tile shows an icon and 图片加载失败 instead of the browser's broken-image icon and alt text; badges and buttons in the tile stay. Local previews of files being chosen don't need it.
+- A question before an action is asked in the shared `ConfirmDialog` with `managed-focus`, never in the browser's `window.confirm`. This includes leaving an unsaved exam form to open its source paper.
 
 ---
 

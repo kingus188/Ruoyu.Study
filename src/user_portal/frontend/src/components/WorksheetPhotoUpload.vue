@@ -42,6 +42,15 @@
       </ol>
     </template>
     <ImagePreview v-model:visible="previewOpen" :initial-index="previewIndex" :image-urls="previews.map(page => page.url)" />
+    <ConfirmDialog
+      :visible="!!pendingReset"
+      :title="pendingReset?.title ?? ''"
+      :description="pendingReset?.description ?? ''"
+      :confirm-text="pendingReset?.confirmText"
+      managed-focus
+      @confirm="confirmReset"
+      @cancel="pendingReset = null"
+    />
     <div v-if="busy && !receipt" class="transfer" role="status">
       <progress :value="percent" max="100" aria-label="照片传输进度"></progress>
       <span>{{ uploadStatus || (percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…') }}</span>
@@ -59,6 +68,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
 const props = defineProps<{ files: File[]; busy: boolean; percent: number; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
 const draft = defineModel<File[]>('draft', { required: true })
@@ -120,8 +130,15 @@ function move(index: number, direction: number) {
   next.splice(index + direction, 0, ...next.splice(index, 1))
   change(next)
 }
+// Clearing the chosen pages asks in the portal's own dialog rather than the browser's confirm box.
+const pendingReset = ref<{ title: string; description: string; confirmText: string; run: () => void } | null>(null)
+function confirmReset() {
+  const run = pendingReset.value?.run
+  pendingReset.value = null
+  run?.()
+}
 function clearPhotos() {
-  if (window.confirm('清空已选的全部照片？')) change([])
+  pendingReset.value = { title: '清空已选的全部照片？', description: `清空后需要重新选择这 ${props.files.length} 张照片。`, confirmText: '清空', run: () => change([]) }
 }
 function submitPhotos() {
   localError.value = ''
@@ -129,11 +146,14 @@ function submitPhotos() {
 }
 function startResubmission(status: string) {
   if (props.busy) { panel.value?.focus(); return }
-  if (props.files.length && !window.confirm('要重新选择整组照片吗？当前待提交的照片将被清空。')) return
-  change([])
-  mode.value = status
-  panel.value?.focus()
-  picker.value?.click()
+  const restart = () => {
+    change([])
+    mode.value = status
+    panel.value?.focus()
+    picker.value?.click()
+  }
+  if (!props.files.length) { restart(); return }
+  pendingReset.value = { title: '要重新选择整组照片吗？', description: '当前待提交的照片将被清空。', confirmText: '重新选择', run: restart }
 }
 defineExpose({ startResubmission })
 </script>

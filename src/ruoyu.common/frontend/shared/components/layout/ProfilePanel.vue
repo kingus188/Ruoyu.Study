@@ -14,13 +14,18 @@
           </div>
         </div>
         <dl class="profile-facts">
-          <div>
-            <dt>关联学生</dt>
-            <dd><b>{{ students.length }}</b><small>名</small></dd>
-          </div>
-          <div>
+          <div class="profile-current">
             <dt>当前学生</dt>
-            <dd class="profile-fact-name">{{ currentStudent?.name || '未选择' }}</dd>
+            <dd>
+              <span class="profile-current-name">
+                <b>{{ currentStudent?.name || '未选择学生' }}</b>
+                <small>{{ currentStudent ? currentStudent.gradeName || currentStudent.grade || '年级未设置' : '选择学生后开始学习' }}</small>
+              </span>
+              <button type="button" class="profile-current-switch" :aria-label="currentStudent ? '切换当前学生' : '选择学生'" @click="$emit('open-students')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg>
+                {{ currentStudent ? '更换' : '选择' }}
+              </button>
+            </dd>
           </div>
         </dl>
       </section>
@@ -33,7 +38,6 @@
             切换学生
           </button>
         </div>
-        <p class="profile-section-desc">学生名单与账号权限由管理员维护。</p>
         <ul v-if="students.length" class="student-grid">
           <li
             v-for="student in students"
@@ -71,7 +75,7 @@
         </div>
         <p class="profile-note">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>
-          <span>账号与科目权限由管理员维护；这里不提供修改入口。</span>
+          <span>名单、账号和科目权限由管理员维护。</span>
         </p>
       </section>
 
@@ -79,7 +83,6 @@
         <div class="profile-section-head">
           <h3 id="profile-account-title">账号设置</h3>
         </div>
-        <p class="profile-section-desc">仅保留真实可用的账号与登录操作。</p>
         <div class="account-list">
           <button v-if="authMethod === 'Password'" type="button" class="account-row" aria-label="修改密码" @click="$emit('change-password')">
             <span class="account-icon">
@@ -105,7 +108,7 @@
         </div>
         <button type="button" class="profile-logout" @click="$emit('logout')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
-          <span><b>退出登录</b><small>退出后需要重新验证身份</small></span>
+          <span><b>退出登录</b></span>
         </button>
       </section>
     </div>
@@ -292,60 +295,83 @@ const currentStudent = computed(() => props.students.find(student => student.id 
 
 .profile-facts {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
   flex: none;
   width: min(42%, 340px);
-  padding: 14px 0;
+  padding: 14px 18px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
 }
 
-.profile-facts > div {
+.profile-current,
+.profile-current-name {
   min-width: 0;
-  padding: 0 20px;
 }
 
-.profile-facts > div + div {
-  border-left: 1px solid var(--color-border-subtle);
-}
-
-.profile-facts dt {
+.profile-current dt {
   color: var(--color-text-tertiary);
   font-size: 12px;
 }
 
-.profile-facts dd {
+.profile-current dd {
   display: flex;
-  align-items: baseline;
-  gap: 3px;
-  margin-top: 4px;
-  min-height: 28px;
-  color: var(--color-text-primary);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 5px;
 }
 
-.profile-facts dd b {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+.profile-current-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.profile-facts dd small {
-  color: var(--color-text-tertiary);
-  font-size: 12.5px;
-}
-
-.profile-facts dd.profile-fact-name {
-  display: block;
+.profile-current-name b {
   overflow: hidden;
   font-size: 15px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.profile-current-name small {
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-current-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
+}
+
+.profile-current-switch svg {
+  width: 14px;
+  height: 14px;
+}
+
+.profile-current-switch:hover {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
 }
 
 /* Section headings */
@@ -355,6 +381,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   justify-content: space-between;
   gap: 12px;
   min-height: 36px;
+  margin-bottom: 14px;
 }
 
 .profile-section-head h3 {
@@ -365,13 +392,6 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   font-size: 18px;
   font-weight: 600;
   letter-spacing: 0.03em;
-}
-
-.profile-section-desc {
-  margin: 2px 0 14px;
-  color: var(--color-text-tertiary);
-  font-size: 12.5px;
-  line-height: 1.6;
 }
 
 .profile-count {
@@ -661,8 +681,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   font-weight: 600;
 }
 
-.account-copy small,
-.profile-logout small {
+.account-copy small {
   margin-top: 2px;
   color: var(--color-text-tertiary);
   font-size: 12px;
@@ -684,12 +703,12 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
+  min-height: 48px;
   margin-top: 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-accent-red-border);
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent-red-bg) 55%, transparent);
+  background: transparent;
   color: var(--color-accent-red);
   font: inherit;
   text-align: left;
@@ -757,15 +776,18 @@ const currentStudent = computed(() => props.students.find(student => student.id 
 
   .profile-facts {
     width: 100%;
-    padding: 12px 0;
-  }
-
-  .profile-facts > div {
-    padding: 0 16px;
+    padding: 12px 14px;
   }
 
   .student-grid {
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+@media (pointer: coarse) {
+  .profile-switch,
+  .profile-current-switch {
+    min-height: 40px;
   }
 }
 
@@ -775,6 +797,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   .account-row,
   .account-chevron,
   .profile-switch,
+  .profile-current-switch,
   .profile-logout {
     transition: none;
   }

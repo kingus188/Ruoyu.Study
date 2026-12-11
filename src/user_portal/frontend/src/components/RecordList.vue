@@ -40,7 +40,7 @@
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
     <div v-if="activeCategory !== 'pending'" class="list-stats">
-      <span class="stats-total">共 <strong>{{ countsPending ? '—' : totalCount }}</strong> 条记录</span>
+      <span class="stats-total">共 <strong>{{ countsUnknown ? '—' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
       <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
       <MistakeWorksheetPrint
@@ -58,7 +58,7 @@
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <p v-if="props.compactEmpty && displayRecords.length === 0" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
+        <p v-if="props.compactEmpty && displayRecords.length === 0 && !listError" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
           <span class="compact-empty-icon" aria-hidden="true">
             <svg v-if="compactLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
             <svg v-else-if="activeCategory === 'mistake'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="m9 9.5 2 2 4-4"/></svg>
@@ -70,14 +70,15 @@
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
-          v-else-if="displayRecords.length === 0"
+          v-else-if="displayRecords.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
           :description="emptyStateDesc"
         />
+        <!-- A failed first read leaves only the alert above: saying "nothing here" would be untrue. -->
         <TransitionGroup
-          v-else
+          v-else-if="displayRecords.length"
           key="list"
           name="list"
           tag="div"
@@ -103,39 +104,13 @@
     <div v-if="props.extractionJobs && (currentPage < totalPages || props.moreExtractions)" class="pagination">
       <button type="button" class="page-number" :disabled="isLoading || props.extractionLoading" @click="loadMoreUploads">查看更多上传</button>
     </div>
-    <div v-else-if="!props.extractionJobs && totalPages > 1" class="pagination">
-      <button
-        class="page-btn"
-        :disabled="currentPage === 1"
-        @click="goToPage(currentPage - 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-      </button>
-
-      <div class="page-numbers">
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          class="page-number"
-          :class="{ active: page === currentPage }"
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
-      </div>
-
-      <button
-        class="page-btn"
-        :disabled="currentPage === totalPages"
-        @click="goToPage(currentPage + 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
-    </div>
+    <ListPagination
+      v-else-if="!props.extractionJobs && totalPages > 1"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      :label="activeCategory === 'mistake' ? '错题分页' : '记录分页'"
+      @change="goToPage"
+    />
 
     </template>
 
@@ -158,6 +133,7 @@
       :loading="detailLoading"
       :show-delete="activeCategory === 'pending'"
       :error="archiveError"
+      @open-exam="id => { closeDetail(); emit('open-exam', id) }"
       @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @delete-image="deleteSingleImage"
@@ -222,12 +198,14 @@ import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import ListPagination from '@shared/components/common/ListPagination.vue'
 import HomeworkList from './HomeworkList.vue'
 
 const openSubjects = ref<{ value: number; displayName: string }[]>([])
 const selectedSubject = ref<number | null>(null)
 
 const emit = defineEmits<{
+  (e: 'open-exam', id: string): void
   (e: 'need-select-student'): void
   (e: 'reupload', status: string): void
   (e: 'open-extraction', id: string): void
@@ -237,6 +215,7 @@ const emit = defineEmits<{
 }>()
 
 const props = withDefaults(defineProps<{
+  examId?: string
   extractionJobs?: EmendaJob[]
   canUpload?: boolean
   canStart?: boolean
@@ -269,8 +248,8 @@ const recordList = ref<RecordItem[]>([])
 const listError = ref('')
 let listVersion = 0
 const isLoading = ref(false)
-/** Until the first page arrives, the total is unknown rather than zero. */
-const countsPending = computed(() => isLoading.value && recordList.value.length === 0)
+/** Until a first page arrives the total is unknown rather than zero, whether the read is on its way or has failed. */
+const countsUnknown = computed(() => recordList.value.length === 0 && (isLoading.value || !!listError.value))
 const isDeleting = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
@@ -386,25 +365,12 @@ onUnmounted(() => {
   if (resizeTimer) clearTimeout(resizeTimer)
 })
 
-const visiblePages = computed(() => {
-  const pages = []
-  const maxVisible = 5
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
-})
-
 const compactLoading = computed(() => isLoading.value || !!props.extractionLoading)
 const compactEmptyText = computed(() => {
   if (compactLoading.value) {
     return activeCategory.value === 'mistake' ? '正在读取错题…' : '正在读取处理进度…'
   }
+  if (props.examId) return '本卷暂无已收录的错题。'
   if (activeCategory.value === 'mistake') return '还没有收录错题，核对上传结果后，确认收录的题目会出现在这里。'
   return '暂无上传记录。'
 })
@@ -525,7 +491,7 @@ async function loadArchive() {
   const version = listVersion
   isLoading.value = true
   try {
-    await loadOpenSubjects()
+    if (!props.examId) await loadOpenSubjects()
   } catch {
     if (version === listVersion) { isLoading.value = false; listError.value = '列表暂不可用，请重试' }
     return
@@ -659,6 +625,7 @@ const loadMistakeRecords = async (current: () => boolean) => {
     params.append('subject', selectedSubject.value.toString())
   }
   params.append('studentId', selectedStudent.value.id)
+  if (props.examId) params.set('examId', props.examId)
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
   const result = await response.json()
@@ -680,6 +647,7 @@ const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
   let totalPagesForPrint = 1
   do {
     const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
+    if (props.examId) params.set('examId', props.examId)
     if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
     const response = await apiFetch(`/api/mistake/list?${params}`)
     if (!response.ok) throw new Error('Mistake list request failed.')
@@ -1209,58 +1177,22 @@ const handleDetailDelete = (record: RecordItem) => {
   padding: 8px 0;
 }
 
-.page-btn {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.page-btn:hover:not(:disabled) {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-subtle);
-}
-
-.page-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.page-numbers {
-  display: flex;
-  gap: 6px;
-}
-
 .page-number {
-  min-width: 40px;
-  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 13px;
   color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-  padding: 0 10px;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
 }
-
-.page-number:hover {
+.page-number:hover:not(:disabled) {
   border-color: var(--color-border-hover);
   background: var(--color-surface-subtle);
 }
-
-.page-number.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border-color: var(--color-brand);
-}
+.page-number:disabled { opacity: 0.5; cursor: default; }
 
 .list-items-wrapper {
   display: flex;

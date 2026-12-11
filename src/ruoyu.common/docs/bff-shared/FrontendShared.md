@@ -7,7 +7,7 @@
 
 ## Ink & Paper 设计系统（2026-10）
 
-两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
+两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）、服务器图片格子的加载/失败状态（`[data-image-state]`：加载中显示骨架微光，失败时隐藏破图并显示图标与「图片加载失败」，由 `utils/imageState.ts` 的 `v-image-state` 设置）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
 
 | 角色 | 主色 | `global.css` 覆盖 |
 |------|------|-------------------|
@@ -28,7 +28,7 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 |------|---------------|------|
 | `PortalShell.vue` | props：角色/账号、`accountId`、`authToken`、导航与学生上下文（`tabs[].badge?` 为可选待办数，大于 0 时在 rail 与底部导航显示红色角标，超过 99 显示 99+）；emits：`select`、`students`、`logout` | 响应式应用壳；顶栏头像和 rail 账号打开共享账号菜单。未登录时隐藏导航与账号入口。 |
 | `PortalAccountMenu.vue` | props：`role`、`userName`、`account`、`accountId`、`authToken`、`anchor`；emits：`close`、`profile`、`logout` | 账号、按权限过滤的站点入口、个人中心与本站退出；桌面锚定弹出，手机底部面板。 |
-| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；optional `guideUrl` adds a “使用指南” row that opens in a new tab；emits：`open-students`、`select-student`、`change-password`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。When the panel is at least 820px wide, an identity banner (linked-student count and current student) sits above linked students and a narrower account column; narrower panels stack identity, students, then account. Clicking anywhere on a non-current student card selects that student. |
+| `ProfilePanel.vue` | 账号、关联学生、科目、当前学生、是否有教师入口；optional `guideUrl` adds a “使用指南” row that opens in a new tab；emits：`open-students`、`select-student`、`change-password`、`logout` | “我的”页的账号与关联学生面板；只使用认证返回的数据，不新增接口。When the panel is at least 820px wide, an identity banner (the current student's name, grade and a switch action) sits above linked students and a narrower account column; narrower panels stack identity, students, then account. The linked-student count stays beside that section's heading, permission ownership is explained once below the list, and sign-out is a quiet secondary action. Clicking anywhere on a non-current student card still selects that student. |
 | `LoginLanding.vue` | `overline`、`title`、`description`、`buttonText`、`restoring`；emit：`login` | 未登录时的极简欢迎页，以排版、留白和书本线稿呈现品牌；登录仍使用共享 `LoginDialog`。`restoring` 为 true 时登录按钮禁用并显示“正在恢复登录…”。 |
 | `AccountSearch.vue`（`components/console/`） | `api`、`excludeIds`、`busyId?`、`searchPath?`；`pick` 事件 | 管理端 SignaCore 账户搜索框；类型与 `accountLabel` 在 `utils/consoleAccounts.ts` |
 | `LoginQuotesPanel.vue`（`components/console/`） | `api`、`readers?` | 管理端“激励语”标签页：AI 候选、手动添加、启停与删除；见 [LoginQuotes](./LoginQuotes.md) |
@@ -82,6 +82,7 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 | `ConfirmDialog.vue` | `common/ConfirmDialog.vue` | 通用确认对话框（含遮罩、标题、消息、确认/取消） |
 | `ToastDisplay.vue` | `common/ToastDisplay.vue` | Global toast. It appears under the top bar, centred over the content column (beside the desktop navigation rail). Each type (success/warning/info) has its own solid icon badge. A persistent `role="status"` region announces every message to screen readers, including a repeated one. Hovering holds the toast, and a click dismisses it. |
 | `SkeletonCard.vue` | `common/SkeletonCard.vue` | Loading placeholder that mirrors the cards it replaces: `variant="record"` (default, thumbnail and text rows for mistake lists) or `variant="homework-rows"` (status group header and one grouped surface of list rows, used by the student homework list and the teacher homework board). Exposes `role="status"`; the shimmer stops under reduced motion. |
+| `ListPagination.vue` | `common/ListPagination.vue` | Shared numbered pagination for both mistake archives and the student homework list. Props are `currentPage`, `totalPages`, optional `totalCount`, `countUnit` and `label`; `change` emits only a different valid page. Labelled previous/next buttons, `aria-current="page"`, visible keyboard focus and 40px targets are consistent on both portals. Five numbered pages appear on larger screens and three on phones, with current/total context alongside or below the controls. |
 
 ### common/（A 级，props 化文案差异）
 
@@ -91,7 +92,7 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 
 #### Confirmation focus and pending actions
 
-`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props.
+`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props. Portal pages ask with it instead of `window.confirm`; its description uses `text-wrap: pretty` so a short last line isn't left with one or two characters.
 Teacher assignment deletion and Daily revoke opt into both: focus starts on cancel,
 Tab/Shift+Tab stay inside the dialog, Escape requests cancellation without reaching
 an underlying drawer, and focus returns to the opener after dismissal. While
@@ -166,6 +167,7 @@ Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
 | `homeworkAnnotation.ts` | `utils/homeworkAnnotation.ts` | `parseAnnotationDocument`、`drawAnnotationMark`、`newAnnotationId` 及 Annotation 类型 | 作业批注文档解析与 Canvas 绘制规则（教师编辑器、教师缩略图、学生缩略图与预览共用同一实现）；`newAnnotationId` 仅教师编辑器使用 |
+| `imageState.ts` | `utils/imageState.ts` | `vImageState` directive | 放在服务器图片的 `<img>` 上，按加载结果给父级格子设置 `data-image-state="loading\|loaded\|failed"`；换图时重新进入 loading。样式在 `ink-paper.css`。用于作业附件、作业缩略图、上传记录详情、教师作业附件编辑和两个管理端图片网格 |
 | `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
 | `sessionRefresh.ts` | `utils/sessionRefresh.ts` | `renewSession`、`usableAccessToken`、`sendWithSession`、`needsRenewal`、`isAccessTokenExpired` | 两端 `useAuth` 的会话自动续期（[ADR-0020](../../../../docs/adr/0020-portal-browser-session-renewal.md)）：access token 缺失、过期或 60 秒内到期时先续期，业务请求 401 时续期一次并只重试一次；同标签页同 Portal 共享一个请求，Web Locks 跨标签页串行；轮换竞态、退出与换账号时丢弃迟到结果；被拒绝时调用方清除本站凭据，暂时失败时保留 refresh token。续期 URL 由各端按自身 API 路径传入（教职端 `apiUrl('api/auth/refresh')`，学生端 `/api/auth/refresh`） |
 | `consoleApi.ts` | `utils/consoleApi.ts` | `createConsoleApi(fetch, expire)` → `get`/`post`/`put`/`del`、`ConsoleApiError`、`consoleErrorMessage` | 管理端页面的 JSON 调用（ADR-0030）：读取 `{ success, data }` 信封，失败带服务端 `message` 与 `errorCode`，401 通知会话过期；详见 [AdminConsole.Shared](./AdminConsole.md#frontend) |

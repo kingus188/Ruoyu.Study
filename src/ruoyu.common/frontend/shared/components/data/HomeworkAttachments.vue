@@ -9,7 +9,7 @@
       <h3>附件<span class="attachment-count">{{ images.length }} 张</span></h3>
       <div class="attachment-images">
         <button v-for="(item, index) in images" :key="item.imagePath!" type="button" :aria-label="`查看附件图片 ${index + 1}${item.displayName ? `：${item.displayName}` : ''}`" @click="previewIndex = index; preview = true">
-          <img :src="imageUrl(item.imagePath!, 'medium')" :alt="item.displayName || `附件图片 ${index + 1}`" loading="lazy" />
+          <img v-image-state :src="imageUrl(item.imagePath!, 'medium')" :alt="item.displayName || `附件图片 ${index + 1}`" loading="lazy" />
           <span class="image-number" aria-hidden="true">{{ index + 1 }}</span>
           <svg class="image-expand" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" /></svg>
         </button>
@@ -31,6 +31,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { vImageState } from '@shared/utils/imageState'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
 import { resolveImageUrl } from '../../utils/url'

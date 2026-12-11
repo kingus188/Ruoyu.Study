@@ -21,7 +21,7 @@
             <input id="notebook-keyword" v-model="keyword" type="search" maxlength="100" placeholder="输入英文拼写或中文释义" autocomplete="off" />
           </div>
         </form>
-        <p v-if="summaryError" class="ip-alert" role="alert">{{ summaryError }} <button type="button" class="link" @click="refresh">重试</button></p>
+        <p v-if="summaryError" class="ip-alert" role="alert">{{ summaryError }} <button type="button" @click="refresh">重试</button></p>
         <p v-else-if="!summary" role="status">正在读取生词本…</p>
         <p v-else-if="!summary.meanings && !hasCriteria">生词本还是空的，可以从词库或照片加入第一个词。</p>
         <div v-if="hasCriteria || summary?.meanings" class="chips" role="group" aria-label="组合筛选">
@@ -37,7 +37,7 @@
     <section v-if="hasCriteria || actionNotice" class="notebook-results" aria-label="查询结果" :aria-busy="busy">
       <p v-if="actionNotice" class="action-notice" role="status">{{ actionNotice }}</p>
       <template v-if="hasCriteria">
-        <p v-if="queryError" class="ip-alert" role="alert">{{ queryError }} <button type="button" class="link" @click="readPage(page)">重试</button></p>
+        <p v-if="queryError" class="ip-alert" role="alert">{{ queryError }} <button type="button" @click="readPage(page)">重试</button></p>
         <p v-else-if="busy" class="result-count" role="status"><span class="spinner" aria-hidden="true"></span>正在查询…</p>
         <template v-else-if="result">
           <p ref="resultHeading" tabindex="-1" class="result-count" role="status">

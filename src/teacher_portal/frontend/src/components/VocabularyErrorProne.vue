@@ -8,10 +8,10 @@
         刷新
       </button>
     </div>
-    <div v-if="error" class="read-error" role="alert">
-      {{ error }}<span v-if="snapshot"> · 未刷新，以下为第 {{ snapshot.page }} 页上次成功读取的数据</span>
+    <p v-if="error" class="ip-alert" role="alert">
+      <span>{{ error }}<template v-if="snapshot"> · 未刷新，以下为第 {{ snapshot.page }} 页上次成功读取的数据</template></span>
       <button type="button" :disabled="loading" @click="load()">重试易错词</button>
-    </div>
+    </p>
     <p v-if="loading" class="hint" role="status">正在读取易错词…</p>
     <template v-if="snapshot">
       <p v-if="snapshot.historyInsufficient" class="history-warning">全局历史数据不足：缺失记录可能漏掉其他易错词。</p>
@@ -103,8 +103,6 @@ h4 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .fold[open] summary { margin-bottom: 6px; }
 summary { cursor: pointer; color: var(--color-text-secondary); font-size: 12px; }
 .history-warning { color: var(--color-accent-orange); }
-.read-error { padding: 10px 12px; color: var(--color-accent-orange); background: var(--color-accent-orange-bg); border-radius: var(--radius-sm); font-size: 13px; }
-.read-error button { margin-left: 8px; }
 button { padding: 6px 12px; color: var(--color-text-secondary); background: var(--color-surface-elevated); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: inherit; font-size: 12px; cursor: pointer; }
 button:hover { background: var(--color-surface-subtle); } button:disabled { opacity: .5; cursor: default; }
 .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-tertiary); }

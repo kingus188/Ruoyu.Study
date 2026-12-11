@@ -621,6 +621,7 @@ test('a failed list read shows the retry line without the empty state', async ()
     assert.match(view.text, /列表暂不可用，请重试/)
     assert.match(view.text, /重试列表/)
     assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty archive')
+    assert.match(textOf(view.classed('section-count')[0]), /^共 — 道/, 'a failed read leaves the total unknown, not zero')
 
     h.auth.setSelectedSubject(2); await settle()
     const board = h.board(); await board.ui.loadRecords(); await settle()
@@ -628,6 +629,7 @@ test('a failed list read shows the retry line without the empty state', async ()
     assert.match(view.text, /列表暂不可用，请重试/)
     assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty homework board')
     assert.doesNotMatch(view.text, /当前筛选下没有任务/, 'a failed read does not claim the filter has no tasks')
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部', '待批阅', '进行中', '已批阅'], 'a failed read leaves the count pills blank')
 
     // A later failed refresh keeps the loaded page, so an empty filter on that page still explains itself.
     const stale = harness()

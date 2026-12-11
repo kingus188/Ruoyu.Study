@@ -3,7 +3,7 @@
     <header :class="{ compact: embedded }"><div v-if="!embedded"><h2>我的统计</h2><p>系统内的学习记录与记忆阶段</p></div><button class="link refresh" :class="{ busy: overviewLoading || errorProneLoading }" :disabled="!studentId || overviewLoading || errorProneLoading" @click="reload"><span class="refresh-icon" aria-hidden="true"></span>刷新</button></header>
     <p v-if="!studentId" class="panel empty">请登录并选择学生后查看统计</p>
     <template v-else>
-      <p v-if="overviewError" class="error" role="alert">{{ overviewError }} <button @click="loadOverview">重试概览</button></p>
+      <p v-if="overviewError" class="ip-alert" role="alert">{{ overviewError }} <button @click="loadOverview">重试概览</button></p>
       <p v-if="overviewLoading" class="loading" role="status">正在读取概览…</p>
       <div v-if="overview" class="panel overview">
         <div class="metrics">
@@ -30,7 +30,7 @@
         </details>
       </div>
       <div class="section-head"><h3>易错词义</h3><span v-if="errorProne">近 {{ errorProne.thresholds.windowDays }} 天 · 共 {{ errorProne.total }} 个</span></div>
-      <p v-if="errorProneError" class="error" role="alert">{{ errorProneError }} <button @click="loadPage()">重试易错词</button></p>
+      <p v-if="errorProneError" class="ip-alert" role="alert">{{ errorProneError }} <button @click="loadPage()">重试易错词</button></p>
       <p v-if="errorProneLoading" class="loading" role="status">正在读取易错词…</p>
       <template v-if="errorProne">
         <p v-if="errorProne.historyInsufficient" class="warning-box" role="note">历史数据不足，部分易错词义可能尚未识别。</p>
@@ -199,8 +199,7 @@ button.link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 
 button.link:hover:not(:disabled) { border-color: var(--color-border); background: var(--color-surface-elevated); }
 button.link.busy { opacity: .7; } button.link.busy .refresh-icon { animation: spin .9s linear infinite; }
 .warning { color: var(--color-accent-orange); }
-.error, .warning-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; border-radius: var(--radius-md); }
-.error { color: var(--color-accent-red); border: 1px solid var(--color-accent-red-border); background: var(--color-accent-red-bg); }
+.warning-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; border-radius: var(--radius-md); }
 .warning-box { color: var(--color-accent-orange); border: 1px solid var(--color-accent-orange-border); background: var(--color-accent-orange-bg); }
 .loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0; font-size: 12px; color: var(--color-text-tertiary); }
 .loading::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--color-border); border-top-color: var(--color-brand); animation: spin .8s linear infinite; }

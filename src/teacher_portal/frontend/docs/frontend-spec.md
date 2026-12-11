@@ -72,7 +72,7 @@ src/teacher_portal/frontend/src/
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
 | layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="teacher"`） |
-| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
+| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` / `ListPagination.vue` | `@shared/components/common/*` |
 | data 组件 | `BaseDrawer.vue` | `@shared/components/data/BaseDrawer.vue` |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
 | data 组件 | `HomeworkAnnotationThumbnail.vue` | `@shared/components/data/HomeworkAnnotationThumbnail.vue`（批注渲染规则在 `@shared/utils/homeworkAnnotation`，与学生端共用） |
@@ -147,7 +147,7 @@ The shared account menu opens the profile and provides sign-out. It offers the s
 |-------|------|
 | 错题 | Upload history and confirmed mistakes for the selected student. Open an upload to review its questions. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. |
+| 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. On touch screens the module tabs, filters, check-in expansion and 管理 keep at least a 40px target; the seven-day target extends into the existing spacing rather than stretching the card. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 The Homework badge uses `statusCounts[2]` for the selected student.
@@ -171,7 +171,7 @@ Open an available upload for the selected student to inspect its recognized ques
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
 | Grade filter | Opening the archive or switching students selects the learner’s current profile grade. On desktop and mobile, the selector initially shows the selected grade and the next two lower grades in descending order. Near 小一 it shows the lowest three grades. A slim scroll indicator shows the position within the grade list. Teachers can scroll or use the arrow keys to reach any of the twelve grades. If the profile has no valid grade, the teacher selects a grade before the archive loads. Changing the grade returns to page one. The list, total and subject counts all use the selected grade, including after a pull-to-refresh. |
-| Loading | The archive opens on its skeleton: the first read starts before the first render, so 「暂无错题记录」 never shows before the read. Until the first page arrives the total reads “共 — 道”. The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
+| Loading | The archive opens on its skeleton: the first read starts before the first render, so 「暂无错题记录」 never shows before the read. Until the first page arrives, or when the first read fails, the total reads “共 — 道”. The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
 | 列表读取失败 | 就地显示「列表暂不可用，请重试」与「重试列表」按钮，并且不显示「暂无错题记录」空状态（读取失败不等于没有错题）；已有记录时保留当前页并显示错误行 |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
@@ -214,7 +214,7 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 | 功能 | 说明 |
 |------|------|
 | Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
-| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
+| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives, or when the first read fails, the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
 | 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Each group is one surface of list rows separated by hairlines; the loading placeholder is the shared `homework-rows` skeleton. |
 | Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: status label, deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). The trail holds the score, submission facts and the action. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). Below 1024px the trail moves under the title. |
 | 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
@@ -441,6 +441,9 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
 - 所有 `transition`、`animation` 的缓动函数必须使用上述 CSS 变量（如 `var(--ease-out-quart)`），禁止写死 `cubic-bezier(...)`。
 - 组件局部阴影优先复用 `--shadow-rest` / `--shadow-hover` / `--shadow-active` / `--shadow-elevated`；若需品牌色投影，使用 `color-mix(in srgb, var(--color-brand) N%, transparent)` 或对应文本色的 `color-mix`，保持透明度与另一端一致。
+- A page or panel read that fails shows the shared `.ip-alert` from `ink-paper.css`: an icon, the message, and the retry button at the end of the line. It does not use a local red box. Nothing next to the alert may contradict it. No empty state or empty line is shown, totals read “—” rather than 0, and no line still says it is loading. If an earlier page stays on screen, the message says that it was not refreshed. Form validation, chat and console messages keep their own styles.
+- A tile that shows an image from the server marks its `<img>` with `v-image-state` (`@shared/utils/imageState`). While the file loads, the tile shimmers like a skeleton. If the file can't be shown, the tile shows an icon and 图片加载失败 instead of the browser's broken-image icon and alt text; badges and buttons in the tile stay. Local previews of files being chosen don't need it.
+- A question before an action is asked in the shared `ConfirmDialog` with `managed-focus`, never in the browser's `window.confirm`.
 
 ---
 

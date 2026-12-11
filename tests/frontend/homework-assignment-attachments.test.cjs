@@ -23,6 +23,7 @@ function component(filename, props, overrides = {}) {
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
     if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
     if (name.endsWith('/utils/url')) return { resolveImageUrl: value => value }
+    if (name.endsWith('/utils/imageState')) return { vImageState: {} }
     if (name.endsWith('.vue')) return { default: { name, render: () => null } }
     throw new Error(`Unexpected import ${name}`)
   }
