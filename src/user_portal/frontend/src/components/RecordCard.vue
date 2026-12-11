@@ -49,6 +49,7 @@
           <span v-else-if="record.gradeName" class="subject-pill default">{{ record.gradeName }}</span>
         </div>
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
+        <svg v-if="record.type === 'mistake'" class="record-open-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </div>
 
       <div v-if="getStatusLabel(record)" class="info-tags-row">
@@ -58,7 +59,6 @@
       </div>
 
       <div class="info-body">
-        <small v-if="record.type === 'mistake'" class="archive-status">已确认</small>
         <p v-if="record.questionText" class="record-comments">{{ record.questionText }}</p>
         <p v-if="record.status === 'returned' && record.returnReason" class="record-comments">{{ record.returnReason }}</p>
         <p v-else-if="record.comments" class="record-comments">{{ record.comments }}</p>
@@ -397,15 +397,20 @@ const handleDelete = () => {
 .status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .upload-time {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  background: var(--color-surface);
-  padding: 2px 6px;
-  border-radius: 6px;
   flex-shrink: 0;
   margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
   letter-spacing: 0.01em;
+  white-space: nowrap;
 }
+
+.record-card.type-mistake .card-info { justify-content: center; gap: 6px; }
+.record-open-icon { flex: none; color: var(--color-text-muted); transition: color 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
+.record-card:focus-visible .record-open-icon { color: var(--color-brand); transform: translateX(2px); }
+.record-card.type-mistake:active { transform: translateY(0); box-shadow: var(--shadow-active); }
 
 .info-body {
   flex: 1;
@@ -492,6 +497,11 @@ const handleDelete = () => {
 
   .record-card:hover .card-image img {
     transform: scale(1.03);
+  }
+
+  .record-card:hover .record-open-icon {
+    color: var(--color-brand);
+    transform: translateX(2px);
   }
 
   .action-btn.view:hover {

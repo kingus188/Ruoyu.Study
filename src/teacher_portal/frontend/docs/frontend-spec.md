@@ -107,7 +107,7 @@ The shared mistake book uses the teacher palette. The confirmed archive and home
 
 ### 账号菜单
 
-The teacher's name and assigned subjects appear in the account button. One or two subjects appear in full. For three or more, larger screens show the first two and the total, and phones show the count. The menu lists every assigned subject and identifies the current site. The sidebar and profile use the same name. Accounts without a registered display name fall back to the login name, or the last four digits for a phone login.
+The teacher's name and assigned subjects appear in the account button above 600px. One or two subjects appear in full. For three or more, larger screens show the first two and the total. At 600px and below with the student switch visible, the compact account entry shows its avatar and menu affordance; pages without the switch retain the full identity. The menu retains the full name and every assigned subject and identifies the current site. The sidebar and profile use the same name. Accounts without a registered display name fall back to the login name, or the last four digits for a phone login.
 
 The shared account menu opens the profile and provides sign-out. It offers the student portal to a teacher with an explicit student portal grant and a confirmed learner mapping. Dual accounts can switch once or save the destination as their default for later sign-ins in this browser. Selecting a student inside the teacher workspace keeps teacher-mode subject restrictions.
 
@@ -147,7 +147,7 @@ The shared account menu opens the profile and provides sign-out. It offers the s
 |-------|------|
 | 错题 | Upload history and confirmed mistakes for the selected student. Open an upload to review its questions. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
-| 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. |
+| 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
 The Homework badge uses `statusCounts[2]` for the selected student.
@@ -204,6 +204,7 @@ Open an available upload for the selected student to inspect its recognized ques
 ```
 
 - 错题本记录不显示状态标签，学科和年级标签上移至 `info-header` 行（与导入时间同行），导入时间右对齐
+- Confirmed cards keep the description as their primary content, with a quiet background-free timestamp, a trailing detail chevron and content centred against the thumbnail. Record skeletons use the same compact subject/time header and two-line body.
 - 年级标签始终使用默认灰色样式
 
 ### 4.1 作业本任务卡片
@@ -524,7 +525,7 @@ Loading placeholder for lists and detail drawers. It mirrors the content that re
 | `media` | `boolean` | `detail` only: lead with a photo block |
 
 **样式规范**：
-- `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail and title/tag/two description bars.
+- `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail, a compact subject/time header and two description bars.
 - `homework-rows`: a status group header, then one grouped surface of list rows separated by hairlines, each row with a subject mark, title and subtitle bars and an action pill. Both Portals' homework lists use it.
 - `detail`: the loading body of a detail drawer, announced as `role="status"` 正在加载. Each section is a short label bar and two text bars. With `media`, a photo block leads (1.9:1 on phones, the mistake photo frame; the legacy upload detail puts it after its details, as it renders on phones); from 768px the photo and text sit side by side on the even split of the mistake detail, and the drawer opens at its 1100px gallery width. Both Portals' homework, check-in and mistake detail drawers use it instead of a spinner or a 加载中 line.
 - Bones use `--color-surface-subtle` with one soft highlight sweep (1.6s, staggered per card); the sweep stops under `prefers-reduced-motion`.

@@ -104,8 +104,7 @@
           <span class="account-avatar">{{ avatarText }}</span>
           <span v-if="role === 'teacher'" class="teacher-identity">
             <strong>{{ userName }}</strong>
-            <small :class="{ 'wide-subjects': teachingSubjects.length > 2 }">{{ subjectSummary }}</small>
-            <small v-if="teachingSubjects.length > 2" class="compact-subjects">任教 {{ teachingSubjects.length }} 科</small>
+            <small>{{ subjectSummary }}</small>
           </span>
           <span v-else class="account-site-label">{{ roleName }}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -510,12 +509,9 @@ const icons: Record<string, string> = {
 .teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
 .teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
-.teacher-identity .compact-subjects { display: none; }
 @media (max-width: 600px) {
-  .teacher-identity strong { font-size: 14px; }
-  .teacher-identity small { font-size: 10px; }
-  .teacher-identity .wide-subjects { display: none; }
-  .teacher-identity .compact-subjects { display: block; }
+  .portal-topbar:has(.student-switch) .teacher-identity { display: none; }
+  .topbar-account { min-width: 44px; justify-content: center; }
 }
 .topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
 .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
