@@ -175,6 +175,33 @@ test('submitting expands inside the detail drawer and its footer sends the panel
   } finally { h.stop() }
 })
 
+test('key dates read as one row: set, due (or unlimited) and handed in, ahead of the review', async () => {
+  const h = harness()
+  try {
+    const detail = h.component(path.join(frontend, 'src/components/HomeworkDetail.vue'), vue.reactive({ visible: true, homeworkId: 'hw-1' }))
+    await detail.ui.loadDetail(); await flush()
+    const textOf = node => collect(node.children).filter(x => typeof x === 'string').join('').replace(/\s+/g, ' ').trim()
+    const facts = nodes => nodes.filter(node => node?.type === 'div' && /^fact\b/.test(node?.props?.class ?? ''))
+    const read = nodes => facts(nodes).map(node => textOf(node))
+    const assignedAt = new Date(2026, 9, 21, 12).toISOString()
+    const submittedAt = new Date(2026, 9, 22, 9, 5).toISOString()
+
+    detail.ui.homework.value = { ...reviewed, assignedAt, detail: { ...reviewed.detail, submittedAt } }
+    let nodes = detail.render().nodes
+    assert.deepEqual(read(nodes), ['布置10月21日 周三', '截止不限', '提交2026年10月22日 09:05'], 'assignedAt wins over createdAt and a missing deadline reads 不限')
+    const time = nodes.find(node => node?.type === 'time')
+    assert.equal(time.props.datetime, submittedAt, 'the handed-in time keeps its machine-readable value')
+    const at = cls => nodes.findIndex(node => node?.props?.class === cls)
+    assert(at('detail-facts') >= 0 && at('detail-facts') < at('detail-section review-section'), 'the dates lead, the review follows')
+
+    detail.ui.homework.value = { ...reviewed, status: 1, assignedAt: null, detail: { imagePaths: [], submittedAt } }
+    nodes = detail.render().nodes
+    assert.equal(read(nodes).length, 2, 'pending work has no handed-in cell')
+    assert.match(read(nodes)[0], /^布置\d+月\d+日 周[日一二三四五六]$/, 'legacy rows fall back to createdAt')
+    assert.equal(nodes.some(node => node?.props?.class === 'detail-section' && textOf(node).startsWith('我的提交')), false, 'no empty 我的提交 section')
+  } finally { h.stop() }
+})
+
 test('the deadline counts down for pending work and flags overdue work like the list card', () => {
   const h = harness()
   try {
