@@ -127,3 +127,35 @@ Rollback was not required for this candidate. The retained command restores the 
 ```sh
 python3 "$HOME/docker/ruoyu/releases/worksheet-teacher-422-20261211T013819Z/deploy.py" --rollback
 ```
+
+## Independent figure evidence candidate: rejected and rolled back (2026-12-11)
+
+**Release status: not accepted.** The candidate was installed on the two Portal APIs, failed the first real geometry-print check, and was rolled back. The running Portal version remains `20261211a`; this record is not evidence that the new figure-evidence implementation is ready for promotion.
+
+### Candidate and scope
+
+- Committed fix: `2119ace9b638b543a320e6e4802dd8843068174f`, delivered to Gitee `master`.
+- Destination: the previously authorized fixed-print-package test exception at `192.168.1.8`, not a registry RC release.
+- Source: the preceding exact deployment source based on `906428eb0e433645f0cf23e8e11faf56a683b848`, its existing `19ba0e2c4795987bed37cce2402ab84240b3146e` print patch, and the six committed repair files. Unrelated current-master changes were not published.
+- Package SHA-256: `d05b6a4017161902f0344428517e72f58c49c7209cac16392f2931f03c658131` (341,479 bytes, `linux/amd64`). The application payload contains only the two APIs' `Ruoyu.Study.MistakeBff.HttpClients.dll` and `.pdb`; dependency manifests and runtime configuration match the preceding package.
+- Installed candidates: `ruoyu.user.api:20261211b` and `ruoyu.teacher.api:20261211b`. Both Web containers, runtime configuration, model selection, and business data were outside the change scope.
+
+### Checks and live acceptance
+
+- Fixed-source focused tests passed: student 112, teacher 114, and shared review 106. Both `linux-x64` publishes passed. The existing `Microsoft.Bcl.Cryptography` 10.0.2 `NU1903` warning remains unresolved.
+- Deployment checks passed for image identity, application assembly bytes, unchanged configuration, health, and anonymous print authorization. These checks did not establish print usability.
+- Acceptance reused the public HKEAA geometry problem already uploaded, recognized, and confirmed through the real UI. There was no new upload, manual transcription, response replay, or business-data write.
+- The first student print-preparation request returned `422`. The candidate logged `review_clipped_content` at `2026-12-11T03:43:10.724974913Z`; the UI displayed the figure-preparation error, with zero print invocations and no printable root or PDF.
+- The failed live model payload was not retained. The exact rejected coordinate or label cannot be established from the fixed reason code alone; the earlier isolated success does not prove reliable live acceptance.
+- Acceptance stopped at that first failure, without retry. The other five planned portal/sample combinations and this candidate's successful-output pixel/PDF checks were not run. This release has no passing real geometry-print verdict.
+- The five notebook records, including the two pre-existing arithmetic problems, were unchanged. Protected original and medium-image hashes were unchanged.
+
+### Recovery and retained evidence
+
+- Both original API containers and their exact startup scripts were restored, not recreated. All four Portal container/image identities match the pre-release baseline, and the rejected candidate containers are stopped.
+- Post-recovery checks passed: both API health endpoints returned `200`, and anonymous print requests returned `401`. Both Web containers were unchanged.
+- The release and recovery record is retained under `$HOME/docker/ruoyu/releases/worksheet-figure-evidence-2119ace9` on the test host. Its `rolled-back.json` records the completed recovery; do not rerun the earlier release's rollback procedure for this candidate.
+- `acceptance-evidence.tar.gz` in that directory contains the failed browser result, rejection log, package metadata, and verified recovery record. SHA-256: `5969ad9260f973503fb351d78986426075df1a7922baf6b947b91c31feaa0426`.
+- Local evidence is retained under `/tmp/ruoyu-figure-evidence-release-2119ace9`, including `verification.json` and `acceptance/student-clean/result.json`. No student data was deleted to make the result appear clean.
+
+The fix remains committed, but promotion requires a new reviewed candidate with successful real geometry-print acceptance. Do not bypass the refusal or retry until a favorable model response appears.
