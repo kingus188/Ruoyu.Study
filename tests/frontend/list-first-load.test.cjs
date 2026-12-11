@@ -14,14 +14,14 @@ for (const file of ['src/teacher_portal/frontend/src/components/RecordList.vue',
     const { template, script } = parts(file)
     assert.match(script, /onBeforeMount\(\(\) => \{[^}]*void load(Records|Archive)\(\)/s, 'the first read is started from onBeforeMount')
     assert.doesNotMatch(script, /onMounted\(\(\) => \{[^}]*loadRecords\(/s, 'onMounted no longer starts it after an empty first paint')
-    assert.match(script, /const countsPending = computed\(\(\) => isLoading\.value && recordList\.value\.length === 0\)/)
-    assert.match(template, /countsPending \? '—' : totalCount/, 'the total reads as unknown while pending')
+    assert.match(script, /const countsUnknown = computed\(\(\) => recordList\.value\.length === 0 && \(isLoading\.value \|\| !!listError\.value\)\)/)
+    assert.match(template, /countsUnknown \? '—' : totalCount/, 'the total reads as unknown while pending or after a failed read')
   })
 }
 
 test('the teacher homework filter keeps blank count pills while the first page loads', () => {
   const { template } = parts('src/teacher_portal/frontend/src/components/RecordList.vue')
-  assert.match(template, /<span class="status-filter-count">\{\{ countsPending \? '' : filter\.count \}\}<\/span>/)
+  assert.match(template, /<span class="status-filter-count">\{\{ countsUnknown \? '' : filter\.count \}\}<\/span>/)
 })
 
 test('the student archive counts as loading from before its open-subject read', () => {

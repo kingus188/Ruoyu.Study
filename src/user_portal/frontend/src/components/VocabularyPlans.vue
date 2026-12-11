@@ -1,6 +1,6 @@
 <template>
   <p v-if="notice" role="status" class="message">{{ notice }}</p>
-  <p v-if="error" role="alert" class="message error">{{ error }} <button :disabled="loading || saving" @click="reload">重试</button></p>
+  <p v-if="error" role="alert" class="ip-alert">{{ error }} <button :disabled="loading || saving" @click="reload">重试</button></p>
   <VocabularyPlanCount v-if="ready || (loading && plans.active)" :key="studentId" :value="plans.active?.dailyNewWords ?? dailyNewWords"
     :minimum="dailyMin" :restricted="teacherControlled" :persisted="!!plans.active" :save="saveCount"
     :disabled="saving || loading || (!!plans.active && editing)" @editing="editingCount = $event"
@@ -136,7 +136,6 @@ p { margin: 0; line-height: 1.6; color: var(--color-text-secondary); font-size: 
 .loading { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--color-text-tertiary); }
 .loading::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--color-border); border-top-color: var(--color-brand); animation: spin .8s linear infinite; }
 .message { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
-.message.error { color: var(--color-accent-red); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .teacher-note { padding: 8px 12px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-radius: var(--radius-md); }
 .hint.warn { color: var(--color-accent-red); }

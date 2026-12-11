@@ -8,7 +8,7 @@
         <button type="button" aria-label="下个月" :disabled="!canForward || loading" @click="move(1)">›</button>
       </div>
     </header>
-    <p v-if="error" class="month-error" role="alert">{{ error }} <button type="button" @click="load">重试</button></p>
+    <p v-if="error" class="ip-alert month-error" role="alert">{{ error }} <button type="button" @click="load">重试</button></p>
     <p v-else-if="loading && !calendar" class="month-note" role="status">正在读取打卡记录…</p>
     <template v-if="calendar">
       <p class="month-summary">
@@ -127,7 +127,6 @@ onUnmounted(() => { generation++; controller?.abort() })
 .month-legend i.s-missed { background: var(--color-accent-red-bg); box-shadow: inset 0 0 0 1px var(--color-accent-red); }
 .month-legend i.s-pending { background: var(--color-surface-elevated); box-shadow: inset 0 0 0 1.5px var(--color-brand); }
 .month-legend i.s-noPlan { box-shadow: inset 0 0 0 1px var(--color-border-hover); }
-.month-note, .month-error { margin: 0 0 8px; font-size: 12.5px; color: var(--color-text-tertiary); }
-.month-error { color: var(--color-accent-red); }
-.month-error button { margin-left: 6px; padding: 2px 8px; border: 1px solid currentColor; border-radius: var(--radius-full); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.month-note { margin: 0 0 8px; font-size: 12.5px; color: var(--color-text-tertiary); }
+.month-error { margin-bottom: 8px; }
 </style>

@@ -25,10 +25,7 @@
       <template v-else>共 {{ total }} {{ unit }}<span v-if="view === 'due'">，最早到期的排在前面</span><span v-else>，最近复习的排在前面</span></template>
     </p>
 
-    <div v-if="error" class="word-error" role="alert">
-      <span>{{ error }}</span>
-      <button type="button" :disabled="loading" @click="retry()">重试</button>
-    </div>
+    <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" :disabled="loading" @click="retry()">重试</button></p>
 
     <ul v-if="items.length" class="word-items">
       <li v-for="item in items" :key="itemKey(item)" class="word-item">
@@ -134,9 +131,6 @@ const formatDay = (iso: string) => {
 }
 
 .word-summary { margin: 0; font-size: 12.5px; color: var(--color-text-tertiary); }
-.word-error { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-accent-orange-bg); color: var(--color-accent-orange); font-size: 13px; }
-.word-error span { flex: 1; }
-.word-error button { min-height: 36px; padding: 0 14px; border: 1px solid var(--color-accent-orange-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-accent-orange); font: inherit; font-size: 13px; cursor: pointer; }
 .word-hint, .word-empty { margin: 0; padding: 28px 0; text-align: center; font-size: 13px; color: var(--color-text-tertiary); }
 
 .word-items { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); overflow: hidden; }

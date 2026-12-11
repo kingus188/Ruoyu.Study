@@ -40,7 +40,7 @@ export function useVocabularyStats() {
       const data = await request<VocabularyErrorProne>(`students/${encodeURIComponent(id)}/error-prone?page=${page}&size=20`, controller)
       if (current(epoch, id) && sequence === pageRequest && !controller.signal.aborted) errorProne.value = data
     } catch {
-      if (current(epoch, id) && sequence === pageRequest && !controller.signal.aborted) errorProneError.value = '易错词统计暂时不可用，请重试；已显示的数据未刷新'
+      if (current(epoch, id) && sequence === pageRequest && !controller.signal.aborted) errorProneError.value = errorProne.value ? '易错词统计暂时不可用，请重试；已显示的数据未刷新' : '易错词统计暂时不可用，请重试'
     } finally { if (current(epoch, id) && sequence === pageRequest) errorProneLoading.value = false }
   }
   const reload = () => Promise.all([loadOverview(), loadPage()])

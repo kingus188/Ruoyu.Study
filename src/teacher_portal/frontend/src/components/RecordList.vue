@@ -65,14 +65,14 @@
           @click="homeworkFilter = filter.value"
         >
           {{ filter.label }}
-          <span class="status-filter-count">{{ countsPending ? '' : filter.count }}</span>
+          <span class="status-filter-count">{{ countsUnknown ? '' : filter.count }}</span>
         </button>
       </div>
     </div>
 
     <div v-if="isMistakeBook" class="section-head">
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
-      <span v-if="archiveGrade" class="section-count">共 {{ countsPending ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <span v-if="archiveGrade" class="section-count">共 {{ countsUnknown ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
     <MistakeWorksheetPrint
@@ -259,9 +259,9 @@ const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
-/** Until the first page of a student arrives, totals are unknown rather than zero. */
-const countsPending = computed(() => isLoading.value && recordList.value.length === 0)
 const listError = ref('')
+/** Until a first page of a student arrives, totals are unknown rather than zero, whether the read is on its way or has failed. */
+const countsUnknown = computed(() => recordList.value.length === 0 && (isLoading.value || !!listError.value))
 let listGeneration = 0
 let listController: AbortController | null = null
 let disposed = false
