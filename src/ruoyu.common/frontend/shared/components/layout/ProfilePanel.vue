@@ -381,6 +381,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   justify-content: space-between;
   gap: 12px;
   min-height: 36px;
+  margin-bottom: 14px;
 }
 
 .profile-section-head h3 {
