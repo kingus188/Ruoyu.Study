@@ -28,7 +28,7 @@
                 <strong><span v-if="exam.subject" class="record-subject">{{ subjectName(exam.subject) }}</span>{{ exam.title || '未命名试卷' }}</strong>
                 <small>{{ exam.pageCount }} 页原卷<i aria-hidden="true">·</i><span :class="{ 'score-pending': exam.score == null }">{{ scoreText(exam) }}</span></small>
               </span>
-              <span class="status" :class="exam.analysisJob ? 'status--done' : 'status--todo'">{{ exam.analysisJob ? '已分析' : '待分析' }}</span>
+              <span class="status" :class="exam.analysisJob ? 'status--done' : 'status--todo'">{{ exam.analysisJob ? '已发起分析' : '待分析' }}</span>
               <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
           </li>
@@ -145,6 +145,11 @@
         </button>
         <button v-else-if="analysisState !== 'closed'" type="button" :disabled="busy" @click="readAnalysis">刷新分析状态</button>
       </div>
+      <button v-if="selected.analysisJob" type="button" :aria-expanded="showMistakes" @click="showMistakes = !showMistakes">
+        {{ showMistakes ? '收起本卷错题' : '查看本卷错题' }}
+      </button>
+      <RecordList v-if="showMistakes" :key="selected.id" :exam-id="selected.id" category="mistake"
+        embedded compact-empty @open-exam="openById" />
     </template>
     <p v-if="error" class="ip-alert" role="alert">{{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button></p>
     <p v-if="busy && screen === 'list' && rows.length" class="hint loading" role="status">正在读取考试档案…</p>
@@ -155,6 +160,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeMount, onBeforeUnmount, ref } from 'vue'
 import { worksheetPageUploader } from '@shared/composables/worksheetPages'
+import RecordList from './RecordList.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
@@ -172,6 +178,7 @@ interface Exam {
   resultUncertain?: number | null
 }
 interface Result {
+  reviewed?: boolean | null
   status: string
   summary?: { total: number; incorrect: number; uncertain: number }
 }
@@ -413,7 +420,24 @@ function back() {
   showTop()
   void list()
 }
+const showMistakes = ref(false)
+async function openById(id: string) {
+  const leavingForm = screen.value === 'create' || editing.value
+  if (leavingForm && (busy.value || !window.confirm('离开当前编辑并查看来源试卷？未保存的内容将丢失。'))) return
+  const token = ++generation
+  try {
+    const exam = await json<Exam>(base + '/' + encodeURIComponent(id))
+    if (token !== generation) return
+    if (leavingForm) releasePhotos()
+    open(exam)
+  } catch (e) {
+    if (token === generation) error.value = failed(e)
+  } finally {
+    if (token === generation) busy.value = false
+  }
+}
 function open(exam: Exam) {
+  showMistakes.value = false
   emit('draft', false)
   generation++
   busy.value = false
@@ -536,7 +560,8 @@ async function readAnalysis() {
       analysisState.value = 'closed'
       const saved = exam.resultTotal == null ? '' :
         `上次分析：识别 ${exam.resultTotal} 题 · 判错 ${exam.resultIncorrect} 题 · 待核实 ${exam.resultUncertain} 题。`
-      analysisText.value = saved + '上传记录已结束或已移除。已确认的题可在错题本查看。'
+      analysisText.value = saved + (result.reviewed === true ? '本卷已核对。' :
+        result.reviewed === false ? '任务在核对完成前已移除。' : '上传记录已结束或已移除。')
       return
     }
     if (result.status === 'AwaitingStart') {
@@ -571,7 +596,7 @@ onBeforeUnmount(() => {
   clearImage()
   releasePhotos()
 })
-defineExpose({ refresh })
+defineExpose({ refresh, openById })
 </script>
 
 <style scoped>

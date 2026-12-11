@@ -75,6 +75,10 @@
         />
 
         <div v-if="!isTask" class="detail-info">
+          <button v-if="displayRecord.sourceExam" type="button" class="task-action-btn"
+            @click="emit('open-exam', displayRecord.sourceExam.id)">
+            来源考试：{{ displayRecord.sourceExam.title || '未命名试卷' }}
+          </button>
           <MistakeRecap :record="displayRecord">
             <template #metadata>
               <span>{{ [displayRecord.subject, displayRecord.grade || displayRecord.gradeName].filter(Boolean).join(' · ') }}</span>
@@ -124,6 +128,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   retry: []
+  'open-exam': [id: string]
   'delete-image': [index: number]
   'delete-record': [record: RecordItem]
   'mark-complete': [record: RecordItem]

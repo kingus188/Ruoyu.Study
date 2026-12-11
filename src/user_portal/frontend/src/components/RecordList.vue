@@ -133,6 +133,7 @@
       :loading="detailLoading"
       :show-delete="activeCategory === 'pending'"
       :error="archiveError"
+      @open-exam="id => { closeDetail(); emit('open-exam', id) }"
       @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @delete-image="deleteSingleImage"
@@ -204,6 +205,7 @@ const openSubjects = ref<{ value: number; displayName: string }[]>([])
 const selectedSubject = ref<number | null>(null)
 
 const emit = defineEmits<{
+  (e: 'open-exam', id: string): void
   (e: 'need-select-student'): void
   (e: 'reupload', status: string): void
   (e: 'open-extraction', id: string): void
@@ -213,6 +215,7 @@ const emit = defineEmits<{
 }>()
 
 const props = withDefaults(defineProps<{
+  examId?: string
   extractionJobs?: EmendaJob[]
   canUpload?: boolean
   canStart?: boolean
@@ -367,6 +370,7 @@ const compactEmptyText = computed(() => {
   if (compactLoading.value) {
     return activeCategory.value === 'mistake' ? '正在读取错题…' : '正在读取处理进度…'
   }
+  if (props.examId) return '本卷暂无已收录的错题。'
   if (activeCategory.value === 'mistake') return '还没有收录错题，核对上传结果后，确认收录的题目会出现在这里。'
   return '暂无上传记录。'
 })
@@ -487,7 +491,7 @@ async function loadArchive() {
   const version = listVersion
   isLoading.value = true
   try {
-    await loadOpenSubjects()
+    if (!props.examId) await loadOpenSubjects()
   } catch {
     if (version === listVersion) { isLoading.value = false; listError.value = '列表暂不可用，请重试' }
     return
@@ -621,6 +625,7 @@ const loadMistakeRecords = async (current: () => boolean) => {
     params.append('subject', selectedSubject.value.toString())
   }
   params.append('studentId', selectedStudent.value.id)
+  if (props.examId) params.set('examId', props.examId)
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
   const result = await response.json()
@@ -642,6 +647,7 @@ const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
   let totalPagesForPrint = 1
   do {
     const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
+    if (props.examId) params.set('examId', props.examId)
     if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
     const response = await apiFetch(`/api/mistake/list?${params}`)
     if (!response.ok) throw new Error('Mistake list request failed.')
