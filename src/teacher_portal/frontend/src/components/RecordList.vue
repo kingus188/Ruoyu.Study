@@ -156,39 +156,13 @@
       </Transition>
     </div>
 
-    <div v-if="totalPages > 1" class="pagination">
-      <button
-        class="page-btn"
-        :disabled="currentPage === 1"
-        @click="goToPage(currentPage - 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-      </button>
-
-      <div class="page-numbers">
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          class="page-number"
-          :class="{ active: page === currentPage }"
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
-      </div>
-
-      <button
-        class="page-btn"
-        :disabled="currentPage === totalPages"
-        @click="goToPage(currentPage + 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
-    </div>
+    <ListPagination
+      v-if="totalPages > 1"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      :label="isHomeworkBoard ? '作业分页' : '错题分页'"
+      @change="goToPage"
+    />
 
     <p v-if="isMistakeBook && !isLoading" class="list-note">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
@@ -260,6 +234,7 @@ import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import ListPagination from '@shared/components/common/ListPagination.vue'
 import { resolveImageUrl } from '@shared/utils/url'
 
 interface CategoryFilter {
@@ -438,20 +413,6 @@ onUnmounted(() => {
   invalidateList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
-})
-
-const visiblePages = computed(() => {
-  const pages = []
-  const maxVisible = 5
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
 })
 
 const emptyStateIcon = computed(() => {
@@ -1174,67 +1135,6 @@ const openImageViewer = (item: RecordItem) => {
   gap: 12px;
   color: var(--color-text-muted);
   font-size: 13px;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 0;
-}
-
-.page-btn {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.page-btn:hover:not(:disabled) {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-subtle);
-}
-
-.page-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.page-numbers {
-  display: flex;
-  gap: 6px;
-}
-
-.page-number {
-  min-width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-  padding: 0 10px;
-}
-
-.page-number:hover {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-subtle);
-}
-
-.page-number.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border-color: var(--color-brand);
 }
 
 .list-items-wrapper {

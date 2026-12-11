@@ -136,7 +136,7 @@ async function verifyArchive(t, device, viewport) {
   await chooseGrade(6)
   await verify('student-a', 6, [21, 0])
   assert.equal((await gradeSelect.boundingBox()).width, initialWidth)
-  await page.locator('.pagination').getByRole('button', { name: '2', exact: true }).click()
+  await page.getByRole('navigation', { name: '错题分页' }).getByRole('button', { name: '第 2 页', exact: true }).click()
   await page.getByText('分数四则运算练习 21', { exact: true }).waitFor()
   await page.waitForLoadState('networkidle')
   reads.length = 0

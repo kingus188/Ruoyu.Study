@@ -144,7 +144,7 @@ src/user_portal/frontend/src/
 | 设计系统 | `styles/ink-paper.css` | `@shared/styles/ink-paper.css`（在 `main.ts` 中先于本地 `global.css` 引入） |
 | layout | `PortalShell.vue` / `ProfilePanel.vue` / `LoginLanding.vue` | `@shared/components/layout/*` |
 | common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
-| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
+| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` / `ListPagination.vue` | `@shared/components/common/*` |
 | data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
 | data 组件 | `HomeworkAnnotationThumbnail.vue` / `HomeworkAnnotationOverlay.vue` | `@shared/components/data/*`（作业详情原图叠加教师批注；预览经 `ImagePreview` 的 `#overlay`） |
 | data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |

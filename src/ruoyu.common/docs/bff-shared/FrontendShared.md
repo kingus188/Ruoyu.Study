@@ -82,6 +82,7 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 | `ConfirmDialog.vue` | `common/ConfirmDialog.vue` | 通用确认对话框（含遮罩、标题、消息、确认/取消） |
 | `ToastDisplay.vue` | `common/ToastDisplay.vue` | Global toast. It appears under the top bar, centred over the content column (beside the desktop navigation rail). Each type (success/warning/info) has its own solid icon badge. A persistent `role="status"` region announces every message to screen readers, including a repeated one. Hovering holds the toast, and a click dismisses it. |
 | `SkeletonCard.vue` | `common/SkeletonCard.vue` | Loading placeholder that mirrors the cards it replaces: `variant="record"` (default, thumbnail and text rows for mistake lists) or `variant="homework-rows"` (status group header and one grouped surface of list rows, used by the student homework list and the teacher homework board). Exposes `role="status"`; the shimmer stops under reduced motion. |
+| `ListPagination.vue` | `common/ListPagination.vue` | Shared numbered pagination for both mistake archives and the student homework list. Props are `currentPage`, `totalPages`, optional `totalCount`, `countUnit` and `label`; `change` emits only a different valid page. Labelled previous/next buttons, `aria-current="page"`, visible keyboard focus and 40px targets are consistent on both portals. Five numbered pages appear on larger screens and three on phones, with current/total context alongside or below the controls. |
 
 ### common/（A 级，props 化文案差异）
 
