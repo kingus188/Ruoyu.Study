@@ -104,10 +104,11 @@ public sealed class WorksheetPrintImageClientTests
     }
 
     [Theory]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,2]]}", "{\"status\":\"uncertain\"}", 422)]
-    [InlineData("{\"status\":\"none\",\"regions\":[]}", "{\"status\":\"uncertain\"}", 422)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,4]]}", "{\"status\":\"verified\",\"extra\":true}", 502)]
-    public async Task NoResultEscapesWithoutExplicitVerification(string location, string verdict, int expectedStatus)
+    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,2]]}", "{\"status\":\"uncertain\"}", 422, "review_uncertain")]
+    [InlineData("{\"status\":\"none\",\"regions\":[]}", "{\"status\":\"uncertain\"}", 422, "review_uncertain")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[4,0,8,4]]}", "{\"status\":\"verified\",\"extra\":true}", 502, "invalid_review_response")]
+    [InlineData("{\"status\":\"none\",\"regions\":[]}", "{\"status\":\"verified\",\"extra\":true}", 502, "invalid_review_response")]
+    public async Task NoResultEscapesWithoutExplicitVerification(string location, string verdict, int expectedStatus, string reason)
     {
         var calls = 0;
         using var handler = new Handler((_, _) => Task.FromResult(Reply(calls++ == 0 ? location : verdict)));
@@ -115,6 +116,7 @@ public sealed class WorksheetPrintImageClientTests
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
             new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "Compare the diagrams.", default));
         Assert.Equal(expectedStatus, failure.StatusCode);
+        Assert.Equal(reason, failure.Reason);
         Assert.Equal(2, handler.Calls);
     }
 
@@ -130,23 +132,24 @@ public sealed class WorksheetPrintImageClientTests
     }
 
     [Theory]
-    [InlineData("not-json", 502)]
-    [InlineData("{\"status\":\"none\",\"regions\":[[1,1,2,2]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,9,5]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,6,9]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[6,1,4,5]]}", 502)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,8]]}", 422)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,4],[0,4,8,8]]}", 422)]
-    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,5,5],[4,4,8,8]]}", 422)]
-    [InlineData("{\"status\":\"uncertain\",\"regions\":[]}", 422)]
-    public async Task RejectsInvalidOrUnsafeRegionsInsteadOfSilentlyDroppingFigures(string result, int status)
+    [InlineData("not-json", 502, "invalid_json")]
+    [InlineData("{\"status\":\"none\",\"regions\":[[1,1,2,2]]}", 502, "invalid_locator_response")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[]}", 502, "invalid_locator_response")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,9,5]]}", 502, "invalid_coordinates")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[1,1,6,9]]}", 502, "invalid_coordinates")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[6,1,4,5]]}", 502, "invalid_coordinates")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,8]]}", 422, "unsafe_whole_source")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,8,4],[0,4,8,8]]}", 422, "unsafe_whole_source")]
+    [InlineData("{\"status\":\"figures\",\"regions\":[[0,0,5,5],[4,4,8,8]]}", 422, "unsafe_overlap")]
+    [InlineData("{\"status\":\"uncertain\",\"regions\":[]}", 422, "locator_uncertain")]
+    public async Task RejectsInvalidOrUnsafeRegionsInsteadOfSilentlyDroppingFigures(string result, int status, string reason)
     {
         using var handler = new Handler((_, _) => Task.FromResult(Reply(result)));
         using var http = new HttpClient(handler);
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
             new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "", default));
         Assert.Equal(status, failure.StatusCode);
+        Assert.Equal(reason, failure.Reason);
         Assert.Equal(1, handler.Calls);
     }
 
@@ -173,6 +176,7 @@ public sealed class WorksheetPrintImageClientTests
         var failure = await Assert.ThrowsAsync<WorksheetPrintImageClient.Failure>(() =>
             new WorksheetPrintImageClient(http, Settings()).CreateAsync(Source(), "image/png", "", default));
         Assert.Equal(429, failure.StatusCode);
+        Assert.Equal("provider_status", failure.Reason);
         Assert.DoesNotContain("upstream-sensitive", failure.Message);
         Assert.Equal(1, handler.Calls);
     }
