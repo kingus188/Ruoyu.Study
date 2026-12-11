@@ -73,11 +73,12 @@ watch(index, () => {
 
 <style>
 @media (min-width: 768px) {
-  .drawer-overlay > .drawer-container.detail-drawer:has(.record-photos) {
+  /* A loading photo skeleton takes the same frame, so the drawer opens at its final width. */
+  .drawer-overlay > .drawer-container.detail-drawer:is(:has(.record-photos), :not(.legacy-upload):has(.skeleton-detail--media)) {
     width: min(1100px, calc(100vw - 48px));
     max-width: none;
   }
-  .drawer-overlay > .drawer-container.detail-drawer:has(.record-photos) .drawer-body {
+  .drawer-overlay > .drawer-container.detail-drawer:is(:has(.record-photos), :not(.legacy-upload):has(.skeleton-detail--media)) .drawer-body {
     padding: 28px 22px 20px;
   }
   .detail-drawer .detail-main:has(> .record-photos) {

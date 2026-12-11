@@ -513,18 +513,20 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 ### SkeletonCard 组件
 
-Loading placeholder for lists. It mirrors the cards that replace it, so the page does not shift when data arrives.
+Loading placeholder for lists and detail drawers. It mirrors the content that replaces it, so the page or drawer does not shift when data arrives.
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | Optional number of placeholder cards, default 3 |
-| `variant` | `'record' \| 'homework'` | Optional, default `record`. The homework board passes `homework` |
+| `count` | `number` | Optional number of placeholder cards (or text sections for `detail`), default 3 |
+| `variant` | `'record' \| 'homework-rows' \| 'detail'` | Optional, default `record`. The homework board passes `homework-rows` |
+| `media` | `boolean` | `detail` only: lead with a photo block |
 
 **样式规范**：
 - `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail and title/tag/two description bars.
-- `homework`: a status group header, then the homework card grid (one column, two from 1024px), each card with a 3px status rail, pills, title, deadline and a dashed footer with the action pill. The board's RecordList adjusts gaps and padding to its own HomeworkCard.
+- `homework-rows`: a status group header, then one grouped surface of list rows separated by hairlines, each row with a subject mark, title and subtitle bars and an action pill. Both Portals' homework lists use it.
+- `detail`: the loading body of a detail drawer, announced as `role="status"` 正在加载. Each section is a short label bar and two text bars. With `media`, a photo block leads (1.9:1 on phones, the mistake photo frame; the legacy upload detail puts it after its details, as it renders on phones); from 768px the photo and text sit side by side on the even split of the mistake detail, and the drawer opens at its 1100px gallery width. Both Portals' homework, check-in and mistake detail drawers use it instead of a spinner or a 加载中 line.
 - Bones use `--color-surface-subtle` with one soft highlight sweep (1.6s, staggered per card); the sweep stops under `prefers-reduced-motion`.
 
 ### 2026-06-26 科目筛选修复

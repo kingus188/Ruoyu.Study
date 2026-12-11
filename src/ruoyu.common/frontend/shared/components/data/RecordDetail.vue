@@ -4,10 +4,7 @@
       <CloseButton variant="floating" @click="handleClose" />
     </template>
 
-    <div v-if="loading" class="detail-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" media :count="2" />
 
     <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重新读取</button></p>
     <div v-else-if="record" class="detail-content">
@@ -43,6 +40,7 @@ import type { RecordItem } from '@/types'
 import { formatTime } from '@shared/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -126,17 +124,6 @@ const handleClose = () => {
 </style>
 
 <style scoped>
-.detail-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
 .detail-main {
   display: flex;
   flex-direction: column;

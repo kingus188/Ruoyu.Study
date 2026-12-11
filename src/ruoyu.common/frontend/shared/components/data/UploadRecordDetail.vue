@@ -5,10 +5,7 @@
       <CloseButton class="upload-close" aria-label="关闭上传详情" variant="quiet" @click="handleClose" />
     </template>
 
-    <div v-if="loading" class="detail-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" media :count="1" />
 
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
@@ -122,6 +119,7 @@ import type { RecordItem } from '@/types'
 import { formatTime } from '@shared/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -294,18 +292,9 @@ const canDelete = computed(() => {
 @media (max-width: 767px) {
   .legacy-upload .detail-info { order: -1; padding-block: 8px 16px; }
   .legacy-upload .detail-image-wrapper img { max-height: 38dvh; object-fit: contain; }
+  /* Loading keeps the same order on phones: details first, then the padded photo frame. */
+  .skeleton-detail--media :deep(.bone-media) { order: 1; aspect-ratio: auto; height: calc(38dvh + 32px); max-height: none; }
 }
-.detail-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
 .detail-main {
   display: flex;
   flex-direction: column;

@@ -519,13 +519,17 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ### SkeletonCard 组件
 
-记录卡片骨架屏，用于列表加载时提供视觉占位。
+骨架屏，用于列表和详情抽屉加载时提供与真实内容同形的视觉占位。
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | 可选，骨架卡片数量，默认 3 |
+| `count` | `number` | 可选，骨架卡片数量（`detail` 为文字分组数），默认 3 |
+| `variant` | `'record' \| 'homework-rows' \| 'detail'` | 可选，默认 `record`；作业列表用 `homework-rows` |
+| `media` | `boolean` | 仅 `detail`：顶部先放一张图片占位 |
+
+The homework and mistake detail drawers load with `variant="detail"` (mistakes add `media`) instead of a spinner. The skeleton keeps the drawer at its loaded size; see the [Teacher spec](../../../teacher_portal/frontend/docs/frontend-spec.md#skeletoncard-组件) for the layout. The homework detail heading is vertically centred on its close button, as in the Teacher task drawers.
 
 **样式规范**：
 - 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
