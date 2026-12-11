@@ -174,7 +174,7 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed subject read shows the list error with a retry. 考试档案 loads its first page into `homework-rows` placeholders. Its 存入试卷 button stays at the end of the toolbar before the subject filters arrive.“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
@@ -520,13 +520,17 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 ### SkeletonCard 组件
 
-记录卡片骨架屏，用于列表加载时提供视觉占位。
+骨架屏，用于列表和详情抽屉加载时提供与真实内容同形的视觉占位。
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | 可选，骨架卡片数量，默认 3 |
+| `count` | `number` | 可选，骨架卡片数量（`detail` 为文字分组数），默认 3 |
+| `variant` | `'record' \| 'homework-rows' \| 'detail'` | 可选，默认 `record`；作业列表用 `homework-rows` |
+| `media` | `boolean` | 仅 `detail`：顶部先放一张图片占位 |
+
+The homework and mistake detail drawers load with `variant="detail"` (mistakes add `media`) instead of a spinner. The skeleton keeps the drawer at its loaded size; see the [Teacher spec](../../../teacher_portal/frontend/docs/frontend-spec.md#skeletoncard-组件) for the layout. The homework detail heading is vertically centred on its close button, as in the Teacher task drawers.
 
 **样式规范**：
 - 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
@@ -657,15 +661,18 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 ## Homework assignment attachments
 
 `HomeworkDetail` uses a 680px desktop drawer and a full-width mobile sheet. The
-title, subject/status and compact grading badge stay in the fixed header; Normal
-grading has no separate content section. The body contains the deadline, the teacher
-review (reviewed work only), “作业要求”, teacher material, “我的提交” or the check-in
-calendar. The review leads so a phone shows the result without scrolling; a numeric
-result shows the number large while its text still reads “得分：92 / 100 分” or
-“正确率：80%”. The deadline line adds a countdown for pending work (“还剩 N 天”,
-“明天截止”, “今天截止”) and “已过截止” for overdue unreviewed work, matching the list
-card. Submitted pictures are numbered, annotated ones carry a “批注” badge, and the
-student's note appears under “我的留言”. Submission, append and today's check-in
+fixed header shows the title as a serif display heading above the subject, status
+and compact grading badge; Normal grading has no separate content section. The body
+opens with a key-dates row: “布置” (assignedAt, else createdAt, as “12月10日 周三”),
+“截止” (the deadline, or “不限”) and, once handed in, “提交” with the submission time.
+Desktop shows the dates as columns; phones show label-value rows. The teacher review
+(reviewed work only), “作业要求”, teacher material, “我的提交” or the check-in calendar
+follow. The review leads so a phone shows the result without scrolling. It is a grade
+slip: a numeric result shows the number large beside the comment, while its text still
+reads “得分：92 / 100 分” or “正确率：80%”. The deadline cell adds a countdown for
+pending work (“还剩 N 天”, “明天截止”, “今天截止”) and “已过截止” for overdue
+unreviewed work, matching the list card. Submitted pictures are numbered, annotated
+ones carry a “批注” badge, and the student's note appears under “我的留言”. Submission, append and today's check-in
 actions remain in the footer while the body scrolls: first submission is the filled
 “提交作业” button; appending is an outlined “继续上传” beside “已上传 N / 30 张”.
 CommentOnly reviews show the comment directly; missing numeric results stay empty
@@ -675,7 +682,7 @@ columns fit narrow screens without widening the drawer.
 
 Submitting never opens a second drawer. “提交作业”, “继续上传”, “今日签到” and a
 click on today in the calendar expand a panel inside the detail drawer, under
-the deadline line and above the review and requirements. The panel fades in and
+the key-dates row and above the review and requirements. The panel fades in and
 is scrolled into view only when needed. While it is open, the footer shows a
 one-line summary above “取消” and the submit or “签到” button. The summary says
 what is missing, what will be sent, or how many pictures failed. Cancelling,

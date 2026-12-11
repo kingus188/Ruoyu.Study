@@ -213,7 +213,11 @@ public class MistakeController : ControllerBase
         }
         // Deleted tasks or retired crops answer 404 upstream; scope lookups keep their explicit status.
         catch (Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaFailureException failure) when (failure.StatusCode is 400 or 404) { return StatusCode(failure.StatusCode); }
-        catch (WorksheetPrintImageClient.Failure failure) { return StatusCode(failure.StatusCode); }
+        catch (WorksheetPrintImageClient.Failure failure)
+        {
+            _logger.LogWarning("Worksheet print image unavailable. Reason: {Reason}; status: {StatusCode}.", failure.Reason, failure.StatusCode);
+            return StatusCode(failure.StatusCode);
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) { return StatusCode(504); }
         catch (Exception) { return StatusCode(502); }

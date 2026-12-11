@@ -8,7 +8,7 @@
   >
     <template #header>
       <div class="detail-heading">
-        <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
+        <h2 class="dialog-title" :class="{ 'is-named': homework && !loading }">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
         <div v-if="homework && !loading" class="detail-meta">
           <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
           <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
@@ -19,22 +19,27 @@
       <CloseButton variant="quiet" aria-label="关闭作业详情" @click="handleClose" />
     </template>
 
-    <!-- Loading -->
-    <div v-if="loading" class="detail-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" :count="3" />
 
     <div v-else-if="homework" class="detail-content">
-      <!-- Basic info -->
-      <p v-if="homework.deadline" class="detail-deadline" :class="deadlineHint && `is-${deadlineHint.tone}`">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <polyline points="12 6 12 12 16 14"/>
-        </svg>
-        <span>{{ formatDeadline }} 截止</span>
-        <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
-      </p>
+      <!-- Key dates read as one row: when it was set, when it is due, and when it was handed in. -->
+      <dl class="detail-facts">
+        <div v-if="assignedDay" class="fact">
+          <dt>布置</dt>
+          <dd>{{ assignedDay }}</dd>
+        </div>
+        <div class="fact detail-deadline" :class="deadlineHint && `is-${deadlineHint.tone}`">
+          <dt>截止</dt>
+          <dd>
+            <span>{{ homework.deadline ? formatDeadline : '不限' }}</span>
+            <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
+          </dd>
+        </div>
+        <div v-if="submittedTime" class="fact">
+          <dt>提交</dt>
+          <dd class="submission-time"><time :datetime="homework.detail?.submittedAt">{{ submittedTime }}</time></dd>
+        </div>
+      </dl>
 
       <!-- Submitting expands here, with the requirements right below, instead of opening a second drawer. -->
       <Transition name="composer">
@@ -60,11 +65,8 @@
       <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
 
       <!-- Submitted content -->
-      <div v-if="homework.detail && (submittedTime || homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
+      <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">我的提交<span v-if="homework.detail.imagePaths?.length" class="section-count">{{ normalImageCount }} 张</span></h3>
-        <p v-if="submittedTime" class="submission-time">
-          提交时间 <time :datetime="homework.detail.submittedAt">{{ submittedTime }}</time>
-        </p>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
           <div v-for="(path, idx) in homework.detail.imagePaths" :key="idx" class="image-item">
             <HomeworkAnnotationThumbnail
@@ -193,6 +195,7 @@ import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
 import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
@@ -293,6 +296,15 @@ const formatDeadline = computed(() => {
   if (!homework.value?.deadline) return ''
   const date = new Date(homework.value.deadline)
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+})
+
+/** The day the teacher set the work (legacy rows only have createdAt), e.g. “12月10日 周三”. */
+const assignedDay = computed(() => {
+  const value = homework.value?.assignedAt || homework.value?.createdAt
+  if (!value) return ''
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return ''
+  return `${date.getMonth() + 1}月${date.getDate()}日 周${'日一二三四五六'[date.getDay()]}`
 })
 
 const DAY_MS = 86_400_000
@@ -476,25 +488,6 @@ watch(() => props.homeworkId, (val) => {
 </script>
 
 <style scoped>
-.detail-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 64px 20px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
-.global-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2.5px solid var(--color-border);
-  border-top-color: var(--color-brand-lighter);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -508,6 +501,21 @@ watch(() => props.homeworkId, (val) => {
 .detail-heading {
   flex: 1;
   min-width: 0;
+}
+
+/* A named assignment is the subject of the sheet, so it reads as a display title, not a dialog label. */
+.detail-heading .dialog-title.is-named {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: .01em;
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+@media (max-width: 767px) {
+  .detail-heading .dialog-title.is-named { font-size: 19px; }
 }
 
 .detail-content :deep(.assignment-attachments) { margin: 0; }
@@ -551,6 +559,14 @@ watch(() => props.homeworkId, (val) => {
 .subject-pill.politics { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
+.status-tag { gap: 6px; font-weight: 600; }
+.status-tag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .status-tag.tag-pending { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
 .status-tag.tag-submitted { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
 .status-tag.tag-reviewed { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
@@ -561,23 +577,66 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-text-secondary);
 }
 
-.detail-deadline {
+/* Key dates: equal cells divided by hairlines, so set / due / handed-in scan as one line. */
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper-deep) 55%, var(--paper-high));
+  overflow: hidden;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 11px 16px 12px;
+  box-shadow: -1px 0 0 var(--color-border-subtle), 0 -1px 0 var(--color-border-subtle);
+}
+
+.fact dt {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  color: var(--color-text-muted);
+}
+
+.fact dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 7px;
+  gap: 4px 8px;
   margin: 0;
-  font-size: 12px;
-  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* Phones read the dates as label-value rows instead of squeezed columns. */
+@media (max-width: 560px) {
+  .detail-facts { grid-template-columns: minmax(0, 1fr); }
+  .fact {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+  }
+  .fact dd { justify-content: flex-end; text-align: right; }
 }
 
 .deadline-hint {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
+  min-height: 20px;
   padding: 0 8px;
   border-radius: 999px;
+  font-size: 11px;
   font-weight: 600;
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
@@ -588,36 +647,38 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-accent-yellow);
 }
 
-.detail-deadline.is-overdue { color: var(--color-accent-red); }
+.detail-deadline.is-overdue dd { color: var(--color-accent-red); }
 .detail-deadline.is-overdue .deadline-hint {
   background: var(--color-accent-red-bg);
   color: var(--color-accent-red);
 }
 
+/* Section titles share the app's serif voice and trail a hairline, like the page sections. */
 .section-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  font-size: 14px;
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin: 0 0 4px;
+}
+
+.section-heading::after {
+  content: '';
+  flex: 1;
+  align-self: center;
+  height: 1px;
+  margin-left: 4px;
+  background: var(--color-border-subtle);
 }
 
 .section-count {
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 400;
   color: var(--color-text-muted);
-}
-
-.submission-time {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
 }
 
 .submission-time time {
@@ -725,40 +786,85 @@ watch(() => props.homeworkId, (val) => {
   min-width: 148px;
 }
 
+/* The teacher's brief reads like a note pinned to the sheet. */
 .requirements-text {
   margin: 0;
+  padding: 12px 16px 13px 18px;
   font-size: 14px;
   line-height: 1.85;
   color: var(--color-text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--paper-high);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-brand) 38%, transparent);
 }
 
+/* A grade slip: the result on the left, the comment beside it, and a faint 阅 seal in the corner. */
 .review-section {
-  gap: 10px;
-  padding: 16px 18px 18px;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 22px;
+  padding: 16px 20px 18px;
+  overflow: hidden;
+  isolation: isolate;
   border: 1px solid var(--color-accent-green-border);
   background: var(--color-accent-green-bg);
-  border-radius: 12px;
+  border-radius: 14px;
 }
-.review-section .section-heading { margin: 0; color: var(--color-accent-green); font-size: 13px; gap: 6px; }
+.review-section::after {
+  content: '阅';
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--color-accent-green);
+  opacity: .1;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+.review-section > .section-heading {
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  gap: 6px;
+  color: var(--color-accent-green);
+}
+.review-section > .section-heading::after { content: none; }
 /* Inline spans (not flex) keep the result readable as one phrase, e.g. “正确率：0%”. */
 .review-result {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.1;
+  white-space: nowrap;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .review-result-label { font-size: 13px; margin-right: 2px; }
 .review-result-value {
   font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 1.1;
+  font-size: 42px;
+  line-height: 1;
   font-weight: 600;
+  letter-spacing: -.01em;
   color: var(--color-brand);
 }
-.review-result-unit { font-size: 14px; margin-left: 2px; }
+.review-result-unit { font-size: 14px; margin-left: 3px; }
 .review-comments {
+  grid-column: 1 / -1;
   margin: 0;
   font-size: 14px;
   line-height: 1.8;
@@ -767,8 +873,18 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-text-primary);
 }
 .review-result + .review-comments {
-  padding-top: 10px;
-  border-top: 1px solid var(--color-accent-green-border);
+  grid-column: 2;
+  padding: 2px 0 2px 22px;
+  border-left: 1px solid var(--color-accent-green-border);
+}
+@media (max-width: 520px) {
+  .review-section { grid-template-columns: minmax(0, 1fr); }
+  .review-result + .review-comments {
+    grid-column: 1;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--color-accent-green-border);
+  }
 }
 
 .image-limit-tip {
@@ -912,24 +1028,22 @@ watch(() => props.homeworkId, (val) => {
   overflow: hidden;
 }
 .homework-detail-drawer.drawer-container { --drawer-inset: 28px; }
+/* The close target centres on the heading block, as in the Teacher Portal's task drawers: a lone loading
+   title and a title with its tag row both sit level with the close glyph. */
 .homework-detail-drawer > .drawer-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
-  padding: 8px calc(var(--drawer-inset) - 14px) 8px var(--drawer-inset);
+  padding: 18px calc(var(--drawer-inset) - 14px) 16px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .homework-detail-drawer > .drawer-body { padding: 22px var(--drawer-inset) 28px; }
 .homework-detail-drawer > .drawer-footer { padding: 14px var(--drawer-inset) max(14px, env(safe-area-inset-bottom)); }
-/* A title-only assignment (no deadline, requirements, attachments or submission yet) has nothing for the
-   body: drop the empty band so the heading sits right above the action, divided by a single rule. */
-.homework-detail-drawer > .drawer-body:has(> .detail-content:empty) { display: none; }
-.homework-detail-drawer:has(> .drawer-body > .detail-content:empty) > .drawer-header { padding-bottom: 14px; border-bottom-color: transparent; }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
   .homework-detail-drawer.drawer-container { --drawer-inset: 20px; }
-  .homework-detail-drawer > .drawer-header { padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset); gap: 12px; }
+  .homework-detail-drawer > .drawer-header { padding: 10px calc(var(--drawer-inset) - 14px) 14px var(--drawer-inset); gap: 12px; }
   .homework-detail-drawer > .drawer-body { padding: 20px var(--drawer-inset) 24px; }
   .homework-detail-drawer > .drawer-footer { padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
 }

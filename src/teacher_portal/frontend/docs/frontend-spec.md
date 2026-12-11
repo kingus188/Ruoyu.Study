@@ -171,7 +171,7 @@ Open an available upload for the selected student to inspect its recognized ques
 | 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
 | Grade filter | Opening the archive or switching students selects the learner’s current profile grade. On desktop and mobile, the selector initially shows the selected grade and the next two lower grades in descending order. Near 小一 it shows the lowest three grades. A slim scroll indicator shows the position within the grade list. Teachers can scroll or use the arrow keys to reach any of the twelve grades. If the profile has no valid grade, the teacher selects a grade before the archive loads. Changing the grade returns to page one. The list, total and subject counts all use the selected grade, including after a pull-to-refresh. |
-| Loading | The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
+| Loading | The archive opens on its skeleton: the first read starts before the first render, so 「暂无错题记录」 never shows before the read. Until the first page arrives the total reads “共 — 道”. The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
 | 列表读取失败 | 就地显示「列表暂不可用，请重试」与「重试列表」按钮，并且不显示「暂无错题记录」空状态（读取失败不等于没有错题）；已有记录时保留当前页并显示错误行 |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
@@ -214,7 +214,7 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 | 功能 | 说明 |
 |------|------|
 | Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
-| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
+| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
 | 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Each group is one surface of list rows separated by hairlines; the loading placeholder is the shared `homework-rows` skeleton. |
 | Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: status label, deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). The trail holds the score, submission facts and the action. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). Below 1024px the trail moves under the title. |
 | 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
@@ -514,18 +514,20 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 ### SkeletonCard 组件
 
-Loading placeholder for lists. It mirrors the cards that replace it, so the page does not shift when data arrives.
+Loading placeholder for lists and detail drawers. It mirrors the content that replaces it, so the page or drawer does not shift when data arrives.
 
 **Props**：
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `count` | `number` | Optional number of placeholder cards, default 3 |
-| `variant` | `'record' \| 'homework'` | Optional, default `record`. The homework board passes `homework` |
+| `count` | `number` | Optional number of placeholder cards (or text sections for `detail`), default 3 |
+| `variant` | `'record' \| 'homework-rows' \| 'detail'` | Optional, default `record`. The homework board passes `homework-rows` |
+| `media` | `boolean` | `detail` only: lead with a photo block |
 
 **样式规范**：
 - `record`: the same outer size and layout as RecordCard (flex row, gap 14px, padding 14px), a 96x96 thumbnail, a compact subject/time header and two description bars.
-- `homework`: a status group header, then the homework card grid (one column, two from 1024px), each card with a 3px status rail, pills, title, deadline and a dashed footer with the action pill. The board's RecordList adjusts gaps and padding to its own HomeworkCard.
+- `homework-rows`: a status group header, then one grouped surface of list rows separated by hairlines, each row with a subject mark, title and subtitle bars and an action pill. Both Portals' homework lists use it.
+- `detail`: the loading body of a detail drawer, announced as `role="status"` 正在加载. Each section is a short label bar and two text bars. With `media`, a photo block leads (1.9:1 on phones, the mistake photo frame; the legacy upload detail puts it after its details, as it renders on phones); from 768px the photo and text sit side by side on the even split of the mistake detail, and the drawer opens at its 1100px gallery width. Both Portals' homework, check-in and mistake detail drawers use it instead of a spinner or a 加载中 line.
 - Bones use `--color-surface-subtle` with one soft highlight sweep (1.6s, staggered per card); the sweep stops under `prefers-reduced-motion`.
 
 ### 2026-06-26 科目筛选修复

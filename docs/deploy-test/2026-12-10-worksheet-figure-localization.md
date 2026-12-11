@@ -86,3 +86,44 @@ For both deployed Webs, separate Chrome sessions replayed the captured model/cli
 The four graphical choices are concatenated into one 293 by 782 pixel strip. Its displayed size was approximately 99 by 265 CSS pixels: the combined strip is limited to 70 mm height. PDF inspection showed much smaller option letters and figures than the ordinary question text. Pixel retention alone therefore does not establish readable multi-figure print layout.
 
 Evidence is retained at `/tmp/ruoyu-geometry-verification-20261210/`: `pixel-verification.json`, `evidence/fixtures/*-model.json`, source masks/crops, `browser/results.json`, both `*-geometry.pdf` files and both `*-incomplete-crop.pdf` files. The server evidence directory is `$HOME/docker/ruoyu/releases/geometry-verification-20261210`. The running release must not be described as geometry-accepted until incomplete crops are detected and blocked, valid multi-diagram localization succeeds, and multi-figure print readability is verified.
+
+## Teacher text-only review correction (2026-12-11)
+
+The maintainer authorized committing, pushing and validating the correction on `192.168.1.8`, under the same fixed-package exception for the two Portal APIs and two Webs. No registry publication, database migration, question upload or business-record mutation was performed.
+
+### Candidate and recovery
+
+- Correction commit: `19ba0e2c4795987bed37cce2402ab84240b3146e`.
+- Verified Gitee delivery head: `eec142582589986146262635f52ee060da95a205`, including concurrent upstream changes without force-pushing.
+- Fixed source: deployed baseline `906428eb0e433645f0cf23e8e11faf56a683b848` plus the committed worksheet delta through `19ba0e2c`; unrelated upstream changes are not in the deployed package.
+- Package SHA-256: `a3f8f9a721ec0230d51a796c0bcd32adb12de1b901ba0f1444f3282f928040ce` (33,346,783 bytes).
+- Release directory: `$HOME/docker/ruoyu/releases/worksheet-teacher-422-20261211T013819Z`.
+- All four active Portal image tags: `20261211a`. The exact preceding `20261210h` containers and startup scripts remain available for rollback.
+- Model remains `gpt-5.6-terra`; provider references, appsettings, runtime settings and Nginx configuration were preserved.
+
+Text-only review now checks whether required figures are absent, without rejecting the excluded original image merely because it contains a student's printed or handwritten answer. Figures still require a separate completeness and contamination review. Uncertainty still blocks printing with `422`; logs contain only a fixed reason code and status, not image content, statements or credentials. The historical teacher failure had no captured model payload, so its exact triggering stage remains unproven.
+
+### Verification and acceptance
+
+Both the integrated source and fixed source passed targeted student tests (36), teacher tests (38), shared print-status boundary tests (3) and question-crop tests (8). The fixed source passed 29 frontend tests, both frontend builds and both Linux API publishes. After an additional concurrent upstream frontend merge, worksheet, conversation-image and detail-drawer tests, both frontend builds and documentation checks passed again.
+
+Deployment verified API health, anonymous print requests returning `401`, exact served Web asset bytes, unchanged configuration and unchanged unrelated running containers. Real Chrome sessions then exercised both deployed APIs and the configured provider:
+
+| Portal | Real arithmetic questions | Print responses | PDF pages | Original bytes unchanged |
+|---|---:|---|---:|---|
+| Student | 2 | `204`, `204` | 1 | Yes |
+| Teacher | 2 | `204`, `204` | 1 | Yes |
+
+Both PDFs contain selectable question text once per question, replacement numbering, a white A4 page, an answer area and page counters. No figure or student-answer image is printed for these arithmetic questions.
+
+A disposable portless container used the exact deployed User API image assemblies with the Teacher API's provider settings; only the diagnostic entry assembly was injected. All 14 checks passed: four real arithmetic inputs, two additional teacher-input trials and synthetic arithmetic returned `204`; sector, two-diagram, four-choice and detached-answer samples returned independent crops with zero missing required pixels, zero excluded-answer core pixels and exact source-pixel equality. Overlapping handwriting returned `422 locator_uncertain`; deliberately supplied missing-figure and historically clipped regions returned `422 review_uncertain` in the real reviewer. These two deliberate locator substitutions test rejection, not successful localization.
+
+Both deployed Webs also passed browser-only replay of those captured four-choice crops: one A4 page, two rows of two, native widths 303/300/303/270 CSS pixels, unchanged crop bytes/order, and printing blocked for `422` and `502`. The first replay probe read layout after PDF generation had fired `afterprint` and removed the print DOM; moving observation before PDF generation corrected that probe lifecycle error without changing product code or weakening assertions.
+
+Local evidence is retained in `/tmp/ruoyu-teacher-422-release-19ba0e2c/`, including `deployment-result.json`, `live/acceptance.json`, `live/replay.json`, PDFs and `model/pixel-verification.json`; acceptance evidence is archived in the server release directory. Real-user geometry acceptance remains unverified because the test accounts contain no geometry records. The existing `Microsoft.Bcl.Cryptography` advisory noted above remains unresolved. This is shared-test acceptance, not production approval.
+
+Rollback was not required for this candidate. The retained command restores the exact preceding containers and scripts:
+
+```sh
+python3 "$HOME/docker/ruoyu/releases/worksheet-teacher-422-20261211T013819Z/deploy.py" --rollback
+```
