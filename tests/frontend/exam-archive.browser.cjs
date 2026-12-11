@@ -44,7 +44,8 @@ async function run() {
       return ok(exam)
     })
     // The bound task appears in 上传记录 as 待分析; only its 分析 button starts it.
-    const task = studentId => ({ id: 'sample-job', studentId, status: started ? 'Queued' : 'AwaitingStart', version: 0, createdAt: '2026-12-10T00:00:00Z', updatedAt: '2026-12-10T00:00:00Z', sources: [], questions: [] })
+    const task = studentId => ({ id: 'sample-job', studentId, status: started ? 'Queued' : 'AwaitingStart', version: 0, createdAt: '2026-12-10T00:00:00Z', updatedAt: '2026-12-10T00:00:00Z',
+      sources: [{ id: 'source-1', links: { thumbnailUrl: `/api/emenda/extractions/sample-job/sources/source-1?studentId=${encodeURIComponent(studentId)}&size=thumbnail` } }], questions: [] })
     await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: { enabled: true, canUpload: true, canReview: true, canStart: true } } }))
     await page.route('**/api/emenda/extractions**', route => {
       const req = route.request(), url = new URL(req.url()), studentId = url.searchParams.get('studentId')
@@ -110,6 +111,7 @@ async function run() {
     assert.equal(created, 1)
     assert.equal(starts, 0, 'creating the task never starts the analysis')
     assert.equal(await button('建立错题分析任务').count(), 0, 'the exam card offers no start action')
+    assert.equal(await page.getByRole('button', { name: /开始分析/ }).count(), 0, 'no button on the exam card starts the analysis')
     await button('错题本').click()
     await page.getByText('待分析', { exact:true }).waitFor()
     // The waiting card itself is locked (aria-disabled), so its own 分析 button is activated directly.
