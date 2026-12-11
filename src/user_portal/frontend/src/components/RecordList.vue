@@ -40,7 +40,7 @@
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
     <div v-if="activeCategory !== 'pending'" class="list-stats">
-      <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
+      <span class="stats-total">共 <strong>{{ countsPending ? '—' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
       <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
       <MistakeWorksheetPrint
@@ -206,7 +206,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -269,6 +269,8 @@ const recordList = ref<RecordItem[]>([])
 const listError = ref('')
 let listVersion = 0
 const isLoading = ref(false)
+/** Until the first page arrives, the total is unknown rather than zero. */
+const countsPending = computed(() => isLoading.value && recordList.value.length === 0)
 const isDeleting = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
@@ -369,16 +371,14 @@ const handleResize = () => {
   resizeTimer = setTimeout(updateSlider, 100)
 }
 
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
+// Start the first read before the first render, so the list opens on its loading line instead of an empty one.
+onBeforeMount(() => {
   // HomeworkList self-manages its data loading on mount; skip parent loadRecords
   if (activeCategory.value === 'homework') return
-  if (activeCategory.value === 'mistake') {
-    loadOpenSubjects().then(() => loadRecords())
-  } else {
-    loadRecords()
-  }
+  if (activeCategory.value === 'mistake') void loadArchive()
+  else void loadRecords()
 })
+onMounted(() => window.addEventListener('resize', handleResize))
 
 onUnmounted(() => {
   listVersion++
@@ -473,7 +473,7 @@ const setCategory = (category: string) => {
   // HomeworkList self-manages its data loading on mount; no need to call loadRecords
   if (category === 'homework') return
   if (category === 'mistake') {
-    loadOpenSubjects().then(() => loadRecords())
+    void loadArchive()
     return
   }
   loadRecords()
@@ -518,6 +518,19 @@ const loadRecords = async (append = false, keepRows = false) => {
   } finally {
     if (current()) isLoading.value = false
   }
+}
+
+/** The archive reads the open subjects first; it already counts as loading, so it never reads as empty meanwhile. */
+async function loadArchive() {
+  const version = listVersion
+  isLoading.value = true
+  try {
+    await loadOpenSubjects()
+  } catch {
+    if (version === listVersion) { isLoading.value = false; listError.value = '列表暂不可用，请重试' }
+    return
+  }
+  await loadRecords()
 }
 
 async function refreshPage() {

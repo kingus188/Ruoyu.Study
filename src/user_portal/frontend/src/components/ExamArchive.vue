@@ -16,6 +16,8 @@
         <span class="empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h3"/></svg></span>
         <p class="hint">暂无{{ subject ? subjectName(subject) : '' }}考试档案。</p>
       </div>
+      <!-- The first page loads into placeholders shaped like the month rows, so nothing shifts when it arrives. -->
+      <SkeletonCard v-if="!rows.length && busy" variant="homework-rows" :count="3" />
       <section v-for="(group, index) in groups" :key="`${group.month}:${index}`" class="month" :aria-label="group.label">
         <h3 class="month-label">{{ group.label }}<span>{{ group.items.length }} 场</span></h3>
         <ul class="month-list">
@@ -147,15 +149,16 @@
     <p v-if="error" class="error" role="alert">
       {{ error }} <button v-if="screen === 'list'" type="button" @click="refresh">重试</button>
     </p>
-    <p v-if="busy && screen === 'list'" class="hint loading" role="status">正在读取考试档案…</p>
+    <p v-if="busy && screen === 'list' && rows.length" class="hint loading" role="status">正在读取考试档案…</p>
   </section>
 </template>
 
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeMount, onBeforeUnmount, ref } from 'vue'
 import { worksheetPageUploader } from '@shared/composables/worksheetPages'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 interface Exam {
   id: string
@@ -562,7 +565,7 @@ async function refresh() {
   if (screen.value === 'list') await list()
   else if (screen.value === 'detail') await readAnalysis()
 }
-onMounted(() => void list())
+onBeforeMount(() => void list())
 onBeforeUnmount(() => {
   clearTimeout(analysisTimer)
   life.abort()
@@ -695,6 +698,8 @@ defineExpose({ refresh })
   gap: 12px;
 }
 .exams-toolbar .add {
+  /* Stays at the end of the row before the subject filters load, instead of jumping across when they do. */
+  margin-left: auto;
   padding: 0 20px;
 }
 .filters {

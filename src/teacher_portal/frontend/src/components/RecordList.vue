@@ -65,14 +65,14 @@
           @click="homeworkFilter = filter.value"
         >
           {{ filter.label }}
-          <span class="status-filter-count">{{ filter.count }}</span>
+          <span class="status-filter-count">{{ countsPending ? '' : filter.count }}</span>
         </button>
       </div>
     </div>
 
     <div v-if="isMistakeBook" class="section-head">
       <h2 class="section-title">{{ sectionSubjectName }}</h2>
-      <span v-if="archiveGrade" class="section-count">共 {{ totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <span v-if="archiveGrade" class="section-count">共 {{ countsPending ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
     <MistakeWorksheetPrint
@@ -240,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type HomeworkListItem, type StudentProgress, type TaskType } from '@/composables/useHomework'
@@ -284,6 +284,8 @@ const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
+/** Until the first page of a student arrives, totals are unknown rather than zero. */
+const countsPending = computed(() => isLoading.value && recordList.value.length === 0)
 const listError = ref('')
 let listGeneration = 0
 let listController: AbortController | null = null
@@ -424,12 +426,11 @@ const handleResize = () => {
   resizeTimer = setTimeout(updateSlider, 100)
 }
 
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-  if (isLoggedIn.value) {
-    loadRecords()
-  }
+// Start the first read before the first render, so the list opens on its skeleton instead of fading out an empty state.
+onBeforeMount(() => {
+  if (isLoggedIn.value) void loadRecords()
 })
+onMounted(() => window.addEventListener('resize', handleResize))
 
 onUnmounted(() => {
   disposed = true
