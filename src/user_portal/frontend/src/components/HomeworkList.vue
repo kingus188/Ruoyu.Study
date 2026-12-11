@@ -72,43 +72,15 @@
       </div>
     </Transition>
 
-    <!-- Pagination -->
-    <nav v-if="totalPages > 1" class="pagination" aria-label="作业分页">
-      <button
-        type="button"
-        class="page-btn"
-        aria-label="上一页"
-        :disabled="currentPage === 1"
-        @click="goToPage(currentPage - 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-      </button>
-      <div class="page-numbers">
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          type="button"
-          class="page-number"
-          :class="{ active: page === currentPage }"
-          :aria-current="page === currentPage ? 'page' : undefined"
-          @click="goToPage(page)"
-        >{{ page }}</button>
-      </div>
-      <button
-        type="button"
-        class="page-btn"
-        aria-label="下一页"
-        :disabled="currentPage === totalPages"
-        @click="goToPage(currentPage + 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
-      <span class="page-summary">共 {{ totalCount }} 份</span>
-    </nav>
+    <ListPagination
+      v-if="totalPages > 1"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      :total-count="totalCount"
+      count-unit="份"
+      label="作业分页"
+      @change="goToPage"
+    />
 
     <!-- Detail Drawer -->
     <HomeworkDetail
@@ -129,6 +101,7 @@ import HomeworkCard from './HomeworkCard.vue'
 import HomeworkDetail from './HomeworkDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import ListPagination from '@shared/components/common/ListPagination.vue'
 import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
 const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, totalCount, loadList, refreshPage, setStatus, goToPage,
@@ -181,20 +154,6 @@ const progress = computed(() => {
   if (!counts || !(counts[0] > 0)) return null
   const segments = [3, 2, 1].map(status => ({ status, count: counts[status] ?? 0 })).filter(segment => segment.count > 0)
   return segments.length > 0 ? segments : null
-})
-
-const visiblePages = computed(() => {
-  const pages: number[] = []
-  const maxVisible = 5
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
 })
 
 const openDetail = (item: HomeworkView) => {
@@ -295,63 +254,79 @@ defineExpose({
 .homework-range-help { grid-area: help; justify-self: end; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
 .homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
 
-/* Status filter: four count tiles. The numbers are range totals, the bar under 全部 shows the mix. */
+/* Status filters stay lighter than the work below; counts remain available without becoming metric cards. */
 .status-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 24px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--color-border);
 }
 .status-tab {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  padding: 13px 16px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--color-surface-elevated) 72%, transparent);
+  min-height: 48px;
+  padding: 9px 2px 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-tertiary);
   text-align: left;
   font: inherit;
   cursor: pointer;
-  overflow: hidden;
-  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), box-shadow 0.25s var(--ease-out-quart), transform 0.25s var(--ease-out-quart);
+  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
-.status-tab-label { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.04em; white-space: nowrap; }
-.status-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-muted); }
+.status-tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+  opacity: 0;
+  transform: scaleX(0.45);
+  transition: opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
+}
+.status-tab-label { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.03em; white-space: nowrap; }
+.status-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-muted); }
 .status-tab.status-0 .status-tab-dot { background: var(--color-text-secondary); }
 .status-tab.status-1 .status-tab-dot { background: var(--color-accent-yellow); }
 .status-tab.status-2 .status-tab-dot { background: var(--color-accent-blue); }
 .status-tab.status-3 .status-tab-dot { background: var(--color-accent-green); }
 .status-count {
-  font-family: var(--font-display);
-  font-size: 26px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-primary);
 }
-.status-count.is-unknown { color: var(--color-text-muted); }
-.status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { color: var(--color-accent-yellow); }
-.status-count.is-zero { color: var(--color-text-muted); }
-.status-tab.active {
-  border-color: color-mix(in srgb, var(--color-brand) 45%, transparent);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent), var(--shadow-rest);
+.status-count.is-unknown,
+.status-count.is-zero { color: var(--color-text-muted); font-weight: 400; }
+.status-tab.status-1 .status-count:not(.is-unknown, .is-zero) {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
+  text-align: center;
 }
-.status-tab.active .status-tab-label { font-weight: 600; }
+.status-tab.active { color: var(--color-brand); }
+.status-tab.active::after { opacity: 1; transform: scaleX(1); }
+.status-tab.active .status-tab-label,
+.status-tab.active .status-count { color: var(--color-brand); font-weight: 600; }
+.status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { color: var(--color-accent-yellow); }
 .status-progress {
-  position: absolute;
-  right: 16px;
-  bottom: 18px;
   display: flex;
+  flex: none;
   gap: 2px;
-  width: 38%;
-  max-width: 96px;
-  height: 5px;
+  width: 48px;
+  height: 3px;
+  margin-left: auto;
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -361,27 +336,32 @@ defineExpose({
 .status-progress .seg-3 { background: var(--color-accent-green); }
 @media (hover: hover) {
   .shortcut-btn:hover:not(.active) { color: var(--color-text-primary); }
-  .status-tab:hover:not(.active) { border-color: var(--color-border-hover); background: var(--color-surface-elevated); transform: translateY(-1px); }
+  .status-tab:hover:not(.active) { color: var(--color-text-primary); background: color-mix(in srgb, var(--color-surface-subtle) 50%, transparent); }
 }
-.status-tab:active { transform: translateY(0) scale(0.99); }
+.status-tab:active { background: var(--color-surface-subtle); }
 
 @media (max-width: 767px) {
   .homework-range { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label shortcuts" "help shortcuts" "fields fields" "error error"; gap: 2px 8px; }
   .homework-filter-label { align-self: end; }
   .homework-range-help { align-self: start; justify-self: start; font-size: 11px; }
   .homework-range-fields { margin-top: 8px; height: 40px; }
-  .status-tabs { gap: 6px; }
-  .status-tab { align-items: center; gap: 5px; padding: 10px 4px 11px; border-radius: 12px; }
+  .status-tabs { gap: 8px; }
+  .status-tab { justify-content: center; gap: 5px; padding: 9px 3px 11px; }
   .status-tab-label { gap: 5px; font-size: 11.5px; letter-spacing: 0.02em; }
-  .status-tab-dot { width: 6px; height: 6px; }
-  .status-count { font-size: 21px; }
-  .status-progress { position: static; width: 70%; height: 4px; margin-top: 1px; }
+  .status-tab-dot { width: 5px; height: 5px; }
+  .status-count { font-size: 13px; }
+  .status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { min-width: 18px; padding-inline: 4px; }
+  .status-progress { position: absolute; right: 4px; bottom: 5px; width: 28px; height: 2px; }
 }
 @media (max-width: 340px) {
   .homework-range-fields { padding: 0 2px; }
   .homework-range-fields input { padding: 0 4px; font-size: 12.5px; }
   .status-tab-label { font-size: 11px; }
   .status-tab-dot { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-tab,
+  .status-tab::after { transition: none; }
 }
 
 .homework-error {
@@ -473,45 +453,6 @@ defineExpose({
 .group-items > :deep(.homework-card:first-child) { border-radius: 15px 15px 0 0; }
 .group-items > :deep(.homework-card:last-child) { border-radius: 0 0 15px 15px; }
 .group-items > :deep(.homework-card:only-child) { border-radius: 15px; }
-
-.pagination {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 0 12px;
-}
-
-.page-btn,
-.page-number {
-  min-width: 34px;
-  height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
-}
-.page-btn:focus-visible, .page-number:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.page-numbers { display: flex; gap: 4px; }
-.page-number.active { background: var(--color-brand); color: var(--color-surface-elevated); border-color: var(--color-brand); }
-.page-summary { position: absolute; right: 4px; color: var(--color-text-muted); font-size: 12px; }
-@media (hover: hover) {
-  .page-btn:hover:not(:disabled), .page-number:hover:not(.active) { border-color: var(--color-border-hover); color: var(--color-text-primary); }
-}
-@media (max-width: 767px) {
-  .page-summary { display: none; }
-}
 
 .content-fade-enter-active,
 .content-fade-leave-active {

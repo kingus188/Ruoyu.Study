@@ -150,7 +150,7 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.match(template, /class="status-tabs" role="group" aria-label="作业状态"/)
   assert.match(template, /class="status-tab"[\s\S]*?:aria-pressed="selectedStatus === opt.value"/)
   assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
-  assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tile shows its range total, muted at zero')
+  assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
   assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
   assert.match(sfc, /return segments\.length > 0 \? segments : null/, 'a range with no status counts draws no empty bar')

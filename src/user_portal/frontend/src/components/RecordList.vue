@@ -103,39 +103,13 @@
     <div v-if="props.extractionJobs && (currentPage < totalPages || props.moreExtractions)" class="pagination">
       <button type="button" class="page-number" :disabled="isLoading || props.extractionLoading" @click="loadMoreUploads">查看更多上传</button>
     </div>
-    <div v-else-if="!props.extractionJobs && totalPages > 1" class="pagination">
-      <button
-        class="page-btn"
-        :disabled="currentPage === 1"
-        @click="goToPage(currentPage - 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-      </button>
-
-      <div class="page-numbers">
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          class="page-number"
-          :class="{ active: page === currentPage }"
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
-      </div>
-
-      <button
-        class="page-btn"
-        :disabled="currentPage === totalPages"
-        @click="goToPage(currentPage + 1)"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
-    </div>
+    <ListPagination
+      v-else-if="!props.extractionJobs && totalPages > 1"
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      :label="activeCategory === 'mistake' ? '错题分页' : '记录分页'"
+      @change="goToPage"
+    />
 
     </template>
 
@@ -222,6 +196,7 @@ import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import ListPagination from '@shared/components/common/ListPagination.vue'
 import HomeworkList from './HomeworkList.vue'
 
 const openSubjects = ref<{ value: number; displayName: string }[]>([])
@@ -384,20 +359,6 @@ onUnmounted(() => {
   listVersion++
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
-})
-
-const visiblePages = computed(() => {
-  const pages = []
-  const maxVisible = 5
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
 })
 
 const compactLoading = computed(() => isLoading.value || !!props.extractionLoading)
@@ -1209,58 +1170,22 @@ const handleDetailDelete = (record: RecordItem) => {
   padding: 8px 0;
 }
 
-.page-btn {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.page-btn:hover:not(:disabled) {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-subtle);
-}
-
-.page-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.page-numbers {
-  display: flex;
-  gap: 6px;
-}
-
 .page-number {
-  min-width: 40px;
-  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 13px;
   color: var(--color-text-secondary);
-  transition: all 0.2s var(--ease-out-quart);
-  padding: 0 10px;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
 }
-
-.page-number:hover {
+.page-number:hover:not(:disabled) {
   border-color: var(--color-border-hover);
   background: var(--color-surface-subtle);
 }
-
-.page-number.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border-color: var(--color-brand);
-}
+.page-number:disabled { opacity: 0.5; cursor: default; }
 
 .list-items-wrapper {
   display: flex;
