@@ -38,7 +38,7 @@ function page(handler, extra = {}) {
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
     return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))
   }
-  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
+  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') || name.endsWith('/dateTime') ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
   const render = evaluate(template.code, () => vueRuntime).render
   return { props, ui, calls, timers, created, revoked, document, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }

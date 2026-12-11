@@ -240,7 +240,7 @@
       :confirm-disabled="handingBack"
       :cancel-disabled="handingBack"
       managed-focus
-      :confirm-loading-text="'撤销中...'"
+      :confirm-loading-text="'撤销中…'"
       confirm-text="撤销指派"
       confirm-btn-class="danger"
       dialog-class="teacher-action-confirm"
@@ -255,7 +255,7 @@
         <span v-if="isSubmitting" class="task-button-spinner" aria-hidden="true"></span>
         <svg v-else-if="savesSettings" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-        <span>{{ savesSettings ? (isSubmitting ? '保存中...' : '保存设置') : isSubmitting ? '创建中...' : worksheetId && taskType==='normal' ? '布置作业' : '创建任务' }}</span>
+        <span>{{ savesSettings ? (isSubmitting ? '保存中…' : '保存设置') : isSubmitting ? '创建中…' : worksheetId && taskType==='normal' ? '布置作业' : '创建任务' }}</span>
       </button>
     </template>
   </BaseDrawer>

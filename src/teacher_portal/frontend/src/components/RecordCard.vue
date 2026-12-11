@@ -49,7 +49,7 @@
             </template>
             <template v-else>
               <span v-if="getStatusLabel(record)" class="meta-item">{{ getStatusLabel(record) }}</span>
-              <span v-if="record.deadline" class="meta-item">截止：{{ formatDate(record.deadline) }}</span>
+              <span v-if="record.deadline" class="meta-item">截止：{{ momentLabel(record.deadline) || record.deadline }}</span>
             </template>
           </div>
         </div>
@@ -99,6 +99,7 @@ import MistakeImage from '@shared/components/common/MistakeImage.vue'
 import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
 import { formatTime, getSubjectClass } from '@shared/utils/record'
+import { momentLabel } from '@shared/utils/dateTime'
 import { useLazyImage } from '@shared/composables/useLazyImage'
 
 const props = defineProps<{
@@ -132,11 +133,6 @@ const shouldShowImage = (record: RecordItem): boolean => {
   return !isHomework(record) || Boolean(record.thumbnailUrl)
 }
 
-const formatDate = (value: unknown): string => {
-  if (typeof value !== 'string' || !value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('zh-CN')
-}
 
 const getStatusLabel = (record: RecordItem): string => {
   if (record.type === 'pending') return '待审核'

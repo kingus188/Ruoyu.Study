@@ -135,7 +135,7 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
   const submitLabel = computed(() => {
     if (!isSubmitting.value) return '提交作业'
     if (isUploading.value) return `上传中 ${uploadProgress.value.done}/${uploadProgress.value.total}`
-    return '提交中...'
+    return '提交中…'
   })
   const isError = computed(() => failedCount.value > 0 && !isSubmitting.value)
   const canSubmitNow = computed(() => canSubmit.value && !isSubmitting.value && !isRetrying.value)
@@ -230,12 +230,12 @@ export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Re
   const canSubmit = computed(() => images.value.length > 0 && images.value.every(i => i.status === 'done'))
   const submitSummary = computed(() => {
     if (isSubmitting.value) return '签到完成前请不要关闭'
-    if (uploadingCount.value > 0 || images.value.some(i => i.status === 'pending')) return '照片上传中...'
+    if (uploadingCount.value > 0 || images.value.some(i => i.status === 'pending')) return '照片上传中…'
     if (failedCount.value > 0) return `${failedCount.value} 张上传失败，重试或移除后再签到`
     if (images.value.length === 0) return '拍照或从相册选择今天的照片'
     return `${images.value.length} 张照片已就绪`
   })
-  const submitLabel = computed(() => isSubmitting.value ? '签到中...' : '签到')
+  const submitLabel = computed(() => isSubmitting.value ? '签到中…' : '签到')
   const isError = computed(() => failedCount.value > 0 && !isSubmitting.value)
   const canSubmitNow = computed(() => canSubmit.value && !isSubmitting.value)
 

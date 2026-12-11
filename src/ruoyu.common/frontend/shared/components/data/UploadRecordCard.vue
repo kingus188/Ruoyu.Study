@@ -42,7 +42,7 @@
       <span class="upload-status">{{ statusLabel }}</span>
       <span class="upload-meta">
         <span class="upload-title">{{ record.imageCount || 1 }} 张图片</span>
-        <span v-if="timeLabel" class="upload-time">{{ timeLabel }}</span>
+        <time v-if="timeLabel" class="upload-time" :datetime="record.createdAt" :title="exactLabel(record.createdAt)">{{ timeLabel }}</time>
       </span>
       <span v-if="record.status === 'returned'" class="upload-desc">{{ record.returnReason || '教师已退回此记录，请重新上传' }}</span>
     </span>
@@ -85,6 +85,7 @@ import type { UploadCardRecord as RecordItem } from '../../types/emenda'
 import { useLazyImage } from '@shared/composables/useLazyImage'
 import { useProtectedMistakeImage } from '@shared/composables/useProtectedMistakeImage'
 import { useAuth } from '@/composables/useAuth'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 
 const props = defineProps<{
   record: RecordItem
@@ -151,17 +152,7 @@ const tone = computed(() => TONES[props.record.status] ?? 'neutral')
 const statusLabel = computed(() => (props.record.reanalysisScope === 'question' && adjustmentLabels[props.record.status])
   || STATUS_LABELS[props.record.status] || props.record.status)
 
-const timeLabel = computed(() => {
-  if (!props.record.createdAt) return ''
-  const date = new Date(props.record.createdAt)
-  if (Number.isNaN(date.getTime())) return ''
-  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000)
-  if (days === 0) return `今天 ${time}`
-  if (days === 1) return `昨天 ${time}`
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`
-})
+const timeLabel = computed(() => momentLabel(props.record.createdAt))
 </script>
 
 <style scoped>
@@ -319,6 +310,8 @@ const timeLabel = computed(() => {
   color: var(--color-text-tertiary);
   font-size: 12.5px;
   line-height: 1.5;
+  /* The separator dot sits left of the time; when the time wraps, it falls outside and is clipped. */
+  overflow: hidden;
 }
 
 .upload-title { color: var(--color-text-secondary); font-weight: 500; }

@@ -56,6 +56,7 @@
 import { computed, h } from 'vue'
 import type { CalendarViewModel, HomeworkDetailView, HomeworkView } from '@/composables/useHomework'
 import { getSubjectClass } from '@/utils/record'
+import { clockLabel, dayLabel } from '@shared/utils/dateTime'
 
 const props = defineProps<{
   item: HomeworkView
@@ -95,13 +96,6 @@ const cardKind = computed(() => {
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
-const dayLabel = (d: Date) => {
-  const days = Math.round((startOfDay(d).getTime() - startOfDay(new Date()).getTime()) / 86400000)
-  if (days === 0) return '今天'
-  if (days === 1) return '明天'
-  if (days === -1) return '昨天'
-  return `${d.getMonth() + 1}月${d.getDate()}日`
-}
 const parseDay = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   return new Date(y, m - 1, d)
@@ -122,7 +116,7 @@ const headTime = computed(() => {
 const deadlineText = computed(() => {
   if (!props.item.deadline) return '不限截止'
   const date = new Date(props.item.deadline)
-  return `截止 ${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return `截止 ${dayLabel(date)} ${clockLabel(date)}`
 })
 
 const dueSoon = computed(() => {

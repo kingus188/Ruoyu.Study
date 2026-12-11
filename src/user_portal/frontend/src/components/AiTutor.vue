@@ -43,7 +43,7 @@
             <h3 class="tutor-history-group">{{ group.label }}</h3>
             <div v-for="item in group.items" :key="item.id" class="tutor-history-row" :class="{ 'is-current': item.id === conversationId }">
               <button type="button" class="tutor-history-item" :disabled="busy || !!historyAction" :aria-current="item.id === conversationId ? 'true' : undefined" @click="openConversation(item.id)">
-                <span>{{ item.title }}</span><time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
+                <span>{{ item.title }}</span><time :datetime="item.updatedAt" :title="exactLabel(item.updatedAt)">{{ historyTime(group.label, item.updatedAt) }}</time>
               </button>
               <button type="button" class="tutor-history-action" :aria-label="`删除对话：${item.title}`" :disabled="!canDeleteConversation" @click="removeFromHistory(item.id)">删除</button>
             </div>
@@ -162,6 +162,7 @@ import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import type { useAiTutor } from '../composables/useAiTutor'
 import { useTutorQuestions } from '../composables/useTutorQuestions'
+import { clockLabel, exactLabel, momentLabel } from '@shared/utils/dateTime'
 import { useAuth } from '../composables/useAuth'
 import { useModalManager } from '@/composables/useModalManager'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -222,7 +223,9 @@ onUnmounted(() => {
   network?.removeEventListener('change', wakeViewer)
 })
 const showHistory = ref(false), historyPanel = ref<HTMLElement | null>(null)
-// Day buckets in the browser's local calendar; the full timestamp stays on every row.
+// Day buckets in the browser's local calendar; each row's tooltip keeps the exact moment.
+/** Under 今天 and 昨天 the heading already names the day, so the row shows the time alone. */
+const historyTime = (group: string, value: string) => group === '今天' || group === '昨天' ? clockLabel(value) : momentLabel(value)
 const historyGroups = computed(() => {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), day = 86_400_000
   const groups: { label: string; items: typeof conversations.value }[] = []

@@ -23,6 +23,7 @@ function loadCard(portal) {
     if (name === 'vue') return vue
     if (name === '@/types') return {}
     if (name === '@shared/utils/record') return { formatTime: () => '今天', getSubjectClass: () => 'subject-math' }
+    if (name === '@shared/utils/dateTime') return { momentLabel: () => '今天 16:00' }
     if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { loading: vue.ref(false), shouldLoad: vue.ref(false) }, onLoad() {}, onError() {} }) }
     if (name.endsWith('.vue')) return { default: { render: () => null } }
     throw new Error(`Unexpected import: ${name}`)

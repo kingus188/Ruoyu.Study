@@ -15,7 +15,7 @@
       <li v-for="row in items" :key="row.id">
         <button class="task" type="button" @click="$emit('select', row.id)">
           <span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg></span>
-          <span class="info"><strong>{{ row.fileName }}</strong><small>{{ formatTime(row.startedAt) }} · {{ detail(row) }}</small></span>
+          <span class="info"><strong>{{ row.fileName }}</strong><small><time :datetime="row.startedAt" :title="exactLabel(row.startedAt)">{{ momentLabel(row.startedAt) }}</time> · {{ detail(row) }}</small></span>
           <span class="state">{{ label(row) }}</span>
           <span class="arrow" aria-hidden="true">›</span>
         </button>
@@ -26,6 +26,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { exactLabel, momentLabel } from '../../utils/dateTime'
 interface Row {
   id: string; fileName: string; startedAt: string; state: string; addedTotal: number
   failed: number; total: number; processed: number; remaining: number; needsAttention: boolean
@@ -35,8 +36,6 @@ const emit = defineEmits<{ select: [id: string]; upload: [file: File] }>()
 const items = ref<Row[] | null>(null)
 const error = ref('')
 const now = ref(Date.now())
-const time = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-const formatTime = (date: string) => time.format(new Date(date))
 function label(row: Row) {
   if (row.state === 'recognizing') return '识别中'
   if (row.state === 'adding') return '加入中'
