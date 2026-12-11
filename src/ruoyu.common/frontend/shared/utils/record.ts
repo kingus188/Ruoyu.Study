@@ -1,3 +1,5 @@
+import { dayLabel, momentLabel } from './dateTime'
+
 const SUBJECT_CLASS_MAP: Record<string, string> = {
   '数学': 'math',
   '语文': 'chinese',
@@ -14,25 +16,12 @@ export function getSubjectClass(subject: string): string {
   return SUBJECT_CLASS_MAP[subject] || 'default'
 }
 
+/** The day a record was made: 今天 / 昨天 / 12月9日. */
 export function formatTime(dateStr: string): string {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  const day = 24 * 60 * 60 * 1000
-  if (diff < day) return '今天'
-  if (diff < 2 * day) return '昨天'
-  if (diff < 7 * day) return `${Math.floor(diff / day)}天前`
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+  return dayLabel(dateStr)
 }
 
+/** The day and time a record was made: 今天 15:38 / 12月9日 08:05. */
 export function formatDateTime(dateStr: string): string {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('zh-CN', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return momentLabel(dateStr)
 }

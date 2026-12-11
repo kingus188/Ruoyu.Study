@@ -48,6 +48,7 @@ function harness(extraGlobals = {}) {
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(module(path.join(shared, name.slice(8))))
       if (name.startsWith('@/')) return load(module(path.join(frontend, 'src', name.slice(2))))
+      if (name.startsWith('.')) return load(module(path.resolve(path.dirname(filename), name)))
       throw new Error(`Unexpected import ${name}`)
     }
     vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)
@@ -199,16 +200,19 @@ test('key dates read as one row: set, due (or unlimited) and handed in, ahead of
 
     detail.ui.homework.value = { ...reviewed, assignedAt, detail: { ...reviewed.detail, submittedAt } }
     let nodes = detail.render().nodes
-    assert.deepEqual(read(nodes), ['布置10月21日 周三', '截止不限', '提交2026年10月22日 09:05'], 'assignedAt wins over createdAt and a missing deadline reads 不限')
-    const time = nodes.find(node => node?.type === 'time')
-    assert.equal(time.props.datetime, submittedAt, 'the handed-in time keeps its machine-readable value')
+    // Dates outside the current year carry it, so the expectation holds after 2026 too.
+    const year = new Date().getFullYear() === 2026 ? '' : '2026年'
+    assert.deepEqual(read(nodes), [`布置${year}10月21日 周三`, '截止不限', `提交${year}10月22日 09:05`], 'assignedAt wins over createdAt and a missing deadline reads 不限')
+    const time = nodes.find(node => node?.type === 'time' && node.props.datetime === submittedAt)
+    assert(time, 'the handed-in time keeps its machine-readable value')
+    assert.equal(time.props.title, '2026年10月22日 周四 09:05', 'hovering shows the full moment')
     const at = cls => nodes.findIndex(node => node?.props?.class === cls)
     assert(at('detail-facts') >= 0 && at('detail-facts') < at('detail-section review-section'), 'the dates lead, the review follows')
 
     detail.ui.homework.value = { ...reviewed, status: 1, assignedAt: null, detail: { imagePaths: [], submittedAt } }
     nodes = detail.render().nodes
     assert.equal(read(nodes).length, 2, 'pending work has no handed-in cell')
-    assert.match(read(nodes)[0], /^布置\d+月\d+日 周[日一二三四五六]$/, 'legacy rows fall back to createdAt')
+    assert.match(read(nodes)[0], /^布置(\d+年)?\d+月\d+日 周[日一二三四五六]$/, 'legacy rows fall back to createdAt')
     assert.equal(nodes.some(node => node?.props?.class === 'detail-section' && textOf(node).startsWith('我的提交')), false, 'no empty 我的提交 section')
   } finally { h.stop() }
 })

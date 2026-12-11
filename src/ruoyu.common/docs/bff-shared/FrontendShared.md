@@ -166,6 +166,7 @@ Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests
 
 | 文件 | 路径 | 导出 | 用途 |
 |------|------|------|------|
+| `dateTime.ts` | `utils/dateTime.ts` | `dayLabel`、`momentLabel`、`clockLabel`、`weekdayLabel`、`exactLabel`、`toDate` | How pages write a moment: calendar days in local time (今天 / 明天 / 昨天 / 12月9日, with the year only outside the current year), 24-hour time without seconds, and `exactLabel` (2026年12月11日 周五 15:38) for a `<time>` tooltip. Empty or unreadable values give ''. `record.ts` `formatTime` / `formatDateTime` delegate to it. Used by both portals' homework cards and drawers, record and upload cards and details, the AI tutor history and memories, and the vocabulary statistics |
 | `homeworkAnnotation.ts` | `utils/homeworkAnnotation.ts` | `parseAnnotationDocument`、`drawAnnotationMark`、`newAnnotationId` 及 Annotation 类型 | 作业批注文档解析与 Canvas 绘制规则（教师编辑器、教师缩略图、学生缩略图与预览共用同一实现）；`newAnnotationId` 仅教师编辑器使用 |
 | `imageState.ts` | `utils/imageState.ts` | `vImageState` directive | 放在服务器图片的 `<img>` 上，按加载结果给父级格子设置 `data-image-state="loading\|loaded\|failed"`；换图时重新进入 loading。样式在 `ink-paper.css`。用于作业附件、作业缩略图、上传记录详情、教师作业附件编辑和两个管理端图片网格 |
 | `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
@@ -175,7 +176,7 @@ Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests
 | `shareText.ts` | `utils/shareText.ts` | `detectShareContext(probe)`、`smsHref(platform, body)` | 按 User-Agent 判断微信 / 企业微信内置浏览器、手机（iOS、iPadOS、Android）或电脑，以及系统分享面板是否可用；`sms:` 正文在 iOS 用 `&body=`、Android 用 `?body=` |
 | `shareActions.ts` | `utils/shareActions.ts` | `currentShareContext()`、`copyText(text)`、`openWeChat(onBlocked)`、`openSms(context, body)`、`shareText(text)` | 点击内复制（先选区复制，再 Clipboard API）、打开微信并在 2 秒未离开页面时回调、打开短信 / 信息、调用系统分享面板 |
 | `loginQuote.ts` | `utils/loginQuote.ts` | `fetchLoginQuote(url)`、`landingTitleLines(text)` | 登录页激励语：匿名读取一句（2 秒超时，失败保留默认文案），单行句子在第一个全角逗号后换行；见 [LoginQuotes](./LoginQuotes.md) |
-| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；两端共有函数抽取为共享版本。teacher_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 2 个 user 独有函数（`getTaskEmoji` / `getTaskTypeLabel`） |
+| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（`formatTime` 今天/昨天/12月9日，`formatDateTime` 加 24 小时时分；均委托 `dateTime.ts`）；两端共有函数抽取为共享版本。teacher_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 2 个 user 独有函数（`getTaskEmoji` / `getTaskTypeLabel`） |
 
 > Historical implementation record from before the Assistant Portal was retired.
 

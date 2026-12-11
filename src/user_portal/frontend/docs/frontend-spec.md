@@ -475,6 +475,8 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 - A page or panel read that fails shows the shared `.ip-alert` from `ink-paper.css`: an icon, the message, and the retry button at the end of the line. It does not use a local red box. Nothing next to the alert may contradict it. No empty state or empty line is shown, totals read “—” rather than 0, and no line still says it is loading. If an earlier page stays on screen, the message says that it was not refreshed. Form validation, chat and console messages keep their own styles.
 - A tile that shows an image from the server marks its `<img>` with `v-image-state` (`@shared/utils/imageState`). While the file loads, the tile shimmers like a skeleton. If the file can't be shown, the tile shows an icon and 图片加载失败 instead of the browser's broken-image icon and alt text; badges and buttons in the tile stay. Local previews of files being chosen don't need it.
 - A question before an action is asked in the shared `ConfirmDialog` with `managed-focus`, never in the browser's `window.confirm`. This includes leaving an unsaved exam form to open its source paper.
+- Dates and times on student and staff pages come from `@shared/utils/dateTime`. They count calendar days in local time: 今天, 明天, 昨天, otherwise 12月9日, and the year only outside the current year (2025年12月9日). Times are 24-hour without seconds (今天 15:38). A `<time>` showing a short label gets the full moment as its `title` (`exactLabel`: 2026年12月11日 周五 15:38). Pages do not call `toLocaleString` on dates, so the browser language never changes the format. Console tables keep their `YYYY-MM-DD HH:mm` columns.
+- A button or line that is busy ends with the typographic ellipsis: 提交中…, not 提交中....
 
 ---
 
@@ -613,9 +615,12 @@ single-track loop option repeats the current recording instead of advancing.
 Recordings keep server order and show the file name without its extension;
 duration comes from media metadata (`--:--` before it arrives). Books are
 radio cards and Units are cards with Section chips; after a choice the picker
-folds into a “当前课文 / 更换” line and, below 768 px, the compact player docks
-above the tab bar; reopening it keeps it open through playback advances and it
-marks the node of the currently playing recording. The last choice is
+folds into a “当前课文 / 更换” line; the player sits beside the playlist once
+the module is 760 px wide and, below 768 px, a compact player docks
+above the tab bar. One round button plays or pauses, between 停止 / 上一首 and
+下一首 / speed. There is no page title under the 听课文 module card.
+Reopening the picker keeps it open through playback advances, and it marks
+the node of the currently playing recording. The last choice is
 remembered per student in `localStorage` (IDs only); re-entry opens that
 book/node, and with continuous playback on resumes at that node's first
 recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that

@@ -93,7 +93,7 @@ async function fillSms(page) {
     await control({ portal: site, sendScenario: 'success', sendDelay: 250 })
     const before = fixture.requests.filter(x => x.path === prefix + 'api/auth/send-sms-code').length
     await page.locator('.verify-btn').click()
-    check(await page.locator('.verify-btn').innerText() === '发送中...', 'pending send has no countdown')
+    check(await page.locator('.verify-btn').innerText() === '发送中…', 'pending send has no countdown')
     check(await page.locator('.submit-btn').isDisabled(), 'pending send blocks SMS submit')
     await page.getByLabel('验证码', { exact: true }).press('Enter')
     await page.waitForFunction(() => /^\d+s$/.test(document.querySelector('.verify-btn')?.textContent))

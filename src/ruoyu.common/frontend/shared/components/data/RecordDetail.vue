@@ -22,7 +22,7 @@
             <MistakeRecap :record="displayRecord" reviewer>
               <template #metadata>
                 <span>{{ [displayRecord.subjectName || displayRecord.subject, displayRecord.gradeName || displayRecord.grade].filter(Boolean).join(' · ') }}</span>
-                <time :datetime="displayRecord.createdAt">{{ formatTime(displayRecord.createdAt) }}</time>
+                <time :datetime="displayRecord.createdAt" :title="exactLabel(displayRecord.createdAt)">{{ momentLabel(displayRecord.createdAt) }}</time>
               </template>
             </MistakeRecap>
           </div>
@@ -37,7 +37,7 @@ import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
 import { computed } from 'vue'
 import type { RecordItem } from '@/types'
-import { formatTime } from '@shared/utils/record'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'

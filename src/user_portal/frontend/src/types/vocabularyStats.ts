@@ -1,3 +1,4 @@
+import { momentLabel } from '@shared/utils/dateTime'
 import type { VocabularyPlan } from './vocabulary'
 export interface VocabularyOverview {
   studentId: string; requestNow: string; localDate: string; tzOffsetMinutes: number
@@ -29,7 +30,7 @@ export interface VocabularyErrorProne extends VocabularyCoverage {
 }
 export const vocabularyPercent = (value: number | null) => value === null ? '暂无作答' :
   new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
-export const vocabularyTime = (value: string | null) => value === null ? '暂无可验证起点' : new Date(value).toLocaleString('zh-CN')
+export const vocabularyTime = (value: string | null) => value === null ? '暂无可验证起点' : momentLabel(value)
 /** Plans never complete on their own: an Active plan whose scope is learned reads "新词已学完 · 复习中". */
 export const vocabularyPlanStatus = (status: string, learningProgress?: number | null) => status === 'Active'
   ? (learningProgress != null && learningProgress >= 1 ? '新词已学完 · 复习中' : '进行中')

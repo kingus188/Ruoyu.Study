@@ -174,7 +174,7 @@ test('check-in photos upload as soon as they are chosen and sign in once all are
     draft.addFiles([image('a.png'), image('b.png')])
     await flush()
     assert.equal(replies.length, 1, 'photos upload one at a time')
-    assert.equal(draft.submitSummary, '照片上传中...')
+    assert.equal(draft.submitSummary, '照片上传中…')
     replies[0].resolve(ok('c1')); await flush()
     replies[1].resolve({ ok: false }); await flush()
     assert.equal(draft.submitSummary, '1 张上传失败，重试或移除后再签到')
