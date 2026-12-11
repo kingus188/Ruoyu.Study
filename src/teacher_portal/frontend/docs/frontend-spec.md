@@ -444,6 +444,8 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 - A page or panel read that fails shows the shared `.ip-alert` from `ink-paper.css`: an icon, the message, and the retry button at the end of the line. It does not use a local red box. Nothing next to the alert may contradict it. No empty state or empty line is shown, totals read “—” rather than 0, and no line still says it is loading. If an earlier page stays on screen, the message says that it was not refreshed. Form validation, chat and console messages keep their own styles.
 - A tile that shows an image from the server marks its `<img>` with `v-image-state` (`@shared/utils/imageState`). While the file loads, the tile shimmers like a skeleton. If the file can't be shown, the tile shows an icon and 图片加载失败 instead of the browser's broken-image icon and alt text; badges and buttons in the tile stay. Local previews of files being chosen don't need it.
 - A question before an action is asked in the shared `ConfirmDialog` with `managed-focus`, never in the browser's `window.confirm`.
+- Dates and times on student and staff pages come from `@shared/utils/dateTime`. They count calendar days in local time: 今天, 明天, 昨天, otherwise 12月9日, and the year only outside the current year (2025年12月9日). Times are 24-hour without seconds (今天 15:38). A `<time>` showing a short label gets the full moment as its `title` (`exactLabel`: 2026年12月11日 周五 15:38). Pages do not call `toLocaleString` on dates, so the browser language never changes the format. Console tables keep their `YYYY-MM-DD HH:mm` columns.
+- A button or line that is busy ends with the typographic ellipsis: 提交中…, not 提交中....
 
 ---
 

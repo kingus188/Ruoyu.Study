@@ -23,7 +23,7 @@ async function render(component,state){const descriptor=compiler.parse(fs.readFi
  const template=compiler.compileTemplate({source:descriptor.template.content,filename:component+'.vue',id:component});assert.equal(template.errors.length,0)
  const context=vm.createContext({exports:{}}),code=ts.transpileModule(template.code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInContext(`(function(require,exports){${code}\n})`,context)(()=>vue,context.exports)
  return renderToString(vue.createSSRApp({setup:()=>state,render:context.exports.render}))}
-const format=load('src/user_portal/frontend/src/types/vocabularyStats.ts',()=>({}))
+const dateTime=load('src/ruoyu.common/frontend/shared/utils/dateTime.ts',()=>({})),format=load('src/user_portal/frontend/src/types/vocabularyStats.ts',name=>name==='@shared/utils/dateTime'?dateTime:{})
 test('statistics shows attempted linked types with their individual counts',async()=>{
  const data=prone();data.items=[{...item,formChoice:{attempts:2,errors:1,correctRate:.5},relationChoice:{attempts:1,errors:0,correctRate:1},formFill:{attempts:1,errors:1,correctRate:0}}]
  const h=harness('useVocabularyStats',url=>response(url.includes('/overview?')?overview:data));await flush()

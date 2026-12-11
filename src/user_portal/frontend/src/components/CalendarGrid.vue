@@ -19,7 +19,7 @@
     <!-- Loading -->
     <div v-if="isLoading" class="calendar-loading">
       <div class="global-spinner"></div>
-      <span>加载日历...</span>
+      <span>加载日历…</span>
     </div>
 
     <!-- Calendar -->

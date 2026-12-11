@@ -26,18 +26,19 @@
       <dl class="detail-facts">
         <div v-if="assignedDay" class="fact">
           <dt>布置</dt>
-          <dd>{{ assignedDay }}</dd>
+          <dd><time :datetime="homework.assignedAt || homework.createdAt" :title="exactLabel(homework.assignedAt || homework.createdAt)">{{ assignedDay }}</time></dd>
         </div>
         <div class="fact detail-deadline" :class="deadlineHint && `is-${deadlineHint.tone}`">
           <dt>截止</dt>
           <dd>
-            <span>{{ homework.deadline ? formatDeadline : '不限' }}</span>
+            <time v-if="homework.deadline" :datetime="homework.deadline" :title="exactLabel(homework.deadline)">{{ formatDeadline }}</time>
+            <span v-else>不限</span>
             <span v-if="deadlineHint" class="deadline-hint">{{ deadlineHint.text }}</span>
           </dd>
         </div>
         <div v-if="submittedTime" class="fact">
           <dt>提交</dt>
-          <dd class="submission-time"><time :datetime="homework.detail?.submittedAt">{{ submittedTime }}</time></dd>
+          <dd class="submission-time"><time :datetime="homework.detail?.submittedAt" :title="exactLabel(homework.detail?.submittedAt)">{{ submittedTime }}</time></dd>
         </div>
       </dl>
 
@@ -203,6 +204,7 @@ import { ref, computed, watch, reactive, nextTick } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
+import { dayLabel, exactLabel, momentLabel, weekdayLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
@@ -259,11 +261,7 @@ const normalImageCount = computed(() => new Set(homework.value?.detail?.imagePat
 const submittedTime = computed(() => {
   const value = homework.value?.detail?.submittedAt
   if (!value || homework.value?.status === 1) return ''
-  const date = new Date(value)
-  if (!Number.isFinite(date.getTime())) return ''
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-  })
+  return momentLabel(value)
 })
 const assignmentInstructions = computed(() =>
   homework.value?.assignmentInstructions || homework.value?.detail?.assignmentInstructions || ''
@@ -303,19 +301,13 @@ const statusLabel = computed(() => {
   return map[homework.value.status] || ''
 })
 
-const formatDeadline = computed(() => {
-  if (!homework.value?.deadline) return ''
-  const date = new Date(homework.value.deadline)
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-})
+const formatDeadline = computed(() => momentLabel(homework.value?.deadline))
 
-/** The day the teacher set the work (legacy rows only have createdAt), e.g. “12月10日 周三”. */
+/** The day the teacher set the work (legacy rows only have createdAt): 今天, or “12月10日 周三” further back. */
 const assignedDay = computed(() => {
   const value = homework.value?.assignedAt || homework.value?.createdAt
-  if (!value) return ''
-  const date = new Date(value)
-  if (!Number.isFinite(date.getTime())) return ''
-  return `${date.getMonth() + 1}月${date.getDate()}日 周${'日一二三四五六'[date.getDay()]}`
+  const day = dayLabel(value)
+  return !day || ['今天', '明天', '昨天'].includes(day) ? day : `${day} ${weekdayLabel(value)}`
 })
 
 const DAY_MS = 86_400_000

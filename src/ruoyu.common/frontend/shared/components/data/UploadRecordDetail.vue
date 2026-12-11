@@ -1,7 +1,7 @@
 <template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer legacy-upload" @close="handleClose">
     <template #header>
-      <div class="upload-heading"><h2 class="dialog-title">上传记录详情</h2><small v-if="record">{{ formatTime(displayRecord.createdAt) }}<template v-if="imageUrls.length"> · {{ imageUrls.length }} 张原图</template></small></div>
+      <div class="upload-heading"><h2 class="dialog-title">上传记录详情</h2><small v-if="record"><time :datetime="displayRecord.createdAt" :title="exactLabel(displayRecord.createdAt)">{{ momentLabel(displayRecord.createdAt) }}</time><template v-if="imageUrls.length"> · {{ imageUrls.length }} 张原图</template></small></div>
       <CloseButton class="upload-close" aria-label="关闭上传详情" variant="quiet" @click="handleClose" />
     </template>
 
@@ -117,7 +117,7 @@ import { vImageState } from '@shared/utils/imageState'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { ref, computed, watch } from 'vue'
 import type { RecordItem } from '@/types'
-import { formatTime } from '@shared/utils/record'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'

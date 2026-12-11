@@ -14,7 +14,7 @@
       </button>
       <h2 class="dialog-title">上传记录详情</h2>
       <small v-if="selected" class="detail-meta">
-        {{ formatTime(selected.createdAt) }} ·
+        <time :datetime="selected.createdAt" :title="exactLabel(selected.createdAt)">{{ momentLabel(selected.createdAt) || '时间未知' }}</time> ·
         <button v-if="showOriginals" type="button" class="original-link" @click="originals?.focusGallery()">{{ selected.sources.length }} 张原图</button>
         <span v-else>{{ selected.sources.length }} 张原图</span>
       </small>
@@ -166,6 +166,7 @@ import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
+import { exactLabel, momentLabel } from '../../utils/dateTime'
 import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
@@ -290,7 +291,6 @@ function questionLabel({ question }: EmendaQuestionView) {
   return `${subjects[question.subject] || '未知学科'} ${grades[question.grade ?? 0] || '年级未识别'} ${number}`
 }
 function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
-function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
 defineExpose({ refreshUploads, openUpload: showDetail })
 </script>
 

@@ -224,7 +224,7 @@ onUnmounted(() => {
 })
 
 const countdownText = computed(() => {
-  return isSending.value ? '发送中...' : isCountingDown.value ? `${countdown.value}s` : '获取验证码'
+  return isSending.value ? '发送中…' : isCountingDown.value ? `${countdown.value}s` : '获取验证码'
 })
 
 const roleConfig = {
@@ -247,7 +247,7 @@ const roleConfig = {
 const config = computed(() => roleConfig[props.role])
 
 const submitText = computed(() => {
-  return isSubmitting.value ? '登录中...' : config.value.submitText
+  return isSubmitting.value ? '登录中…' : config.value.submitText
 })
 
 const loginSubtitle = computed(() => {

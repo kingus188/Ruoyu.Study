@@ -3,7 +3,7 @@
     <!-- Loading -->
     <div v-if="loading" class="calendar-loading">
       <div class="global-spinner"></div>
-      <span>加载打卡日历...</span>
+      <span>加载打卡日历…</span>
     </div>
 
     <!-- Error -->

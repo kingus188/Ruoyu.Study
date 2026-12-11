@@ -70,6 +70,7 @@ import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
 import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
 import { getSubjectClass } from '@shared/utils/record'
+import { dayLabel, momentLabel } from '@shared/utils/dateTime'
 import type { NudgeRequest } from '@/composables/useNudge'
 import NudgeButton from './NudgeButton.vue'
 
@@ -118,22 +119,14 @@ const checkinPercent = computed(() => {
   return Math.min(100, Math.round(p.actualDays / p.requiredDays * 100))
 })
 
-const pad = (n: number) => String(n).padStart(2, '0')
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
-const dayLabel = (d: Date) => {
-  const days = Math.round((startOfDay(d).getTime() - startOfDay(new Date()).getTime()) / 86400000)
-  if (days === 0) return '今天'
-  if (days === 1) return '明天'
-  if (days === -1) return '昨天'
-  return `${d.getMonth() + 1}月${d.getDate()}日`
-}
 const headTime = computed(() => {
   const assignedAt = props.item.assignedAt || props.item.createdAt
   return assignedAt ? `${dayLabel(new Date(assignedAt))} 布置` : ''
 })
 
 const deadline = computed(() => typeof props.item.deadline === 'string' && props.item.deadline ? new Date(props.item.deadline) : null)
-const deadlineText = computed(() => deadline.value ? `截止 ${dayLabel(deadline.value)} ${pad(deadline.value.getHours())}:${pad(deadline.value.getMinutes())}` : '不限截止')
+const deadlineText = computed(() => deadline.value ? `截止 ${momentLabel(deadline.value)}` : '不限截止')
 const overdue = computed(() => status.value === 1 && !!deadline.value && deadline.value.getTime() < Date.now())
 const dueToday = computed(() => status.value === 1 && !overdue.value && !!deadline.value && startOfDay(deadline.value).getTime() === startOfDay(new Date()).getTime())
 const deadlineTone = computed(() => overdue.value ? 'is-overdue' : dueToday.value ? 'is-due-today' : '')
@@ -163,7 +156,7 @@ const submittedText = computed(() => {
   const at = status.value > 1 ? props.detail?.submittedAt : undefined
   if (!at) return ''
   const d = new Date(at)
-  return `${dayLabel(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} 提交`
+  return `${momentLabel(d)} 提交`
 })
 /** The student's note is what the teacher reads first, so a waiting submission quotes it on the card. */
 const noteText = computed(() => status.value === 2 ? (props.detail?.submissionComments ?? '').trim() : '')

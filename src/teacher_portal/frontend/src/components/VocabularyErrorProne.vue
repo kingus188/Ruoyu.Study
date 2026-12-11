@@ -16,11 +16,11 @@
     <template v-if="snapshot">
       <p v-if="snapshot.historyInsufficient" class="history-warning">全局历史数据不足：缺失记录可能漏掉其他易错词。</p>
       <details class="fold"><summary>判定依据与数据覆盖</summary>
-        <p>观察窗口：{{ new Date(snapshot.windowStart).toLocaleString() }} 至 {{ new Date(snapshot.windowEnd).toLocaleString() }}</p>
+        <p>观察窗口：{{ momentLabel(snapshot.windowStart) }} 至 {{ momentLabel(snapshot.windowEnd) }}</p>
         <p>服务端阈值：近 {{ snapshot.thresholds.windowDays }} 天，至少 {{ snapshot.thresholds.minimumAttempts }} 次作答且错误率 ≥ {{ percent(snapshot.thresholds.errorRateThreshold) }}，或已记录真实遗忘 ≥ {{ snapshot.thresholds.minimumForgetCount }} 次。</p>
-        <p>全局状态覆盖起点：{{ snapshot.stateCoverageStart ? new Date(snapshot.stateCoverageStart).toLocaleString() : '无可验证起点' }}<br>全局作答覆盖起点：{{ snapshot.answerCoverageStart ? new Date(snapshot.answerCoverageStart).toLocaleString() : '无可验证起点' }}</p>
+        <p>全局状态覆盖起点：{{ snapshot.stateCoverageStart ? momentLabel(snapshot.stateCoverageStart) : '无可验证起点' }}<br>全局作答覆盖起点：{{ snapshot.answerCoverageStart ? momentLabel(snapshot.answerCoverageStart) : '无可验证起点' }}</p>
         <p>已知状态日志 {{ snapshot.knownStateLogCount }} · 未知状态日志 {{ snapshot.unknownStateLogCount }}</p>
-        <p>请求快照：{{ new Date(snapshot.requestNow).toLocaleString() }}；全局覆盖来自服务端全集，独立于本页。</p>
+        <p>请求快照：{{ momentLabel(snapshot.requestNow) }}；全局覆盖来自服务端全集，独立于本页。</p>
       </details>
       <p v-if="snapshot.items.length === 0" class="empty-note">本页暂无易错词义</p>
       <article v-for="item in snapshot.items" :key="JSON.stringify([item.wordKey, item.meaningKey])" class="meaning-card">
@@ -40,9 +40,9 @@
         <details class="fold"><summary>详细记录</summary>
           <p>作答 {{ item.attemptCount }} 次 · 错误 {{ item.errorCount }} 次 · 错误率 {{ percent(item.errorRate) }}</p>
           <p v-for="direction in directionsOf(item)" :key="direction.label">{{ direction.label }}：{{ direction.value.attempts }} 次作答，{{ direction.value.errors }} 次错误，正确率 {{ percent(direction.value.correctRate) }}</p>
-          <p>最近作答：{{ item.lastAnsweredAt ? new Date(item.lastAnsweredAt).toLocaleString() : '暂无作答' }}<br>已记录真实遗忘：{{ item.recordedForgetCount }} 次 · 完整遗忘总数：{{ item.forgetCount === null ? '未知' : `${item.forgetCount} 次` }}</p>
+          <p>最近作答：{{ item.lastAnsweredAt ? momentLabel(item.lastAnsweredAt) : '暂无作答' }}<br>已记录真实遗忘：{{ item.recordedForgetCount }} 次 · 完整遗忘总数：{{ item.forgetCount === null ? '未知' : `${item.forgetCount} 次` }}</p>
           <p v-if="item.historyInsufficient" class="history-warning">本词义历史数据不足</p>
-          <p>本词义状态覆盖起点：{{ item.stateCoverageStart ? new Date(item.stateCoverageStart).toLocaleString() : '无可验证起点' }}<br>本词义作答覆盖起点：{{ item.answerCoverageStart ? new Date(item.answerCoverageStart).toLocaleString() : '无可验证起点' }}</p>
+          <p>本词义状态覆盖起点：{{ item.stateCoverageStart ? momentLabel(item.stateCoverageStart) : '无可验证起点' }}<br>本词义作答覆盖起点：{{ item.answerCoverageStart ? momentLabel(item.answerCoverageStart) : '无可验证起点' }}</p>
           <p>已知状态日志 {{ item.knownStateLogCount }} · 未知状态日志 {{ item.unknownStateLogCount }}</p>
         </details>
       </article>
@@ -56,6 +56,7 @@
 </template>
 <script setup lang="ts">
 import { watch } from 'vue'
+import { momentLabel } from '@shared/utils/dateTime'
 import { useVocabularyErrorProne } from '@/composables/useVocabularyErrorProne'
 import type { VocabularyErrorProneItem } from '@/types/vocabularyErrorProne'
 const props = defineProps<{ studentId?: string }>()

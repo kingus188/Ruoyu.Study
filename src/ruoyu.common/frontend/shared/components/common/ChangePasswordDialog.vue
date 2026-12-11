@@ -20,7 +20,7 @@
         <label for="change-confirm-password">确认新密码</label>
         <input id="change-confirm-password" v-model="confirmation" type="password" autocomplete="new-password" :disabled="isSubmitting" />
       </div>
-      <button type="submit" class="submit-btn" :disabled="isSubmitting">{{ isSubmitting ? '修改中...' : '修改密码' }}</button>
+      <button type="submit" class="submit-btn" :disabled="isSubmitting">{{ isSubmitting ? '修改中…' : '修改密码' }}</button>
       <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
     </form>
   </BaseDrawer>

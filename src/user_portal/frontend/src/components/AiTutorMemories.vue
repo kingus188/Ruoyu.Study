@@ -12,7 +12,7 @@
       </template>
       <template v-else>
         <p>{{ item.content }}</p>
-        <small>{{ item.kind === 'fact' ? '事实' : '推断' }} · {{ item.provenance === 'user-correction' ? '用户更正' : '对话提炼' }} · <time :datetime="item.updatedAt">{{ new Date(item.updatedAt).toLocaleString() }}</time></small>
+        <small>{{ item.kind === 'fact' ? '事实' : '推断' }} · {{ item.provenance === 'user-correction' ? '用户更正' : '对话提炼' }} · <time :datetime="item.updatedAt" :title="exactLabel(item.updatedAt)">{{ momentLabel(item.updatedAt) }}</time></small>
         <blockquote v-if="item.sourceQuote">来源原文：{{ item.sourceQuote }}</blockquote>
         <button v-if="item.sourceConversationId" type="button" @click="$emit('source', item.sourceConversationId)">查看来源对话</button>
         <div v-if="deleting === item.id" role="group" aria-label="确认删除记忆"><span>删除这条记忆？</span><button type="button" :disabled="busy" @click="deleteItem(item)">确认删除</button><button type="button" :disabled="busy" @click="deleting = null">取消</button></div>
@@ -26,6 +26,7 @@
 import { onMounted, ref, toRef, watch } from 'vue'
 import { useTutorMemories, type TutorMemory } from '../composables/useTutorMemories'
 import { useAuth } from '../composables/useAuth'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 const props = defineProps<{ sessionKey: string | null; studentId: string | null }>()
 defineEmits<{ close: []; source: [id: string] }>()
 const { apiFetch } = useAuth()

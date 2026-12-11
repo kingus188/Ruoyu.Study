@@ -33,7 +33,7 @@
           <h3>学生提交</h3>
           <span v-if="imagePaths.length" class="section-count">{{ imagePaths.length }} 张</span>
           <span v-if="submittedText" class="submission-meta">
-            <time class="submission-time" :datetime="homework.detail?.submittedAt" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
+            <time class="submission-time" :datetime="homework.detail?.submittedAt" :title="exactLabel(homework.detail?.submittedAt)" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
             <span v-if="submissionTiming" class="submission-timing" :class="`is-${submissionTiming.tone}`">{{ submissionTiming.text }}</span>
           </span>
         </div>
@@ -166,6 +166,7 @@ import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
 import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 
 const assignmentActive = ref(false)
@@ -240,28 +241,19 @@ const nudgeRequest = computed<NudgeRequest | null>(() => {
   const text = homeworkNudge(item, props.studentName, studentLink({ go: 'homework', student: props.studentId, id: item.id }), new Date())
   return text ? { key: nudgeKey('homework', props.studentId, item.id), studentName: props.studentName, text } : null
 })
-const pad = (n: number) => String(n).padStart(2, '0')
-const dayLabel = (date: Date) => {
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const days = Math.round((startOfDay(date) - startOfDay(new Date())) / 86400000)
-  if (days === 0) return '今天'
-  if (days === 1) return '明天'
-  if (days === -1) return '昨天'
-  return `${date.getMonth() + 1}月${date.getDate()}日`
-}
 const deadlineText = computed(() => {
   const value = homework.value?.deadline
   if (!value) return ''
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return ''
-  return `截止 ${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return `截止 ${momentLabel(date)}`
 })
 const submittedText = computed(() => {
   const value = homework.value?.detail?.submittedAt
   if (!value || homework.value?.status === 1) return ''
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return ''
-  return `${dayLabel(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return momentLabel(date)
 })
 /** On time, or how late the work came in, beside the submission time. */
 const submissionTiming = computed(() => {
