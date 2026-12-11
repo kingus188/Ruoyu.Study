@@ -3,6 +3,15 @@ import type { StateInline } from 'markdown-it'
 import { tex } from '@mdit/plugin-tex'
 import { renderToString } from 'katex'
 
+// Hold-back limits for a trailing formula: an inline one is released quickly, a display one may span lines.
+const INLINE_HOLD_CHARS = 120
+const DISPLAY_HOLD_CHARS = 600
+// KaTeX accepts one formula group up to this size and expands macros up to this many times.
+const KATEX_MAX_SIZE = 10
+const KATEX_MAX_EXPAND = 100
+// The formula cache keeps only the most recent entries.
+const MATH_CACHE_LIMIT = 512
+
 // Models often write display formulas inside a sentence or list item; render those inline.
 function inlineDisplay(open: string, close: string) {
   return (state: StateInline, silent: boolean) => {
@@ -43,8 +52,8 @@ export function pendingMathStart(source: string): number {
   const tail = source.slice(open)
   // Inline formulas are short and single-line; an unmatched `$` may be ordinary text such as a price,
   // so release it quickly. Display formulas may span lines but are released after a long run.
-  if (close === '$' || close === '\\)') return tail.length > 120 || tail.includes('\n') ? source.length : open
-  return tail.length > 600 ? source.length : open
+  if (close === '$' || close === '\\)') return tail.length > INLINE_HOLD_CHARS || tail.includes('\n') ? source.length : open
+  return tail.length > DISPLAY_HOLD_CHARS ? source.length : open
 }
 
 // Close bold/code markers that are still open in the paragraph being written, so a streamed
@@ -74,8 +83,8 @@ const renderMath = (content: string, displayMode: boolean) => {
     trust: false,
     throwOnError: false,
     errorColor: 'currentColor',
-    maxSize: 10,
-    maxExpand: 100,
+    maxSize: KATEX_MAX_SIZE,
+    maxExpand: KATEX_MAX_EXPAND,
     macros,
     strict: 'ignore',
     output: 'htmlAndMathml',
@@ -83,7 +92,7 @@ const renderMath = (content: string, displayMode: boolean) => {
   // Definitions affect later formulas in this reply; never skip their evaluation or reuse
   // results under changed macros. Cache ordinary formulas even inside a growing list.
   if (mathCache && reusable && defaultMacros()) {
-    if (mathCache.size >= 512) mathCache.delete(mathCache.keys().next().value!)
+    if (mathCache.size >= MATH_CACHE_LIMIT) mathCache.delete(mathCache.keys().next().value!)
     mathCache.set(key, html)
   }
   return html

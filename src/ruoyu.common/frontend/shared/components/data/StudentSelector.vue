@@ -149,9 +149,11 @@ function updatePosition() {
   const bounds = anchor.getBoundingClientRect()
   const width = panel.value.offsetWidth
   const height = panel.value.offsetHeight
+  // Open just below the top bar's edge, not over it.
+  const below = (anchor.closest<HTMLElement>('.portal-topbar') ?? anchor).getBoundingClientRect().bottom + 8
   position.value = {
     left: `${Math.max(16, Math.min(bounds.left, window.innerWidth - width - 16))}px`,
-    top: `${Math.max(16, Math.min(bounds.bottom + 12, window.innerHeight - height - 16))}px`,
+    top: `${Math.max(16, Math.min(below, window.innerHeight - height - 16))}px`,
   }
   positioned.value = true
 }
@@ -251,7 +253,7 @@ const formatMeta = (student: SharedStudent): string => {
 .student-menu :focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 @media (min-width: 1024px) {
   .student-menu-overlay:not(.is-centered) { background: transparent; }
-  .student-menu { right: auto; bottom: auto; width: 360px; max-height: calc(100dvh - 32px); padding: 0 12px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .student-menu { right: auto; bottom: auto; width: 360px; max-height: calc(100dvh - 32px); padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .is-centered .student-menu { top: 50%; left: 50%; transform: translate(-50%, -50%); }
   .menu-handle { display: none; }
   .menu-header { padding: 8px 10px; }

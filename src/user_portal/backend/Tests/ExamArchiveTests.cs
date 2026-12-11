@@ -11,6 +11,52 @@ namespace WebApi.Tests;
 public sealed class ExamArchiveTests
 {
     [Fact]
+    public async Task DetailsEditRequiresStudentMappingAndForwardsMetadata()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        var details = new { title = "Quiz", score = 0 };
+        var resource = $"exams/{id:D}/details";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/students/{Guid.NewGuid()}/{resource}", details)).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Put, resource, It.IsAny<HttpContent>(),
+            false, It.IsAny<CancellationToken>())).Returns(async (Guid _, HttpMethod _, string _, HttpContent body, bool _, CancellationToken ct) =>
+        {
+            var fields = await body.ReadFromJsonAsync<System.Text.Json.JsonElement>(ct);
+            Assert.Equal("Quiz", fields.GetProperty("title").GetString());
+            Assert.Equal(0, fields.GetProperty("score").GetInt32());
+            return new EmendaCollectionResponse("{}"u8.ToArray(), "application/json");
+        });
+        (await client.PutAsJsonAsync($"/api/students/{student}/{resource}", details)).EnsureSuccessStatusCode();
+        Assert.Single(factory.Emenda.Invocations);
+    }
+
+    [Theory]
+    [InlineData(1024, 1024)]
+    [InlineData(20000000, 15 * 1024 * 1024)]
+    public async Task PagePolicyIsStudentAuthorizedAndCapsTheAdvertisedBodySize(int upstream, int expected)
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        const string path = "worksheet-pages/policy";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{Guid.NewGuid()}/{path}")).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        var policy = new { maxUploadBytes = upstream, maxInputEdge = 16384, maxInputPixels = 48000000, targetEdge = 8192, targetPixels = 16000000 };
+        var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { success = true, data = policy });
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, path, null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse(bytes, "application/json"));
+        var response = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/students/{student}/{path}");
+        Assert.Equal(expected, response.GetProperty("data").GetProperty("maxUploadBytes").GetInt32());
+    }
+
+    [Fact]
     public async Task DeniesForeignStudentAndForwardsOnePageToEmenda()
     {
         using var factory = new AiTutorFactory();

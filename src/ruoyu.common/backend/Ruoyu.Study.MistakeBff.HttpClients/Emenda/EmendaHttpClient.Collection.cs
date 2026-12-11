@@ -18,7 +18,25 @@ public sealed partial class EmendaHttpClient
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
-            if (!response.IsSuccessStatusCode) throw Status((int)response.StatusCode);
+            if (!response.IsSuccessStatusCode)
+            {
+                var status = (int)response.StatusCode;
+                if (resource == "worksheet-pages" && status is 400 or 422 &&
+                    response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    await using var errorBody = await response.Content.ReadAsStreamAsync(budget.Token);
+                    using var error = JsonDocument.Parse(await BoundedAsync(errorBody, 4096, budget.Token));
+                    if (error.RootElement.ValueKind == JsonValueKind.Object &&
+                        error.RootElement.TryGetProperty("errorCode", out var code) && code.ValueKind == JsonValueKind.String)
+                    {
+                        if (status == 422 && code.GetString() == "image_dimensions_exceeded")
+                            throw Failure(status, "WORKSHEET_DIMENSIONS_EXCEEDED");
+                        if (status == 400 && code.GetString() == "invalid_image")
+                            throw Failure(status, "WORKSHEET_INVALID_IMAGE");
+                    }
+                }
+                throw Status(status);
+            }
             var type = response.Content.Headers.ContentType?.MediaType;
             RequireValidResponse(image ? type is "image/jpeg" or "image/png" : type == "application/json");
             await using var stream = await response.Content.ReadAsStreamAsync(budget.Token);

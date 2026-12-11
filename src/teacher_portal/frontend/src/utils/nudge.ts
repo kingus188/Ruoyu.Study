@@ -1,6 +1,13 @@
 import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 import { checkInState, isBacklog, listenGoalLabel, listenGoalMs, listeningDay, missedRun, shiftDate, silentWeek } from './dailyRoster'
 
+/** Time units used by the reminder texts. */
+const MS_PER_MINUTE = 60_000
+const MS_PER_DAY = 86_400_000
+const MS_PER_HOUR = 3_600_000
+/** Beijing is UTC+8 (ADR-0025). */
+const BEIJING_OFFSET_HOURS = 8
+
 /**
  * Reminder texts for 催一下. Each builder returns null when there is nothing to remind, which
  * also hides the button. The text speaks to the student by full name and ends with the link.
@@ -25,7 +32,7 @@ export function listeningNudge(row: ListeningRosterRow, name: string, link: stri
   if (!today || today.listenedMs === null || today.completed) return null
   const goal = listenGoalLabel(listenGoalMs(row))
   if (silentWeek(row)) return `${name}，已经一周没听课文了，今天记得听 ${goal}以上哦：${link}`
-  const minutes = Math.floor(today.listenedMs / 60000)
+  const minutes = Math.floor(today.listenedMs / MS_PER_MINUTE)
   if (minutes > 0) return `${name}，今天的听课文还没达标（已听 ${minutes} 分钟），记得听 ${goal}以上哦：${link}`
   return `${name}，今天还没听课文，记得听 ${goal}以上哦：${link}`
 }
@@ -65,7 +72,7 @@ const pad = (value: number) => String(value).padStart(2, '0')
 export function deadlineLabel(deadline: Date, now: Date): string {
   const time = `${pad(deadline.getHours())}:${pad(deadline.getMinutes())}`
   const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((day(deadline) - day(now)) / 86400000)
+  const days = Math.round((day(deadline) - day(now)) / MS_PER_DAY)
   if (days === 0) return `今天 ${time}`
   if (days === 1) return `明天 ${time}`
   return `${deadline.getMonth() + 1}月${deadline.getDate()}日 ${time}`
@@ -96,7 +103,7 @@ export function splitNudgeText(text: string): { message: string; link: string | 
 
 /** The Beijing calendar date (ADR-0025) that the 今天已催 marks belong to. */
 export function beijingDate(now: Date): string {
-  return new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10)
+  return new Date(now.getTime() + BEIJING_OFFSET_HOURS * MS_PER_HOUR).toISOString().slice(0, 10)
 }
 
 export interface NudgeMarks { date: string; keys: string[] }

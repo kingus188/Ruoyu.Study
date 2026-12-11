@@ -11,6 +11,39 @@ type Stage = 'documents' | 'structure' | 'audio'
 const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0
 const count = (value: unknown, minimum = 0) => Number.isInteger(value) && (value as number) >= minimum
 
+/** Status of an expired login. */
+const HTTP_UNAUTHORIZED = 401
+/** Status of a recording this Portal may not read for the selected student. */
+const HTTP_FORBIDDEN = 403
+/** Status of a recording that no longer exists. */
+const HTTP_NOT_FOUND = 404
+/** Status used when an answer cannot be trusted as a valid payload. */
+const HTTP_SERVICE_UNAVAILABLE = 503
+/** Deepest structure tree that is accepted from the server. */
+const MAX_TREE_DEPTH = 50
+/** Poll interval while waiting for an in-flight prefetch of the next recording. */
+const PREFETCH_POLL_MS = 100
+/** Minimum interval between two Media Session position updates. */
+const POSITION_STATE_INTERVAL_MS = 1_000
+/** Size of the WAV header in bytes; the audio samples follow it. */
+const WAV_HEADER_BYTES = 44
+/** Bytes of the RIFF chunk after its size field, without the samples. */
+const RIFF_CHUNK_BYTES = 36
+/** Number of 8-bit samples in the silent clip. */
+const SILENT_SAMPLE_COUNT = 100
+/** Sample rate of the silent clip. */
+const SILENT_SAMPLE_RATE = 8000
+/** Audio format of the silent clip (uncompressed PCM). */
+const SILENT_AUDIO_FORMAT = 1
+/** Channels of the silent clip. */
+const SILENT_CHANNELS = 1
+/** Bytes one sample frame of the silent clip takes. */
+const SILENT_BLOCK_ALIGN = 1
+/** Bits per sample of the silent clip. */
+const SILENT_BITS_PER_SAMPLE = 8
+/** Value of an 8-bit silent sample. */
+const SILENCE_SAMPLE_VALUE = 128
+
 /** File name without its extension; a name that is only an extension stays as it is. */
 export function audioTitle(fileName: string) {
   const title = fileName.replace(/\.[^./\\]+$/, '')
@@ -19,12 +52,12 @@ export function audioTitle(fileName: string) {
 
 /** A few milliseconds of 8-bit silence, played inside a tap so iOS lets the same element play later tracks. */
 function silentWav() {
-  const samples = 100, bytes = new Uint8Array(44 + samples), view = new DataView(bytes.buffer)
+  const samples = SILENT_SAMPLE_COUNT, bytes = new Uint8Array(WAV_HEADER_BYTES + samples), view = new DataView(bytes.buffer)
   const ascii = (offset: number, value: string) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)))
-  ascii(0, 'RIFF'); view.setUint32(4, 36 + samples, true); ascii(8, 'WAVEfmt '); view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 8000, true)
-  view.setUint16(32, 1, true); view.setUint16(34, 8, true); ascii(36, 'data'); view.setUint32(40, samples, true)
-  bytes.fill(128, 44)
+  ascii(0, 'RIFF'); view.setUint32(4, RIFF_CHUNK_BYTES + samples, true); ascii(8, 'WAVEfmt '); view.setUint32(16, 16, true)
+  view.setUint16(20, SILENT_AUDIO_FORMAT, true); view.setUint16(22, SILENT_CHANNELS, true); view.setUint32(24, SILENT_SAMPLE_RATE, true); view.setUint32(28, SILENT_SAMPLE_RATE, true)
+  view.setUint16(32, SILENT_BLOCK_ALIGN, true); view.setUint16(34, SILENT_BITS_PER_SAMPLE, true); ascii(36, 'data'); view.setUint32(40, samples, true)
+  bytes.fill(SILENCE_SAMPLE_VALUE, WAV_HEADER_BYTES)
   return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes))
 }
 
@@ -102,9 +135,9 @@ export function useTextbookAudio() {
   let visitId = newId(), session: ListeningSession | null = null
   const current = (epoch: number, student: string) => !disposed && generation === epoch && studentId.value === student
   const message = (failure: unknown) => failure instanceof AudioRequestError ? (
-    failure.status === 401 ? '登录已过期，请重新登录' :
-    failure.status === 403 ? '无权访问该学生的课文录音，请重新选择学生' :
-    failure.status === 404 ? '教材、课文或录音已下架或不存在，请重新选择' :
+    failure.status === HTTP_UNAUTHORIZED ? '登录已过期，请重新登录' :
+    failure.status === HTTP_FORBIDDEN ? '无权访问该学生的课文录音，请重新选择学生' :
+    failure.status === HTTP_NOT_FOUND ? '教材、课文或录音已下架或不存在，请重新选择' :
     '课文录音暂时不可用，请重试') : '课文录音暂时不可用，请重试'
 
   // Directory order: depth-first, the server's sibling order, a node's own audio before its children.
@@ -144,7 +177,7 @@ export function useTextbookAudio() {
     const response = await apiFetch(path, { signal: controller.signal, cache: 'no-store' })
     if (!response.ok) throw new AudioRequestError(response.status)
     const json = await response.json()
-    if (json?.success !== true || !Object.prototype.hasOwnProperty.call(json, 'data')) throw new AudioRequestError(503)
+    if (json?.success !== true || !Object.prototype.hasOwnProperty.call(json, 'data')) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
     return json.data as T
   }
 
@@ -375,21 +408,21 @@ export function useTextbookAudio() {
     invalidate(); documents.value = []; structure.value = []; tracks.value = []; documentId.value = ''; nodeId.value = ''
     const loaded = await catalog<{ items: TextbookDocument[] }>('documents', [`/api/textbook-audio/documents${query()}`], ([data]) => {
       if (!Array.isArray(data?.items) || data.items.some(item => !text(item?.id) || !text(item.title) || !count(item.audioCount, 1)
-        || ![item.subject, item.grade].every(value => value === null || typeof value === 'string'))) throw new AudioRequestError(503)
+        || ![item.subject, item.grade].every(value => value === null || typeof value === 'string'))) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
       // Keep the server's title order.
       documents.value = data.items; ready.value = true
     })
     if (loaded) await resume()
   }
   function validTree(nodes: unknown, depth: number): nodes is TextbookStructureNode[] {
-    return depth <= 50 && Array.isArray(nodes) && nodes.every(node => text(node?.id) && text(node.levelName) && text(node.name) && text(node.path)
+    return depth <= MAX_TREE_DEPTH && Array.isArray(nodes) && nodes.every(node => text(node?.id) && text(node.levelName) && text(node.name) && text(node.path)
       && count(node.audioCount) && validTree(node.children, depth + 1))
   }
   async function selectDocument(id: string) {
     invalidate(); documentId.value = id; nodeId.value = ''; structure.value = []; tracks.value = []
     if (!id) { ready.value = true; return }
     await catalog<{ documentId: string, nodes: TextbookStructureNode[] }>('structure', [`/api/textbook-audio/documents/${encodeURIComponent(id)}/structure${query()}`], ([data]) => {
-      if (data?.documentId !== id || !validTree(data.nodes, 1)) throw new AudioRequestError(503)
+      if (data?.documentId !== id || !validTree(data.nodes, 1)) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
       structure.value = data.nodes; ready.value = true
     })
   }
@@ -407,7 +440,7 @@ export function useTextbookAudio() {
     const loaded = await catalog<{ nodeId: string, items: TextbookNodeAudio[] }>('audio',
       sources.map(source => `/api/textbook-audio/nodes/${encodeURIComponent(source.id)}/audio${query()}`), lists => {
         if (lists.some((data, index) => data?.nodeId !== sources[index]!.id || !Array.isArray(data.items) || data.items.some(item => !text(item?.id)
-          || !text(item.fileName) || !text(item.contentType) || !count(item.sizeBytes, 1)))) throw new AudioRequestError(503)
+          || !text(item.fileName) || !text(item.contentType) || !count(item.sizeBytes, 1)))) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
         // Keep the server's order within each node; never sort by file name.
         tracks.value = lists.flatMap((data, index) => data.items.map(item => ({ id: item.id, fileName: item.fileName, contentType: item.contentType,
           sizeBytes: item.sizeBytes, nodeId: sources[index]!.id, nodeName: sources[index]!.name, nodePath: sources[index]!.path })))
@@ -480,7 +513,7 @@ export function useTextbookAudio() {
     if (data?.audioId !== track.id || !validLink(track, data.url)
       || typeof data.expiresAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(data.expiresAt)
       || !Number.isFinite(Date.parse(data.expiresAt))
-      || new Date(data.expiresAt).toISOString().slice(0, 19) !== data.expiresAt.slice(0, 19)) throw new AudioRequestError(503)
+      || new Date(data.expiresAt).toISOString().slice(0, 19) !== data.expiresAt.slice(0, 19)) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
     return { url: data.url, expiry: Date.parse(data.expiresAt) }
   }
   async function beginLink(epoch: number, student: string, playbackAttempt: number, track: TextbookTrack) {
@@ -498,7 +531,7 @@ export function useTextbookAudio() {
       const link = await fetchLink(track, student, controller)
       if (!valid() || controller.signal.aborted) return
       if (link.expiry <= Date.now()) {
-        if (renewals++ >= 1) throw new AudioRequestError(503)
+        if (renewals++ >= 1) throw new AudioRequestError(HTTP_SERVICE_UNAVAILABLE)
         await beginLink(epoch, student, playbackAttempt, track)
         return
       }
@@ -601,7 +634,7 @@ export function useTextbookAudio() {
       }
       const poll = async () => {
         if (!stable() || settled() || Date.now() - startedAt >= timeout) { resolve(); return }
-        await sleep(100)
+        await sleep(PREFETCH_POLL_MS)
         poll()
       }
       void poll()
@@ -828,7 +861,7 @@ export function useTextbookAudio() {
   function updatePositionState() {
     if (!mediaSession?.setPositionState || !player) return
     const now = Date.now()
-    if (now - positionStateAt < 1_000) return
+    if (now - positionStateAt < POSITION_STATE_INTERVAL_MS) return
     positionStateAt = now
     const total = player.duration
     if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(player.currentTime)) return

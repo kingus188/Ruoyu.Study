@@ -1,3 +1,5 @@
+// Upper bound on the characters buffered for one streamed event.
+const MAX_EVENT_CHARS = 8 * 1024 * 1024
 // Network reads, UTF-8 characters and SSE event boundaries are independent.
 export function createTutorSseDecoder(receive: (event: string, data: string) => void) {
   let line = '', event = 'message', data: string[] = [], skipLf = false, first = true, size = 0
@@ -21,7 +23,7 @@ export function createTutorSseDecoder(receive: (event: string, data: string) => 
         if (skipLf) { skipLf = false; if (character === '\n') continue }
         if (character === '\r' || character === '\n') { endLine(); skipLf = character === '\r' }
         else {
-          if (++size > 8388608) throw new Error('答疑事件超过大小限制。')
+          if (++size > MAX_EVENT_CHARS) throw new Error('答疑事件超过大小限制。')
           line += character
         }
       }

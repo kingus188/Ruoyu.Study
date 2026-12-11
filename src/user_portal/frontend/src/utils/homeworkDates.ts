@@ -1,5 +1,8 @@
 export interface HomeworkDateRange { start: string; end: string }
 
+const MS_PER_DAY = 86_400_000
+const MAX_RANGE_DAYS = 90
+
 export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -15,8 +18,8 @@ export function homeworkRangeError(range: HomeworkDateRange): string {
   if (!validDate(range.start) || !validDate(range.end)) return '请选择完整的起止日期。'
   if (range.start > range.end) return '开始日期不能晚于结束日期。'
   if (range.end > localDate()) return '结束日期不能晚于今天。'
-  const days = (Date.parse(`${range.end}T00:00:00Z`) - Date.parse(`${range.start}T00:00:00Z`)) / 86400000 + 1
-  return days > 90 ? '单次最多查询 90 天，请缩短日期范围。' : ''
+  const days = (Date.parse(`${range.end}T00:00:00Z`) - Date.parse(`${range.start}T00:00:00Z`)) / MS_PER_DAY + 1
+  return days > MAX_RANGE_DAYS ? `单次最多查询 ${MAX_RANGE_DAYS} 天，请缩短日期范围。` : ''
 }
 
 // Keep each midnight's own offset: a range crossing a DST change need not last a multiple of 24 hours.

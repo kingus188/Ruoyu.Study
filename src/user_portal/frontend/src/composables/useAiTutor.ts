@@ -21,6 +21,15 @@ interface Operation {
 const prefixes = ['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,']
 const formats = ['image/jpeg', 'image/png', 'image/webp']
 const points = (text: string) => { let count = 0; for (const _point of text) count++; return count }
+// Shared timing values: the waiting clock, the read backoff and the recovery monitors.
+const MS_PER_SECOND = 1000
+const ELAPSED_TICK_MS = 1000
+const RETRY_BACKOFF_MS = [500, 1500, 4000]
+const ADMISSION_BACKOFF_MS = [500, 1000, 2000]
+const STALE_EVENT_MS = 30000
+const MONITOR_INTERVAL_MS = 5000
+const HEARTBEAT_INTERVAL_MS = 10000
+const RECONNECT_TIMEOUT_MS = 10000
 
 // Validate the complete wire body; never trim, shorten or discard history.
 export function serializeTutorRequest(messages: TutorTurn[], conversationId?: string, turnSize = 1): string {
@@ -120,10 +129,10 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   }
   function startWaitTimer(operation: Operation, elapsed = 0) {
     elapsedSeconds.value = elapsed
-    const startedAt = performance.now() - elapsed * 1000
+    const startedAt = performance.now() - elapsed * MS_PER_SECOND
     operation.waitTimer = setInterval(() => {
-      if (current(operation)) elapsedSeconds.value = Math.floor((performance.now() - startedAt) / 1000)
-    }, 1000)
+      if (current(operation)) elapsedSeconds.value = Math.floor((performance.now() - startedAt) / MS_PER_SECOND)
+    }, ELAPSED_TICK_MS)
   }
   function bookmark(id?: string | null) {
     if (!studentId?.value || !sessionKey.value) return null
@@ -164,7 +173,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     })
   }
   async function retryRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
-    const delays = [500, 1500, 4000]
+    const delays = RETRY_BACKOFF_MS
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted()
       try { return await read() }
@@ -179,7 +188,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   async function admissionRead(request: () => Promise<Response>, signal: AbortSignal, wait: boolean) {
     let response = await request()
     if (!wait) return response
-    for (const ms of [500, 1000, 2000]) {
+    for (const ms of ADMISSION_BACKOFF_MS) {
       if (response.status !== 404 || signal.aborted) break
       await response.body?.cancel()
       await waitForConnection(ms, signal)
@@ -348,7 +357,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     own.monitor = own.runId ? setInterval(() => {
       if (!current(own) || !own.runId) return
       if (observing) {
-        if (performance.now() - own.lastEventAt! >= 30000) own.observer?.abort()
+        if (performance.now() - own.lastEventAt! >= STALE_EVENT_MS) own.observer?.abort()
         return
       }
       observing = true
@@ -361,7 +370,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
         if (event === 'terminal' || event === 'reasoning' || event === 'text'
           || event === 'snapshot' && (data.text || data.reasoning)) void reconnect()
       }).catch(() => {}).finally(() => { observing = false })
-    }, 5000) : undefined
+    }, MONITOR_INTERVAL_MS) : undefined
     const closeMonitor = () => { clearInterval(own.monitor); own.observer?.abort() }
     const users: TutorMessage[] = inputs.map(input => ({ ...input, id: ++messageId, state: 'pending' }))
     const answer: TutorMessage = { role: 'assistant', content: '', reasoning: '', id: ++messageId, state: 'pending' }
@@ -491,8 +500,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     own.lastEventAt = performance.now()
     own.monitor = setInterval(() => {
       // The recovery feed sends heartbeats every ten seconds, even during model silence.
-      if (current(own) && performance.now() - own.lastEventAt! >= 30000) void reconnect()
-    }, 10000)
+      if (current(own) && performance.now() - own.lastEventAt! >= STALE_EVENT_MS) void reconnect()
+    }, HEARTBEAT_INTERVAL_MS)
   }
   async function reconnect() {
     if (!available.value || stopCheck) return
@@ -512,7 +521,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       let run = execution.value
       if (run?.id !== id || run.status !== 'running') {
         // The POST may still be uploading. Only replace it after the Agent confirms admission.
-        const signal = AbortSignal.any([previous.controller.signal, AbortSignal.timeout(10000)])
+        const signal = AbortSignal.any([previous.controller.signal, AbortSignal.timeout(RECONNECT_TIMEOUT_MS)])
         const result = await stateRequest('executions/' + id, previous, signal)
         if (!current(previous)) return
         run = readExecution(result)

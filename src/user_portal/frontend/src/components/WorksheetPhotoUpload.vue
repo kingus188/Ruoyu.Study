@@ -1,6 +1,6 @@
 <template>
   <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length }" tabindex="-1" aria-labelledby="capture-heading"
-    :data-defer-update="preparing || busy || files.length ? '' : undefined"
+    :data-defer-update="busy || files.length ? '' : undefined"
     @dragover.prevent @drop.prevent="addPhotos(Array.from($event.dataTransfer?.files || []))">
     <header class="mistake-capture-head">
       <div class="mistake-capture-copy">
@@ -16,13 +16,13 @@
     </header>
 
     <input ref="picker" hidden type="file" accept="image/jpeg,image/png" multiple @change="picked">
-    <button v-if="!files.length" :disabled="preparing || busy" type="button" class="upload-zone" @click="picker?.click()">
+    <button v-if="!files.length" :disabled="busy" type="button" class="upload-zone" @click="picker?.click()">
       <span class="upload-zone-icon" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 8l5-5 5 5M12 3v12"/>
         </svg>
       </span>
-      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30 张 · JPG / PNG · 超过 10 MiB 的照片会自动压缩</small></span>
+      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30&nbsp;张 · JPG&nbsp;/&nbsp;PNG · 按上传限制自动调整尺寸</small></span>
       <span class="upload-zone-cta" aria-hidden="true">选择照片</span>
     </button>
     <template v-else>
@@ -34,9 +34,9 @@
           </button>
           <span class="worksheet-page-index" aria-hidden="true">{{ index + 1 }}</span>
           <div class="page-actions">
-            <button type="button" :disabled="preparing || busy || !index" :aria-label="'第 ' + (index + 1) + ' 页前移'" @click="move(index, -1)">‹</button>
-            <button type="button" :disabled="preparing || busy || index === files.length - 1" :aria-label="'第 ' + (index + 1) + ' 页后移'" @click="move(index, 1)">›</button>
-            <button type="button" :disabled="preparing || busy" :aria-label="'移除第 ' + (index + 1) + ' 页'" @click="change(files.filter((_, i) => i !== index))">×</button>
+            <button type="button" :disabled="busy || !index" :aria-label="'第 ' + (index + 1) + ' 页前移'" @click="move(index, -1)">‹</button>
+            <button type="button" :disabled="busy || index === files.length - 1" :aria-label="'第 ' + (index + 1) + ' 页后移'" @click="move(index, 1)">›</button>
+            <button type="button" :disabled="busy" :aria-label="'移除第 ' + (index + 1) + ' 页'" @click="change(files.filter((_, i) => i !== index))">×</button>
           </div>
         </li>
       </ol>
@@ -44,24 +44,23 @@
     <ImagePreview v-model:visible="previewOpen" :initial-index="previewIndex" :image-urls="previews.map(page => page.url)" />
     <div v-if="busy && !receipt" class="transfer" role="status">
       <progress :value="percent" max="100" aria-label="照片传输进度"></progress>
-      <span>{{ percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…' }}</span>
+      <span>{{ uploadStatus || (percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…') }}</span>
     </div>
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
     <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。在下方上传记录中点击「分析」开始识别。</p>
     <div v-if="files.length" class="capture-actions">
-      <button type="button" :disabled="preparing || busy || files.length >= 30" @click="picker?.click()">继续选图</button>
-      <button type="button" :disabled="preparing || busy" @click="clearPhotos">清空</button>
-      <button type="button" class="submit" :disabled="preparing || busy" @click="submitPhotos">{{ busy ? '正在提交，请稍候…' : '提交 ' + files.length + ' 张' }}</button>
+      <button type="button" :disabled="busy || files.length >= 30" @click="picker?.click()">继续选图</button>
+      <button type="button" :disabled="busy" @click="clearPhotos">清空</button>
+      <button type="button" class="submit" :disabled="busy" @click="submitPhotos">{{ busy ? '正在提交，请稍候…' : '提交 ' + files.length + ' 张' }}</button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { compressLargePhoto, maxPhotoBytes } from '../utils/chatWorksheetPhoto'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
-const props = defineProps<{ files: File[]; busy: boolean; percent: number; receipt: { id: string; count: number } | null; error: string }>()
+const props = defineProps<{ files: File[]; busy: boolean; percent: number; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
 const draft = defineModel<File[]>('draft', { required: true })
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
@@ -92,17 +91,15 @@ watch(() => props.receipt, receipt => {
 onMounted(() => {
   if (draft.value.length) emit('change', draft.value)
 })
-let selection = 0
-const preparing = ref(false)
-onBeforeUnmount(() => { selection++; urls.forEach(url => URL.revokeObjectURL(url)) })
+onBeforeUnmount(() => { urls.forEach(url => URL.revokeObjectURL(url)) })
 
 function change(files: File[]) {
   localError.value = ''
   draft.value = files
   emit('change', files)
 }
-async function addPhotos(added: File[]) {
-  if (props.busy || preparing.value || !added.length) return
+function addPhotos(added: File[]) {
+  if (props.busy || !added.length) return
   if (added.some(file => !['image/jpeg', 'image/png'].includes(file.type) || !file.size)) {
     localError.value = '本次选择未添加。请选择非空的 JPG 或 PNG。'
     return
@@ -111,22 +108,7 @@ async function addPhotos(added: File[]) {
     localError.value = '本次选择未添加。一组最多 30 张，还可添加 ' + (30 - props.files.length) + ' 张。'
     return
   }
-  if (added.every(file => file.size <= maxPhotoBytes)) { change([...props.files, ...added]); return }
-  const own = ++selection
-  preparing.value = true
-  try {
-    const pages: File[] = []
-    for (const file of added) {
-      const blob = await compressLargePhoto(file)
-      if (own !== selection) return
-      pages.push(blob === file ? file : new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' }))
-    }
-    change([...props.files, ...pages])
-  } catch (error) {
-    if (own === selection) localError.value = error instanceof Error ? error.message : '照片处理失败，请重新选择。'
-  } finally {
-    if (own === selection) preparing.value = false
-  }
+  change([...props.files, ...added])
 }
 function picked(event: Event) {
   const input = event.target as HTMLInputElement
@@ -146,7 +128,7 @@ function submitPhotos() {
   emit('submit')
 }
 function startResubmission(status: string) {
-  if (props.busy || preparing.value) { panel.value?.focus(); return }
+  if (props.busy) { panel.value?.focus(); return }
   if (props.files.length && !window.confirm('要重新选择整组照片吗？当前待提交的照片将被清空。')) return
   change([])
   mode.value = status
@@ -203,6 +185,10 @@ defineExpose({ startResubmission })
 h2 {
   font: 600 clamp(19px, 2.4vw, 24px)/1.35 var(--font-display);
   letter-spacing: 0.02em;
+  /* Wrap at the "·" and "、" between phrases, in even lines, so no word such as 可以 is split. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 p {

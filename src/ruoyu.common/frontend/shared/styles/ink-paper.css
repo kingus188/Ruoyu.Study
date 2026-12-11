@@ -117,6 +117,13 @@ h2 {
   letter-spacing: 0.03em;
 }
 
+/* A wrapped heading never leaves one character alone on its last line. */
+h1,
+h2,
+h3 {
+  text-wrap: pretty;
+}
+
 .record-photo-zoom {
   position: absolute;
   top: 0;
@@ -317,10 +324,12 @@ textarea::placeholder {
 
 /* existing global helpers */
 
-/* Global toast: an ink-on-paper slip under the top bar, centred over the content column
-   (not the whole window, which would push it towards the navigation rail on desktop). */
+/* Fixed, not absolute: with no positioned ancestor an absolute region sits at its static spot
+   after the scrolled content and stretches the document, adding a second page-level scrollbar. */
 .global-toast-live {
-  position: absolute;
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   margin: -1px;
@@ -331,6 +340,8 @@ textarea::placeholder {
   border: 0;
 }
 
+/* Global toast: an ink-on-paper slip under the top bar, centred over the content column
+   (not the whole window, which would push it towards the navigation rail on desktop). */
 .global-toast {
   --toast-accent: var(--ink-soft);
   --toast-center: 50%;

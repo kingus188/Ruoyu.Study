@@ -1,6 +1,15 @@
-import { worksheetPageUploader } from './worksheetPages'
+import { WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
+
+// Limits the workspace works within: list polling, upload intake and request payloads.
+const LIST_READ_BUDGET = 30
+const MAX_LIST_PAGE = 100
+const ACTIVE_POLL_DELAY_MS = 4000
+const IDLE_POLL_DELAY_MS = 15000
+const MAX_UPLOAD_FILES = 30
+const MAX_INSTRUCTION_LENGTH = 2000
+const MAX_RETRY_ATTEMPTS = 5
 
 interface WorkspaceProps { studentId: string; sessionKey: string; reviewer?: boolean; fetcher: EmendaFetcher }
 interface Envelope<T> { success: boolean; data: T; hasMore?: boolean; errorCode?: string }
@@ -18,7 +27,7 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_START_UNAVAILABLE') return '错题分析服务暂未开放手动开始，请稍后再试。'
     if (error.code === 'EMENDA_NOT_STARTED') return '这组照片还没有开始分析，请在上传记录中点击「分析」。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
-    if (error.status === 413) return '失败：图片过大，请每张控制在 15 MiB 以内。'
+    if (error.status === 413) return '失败：请求超过服务端大小限制。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
     if (error.status === 404) return '失败：记录不存在或已移除。'
     if (error.status >= 500) return '暂不可用：错题分析服务未能响应，请稍后手动重试。'
@@ -59,7 +68,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
   // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
-  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= 5 || selected.value?.errorCode === 'attempts_exhausted')
+  const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= MAX_RETRY_ATTEMPTS || selected.value?.errorCode === 'attempts_exhausted')
   const questions = computed(() => (selected.value?.questions ?? []).filter(view => !outsideReviewSubjects(view)))
   const sourceOrder = computed(() => new Map(selected.value?.sources.map((source, index) => [source.id, index])))
   function firstSourceIndex(view: EmendaQuestionView) {
@@ -68,7 +77,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const reviewQuestions = computed(() => questions.value.filter(isRecognizedMistake).sort((a, b) => firstSourceIndex(a) - firstSourceIndex(b)))
   const version = computed(() => selected.value?.version ?? 0)
   const admission = ref<{ id: string; count: number } | null>(null)
-  const uploadPercent = ref(0)
+  const uploadPercent = ref(0), uploadStatus = ref('')
   const uploadError = ref('')
   const files = ref<File[]>([]), uploading = ref(false), writing = ref(false)
   const items = ref<Record<string, Item>>({})
@@ -77,7 +86,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   let epoch = 0, detailEpoch = 0, listEpoch = 0, disposed = false
   let rootController = new AbortController(), detailController = new AbortController()
   let listPoll: number | undefined
-  let listReadsRemaining = 30
+  let listReadsRemaining = LIST_READ_BUDGET
   const learnerPages = new Map<number, EmendaJob[]>()
   const unlisted = new Map<string, EmendaJob>()
   const listError = ref('')
@@ -120,7 +129,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
     clearTimeout(listPoll)
-    learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = 30
+    learnerPages.clear(); unlisted.clear(); listError.value = ''; listReadsRemaining = LIST_READ_BUDGET
     startingIds.value = []; startError.value = ''; startErrorJob.value = ''
     admission.value = null
     options.value = null; discoveryError.value = ''; error.value = ''; notice.value = ''; jobs.value = []
@@ -179,10 +188,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     return read.finally(() => { if (listRead === read) listRead = undefined })
   }
   async function readJobs(target: number, polling: boolean) {
-    if (!visible.value || target < 1 || target > 100) return
+    if (!visible.value || target < 1 || target > MAX_LIST_PAGE) return
     const generation = epoch, list = ++listEpoch
     clearTimeout(listPoll)
-    if (!polling) listReadsRemaining = 30
+    if (!polling) listReadsRemaining = LIST_READ_BUDGET
     listing.value = true
     listError.value = ''
     try {
@@ -213,7 +222,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     clearTimeout(listPoll)
     if (!visible.value) return
     if (jobs.value.some(active) || selected.value) {
-      const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? 4000 : 15000
+      const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? ACTIVE_POLL_DELAY_MS : IDLE_POLL_DELAY_MS
       listPoll = window.setTimeout(() => void loadJobs(page.value, true), delay)
     }
   }
@@ -329,8 +338,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (uploading.value) return
     error.value = ''; notice.value = ''
     uploadError.value = ''
-    if (next.length > 30 || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0 || file.size > 15 * 1024 * 1024)) {
-      uploadError.value = '请选择 1 至 30 张 JPEG / PNG 图片，每张不超过 15 MiB。'; return
+    if (next.length > MAX_UPLOAD_FILES || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0)) {
+      uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片。`; return
     }
     admission.value = null
     files.value = [...next]
@@ -345,8 +354,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     try {
       const signal = rootController.signal
       const pages = await uploadPages(studentId, submitted,
-        async (path, init) => (await json<{ imageId: string }>(path, init, signal)).data,
-        percent => { if (isCurrent(generation)) uploadPercent.value = percent })
+        (path, init) => props.fetcher(path, { ...init, signal }),
+        percent => { if (isCurrent(generation)) uploadPercent.value = percent },
+        message => { if (isCurrent(generation)) uploadStatus.value = message })
       if (!isCurrent(generation)) return
       const result = await json<EmendaJob>(`${base()}/extractions?${studentQuery()}`, {
         method: 'POST', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
@@ -359,7 +369,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       void loadJobs()
     } catch (cause) {
       if (isCurrent(generation)) {
-        uploadError.value = cause instanceof RequestFailure && cause.status === 400
+        uploadError.value = cause instanceof WorksheetUploadError ? cause.message : cause instanceof RequestFailure && cause.status === 400
           ? '错题分析服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
           : failureText(cause)
       }
@@ -488,7 +498,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function reanalyze(text: string) {
     const job = selected.value, instruction = text.trim()
-    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > 2000) return
+    if (!job || job.status !== 'Succeeded' || active(job) || !job.sources.length || !options.value?.canReanalyze || writing.value || instruction.length > MAX_INSTRUCTION_LENGTH) return
     const generation = epoch, detail = detailEpoch
     const prior = reanalysisKeys.get(job.id)
     const key = prior?.version === job.version && prior.instruction === instruction ? prior.key : requestKey()
@@ -536,7 +546,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (!options.value?.canAdjustQuestion || !job || active(job) || job.status !== 'Succeeded' || job.version < 1 || writing.value || detailLoading.value ||
         outsideReviewSubjects(view) || view.itemDeleted || !isJudgedMistake(view) || !view.itemId ||
         item?.reviewStatus !== 1 || normalizedEmendaId(item.id) !== normalizedEmendaId(view.itemId) || itemErrors.value[id] ||
-        !instruction || instruction.length > 2000) return
+        !instruction || instruction.length > MAX_INSTRUCTION_LENGTH) return
     const generation = epoch, detail = detailEpoch, target = job.id + '/' + id
     const prior = adjustmentKeys.get(target)
     const key = prior?.version === job.version && prior.itemId === view.itemId && prior.instruction === instruction ? prior.key : requestKey()
@@ -603,5 +613,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

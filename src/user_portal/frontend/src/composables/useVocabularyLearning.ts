@@ -5,6 +5,15 @@ import type { VocabularyToday, VocabularyMode, VocabularyQuestion, VocabularyNex
 import { teacherAdjustedDay } from '../types/vocabulary'
 import { newId } from '../utils/uuid'
 
+/** Student picks the day from its own Beijing clock (ADR-0025). */
+const BEIJING_OFFSET_MINUTES = 480
+/** A teacher adjustment notice stays this many days by the client clock. */
+const TEACHER_ADJUSTED_WINDOW_DAYS = 7
+/** The reported answering time never exceeds one day. */
+const MAX_ELAPSED_MS = 86400000
+/** The start screen re-reads today's progress every minute. */
+const DAY_REFRESH_INTERVAL_MS = 60_000
+
 class LearningError extends Error {
   constructor(public status: number, public code: string) { super('Learning request failed') }
 }
@@ -90,7 +99,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
   const nextMode = computed(() => canStartExtra.value &&
     (mode.value !== 'extra' || finished.value === 'extra-batch-completed') ? 'extra' : null)
   // Teacher adjustment notice stays only for 7 days by the client clock; free review has no snapshot.
-  const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, 7))
+  const teacherAdjusted = computed(() => teacherAdjustedDay(today.value?.teacherAdjustedAt, TEACHER_ADJUSTED_WINDOW_DAYS))
   // An unanswered plan question stays hidden once the plan ends; free questions and scored results remain visible.
   const questionVisible = computed(() => !!question.value && (!noPlan.value || freeQuestion.value || !!result.value))
   const { audioLoading, audioMessage, playAudio, automaticAudio, clearAudio } = useQuestionAudio(
@@ -99,7 +108,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
   const current = (epoch: number, id: string) => !disposed && generation === epoch && studentId.value === id
   function localTime() {
     // Compatibility hints only: Student chooses the day from its own Beijing clock.
-    return { localDate: today.value?.localDate ?? '2000-01-01', tzOffsetMinutes: 480 }
+    return { localDate: today.value?.localDate ?? '2000-01-01', tzOffsetMinutes: BEIJING_OFFSET_MINUTES }
   }
   const query = () => new URLSearchParams(Object.entries(localTime()).map(([key, value]) => [key, String(value)])).toString()
   async function request<T>(path: string, controller: AbortController, body?: object): Promise<T> {
@@ -256,7 +265,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
     if (fillLetters && !canSubmitLetters.value || optionId && isSpelling.value) return
     if (!pendingAnswer) {
       selectedOption.value = optionId; answerLocked.value = true
-      pendingAnswer = { ...(fillLetters ? { letters: [...letters.value] } : optionId ? { optionId } : { unknown: true }), elapsedMs: Math.min(86400000, Math.max(0, Date.now() - started)), ...localTime() }
+      pendingAnswer = { ...(fillLetters ? { letters: [...letters.value] } : optionId ? { optionId } : { unknown: true }), elapsedMs: Math.min(MAX_ELAPSED_MS, Math.max(0, Date.now() - started)), ...localTime() }
     }
     const issued = question.value.id, body = pendingAnswer
     await run(async (controller, id, valid) => {
@@ -324,7 +333,7 @@ export function useVocabularyLearning(dailyEnabled = true) {
     letters.value = isSpelling.value ? (value?.pattern ?? []).filter(char => char === null).map(() => '') : []
   }, { flush: 'sync' })
   if (dailyEnabled) watch(studentId, () => { reset(); void refresh() }, { immediate: true, flush: 'sync' })
-  const dayRefresh = dailyEnabled ? setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, 60_000) : undefined
+  const dayRefresh = dailyEnabled ? setInterval(() => { if (!studying.value && (typeof document === 'undefined' || document.visibilityState === 'visible')) void refresh() }, DAY_REFRESH_INTERVAL_MS) : undefined
   onUnmounted(() => { clearInterval(dayRefresh); disposed = true; reset() })
   const dailyAvailable = computed(() => noPlan.value ? !!reviews.value?.allDue : !!today.value && !!dailyMode(today.value))
   return { extraBatch, canStartExtra, dailyAvailable, dailyProgress, studying, finished, answered, answeredCorrect, newWordProgress, progress, nextMode, start, exit, letters, composing, isSpelling, showsTargetWord, canSubmitLetters, submitLetters, audioLoading, audioMessage, playAudio, isLoggedIn, showLogin, openStudentSelector, studentId, today, reviews, freeQuestion, question, result, loading, error, notice, noPlan, expired, mode, selectedOption, answerLocked, recommended, questionVisible, teacherAdjusted, refresh, dailyWords, followPractice, next, answer, shortcut, retry: async () => { if (retryAction) await retryAction() } }

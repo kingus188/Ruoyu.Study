@@ -63,8 +63,8 @@
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
-        <template #upload="{ files, busy, percent, admission, error, change, submit }">
-          <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent"
+        <template #upload="{ files, busy, percent, uploadStatus, admission, error, change, submit }">
+          <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, hasMore, loadMore, options }">

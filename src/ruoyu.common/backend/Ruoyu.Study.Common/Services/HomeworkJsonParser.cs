@@ -155,32 +155,8 @@ public static class HomeworkJsonParser
             if (node == null)
                 return Invalid();
 
-            switch (field.Type)
-            {
-                case FieldType.String:
-                    if (!TryGetString(node, out var strVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = strVal;
-                    break;
-
-                case FieldType.Int:
-                    if (!TryGetInt(node, out var intVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = intVal;
-                    break;
-
-                case FieldType.Decimal:
-                    if (!TryGetDecimal(node, out var decimalVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = decimalVal;
-                    break;
-
-                case FieldType.StringArray:
-                    if (!TryGetStringArray(node, out var arrVal))
-                        return Invalid();
-                    normalized[field.CanonicalName] = new JsonArray(arrVal.Select(v => JsonValue.Create(v)!).ToArray());
-                    break;
-            }
+            if (!TryNormalizeField(node, field, normalized))
+                return Invalid();
 
             if (extractStudentId && string.Equals(field.CanonicalName, "studentId", StringComparison.Ordinal))
             {
@@ -191,6 +167,42 @@ public static class HomeworkJsonParser
         }
 
         return new ParseResult { IsValid = true, Normalized = normalized, StudentId = studentId };
+    }
+
+    /// <summary>
+    /// Copies a present node into the normalized object using the field's declared type.
+    /// Returns false when the value does not match the declared type.
+    /// </summary>
+    private static bool TryNormalizeField(JsonNode node, FieldDefinition field, JsonObject normalized)
+    {
+        switch (field.Type)
+        {
+            case FieldType.String:
+                if (!TryGetString(node, out var strVal))
+                    return false;
+                normalized[field.CanonicalName] = strVal;
+                break;
+
+            case FieldType.Int:
+                if (!TryGetInt(node, out var intVal))
+                    return false;
+                normalized[field.CanonicalName] = intVal;
+                break;
+
+            case FieldType.Decimal:
+                if (!TryGetDecimal(node, out var decimalVal))
+                    return false;
+                normalized[field.CanonicalName] = decimalVal;
+                break;
+
+            case FieldType.StringArray:
+                if (!TryGetStringArray(node, out var arrVal))
+                    return false;
+                normalized[field.CanonicalName] = new JsonArray(arrVal.Select(v => JsonValue.Create(v)!).ToArray());
+                break;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -211,6 +223,10 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Compares two values of the same declared type. Two null nodes are equivalent;
+    /// otherwise the typed values must match.
+    /// </summary>
     private static bool AreEquivalent(JsonNode? left, JsonNode? right, FieldType type)
     {
         if (left == null || right == null)
@@ -272,6 +288,10 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Safely reads a decimal through <c>JsonValue.TryGetValue&lt;T&gt;()</c>.
+    /// Non-decimal JSON values return false.
+    /// </summary>
     private static bool TryGetDecimal(JsonNode node, out decimal value)
     {
         if (node is JsonValue jsonValue && jsonValue.TryGetValue<decimal>(out var decimalValue))
@@ -312,6 +332,9 @@ public static class HomeworkJsonParser
         return false;
     }
 
+    /// <summary>
+    /// Builds the invalid parse result returned for every rejected request.
+    /// </summary>
     private static ParseResult Invalid() => new() { IsValid = false };
 
     /// <summary>

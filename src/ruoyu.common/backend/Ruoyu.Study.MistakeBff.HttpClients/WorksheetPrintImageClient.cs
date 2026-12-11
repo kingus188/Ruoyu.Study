@@ -13,7 +13,17 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
 {
     private const int ImageLimit = 16 * 1024 * 1024;
     private const int MaxRegions = 8;
-    private static readonly SemaphoreSlim Slots = new(2, 2);
+
+    /// <summary>Number of worksheet requests allowed to run at the same time.</summary>
+    private const int MaxConcurrentRequests = 2;
+
+    /// <summary>Seconds allowed for localization and review combined.</summary>
+    private const int RequestTimeoutSeconds = 180;
+
+    /// <summary>Maximum bytes buffered from each model response before parsing.</summary>
+    private const int ResponseBufferBytes = 32 * 1024;
+
+    private static readonly SemaphoreSlim Slots = new(MaxConcurrentRequests, MaxConcurrentRequests);
     private const string Prompt = """
         Locate the printed figures needed to answer this exam question, including graphs, diagrams,
         tables, photos and graphical choices. Return JSON only, exactly one of:
@@ -87,7 +97,7 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
             throw new Failure(503, "invalid_configuration");
         if (mediaType is not ("image/png" or "image/jpeg" or "image/webp")) throw new Failure(422, "unsupported_media_type");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(180));
+        deadline.CancelAfter(TimeSpan.FromSeconds(RequestTimeoutSeconds));
         ct = deadline.Token;
         if (!await Slots.WaitAsync(0, ct)) throw new Failure(429, "capacity_exhausted");
         try
@@ -148,7 +158,7 @@ public sealed class WorksheetPrintImageClient(HttpClient http, IConfiguration co
         });
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode) throw new Failure(response.StatusCode == HttpStatusCode.TooManyRequests ? 429 : 502, "provider_status");
-        await response.Content.LoadIntoBufferAsync(32 * 1024, ct);
+        await response.Content.LoadIntoBufferAsync(ResponseBufferBytes, ct);
         using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
         return ReadResult(body.RootElement);
     }

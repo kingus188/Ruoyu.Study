@@ -43,6 +43,7 @@ function page(handler, extra = {}) {
   return { props, ui, calls, timers, created, revoked, document, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
 function routes(url, options, state = {}) {
+  if (url.endsWith('/worksheet-pages/policy')) return ok({ maxUploadBytes: 15728640, maxInputEdge: 16384, maxInputPixels: 48000000, targetEdge: 8192, targetPixels: 16000000 })
   if (url.endsWith('/worksheet-pages')) return ok({ imageId: options.body.name })
   if (url.endsWith('/options')) return ok({ enabled: true, canUpload: true, canReview: true })
   if (/\/extractions\?/.test(url)) return ok([state.job || job()], { hasMore: false })
@@ -108,7 +109,7 @@ test('multi-source one-question preserves exact part order and duplicate/HTML-lo
   first.resolve(new Response(new Blob(['first'], { type: 'image/png' })))
   await Promise.all([opening, loading])
   const html = await p.html(); assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.doesNotMatch(html, /<img src=x/)
-  assert.match(html, /题号 <span[^>]*>未知/); assert.equal((html.match(/class="question-number">&lt;img/g) || []).length, 2)
+  assert.match(html, /class="question-number">题号未知</); assert.equal((html.match(/class="question-number">第 &lt;img/g) || []).length, 2)
   assert.ok(html.indexOf(p.ui.images.value['crop:2:q1:0@detailUrl'].url) < html.indexOf(p.ui.images.value['crop:2:q1:1@detailUrl'].url))
   assert.ok(!p.calls.some(call => call.url.includes('/sources/')))
   await flush()
@@ -169,7 +170,7 @@ test('teacher keeps all originals and never renders or fetches a foreign candida
   await p.ui.openJob('job1')
   const html = await p.html()
   assert.match(html, /aria-label="原图"/)
-  assert.match(html, /数学 · 初一/)
+  assert.match(html, /data-subject="2"/); assert.match(html, /class="subject-chip">数学<\/span>\s+<span class="grade">初一</)
   assert.match(html, />\s*确认\s*</)
   assert.doesNotMatch(html, /data-question-id="english"|仅查看/)
   assert(!p.calls.some(call => call.url.includes('/english/images/')))
@@ -216,6 +217,37 @@ test('a failed page retries independently and reordered receipts publish one man
   p.dispose()
 })
 
+test('local decoder failure falls back within bounds and identifies an oversized original', async () => {
+  const policy = { maxUploadBytes: 5, maxInputEdge: 100, maxInputPixels: 10000, targetEdge: 50, targetPixels: 2500 }
+  const p = page((url, options) => url.endsWith('/policy') ? ok(policy) : routes(url, options))
+  await flush()
+  const files = ['small', 'excess'].map(name => new File([name], name + '.jpg', { type: 'image/jpeg' }))
+  p.ui.chooseFiles(files)
+  await p.ui.upload()
+  assert.deepEqual(p.calls.filter(c => c.options.method === 'PUT').map(c => c.options.body), [files[0]])
+  assert.match(p.ui.uploadError.value, /第 2 张（excess.jpg）.*6 字节.*5 字节/)
+  p.dispose()
+})
+
+test('a tightened policy refreshes only the rejected page and keeps the earlier receipt', async () => {
+  let reads = 0, writes = 0
+  const p = page((url, options) => {
+    if (url.endsWith('/policy')) return ok({ maxUploadBytes: ++reads === 1 ? 100 : 50,
+      maxInputEdge: 100, maxInputPixels: 10000, targetEdge: 80, targetPixels: 6000 })
+    if (options.method === 'PUT' && ++writes === 2) return fail(422, 'WORKSHEET_DIMENSIONS_EXCEEDED')
+    if (options.method === 'POST') return ok(job(), {}, 202)
+    return routes(url, options)
+  })
+  await flush()
+  const photos = ['a', 'b'].map(name => new File([name], name + '.jpg', { type: 'image/jpeg' }))
+  p.ui.chooseFiles(photos)
+  await p.ui.upload()
+  assert.equal(reads, 2)
+  assert.deepEqual(p.calls.filter(c => c.options.method === 'PUT').map(c => c.options.body.name), ['a.jpg', 'b.jpg', 'b.jpg'])
+  assert.equal(p.ui.admission.value.count, 2)
+  p.dispose()
+})
+
 for (const stage of ['fetch', 'json']) test(`account change rejects stale upload ${stage}, progress and finally while a new upload is pending`, async () => {
   const old = deferred(), current = deferred()
   let writes = 0
@@ -237,6 +269,7 @@ for (const stage of ['fetch', 'json']) test(`account change rejects stale upload
   assert.equal(p.ui.files.value.length, 0)
   p.ui.chooseFiles([new File(['new account'], 'current.png', { type: 'image/png' })])
   const currentUpload = p.ui.upload()
+  await flush()
   const currentRequest = p.calls.at(-1).options
   currentRequest.onUploadProgress(17)
   oldRequest.onUploadProgress(88)
@@ -271,7 +304,12 @@ test('read-only discovery preserves the workspace without permitting photo uploa
 
 test('30 ordered exam photos create one job and an oversized selection preserves the draft', async () => {
   const response = deferred()
-  const p = page((url, options) => options.method === 'POST' ? response.promise : routes(url, options))
+  const firstPage = deferred()
+  let first = true
+  const p = page((url, options) => {
+    if (options.method === 'PUT' && first) { first = false; return firstPage.promise }
+    return options.method === 'POST' ? response.promise : routes(url, options)
+  })
   await flush()
   const photos = Array.from({ length: 30 }, (_, i) => new File(['page'], String(i + 1) + '.png', { type: 'image/png' }))
   p.ui.chooseFiles(photos)
@@ -279,10 +317,12 @@ test('30 ordered exam photos create one job and an oversized selection preserves
   assert.match(p.ui.uploadError.value, /30/)
   assert.equal(p.ui.files.value.length, 30)
   const submitting = p.ui.upload()
+  await flush()
   const request = p.calls.at(-1).options
   request.onUploadProgress(61)
   assert.equal(p.ui.uploadPercent.value, 2)
   request.onUploadProgress(100)
+  firstPage.resolve(ok({ imageId: photos[0].name }))
   assert.equal(p.ui.admission.value, null)
   await p.ui.upload()
   response.resolve(ok(job(), {}, 202))

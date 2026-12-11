@@ -8,6 +8,12 @@ public sealed class DecodedImage : IDisposable
     private readonly MagickImageCollection _frames;
     private readonly uint _jpegQuality;
 
+    /// <summary>Scale of the normalized crop coordinates (0-1000).</summary>
+    private const int CoordinateScale = 1000;
+
+    /// <summary>Offset that rounds a scaled crop edge up to the next pixel.</summary>
+    private const int CoordinateRoundingOffset = CoordinateScale - 1;
+
     internal DecodedImage(byte[] bytes)
     {
         ImageDecoderPolicy.EnsureInitialized();
@@ -85,14 +91,14 @@ public sealed class DecodedImage : IDisposable
     /// <summary>Crop a question in displayed orientation, in normalized 0–1000 coordinates.</summary>
     public (byte[] Data, int Width, int Height) CropQuestion(int x1, int y1, int x2, int y2)
     {
-        if (x1 < 0 || y1 < 0 || x2 > 1000 || y2 > 1000 || x1 >= x2 || y1 >= y2)
+        if (x1 < 0 || y1 < 0 || x2 > CoordinateScale || y2 > CoordinateScale || x1 >= x2 || y1 >= y2)
             throw new ArgumentException("Invalid question region.");
         using var image = _frames[0].Clone();
         image.AutoOrient();
-        var left = (int)((long)x1 * image.Width / 1000);
-        var top = (int)((long)y1 * image.Height / 1000);
-        var right = (int)(((long)x2 * image.Width + 999) / 1000);
-        var bottom = (int)(((long)y2 * image.Height + 999) / 1000);
+        var left = (int)((long)x1 * image.Width / CoordinateScale);
+        var top = (int)((long)y1 * image.Height / CoordinateScale);
+        var right = (int)(((long)x2 * image.Width + CoordinateRoundingOffset) / CoordinateScale);
+        var bottom = (int)(((long)y2 * image.Height + CoordinateRoundingOffset) / CoordinateScale);
         var width = right - left;
         var height = bottom - top;
         if (width <= 0 || height <= 0) throw new ArgumentException("Question region is empty.");

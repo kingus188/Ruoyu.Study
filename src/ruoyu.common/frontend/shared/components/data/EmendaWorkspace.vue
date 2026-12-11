@@ -5,7 +5,7 @@
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题分析服务暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
-  <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
+  <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
   <slot name="records" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
   <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header class="detail-head">
@@ -57,11 +57,15 @@
               </details>
             </section>
             <p v-if="detailLoading && !reviewQuestions.length" role="status">正在读取识题结果…</p>
-            <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id" tabindex="-1" :aria-label="`题号 ${view.question.questionNumber || '未知'}`">
+            <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
+              :data-subject="subjects[view.question.subject] ? view.question.subject : undefined" tabindex="-1" :aria-label="questionLabel(view)">
               <div class="question-head">
                 <div class="question-title">
-                  <h3>题号 <span class="question-number">{{ view.question.questionNumber || '未知' }}</span></h3>
-                  <span class="subject">{{ subjects[view.question.subject] || '未知学科' }} · {{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>
+                  <h3>
+                    <span class="subject-chip">{{ subjects[view.question.subject] || '未知学科' }}</span>{{ ' ' }}
+                    <span class="grade">{{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>{{ ' ' }}
+                    <span class="question-number">{{ view.question.questionNumber ? `第 ${view.question.questionNumber} 题` : '题号未知' }}</span>
+                  </h3>
                   <small v-if="view.question.outcome === 'unknown'">作答结果待核实</small>
                   <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                 </div>
@@ -166,7 +170,7 @@ import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../c
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
@@ -281,6 +285,10 @@ const grades: Record<number, string> = {
   1: '一年级', 2: '二年级', 3: '三年级', 4: '四年级', 5: '五年级', 6: '六年级',
   7: '初一', 8: '初二', 9: '初三', 10: '高一', 11: '高二', 12: '高三',
 }
+function questionLabel({ question }: EmendaQuestionView) {
+  const number = question.questionNumber ? `第 ${question.questionNumber} 题` : '题号未知'
+  return `${subjects[question.subject] || '未知学科'} ${grades[question.grade ?? 0] || '年级未识别'} ${number}`
+}
 function reviewLabel(status: number) { return ({ 1: '待确认', 2: '已确认', 3: '已退回（历史记录）' } as Record<number, string>)[status] || '状态待核对' }
 function formatTime(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { hour12: false }) }
 defineExpose({ refreshUploads, openUpload: showDetail })
@@ -320,7 +328,7 @@ defineExpose({ refreshUploads, openUpload: showDetail })
 .detail-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 3px 3px 20px; scrollbar-width: thin; }
 h3 { font: 600 1rem/1.45 var(--font-sans); }
 h4 { font-size: 15px; }
-.muted, small, figcaption, .subject { font-size: 13px; color: var(--ink-muted); }
+.muted, small, figcaption { font-size: 13px; color: var(--ink-muted); }
 .muted { margin-block: 6px; }
 button { font: inherit; color: inherit; max-width: 100%; }
 button {
@@ -359,7 +367,20 @@ summary { cursor: pointer; padding-block: 10px; }
 .failure-code { margin-top: 14px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 13px; }
 .failure-code summary { width: fit-content; }
 .failure-code code { overflow-wrap: anywhere; }
-.question { container-type: inline-size; margin-top: 10px; padding: 10px 16px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); }
+/* Each subject keeps one hue, so a change between neighbouring cards is visible before its name is read. */
+.question { --subject: #646d66; container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
+.question[data-subject="1"] { --subject: #b14a33; }
+.question[data-subject="2"] { --subject: #2f5f9e; }
+.question[data-subject="3"] { --subject: #93600f; }
+.question[data-subject="4"] { --subject: #17727c; }
+.question[data-subject="5"] { --subject: #6c4b9e; }
+.question[data-subject="6"] { --subject: #4a7a28; }
+.question[data-subject="7"] { --subject: #86553a; }
+.question[data-subject="8"] { --subject: #25729a; }
+.question[data-subject="9"] { --subject: #a13d69; }
+.subject-chip { padding: 1px 9px; border-radius: 6px; background: var(--subject); color: white; font-weight: 600; letter-spacing: .06em; }
+.question-title .grade { color: var(--ink); font-weight: 600; }
+.question-title .question-number { color: var(--ink-muted); font-size: .8125rem; font-weight: 400; }
 .question-head { margin-bottom: 6px; }
 .readback-warning { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding: 6px 12px; background: var(--paper); border-radius: var(--radius-sm); font-size: 14px; }
 .readback-warning button { color: var(--color-brand); }
@@ -374,8 +395,7 @@ summary { cursor: pointer; padding-block: 10px; }
 .remove-icon { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 50%; }
 .remove-icon::before { content: ''; width: 7px; height: 1.5px; background: currentColor; }
 .question-title { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.question-title .subject { color: var(--color-text-secondary); font-size: .8125rem; }
-.question-head h3 { font: 600 1.125rem/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.question-head h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font: 600 1rem/1.6 var(--font-sans); font-variant-numeric: tabular-nums; }
 .question-number, .question-statement, .root-cause { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recognition-summary { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; overflow: hidden; padding: 7px 14px; margin-bottom: 5px; gap: 10px; border-radius: 14px; color: #fffdf5; background-color: #294d40; background-image: repeating-linear-gradient(0deg, transparent 0 19px, #ffffff0c 19px 20px), repeating-linear-gradient(90deg, transparent 0 19px, #ffffff0c 19px 20px); }
 .recognition-summary h3 { margin-top: 2px; font: 400 1.0625rem/1.5 var(--font-sans); }
@@ -422,8 +442,7 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .detail-head { min-height: 48px; gap: 3px; flex-wrap: wrap; }
   .detail-head small { font-size: .75rem; }
   .question-head { gap: 6px; }
-  .question-head h3 { font-size: 1.0625rem; }
-  .question { padding: 7px 10px 10px; }
+  .question { padding: 7px 10px 10px 14px; }
   .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 7px 12px; }
   .task-hint { grid-area: 1 / 2; justify-self: end; color: var(--color-brand); }
 }

@@ -139,7 +139,7 @@ async function run() {
       }
 
       await portal.open()
-      await card(12).getByText('数学 · 初一', {exact:true}).waitFor()
+      await card(12).getByRole('heading',{name:'数学 初一 第 12 题',exact:true}).waitFor()
       const countHeading = count => p.getByRole('heading',{name:('识别')+' 3 题 · 收录 '+count+' 题',exact:true})
       await countHeading(1).waitFor()
       const savedCause = '错因：没有把分配律用到括号里的每一项。'
