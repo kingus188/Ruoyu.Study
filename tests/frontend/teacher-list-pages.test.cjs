@@ -90,7 +90,7 @@ function harness({ readMistakeCount } = {}) {
     const exports = {}; cache.set(filename, exports)
     const code = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', '"/teacher/"'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
-      if (name === 'vue') return { ...vue, provide: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
+      if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { shouldLoad: vue.ref(true), loading: vue.ref(false) }, onLoad: () => {}, onError: () => {} }) }
@@ -220,6 +220,28 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
     assert.equal(textOf(view.classed('section-title')[0]), '英语')
     assert.equal(textOf(view.classed('section-count')[0]), '共 1 道 · 陈若愚')
     assert.deepEqual(view.named('/RecordCard.vue').map(card => card.props.record.id), ['item-2'])
+  } finally { h.stop() }
+})
+
+test('while a first page is on its way, the totals read as unknown instead of zero', async () => {
+  const h = harness()
+  try {
+    await h.login(); await h.enums()
+    h.auth.setSelectedSubject(2); await settle()
+    const book = h.book()
+    const reading = book.ui.loadRecords()
+    assert.equal(textOf(book.render().classed('section-count')[0]), '共 — 道 · 陈若愚')
+    await reading; await settle()
+    assert.equal(textOf(book.render().classed('section-count')[0]), '共 2 道 · 陈若愚')
+
+    const board = h.board()
+    const boardReading = board.ui.loadRecords()
+    let view = board.render()
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部', '待批阅', '进行中', '已批阅'], 'the count pills stay blank')
+    assert.equal(view.classed('status-filter-count').length, 4, 'the pills keep their place')
+    await boardReading; await settle()
+    view = board.render()
+    assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
   } finally { h.stop() }
 })
 

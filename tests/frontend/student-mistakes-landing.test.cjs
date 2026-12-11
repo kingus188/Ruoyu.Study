@@ -40,7 +40,7 @@ function harness() {
     const exports = {}; cache.set(filename, exports)
     const code = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', '"/"'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
-      if (name === 'vue') return { ...vue, provide: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
+      if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth' || name === './composables/useAuth' || name.endsWith('/useAuth') || name === './useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
@@ -318,6 +318,38 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     view = compactArchive.render()
     assert.match(view.text, /还没有收录错题/)
     assert.equal(view.named('/EmptyState.vue').length, 0, 'the archive section stays compact while empty')
+  } finally { h.stop() }
+})
+
+test('the archive reads as loading while its open subjects are still on the way', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    let releaseSubjects, failSubjects
+    const reads = []
+    h.auth.apiFetch = url => {
+      reads.push(url)
+      if (url.startsWith('/api/student/open-subjects')) return new Promise((resolve, reject) => {
+        releaseSubjects = () => resolve(json({ data: [{ subject: 2, subjectName: '数学' }] }))
+        failSubjects = () => reject(new TypeError('fixture network failure'))
+      })
+      return new Promise(() => {})
+    }
+    const archive = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
+    void archive.ui.loadArchive()
+    let view = archive.render()
+    assert.equal(archive.ui.isLoading.value, true)
+    assert.match(view.text, /正在读取错题/)
+    assert.doesNotMatch(view.text, /还没有收录错题/, 'no empty archive before the first read')
+    assert.match(view.text, /共\s+—\s+条记录/, 'the total is unknown, not zero')
+    releaseSubjects(); await settle()
+    assert(reads.some(url => url.startsWith('/api/mistake/list')), 'the records follow the subjects')
+
+    const failing = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
+    const read = failing.ui.loadArchive()
+    failSubjects(); await read
+    assert.equal(failing.ui.isLoading.value, false)
+    assert.equal(failing.ui.listError.value, '列表暂不可用，请重试', 'a failed subject read offers the retry instead of an empty archive')
   } finally { h.stop() }
 })
 
