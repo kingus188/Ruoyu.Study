@@ -18,7 +18,25 @@ Confirming or removing the last pending question closes the upload detail, remov
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Studia. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
-The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there. The archive list groups exams by month in cards. Each row shows the day and weekday, subject, title, page count, score and an **已分析** or **待分析** chip. Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
+The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there.
+
+**考试档案** follows the 错题本 section's visual language:
+- **List.** A toolbar with the subject filter chips and the **存入试卷** button at the row end. On phones the button comes first, at full width. Exams are grouped by month in cards. Each row shows:
+  - a date tab with the day and weekday, dashed when the date is missing;
+  - a subject tag, the title, the page count and an **已发起分析** / **待分析** dot;
+  - the score on the right (figure and `/ full marks`, with a thin meter when both are known), or a dashed **成绩待补** pill when there is no score.
+- **Form.** It has two numbered steps:
+  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page.
+  - **考试资料**: a collapsible section with a chevron, optional when creating.
+
+  A footer line states the page order that will be saved before **保存到考试档案**. Editing shows only the details.
+- **Detail.** A subject tag, the title, and the date with weekday and page count.
+  - **Score slip**: the figure in a large serif, a meter and 得分率 when full marks are known, and **编辑考试资料**. A missing score shows a yellow 成绩待补 slip.
+  - **错题分析 card**: a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once analysis has started, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
+  - **Layout**: when the section is at least 660px wide, the score slip and analysis card sit sticky beside the page viewer. Narrower screens show them above the pages. The viewer has a 点击放大 hint and a compact pager.
+  - **Zoom**: works like the other galleries (上传记录, 作业详情). It opens at once on the page in view, holds every page with a `n / N` counter, arrows and swipes, and keeps the viewer on the page you leave it at. Display-size pages load on demand and are shared with the viewer. **查看原图** fetches the full photo for that page only.
+
+Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
@@ -130,6 +148,7 @@ src/user_portal/frontend/src/
 ├── types/
 │   └── index.ts                     # 类型定义
 └── utils/
+    ├── examArchive.ts               # Exam archive display rules: score split, month groups, analysis chip and note
     └── record.ts                    # 记录工具函数（re-export 共享 getSubjectClass/formatTime/formatDateTime + user 独有 score/task 函数）
 ```
 
