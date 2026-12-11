@@ -18,11 +18,7 @@
       <p v-if="homework.assignmentInstructions" class="assignment-instructions">{{ homework.assignmentInstructions }}</p>
       <HomeworkAttachments :attachments="homework.attachments" />
     </template>
-    <!-- Loading -->
-    <div v-if="loading" class="progress-loading">
-      <div class="global-spinner"></div>
-      <span>加载中...</span>
-    </div>
+    <SkeletonCard v-if="loading" variant="detail" :count="3" />
 
     <!-- Error -->
     <div v-else-if="errorMessage" class="progress-error">
@@ -101,6 +97,7 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useHomework, type StudentProgress, type HomeworkListItem } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
 import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
@@ -245,7 +242,6 @@ const getRateClass = (rate: number): string => {
   margin: 0;
 }
 
-.progress-loading,
 .progress-error,
 .progress-empty {
   display: flex;
@@ -257,19 +253,6 @@ const getRateClass = (rate: number): string => {
   color: var(--color-text-muted);
   font-size: 13px;
   text-align: center;
-}
-
-.global-spinner {
-  width: 28px;
-  height: 28px;
-  border: 2.5px solid var(--color-border);
-  border-top-color: var(--color-brand);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }
 
 .task-pill {

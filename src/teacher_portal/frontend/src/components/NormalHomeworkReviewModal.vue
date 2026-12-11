@@ -13,7 +13,7 @@
         <CloseButton variant="quiet" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
       </div>
     </template>
-    <div v-if="loading" class="state">加载中...</div>
+    <SkeletonCard v-if="loading" variant="detail" :count="3" />
     <div v-else-if="homework" class="content">
       <header class="detail-heading">
         <h2>{{ homework.title || '作业' }}</h2>
@@ -131,6 +131,7 @@ import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
 import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'

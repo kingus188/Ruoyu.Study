@@ -17,6 +17,19 @@
     </div>
   </div>
 
+  <!-- A detail drawer's body: optional photo, then labelled text sections. It gives the drawer its loaded
+       proportions up front, so the sheet opens at its working size instead of snapping from a spinner. -->
+  <div v-else-if="variant === 'detail'" class="skeleton-detail" :class="{ 'skeleton-detail--media': media }" role="status" aria-label="正在加载">
+    <span v-if="media" class="bone bone-media" aria-hidden="true"></span>
+    <div class="skeleton-detail-text" aria-hidden="true">
+      <div v-for="i in count" :key="i" class="skeleton-detail-section" :style="{ '--skeleton-delay': `${i * 90}ms` }">
+        <span class="bone bone-detail-label"></span>
+        <span class="bone bone-detail-line"></span>
+        <span class="bone bone-detail-line" :class="i % 2 ? 'is-short' : 'is-mid'"></span>
+      </div>
+    </div>
+  </div>
+
   <div v-else class="skeleton-list" role="status" aria-label="正在加载">
     <div v-for="i in count" :key="i" class="skeleton-card" aria-hidden="true" :style="{ '--skeleton-delay': `${(i - 1) * 90}ms` }">
       <div class="bone skeleton-image"></div>
@@ -33,8 +46,13 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
   count?: number
-  /** `record`: thumbnail + text rows (mistake lists). `homework-rows`: the grouped homework list of both portals. */
-  variant?: 'record' | 'homework-rows'
+  /**
+   * `record`: thumbnail + text rows (mistake lists). `homework-rows`: the grouped homework list of both portals.
+   * `detail`: the body of a detail drawer; `count` is its number of text sections.
+   */
+  variant?: 'record' | 'homework-rows' | 'detail'
+  /** `detail` only: lead with a photo block, for drawers whose content opens on an image. */
+  media?: boolean
 }>(), {
   count: 3,
   variant: 'record',
@@ -156,4 +174,33 @@ withDefaults(defineProps<{
 .bone-hw-title.is-short { width: 34%; }
 .bone-hw-sub { width: 28%; height: 11px; margin-top: 9px; }
 .bone-cta { flex: none; width: 64px; height: 28px; border-radius: var(--radius-full); }
+
+/* ---- detail variant: the body of a detail drawer ---- */
+.skeleton-detail,
+.skeleton-detail-text {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.skeleton-detail { padding-block: 4px 8px; }
+/* The photo frame matches RecordPhotoGallery: on phones a mistake photo sits above its recap at 1.9:1 (capped at
+   38svh) with a 14px gap; from 768px it is 8:5, capped at 56svh, beside the text. */
+.bone-media { width: 100%; aspect-ratio: 1.9; max-height: 38svh; border-radius: var(--radius-lg); }
+.skeleton-detail--media { gap: 14px; padding-top: 0; }
+/* Photo and text sit side by side from 768px, on the even split RecordPhotoGallery gives a mistake and its recap. */
+@media (min-width: 768px) {
+  .skeleton-detail--media {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: clamp(16px, 2vw, 28px);
+    padding-block: 0;
+  }
+  .skeleton-detail--media .bone-media { aspect-ratio: 8 / 5; max-height: 56svh; }
+}
+.skeleton-detail-section { display: flex; flex-direction: column; gap: 10px; }
+.bone-detail-label { width: 72px; height: 11px; margin-bottom: 2px; }
+.bone-detail-line { width: 100%; height: 13px; }
+.bone-detail-line.is-short { width: 58%; }
+.bone-detail-line.is-mid { width: 82%; }
 </style>
