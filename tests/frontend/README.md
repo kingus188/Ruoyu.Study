@@ -174,6 +174,10 @@ Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium
 
 可使用 `PORTAL_FIXTURE_DIST_ROOT=/absolute/snapshot` 指向自有 `user/teacher` dist快照，避免其他构建改写输出。只关闭自有fixture/context。此浏览器替身证明前端行为；synthetic provider→真实两个Portal的配置应用、状态/错误和无初始化边界由后端共享及两host `LoginOptionsBoundaryTests`/`SmsDisabledCancellationTests` 证明，两者不可混称。它们都不证明真实短信、实际账号准入、内网部署或物理设备已验收；操作者仍需先部署兼容provider/后端并检查密码及教职userId映射就绪。完整非保证见[共享合同](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明)。
 
+### Password fields
+
+After building both portals, run `node --test tests/frontend/password-field.test.cjs tests/frontend/portal-login.test.cjs tests/frontend/portal-change-password.test.cjs`, then `node tests/frontend/password-fields.browser.cjs` with the existing external Playwright runtime on `NODE_PATH` when needed. The browser check runs both production portals at 320, 390 and 1440px, exercising pointer and keyboard reveal/hide, portal-brand focus rings, field geometry, password-manager attributes, real login/change-password payloads, method switching, close/reopen masking and busy locks. The shared `login-fixture.cjs` supplies only synthetic accounts and responses, records no credential values, and proves neither real password changes nor physical-device behavior.
+
 ## 学生词汇计划
 
 仓库根执行 `node --test tests/frontend/vocabulary-plans.test.cjs`，先在学生端 `npm ci`。专项使用实际 useVocabularyPlans 与 Vue 响应式，替换 HTTP 与生命周期，覆盖有序单元（老师单元不能取消、整本书锁定）、单元失败只在词书列表提示并可重试、创建/修改/结束、Active/Completed/Ended、教师权限、错误重试、409 刷新、双击与学生切换/退出/卸载后的迟到响应。

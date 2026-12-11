@@ -31,7 +31,7 @@
         </div>
         <div class="input-group">
           <label for="login-password" class="input-label">密码</label>
-          <input id="login-password" v-model="password" type="password" autocomplete="current-password" class="input-field" placeholder="请输入密码" :disabled="isSubmitting" />
+          <PasswordField id="login-password" v-model="password" autocomplete="current-password" placeholder="请输入密码" :disabled="isSubmitting" />
         </div>
       </template>
       <template v-else>
@@ -85,6 +85,7 @@ import { preferredPortal, switchPortal } from '@shared/utils/portalSwitch'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import PasswordField from '@shared/components/common/PasswordField.vue'
 
 interface Props {
   role?: 'student' | 'teacher'
@@ -455,14 +456,14 @@ const handleLogin = async () => {
   font-size: 15px;
   color: var(--color-text-primary);
   background: var(--color-surface);
-  transition: all 0.3s var(--ease-out-quart);
+  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
   outline: none;
 }
 
 .input-field:focus {
-  border-color: var(--color-border-hover);
+  border-color: var(--color-brand);
   background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-muted) 8%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent);
 }
 
 .input-field::placeholder {

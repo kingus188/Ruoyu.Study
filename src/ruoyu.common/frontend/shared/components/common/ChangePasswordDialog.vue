@@ -6,19 +6,22 @@
         <CloseButton variant="quiet" :disabled="isSubmitting" aria-label="关闭修改密码" @click="closeDialog" />
       </div>
     </template>
-    <p class="password-hint">新密码至少 8 位，且须包含大写字母、小写字母和数字</p>
+    <div id="password-policy-hint" class="password-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.1" /></svg>
+      <p><strong>密码要求</strong><span>至少 8 位 · 大写与小写字母 · 数字</span></p>
+    </div>
     <form @submit.prevent="submit">
       <div class="input-group">
         <label for="change-current-password">当前密码</label>
-        <input id="change-current-password" v-model="currentPassword" type="password" autocomplete="current-password" :disabled="isSubmitting" />
+        <PasswordField id="change-current-password" v-model="currentPassword" autocomplete="current-password" toggle-label="当前密码" :disabled="isSubmitting" />
       </div>
       <div class="input-group">
         <label for="change-new-password">新密码</label>
-        <input id="change-new-password" v-model="newPassword" type="password" autocomplete="new-password" :disabled="isSubmitting" />
+        <PasswordField id="change-new-password" v-model="newPassword" autocomplete="new-password" toggle-label="新密码" aria-describedby="password-policy-hint" :disabled="isSubmitting" />
       </div>
       <div class="input-group">
         <label for="change-confirm-password">确认新密码</label>
-        <input id="change-confirm-password" v-model="confirmation" type="password" autocomplete="new-password" :disabled="isSubmitting" />
+        <PasswordField id="change-confirm-password" v-model="confirmation" autocomplete="new-password" toggle-label="确认新密码" :disabled="isSubmitting" />
       </div>
       <button type="submit" class="submit-btn" :disabled="isSubmitting">{{ isSubmitting ? '修改中…' : '修改密码' }}</button>
       <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -32,6 +35,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import PasswordField from '@shared/components/common/PasswordField.vue'
 
 const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -145,11 +149,13 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.password-hint { font-size: 13px; line-height: 1.6; color: var(--color-text-tertiary); background: var(--color-surface-subtle); border-radius: var(--radius-sm); padding: 12px 16px; margin: 0 0 24px; }
+.password-hint { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 20px; padding: 0 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
+.password-hint svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-brand-lighter); }
+.password-hint p { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.password-hint strong { flex: none; font-weight: 600; color: var(--color-text-primary); }
+.password-hint span { min-width: 0; }
 .input-group { margin-bottom: 20px; }
 .input-group label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 8px; font-weight: 500; }
-.input-group input { width: 100%; height: 48px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0 16px; font-size: 15px; color: var(--color-text-primary); background: var(--color-surface); outline: none; }
-.input-group input:focus { border-color: var(--color-border-hover); background: var(--color-surface-elevated); }
 .submit-btn { width: 100%; height: 48px; background: var(--color-brand); color: var(--color-surface-elevated); border: none; border-radius: var(--radius-md); font-size: 15px; cursor: pointer; transition: background 0.3s var(--ease-out-quart); }
 .submit-btn:hover:not(:disabled) { background: var(--color-brand-light); }
 .submit-btn:disabled { opacity: 0.8; cursor: not-allowed; }
