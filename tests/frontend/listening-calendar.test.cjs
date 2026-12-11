@@ -51,6 +51,12 @@ test('collapsed listening summary counts server check-in days and labels the mon
  const p=page();await flush();const html=await p.html()
  assert.match(html,/本月已打卡 <b>1<\/b> 天/);assert.match(html,/今日已打卡 · 有效收听 10分0秒/)
  assert.match(html,/aria-expanded="false"/);assert.match(html,/查看日历/);assert.doesNotMatch(html,/连续|class="days"|每日听课文明细/)
+ // The toggle words sit in their own span: phones keep only the chevron pill, like the 背单词 strip, but the words
+ // stay in the button's accessible name instead of being removed.
+ assert.match(html,/<span class="calendar-action"><span class="action-label">查看日历<\/span><svg/)
+ const source=fs.readFileSync(path.join(root,'src/ruoyu.common/frontend/shared/components/data/ListeningCalendar.vue'),'utf8')
+ assert.match(source,/\.action-label \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\)/)
+ assert.doesNotMatch(source,/\.action-label \{[^}]*display: none/)
  p.dispose()
 })
 
