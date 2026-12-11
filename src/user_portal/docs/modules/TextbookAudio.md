@@ -66,11 +66,13 @@ wrap at both ends; they are disabled only when the queue has at most one
 recording, and no action crosses into another Unit. Duration comes from media
 metadata; before it arrives the player shows `--:--`. Controls use native
 labeled buttons, selects, checkboxes and range input, with visible keyboard
-focus. The transport buttons draw icons but keep their words (“上一首”,
-“播放”, “暂停”, “停止”, “下一首”) as accessible names and tooltips; whichever of
-播放 and 暂停 fits the current state is the larger filled button. The range
-input and the playing row share one fill showing how much of the recording has
-played, and “自动连播” and “单曲循环” render as switches.
+focus. The transport row is 停止, 上一首, one round 播放/暂停 button, 下一首
+and the speed pill. The buttons draw icons but keep their words as accessible
+names and tooltips. The single play button is named after the action it
+takes: “播放” while paused or stopped, “暂停” while playing. The range input
+and the playing row share one fill showing how much of the recording has
+played. Heard time sits under the start of the bar and the length under its
+end. “自动连播” and “单曲循环” render as switches.
 
 The last explicit choice (book, and lesson if any) is remembered per student
 in this browser's `localStorage` under `textbookAudio:lastChoice:{studentId}`
@@ -137,15 +139,21 @@ The Media Session API shows the recording, lesson path and book on the lock
 screen and maps its play, pause, previous, next (wrapping inside the Unit) and
 seek controls to the player; leaving clears it.
 
-After a lesson is chosen or resumed, the picker folds into one line with the
-book, the lesson path and “更换”; the playlist follows. From 1100 px the
-player sits beside the playlist and stays in view while the page scrolls;
-below 768 px a compact player stays docked above the tab bar. The loop is
-explained once, in one short line under the heading; the Unit step only adds
-that a Section or single recording starts mid-Unit, and the player carries no
-explanatory note. Reopening the picker keeps it
-open through later playback advances, and the picker marks the node of the
-recording that is currently playing.
+The 听课文 module card names the page, so the player has no title or intro
+of its own. The Unit step's hint explains the loop, the resume and the
+mid-Unit start in one line, and the player carries no explanatory note.
+Book cards end in a radio mark. Unit cards show the Unit label in the display
+face with its topic underneath and a count pill. Loading, empty and
+“choose first” notes are dashed slips. After a lesson is chosen or resumed,
+the picker folds into one line with the book, the lesson path (its “ > ”
+steps drawn as chevrons) and a “更换” pill; the playlist follows. Each other
+row ends in a round play mark; the row being heard says 播放中, 已暂停 or 加载中.
+Once the module is at least 760 px wide the player sits beside the playlist
+and stays in view while the page scrolls. Below 768 px a compact player stays
+docked above the tab bar. It shows only the title, progress, transport and
+switches, and spells out loading and errors but not plain playing/paused.
+Reopening the picker keeps it open through later playback advances, and the
+picker marks the node of the recording that is currently playing.
 
 The current playback attempt can renew once when a link is already expired
 or the native player reports a network error. A link must identify the
@@ -179,7 +187,7 @@ the expiry limits above.
 
 ## Check-in summary
 
-The student 日常 → 听课文 page places the shared `ListeningCalendar` above textbook selection. Its month grid and daily details start folded. The compact button shows “本月已打卡 N 天” from the server month's completed days and today's effective listening time/check-in, with encouraging copy before the first check-in. Initial loading or failures show an unknown count, never a false zero. This is a monthly count; it does not infer all-time totals or cross-month streaks from a single month. The strict server check-in result remains authoritative even when displayed durations round down.
+The student 日常 → 听课文 page places the shared `ListeningCalendar` above textbook selection. Its month grid and daily details start folded. The compact button matches the 背单词 check-in strip (badge, large count, pill toggle; on phones the pill keeps only its chevron while the words stay in the accessible name). It shows “本月已打卡 N 天” from the server month's completed days and today's effective listening time/check-in, with encouraging copy before the first check-in. Initial loading or failures show an unknown count, never a false zero. This is a monthly count; it does not infer all-time totals or cross-month streaks from a single month. The strict server check-in result remains authoritative even when displayed durations round down.
 
 Clicking the summary opens the month grid and loads daily details; folding aborts pending details and returns the summary to the server's current month. Browsing history explicitly labels its year/month. The daily goal is the `goalMs` that Student returns with the calendar and details (currently ten minutes, [ADR-0025](../../../../docs/adr/0025-server-learning-calendar.md#check-in-goal-delivery-amendment-2026-12-09)); the panel note, legend, meters and goal notes all quote it, and ten minutes is only a display fallback for a Student without the field. The summary icon rings today's progress towards that goal and turns green once today is checked in. The grid has icon month arrows, an icon refresh button and a “回到本月” button while viewing an earlier month. Each day cell shows whole minutes; checked-in days are green with a check badge (a check before the minutes in narrow panels such as phones and the teacher drawer). Missed days and today show a goal meter, today has a brand ring, the selected day an outer outline, and no-data days a dashed outline. A legend explains these states. The grid dims while another month loads, and arrow keys move focus between selectable days (up/down by a week). The selected day's header shows its date, weekday and a 已打卡/未打卡/今日未完成 pill, then total effective time, pass count and a goal bar. Today's note says how much more listening is needed, rounded up to whole seconds; past days just say whether they went past the goal. Each pass lists its Beijing time, recording, length and textbook path; a scope that the lesson path already starts with is not repeated. Details show a skeleton while loading. Minute refresh and accepted playback reports update the summary while folded without requesting daily details; student changes fold it and clear old data. The teacher view keeps its initially expanded calendar. Shared tests cover both views, month counts, thresholds, a non-default server goal, cancellation, retry, day states and goal notes, returning to this month and arrow-key focus; the existing browser fixture covers phone and desktop rendering.
 

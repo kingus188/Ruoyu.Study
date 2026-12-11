@@ -514,6 +514,8 @@ const dismissTip = () => {
   flex-direction: column;
   gap: 14px;
 }
+/* The area's own gap spaces the check-in strip from the textbook picker, as on 背单词. */
+.listening-area > .listening-calendar { margin-bottom: 6px; }
 
 @media (min-width: 1024px) {
   .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }

@@ -615,9 +615,12 @@ single-track loop option repeats the current recording instead of advancing.
 Recordings keep server order and show the file name without its extension;
 duration comes from media metadata (`--:--` before it arrives). Books are
 radio cards and Units are cards with Section chips; after a choice the picker
-folds into a “当前课文 / 更换” line and, below 768 px, the compact player docks
-above the tab bar; reopening it keeps it open through playback advances and it
-marks the node of the currently playing recording. The last choice is
+folds into a “当前课文 / 更换” line; the player sits beside the playlist once
+the module is 760 px wide and, below 768 px, a compact player docks
+above the tab bar. One round button plays or pauses, between 停止 / 上一首 and
+下一首 / speed. There is no page title under the 听课文 module card.
+Reopening the picker keeps it open through playback advances, and it marks
+the node of the currently playing recording. The last choice is
 remembered per student in `localStorage` (IDs only); re-entry opens that
 book/node, and with continuous playback on resumes at that node's first
 recording and loops the Unit; `unlockTextbookAudio()` runs inside the tap that

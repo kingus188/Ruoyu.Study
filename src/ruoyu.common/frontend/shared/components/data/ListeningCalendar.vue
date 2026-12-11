@@ -9,7 +9,7 @@
         <span class="summary-total">{{ summaryMonth }}已打卡 <b>{{ calendar && !error ? checkedInDays : '—' }}</b> 天</span>
         <span class="summary-feedback">{{ feedback }}</span>
       </span>
-      <span class="calendar-action">{{ open ? '收起日历' : '查看日历' }}
+      <span class="calendar-action"><span class="action-label">{{ open ? '收起日历' : '查看日历' }}</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
       </span>
     </button>
@@ -241,20 +241,21 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 h2, h3, p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Folded summary */
-.checkin-strip { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+/* Folded summary: the same strip as the 背单词 check-ins (badge, count, pill toggle), so both 日常 modules match. */
+.checkin-strip { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 18px; text-align: left; border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .checkin-strip:hover { border-color: var(--color-border-hover); box-shadow: var(--shadow-hover); }
 .checkin-strip[aria-expanded="true"] { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
 /* Today's progress towards the goal rings the mark; a finished day turns it green. */
-.summary-mark { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-tertiary); }
+.summary-mark { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-tertiary); }
 .summary-mark.progressing { color: var(--color-brand); background: radial-gradient(closest-side, var(--color-surface-subtle) calc(100% - 3px), transparent calc(100% - 2.5px)), conic-gradient(var(--color-brand) calc(var(--progress) * 360deg), var(--color-border-subtle) 0); }
 .summary-mark.completed { background: var(--color-accent-green-bg); color: var(--color-accent-green); box-shadow: inset 0 0 0 1px var(--color-accent-green-border); }
 .summary-mark svg { width: 20px; height: 20px; }
 .checkin-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
-.summary-total { font-size: 14px; font-weight: 600; }
-.summary-total b { margin-inline: 1px; font-size: 24px; color: var(--color-brand); font-variant-numeric: tabular-nums; }
+.summary-total { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.summary-total b { margin-inline: 2px; font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1.1; color: var(--color-brand); font-variant-numeric: tabular-nums; }
 .summary-feedback { font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
-.calendar-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; font-size: 12px; color: var(--color-text-secondary); }
+.calendar-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: var(--radius-full); font-size: 12px; color: var(--color-text-secondary); background: var(--color-surface-subtle); transition: background-color .2s var(--ease-out-quart), color .2s var(--ease-out-quart); }
+.checkin-strip:hover .calendar-action { color: var(--color-text-primary); background: var(--color-border-subtle); }
 .calendar-action svg { width: 14px; height: 14px; transition: transform .25s var(--ease-out-quart); }
 .checkin-strip[aria-expanded="true"] .calendar-action svg { transform: rotate(180deg); }
 .summary-status { margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
@@ -361,11 +362,13 @@ h2, h3, p { margin: 0; }
   .day.checkedIn .day-time::before { content: '✓'; margin-right: 1px; font-weight: 700; }
 }
 @media (max-width: 480px) {
-  .checkin-strip { gap: 10px; padding: 9px 12px; }
-  .summary-mark { width: 32px; height: 32px; }
-  .summary-mark svg { width: 17px; height: 17px; }
-  .summary-total b { font-size: 20px; }
-  .calendar-action { font-size: 11px; }
+  .checkin-strip { gap: 12px; padding: 12px 14px; }
+  .summary-mark { width: 40px; height: 40px; }
+  .summary-mark svg { width: 18px; height: 18px; }
+  .summary-total b { font-size: 22px; }
+  /* Like the 背单词 strip, phones keep only the chevron; the words stay in the button's accessible name. */
+  .calendar-action { position: relative; min-height: 28px; padding: 0 7px; }
+  .action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .calendar-panel { padding: 14px 12px; }
   .passes li { grid-template-columns: minmax(0, 1fr) auto; }
   .passes time { grid-column: 1 / -1; }

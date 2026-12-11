@@ -136,11 +136,14 @@ test('file names show without their extension', () => {
 test('real SFC exposes labeled native controls; 听课文 is a live 日常 module and 背单词 keeps three sections', async () => {
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0])
   const html = await rendered(h)
-  for (const label of ['当前录音播放器', '课文目录', '课文录音', '播放进度', '速度', '自动连播', '单曲循环', '上一首', '下一首', '停止', '暂停']) assert.ok(html.includes(label), label)
+  for (const label of ['当前录音播放器', '课文目录', '课文录音', '播放进度', '速度', '自动连播', '单曲循环', '上一首', '下一首', '停止']) assert.ok(html.includes(label), label)
+  assert.match(html, />(播放|暂停)<\/button>/)
   assert.match(html, /type="range"/); assert.match(html, /aria-live="polite"/)
-  // One short line explains the Unit loop; the picker adds only the non-obvious mid-Unit start, and the player carries no prose.
-  assert.match(html, /选一个单元就会整单元循环连播，下次进来接着播。/)
-  assert.match(html, /点 Section 或单条可从那里开始/); assert.doesNotMatch(html, /audio-note|锁屏时也会继续播放/)
+  // The 听课文 module card names the page, so there is no second title; the Unit step's hint explains the loop,
+  // the resume and the mid-Unit start in one line, and the player carries no prose.
+  assert.doesNotMatch(html, /<h2|选一个单元就会整单元循环连播/)
+  assert.match(html, /<h3 class="step-label">选择单元<small>整单元循环连播，下次进来接着播；点 Section 从那里开始<\/small><\/h3>/)
+  assert.doesNotMatch(html, /audio-note|锁屏时也会继续播放/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))
   assert.equal(app.includes(`{ id: 'records'`), false); assert.equal(app.includes('教材录音'), false); assert.equal(app.includes(`vocabularySection === 'audio'`), false)
@@ -1059,17 +1062,44 @@ test('a loop detected while switching students keeps both closing passes with th
   assert.ok(sent.every(r => r.documentId === first.documentId && r.scopeNodeId === first.scopeNodeId))
   h.dispose()
 })
-test('the player fills whichever of 播放 / 暂停 fits the state and shares the heard share with the playing row', async () => {
+test('one round button plays or pauses, and the heard share fills the bar and the playing row', async () => {
   const h = harness(); await h.select(); await h.state.startTrack(h.state.tracks.value[0]); h.audio[0].metadata(); await flush()
   let html = await rendered(h)
-  // Icon buttons keep their words as the accessible name and as a tooltip.
-  assert.match(html, /<button type="button" class="transport pause lead" title="暂停">暂停<\/button>/)
-  assert.match(html, /<button type="button" class="transport play" title="播放">播放<\/button>/)
+  // Icon buttons keep their words as the accessible name and as a tooltip; the single toggle names the action it takes.
+  assert.match(html, /<button type="button" class="transport toggle pause" title="暂停">暂停<\/button>/)
+  assert.doesNotMatch(html, />播放<\/button>/)
+  // 停止 opens the row and the speed pill closes it, around 上一首 / 播放·暂停 / 下一首.
+  assert.match(html, /<div class="player-transport"><button[^>]*class="transport stop"[^>]*>停止<\/button><button[^>]*class="transport prev"[^>]*>上一首<\/button><button[^>]*class="transport toggle pause"[^>]*>暂停<\/button><button[^>]*class="transport next"[^>]*>下一首<\/button><label class="player-speed">/)
+  assert.match(html, /<span class="player-time" aria-hidden="true"><span>0:00<\/span><span>1:00<\/span><\/span>/)
   assert.match(html, /class="listen-stage has-player playing" style="--progress:0%;"/)
   assert.match(html, /class="audio-track selected"[^>]*><span class="track-number" aria-hidden="true"><span class="eq">/)
+  // The playing row says 播放中; other rows carry only the CSS play mark. Plain play/pause status is quiet on phones.
+  assert.match(html, /<span class="track-action" aria-hidden="true">播放中<\/span>/); assert.match(html, /<span class="track-action" aria-hidden="true"><\/span>/)
+  assert.match(html, /class="player-status quiet" role="status" aria-live="polite">播放中</)
   h.state.pause(); h.state.seek(15); await flush()
   html = await rendered(h)
-  assert.match(html, /class="transport play lead" title="播放">播放</); assert.match(html, /class="transport pause" title="暂停">暂停</)
+  assert.match(html, /<button type="button" class="transport toggle play" title="播放">播放<\/button>/); assert.doesNotMatch(html, />暂停<\/button>/)
+  assert.match(html, /<span class="track-action" aria-hidden="true">已暂停<\/span>/)
   assert.match(html, /class="listen-stage has-player" style="--progress:25%;"/)
   h.dispose()
+})
+test('the 听课文 layout: chevron lesson path, dashed hints, a container breakpoint and a short docked phone player', () => {
+  const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/TextbookAudio.vue'), 'utf8')
+  // The current-lesson line keeps the plain " > " text (copy, search, the browser check) but draws a chevron for it.
+  assert.match(source, /<template v-if="index">\{\{ ' ' \}\}<span class="path-sep" aria-hidden="true">&gt;<\/span>\{\{ ' ' \}\}<\/template>\{\{ part \}\}/)
+  assert.match(source, /\.path-sep \{[^}]*color: transparent; font-size: 0; \}/)
+  assert.match(source, /<button type="button" class="summary-change" :aria-expanded="pickerOpen" @click="pickerOpen = true">更换<\/button>/)
+  // Waiting, empty and choose-first notes are one dashed slip, not loose paragraphs.
+  assert.match(source, /\.audio-hint \{ display: flex;[^}]*border: 1px dashed var\(--color-border\)/)
+  // The player sits beside the playlist when the module itself is wide, not when the window is.
+  assert.match(source, /\.textbook-audio \{ container-type: inline-size;/)
+  assert.match(source, /@container \(min-width: 760px\) \{\s*\.listen-stage\.has-player \{ display: grid;/)
+  assert.doesNotMatch(source, /@media \(min-width: 1100px\)/)
+  // Docked on phones: playing / paused is on the big button and the row, so only loading and errors are spelled out.
+  const phone = source.slice(source.indexOf('@media (max-width: 767px)'))
+  assert.match(phone, /\.audio-player \{ position: sticky; bottom: 0;/)
+  assert.match(phone, /\.player-status\.quiet \{ position: absolute; width: 1px; height: 1px;[^}]*clip-path: inset\(50%\)/)
+  // The 日常 page's own gap spaces the check-in strip from the picker.
+  const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
+  assert.match(app, /\.listening-area > \.listening-calendar \{ margin-bottom: 6px; \}/)
 })
