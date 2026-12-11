@@ -202,3 +202,29 @@ The fix remains committed, but promotion requires a new reviewed candidate with 
 - Local evidence remains under `/tmp/ruoyu-label-clearance-release-3dba91c9`, including `verification.json`. Its outcome is `acceptance-incomplete-and-rolled-back`, not a product refusal or successful deployment.
 
 The repair remains committed. Promotion still requires complete live acceptance; neither the successful subset nor an unavailable prerequisite is counted as a passing release.
+
+## Label-clearance candidate: complete acceptance and active (2026-12-11)
+
+The resumed test deployment is **accepted and active** on `192.168.1.8`. This supersedes the incomplete-acceptance outcome above without changing its historical evidence.
+
+- Scope remains the two API services only. The exact retained `20261211c` candidate containers and image IDs recorded above were reactivated; no product rebuild, Web rollout, configuration change, dependency replacement, or business-data write occurred.
+- Source remains `3dba91c9bf543140b1d0b1a87e16eb604dac2704`; fixed-package SHA-256 remains `f591a3bbcb82023356356972dc7f5aa6c56e810fdaac2e90a880471e93cf147e`.
+- Historical SSH/original-image transport failures remain unexplained. Available Nginx entries returned `200`, but the old client did not retain enough low-level error detail to establish why reading failed. Current preflight passed 21 TCP connections and all 12 protected medium/original image reads across both portals. These observations do not prove that an intermittent network fault has been repaired.
+- A new detached, guarded transaction resumed the exact stopped candidates independently of the SSH connection. Independent post-acceptance checks verified both running candidate identities, assembly/configuration/runtime hashes, startup pins, health `200`, and anonymous print `401`. Both Web identities remained unchanged.
+
+### Complete live acceptance
+
+| Portal | Clean geometry | Light handwriting | Heavy handwriting |
+| --- | --- | --- | --- |
+| Student | `200`; one complete A4 PDF | `422`; no print/PDF | `422`; no print/PDF |
+| Teacher | `200`; one complete A4 PDF | `422`; no print/PDF | `422`; no print/PDF |
+
+- All six cases used actual login, selection, and print preparation through the unchanged UI, with exactly one preparation request per case and no retries, mocks, or response replay. The previously unattempted teacher heavy-handwriting case now passed its expected rejection check.
+- Both PDFs were visually inspected: selectable question text appears once, with new numbering, a separate source-pixel figure, and answer space. The student crop is `[152,176,455,353]` (`303×177`); the teacher crop is `[151,175,456,355]` (`305×180`) in the unchanged `549×800` medium source. Both preserve all 23 S-label ink pixels and all 1,389 known diagram foreground pixels exactly, without resampling.
+- The five notebook records, including the original two, and every protected original/medium image remained unchanged before and after each case. No additional questions were uploaded or confirmed.
+
+### Active release and recovery evidence
+
+- The active transaction directory is `$HOME/docker/ruoyu/releases/worksheet-label-clearance-resume-20261211`. The previous `20261211a` API containers remain stopped and retained with their original startup snapshots. If recovery is authorized, use this directory's `resume.py --rollback`, not either older completed rollback transaction.
+- `acceptance-evidence.tar.gz` in that directory contains all six receipts, both PDFs, exact pixel proofs, preflight and diagnostic evidence, secret-free runtime inspection, and the verification/recovery tools. Local and remote SHA-256 match: `05f5b90a6156d001891d4515a8081e3532acf749ceca4c84c0e8ffc9c2c4bb77` (4,355,771 bytes; 191 members).
+- Local evidence remains under `/tmp/ruoyu-clearance-resume-20261211`. Its `verification.json` records `accepted-and-deployed`, `candidateAccepted: true`, six actual preparation requests, and zero business-data writes.
