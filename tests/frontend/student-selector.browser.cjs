@@ -13,7 +13,7 @@ const students = [
 ]
 const viewports = [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }]
 
-async function scenario(role, viewport) {
+async function scenario(role, viewport, roster = students) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   const defaults = []
@@ -22,7 +22,7 @@ async function scenario(role, viewport) {
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(data:|blob:)/.test(request.url())) external.push(request.url()) })
   await page.route(/\/api\/auth\/(me|password-login|sms-login)$/, async route => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), students } })
+    await route.fulfill({ response, json: { ...(await response.json()), students: roster } })
   })
   await page.route('**/api/student/set-default', async route => {
     defaults.push(JSON.parse(route.request().postData() || '{}'))
@@ -42,17 +42,65 @@ async function open(page) {
   await page.getByRole('dialog', { name: '切换学生' }).waitFor()
 }
 
+async function checkSearch(role, viewport) {
+  const roster = [...students, ...Array.from({ length: 10 }, (_, i) => ({
+    id: 'extra-' + i, name: '测试学生' + i, gradeName: '九年级',
+  }))]
+  const { context, page, defaults } = await scenario(role, viewport, roster)
+  try {
+    await open(page)
+    const field = page.getByRole('searchbox', { name: '搜索学生姓名' })
+    const confirm = page.locator('.confirm-btn')
+    const rows = page.locator('.student-card')
+    if (viewport.width === 320) {
+      await field.focus()
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport, 'height', { configurable: true, value: 336 })
+        visualViewport.dispatchEvent(new Event('resize'))
+      })
+      const footer = await confirm.boundingBox()
+      check(footer.y + footer.height <= 336, 'confirm stays above the simulated keyboard')
+      check((await page.locator('.student-list').boundingBox()).height >= 72, 'a result fits above the keyboard')
+    }
+    await field.fill(' 学生9 ')
+    check(await rows.count() === 1 && await confirm.isDisabled(), 'a filtered-out selection cannot be confirmed')
+    await rows.click()
+    check(await confirm.isEnabled() && await page.locator('.secondary-btn').isVisible(), 'both actions target the visible choice')
+    await field.fill('无匹配')
+    check(await rows.count() === 0 && await page.getByText('未找到匹配的学生').isVisible(), 'empty search feedback')
+    check(await confirm.isDisabled() && await page.locator('.secondary-btn').count() === 0, 'hidden choice cannot become default')
+    await page.getByRole('button', { name: '清空搜索' }).click()
+    check(await field.evaluate(el => el === document.activeElement), 'clear returns focus to the search field')
+    check(await rows.count() === roster.length && await confirm.isEnabled(), 'clear restores the pending choice')
+    await confirm.click()
+    await page.locator('.student-switch').filter({ hasText: '测试学生9' }).waitFor()
+    await open(page)
+    check(await field.inputValue() === '' && defaults.length === 0, 'reopening resets search and keeps the default')
+    check(await page.locator('.student-card.active').evaluate(el => {
+      const row = el.getBoundingClientRect(), list = el.parentElement.getBoundingClientRect()
+      return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
+    }), 'reopening reveals the current student at the end of the roster')
+    await field.fill('测试')
+    await page.keyboard.press('Escape')
+    await page.locator('.student-menu').waitFor({ state: 'detached' })
+    await open(page)
+    check(await field.inputValue() === '', 'dismissal discards an unfinished search')
+  } finally { await context.close() }
+}
+
 (async () => {
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${fixture.server.address().port}`
   browser = await chromium.launch({ headless: true })
   for (const role of ['user', 'teacher']) {
+    for (const viewport of viewports) await checkSearch(role, viewport)
     for (const viewport of viewports) {
       const label = `${role} ${viewport.width}x${viewport.height}`
       const { context, page, defaults } = await scenario(role, viewport)
       try {
         await open(page)
         const panel = page.locator('.student-menu')
+        check(await panel.getByRole('searchbox').count() === 0, 'short rosters need no search field')
         const box = await panel.boundingBox()
         const trigger = await page.locator('.student-switch').boundingBox()
         if (viewport.width >= 1024) {
@@ -98,7 +146,7 @@ async function open(page) {
   }
   check(errors.length === 0, `no runtime or console errors: ${errors.join('; ')}`)
   check(external.length === 0, 'no external requests')
-  console.log(JSON.stringify({ checks, cases: 6, errors, external }, null, 2))
+  console.log(JSON.stringify({ checks, cases: 12, errors, external }, null, 2))
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   if (browser) await browser.close()
   await new Promise(resolve => fixture.server.close(resolve))

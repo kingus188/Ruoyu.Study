@@ -296,8 +296,8 @@ const studentInitial = computed(() => (props.studentName || '学').trim().slice(
 
 const icons: Record<string, string> = {
   records: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>',
-  mistakes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M8 8h7M8 12h5M8 16h3"/></svg>',
-  homework: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4M9 18h2"/></svg>',
+  mistakes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6v14"/><path d="M17 4v6"/></svg>',
+  homework: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.5" width="8" height="4" rx="1.5"/><path d="M8 4.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2h-2M8.5 13.5l2.5 2.5 5-5"/></svg>',
   daily: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   tutor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4zM19 3v4M17 5h4"/></svg>',
   me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>',
@@ -397,6 +397,7 @@ const icons: Record<string, string> = {
 
 .student-switch {
   min-width: 0;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -414,7 +415,7 @@ const icons: Record<string, string> = {
 }
 
 .student-switch.clickable:hover {
-  background: color-mix(in srgb, var(--color-surface-elevated) 70%, transparent);
+  color: var(--color-brand);
 }
 
 .student-avatar {
@@ -450,8 +451,8 @@ const icons: Record<string, string> = {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
-  color: var(--color-text-muted);
+  font-size: 11px;
+  color: var(--color-text-secondary);
 }
 
 .student-chevron {
@@ -572,7 +573,7 @@ const icons: Record<string, string> = {
   min-width: 0;
   border: 0;
   background: transparent;
-  color: var(--color-text-muted);
+  color: color-mix(in srgb, var(--ink-muted) 70%, var(--ink));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -633,12 +634,16 @@ const icons: Record<string, string> = {
 }
 
 .tabbar-icon :deep(svg) {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
 }
 
 .tabbar-item.active .tabbar-icon {
   background: color-mix(in srgb, var(--color-brand) 15%, transparent);
+}
+
+.tabbar-item.active :deep(svg), .rail-nav-item.active :deep(svg) {
+  stroke-width: 2;
 }
 
 .tabbar-item:active .tabbar-icon {
@@ -646,7 +651,7 @@ const icons: Record<string, string> = {
 }
 
 .tabbar-label {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   line-height: 1.2;
 }
@@ -799,7 +804,7 @@ const icons: Record<string, string> = {
     border: 0;
     border-radius: 10px;
     background: transparent;
-    color: rgba(243, 239, 230, 0.64);
+    color: color-mix(in srgb, var(--paper) 76%, transparent);
     font-size: 14px;
     text-align: left;
     cursor: pointer;
@@ -811,8 +816,8 @@ const icons: Record<string, string> = {
     position: absolute;
     left: 0;
     top: 50%;
-    width: 2px;
-    height: 17px;
+    width: 3px;
+    height: 20px;
     border-radius: 0 2px 2px 0;
     background: var(--color-brand-lighter);
     transform: translateY(-50%) scaleY(0);
@@ -825,10 +830,10 @@ const icons: Record<string, string> = {
   }
 
   .rail-nav-item.active {
-    color: #fbf8f0;
-    font-weight: 500;
-    background: rgba(255, 255, 255, 0.075);
-    box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.06);
+    color: var(--paper-high);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-brand-lighter) 25%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-lighter) 24%, transparent);
   }
 
   .rail-nav-item:focus-visible {
@@ -837,6 +842,7 @@ const icons: Record<string, string> = {
   }
 
   .rail-nav-item.active::before { transform: translateY(-50%) scaleY(1); }
+  .rail-nav-item.active .rail-nav-icon { opacity: 1; }
 
   .rail-nav-icon {
     width: 20px;
@@ -847,7 +853,7 @@ const icons: Record<string, string> = {
     opacity: 0.9;
   }
 
-  .rail-nav-icon :deep(svg) { width: 20px; height: 20px; }
+  .rail-nav-icon :deep(svg) { width: 21px; height: 21px; }
   .rail-nav-label { letter-spacing: 0.02em; }
 
   .rail-foot {
@@ -1047,7 +1053,7 @@ const icons: Record<string, string> = {
 
   .topbar-brand { display: none; }
   .portal-topbar--bare .topbar-brand { display: inline-flex; }
-  .student-switch { padding-left: 0; }
+  .student-switch { min-height: 56px; padding-left: 0; }
   .student-avatar { width: 30px; height: 30px; }
   .student-copy b { font-size: 14px; }
   .topbar-role { display: inline-flex; }
