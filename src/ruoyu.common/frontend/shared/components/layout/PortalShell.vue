@@ -85,8 +85,11 @@
         <div class="topbar-spacer"></div>
 
         <div v-if="!isAuthenticated" class="topbar-role">
-          <span class="topbar-role-dot"></span>
-          {{ roleEn }} · {{ roleName }}
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path v-if="role === 'student'" d="m2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v7" />
+            <path v-else d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" />
+          </svg>
+          {{ roleName }}端
         </div>
 
         <slot name="quick" />
@@ -466,26 +469,13 @@ const icons: Record<string, string> = {
 }
 
 .topbar-role {
-  display: none;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  flex: none;
-  height: 23px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 99px;
-  font-family: var(--font-mono);
-  font-size: 7.5px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: 0.08em;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.topbar-role-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-brand);
+  color: var(--color-brand);
 }
 
 .topbar-account {
@@ -1056,7 +1046,6 @@ const icons: Record<string, string> = {
   .student-switch { min-height: 56px; padding-left: 0; }
   .student-avatar { width: 30px; height: 30px; }
   .student-copy b { font-size: 14px; }
-  .topbar-role { display: inline-flex; }
   .topbar-account { height: 44px; }
   .portal-view { padding: 28px 34px 54px; }
   .portal-tabbar { display: none; }
@@ -1068,6 +1057,39 @@ const icons: Record<string, string> = {
   .portal-topbar { padding-left: 44px; padding-right: 44px; }
   .portal-topbar::after { left: 44px; right: 44px; }
   .portal-view { padding-left: 44px; padding-right: 44px; }
+}
+
+.portal-topbar--bare,
+.portal-view--bare:has(> .login-landing) {
+  background: var(--paper-high);
+}
+
+.portal-topbar--bare {
+  padding-inline: clamp(22px, 5vw, 104px);
+  min-height: clamp(72px, 10dvh, 108px);
+  border: none;
+  backdrop-filter: none;
+}
+
+.portal-topbar--bare::after,
+.portal-topbar--bare .topbar-seal::after { display: none; }
+.portal-topbar--bare .topbar-brand { gap: 12px; min-height: 44px; }
+.portal-topbar--bare .topbar-brand-name { font-size: clamp(18px, 1.6vw, 24px); font-weight: 600; }
+.portal-topbar--bare .topbar-seal {
+  width: 1.9em;
+  height: 1.9em;
+  background: var(--seal);
+  border-radius: 6px;
+  outline: 1px solid color-mix(in srgb, var(--paper-high) 80%, transparent);
+  outline-offset: -4px;
+  font-size: clamp(17px, 1.4vw, 22px);
+  font-weight: 600;
+}
+
+.portal-view--bare:has(> .login-landing) { padding: 0; }
+
+@media (max-height: 400px) {
+  .portal-topbar--bare { min-height: 60px; }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {

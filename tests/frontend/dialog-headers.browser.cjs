@@ -11,6 +11,8 @@ async function checkHeader(header, width, name) {
   const heading = header.locator('.dialog-title')
   const close = header.getByRole('button', { name: /关闭/ })
   await heading.waitFor()
+  // Vue applies the initial scale for a frame even with reduced motion.
+  await header.page().locator('.cx-dialog-enter-active').waitFor({ state: 'detached' })
   const type = await heading.evaluate(el => {
     const style = getComputedStyle(el)
     return [style.fontFamily, style.fontSize, style.fontWeight]

@@ -1,40 +1,19 @@
 <template>
   <section class="login-landing" aria-labelledby="login-landing-title">
     <div class="login-landing-content">
-      <p class="login-landing-overline">
-        <span aria-hidden="true"></span>
-        {{ overline }}
-      </p>
-
-      <h1 id="login-landing-title">{{ title }}</h1>
+      <p class="login-landing-overline">{{ overline }}</p>
+      <h1 id="login-landing-title" :class="{ 'long-quote': title.length > 22 }">{{ title }}</h1>
       <p class="login-landing-copy">{{ description }}</p>
 
-      <div class="login-landing-actions">
-        <button
-          type="button"
-          class="login-landing-btn"
-          :class="{ 'is-restoring': restoring }"
-          :disabled="restoring"
-          :aria-busy="restoring"
-          @click="$emit('login')"
-        >{{ restoring ? '正在恢复登录…' : buttonText }}</button>
-        <p v-if="restoring" class="login-landing-foot" aria-live="polite">检测到上次的登录，正在自动恢复</p>
-      </div>
-    </div>
-
-    <div class="login-landing-visual" aria-hidden="true">
-      <span class="visual-index">RUOYU · 学习志</span>
-      <span class="visual-seal">若</span>
-      <svg class="visual-book" viewBox="0 0 320 280" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="160" cy="140" r="108" class="book-orbit"/>
-        <path d="M69 103c38-10 69-2 91 20 22-22 53-30 91-20v105c-38-10-69-2-91 20-22-22-53-30-91-20V103Z" class="book-outline"/>
-        <path d="M160 123v105" class="book-outline"/>
-        <path d="M91 132c22-4 39 0 51 8M91 153c22-4 39 0 51 8M178 140c12-8 29-12 51-8M178 161c12-8 29-12 51-8" class="book-lines"/>
-        <path d="M218 66v24M206 78h24" class="book-spark"/>
-        <circle cx="82" cy="217" r="4" class="book-dot"/>
-      </svg>
-      <p class="visual-note">心有好奇，日日精进。</p>
-      <span class="visual-caption">A QUIET PLACE TO GROW</span>
+      <button
+        type="button"
+        class="login-landing-btn"
+        :disabled="restoring"
+        :aria-busy="restoring"
+        aria-haspopup="dialog"
+        @click="$emit('login')"
+      >{{ restoring ? '正在恢复登录…' : buttonText }}</button>
+      <p v-if="restoring" class="login-landing-foot" aria-live="polite">检测到上次的登录，正在自动恢复</p>
     </div>
   </section>
 </template>
@@ -45,7 +24,6 @@ withDefaults(defineProps<{
   title: string
   description: string
   buttonText?: string
-  /** The Portal is renewing stored credentials; signing in again must wait for the outcome. */
   restoring?: boolean
 }>(), {
   buttonText: '登录并继续',
@@ -57,302 +35,192 @@ defineEmits<{ login: [] }>()
 
 <style scoped>
 .login-landing {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
-  width: min(1120px, 100%);
-  /* 151px = desktop top bar (69px) + portal-view padding (28px + 54px); any less overflows the view by a pixel. */
-  min-height: min(620px, calc(100dvh - 151px));
-  margin: auto;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface-elevated);
-  box-shadow: 0 24px 64px -44px color-mix(in srgb, var(--ink) 38%, transparent);
-  animation: landing-enter 0.5s var(--ease-out-expo) both;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  overflow: clip;
+  padding-block: 32px max(32px, 15dvh);
+}
+
+/* Keep the sun circular. Fade the edges into the paper without washing out the mountains. */
+.login-landing::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  width: min(90%, 160dvh, (100dvh - 72px) * 1.775);
+  aspect-ratio: 1672 / 941;
+  background: url('./river-cranes.webp') center / cover;
+  mask-image:
+    linear-gradient(to right, transparent, rgba(0,0,0,0.16) 30%, black 65%),
+    linear-gradient(to bottom, transparent, black 22%);
+  mask-composite: intersect;
 }
 
 .login-landing-content {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: clamp(42px, 5vw, 68px);
+  width: 38%;
+  margin-left: max(9%, (100% - 1480px) / 2);
 }
 
 .login-landing-overline {
   display: flex;
   align-items: center;
-  gap: 11px;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  color: var(--color-text-tertiary);
+  gap: 16px;
+  color: var(--seal);
+  font: 600 12px/1.5 var(--font-sans);
+  letter-spacing: 0.2em;
 }
 
-.login-landing-overline > span {
-  width: 22px;
+.login-landing-overline::before {
+  content: "";
+  width: 36px;
   height: 1px;
-  background: var(--seal);
+  background: currentColor;
 }
 
 .login-landing h1 {
-  max-width: 12em;
-  margin-top: 26px;
-  font-family: var(--font-display);
-  font-size: clamp(30px, 3.1vw, 40px);
-  line-height: 1.42;
+  margin-top: 24px;
+  font-size: clamp(26px, 3.6vw, 68px);
+  line-height: 1.48;
+  letter-spacing: 0.04em;
   white-space: pre-line;
-  font-weight: 500;
-  letter-spacing: 0.035em;
-  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 
-.login-landing-copy {
-  max-width: 35ch;
-  margin-top: 22px;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  line-height: 1.9;
-  letter-spacing: 0.015em;
-  text-wrap: pretty;
+.login-landing h1.long-quote {
+  font-size: clamp(24px, 2.92vw, 54px);
 }
 
-.login-landing-actions {
-  margin-top: 34px;
+.login-landing h1:empty { min-height: 2lh; }
+
+.login-landing-copy {
+  margin-top: 20px;
+  font-size: clamp(15px, 1.18vw, 19px);
+  line-height: 1.8;
+  letter-spacing: 0.045em;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
 }
 
 .login-landing-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 28px;
-  min-width: 184px;
-  height: 52px;
-  padding: 0 22px;
-  border: 1px solid var(--color-brand);
-  border-radius: var(--radius-md);
+  justify-content: space-between;
+  gap: 32px;
+  min-width: 206px;
+  min-height: 56px;
+  margin-top: 40px;
+  padding: 0 30px;
+  border: none;
+  border-radius: var(--radius-full);
   background: var(--color-brand);
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--color-brand) 55%, transparent);
   color: var(--paper-high);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   cursor: pointer;
-  transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+  transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
 }
 
 .login-landing-btn::after {
-  content: "→";
-  width: 18px;
-  font-family: var(--font-sans);
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1;
+  content: "";
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12h19m-7-7 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
   transition: transform 0.2s var(--ease-out-quart);
 }
 
-.login-landing-btn:hover:not(:disabled) {
-  background: var(--color-brand-light);
-  box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--color-brand) 70%, transparent);
-  transform: translateY(-1px);
+.login-landing-btn:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 5px;
 }
 
-.login-landing-btn:hover:not(:disabled)::after {
-  transform: translateX(3px);
-}
-
-.login-landing-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.login-landing-btn:disabled {
-  cursor: progress;
-  opacity: 0.7;
-}
-
-.login-landing-btn.is-restoring::after {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid color-mix(in srgb, var(--paper-high) 35%, transparent);
-  border-top-color: var(--paper-high);
+.login-landing-btn:hover:enabled { background: var(--color-brand-light); }
+.login-landing-btn:hover:enabled::after { transform: translateX(4px); }
+.login-landing-btn:active:enabled { transform: scale(0.98); }
+.login-landing-btn:disabled { cursor: progress; }
+.login-landing-btn:disabled::after {
+  width: 16px;
+  height: 16px;
+  mask: none;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
   border-radius: var(--radius-full);
+  background: transparent;
   animation: landing-spin 0.8s linear infinite;
 }
 
 .login-landing-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-
-.login-landing-foot::before {
-  content: "";
-  width: 3px;
-  height: 3px;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-brand-lighter);
-}
-
-.login-landing-visual {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: clamp(220px, calc(100dvh - 280px), 500px);
-  margin: 12px;
-  overflow: hidden;
-  border-radius: calc(var(--radius-xl) - 7px);
-  background:
-    radial-gradient(75% 65% at 50% 46%, color-mix(in srgb, var(--paper-high) 75%, transparent), transparent 78%),
-    var(--color-surface-subtle);
-}
-
-.visual-index {
-  position: absolute;
-  top: 27px;
-  left: 28px;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 0.13em;
-}
-
-.visual-seal {
-  position: absolute;
-  top: 23px;
-  right: 26px;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid color-mix(in srgb, var(--seal) 55%, transparent);
-  border-radius: 7px;
-  color: var(--seal);
-  font-family: var(--font-display);
-  font-size: 16px;
-  transform: rotate(4deg);
-}
-
-.visual-book {
-  width: min(78%, 330px);
-  height: auto;
-  transform: translateY(-8px);
-}
-
-.book-orbit {
-  stroke: color-mix(in srgb, var(--color-brand) 13%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: 2 7;
-}
-
-.book-outline {
-  stroke: var(--color-brand);
-  stroke-width: 1.6;
-}
-
-.book-lines {
-  stroke: color-mix(in srgb, var(--color-brand) 37%, transparent);
-  stroke-width: 1.2;
-}
-
-.book-spark {
-  stroke: var(--seal);
-  stroke-width: 1.4;
-}
-
-.book-dot {
-  fill: var(--gold);
-}
-
-.visual-note {
-  position: absolute;
-  bottom: 61px;
+  margin-top: 12px;
   color: var(--color-text-secondary);
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.13em;
+  font-size: 13px;
 }
 
-.visual-caption {
-  position: absolute;
-  bottom: 29px;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: 0.16em;
-}
+@keyframes landing-spin { to { transform: rotate(360deg); } }
 
-@keyframes landing-enter {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes landing-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 1000px) {
+/* Stack the landscape below the action on portrait screens, including tablets. */
+@media (orientation: portrait) {
   .login-landing {
-    grid-template-columns: minmax(0, 1.1fr) minmax(310px, 0.9fr);
-    min-height: 570px;
+    padding: 0;
+    justify-content: space-between;
   }
 
-  .login-landing-content { padding: 42px; }
-  .login-landing h1 { font-size: clamp(28px, 3.6vw, 34px); }
-}
-
-@media (max-width: 900px) and (min-width: 768px) {
-  .login-landing-content { padding: 36px 32px; }
-  .login-landing h1 { font-size: clamp(26px, 3.2vw, 30px); }
-}
-
-@media (min-width: 768px) and (max-height: 640px) {
-  .login-landing-content { padding-top: 28px; padding-bottom: 28px; }
-  .login-landing h1 { margin-top: 18px; }
-  .login-landing-copy { margin-top: 12px; }
-  .login-landing-actions { margin-top: 22px; }
-  .login-landing-btn { height: 48px; }
-  .visual-book { width: min(58%, 190px); transform: none; }
-  .visual-note,
-  .visual-caption { display: none; }
-}
-
-@media (max-width: 767px) {
-  .login-landing {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    min-height: 0;
+  .login-landing-content {
+    width: 86%;
+    margin: auto;
+    padding-block: clamp(24px, 6dvh, 80px) 28px;
   }
 
-  .login-landing-content { padding: 32px 28px 27px; }
-  .login-landing-overline { font-size: 8px; }
-  .login-landing h1 { margin-top: 21px; font-size: clamp(23px, 6.2vw, 28px); line-height: 1.45; }
-  .login-landing-copy { margin-top: 17px; font-size: 13px; line-height: 1.85; }
-  .login-landing-actions { margin-top: 26px; }
-  .login-landing-btn { min-width: 180px; height: 50px; }
-  .login-landing-visual { min-height: 240px; margin: 0 9px 9px; }
-  .visual-index { top: 19px; left: 21px; font-size: 7px; }
-  .visual-seal { top: 16px; right: 19px; width: 29px; height: 29px; font-size: 13px; }
-  .visual-book { width: 205px; transform: translateY(-14px); }
-  .visual-note { bottom: 39px; font-size: 12px; }
-  .visual-caption { bottom: 18px; font-size: 6px; }
+  .login-landing::after {
+    position: relative;
+    flex: none;
+    align-self: flex-end;
+    width: clamp(100%, 86dvh, 166%);
+    mask-image: linear-gradient(to bottom, transparent, black 24%);
+  }
+
+  .login-landing-overline { font-size: 11px; gap: 12px; }
+  .login-landing h1 { font-size: clamp(25px, 8.1vw, 49px); margin-top: 18px; }
+  .login-landing h1.long-quote { font-size: clamp(22px, 6.2vw, 38px); }
+  .login-landing-copy { margin-top: 14px; font-size: clamp(14px, 3.64vw, 17px); }
+  .login-landing-btn { margin-top: 28px; min-width: 186px; min-height: 50px; font-size: 15px; padding: 0 24px; }
 }
 
-@media (max-width: 380px) {
-  .login-landing-content { padding-left: 23px; padding-right: 23px; }
+@media (max-aspect-ratio: 1/1) and (max-height: 740px) {
+  .login-landing-content { padding-block: 20px 8px; }
+  .login-landing h1 { margin-top: 12px; }
+  .login-landing-copy { margin-top: 10px; }
+  .login-landing-btn { margin-top: 20px; }
+  .login-landing::after { width: clamp(100%, 75dvh, 160%); }
+  .login-landing:has(.long-quote)::after { width: clamp(100%, 62dvh, 150%); }
+}
+
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-width: 760px) {
+  .login-landing { padding-block: 16px 24px; }
+  .login-landing::after { max-width: 80%; }
+  .login-landing-content { width: 47%; margin-left: 5%; }
+  .login-landing-overline { font-size: 10px; gap: 10px; }
+  .login-landing h1 { margin-top: 10px; font-size: clamp(22px, 3.6vw, 36px); }
+  .login-landing h1.long-quote { font-size: clamp(17px, 2.8vw, 26px); }
+  .login-landing-copy { margin-top: 8px; font-size: 13px; line-height: 1.5; }
+  .login-landing-btn { margin-top: 16px; min-height: 46px; min-width: 176px; padding: 0 22px; }
+}
+
+@media (orientation: landscape) and (max-height: 400px) {
+  .login-landing { padding-block: 10px; }
+  .login-landing-overline { display: none; }
+  .login-landing h1 { margin-top: 0; line-height: 1.35; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-landing,
-  .login-landing-btn.is-restoring::after { animation: none; }
-  .login-landing-btn,
-  .login-landing-btn::after { transition: none; }
+  .login-landing-btn, .login-landing-btn::after { transition: none; animation: none; }
 }
 </style>

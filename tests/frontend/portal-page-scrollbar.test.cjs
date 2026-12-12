@@ -18,12 +18,9 @@ test('the toast live region cannot stretch the document below the scrolled view'
   assert.match(live, /position: fixed;/, 'an absolute region with no positioned ancestor lands after the scrolled content')
 })
 
-test('the desktop login landing fits the view without a one-pixel overflow', () => {
-  const shell = read('components/layout/PortalShell.vue')
-  const desktop = shell.slice(shell.indexOf('@media (min-width: 1024px)'))
-  const topbar = Number(desktop.match(/\.portal-topbar \{ min-height: (\d+)px;/)[1])
-  const [, top, , bottom] = desktop.match(/\.portal-view \{ padding: (\d+)px (\d+)px (\d+)px; \}/).map(Number)
+test('the landing fills the available space without assuming a fixed header height', () => {
   const landing = rule(read('components/layout/LoginLanding.vue'), '.login-landing')
-  const offset = Number(landing.match(/min-height: min\(620px, calc\(100dvh - (\d+)px\)\);/)[1])
-  assert.ok(offset >= topbar + top + bottom, `landing leaves ${offset}px but the shell takes ${topbar + top + bottom}px`)
+  assert.match(landing, /flex: 1 0 auto;/)
+  assert.doesNotMatch(landing, /(?:min-)?height:.*vh/)
+  // portal-login.browser.cjs checks the actual scroll height in both production builds.
 })

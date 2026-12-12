@@ -54,6 +54,11 @@ async function fillSms(page) {
     const prefix = site === 'user' ? '/' : `/${site}/`
     await control({ portal: site, smsLoginEnabled: false, capabilityScenario: 'success', capabilityDelay: 150, sendScenario: 'success', sendDelay: 0, scenario: 'success' })
     await page.goto(base + prefix)
+    await page.locator('#login-landing-title:not(:empty)').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    check(await page.locator('.portal-view').evaluate(view =>
+      view.scrollHeight === view.clientHeight && view.scrollWidth === view.clientWidth
+    ), 'the default welcome page fits without a scrollbar')
     await opened(page)
     check(await page.locator('.login-methods').count() === 0, 'loading omits method switch')
     check(await page.getByLabel('密码', { exact: true }).isEnabled(), 'password immediately usable')
@@ -63,10 +68,19 @@ async function fillSms(page) {
     await page.getByLabel('账号', { exact: true }).click()
     check(await page.getByLabel('账号', { exact: true }).evaluate(x => x === document.activeElement), 'account label focuses its input')
     await noOverflow(page); await picture(page, `${site}-${width}-password`)
+    const secret = page.getByLabel('密码', { exact: true })
+    await secret.fill('fixture-only')
+    await page.getByRole('button', { name: '显示密码' }).click()
+    check(await secret.getAttribute('type') === 'text' && await secret.inputValue() === 'fixture-only', 'showing the password preserves input')
+    await page.locator('.submit-btn').focus()
+    await page.keyboard.press('Tab')
+    check(await page.getByRole('button', { name: '关闭登录' }).evaluate(el => el === document.activeElement), 'Tab stays in the dialog')
     await closed(page, 'button')
+    check(await page.locator('.login-landing-btn').evaluate(el => el === document.activeElement), 'close restores focus to the sign-in button')
     for (const scenario of ['failure', 'malformed', 'invalid']) {
       await control({ portal: site, capabilityScenario: scenario, capabilityDelay: 0 })
       await opened(page); await page.waitForTimeout(70)
+      check(await secret.getAttribute('type') === 'password' && await secret.inputValue() === '', 'reopening resets the password and its visibility')
       check(await page.locator('.login-methods').count() === 0 && await page.getByLabel('密码', { exact: true }).isEnabled(), 'discovery failure retains password fallback')
       await closed(page, 'escape')
     }
@@ -74,6 +88,10 @@ async function fillSms(page) {
     await opened(page)
     await page.getByRole('button', { name: '手机号登录', exact: true }).waitFor()
     check(await page.getByLabel('密码', { exact: true }).getAttribute('type') === 'password', 'password input remains masked')
+    await page.getByRole('button', { name: '显示密码' }).click()
+    await page.getByRole('button', { name: '手机号登录', exact: true }).click()
+    await page.getByRole('button', { name: '账号密码登录', exact: true }).click()
+    check(await secret.getAttribute('type') === 'password', 'changing methods resets password visibility')
     await page.getByRole('button', { name: '手机号登录', exact: true }).focus(); await page.keyboard.press('Enter')
     await page.getByLabel('手机号', { exact: true }).waitFor()
     check(!(await page.locator('.login-footer').innerText()).includes('自动创建'), 'SMS footer makes no admission promise')

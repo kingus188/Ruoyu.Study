@@ -182,7 +182,7 @@ src/user_portal/frontend/src/
 
 ```
 PortalShell（共享布局）
-├─ 未登录：LoginLanding（极简欢迎页） + LoginDialog
+├─ Signed out: LoginLanding + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单
    ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
@@ -242,6 +242,7 @@ The student switcher selects a linked student. On the shared account page the cu
 本功能隔离回归：仓库根执行 `node --test tests/frontend/portal-login.test.cjs`（先在学生端运行 `npm ci`）；两端各自执行 `npm run build`。浏览器受控验收入口见[测试说明](../../../../tests/frontend/README.md)。
 
 **登录前后的页面**：
+- The welcome page identifies the student portal even on phones. The sign-in button stays above the landscape in portrait. A shared guide link keeps the destination title in place of the general introduction. See the [shared dialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明) for keyboard and password controls.
 - 未登录时不显示一级导航，只能通过 `LoginLanding` 的登录按钮打开登录窗口；`setTab` 在未登录时只调用 `showLogin()`，不记录目标页。
 - `restoreSession` 用本地 refresh token 换票期间，`isRestoringSession` 为 true，`LoginLanding` 禁用登录按钮并显示“正在恢复登录…”；换票成功直接进入登录态，被拒绝或暂时失败则恢复普通登录按钮。本地 access token 仍有效时不经过该状态。没有本地资料缓存时，`/me` 成功后同样进入登录态并写回缓存；`/me` 进行中退出登录或换账号登录，其迟到结果会被丢弃；`/me` 10 秒未响应即中止，保留已从缓存恢复的状态。
 - 登录成功后进入默认一级页“错题”，页内的处理中列表与已确认错题列表挂载并加载数据；退出登录或登录过期（401）后回到 `LoginLanding`，再次登录仍从“错题”开始；答疑在没有上一页时也退回“错题”。答疑虽排在导航首位，登录后默认页仍是“错题”。
