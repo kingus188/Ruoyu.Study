@@ -16,7 +16,7 @@ const alerts = template => [...template.matchAll(/(<(p|div)\b[^>]*role="alert"[^
 const readers = {
   'src/user_portal/frontend/src/components/HomeworkList.vue': ['homework-error'],
   'src/user_portal/frontend/src/components/RecordList.vue': [],
-  'src/user_portal/frontend/src/components/ExamArchive.vue': [],
+  'src/ruoyu.common/frontend/shared/components/data/ExamBrowser.vue': [],
   'src/user_portal/frontend/src/components/VocabularyCheckIns.vue': [],
   'src/user_portal/frontend/src/components/VocabularyLearning.vue': ['message error'],
   'src/user_portal/frontend/src/components/VocabularyPlans.vue': ['message error'],
@@ -31,7 +31,7 @@ const readers = {
 }
 
 for (const [file, retired] of Object.entries(readers)) {
-  test(`${file.split('/src/')[1]} reports a failed read with the shared alert`, () => {
+  test(`${file.split('/src/')[1] ?? path.basename(file)} reports a failed read with the shared alert`, () => {
     const { template, style } = parts(file)
     const found = alerts(template)
     assert.ok(found.length, 'the component has a read alert')

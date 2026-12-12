@@ -29,7 +29,15 @@
     />
 
     <template v-else>
-      <MistakeBook v-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer
+      <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
+      <template v-if="activeTab === 'mistakes' && collection === 'exams'">
+        <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
+        <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
+        <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
+          :student-id="selectedStudent.id" :fetcher="apiFetch" :teacher-subjects="teacherSubjects"
+          :initial-subject="selectedSubject" @subject="setSelectedSubject" />
+      </template>
+      <MistakeBook v-else-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer hide-overline
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
         :fetcher="apiFetch">
         <template #archive="{ revision }">
@@ -116,6 +124,8 @@ import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
+import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
 import NudgeSheet from './components/NudgeSheet.vue'
@@ -132,7 +142,7 @@ const landingTitle = ref('')
 let landingQuoteRequested = false
 
 const baseTabs = [
-  { id: 'mistakes', label: '错题', icon: 'mistakes' },
+  { id: 'mistakes', label: '收录', icon: 'mistakes' },
   { id: 'homework', label: '作业', icon: 'homework' },
   { id: 'vocabulary', label: '日常', icon: 'daily' },
   { id: 'me', label: '我的', icon: 'me' },
@@ -140,7 +150,7 @@ const baseTabs = [
 
 const {
   isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector,
-  showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, apiFetch,
+  showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, setSelectedSubject, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
@@ -163,10 +173,12 @@ watch(canViewDaily, allowed => {
 const { loadEnumOptions } = useEnumOptions()
 
 const homeworkList = ref<InstanceType<typeof RecordList> | null>(null)
+const collection = ref<'book' | 'exams'>('book')
+const exams = ref<InstanceType<typeof ExamBrowser> | null>(null)
 const archive = ref<InstanceType<typeof RecordList> | null>(null)
 const daily = ref<InstanceType<typeof DailyBoard> | null>(null)
 const refreshPage = computed(() => ({
-  mistakes: archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
+  mistakes: exams.value?.refresh ?? archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
 })[activeTab.value])
 const showChangePassword = ref(false)
 const showSsoError = ref(false)
@@ -222,6 +234,7 @@ const setTab = (tab: string) => {
 }
 
 const handleLogout = () => {
+  collection.value = 'book'
   logout()
   activeTab.value = 'mistakes'
 }

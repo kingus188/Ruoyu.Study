@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Database;
@@ -28,10 +29,14 @@ namespace TeacherWebApi.Tests;
 /// </summary>
 public sealed class SharedMistakeStaffAuthorizationTests
 {
+    private const string Exams = "/api/students/20000000-0000-0000-0000-000000000002/exams";
     private const string ItemId = "10000000-0000-0000-0000-000000000001";
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
+        ("GET", Exams),
+        ("GET", $"{Exams}/{ItemId}"),
+        ("GET", $"{Exams}/{ItemId}/pages/1"),
         // MistakeReviewBff.Shared MistakeReviewController
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
@@ -188,6 +193,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
     public async Task VerifiedTeacher_PassesTheStaffCheck()
     {
         using var factory = new StaffFactory();
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync("teacher-1", It.IsAny<CancellationToken>())).ReturnsAsync(new StudentsByAccountResult());
         factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId("teacher-1", new List<int> { 1, 2 });
         using var client = factory.CreateClient(Token("teacher-1", "teacher"));
 
@@ -248,6 +254,56 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Found);
         response.Headers.Location!.AbsoluteUri.Should().Be("https://oss.example.invalid/safe");
+    }
+
+    [Fact]
+    public async Task ExamReadsRequireCurrentStudentAndSubjectAndOnlyExposePaperFieldsAsync()
+    {
+        using var factory = new StaffFactory();
+        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId("teacher-1", [2, 3]);
+        using var client = factory.CreateClient(Token("teacher-1", "teacher"));
+        var student = Guid.Parse(Exams.Split('/')[3]);
+        var mapping = new StudentsByAccountResult();
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync("teacher-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(mapping);
+        var detail = $"{Exams}/{ItemId}";
+        var page = $"{detail}/pages/1?size=thumbnail";
+        foreach (var path in new[] { Exams, detail, page })
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+        mapping.Students.Add(new() { Id = student.ToString() });
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Exams + "?subject=1")).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+
+        object Paper(int? subject) => new { id = ItemId, subject, pageCount = 2, analysisJob = "private-job" };
+        static EmendaCollectionResponse Json(object data) =>
+            new(JsonSerializer.SerializeToUtf8Bytes(new { success = true, data }), "application/json");
+        int? current = 3;
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, "exams?page=2&subject=3", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Json(new { items = new[] { Paper(3), Paper(1), Paper(null) }, subjects = new[] { 1, 2, 3 }, hasMore = true }));
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{ItemId}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Json(Paper(current)));
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{ItemId}/pages/1?size=thumbnail", null, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse([1, 2], "image/jpeg"));
+        var list = await client.GetStringAsync(Exams + "?page=2&subject=3");
+        using var json = JsonDocument.Parse(list);
+        var result = json.RootElement.GetProperty("data");
+        Assert.Single(result.GetProperty("items").EnumerateArray());
+        Assert.Equal("[2,3]", result.GetProperty("subjects").GetRawText());
+        Assert.True(result.GetProperty("hasMore").GetBoolean());
+        Assert.DoesNotContain("private-job", list);
+        Assert.DoesNotContain("private-job", await client.GetStringAsync(detail));
+        using var image = await client.GetAsync(page);
+        Assert.True(image.Headers.CacheControl?.NoStore);
+        Assert.Equal(new byte[] { 1, 2 }, await image.Content.ReadAsByteArrayAsync());
+        foreach (var subject in new int?[] { null, 1 })
+        {
+            current = subject;
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(detail)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(page)).StatusCode);
+        }
+        factory.Emenda.Verify(c => c.CollectionAsync(student, HttpMethod.Get, It.IsAny<string>(), null, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PutAsync(detail, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(detail + "/analysis", null)).StatusCode);
     }
 
     private static HttpRequestMessage Request(string method, string path)
@@ -321,6 +377,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
             Environment.SetEnvironmentVariable("Database__Name", "staff-authorization-inmemory");
         }
 
+        public Mock<IEmendaHttpClient> Emenda { get; } = new();
         public Mock<IMistakeHttpClient> Mistake { get; } = new();
         public Mock<IStudentHttpClient> Student { get; } = new();
 
@@ -336,12 +393,14 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
         public void AssertNoDownstreamCalls(string because = "")
         {
+            Emenda.Invocations.Should().BeEmpty(because);
             Mistake.Invocations.Should().BeEmpty(because);
             Student.Invocations.Should().BeEmpty(because);
         }
 
         public void ClearInvocations()
         {
+            Emenda.Invocations.Clear();
             Mistake.Invocations.Clear();
             Student.Invocations.Clear();
         }
@@ -355,6 +414,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
                 services.RemoveAll<DbContextOptions<TeacherDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<TeacherDbContext>>();
                 services.AddDbContext<TeacherDbContext>(o => o.UseInMemoryDatabase(databaseName));
+                services.AddSingleton(Emenda.Object);
                 services.RemoveAll<IMistakeHttpClient>();
                 services.AddSingleton(Mistake.Object);
                 services.RemoveAll<IStudentHttpClient>();

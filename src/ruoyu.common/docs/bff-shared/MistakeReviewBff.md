@@ -6,7 +6,7 @@
 
 提供错题列表、详情、图片读取 3 个端点，通过 `ISubjectResolver` 接口解耦科目权限；宿主 Portal 负责教职身份校验（见[授权模型](#授权模型)）。
 
-## 端点清单（3 个）
+## Mistake item endpoints
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
@@ -74,3 +74,19 @@ public interface ISubjectResolver
 旧版根因重分析（`{id}/reanalyze`、`reanalyze/jobs`、`reanalyze/active-jobs`）也已移除：前端能力 `canLegacyReanalyze` 一直固定为 false，它们转发的 Emenda `/api/mistakes/{id}/reanalyze`、`/api/mistakes/reanalyze/jobs`、`/api/mistakes/reanalyze/active` 已在 Emenda #23 删除。按整次上传提示重新分析的现行能力见 [Emenda 工作区](./EmendaExtraction.md)。
 
 共享 controller 测试及 Teacher 实际 Program 的 DI/HTTP 专项覆盖全部 action，包括发送/读取/RequestAborted 取消、并发请求隔离、故障停止后续 I/O 和 连接中断。回退须使用完整 Portal 版本；旧版本错误报告与新负向断言的边界见共享 HTTP client 文档。
+
+## Teacher exam archive
+
+`TeacherExamController` is in the staff-guarded assembly. Each GET requires current staff membership, the current account-to-student mapping and a subject assignment. The teacher web client uses its own portal base. Routes below are relative to that base.
+
+| GET path | Scope and response |
+|---|---|
+| `/api/students/{student}/exams?page=1&subject=3` | The requested assigned subject, or the first assigned subject when omitted. Emenda filters before pagination. The BFF checks every returned row and returns the teacher’s subjects, paper fields and `hasMore`. |
+| `/api/students/{student}/exams/{id}` | Current paper ID, title, subject, exam date, scores and page count. An unclassified or out-of-scope paper returns 404. |
+| `/api/students/{student}/exams/{id}/pages/{position}` | Recheck current paper metadata and one-based page bounds before reading any bytes. Use `size=thumbnail` for covers and the page strip, `size=medium` for display, and omit size for the stored original. |
+
+The collection responses use no-store. The teacher routes omit job IDs and analysis results and expose no write operations. Switching subjects or clearing the subject in the student archive changes access on subsequent requests.
+
+Configure the Teacher Portal’s own enabled [Emenda client and trusted assertion signer](EmendaExtraction.md) for these reads. `src/teacher_portal/start-api.sh` takes `TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE`, `TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER`, `TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE` and `TEACHER_EMENDA_CALLER_NAME`. The caller must match its Emenda API key and public-key registration. Missing signing configuration leaves exam reads unavailable. Existing mistake reads can still run independently.
+
+Run the Teacher Portal solution tests and, with both portals built, `node tests/frontend/exam-archive.browser.cjs` and `node --test tests/frontend/teacher-exam-archive.browser.cjs`. The browser fixtures use synthetic data. Check the caller-bound signer against the paired service when deploying.

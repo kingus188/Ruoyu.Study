@@ -13,7 +13,7 @@ internal static class ExtractionReviewScope
         !IsExtraction(item)
             || (await LinkedStudentsAsync(user, students, ct)).Contains(item.StudentId);
 
-    private static async Task<HashSet<string>> LinkedStudentsAsync(ClaimsPrincipal user, IStudentHttpClient students, CancellationToken ct)
+    internal static async Task<HashSet<string>> LinkedStudentsAsync(ClaimsPrincipal user, IStudentHttpClient students, CancellationToken ct)
     {
         var account = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(account)) throw new EmendaResourceException(403, "EMENDA_FORBIDDEN");

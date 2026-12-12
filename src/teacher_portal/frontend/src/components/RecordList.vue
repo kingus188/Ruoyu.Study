@@ -164,10 +164,6 @@
       @change="goToPage"
     />
 
-    <p v-if="isMistakeBook && !isLoading" class="list-note">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-      <span>错题本为已确认错题，教师不能在这里删除。</span>
-    </p>
     </template>
 
     <ImagePreview
@@ -1097,24 +1093,6 @@ const openImageViewer = (item: RecordItem) => {
   text-align: center;
   font-size: 13px;
   color: var(--color-text-muted);
-}
-
-.list-note {
-  display: flex;
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 11px 13px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--color-text-tertiary);
-}
-
-.list-note svg {
-  flex: none;
-  margin-top: 3px;
 }
 
 .record-list-container {

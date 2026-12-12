@@ -30,10 +30,10 @@ test('the student archive counts as loading from before its open-subject read', 
   assert.match(script, /async function loadArchive\(\) \{\s*const version = listVersion\s*isLoading\.value = true\s*try \{\s*(if \(!props\.examId\) )?await loadOpenSubjects\(\)/)
 })
 
-test('the exam archive loads into row placeholders and keeps its add button in place', () => {
-  const { template, script, style } = parts('src/user_portal/frontend/src/components/ExamArchive.vue')
-  assert.match(template, /<SkeletonCard v-if="!rows\.length && busy" variant="homework-rows" :count="3" \/>/)
-  assert.match(template, /<p v-if="busy && screen === 'list' && rows\.length" class="hint loading"/, 'the loading line is kept for further pages only')
+test('the exam archive loads into row placeholders with its upload slot already present', () => {
+  const { template, script } = parts('src/ruoyu.common/frontend/shared/components/data/ExamBrowser.vue')
+  assert.match(template, /<SkeletonCard v-if="!rows\.length && loading" variant="homework-rows" :count="3" \/>/)
+  assert.match(template, /<p v-if="loading && rows\.length" class="hint" role="status"/)
   assert.match(script, /onBeforeMount\(\(\) => void list\(\)\)/)
-  assert.match(style, /\.exams-toolbar \.add \{[^}]*margin-left: auto;/, 'the button holds the row end before the subject filters exist')
+  assert.ok(template.includes('<slot name="upload" />'))
 })

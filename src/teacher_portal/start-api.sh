@@ -62,6 +62,22 @@ if [ -n "${MISTAKE_API_KEY:-}" ]; then
     mistake_api_key_args+=(-e "MistakeService__ApiKey=${MISTAKE_API_KEY}")
 fi
 
+# Even read-only exam collection requests need a caller-bound student assertion.
+# Use the teacher caller's own trust settings, independent of learner deployment variables.
+emenda_signing_args=()
+if [ -n "${TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE:-}" ]; then
+    test -f "$TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE"
+    test -r "$TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE"
+    : "${TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER:?A signing issuer is required}"
+    : "${TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE:?A signing audience is required}"
+    : "${TEACHER_EMENDA_CALLER_NAME:?The authenticated Emenda caller name is required}"
+    emenda_signing_args+=(-v "$TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE:/run/secrets/emenda-student-assertion.pem:ro")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionPrivateKeyPath=/run/secrets/emenda-student-assertion.pem")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionIssuer=$TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER")
+    emenda_signing_args+=(-e "EmendaService__StudentAssertionAudience=$TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE")
+    emenda_signing_args+=(-e "EmendaService__CallerName=$TEACHER_EMENDA_CALLER_NAME")
+fi
+
 DB_NAME="ruoyu_teacher"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -88,4 +104,5 @@ docker run -d \
   ${console_args[@]+"${console_args[@]}"} \
   ${LOGIN_QUOTE_AI_ARGS[@]+"${LOGIN_QUOTE_AI_ARGS[@]}"} \
   ${mistake_api_key_args[@]+"${mistake_api_key_args[@]}"} \
+  ${emenda_signing_args[@]+"${emenda_signing_args[@]}"} \
   "$IMAGE_NAME"

@@ -1,0 +1,56 @@
+<template>
+  <section class="ip-page collection-header" :data-section="collection">
+    <div class="page-overline"><span class="cn">收录</span><span lang="en">COLLECTION</span></div>
+    <div class="collection-switch" role="group" aria-label="收录分类">
+      <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
+      <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+const collection = defineModel<'book' | 'exams'>({ required: true })
+</script>
+
+<style scoped>
+/* A draft can keep the browser mounted while the student visits the book. */
+:global(.portal-view:has(> .collection-header[data-section="exams"] + .exams > .topline)) {
+  padding-top: 0;
+  background: var(--paper);
+}
+.collection-header[data-section="exams"]:has(+ .exams > .topline) { display: none; }
+.collection-header { gap: 14px; margin-bottom: 18px; }
+.collection-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 360px;
+  padding: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+}
+.collection-switch button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font: 500 14px/1 var(--font-sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+.collection-switch button:hover { color: var(--color-text-primary); }
+.collection-switch button[aria-pressed=true] {
+  color: var(--color-brand);
+  background: var(--color-surface-elevated);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px var(--color-border-subtle);
+}
+.collection-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+@media (max-width: 600px) { .collection-switch { max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .collection-switch button { transition: none; } }
+</style>

@@ -6,9 +6,9 @@ The normal homework form keeps the question selection scoped to the chosen stude
 
 Confirmed mistake cards open the record drawer by click, Enter or Space. The thumbnail opens the image preview directly. From 768px the content-sized drawer places the image on the left and the cause and tags on the right. On narrower screens the image comes first. The shared photo gallery keeps thumbnails, arrows and the page count below the preview. The preview frame is sized by the layout. Each image fits in full, so switching between landscape and portrait keeps the controls and record details in place.
 
-## Confirmed mistake book
+## Collection
 
-Teachers can read confirmed mistakes for their linked students and assigned subjects. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
+收录 opens 错题本 and offers 考试档案 alongside it. Teachers can read confirmed mistakes and subject-assigned exams for linked students within their assigned subjects. The mistake list omits the explanatory deletion notice. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
 ## Continuous daily vocabulary (current)
 
@@ -145,7 +145,7 @@ When signed out, `PortalShell` hides the rail and bottom navigation. The header 
 
 | 一级页 | 说明 |
 |-------|------|
-| 错题 | Upload history and confirmed mistakes for the selected student. Open an upload to review its questions. |
+| 收录 | Confirmed mistakes and read-only exam papers for the selected student. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. On touch screens the module tabs, filters, check-in expansion and 管理 keep at least a 40px target; the seven-day target extends into the existing spacing rather than stretching the card. |
 | 我的 | 教师账号、关联学生、改密与退出 |
@@ -160,22 +160,21 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 批注的批次/图形 ID 统一由 `newAnnotationId()` 生成；非 HTTPS/localhost 等没有 `crypto.randomUUID` 的测试环境会回退到 `crypto.getRandomValues`（再回退到时间随机数），避免进入批改界面时在 setup 阶段抛错。
 
-### 3. Reviewing questions in an upload
+### 3. Exam archive
 
-Open an available upload for the selected student to inspect its recognized questions, request adjustments and confirm or remove eligible items. The [shared extraction workflow](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md) defines these actions and their permissions.
+The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. No upload, analysis or editing controls appear here. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
 
 ### 4. 错题本
 
 | 功能 | 说明 |
 |------|------|
-| 一级页 | “错题”“作业”分别是 PortalShell 一级页；嵌入的 RecordList 不显示内部分类条 |
+| Navigation | 收录 and 作业 are primary tabs. The embedded record list hides its own category switch. |
 | Subject filter | Teachers with multiple assigned subjects can filter the confirmed archive within their authorized subjects. |
 | Grade filter | Opening the archive or switching students selects the learner’s current profile grade. On desktop and mobile, the selector initially shows the selected grade and the next two lower grades in descending order. Near 小一 it shows the lowest three grades. A slim scroll indicator shows the position within the grade list. Teachers can scroll or use the arrow keys to reach any of the twelve grades. If the profile has no valid grade, the teacher selects a grade before the archive loads. Changing the grade returns to page one. The list, total and subject counts all use the selected grade, including after a pull-to-refresh. |
 | Loading | The archive opens on its skeleton: the first read starts before the first render, so 「暂无错题记录」 never shows before the read. Until the first page arrives, or when the first read fails, the total reads “共 — 道”. The confirmed archive displays the current page and its total as soon as the list request completes. Filter counts load in the background. A failed count request leaves the cards visible, and late counts from an earlier selection are ignored. |
 | 列表读取失败 | 就地显示「列表暂不可用，请重试」与「重试列表」按钮，并且不显示「暂无错题记录」空状态（读取失败不等于没有错题）；已有记录时保留当前页并显示错误行 |
 | 学科小标题 | 列表上方显示当前筛选的学科名（未选学科时为“全部学科”）与“共 N 道 · 学生姓名”；不显示“共 N 条记录”统计行 |
 | 错题列表 | 使用紧凑的 RecordCard 展示错题记录（与学生端已确认错题一致），学科以不同颜色区分 |
-| 只读说明 | 列表下方提示错题本为已确认错题、教师不能在此删除 |
 | 图片预览 | 点击卡片图片弹出 ImagePreview |
 | 分页 | 数字页码导航 |
 | 试卷打印 | 错题本支持跨分页读取当前筛选下的已确认错题，选择题目后按 A4 试卷版式重新排版；题图、题干和带横线答题空隙进入浏览器打印预览，可选择保存为 PDF。 |
