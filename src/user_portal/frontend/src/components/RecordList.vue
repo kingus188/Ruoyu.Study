@@ -1,5 +1,5 @@
 <template>
-  <div class="record-list-wrapper" :class="{ embedded: props.embedded, 'exam-list': !!props.examId }">
+  <div class="record-list-wrapper" :class="{ embedded: props.embedded }">
     <div v-if="!props.embedded" class="list-toolbar">
       <div class="category-filter-bar">
         <div class="category-slider" :style="sliderStyle"></div>
@@ -18,6 +18,19 @@
 
     </div>
 
+    <!-- Subject filter (mistake category only; hidden when student has only 1 subject) -->
+    <div v-if="activeCategory === 'mistake' && openSubjects.length > 1" class="subject-selector">
+      <div class="subject-tags">
+        <button
+          v-for="opt in openSubjects"
+          :key="opt.value"
+          class="subject-tag-btn"
+          :class="{ active: selectedSubject === opt.value }"
+          @click="selectedSubject = opt.value"
+        >{{ opt.displayName }}</button>
+      </div>
+    </div>
+
     <!-- Homework tab: self-contained list with internal detail drawer -->
     <HomeworkList
       v-if="activeCategory === 'homework'"
@@ -27,9 +40,8 @@
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
     <div v-if="activeCategory !== 'pending'" class="list-stats">
-      <h2 v-if="props.archiveHeadingId" :id="props.archiveHeadingId">已收录错题</h2>
       <span class="stats-total">共 <strong>{{ countsUnknown ? '—' : totalCount }}</strong> 条记录</span>
-      <span v-if="selectedStudent && !props.archiveHeadingId" class="stats-student">{{ selectedStudent.name }}</span>
+      <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
       <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
       <MistakeWorksheetPrint
         v-if="activeCategory === 'mistake' && recordList.length"
@@ -43,23 +55,10 @@
       />
     </div>
 
-    <div v-if="activeCategory === 'mistake' && openSubjects.length > 1" class="subject-selector">
-      <div class="subject-tags">
-        <button
-          v-for="opt in openSubjects"
-          :key="opt.value"
-          class="subject-tag-btn"
-          :class="{ active: selectedSubject === opt.value }"
-          :aria-pressed="selectedSubject === opt.value"
-          @click="selectedSubject = opt.value"
-        >{{ opt.displayName }}</button>
-      </div>
-    </div>
-
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <p v-if="props.compactEmpty && displayRecords.length === 0 && !listError && !props.extractionError" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
+        <p v-if="props.compactEmpty && displayRecords.length === 0 && !listError" key="compact-empty" class="compact-empty" :class="{ 'is-loading': compactLoading }" aria-live="polite">
           <span class="compact-empty-icon" aria-hidden="true">
             <svg v-if="compactLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
             <svg v-else-if="activeCategory === 'mistake'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="m9 9.5 2 2 4-4"/></svg>
@@ -71,7 +70,7 @@
           <SkeletonCard :count="3" />
         </div>
         <EmptyState
-          v-else-if="displayRecords.length === 0 && !listError && !props.extractionError"
+          v-else-if="displayRecords.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
@@ -216,7 +215,6 @@ const emit = defineEmits<{
 }>()
 
 const props = withDefaults(defineProps<{
-  archiveHeadingId?: string
   examId?: string
   extractionJobs?: EmendaJob[]
   canUpload?: boolean
@@ -224,7 +222,6 @@ const props = withDefaults(defineProps<{
   startingExtractions?: string[]
   extractionPage?: number
   extractionLoading?: boolean
-  extractionError?: boolean
   moreExtractions?: boolean
   category?: string
   embedded?: boolean
@@ -1243,7 +1240,6 @@ const handleDetailDelete = (record: RecordItem) => {
 
 /* Embedded lists sit under a section heading and are followed by cards or the empty slot: no extra rule. */
 .record-list-wrapper.embedded .list-stats {
-  color: var(--color-text-secondary);
   padding: 0 2px;
   border-bottom: 0;
   margin-bottom: 0;
@@ -1256,7 +1252,7 @@ const handleDetailDelete = (record: RecordItem) => {
 }
 
 @media (min-width: 1024px) {
-  .exam-list .list-items-wrapper {
+  .record-list-wrapper.embedded .list-items-wrapper {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;

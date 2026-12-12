@@ -48,14 +48,8 @@
       <section v-if="activeTab === 'mistakes'" class="ip-page collection-header">
         <div class="page-overline"><span class="cn">收录</span><span lang="en">COLLECTION</span></div>
         <div class="collection-switch" role="group" aria-label="收录分类">
-          <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5a2 2 0 0 1 2-2h12v18H7a2 2 0 1 1 0-4h12M10 3v8l2.5-2 2.5 2V3"/></svg>
-            错题本
-          </button>
-          <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>
-            考试档案
-          </button>
+          <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
+          <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
         </div>
       </section>
       <ExamArchive v-if="selectedStudent && ((activeTab === 'mistakes' && collection === 'exams') || examDraft)"
@@ -73,17 +67,14 @@
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, listError, hasMore, loadMore, options }">
+        <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, hasMore, loadMore, options }">
           <RecordList ref="uploads" category="pending" embedded compact-empty
-            :can-upload="!!options?.canUpload" :can-start="!!options?.canStart" :starting-extractions="startingIds"
-            :extraction-page="page" :extraction-jobs="jobs" :extraction-loading="listing" :extraction-error="!!listError"
-            :more-extractions="hasMore" @upload-statuses="uploadStatuses = $event"
+            :can-upload="!!options?.canUpload" :can-start="!!options?.canStart" :starting-extractions="startingIds" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
             @open-extraction="openJob" @start-extraction="startJob" @more-extractions="loadMore"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
-        <template #archive="{ revision, headingId }">
-          <RecordList ref="archive" :key="revision" category="mistake" :archive-heading-id="headingId" embedded compact-empty
-            @open-exam="openSourceExam" @need-select-student="openStudentSelector" />
+        <template #archive="{ revision }">
+          <RecordList ref="archive" :key="revision" category="mistake" embedded compact-empty @open-exam="openSourceExam" @need-select-student="openStudentSelector" />
         </template>
       </MistakeBook>
 
@@ -474,26 +465,22 @@ const dismissTip = () => {
 </script>
 
 <style scoped>
-/* The switch shares a row with the page label and fills the row on phones. */
-.collection-header { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+/* 收录 keeps the shared eyebrow like every primary page; the switch sits under it and the section below follows with the page rhythm. */
+.collection-header { gap: 14px; margin-bottom: 18px; }
 .collection-switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
-  max-width: 258px;
+  max-width: 360px;
   padding: 4px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-full);
   background: var(--color-surface-subtle);
 }
 .collection-switch button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
   min-height: 38px;
-  padding: 0 8px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
@@ -503,15 +490,6 @@ const dismissTip = () => {
   cursor: pointer;
   transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
-.collection-switch svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
 .collection-switch button:hover { color: var(--color-text-primary); }
 .collection-switch button[aria-pressed=true] {
   color: var(--color-brand);
@@ -520,11 +498,7 @@ const dismissTip = () => {
   box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px var(--color-border-subtle);
 }
 .collection-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
-@media (max-width: 500px) {
-  .collection-header { margin-bottom: 14px; }
-  .collection-header .page-overline { display: none; }
-  .collection-switch { max-width: none; }
-}
+@media (max-width: 600px) { .collection-switch { max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .collection-switch button { transition: none; } }
 :global(.portal-view:has(.mistake-book > .extraction-dialog[open]) .collection-header) { display: none; }
 .plan-settings { display: grid; gap: 14px; }
