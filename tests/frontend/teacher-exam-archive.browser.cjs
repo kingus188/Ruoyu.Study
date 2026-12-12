@@ -12,6 +12,7 @@ test('teachers browse only the selected student and subject, with read-only arch
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' })
   page.setDefaultTimeout(8000)
   const reads = []
+  let denied = false
   const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
   await page.route(/\/api\/auth\/(password-login|me|refresh)$/, async route => {
     const data = await (await route.fetch()).json()
@@ -24,6 +25,9 @@ test('teachers browse only the selected student and subject, with read-only arch
     const url = new URL(request.url())
     const ok = data => route.fulfill({ json: { success: true, data } })
     reads.push({ method: request.method(), path: url.pathname + url.search })
+    if (url.pathname.endsWith('/302/pages/1')) return route.fulfill({ status: 404 })
+    if (denied && url.pathname.endsWith('/pages/2') && url.searchParams.get('size') === 'medium')
+      return route.fulfill({ status: 404 })
     if (url.pathname.includes('/pages/')) return route.fulfill({ contentType: 'image/png', body: image })
     if (url.pathname.endsWith('/exams')) {
       const subject = Number(url.searchParams.get('subject'))
@@ -48,6 +52,8 @@ test('teachers browse only the selected student and subject, with read-only arch
   await page.getByText('练习卷 201').waitFor()
   await button('英语').click()
   await page.getByText('练习卷 301').waitFor()
+  await page.getByText('练习卷 302').waitFor({ state: 'detached' })
+  assert(await page.getByText('练习卷 301').isVisible())
   assert.equal(await button('全部').count(), 0)
   await button('查看更多考试').click()
   await page.getByText('练习卷 321').scrollIntoViewIfNeeded()
@@ -70,6 +76,14 @@ test('teachers browse only the selected student and subject, with read-only arch
   await page.getByText('练习卷 321').waitFor()
   assert(Math.abs((await scroll()) - saved) < 5)
   await page.getByText('练习卷 321').click()
+  await button('放大原卷').waitFor()
+  denied = true
+  await button('下一页').click()
+  await page.getByText('试卷已不可用，请重新加载列表。').waitFor()
+  assert.equal(await page.locator('.exams .record, .exams .record-photos').count(), 0)
+  denied = false
+  await button('重试').click()
+  await page.getByText('练习卷 301').click()
   await button('放大原卷').waitFor()
   await page.locator('.student-switch').click()
   const picker = page.getByRole('dialog', { name: '切换学生' })

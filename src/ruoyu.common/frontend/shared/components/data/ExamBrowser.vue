@@ -17,7 +17,7 @@
         <ul class="ip-panel">
           <li v-for="exam in group.items" :key="exam.id">
             <button type="button" class="record" :disabled="busy || opening" @click="choose(exam)">
-              <ExamCover :path="base + '/' + exam.id" :fetcher="fetcher" />
+              <ExamCover :path="base + '/' + exam.id" :fetcher="fetcher" @unavailable="coverUnavailable(exam, $event)" />
               <span class="summary">
                 <strong>{{ exam.title || '未命名试卷' }}</strong>
                 <span class="meta">
@@ -66,7 +66,7 @@
         </strong>
       </header>
       <div class="detail-body" :class="{ split: !!$slots.side }">
-        <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetcher" />
+        <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" />
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
       </div>
       <slot name="below" />
@@ -109,8 +109,35 @@ let scroll = 0
 let dirty = false
 let lastRecord: HTMLElement | null = null
 
+// A link or subject can change while a paper is open. Drop cached rows and object URLs
+// on denial, including the 404 returned for a paper outside the current teacher scope.
+const fetchPaper: EmendaFetcher = async (url, options) => {
+  const token = generation
+  const response = await props.fetcher(url, options)
+  if (props.teacherSubjects && token === generation && !options?.signal?.aborted &&
+      (response.status === 403 || response.status === 404)) {
+    clearTeacherArchive()
+  }
+  return response
+}
+function coverUnavailable(exam: Exam, status: number) {
+  if (!props.teacherSubjects || !rows.value.includes(exam)) return
+  if (status === 403 || (status === 404 && selected.value?.id === exam.id)) return clearTeacherArchive()
+  // One missing cover must not make unrelated papers inaccessible.
+  if (status === 404) rows.value = rows.value.filter(item => item.id !== exam.id)
+}
+function clearTeacherArchive() {
+  generation++
+  selected.value = null
+  lastRecord = null
+  rows.value = []
+  more.value = false
+  loading.value = false
+  error.value = '试卷已不可用，请重新加载列表。'
+  void nextTick(() => view()?.scrollTo(0, 0))
+}
 async function read<T>(path: string): Promise<T> {
-  const response = await props.fetcher(base + path, { signal: life.signal })
+  const response = await fetchPaper(base + path, { signal: life.signal })
   if (!response.ok) throw new Error('Exam unavailable')
   return (await response.json()).data
 }
@@ -163,7 +190,7 @@ async function choose(exam: Exam) {
   try {
     const detail = await read<Exam>('/' + exam.id)
     if (token !== generation) return
-    if (detail.subject !== subject.value) throw new Error('Subject changed')
+    if (detail.subject !== subject.value) return clearTeacherArchive()
     open(detail)
   } catch {
     if (token === generation) error.value = '无法打开试卷，请刷新列表。'

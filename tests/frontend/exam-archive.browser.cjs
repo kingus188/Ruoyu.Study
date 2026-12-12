@@ -154,7 +154,7 @@ async function run() {
     await button('查看上传记录详情').click()
     const review = page.getByRole('dialog', {name:'上传记录详情'})
     await review.waitFor()
-    assert(await review.getByRole('button', {name:'确认',exact:true}).first().isVisible())
+    await review.getByRole('button', {name:'确认',exact:true}).first().waitFor({ state: 'visible' })
     await review.getByRole('button',{name:'关闭详情'}).click()
     closed = true
     await button('考试档案').click()

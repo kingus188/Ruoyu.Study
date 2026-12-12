@@ -162,7 +162,7 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 3. Exam archive
 
-The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. No upload, analysis or editing controls appear here. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
+The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. A denied request or unavailable open paper clears the cached list and preview before offering a retry. A missing cover removes only the affected row. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. No upload, analysis or editing controls appear here. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
 
 ### 4. 错题本
 

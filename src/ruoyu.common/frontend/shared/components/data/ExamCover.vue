@@ -14,6 +14,7 @@ import { vImageState } from '../../utils/imageState'
 import type { EmendaFetcher } from '../../types/emenda'
 
 const props = defineProps<{ path: string; fetcher: EmendaFetcher }>()
+const emit = defineEmits<{ unavailable: [status: number] }>()
 const tile = ref<HTMLElement | null>(null)
 const { state: { shouldLoad } } = useLazyImage(tile)
 const url = ref('')
@@ -22,7 +23,10 @@ watch(shouldLoad, async visible => {
   if (!visible) return
   try {
     const response = await props.fetcher(props.path + '/pages/1?size=thumbnail', { signal: life.signal })
-    if (!response.ok) return
+    if (!response.ok) {
+      if (!life.signal.aborted) emit('unavailable', response.status)
+      return
+    }
     const blob = await response.blob()
     if (!life.signal.aborted) url.value = URL.createObjectURL(blob)
   } catch { /* Keep the paper icon when the thumbnail is unavailable. */ }
