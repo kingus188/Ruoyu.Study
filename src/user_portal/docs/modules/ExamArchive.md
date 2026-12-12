@@ -8,7 +8,7 @@ Save an exam with one to sixty ordered JPEG/PNG photos. The optional section acc
 
 Emenda stores exams, page IDs and private image bytes. The portal verifies the current account-to-student mapping and signs each call with its existing Emenda caller credentials. The detail view reads a medium preview; opening the viewer fetches the original. Saving a paper uses an idempotent exam ID and preserves subsequent metadata changes on replay.
 
-Explicit analysis binds and starts an Emenda task using the same ordered pages. The archive returns the live status, or the saved counts after the job closes. Confirmed questions use the existing mistake review workflow.
+Explicit analysis binds an Emenda task using the same ordered pages and leaves it waiting; it does not start recognition. The bound task appears in 上传记录 as 待分析, and the learner starts it from that card's 分析 button. The archive returns the live status, or the saved counts after the job closes. Confirmed questions use the existing mistake review workflow.
 
 ## Linked mistakes
 
@@ -16,4 +16,4 @@ The exam detail opens the confirmed mistake list with its exam ID. `GET /api/mis
 
 ## Deployment
 
-Upgrade Emenda to mistake-http-v15, extraction contract v22 and schema 40 before using exam-linked mistakes. Back up the Emenda database together with its mistakes bucket. Deploy the portal with its configured Emenda service URL, API key and student assertion signer. After switching clients, upgrade Studia to retire its empty worksheet registry. Each public upload is a single JPEG/PNG with a 15 MiB cap. Use the ordinary public API ingress.
+Upgrade Emenda to mistake-http-v15, extraction contract v23 and schema 40 before using exam-linked mistakes or the create-only exam analysis. Extraction contract v23 stops the exam analysis endpoint from starting the task it creates; an Emenda on v22 starts recognition as soon as the task is created, so deploy the v23 Emenda before this portal. Back up the Emenda database together with its mistakes bucket. Deploy the portal with its configured Emenda service URL, API key and student assertion signer. After switching clients, upgrade Studia to retire its empty worksheet registry. Each public upload is a single JPEG/PNG with a 15 MiB cap. Use the ordinary public API ingress.

@@ -244,6 +244,8 @@ watch([isLoggedIn, () => userInfo.value?.userId, () => selectedStudent.value?.id
   examDraft.value = false
   worksheetSubmission.value = undefined
 }, { flush: 'sync' })
+// A task created in 考试档案 waits for its start in 上传记录, so read that list again when the learner returns to it.
+watch(collection, section => { if (section === 'book') void mistakes.value?.refreshUploads() })
 
 async function submitWorksheet(submit: () => Promise<void>) {
   if (worksheetSubmission.value) return
@@ -387,6 +389,8 @@ async function openSourceExam(id: string) {
 async function openExamReview(job: string) {
   collection.value = 'book'
   await nextTick()
+  // The exam card read its own status, so read the upload list again: a stale active row would otherwise refuse to open a finished task.
+  await mistakes.value?.refreshUploads()
   mistakes.value?.openUpload(job)
 }
 
