@@ -62,6 +62,14 @@
               <li v-for="(photo, i) in photos" :key="photo.url">
                 <button type="button" class="photo-view" :aria-label="'放大查看第 ' + (i + 1) + ' 页'" @click="previewPhoto(i)">
                   <img :src="photo.url" :alt="'第 ' + (i + 1) + ' 页'" />
+                  <!-- While saving, every page shows where its own photo is: stored, being sent or waiting. -->
+                  <span v-if="uploading && i === upload.page" class="photo-sending" aria-hidden="true">
+                    <b>{{ upload.pagePercent }}%</b>
+                    <span class="photo-meter"><i :style="{ width: upload.pagePercent + '%' }"></i></span>
+                  </span>
+                  <span v-else-if="uploading && i < upload.page" class="photo-sent" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </span>
                 </button>
                 <span class="photo-page" aria-hidden="true">{{ i + 1 }}</span>
                 <div class="photo-tools">
@@ -78,6 +86,10 @@
               </li>
             </ol>
             <ImagePreview v-model:visible="photoPreview" :initial-index="photoIndex" :image-urls="photos.map(photo => photo.url)" />
+            <div v-if="uploading" class="transfer" role="status">
+              <span>{{ uploadStatus || transferText }}</span>
+              <progress :value="upload.percent" max="100" aria-label="照片传输进度"></progress>
+            </div>
           </section>
           <details class="optional-fields step" :open="editing">
             <summary>
@@ -103,7 +115,7 @@
           <div class="form-actions">
             <p v-if="!editing" class="hint" aria-hidden="true">{{ photos.length ? `将按 1–${photos.length} 页的顺序保存` : '至少添加 1 页照片后才能保存' }}</p>
             <button class="primary" :disabled="!editing && !photos.length">
-              {{ busy ? uploadStatus || '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
+              {{ busy ? '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
             </button>
           </div>
         </fieldset>
@@ -122,8 +134,8 @@
         </p>
       </header>
       <div class="detail-body">
-        <div class="viewer">
-          <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="openZoom">
+        <div class="viewer" @pointerdown="swipeStart" @pointerup="swipeEnd" @pointercancel="swipeCancel">
+          <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="tapZoom">
             <img v-image-state :src="imageUrl" :alt="'原卷第 ' + position + ' 页'" />
             <span class="original-zoom" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>点击放大</span>
           </button>
@@ -264,6 +276,8 @@ const title = ref(''),
   maxScore = ref<number | string>('')
 const uploadPages = worksheetPageUploader()
 const uploadStatus = ref('')
+// Saving reports the share of all selected bytes sent, the pages already stored and the page being sent.
+const upload = ref({ percent: 0, page: 0, pagePercent: 0 })
 const root = ref<HTMLElement | null>(null)
 // List, form and detail share one scroll area; each screen opens from its top.
 function showTop() {
@@ -276,6 +290,10 @@ function showTop() {
 }
 const photos = ref<{ file: File; url: string }[]>([]),
   admissionId = ref('')
+const uploading = computed(() => busy.value && screen.value === 'create')
+const transferText = computed(() => upload.value.page >= photos.value.length
+  ? '照片已传完，正在保存…'
+  : `正在上传第 ${upload.value.page + 1} / ${photos.value.length} 张 · ${upload.value.percent}%`)
 const editing = computed(() => screen.value === 'edit')
 // One page cache serves the viewer and the zoom: display-size pages load on demand, originals only on request.
 const pageUrls = ref<string[]>([]),
@@ -361,6 +379,7 @@ function releasePhotos() {
   for (const p of photos.value) URL.revokeObjectURL(p.url)
   photos.value = []
   photoPreview.value = false
+  upload.value = { percent: 0, page: 0, pagePercent: 0 }
 }
 function clearImage(pageCount = 0) {
   imageGeneration++
@@ -447,10 +466,16 @@ async function save() {
   if (busy.value || !photos.value.length || !scoresValid()) return
   busy.value = true
   error.value = ''
+  upload.value = { percent: 0, page: 0, pagePercent: 0 }
   try {
     const path = base + '/' + admissionId.value
-    const pages = await uploadPages(props.studentId, photos.value.map(photo => photo.file),
-      request, undefined, message => { uploadStatus.value = message })
+    const pages = await uploadPages(props.studentId, photos.value.map(photo => photo.file), request,
+      percent => { upload.value.percent = percent },
+      message => { uploadStatus.value = message },
+      (index, percent, stored) => {
+        upload.value.page = stored ? index + 1 : index
+        upload.value.pagePercent = percent
+      })
     await json(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...formDetails(), pages }) })
     const exam = await json<Exam>(path)
@@ -560,6 +585,38 @@ async function loadOriginalPage(index: number) {
 function turn(delta: number) {
   position.value += delta
   loadImage()
+}
+// The viewer turns pages on a horizontal touch swipe, as the zoom does; vertical drags keep scrolling the page.
+const swipeDistance = 48
+const swiped = ref(false)
+let swipe: { id: number; x: number; y: number } | null = null
+function swipeStart(e: PointerEvent) {
+  swiped.value = false
+  if (!e.isPrimary || e.pointerType === 'mouse') return
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
+}
+function swipeEnd(e: PointerEvent) {
+  if (!swipe || e.pointerId !== swipe.id) return
+  const dx = e.clientX - swipe.x
+  const dy = e.clientY - swipe.y
+  swipe = null
+  if (Math.abs(dx) < swipeDistance || Math.abs(dx) <= Math.abs(dy)) return
+  swiped.value = true
+  // One swipe turns one page, and stops at either end like the pager.
+  const delta = -Math.sign(dx)
+  if (position.value + delta < 1 || position.value + delta > (selected.value?.pageCount ?? 0)) return
+  turn(delta)
+}
+function swipeCancel() {
+  swipe = null
+}
+// A click that follows a swipe never opens the zoom behind it.
+function tapZoom() {
+  if (swiped.value) {
+    swiped.value = false
+    return
+  }
+  openZoom()
 }
 // Paging inside the zoom moves the viewer with it and readies the neighbouring pages.
 watch(zoomIndex, index => {
@@ -1193,11 +1250,16 @@ fieldset select:focus {
   box-shadow: var(--shadow-hover);
 }
 .photo-view {
+  position: relative;
   display: block;
   padding: 6px 6px 0;
   border: 0;
   background: transparent;
   cursor: zoom-in !important;
+}
+/* Saving locks the form; the page cards stay clear so their own progress reads. */
+.exams .photo-view:disabled {
+  opacity: 1;
 }
 .photos img {
   display: block;
@@ -1244,6 +1306,59 @@ fieldset select:focus {
 .photo-tools .photo-remove:hover:not(:disabled) {
   background: var(--color-accent-red-bg);
   color: var(--color-accent-red);
+}
+/* The page being sent covers its photo; stored pages keep a check. */
+.photo-sending {
+  position: absolute;
+  inset: 6px 6px 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  color: var(--paper-high);
+  font: 600 12px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.photo-meter {
+  width: 72%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--paper-high) 35%, transparent);
+}
+.photo-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--paper-high);
+  transition: width 0.2s var(--ease-out-quart);
+}
+.photo-sent {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-green);
+  color: var(--paper-high);
+}
+.transfer {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.transfer progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--color-brand);
 }
 .optional-fields {
   padding-top: 18px;
@@ -1517,6 +1632,8 @@ fieldset select:focus {
   display: grid;
   gap: 10px;
   min-width: 0;
+  /* A horizontal touch swipe turns the page here; the browser keeps vertical scrolling and pinch zoom. */
+  touch-action: pan-y pinch-zoom;
 }
 .exams .original {
   position: relative;
@@ -1657,6 +1774,7 @@ button.original--state {
   .chevron,
   .picker,
   .photos li,
+  .photo-meter i,
   .summary-chevron {
     transition: none;
   }

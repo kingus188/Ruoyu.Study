@@ -67,7 +67,9 @@ async function prepare(file: File, policy: PagePolicy, label: string, status?: (
 export function worksheetPageUploader() {
   const receipts = new WeakMap<File, { student: string; id: string }>()
   return async (student: string, files: File[], send: EmendaFetcher,
-    progress?: (percent: number) => void, status?: (message: string) => void) => {
+    progress?: (percent: number) => void, status?: (message: string) => void,
+    /** One page: its zero-based index and the share of its bytes sent; `stored` marks the receipt that keeps it. */
+    page?: (index: number, percent: number, stored: boolean) => void) => {
     const path = '/api/students/' + encodeURIComponent(student) + '/worksheet-pages'
     let policy = await readPolicy(path, send)
     const total = files.reduce((sum, file) => sum + file.size, 0)
@@ -79,10 +81,14 @@ export function worksheetPageUploader() {
       let id = saved?.student === student ? saved.id : undefined
       for (let attempt = 0; !id && attempt < 2; attempt++) {
         status?.('')
+        page?.(index, 0, false)
         const body = policy ? await prepare(file, policy, label, status) : file
         const response = await send(path, {
           method: 'PUT', body, headers: { 'Content-Type': body.type },
-          onUploadProgress: progress && (percent => progress(Math.floor((completed * 100 + file.size * percent) / total))),
+          onUploadProgress: progress || page ? (percent: number) => {
+            progress?.(Math.floor((completed * 100 + file.size * percent) / total))
+            page?.(index, percent, false)
+          } : undefined,
         }).catch(error => {
           if (error?.name === 'AbortError') throw error
           throw new WorksheetUploadError(label + '上传连接中断，请重试。')
@@ -114,6 +120,7 @@ export function worksheetPageUploader() {
       pages.push(id)
       completed += file.size
       progress?.(Math.floor(completed * 100 / total))
+      page?.(index, 100, true)
     }
     status?.('')
     return pages

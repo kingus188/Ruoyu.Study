@@ -26,14 +26,14 @@ The page shows the shared **收录 COLLECTION** eyebrow above a two-option switc
   - a subject tag, the title, the page count and an **已建任务** / **待分析** dot;
   - the score on the right (figure and `/ full marks`, with a thin meter when both are known), or a dashed **成绩待补** pill when there is no score.
 - **Form.** It has two numbered steps:
-  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page.
+  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page. While saving, a status line under the cards reads 正在上传第 N / M 张 with the share of all selected bytes sent and a progress bar, then 照片已传完，正在保存…. Each card shows its own photo: a percentage and meter on the page being sent, a check on a stored page. A notice that a page will be sent as its original replaces the line for that page.
   - **考试资料**: a collapsible section with a chevron, optional when creating.
 
   A footer line states the page order that will be saved before **保存到考试档案**. Editing shows only the details.
 - **Detail.** A subject tag, the title, and the date with weekday and page count.
   - **Score slip**: the figure in a large serif, a meter and 得分率 when full marks are known, and **编辑考试资料**. A missing score shows a yellow 成绩待补 slip.
   - **错题分析 card**: a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). **建立错题分析任务** creates the task and does not start recognition; the card then stays 待分析 and points to 上传记录, where the bound task's **分析** button starts it. The card itself never starts analysis. Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once a task exists, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
-  - **Layout**: when the section is at least 660px wide, the score slip and analysis card sit sticky beside the page viewer. Narrower screens show them above the pages. The viewer has a 点击放大 hint and a compact pager.
+  - **Layout**: when the section is at least 660px wide, the score slip and analysis card sit sticky beside the page viewer. Narrower screens show them above the pages. The viewer has a 点击放大 hint and a compact pager. A horizontal touch swipe on the viewer turns one page and stops at either end, as the pager does; vertical drags keep scrolling the page, pinch zoom still zooms it, and a swipe never opens the zoom.
   - **Zoom**: works like the other galleries (上传记录, 作业详情). It opens at once on the page in view, holds every page with a `n / N` counter, arrows and swipes, and keeps the viewer on the page you leave it at. Display-size pages load on demand and are shared with the viewer. **查看原图** fetches the full photo for that page only.
 
 Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
