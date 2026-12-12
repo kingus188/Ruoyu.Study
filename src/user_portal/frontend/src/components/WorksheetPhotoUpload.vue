@@ -1,24 +1,30 @@
 <template>
-  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length, 'is-dragging': dragging }"
-    tabindex="-1" aria-labelledby="capture-heading" :data-defer-update="busy || files.length ? '' : undefined"
-    @dragover.prevent="dragOver" @dragleave="dragLeave" @drop.prevent="dropPhotos">
+  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length }" tabindex="-1" aria-labelledby="capture-heading"
+    :data-defer-update="busy || files.length ? '' : undefined"
+    @dragover.prevent @drop.prevent="addPhotos(Array.from($event.dataTransfer?.files || []))">
     <header class="mistake-capture-head">
-      <h2 id="capture-heading">{{ heading }}</h2>
-      <a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a>
+      <div class="mistake-capture-copy">
+        <span class="mistake-capture-kicker">上传错题<a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a></span>
+        <h2 id="capture-heading">{{ heading }}</h2>
+        <p>{{ mode ? '请按页序重新选齐整组照片。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
+        <ol class="capture-steps" aria-label="上传流程">
+          <li><span aria-hidden="true">1</span>拍照或选图</li>
+          <li><span aria-hidden="true">2</span>系统识别判错</li>
+          <li><span aria-hidden="true">3</span>核对后收录</li>
+        </ol>
+      </div>
     </header>
-    <p v-if="mode" class="capture-hint">请按页序重新选齐整组照片。</p>
-    <p v-else-if="files.length" class="capture-hint">请核对照片顺序，跨页题请一起提交。</p>
-    <p v-else class="capture-hint"><span>按页序选图并提交，</span><span>再到上传记录点击「分析」。</span></p>
+
     <input ref="picker" hidden type="file" accept="image/jpeg,image/png" multiple @change="picked">
-    <div v-if="!files.length" class="capture-start">
-      <button :disabled="busy" type="button" class="upload-zone" aria-label="选择照片，点击上传或拖入照片" aria-describedby="capture-limits" @click="picker?.click()">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button v-if="!files.length" :disabled="busy" type="button" class="upload-zone" @click="picker?.click()">
+      <span class="upload-zone-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 8l5-5 5 5M12 3v12"/>
         </svg>
-        选择照片
-      </button>
-      <span id="capture-limits"><span class="drag-hint">或拖入照片<br></span>最多 30 张 · JPG / PNG</span>
-    </div>
+      </span>
+      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30&nbsp;张 · JPG&nbsp;/&nbsp;PNG · 按上传限制自动调整尺寸</small></span>
+      <span class="upload-zone-cta" aria-hidden="true">选择照片</span>
+    </button>
     <template v-else>
       <div class="selection"><strong>已选 {{ files.length }} / 30 张</strong></div>
       <ol class="pages" aria-label="照片页序">
@@ -69,18 +75,7 @@ const draft = defineModel<File[]>('draft', { required: true })
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
 const mode = ref(''), localError = ref('')
-const heading = computed(() => mode.value === 'returned' ? '退回后整组重交' : mode.value === 'failed' ? '重新上传错题照片' : '上传错题')
-const dragging = ref(false)
-function dragOver(event: DragEvent) {
-  dragging.value = !props.busy && !!event.dataTransfer?.types.includes('Files')
-}
-function dragLeave(event: DragEvent) {
-  if (!(event.relatedTarget instanceof Node && panel.value?.contains(event.relatedTarget))) dragging.value = false
-}
-function dropPhotos(event: DragEvent) {
-  dragging.value = false
-  addPhotos(Array.from(event.dataTransfer?.files || []))
-}
+const heading = computed(() => mode.value === 'returned' ? '退回后整组重交' : mode.value === 'failed' ? '重新上传错题照片' : '拍下错题 · 试卷、作业、错题本都可以')
 const previewOpen = ref(false), previewIndex = ref(0)
 function openPreview(index: number) {
   previewIndex.value = index
@@ -166,71 +161,106 @@ defineExpose({ startResubmission })
 <style scoped>
 .mistake-capture {
   position: relative;
-  isolation: isolate;
   min-width: 0;
-  padding: clamp(18px, 3vw, 36px);
+  padding: clamp(16px, 2.2vw, 24px);
   overflow: hidden;
+  background:
+    radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 62%),
+    var(--color-surface-elevated);
 }
 
-.mistake-capture:not(.has-files)::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 66%;
-  background: url('./worksheet-books.webp') right bottom / cover no-repeat;
-  mask-image: linear-gradient(to right, transparent 5%, black 45%);
-}
+/* The empty state lays its copy and dropzone out as a grid; selected photos keep the original stacked flow. */
+.mistake-capture:not(.has-files) { display: grid; gap: 14px; }
+.mistake-capture.has-files { padding: clamp(16px, 3vw, 28px); }
 
-.mistake-capture.is-dragging::after {
-  content: "松开以添加照片";
-  position: absolute;
-  inset: 5px;
+.mistake-capture-head, .capture-actions { display: flex; align-items: center; gap: 12px; }
+.mistake-capture-head { justify-content: space-between; align-items: flex-start; }
+
+.mistake-capture-copy {
+  position: relative;
+  flex: 1;
+  min-width: 0;
   display: grid;
-  place-items: center;
-  border: 2px dashed var(--color-brand);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent-green-bg) 94%, transparent);
-  color: var(--color-brand);
-  font-size: 18px;
-  font-weight: 600;
-  pointer-events: none;
+  gap: 6px;
 }
 
-.mistake-capture-head, .capture-start, .capture-actions {
-  display: flex;
+.mistake-capture-kicker {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--color-text-secondary);
+}
+
+.mistake-capture-kicker::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  background: var(--color-brand);
+  opacity: 0.7;
 }
 
 h2 {
-  font: 600 clamp(24px, 2.3vw, 32px)/1.35 var(--font-display);
-  letter-spacing: 0.06em;
-}
-
-.capture-hint {
-  max-width: 46%;
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--color-text-secondary);
+  font: 600 clamp(19px, 2.4vw, 24px)/1.35 var(--font-display);
+  letter-spacing: 0.02em;
+  /* Wrap at the "·" and "、" between phrases, in even lines, so no word such as 可以 is split. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
-.capture-hint span { display: inline-block; }
+
+p {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.capture-steps {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 6px;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+
+.capture-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.capture-steps span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
+  border-radius: 50%;
+  color: var(--color-brand);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
 
 .capture-guide {
   position: relative;
-  z-index: 1;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid color-mix(in srgb, var(--seal) 60%, transparent);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--seal) 55%, transparent);
   border-radius: 50%;
   color: var(--seal);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
+  transition: background 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
 
 .capture-guide:hover {
@@ -238,6 +268,7 @@ h2 {
   color: var(--paper-high);
 }
 
+/* The visible badge stays small; its touch area is 44px. */
 .capture-guide::after {
   content: "";
   position: absolute;
@@ -246,54 +277,82 @@ h2 {
 
 button { font: inherit; cursor: pointer; color: inherit; }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible, .capture-guide:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-
-.capture-start {
-  margin-top: 24px;
-  gap: 16px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.65;
-}
+button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .upload-zone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+  width: 100%;
+  min-height: 112px;
+  padding: 16px 18px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-brand) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-brand) 5%, var(--paper-high));
+  text-align: left;
+  transition: border-color 0.2s var(--ease-out-quart), background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
+}
+
+.upload-zone:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 9%, var(--paper-high));
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+}
+
+.upload-zone-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--color-brand);
+  color: var(--paper-high);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--color-brand) 70%, transparent);
+}
+
+.upload-zone-copy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.upload-zone-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-brand);
+}
+
+.upload-zone-copy small {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.upload-zone-cta {
+  grid-column: 1 / -1;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 46px;
-  padding: 0 24px;
-  border: none;
+  height: 34px;
+  padding: 0 16px;
   border-radius: var(--radius-full);
   background: var(--color-brand);
   color: var(--paper-high);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: .04em;
-  box-shadow: var(--shadow-rest);
-  transition: background 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
 
-/* The illustration and blank space also open the picker. Keep the guide above this target. */
-.upload-zone::after { content: ""; position: absolute; inset: 0; }
-.upload-zone:hover:not(:disabled) { background: var(--color-brand-light); box-shadow: var(--shadow-hover); }
-.upload-zone:active:not(:disabled) { background: var(--ink); }
-
-.has-files { padding: clamp(16px, 2vw, 24px); }
-.has-files h2 { font-size: 22px; }
-.has-files .capture-hint { max-width: none; }
-.admitted, .feedback { width: fit-content; padding: 4px 8px; background: var(--paper-high); border-radius: var(--radius-sm); }
-
 .selection { margin: 18px 0 9px; font-size: 14px; }
-.pages { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; max-height: 320px; overflow: auto; }
+.pages { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 320px; overflow: auto; }
 .pages li { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--paper); }
 .photo-preview { display: block; width: 100%; border: 0; background: transparent; }
 .pages img { display: block; width: 100%; height: 88px; object-fit: contain; }
 .worksheet-page-index { pointer-events: none; position: absolute; top: 4px; left: 4px; background: var(--ink); color: white; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
 .page-actions { display: flex; background: var(--paper-high); }
-.page-actions button { flex: 1; border: 0; background: transparent; font-size: 19px; min-height: 40px; }
-.pages button:focus-visible { outline-offset: -3px; }
-.page-actions button:hover:not(:disabled) { background: var(--color-surface-subtle); }
+.page-actions button { flex: 1; border: 0; background: transparent; font-size: 19px; min-height: 32px; }
 .capture-actions { margin-top: 12px; gap: 8px; flex-wrap: wrap; }
 .capture-actions button { padding: 8px 12px; min-height: 38px; font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-high); }
 .capture-actions .submit { margin-left: auto; background: var(--color-brand); color: white; border-color: var(--color-brand); }
@@ -302,19 +361,46 @@ button:focus-visible, .capture-guide:focus-visible { outline: 2px solid var(--co
 .transfer progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--color-brand); }
 .feedback { color: var(--seal); margin-top: 10px; font-size: 13px; line-height: 1.6; }
 
-@media (max-width: 700px) {
-  .mistake-capture:not(.has-files)::before {
-    width: 72%;
-    background-size: auto min(78%, 39vw);
-    mask-image: linear-gradient(to right, transparent 19%, black 60%), linear-gradient(to top, black 34%, transparent min(71%, 39vw));
-    mask-composite: intersect;
+/* Desktop: the copy explains, the dropzone acts. */
+@media (min-width: 1024px) {
+  .mistake-capture:not(.has-files) {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    column-gap: 32px;
+    align-items: center;
   }
-  .capture-hint { max-width: 80%; font-size: 13px; }
-  .capture-start { flex-direction: column; align-items: start; gap: 6px; margin-top: 16px; }
-  .upload-zone { padding-inline: 18px; min-height: 44px; font-size: 14px; }
-  .drag-hint { display: none; }
+
+  .mistake-capture:not(.has-files) .mistake-capture-head { grid-column: 1; }
+  .mistake-capture:not(.has-files) .capture-steps { display: flex; }
+
+  .mistake-capture:not(.has-files) .upload-zone {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: 10px;
+    min-height: 176px;
+    text-align: center;
+  }
+
+  .mistake-capture:not(.has-files) .upload-zone-copy { justify-items: center; }
+  .mistake-capture:not(.has-files) .upload-zone-cta { justify-self: center; margin-top: 4px; }
+}
+
+/* Phones and tablets keep the help link in the corner so the title keeps its full width. */
+@media (max-width: 1023px) {
+  .capture-guide {
+    position: absolute;
+    top: -4px;
+    right: 0;
+  }
+}
+
+@media (max-width: 500px) {
+  .upload-zone { min-height: 96px; padding: 14px; }
   .capture-actions { gap: 5px; }
-  .capture-actions button { padding-inline: 9px; min-height: 44px; }
+  .capture-actions button { padding-inline: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
