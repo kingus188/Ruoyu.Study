@@ -37,8 +37,7 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 
 ### 导航与断点
 
-- 学生：答疑 / 错题 / 作业 / 日常 / 我的（错题页内含上传与处理中列表，登录后默认进入错题；日常页内含背单词）。
-- 教师：审核 / 错题 / 作业 / 单词 / 我的。
+- Students see 答疑 / 收录 / 作业 / 日常 / 我的. Teachers see 错题 / 作业 / 日常 / 我的, with 日常 available for confirmed English teachers. The open book identifies 收录 and 错题. The checked clipboard identifies 作业 on both the rail and the bottom bar.
 - `>= 1024px`：左侧 rail 固定，主内容独立滚动；更窄为顶栏 + 底部一级导航，主内容 `.portal-view` 独立滚动并保留安全区。
 - The rail can collapse into a narrow icon-only column (76px). The toggle sits beside the brand, labelled 收起侧栏 / 展开侧栏 with `aria-expanded`. Collapsed, the brand, site name, account name and signature are hidden. Each navigation label becomes a tooltip on hover and keyboard focus, and stays the button's accessible name. Pending badges move to the icon's corner. The account menu opens beside the avatar. The choice is stored per browser in `localStorage` under `portalRailCollapsed` (shared by both portals, see `useRailCollapse`); it starts expanded and does not affect widths under 1024px. The toast centring follows the rail width.
 - The bottom navigation marks the active tab with a tinted pill behind its icon. The pending badge sits on the pill's top-right corner. The rail shows the current site as a label above the navigation, not as a boxed field.
@@ -52,13 +51,15 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 
 User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”，内部站点键为 `student`（`PortalRole` / `PortalShell` 的 `role`）；`parent` 不再使用，留给今后可能单独提供的家长站点。
 
-Both menus provide profile and sign-out. The menu offers the other portal when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The site list marks the current portal. Choosing the other portal opens a confirmation dialog. Its optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.
+Both menus provide profile and sign-out. A single-site menu shows the site beside the account name and keeps teaching subjects under the teacher's name. The switcher appears only when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The site list marks the current portal. Choosing the other portal opens a confirmation dialog. Its optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.
 
 Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-out, and `teacher-only-login.browser.cjs` for teacher landing and recovery.
 
 ### 学生选择器
 
-两端共用 `data/StudentSelector.vue`，视觉与账号菜单一致：标题“切换学生”、“关联学生 STUDENTS”分组、站点项同款的学生行（首字头像、姓名、“默认”/“当前”标记、年级信息），底部为“设为默认”和“确认选择”。交互保持先选中、再确认：点击行只移动选中态，确认后才切换学生；“设为默认”沿用 `showSetDefaultAction` 判断，持久化后同时切换。桌面（`>= 1024px`）从顶栏学生按钮打开时作为下拉面板贴在按钮下方，其他入口（如上传前选学生、“我的”页）居中显示；更窄屏使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮，并复用本站模态计数器锁定滚动。
+Both portals use `data/StudentSelector.vue`. The heading shows the roster size. With more than five students, a local name filter shows the number of matches. 当前 identifies the active student, 默认 marks the default, and a check marks the pending choice. Filtering out that choice disables confirmation and hides 设为默认. Clearing the search restores the choice. Reopening clears the filter and brings the current student into view.
+
+A row click selects a candidate. 确认选择 switches students, while 设为默认 also saves the default. At 1024px and wider the selector opens below the top bar trigger or in the centre from other entry points. On narrower screens it opens as a bottom sheet. The panel locks background scrolling, traps keyboard focus and restores it on dismissal by close button, outside click or Escape.
 
 验证：两端构建后运行 `node tests/frontend/student-selector.browser.cjs`（需要既有 Playwright 的 `NODE_PATH`），覆盖两端 1440×900、390×844、320×568 的定位、选中与确认、设为默认、键盘与关闭行为。
 
