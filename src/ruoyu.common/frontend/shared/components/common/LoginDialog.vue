@@ -1,22 +1,13 @@
 <template>
-  <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="closeLogin">
+  <BaseDrawer :visible="showLoginDialog" max-width="420px" :dialog-label="config.title" @close="closeLogin">
     <template #header>
       <div class="dialog-heading-row">
-        <h2 class="dialog-title">{{ config.title }}</h2>
+        <h2 class="dialog-title"><span class="login-seal" aria-hidden="true">若</span>{{ config.title }}</h2>
         <CloseButton variant="quiet" aria-label="关闭登录" @click="closeLogin" />
       </div>
     </template>
 
-    <div class="login-header">
-      <p class="login-subtitle">{{ loginSubtitle }}</p>
-    </div>
-
-    <div class="context-tip">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-      <span>{{ contextTipText }}</span>
-    </div>
+    <p class="login-subtitle">{{ loginSubtitle }}</p>
 
     <form @submit.prevent="handleLogin">
       <div v-if="smsLoginEnabled" class="login-methods" role="group" aria-label="登录方式">
@@ -27,7 +18,7 @@
       <template v-if="method === 'password'">
         <div class="input-group">
           <label for="login-username" class="input-label">账号</label>
-          <input id="login-username" v-model="username" type="text" autocomplete="username" class="input-field" placeholder="请输入账号" :disabled="isSubmitting" />
+          <input id="login-username" v-model="username" data-initial-focus type="text" autocomplete="username" class="input-field" placeholder="请输入账号" :disabled="isSubmitting" />
         </div>
         <div class="input-group">
           <label for="login-password" class="input-label">密码</label>
@@ -61,6 +52,12 @@
         <span>{{ errorMessage }}</span>
       </div>
 
+      <p class="context-tip">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM8 12l3 3 5-6"/>
+        </svg>
+        {{ contextTipText }}
+      </p>
       <div v-if="method === 'sms'" class="login-footer">
         <p v-if="role === 'student'" class="login-footer-text">
           使用手机号和验证码登录<br>
@@ -370,13 +367,30 @@ const handleLogin = async () => {
 </script>
 
 <style scoped>
+.dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-seal {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--seal);
+  color: var(--paper-high);
+  font: 600 15px var(--font-display);
+}
+
 .login-methods {
   display: flex;
   gap: 4px;
   padding: 4px;
   background: var(--color-surface-subtle);
   border-radius: var(--radius-md);
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .login-methods button {
@@ -384,7 +398,7 @@ const handleLogin = async () => {
   border: none;
   border-radius: var(--radius-sm);
   padding: 10px 8px;
-  font-size: 13px;
+  font-size: 14px;
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -403,48 +417,40 @@ const handleLogin = async () => {
   opacity: 0.7;
 }
 
-/* The lead reads on from the left-aligned dialog title instead of floating centred beneath it. */
-.login-header {
-  margin-bottom: 16px;
-}
-
 .login-subtitle {
+  margin-bottom: 16px;
   font-size: 14px;
   line-height: 1.6;
   color: var(--color-text-secondary);
   text-wrap: pretty;
 }
 
-/* A quiet note that matches the fields' rounded outline, not a side stripe. */
 .context-tip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 24px;
-  padding: 10px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-brand) 4%, var(--color-surface-elevated));
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .context-tip svg {
   flex: none;
-  color: var(--color-brand-lighter);
+  color: var(--color-brand);
 }
 
 .input-group {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .input-label {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--color-text-secondary);
-  margin-bottom: 8px;
-  font-weight: 500;
+  margin-bottom: 6px;
+  font-weight: 600;
 }
 
 .input-field {
@@ -467,8 +473,10 @@ const handleLogin = async () => {
 }
 
 .input-field::placeholder {
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
+
+form button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 
 .verify-row {
   display: flex;
@@ -551,20 +559,18 @@ const handleLogin = async () => {
 
 .login-footer {
   text-align: center;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--color-border-subtle);
+  margin-top: 12px;
 }
 
 .login-footer-text {
   font-size: 12px;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   line-height: 1.6;
 }
 
 .login-footer-text a {
-  color: var(--color-text-tertiary);
-  text-decoration: none;
+  color: var(--color-brand);
+  text-underline-offset: 3px;
   transition: color 0.2s var(--ease-out-quart);
 }
 

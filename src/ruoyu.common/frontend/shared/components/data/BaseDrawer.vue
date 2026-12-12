@@ -5,6 +5,10 @@
         <div
           ref="drawerRef"
           class="drawer-container"
+          :role="dialogLabel ? 'dialog' : undefined"
+          :aria-modal="dialogLabel ? true : undefined"
+          :aria-label="dialogLabel"
+          :tabindex="dialogLabel ? -1 : undefined"
           :class="[drawerClass, { 'drag-closing': isDragClosing }]"
           @click.stop
         >
@@ -32,13 +36,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
 
 const props = defineProps<{
   visible: boolean
   maxWidth?: string
   drawerClass?: string
+  dialogLabel?: string
   dismissalLocked?: boolean
 }>()
 
@@ -88,9 +93,43 @@ const handleOverlayClick = (e: MouseEvent) => {
   }
 }
 
+let opener: HTMLElement | null = null
+const restoreFocus = () => {
+  if (opener?.isConnected) opener.focus({ preventScroll: true })
+  opener = null
+}
+
+// Only drawers opting into modal semantics own the tab order.
+watch(() => props.visible, async visible => {
+  if (!props.dialogLabel) return
+  if (!visible) return restoreFocus()
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  await nextTick()
+  const drawer = drawerRef.value
+  if (!props.visible || !drawer) return
+  // Avoid opening the virtual keyboard over the method picker.
+  const initial = window.matchMedia('(pointer: fine)').matches
+    ? drawer.querySelector<HTMLElement>('[data-initial-focus]') : null
+  ;(initial ?? drawer).focus({ preventScroll: true })
+}, { immediate: true })
+
 const handleEscapeKey = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && props.visible && !document.querySelector('dialog:modal')) {
     close()
+  }
+}
+
+const trapTab = (e: KeyboardEvent) => {
+  const drawer = drawerRef.value
+  if (e.key !== 'Tab' || !props.visible || !drawer || document.querySelector('dialog:modal')) return
+  const controls = Array.from(drawer.querySelectorAll<HTMLElement>(
+    'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]'
+  )).filter(el => el.tabIndex >= 0 && el.getClientRects().length)
+  const index = controls.indexOf(document.activeElement as HTMLElement)
+  if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
+    e.preventDefault()
+    const next = controls[e.shiftKey ? controls.length - 1 : 0]
+    ;(next ?? drawer).focus()
   }
 }
 
@@ -107,10 +146,13 @@ watch(() => props.dismissalLocked, locked => {
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscapeKey)
+  if (props.dialogLabel) document.addEventListener('keydown', trapTab)
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey)
+  document.removeEventListener('keydown', trapTab)
+  restoreFocus()
   resetDrag()
   // Safety: release the scroll lock if the component is destroyed while
   // visible (parent unmounts, route change, etc.) so the body never stays locked.

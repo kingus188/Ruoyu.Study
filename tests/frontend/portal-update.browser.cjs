@@ -122,6 +122,8 @@ test('student worksheet upload, list scrolling and tutor defer a pending update'
   await banner.waitFor()
   await nav.getByRole('button', { name: '答疑' }).click()
   await page.locator('.ai-tutor').waitFor()
+  // The tutor mounts while the release notice finishes its leave transition.
+  await banner.waitFor({ state: 'detached', timeout: 1000 })
   assert.equal(await banner.count(), 0)
   await page.locator('.tutor-bar button').first().click()
   await banner.waitFor()

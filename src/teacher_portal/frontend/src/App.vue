@@ -23,7 +23,7 @@
       v-if="!isLoggedIn"
       overline="TEACHER PORTAL · 纸间"
       :title="landingTitle"
-      description="一个安静、专注，连接每一次教与学的空间。"
+      description="审核错题、布置作业，跟进学生的进度。"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />

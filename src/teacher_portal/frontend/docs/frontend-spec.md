@@ -92,7 +92,7 @@ src/teacher_portal/frontend/src/
 
 ```
 PortalShell（共享布局）
-├─ 未登录：LoginLanding（极简欢迎页） + LoginDialog
+├─ Signed out: LoginLanding + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单
    ├─ Mistakes: shared MistakeBook (confirmed archive)
@@ -113,7 +113,7 @@ The shared account menu opens the profile and provides sign-out. It offers the s
 
 ### 未登录状态
 
-未登录时 `PortalShell` 隐藏左侧 rail 与底部导航，只显示精简顶栏和 `LoginLanding` 极简欢迎页（小标 `TEACHER PORTAL · 纸间`、标题、说明与登录按钮）。点击登录按钮打开共享 `LoginDialog`（`role="teacher"`）；不再有 BrandHeader 和独立登录提示卡片。
+When signed out, `PortalShell` hides the rail and bottom navigation. The header identifies the teacher portal even on phones. `LoginLanding` places the quote and sign-in button above the landscape in portrait. The button opens the [shared dialog](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#logindialog-设计说明) with `role="teacher"`.
 
 ---
 
