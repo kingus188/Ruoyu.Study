@@ -84,6 +84,20 @@ drags released there keep it open. The editor's
 frame-batched pan and pinch are covered in `teacher-annotation-editor.test.cjs`. Stage elements and
 animation frames are controlled stand-ins; real-device smoothness remains a manual phone check.
 
+## Exam archive upload progress and viewer paging
+
+After `npm ci` in the Student frontend, run `node --test tests/frontend/exam-archive-upload-swipe.test.cjs`
+from the repository root (no build needed). It executes the real `ExamArchive.vue` and the shared
+`worksheetPages.ts` uploader with controlled network responses. The uploader reports every page: its
+start, the bytes sent and the receipt that stores it; a page kept from an earlier attempt reports only
+the receipt. Saving an exam shows the share of the whole set sent beside the save button, the page
+being sent with its own percentage and the stored pages with a check, then 照片已传完，正在保存…; a
+failed upload keeps the selected pages and hides the progress. A horizontal touch swipe on the viewer
+turns one page and stops at either end; short, mostly vertical, cancelled and second-finger touches
+and mouse drags do not. A click that follows a swipe never acts on the viewer, and that guard ends
+with its gesture. Network, child components and DOM-only APIs are stand-ins;
+`exam-archive.browser.cjs` remains the production-build check.
+
 ## Textbook audio
 
 Run `npm ci && npm run build` in `src/user_portal/frontend`, then from the
