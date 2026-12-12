@@ -29,6 +29,25 @@ class TeacherConsoleInput(unittest.TestCase):
     def console(args):
         return [value for value in args if value.startswith("AdminConsole__")]
 
+    def test_exam_signing_is_teacher_specific_and_requires_complete_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key = pathlib.Path(directory) / "teacher.pem"
+            key.write_text("synthetic signing file")
+            result, args = self.run_start({"EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE": str(key)})
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertFalse(any("StudentAssertion" in arg for arg in args))
+            values = {"TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE": str(key),
+                      "TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER": "teacher",
+                      "TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE": "emenda"}
+            result, args = self.run_start(values)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIsNone(args)
+            values["TEACHER_EMENDA_CALLER_NAME"] = "teacher-caller"
+            result, args = self.run_start(values)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn(str(key) + ":/run/secrets/emenda-student-assertion.pem:ro", args)
+            self.assertIn("EmendaService__CallerName=teacher-caller", args)
+
     def test_absent_console_adds_nothing(self):
         result, args = self.run_start({})
         self.assertEqual(0, result.returncode, result.stderr)

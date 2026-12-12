@@ -1,9 +1,14 @@
 <template>
-  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length }" tabindex="-1" aria-labelledby="capture-heading"
+  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length, 'exam-drop': exam && !files.length }" tabindex="-1" :aria-labelledby="exam ? 'exam-heading' : 'capture-heading'"
     :data-defer-update="busy || files.length ? '' : undefined"
     @dragover.prevent @drop.prevent="addPhotos(Array.from($event.dataTransfer?.files || []))">
-    <header class="mistake-capture-head">
-      <div class="mistake-capture-copy">
+    <header v-if="!exam || files.length" class="mistake-capture-head">
+      <div v-if="exam" class="mistake-capture-copy">
+        <span class="mistake-capture-kicker">上传试卷</span>
+        <h2 id="exam-heading">确认试卷页序</h2>
+        <p>点图片放大，用下方箭头调整顺序。</p>
+      </div>
+      <div v-else class="mistake-capture-copy">
         <span class="mistake-capture-kicker">上传错题<a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a></span>
         <h2 id="capture-heading">{{ heading }}</h2>
         <p>{{ mode ? '请按页序重新选齐整组照片。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
@@ -22,17 +27,31 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 8l5-5 5 5M12 3v12"/>
         </svg>
       </span>
-      <span class="upload-zone-copy"><strong>点击上传或拖入照片</strong><small>一次最多 30&nbsp;张 · JPG&nbsp;/&nbsp;PNG · 按上传限制自动调整尺寸</small></span>
+      <span v-if="exam" class="upload-zone-copy">
+        <strong id="exam-heading">上传试卷</strong>
+        <small>按页序拍照或选图<span class="drop-tip">，也可拖入照片</span><span class="file-limit">每份最多 {{ limit }} 张 · JPG&nbsp;/&nbsp;PNG</span></small>
+      </span>
+      <span v-else class="upload-zone-copy">
+        <strong>点击上传或拖入照片</strong>
+        <small>一次最多 {{ limit }}&nbsp;张 · JPG&nbsp;/&nbsp;PNG · 按上传限制自动调整尺寸</small>
+      </span>
       <span class="upload-zone-cta" aria-hidden="true">选择照片</span>
     </button>
     <template v-else>
-      <div class="selection"><strong>已选 {{ files.length }} / 30 张</strong></div>
+      <div class="selection"><strong>已选 {{ files.length }} / {{ limit }} 张</strong></div>
       <ol class="pages" aria-label="照片页序">
         <li v-for="(photo, index) in previews" :key="photo.url">
           <button type="button" class="photo-preview" :aria-label="'放大查看第 ' + (index + 1) + ' 页'" @click="openPreview(index)">
             <img :src="photo.url" :alt="'第 ' + (index + 1) + ' 页，' + photo.file.name" loading="lazy" decoding="async">
           </button>
           <span class="worksheet-page-index" aria-hidden="true">{{ index + 1 }}</span>
+          <span v-if="busy && pageProgress && index === pageProgress.page" class="photo-sending" aria-hidden="true">
+            <b>{{ pageProgress.pagePercent }}%</b>
+            <span class="photo-meter"><i :style="{ width: pageProgress.pagePercent + '%' }"></i></span>
+          </span>
+          <span v-else-if="busy && pageProgress && index < pageProgress.page" class="photo-sent" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
           <div class="page-actions">
             <button type="button" :disabled="busy || !index" :aria-label="'第 ' + (index + 1) + ' 页前移'" @click="move(index, -1)">‹</button>
             <button type="button" :disabled="busy || index === files.length - 1" :aria-label="'第 ' + (index + 1) + ' 页后移'" @click="move(index, 1)">›</button>
@@ -58,9 +77,9 @@
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
     <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。在下方上传记录中点击「分析」开始识别。</p>
     <div v-if="files.length" class="capture-actions">
-      <button type="button" :disabled="busy || files.length >= 30" @click="picker?.click()">继续选图</button>
+      <button type="button" :disabled="busy || files.length >= limit" @click="picker?.click()">继续选图</button>
       <button type="button" :disabled="busy" @click="clearPhotos">清空</button>
-      <button type="button" class="submit" :disabled="busy" @click="submitPhotos">{{ busy ? '正在提交，请稍候…' : '提交 ' + files.length + ' 张' }}</button>
+      <button type="button" class="submit" :disabled="busy" @click="submitPhotos">{{ busy ? (exam ? '正在保存…' : '正在提交，请稍候…') : exam ? '保存 ' + files.length + ' 页' : '提交 ' + files.length + ' 张' }}</button>
     </div>
   </section>
 </template>
@@ -70,7 +89,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
-const props = defineProps<{ files: File[]; busy: boolean; percent: number; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
+const props = defineProps<{ exam?: boolean; files: File[]; busy: boolean; percent: number; pageProgress?: { page: number; pagePercent: number }; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
+const limit = computed(() => props.exam ? 60 : 30)
 const draft = defineModel<File[]>('draft', { required: true })
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
@@ -114,8 +134,8 @@ function addPhotos(added: File[]) {
     localError.value = '本次选择未添加。请选择非空的 JPG 或 PNG。'
     return
   }
-  if (added.length + props.files.length > 30) {
-    localError.value = '本次选择未添加。一组最多 30 张，还可添加 ' + (30 - props.files.length) + ' 张。'
+  if (added.length + props.files.length > limit.value) {
+    localError.value = '本次选择未添加。一组最多 ' + limit.value + ' 张，还可添加 ' + (limit.value - props.files.length) + ' 张。'
     return
   }
   change([...props.files, ...added])
@@ -155,7 +175,7 @@ function startResubmission(status: string) {
   if (!props.files.length) { restart(); return }
   pendingReset.value = { title: '要重新选择整组照片吗？', description: '当前待提交的照片将被清空。', confirmText: '重新选择', run: restart }
 }
-defineExpose({ startResubmission })
+defineExpose({ startResubmission, choosePhotos: () => picker.value?.click() })
 </script>
 
 <style scoped>
@@ -351,6 +371,49 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .photo-preview { display: block; width: 100%; border: 0; background: transparent; }
 .pages img { display: block; width: 100%; height: 88px; object-fit: contain; }
 .worksheet-page-index { pointer-events: none; position: absolute; top: 4px; left: 4px; background: var(--ink); color: white; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
+/* The page being sent covers its photo; stored pages keep a check. */
+.photo-sending {
+  position: absolute;
+  inset: 0 0 32px;
+  pointer-events: none;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  color: var(--paper-high);
+  font: 600 12px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.photo-meter {
+  width: 72%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--paper-high) 35%, transparent);
+}
+.photo-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--paper-high);
+  transition: width 0.2s var(--ease-out-quart);
+}
+.photo-sent {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-green);
+  color: var(--paper-high);
+}
 .page-actions { display: flex; background: var(--paper-high); }
 .page-actions button { flex: 1; border: 0; background: transparent; font-size: 19px; min-height: 32px; }
 .capture-actions { margin-top: 12px; gap: 8px; flex-wrap: wrap; }
@@ -363,16 +426,16 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 
 /* Desktop: the copy explains, the dropzone acts. */
 @media (min-width: 1024px) {
-  .mistake-capture:not(.has-files) {
+  .mistake-capture:not(.has-files, .exam-drop) {
     grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
     column-gap: 32px;
     align-items: center;
   }
 
-  .mistake-capture:not(.has-files) .mistake-capture-head { grid-column: 1; }
-  .mistake-capture:not(.has-files) .capture-steps { display: flex; }
+  .mistake-capture:not(.has-files, .exam-drop) .mistake-capture-head { grid-column: 1; }
+  .mistake-capture:not(.has-files, .exam-drop) .capture-steps { display: flex; }
 
-  .mistake-capture:not(.has-files) .upload-zone {
+  .mistake-capture:not(.has-files, .exam-drop) .upload-zone {
     grid-column: 2;
     grid-row: 1 / span 4;
     align-self: stretch;
@@ -384,8 +447,30 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
     text-align: center;
   }
 
-  .mistake-capture:not(.has-files) .upload-zone-copy { justify-items: center; }
-  .mistake-capture:not(.has-files) .upload-zone-cta { justify-self: center; margin-top: 4px; }
+  .mistake-capture:not(.has-files, .exam-drop) .upload-zone-copy { justify-items: center; }
+  .mistake-capture:not(.has-files, .exam-drop) .upload-zone-cta { justify-self: center; margin-top: 4px; }
+}
+
+/* Leave room for the archive when there is no draft. */
+.mistake-capture.exam-drop {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.exam-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 96px; }
+.exam-drop .upload-zone-copy strong { color: var(--ink); font: 600 20px/1.35 var(--font-display); }
+.exam-drop .file-limit::before { content: " · "; }
+@container (max-width: 354px) {
+  .exam-drop .file-limit { display: block; }
+  .exam-drop .file-limit::before { content: none; }
+}
+.exam-drop .upload-zone-cta { grid-column: 3; min-height: 40px; }
+@container (max-width: 580px) {
+  .exam-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .exam-drop .upload-zone-cta, .exam-drop .drop-tip { display: none; }
+  .exam-drop .upload-zone-copy strong { font-size: 18px; }
 }
 
 /* Phones and tablets keep the help link in the corner so the title keeps its full width. */
@@ -404,6 +489,6 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upload-zone { transition: none; }
+  .photo-meter i, .upload-zone { transition: none; }
 }
 </style>

@@ -270,12 +270,12 @@ function showDetail(id: string) {
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {
-  // A queued native close event may arrive after the next record has opened.
-  if (!container.value?.open) {
-    container.value?.closest('.portal-view')?.scrollTo(0, listScrollTop)
-    close()
-    void loadJobs()
-  }
+  // A new read clears the previous selection before showing the dialog.
+  // A delayed close from the previous dialog must not abort that read.
+  if (container.value?.open || (detailLoading.value && !selected.value)) return
+  container.value?.closest('.portal-view')?.scrollTo(0, listScrollTop)
+  close()
+  void loadJobs()
 }
 function reupload(status: string) {
   dismiss()

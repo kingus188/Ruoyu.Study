@@ -44,12 +44,12 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 ## 前端结构
 
-The selected student’s Mistakes page has two sections.
+The selected student’s 收录 page has two sections.
 
-| Tab | 用途 | 调用端点 |
-|-----|------|---------|
-| Processing | Open the selected upload to review questions | `/api/emenda/extractions/{id}` |
-| 错题本 | 查看已审核错题（RecordDetail） | `/api/mistake/list` + `/api/mistake/{id}` |
+| Section | Purpose | Contract |
+|---------|---------|----------|
+| 错题本 | View confirmed mistakes | `/api/mistake/list` and `/api/mistake/{id}` |
+| 考试档案 | Read papers for the selected teaching subject | [Teacher exam archive](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) |
 
 前端关键 composable：
 

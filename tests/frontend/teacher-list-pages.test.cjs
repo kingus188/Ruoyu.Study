@@ -196,7 +196,7 @@ test('a late count failure from the previous student preserves the current cards
   } finally { h.stop() }
 })
 
-test('the 错题本 shows counted filters, a subject heading and the read-only note over compact cards', async () => {
+test('the 错题本 shows counted filters, a subject heading and compact cards without the deletion note', async () => {
   const h = harness()
   try {
     await h.login(); await h.enums()
@@ -209,7 +209,7 @@ test('the 错题本 shows counted filters, a subject heading and the read-only n
     assert.equal(view.named('/ReviewQueueCard.vue').length, 0)
     assert.equal(view.classed('queue-summary').length, 0)
     assert.equal(view.classed('list-stats').length, 0, 'no repeated 共 N 条记录 row')
-    assert.match(textOf(view.classed('list-note')[0]), /教师不能在这里删除/)
+    assert.equal(view.classed('list-note').length, 0)
 
     const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')

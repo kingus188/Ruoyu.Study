@@ -16,27 +16,17 @@ Confirming or removing the last pending question closes the upload detail, remov
 
 ## Default worksheet extraction
 
-The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Studia. See [Exam Archive](../../docs/modules/ExamArchive.md).
+The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Emenda. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
 The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there.
 
-**考试档案** follows the 错题本 section's visual language:
-- **List.** A toolbar with the subject filter chips and the **存入试卷** button at the row end. On phones the button comes first, at full width. Exams are grouped by month in cards. Each row shows:
-  - a date tab with the day and weekday, dashed when the date is missing;
-  - a subject tag, the title, the page count and an **已建任务** / **待分析** dot;
-  - the score on the right (figure and `/ full marks`, with a thin meter when both are known), or a dashed **成绩待补** pill when there is no score.
-- **Form.** It has two numbered steps:
-  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page. While saving, a status line above the save button reads 正在上传第 N / M 张 with the share of all selected bytes sent and a progress bar, then 照片已传完，正在保存…. Each card shows its own photo: a percentage and meter on the page being sent, a check on a stored page. A notice that a page will be sent as its original replaces the line for that page.
-  - **考试资料**: a collapsible section with a chevron, optional when creating.
+**考试档案** uses the shared collection switch, exam browser and gallery. The student view uses a compact `WorksheetPhotoUpload` above the list. The whole upload area opens the photo picker and expands into the page organizer after selection. Select and order 1–60 pages, then press 保存 N 页. Progress covers the whole set and each individual page. There is no metadata form during upload. The saved view offers 继续上传, optional subject assignment and 编辑考试资料. Editing preserves the page in view. Changing student or account discards the draft.
 
-  A footer line states the page order that will be saved before **保存到考试档案**. Editing shows only the details.
-- **Detail.** A subject tag, the title, and the date with weekday and page count.
-  - **Score slip**: the figure in a large serif, a meter and 得分率 when full marks are known, and **编辑考试资料**. A missing score shows a yellow 成绩待补 slip.
-  - **错题分析 card**: a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). **建立错题分析任务** creates the task and does not start recognition; the card then stays 待分析 and points to 上传记录, where the bound task's **分析** button starts it. The card itself never starts analysis. Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once a task exists, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
-  - **Layout**: when the section is at least 660px wide, the score slip and analysis card sit sticky beside the page viewer. Narrower screens show them above the pages. The viewer has a 点击放大 hint and a compact pager. A horizontal touch swipe on the viewer turns one page and stops at either end, as the pager does; vertical drags keep scrolling the page, pinch zoom still zooms it, and a swipe never opens the zoom.
-  - **Zoom**: works like the other galleries (上传记录, 作业详情). It opens at once on the page in view, holds every page with a `n / N` counter, arrows and swipes, and keeps the viewer on the page you leave it at. Display-size pages load on demand and are shared with the viewer. **查看原图** fetches the full photo for that page only.
+The list groups papers by month and uses a first-page thumbnail, available subject, date, title, page count and any recorded score. Only the student view shows analysis status. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky detail toolbar keeps the arrow button 返回试卷列表 visible while scrolling through pages, analysis and linked mistakes. Returning from an unchanged paper restores the subject filter, loaded pages and scroll position. After a save the list reloads. Detail opens with the original above the analysis controls on phones and beside them on wide screens. Horizontal swipes page through the inline preview without wrapping. The shared thumbnail strip and zoom follow the same page. 查看原图 loads that original on demand.
 
-Opening the form or an exam, and returning to the list, scrolls to the top of the section. In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
+- **错题分析 card**. 建立错题分析任务 creates a waiting task. 前往上传记录 opens 错题本 where the learner starts recognition with 分析. a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once analysis has started, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
+
+In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
@@ -148,7 +138,6 @@ src/user_portal/frontend/src/
 ├── types/
 │   └── index.ts                     # 类型定义
 └── utils/
-    ├── examArchive.ts               # Exam archive display rules: score split, month groups, analysis chip and note
     └── record.ts                    # 记录工具函数（re-export 共享 getSubjectClass/formatTime/formatDateTime + user 独有 score/task 函数）
 ```
 
@@ -193,7 +182,7 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. Its 存入试卷 button stays at the end of the toolbar before the subject filters arrive.“处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. On the shared account page the current student's name, grade and 更换 action form one compact context block; the linked-student count belongs to the list below. Administrative ownership is explained once, and sign-out stays secondary. All existing student-selection, password, guide and sign-out events remain unchanged; see the [shared profile contract](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#布局组件componentslayout). The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 

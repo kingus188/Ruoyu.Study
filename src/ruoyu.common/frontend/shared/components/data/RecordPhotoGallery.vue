@@ -1,19 +1,25 @@
 <template>
-  <section class="record-photos" aria-label="题目图片">
-    <div class="detail-image-wrapper">
-      <button v-if="images[index]" type="button" class="preview-photo" :aria-label="`放大第 ${index + 1} 张图片`"
+  <section class="record-photos" :aria-label="paper ? '试卷照片' : '题目图片'">
+    <div class="detail-image-wrapper" :class="{ paper }" @pointerdown="swipeStart" @pointerup="swipeEnd"
+      @pointercancel="swipeCancel" @click.capture="swallowSwipeClick">
+      <button v-if="images[index]" type="button" class="preview-photo" :aria-label="paper ? '放大原卷' : `放大第 ${index + 1} 张图片`"
         title="查看大图" @click="emit('preview', index)">
-        <MistakeImage :src="images[index]" :alt="`第 ${index + 1} 张题图`" />
+        <template v-if="paper">
+          <img v-image-state :src="images[index]" :alt="`原卷第 ${index + 1} 页`" />
+          <PhotoZoomIcon badge />
+        </template>
+        <MistakeImage v-else :src="images[index]" :alt="`第 ${index + 1} 张题图`" />
       </button>
       <slot v-else name="unavailable" :index="index" />
       <button v-if="canDelete" type="button" class="delete-photo" aria-label="删除当前图片" @click="emit('delete', index)">×</button>
     </div>
     <div v-if="images.length > 1" class="gallery-controls">
-      <div ref="strip" class="thumbnail-strip" aria-label="选择题图">
+      <div ref="strip" class="thumbnail-strip" :aria-label="paper ? '选择页码' : '选择题图'">
         <div v-for="(url, i) in images" :key="i" class="thumb-cell">
           <button type="button" v-lazy-thumbnail="i" class="thumbnail-item" :class="{ active: i === index }"
-            :aria-label="`显示第 ${i + 1} 张题图`" :aria-pressed="i === index" @click="index = i">
-            <MistakeImage v-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
+            :aria-label="paper ? `显示第 ${i + 1} 页` : `显示第 ${i + 1} 张题图`" :aria-pressed="i === index" @click="index = i">
+            <img v-if="paper && (thumbnails[i] || url)" v-image-state :src="thumbnails[i] || url" alt="" />
+            <MistakeImage v-else-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
             <span v-else>{{ i + 1 }}</span>
           </button>
           <button v-if="canDelete" type="button" class="delete-thumb" :aria-label="`删除第 ${i + 1} 张图片`"
@@ -21,11 +27,11 @@
         </div>
       </div>
       <div class="image-navigation">
-        <button type="button" class="nav-btn prev" aria-label="上一张题图" @click="step(-1)">
+        <button type="button" class="nav-btn prev" :disabled="paper && index === 0" :aria-label="paper ? '上一页' : '上一张题图'" @click="step(-1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
         </button>
         <span class="image-counter" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
-        <button type="button" class="nav-btn next" aria-label="下一张题图" @click="step(1)">
+        <button type="button" class="nav-btn next" :disabled="paper && index === images.length - 1" :aria-label="paper ? '下一页' : '下一张题图'" @click="step(1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
         </button>
       </div>
@@ -34,13 +40,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, type ObjectDirective } from 'vue'
+import { ref, onBeforeUnmount, watch, type ObjectDirective } from 'vue'
 import { observeImage } from '../../composables/useLazyImage'
+import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
+import { vImageState } from '../../utils/imageState'
 import MistakeImage from '../common/MistakeImage.vue'
 
-const props = defineProps<{ images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
+const props = defineProps<{ paper?: boolean; images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
 const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number]; thumbnailVisible: [index: number] }>()
-const index = ref(0)
+const index = defineModel<number>('index', { default: 0 })
 const strip = ref<HTMLElement | null>(null)
 
 const observers = new WeakMap<HTMLElement, () => void>()
@@ -51,7 +59,44 @@ const vLazyThumbnail: ObjectDirective<HTMLElement, number> = {
   unmounted(el) { observers.get(el)?.() },
 }
 
+// The viewer turns pages on a horizontal touch swipe, as the zoom does; vertical drags keep scrolling the page.
+const swipeDistance = 48
+// A click that follows a swipe never acts on the viewer; the guard only covers the gesture that produced it.
+const swipeGuardMs = 300
+const swiped = ref(false)
+let swipe: { id: number; x: number; y: number } | null = null
+let swipeGuard: ReturnType<typeof setTimeout> | undefined
+function swipeStart(e: PointerEvent) {
+  swiped.value = false
+  if (!props.paper || !e.isPrimary || e.pointerType === 'mouse') return swipeCancel()
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
+}
+function swipeEnd(e: PointerEvent) {
+  if (!swipe || e.pointerId !== swipe.id) return
+  const dx = e.clientX - swipe.x
+  const dy = e.clientY - swipe.y
+  swipe = null
+  if (Math.abs(dx) < swipeDistance || Math.abs(dx) <= Math.abs(dy)) return
+  swiped.value = true
+  clearTimeout(swipeGuard)
+  swipeGuard = setTimeout(() => { swiped.value = false }, swipeGuardMs)
+  // One swipe turns one page, and stops at either end like the pager.
+  const delta = -Math.sign(dx)
+  step(delta)
+}
+function swipeCancel() {
+  swipe = null
+}
+function swallowSwipeClick(e: MouseEvent) {
+  if (!swiped.value) return
+  swiped.value = false
+  clearTimeout(swipeGuard)
+  e.stopPropagation()
+}
+onBeforeUnmount(() => clearTimeout(swipeGuard))
+
 function step(offset: number) {
+  if (props.paper && (index.value + offset < 0 || index.value + offset >= props.images.length)) return
   index.value = (index.value + offset + props.images.length) % props.images.length
 }
 
@@ -111,6 +156,7 @@ watch(index, () => {
   border-radius: 10px;
   background: var(--paper);
 }
+.detail-image-wrapper.paper { touch-action: pan-y pinch-zoom; }
 .preview-photo {
   position: absolute;
   inset: 0;
@@ -170,6 +216,7 @@ watch(index, () => {
   color: var(--ink-soft);
   cursor: pointer;
 }
+.nav-btn:disabled { opacity: .4; cursor: default; }
 .nav-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .image-counter { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (hover: hover) {

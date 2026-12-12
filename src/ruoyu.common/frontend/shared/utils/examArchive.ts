@@ -1,4 +1,18 @@
-// Pure display rules for the exam archive, kept apart from ExamArchive.vue so they can be tested directly.
+export interface Exam {
+  id: string
+  title: string | null
+  subject: number | null
+  examDate: string | null
+  score: number | null
+  maxScore: number | null
+  pageCount: number
+  analysisJob: string | null
+  resultTotal?: number | null
+  resultIncorrect?: number | null
+  resultUncertain?: number | null
+}
+export const subjects = ['全部', '语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
+export const subjectName = (id: number) => subjects[id] || '未知学科'
 
 export interface ExamScore { score: number | null; maxScore: number | null }
 export interface AnalysisCounts { total: number; incorrect: number; uncertain: number }
@@ -19,7 +33,7 @@ export function groupByMonth<T extends { examDate: string | null }>(rows: T[]) {
     const month = exam.examDate?.slice(0, 7) || ''
     let group = months[months.length - 1]
     if (group?.month !== month) {
-      group = { month, label: month ? `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月` : '考试日期待补', items: [] }
+      group = { month, label: month ? `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月` : '未注明日期', items: [] }
       months.push(group)
     }
     group.items.push(exam)
