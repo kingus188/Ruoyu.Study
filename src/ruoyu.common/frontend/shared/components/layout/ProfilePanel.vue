@@ -7,9 +7,9 @@
         <span class="profile-avatar" aria-hidden="true">{{ initial }}</span>
         <div class="profile-identity">
           <h2 id="profile-name">{{ userName }}</h2>
-          <p>{{ roleName }}<span v-if="account && account !== userName"> · {{ account }}</span></p>
-          <div class="profile-tags">
-            <span class="profile-role">{{ roleLabel }}</span>
+          <p v-if="account && account !== userName">{{ account }}</p>
+          <div v-if="showRole || subjects.length" class="profile-tags">
+            <span v-if="showRole" class="profile-role">{{ roleLabel }}</span>
             <span v-for="subject in subjects" :key="subject" class="profile-subject">{{ subject }}</span>
           </div>
         </div>
@@ -33,14 +33,21 @@
       <section class="profile-card profile-students" aria-labelledby="profile-students-title">
         <div class="profile-section-head">
           <h3 id="profile-students-title">关联学生<span v-if="students.length" class="profile-count">{{ students.length }}</span></h3>
-          <button v-if="students.length" type="button" class="profile-switch" @click="$emit('open-students')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg>
-            切换学生
+          <button
+            v-if="students.length > previewSize"
+            type="button"
+            class="profile-expand"
+            aria-controls="profile-roster"
+            :aria-expanded="expanded"
+            @click="expanded = !expanded"
+          >
+            {{ expanded ? '收起' : '展开全部' }}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
         </div>
-        <ul v-if="students.length" class="student-grid">
+        <ul v-if="students.length" id="profile-roster" class="student-grid">
           <li
-            v-for="student in students"
+            v-for="student in visibleStudents"
             :key="student.id"
             class="student-card"
             :class="{ current: student.id === currentStudentId }"
@@ -49,20 +56,21 @@
             <span class="student-initial" aria-hidden="true">{{ student.name.slice(0, 1) }}</span>
             <span class="student-info">
               <b>{{ student.name }}</b>
-              <small>{{ student.gradeName || student.grade || '年级未设置' }}</small>
+              <small>{{ student.gradeName || student.grade || '年级未设置' }}<span v-if="student.isDefault" class="student-default">默认</span></small>
             </span>
             <span class="student-meta">
-              <span v-if="student.id === currentStudentId" class="student-badge student-badge--current">
+              <span v-if="student.id === currentStudentId" class="student-badge">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>当前
               </span>
-              <span v-if="student.isDefault" class="student-badge">默认</span>
               <button
                 v-if="student.id !== currentStudentId"
                 type="button"
                 class="student-switch-btn"
+                :aria-label="`切换到${student.name}`"
                 @click="$emit('select-student', student)"
               >
                 切换
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
               </button>
             </span>
           </li>
@@ -116,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 interface ProfileStudent {
   id: string
@@ -155,11 +163,21 @@ defineEmits<{
   logout: []
 }>()
 
+const showRole = computed(() => props.userName !== props.roleName + '账号')
 const initial = computed(() => {
   const first = (props.userName || '若').trim().slice(0, 1)
   return /[A-Za-z0-9]/.test(first) ? props.roleLabel.slice(0, 1) : first
 })
 const currentStudent = computed(() => props.students.find(student => student.id === props.currentStudentId))
+const previewSize = 4
+const expanded = ref(false)
+const visibleStudents = computed(() => {
+  if (expanded.value || props.students.length <= previewSize) return props.students
+  const preview = props.students.slice(0, previewSize)
+  const current = currentStudent.value
+  if (current && !preview.includes(current)) preview[previewSize - 1] = current
+  return preview
+})
 </script>
 
 <style scoped>
@@ -210,7 +228,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 26px 28px;
+  padding: 22px 26px;
   overflow: hidden;
   background:
     radial-gradient(60% 160% at 100% 0%, color-mix(in srgb, var(--color-brand) 12%, transparent), transparent 64%),
@@ -268,7 +286,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 12px;
+  margin-top: 7px;
 }
 
 .profile-role,
@@ -297,7 +315,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   position: relative;
   flex: none;
   width: min(42%, 340px);
-  padding: 14px 18px;
+  padding: 12px 16px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-surface) 72%, transparent);
@@ -410,39 +428,42 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   font-variant-numeric: tabular-nums;
 }
 
-.profile-switch {
-  flex: none;
+.profile-expand {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-hover);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  padding: 0 8px;
+  margin-right: -8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-brand);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
+  transition: background-color 0.2s var(--ease-out-quart);
 }
 
-.profile-switch svg {
-  width: 15px;
-  height: 15px;
-  color: var(--color-brand);
+.profile-expand svg,
+.student-switch-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
-.profile-switch:hover {
-  border-color: var(--color-brand);
-  color: var(--color-brand);
+.profile-expand[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.profile-expand:hover {
+  background: color-mix(in srgb, var(--color-brand) 7%, transparent);
 }
 
 /* Linked students */
 .student-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -455,11 +476,11 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 68px;
-  padding: 12px 14px;
+  min-height: 64px;
+  padding: 9px 12px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
   transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
 }
 
@@ -477,8 +498,8 @@ const currentStudent = computed(() => props.students.find(student => student.id 
 }
 
 .student-initial {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   flex: none;
   display: grid;
   place-items: center;
@@ -511,9 +532,21 @@ const currentStudent = computed(() => props.students.find(student => student.id 
 }
 
 .student-info small {
-  margin-top: 2px;
-  color: var(--color-text-tertiary);
-  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.student-default {
+  border-left: 1px solid var(--color-border-hover);
+  padding-left: 6px;
+  color: var(--color-brand);
+  line-height: 1;
 }
 
 .student-meta {
@@ -530,8 +563,8 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   height: 24px;
   padding: 0 8px;
   border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
+  background: var(--color-brand);
+  color: var(--paper-high);
   font-size: 12px;
   font-weight: 500;
 }
@@ -541,23 +574,19 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   height: 12px;
 }
 
-.student-badge--current {
-  background: var(--color-brand);
-  color: var(--paper-high);
-}
-
 .student-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--color-brand);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
 
 /* The whole card is the switch target; the button keeps the accessible name. */
@@ -565,13 +594,7 @@ const currentStudent = computed(() => props.students.find(student => student.id 
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-}
-
-.student-card:hover .student-switch-btn {
-  border-color: var(--color-brand);
-  background: var(--color-brand);
-  color: var(--paper-high);
+  border-radius: var(--radius-md);
 }
 
 .profile-empty {
@@ -770,22 +793,45 @@ const currentStudent = computed(() => props.students.find(student => student.id 
     font-size: 22px;
   }
 
-  .profile-tags {
-    margin-top: 10px;
-  }
-
   .profile-facts {
     width: 100%;
-    padding: 12px 14px;
+    padding: 12px 0 0;
+    border: none;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .profile-current {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .profile-current dt {
+    flex: none;
+  }
+
+  .profile-current dd {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .profile-current-name {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 8px;
   }
 
   .student-grid {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   }
 }
 
 @media (pointer: coarse) {
-  .profile-switch,
+  .profile-expand,
   .profile-current-switch {
     min-height: 40px;
   }
@@ -793,10 +839,9 @@ const currentStudent = computed(() => props.students.find(student => student.id 
 
 @media (prefers-reduced-motion: reduce) {
   .student-card,
-  .student-switch-btn,
   .account-row,
   .account-chevron,
-  .profile-switch,
+  .profile-expand,
   .profile-current-switch,
   .profile-logout {
     transition: none;

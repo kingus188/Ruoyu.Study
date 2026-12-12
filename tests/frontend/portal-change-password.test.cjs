@@ -193,10 +193,17 @@ for (const portal of ['user', 'teacher']) {
       const otherKeys = ['authToken', 'teacherAuthToken'].filter(k => k !== (portal === 'user' ? 'authToken' : `${portal}AuthToken`))
       otherKeys.forEach(k => h.storage.set(k, 'other-site-session'))
       const d = h.dialog(); d.props.visible = true
-      await d.ui.submit(); assert.equal(d.ui.errorMessage.value, '请完整填写'); assert.equal(h.requests.length, 0)
+      await d.ui.submit(); assert.equal(d.ui.errorMessage.value, '请填写当前密码'); assert.equal(h.requests.length, 0)
+      assert.equal(d.ui.invalidField.value, 'change-current-password')
+      d.ui.currentPassword.value = current
+      await d.ui.submit()
+      assert.equal(d.ui.invalidField.value, 'change-new-password')
+      assert.equal(d.render().nodes.find(x => x?.props?.id === 'change-new-password').props['aria-describedby'], 'password-field-error password-policy-hint')
       fill(d); d.ui.confirmation.value = 'different'
       await d.ui.submit(); assert.equal(d.ui.errorMessage.value, '两次输入的新密码不一致'); assert.equal(h.requests.length, 0); assert.equal(d.ui.currentPassword.value, current)
+      assert.equal(d.ui.invalidField.value, 'change-confirm-password')
       fill(d)
+      assert.equal(d.ui.errorMessage.value, '')
       const view = d.render()
       assert.deepEqual(view.nodes.filter(x => x?.type?.name?.endsWith('/PasswordField.vue')).map(x => [x.props.id, x.props.autocomplete, x.props['toggle-label']]), [['change-current-password', 'current-password', '当前密码'], ['change-new-password', 'new-password', '新密码'], ['change-confirm-password', 'new-password', '确认新密码']])
       assert.equal(view.nodes.find(x => x?.type?.name?.endsWith('/PasswordField.vue') && x.props.id === 'change-new-password').props['aria-describedby'], 'password-policy-hint')

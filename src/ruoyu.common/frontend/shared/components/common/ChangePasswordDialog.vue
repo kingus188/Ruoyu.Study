@@ -6,31 +6,34 @@
         <CloseButton variant="quiet" :disabled="isSubmitting" aria-label="关闭修改密码" @click="closeDialog" />
       </div>
     </template>
-    <div id="password-policy-hint" class="password-hint">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.1" /></svg>
-      <p><strong>密码要求</strong><span>至少 8 位 · 大写与小写字母 · 数字</span></p>
-    </div>
-    <form @submit.prevent="submit">
-      <div class="input-group">
-        <label for="change-current-password">当前密码</label>
-        <PasswordField id="change-current-password" v-model="currentPassword" autocomplete="current-password" toggle-label="当前密码" :disabled="isSubmitting" />
-      </div>
-      <div class="input-group">
-        <label for="change-new-password">新密码</label>
-        <PasswordField id="change-new-password" v-model="newPassword" autocomplete="new-password" toggle-label="新密码" aria-describedby="password-policy-hint" :disabled="isSubmitting" />
-      </div>
-      <div class="input-group">
-        <label for="change-confirm-password">确认新密码</label>
-        <PasswordField id="change-confirm-password" v-model="confirmation" autocomplete="new-password" toggle-label="确认新密码" :disabled="isSubmitting" />
+    <form ref="form" @submit.prevent="submit">
+      <div v-for="field in fields" :key="field.id" class="input-group">
+        <label :for="field.id">{{ field.label }}</label>
+        <PasswordField
+          :id="field.id"
+          v-model="field.input.value"
+          :autocomplete="field.autocomplete"
+          :toggle-label="field.label"
+          :disabled="isSubmitting"
+          :aria-invalid="invalidField === field.id || undefined"
+          :aria-describedby="fieldDescription(field)"
+        />
+        <p v-if="invalidField === field.id" id="password-field-error" class="field-error" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></svg>
+          {{ errorMessage }}
+        </p>
+        <p v-if="field.hint" :id="field.hint" class="password-hint">
+          至少 8 位，包含大写与小写字母和数字
+        </p>
       </div>
       <button type="submit" class="submit-btn" :disabled="isSubmitting">{{ isSubmitting ? '修改中…' : '修改密码' }}</button>
-      <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
+      <p v-if="errorMessage && !invalidField" class="error-message" role="alert">{{ errorMessage }}</p>
     </form>
   </BaseDrawer>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { nextTick, ref, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
@@ -44,7 +47,33 @@ const { showToast } = useToast()
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
+const form = ref<HTMLFormElement>()
+const fields = [
+  { id: 'change-current-password', label: '当前密码', input: currentPassword, autocomplete: 'current-password' },
+  { id: 'change-new-password', label: '新密码', input: newPassword, autocomplete: 'new-password', hint: 'password-policy-hint' },
+  { id: 'change-confirm-password', label: '确认新密码', input: confirmation, autocomplete: 'new-password' },
+]
+const invalidField = ref('')
 const errorMessage = ref('')
+
+const fieldDescription = (field: typeof fields[number]) => {
+  if (invalidField.value !== field.id) return field.hint
+  return field.hint ? `password-field-error ${field.hint}` : 'password-field-error'
+}
+
+watch([currentPassword, newPassword, confirmation], () => {
+  if (!invalidField.value) return
+  invalidField.value = ''
+  errorMessage.value = ''
+}, { flush: 'sync' })
+
+const reportFieldError = async (id: string, message: string) => {
+  invalidField.value = id
+  errorMessage.value = message
+  await nextTick()
+  form.value?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+}
+
 const isSubmitting = ref(false)
 const unavailableMessage = '暂时无法修改密码，请稍后再试。如果旧密码已无法登录，请使用新密码登录'
 const failures: Record<string, { status: number; message: string }> = {
@@ -67,6 +96,7 @@ const reset = () => {
   activeRequest?.abort()
   activeRequest = null
   clearPasswords()
+  invalidField.value = ''
   errorMessage.value = ''
   isSubmitting.value = false
 }
@@ -92,13 +122,10 @@ onUnmounted(reset)
 const submit = async () => {
   if (isSubmitting.value || !props.visible || !isLoggedIn.value || userInfo.value?.authMethod !== 'Password') return
   errorMessage.value = ''
-  if (!currentPassword.value || !newPassword.value || !confirmation.value) {
-    errorMessage.value = '请完整填写'
-    return
-  }
+  const missing = fields.find(field => !field.input.value)
+  if (missing) return reportFieldError(missing.id, `请填写${missing.label}`)
   if (newPassword.value !== confirmation.value) {
-    errorMessage.value = '两次输入的新密码不一致'
-    return
+    return reportFieldError('change-confirm-password', '两次输入的新密码不一致')
   }
   const request = new AbortController()
   const ownGeneration = generation
@@ -149,11 +176,36 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.password-hint { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 20px; padding: 0 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
-.password-hint svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-brand-lighter); }
-.password-hint p { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.password-hint strong { flex: none; font-weight: 600; color: var(--color-text-primary); }
-.password-hint span { min-width: 0; }
+.password-hint,
+.field-error {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-accent-red);
+}
+
+.field-error svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.input-group :deep(.password-control[aria-invalid="true"]) {
+  border-color: var(--color-accent-red);
+}
+
+.input-group :deep(.password-control[aria-invalid="true"]:focus) {
+  border-color: var(--color-accent-red);
+  box-shadow: 0 0 0 3px var(--color-accent-red-bg);
+}
+
 .input-group { margin-bottom: 20px; }
 .input-group label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 8px; font-weight: 500; }
 .submit-btn { width: 100%; height: 48px; background: var(--color-brand); color: var(--color-surface-elevated); border: none; border-radius: var(--radius-md); font-size: 15px; cursor: pointer; transition: background 0.3s var(--ease-out-quart); }
