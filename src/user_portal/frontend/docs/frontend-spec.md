@@ -26,7 +26,7 @@ The page shows the shared **收录 COLLECTION** eyebrow above a two-option switc
   - a subject tag, the title, the page count and an **已建任务** / **待分析** dot;
   - the score on the right (figure and `/ full marks`, with a thin meter when both are known), or a dashed **成绩待补** pill when there is no score.
 - **Form.** It has two numbered steps:
-  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page. While saving, a status line under the cards reads 正在上传第 N / M 张 with the share of all selected bytes sent and a progress bar, then 照片已传完，正在保存…. Each card shows its own photo: a percentage and meter on the page being sent, a check on a stored page. A notice that a page will be sent as its original replaces the line for that page.
+  - **试卷照片**: a brand dropzone that accepts clicks and dropped files. Numbered page cards open a full-size preview and can move or remove a page. While saving, a status line above the save button reads 正在上传第 N / M 张 with the share of all selected bytes sent and a progress bar, then 照片已传完，正在保存…. Each card shows its own photo: a percentage and meter on the page being sent, a check on a stored page. A notice that a page will be sent as its original replaces the line for that page.
   - **考试资料**: a collapsible section with a chevron, optional when creating.
 
   A footer line states the page order that will be saved before **保存到考试档案**. Editing shows only the details.

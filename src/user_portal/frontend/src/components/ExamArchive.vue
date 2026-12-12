@@ -86,10 +86,6 @@
               </li>
             </ol>
             <ImagePreview v-model:visible="photoPreview" :initial-index="photoIndex" :image-urls="photos.map(photo => photo.url)" />
-            <div v-if="uploading" class="transfer" role="status">
-              <span>{{ uploadStatus || transferText }}</span>
-              <progress :value="upload.percent" max="100" aria-label="照片传输进度"></progress>
-            </div>
           </section>
           <details class="optional-fields step" :open="editing">
             <summary>
@@ -113,7 +109,12 @@
             </div>
           </details>
           <div class="form-actions">
-            <p v-if="!editing" class="hint" aria-hidden="true">{{ photos.length ? `将按 1–${photos.length} 页的顺序保存` : '至少添加 1 页照片后才能保存' }}</p>
+            <!-- The progress sits with the save button, where the learner is looking when the save starts. -->
+            <div v-if="uploading" class="transfer" role="status">
+              <span>{{ uploadStatus || transferText }}</span>
+              <progress :value="upload.percent" max="100" aria-label="照片传输进度"></progress>
+            </div>
+            <p v-if="!editing && !uploading" class="hint" aria-hidden="true">{{ photos.length ? `将按 1–${photos.length} 页的顺序保存` : '至少添加 1 页照片后才能保存' }}</p>
             <button class="primary" :disabled="!editing && !photos.length">
               {{ busy ? '正在保存…' : editing ? '保存资料' : '保存到考试档案' }}
             </button>
@@ -134,8 +135,8 @@
         </p>
       </header>
       <div class="detail-body">
-        <div class="viewer" @pointerdown="swipeStart" @pointerup="swipeEnd" @pointercancel="swipeCancel">
-          <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="tapZoom">
+        <div class="viewer" @pointerdown="swipeStart" @pointerup="swipeEnd" @pointercancel="swipeCancel" @click.capture="swallowSwipeClick">
+          <button v-if="imageUrl" type="button" class="original" aria-label="放大原卷" @click="openZoom">
             <img v-image-state :src="imageUrl" :alt="'原卷第 ' + position + ' 页'" />
             <span class="original-zoom" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>点击放大</span>
           </button>
@@ -588,8 +589,11 @@ function turn(delta: number) {
 }
 // The viewer turns pages on a horizontal touch swipe, as the zoom does; vertical drags keep scrolling the page.
 const swipeDistance = 48
+// A click that follows a swipe never acts on the viewer; the guard only covers the gesture that produced it.
+const swipeGuardMs = 300
 const swiped = ref(false)
 let swipe: { id: number; x: number; y: number } | null = null
+let swipeGuard: ReturnType<typeof setTimeout> | undefined
 function swipeStart(e: PointerEvent) {
   swiped.value = false
   if (!e.isPrimary || e.pointerType === 'mouse') return
@@ -602,6 +606,8 @@ function swipeEnd(e: PointerEvent) {
   swipe = null
   if (Math.abs(dx) < swipeDistance || Math.abs(dx) <= Math.abs(dy)) return
   swiped.value = true
+  clearTimeout(swipeGuard)
+  swipeGuard = setTimeout(() => { swiped.value = false }, swipeGuardMs)
   // One swipe turns one page, and stops at either end like the pager.
   const delta = -Math.sign(dx)
   if (position.value + delta < 1 || position.value + delta > (selected.value?.pageCount ?? 0)) return
@@ -610,13 +616,11 @@ function swipeEnd(e: PointerEvent) {
 function swipeCancel() {
   swipe = null
 }
-// A click that follows a swipe never opens the zoom behind it.
-function tapZoom() {
-  if (swiped.value) {
-    swiped.value = false
-    return
-  }
-  openZoom()
+function swallowSwipeClick(e: MouseEvent) {
+  if (!swiped.value) return
+  swiped.value = false
+  clearTimeout(swipeGuard)
+  e.stopPropagation()
 }
 // Paging inside the zoom moves the viewer with it and readies the neighbouring pages.
 watch(zoomIndex, index => {
@@ -737,6 +741,7 @@ async function refresh() {
 onBeforeMount(() => void list())
 onBeforeUnmount(() => {
   clearTimeout(analysisTimer)
+  clearTimeout(swipeGuard)
   life.abort()
   generation++
   clearImage()
@@ -1359,6 +1364,10 @@ fieldset select:focus {
   width: 100%;
   height: 6px;
   accent-color: var(--color-brand);
+}
+/* Beside the save button the progress spans the row; the button keeps its place below it. */
+.form-actions .transfer {
+  grid-column: 1 / -1;
 }
 .optional-fields {
   padding-top: 18px;

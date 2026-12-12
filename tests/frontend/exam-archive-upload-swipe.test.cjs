@@ -31,9 +31,11 @@ function evaluate(context, source, requireModule) {
 }
 
 function archive(handler) {
-  const calls = [], lifecycle = []
+  const calls = [], lifecycle = [], timers = new Map()
+  let timer = 0
   const props = vue.reactive({ studentId: 'student-a', fetcher: async (url, options = {}) => { calls.push({ url, options }); return handler(url, options) } })
-  const context = vm.createContext({ console, AbortController, Response, Blob, File, setTimeout, clearTimeout, crypto: require('node:crypto').webcrypto,
+  const context = vm.createContext({ console, AbortController, Response, Blob, File, crypto: require('node:crypto').webcrypto,
+    setTimeout: fn => { timers.set(++timer, fn); return timer }, clearTimeout: id => { timers.delete(id) },
     createImageBitmap: async () => ({ width: 100, height: 100, close() {} }),
     URL: { createObjectURL: () => 'blob:fixture', revokeObjectURL() {} } })
   const vueRuntime = { ...vue, onBeforeMount: fn => fn(), onBeforeUnmount: fn => lifecycle.push(fn) }
@@ -56,7 +58,8 @@ function archive(handler) {
   const ui = scope.run(() => evaluate(context, script.content, resolve).default.setup(props, { expose() {}, emit() {} }))
   const render = evaluate(context, template.code, () => vueRuntime).render
   const html = () => renderToString(vue.createSSRApp({ props: ['studentId', 'fetcher'], directives: { 'image-state': {} }, setup: () => ui, render }, props))
-  return { props, ui, calls, html, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
+  const runTimers = () => { const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()) }
+  return { props, ui, calls, html, timers, runTimers, dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
 
 test('the shared uploader reports every page: its start, the bytes sent and the receipt that stores it', async () => {
@@ -109,6 +112,7 @@ test('saving an exam shows the whole set and each page as its photo is sent', as
     assert.deepEqual(during[0].upload, { percent: 12, page: 0, pagePercent: 50 })
     assert.match(during[0].html, /正在上传第 1 \/ 2 张 · 12%/)
     assert.match(during[0].html, /<progress value="12" max="100" aria-label="照片传输进度">/)
+    assert.ok(during[0].html.indexOf('class="transfer"') < during[0].html.indexOf('class="primary"'), 'the progress sits with the save button, where the save started')
     assert.equal((during[0].html.match(/class="photo-sending"/g) || []).length, 1, 'only the page being sent is covered')
     assert.match(during[0].html, /<b>50%<\/b>/)
     assert.doesNotMatch(during[0].html, /photo-sent/)
@@ -178,30 +182,59 @@ test('a horizontal touch swipe on the viewer turns one page and stops at either 
   } finally { p.dispose() }
 })
 
-test('a tap opens the zoom, a click that follows a swipe does not', async () => {
+test('a tap opens the zoom, a click that follows a swipe never acts on the viewer', async () => {
   const p = archive(url => url.includes('/exams?') ? ok({ items: [], subjects: [], hasMore: false }) : new Response(new Blob(['png'], { type: 'image/png' })))
   try {
     p.ui.open(exam(3))
     await flush()
     const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })
-    const tap = () => { p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(202, 301)); p.ui.tapZoom() }
+    // The viewer sees every click first; a swallowed click never reaches the picture or the pager.
+    const click = () => { let swallowed = false; p.ui.swallowSwipeClick({ stopPropagation: () => { swallowed = true } }); return swallowed }
 
-    p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(100, 300)); p.ui.tapZoom()
+    p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(100, 300))
     assert.equal(p.ui.position.value, 2)
+    assert.equal(click(), true, 'the click that follows the swipe is swallowed')
+    assert.equal(p.timers.size, 0, 'and leaves no guard behind')
     assert.equal(p.ui.zoom.value, false, 'the swipe itself does not zoom')
 
-    tap()
+    p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(202, 301))
+    assert.equal(click(), false, 'a tap lets its click through')
+    p.ui.openZoom()
     assert.equal(p.ui.zoom.value, true, 'the next tap zooms the page in view')
     assert.equal(p.ui.zoomIndex.value, 1)
   } finally { p.dispose() }
+})
+
+test('the swipe guard ends with its gesture and never outlives the archive', async () => {
+  const p = archive(url => url.includes('/exams?') ? ok({ items: [], subjects: [], hasMore: false }) : new Response(new Blob(['png'], { type: 'image/png' })))
+  let closed = false
+  try {
+    p.ui.open(exam(3))
+    await flush()
+    const at = (x, y) => ({ pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })
+    const click = () => { let swallowed = false; p.ui.swallowSwipeClick({ stopPropagation: () => { swallowed = true } }); return swallowed }
+    const swipe = () => { p.ui.swipeStart(at(200, 300)); p.ui.swipeEnd(at(100, 300)) }
+
+    swipe()
+    assert.equal(click(), true)
+    // An activation without a pointer press, such as a keyboard or screen reader one, comes later.
+    swipe()
+    assert.equal(p.timers.size, 1, 'each swipe keeps its own short guard')
+    p.runTimers()
+    assert.equal(click(), false, 'a later activation is never swallowed')
+
+    swipe()
+    p.dispose(); closed = true
+    assert.equal(p.timers.size, 0, 'closing the archive clears the pending guard')
+  } finally { if (!closed) p.dispose() }
 })
 
 test('the viewer takes touch swipes for paging and leaves vertical scrolling and pinch zoom to the browser', () => {
   const component = fs.readFileSync(file, 'utf8')
   const template = component.split('<script')[0]
   const style = component.split('<style')[1]
-  assert.match(template, /<div class="viewer" @pointerdown="swipeStart" @pointerup="swipeEnd" @pointercancel="swipeCancel">/)
-  assert.match(template, /aria-label="放大原卷" @click="tapZoom"/)
+  assert.match(template, /<div class="viewer" @pointerdown="swipeStart" @pointerup="swipeEnd" @pointercancel="swipeCancel" @click\.capture="swallowSwipeClick">/)
+  assert.match(template, /aria-label="放大原卷" @click="openZoom"/)
   assert.match(style, /\.viewer \{[^}]*touch-action: pan-y pinch-zoom;/)
   assert.match(style, /\.photo-sending \{[^}]*position: absolute;/)
 })
