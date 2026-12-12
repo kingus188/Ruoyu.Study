@@ -22,7 +22,7 @@ async function assertFocus(control, outlined) {
   assert.deepEqual(actual, { focused: true, outlined })
 }
 
-async function run(browser, mobile, base, photos) {
+async function run(browser, mobile, base, photos, state) {
   const name = mobile ? 'iphone' : 'desktop'
   const page = await browser.newPage({
     ...(mobile ? devices['iPhone 13'] : { viewport: { width: 1366, height: 860 } }),
@@ -31,6 +31,9 @@ async function run(browser, mobile, base, photos) {
   const activate = control => mobile ? control.tap() : control.click()
   await page.route('**/sample-job/sources/*?*', route => route.fulfill({
     contentType: 'image/png', body: photos[route.request().url().includes('/source-2?') ? 0 : 1],
+  }))
+  await page.route('**/api/students/*/exams**', route => route.fulfill({
+    json: { success: true, data: { items: [], subjects: [3], hasMore: false } },
   }))
   await page.goto(base)
   await activate(page.locator('.login-landing-btn'))
@@ -69,10 +72,21 @@ async function run(browser, mobile, base, photos) {
   await upload.getByRole('button', { name: '继续选图' }).waitFor()
   assert.equal(await upload.getByRole('button', { name: '拍照添加' }).count(), 0)
   await activate(upload.getByRole('button', { name: '提交 2 张' }))
-  const card = page.locator('.upload-card.status-pending').first()
+  // Pending records cannot open a preview. Refresh through the collection switch once recognition finishes.
+  const pending = page.locator('.upload-card.status-pending').first()
+  await pending.waitFor()
+  assert.equal(await pending.getAttribute('aria-disabled'), 'true')
+  state.admission = false
+  await activate(page.getByRole('button', { name: '考试档案', exact: true }))
+  await page.locator('.exams .upload-zone').waitFor()
+  await activate(page.getByRole('button', { name: '错题本', exact: true }))
+  const card = recognized
+  await card.waitFor()
   if (mobile) await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await activate(card.locator('.upload-title'))
   const original = detail.getByRole('button', { name: '放大第 1 张原图' })
+  const gallery = detail.getByRole('region', { name: '原图' })
+  await gallery.scrollIntoViewIfNeeded()
   await original.locator('img').evaluate(img => img.decode())
   await assertFocus(close, false)
   await capture(page, name + '-detail')
@@ -89,6 +103,7 @@ async function run(browser, mobile, base, photos) {
   // The same phone can now be used with a keyboard, including the native return to its opener.
   await page.keyboard.press('Enter')
   await assertFocus(close, true)
+  await gallery.scrollIntoViewIfNeeded()
   await original.waitFor()
   // Reopen in the same turn, before the browser delivers the old close event.
   await card.evaluate(async opener => {
@@ -98,6 +113,7 @@ async function run(browser, mobile, base, photos) {
     opener.click()
     await closed
   })
+  await gallery.scrollIntoViewIfNeeded()
   await original.waitFor()
   await page.keyboard.press('Tab')
   assert(await detail.evaluate(el => el.contains(document.activeElement) &&
@@ -107,7 +123,11 @@ async function run(browser, mobile, base, photos) {
 
   await activate(page.getByRole('button', { name: '作业', exact: true }).first())
   await page.keyboard.press('Tab')
-  assert(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'))
+  assert(await page.evaluate(() => {
+    const focused = document.activeElement
+    const marker = focused.matches('.tabbar-item') ? focused.querySelector('.tabbar-icon') : focused
+    return focused.matches(':focus-visible') && getComputedStyle(marker).outlineStyle !== 'none'
+  }))
   await page.close()
 }
 
@@ -126,7 +146,7 @@ async function main() {
         await sheet.evaluate(() => document.querySelector('main').replaceChildren(document.querySelector('#continuation-page').content.cloneNode(true)))
         const second = await sheet.screenshot()
         await sheet.close()
-        await run(browser, mobile, 'http://127.0.0.1:' + server.address().port, [first, second])
+        await run(browser, mobile, 'http://127.0.0.1:' + server.address().port, [first, second], state)
       } finally { await browser.close() }
     }
   } finally { server.close() }
