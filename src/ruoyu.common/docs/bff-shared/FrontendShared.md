@@ -131,6 +131,7 @@ The password requirements appear below the new password field. On submit, the fi
 
 ### data/（B 级及以上，已全部抽取完成）
 
+The shared `MistakeBook` supplies `revision` and `headingId` to its archive slot. The [student book](../../../user_portal/frontend/docs/frontend-spec.md#default-worksheet-extraction) uses that ID for the visible heading beside the total. The reviewer view supplies its own visually hidden heading and renders only the archive.
 
 | 组件 | 路径 | props / emits | 用途 | 抽取批次 |
 |------|------|---------------|------|---------|

@@ -408,6 +408,13 @@ const handleDelete = () => {
 }
 
 .record-card.type-mistake .card-info { justify-content: center; gap: 6px; }
+.record-card.type-mistake .info-body { flex: none; overflow-wrap: anywhere; }
+.record-card.type-mistake .record-comments { text-wrap: balance; }
+.record-card.type-mistake .header-tags { flex-shrink: 1; min-width: 0; }
+.record-card.type-mistake .subject-pill { white-space: nowrap; }
+@media (min-width: 768px) {
+  .record-card.type-mistake .card-image { width: 104px; height: 86px; border-radius: var(--radius-md); }
+}
 .record-open-icon { flex: none; color: var(--color-text-muted); transition: color 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
 .record-card:focus-visible .record-open-icon { color: var(--color-brand); transform: translateX(2px); }
 .record-card.type-mistake:active { transform: translateY(0); box-shadow: var(--shadow-active); }

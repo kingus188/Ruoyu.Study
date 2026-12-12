@@ -62,6 +62,7 @@ async function run() {
           await page.locator('button[type=submit]').click()
           if (failList) {
             await page.locator('[aria-labelledby=processing-heading]').getByRole('alert').waitFor()
+            await page.locator('[aria-labelledby=processing-heading] .compact-empty').waitFor({state:'hidden'})
             assert.equal(await page.getByText('暂无上传记录。',{exact:true}).count(),0)
             failList = false
             await page.getByRole('alert').getByRole('button',{name:'重试'}).click()
@@ -76,6 +77,23 @@ async function run() {
             if(folder) await page.screenshot({animations:'disabled',path:path.join(folder,(baseline?'before':'after')+'-'+role+'-'+device+'-'+count+suffix+'.png')})
           }
           await capture('')
+          if (!baseline && role === 'student') {
+            const records = page.getByRole('region', { name:'上传记录', exact:true })
+            const book = page.getByRole('region', { name:'已收录错题', exact:true })
+            const upload = await records.locator('.upload-card').first().boundingBox()
+            const saved = await book.locator('.record-card').first().boundingBox()
+            if (device === 'desktop') {
+              assert(upload.x + upload.width < saved.x)
+              assert(Math.abs(upload.y - saved.y) < 2)
+            } else {
+              assert(upload.y + upload.height < saved.y)
+              assert(saved.y + saved.height <= (await page.locator('.portal-tabbar').boundingBox()).y)
+            }
+            assert.equal(await records.getByRole('button', { name:'查看已收录错题' }).count(), 0)
+            await book.getByRole('button', { name:/打印试卷/ }).click()
+            await book.getByRole('dialog', { name:'重新排版打印' }).waitFor()
+            await book.getByRole('button', { name:'关闭打印设置' }).click()
+          }
           if (!baseline) {
             for (const label of ['待确认错题', '刷新进度', '返回上传记录', '审核']) {
               assert.equal(await page.getByRole('button', {name:label, exact:true}).count(), 0)

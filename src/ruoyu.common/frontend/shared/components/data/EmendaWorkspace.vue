@@ -270,8 +270,9 @@ function showDetail(id: string) {
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {
-  // A queued native close event may arrive after the next record has opened.
-  if (!container.value?.open) {
+  // The previous close event can arrive while openJob is still reading the next
+  // record. Once selected, a real close must still cancel its follow-up reads.
+  if (!container.value?.open && !(detailLoading.value && !selected.value)) {
     container.value?.closest('.portal-view')?.scrollTo(0, listScrollTop)
     close()
     void loadJobs()
