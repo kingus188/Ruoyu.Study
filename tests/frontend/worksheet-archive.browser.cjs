@@ -70,6 +70,7 @@ async function run() {
       await button('← 返回上传记录').click()
       await page.reload()
       await page.locator('.sheet-row').waitFor()
+      assert.equal(await page.locator('.sheet-row').evaluate(el => getComputedStyle(el).borderTopWidth), '0px')
       assert.equal(await page.getByText(/待分析|建立错题分析任务|启动分析|分析失败/).count(), 0)
       assert.equal(await page.locator('.sheet-row').count(), 1)
       assert.deepEqual(jobs, [])
@@ -90,6 +91,18 @@ async function run() {
       await button('下一页').click()
       await page.locator('.sheet-detail').getByText('2 / 2', { exact: true }).waitFor()
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      let readsWhileDisabled = 0
+      await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
+        enabled: false, canUpload: false, canReview: false, worksheetArchives: true,
+      } } }))
+      await page.route('**/api/students/*/worksheets**', route => {
+        readsWhileDisabled++
+        return route.fulfill({ status: 503 })
+      })
+      await page.reload()
+      await page.getByText('错题资料暂不可用。', { exact: false }).waitFor()
+      assert.equal(await page.locator('.worksheet-archive').count(), 0)
+      assert.equal(readsWhileDisabled, 0)
       await page.close()
     }
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)) }

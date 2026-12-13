@@ -62,7 +62,7 @@
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ openJob, archiveRefresh, options }">
-          <WorksheetArchive v-if="selectedStudent && options?.worksheetArchives" :key="selectedStudent.id"
+          <WorksheetArchive v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
             :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @review="openJob" />
           <RecordList v-show="uploads?.totalCount" ref="uploads" category="pending" embedded compact-empty
             :extraction-jobs="[]" @upload-statuses="uploadStatuses = $event"

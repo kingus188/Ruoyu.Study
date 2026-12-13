@@ -100,10 +100,14 @@ onBeforeUnmount(() => request?.abort())
 </script>
 
 <style scoped>
+button { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .6; }
 .sheets { padding: 0 16px; margin: 0; list-style: none; }
 .sheets li + li { border-top: 1px solid var(--line); }
 .sheet-row, header, footer { display: flex; align-items: center; gap: 14px; }
 .sheet-row { text-align: left; color: var(--ink); padding: 12px 0; width: 100%; }
+.sheet-row:hover { background: color-mix(in srgb, var(--color-brand) 5%, transparent); }
 .sheet-row strong { font-size: 15px; font-weight: 600; }
 .sheet-row small { display: block; margin-top: 5px; color: var(--ink-muted); }
 .chevron { color: var(--ink-muted); margin-left: auto; font-size: 24px; }
@@ -111,6 +115,6 @@ onBeforeUnmount(() => request?.abort())
 header, footer { justify-content: space-between; flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); }
 header { margin-bottom: 12px; }
 footer { margin-top: 12px; }
-.back, .more, footer button { color: var(--color-brand); padding: 8px 0; font-weight: 600; }
+.back, .more, footer button, .ip-alert button { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
 .more { display: block; margin: 6px auto; }
 </style>
