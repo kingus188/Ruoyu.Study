@@ -1,4 +1,4 @@
-# ADR-0042 Learning analysis archive in Studia
+# ADR-0043 Learning analysis archive in Studia
 
 Accepted, 2026-12-13.
 

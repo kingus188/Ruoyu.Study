@@ -27,4 +27,4 @@ Responses use no-store. Studia projects learner-facing text and filters file met
 
 ## Verification
 
-Run both portal backend test suites. Build both portal frontends and run `node --test tests/frontend/analysis-archive.browser.cjs` with Playwright and Chromium available. The browser fixture uses synthetic records. For rollout, verify a real account mapping and staff subject restriction with test data, then check both an old revision and a denied download. See [ADR-0042](../../../../docs/adr/0042-learning-analysis-archive.md).
+Run both portal backend test suites. Build both portal frontends and run `node --test tests/frontend/analysis-archive.browser.cjs` with Playwright and Chromium available. The browser fixture uses synthetic records. For rollout, verify a real account mapping and staff subject restriction with test data, then check both an old revision and a denied download. See [ADR-0043](../../../../docs/adr/0043-learning-analysis-archive.md).
