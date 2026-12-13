@@ -1,12 +1,12 @@
 <template>
   <div v-if="discoveryError" class="emenda-discovery" role="status">
-    {{ discoveryError }} <button type="button" @click="discover">重新检查识题功能</button>
+    {{ discoveryError }} <button type="button" @click="discover">重新加载</button>
   </div>
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
-    错题分析服务暂不可用。<button type="button" @click="discover">重新检查</button>
+    错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
-  <slot name="records" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
+  <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
   <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header class="detail-head">
       <button class="back-button" type="button" aria-label="关闭详情" title="返回上传记录" autofocus @click="dismiss">
@@ -33,7 +33,7 @@
             </p>
           </div>
           <h3 v-else>题目统计暂时无法读取</h3>
-          <button v-if="selected.sources.length" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
+          <button v-if="selected.sources.length && !options?.worksheetArchives" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
@@ -43,7 +43,7 @@
         <div class="record-layout" :class="{ 'with-originals': showOriginals }">
           <div class="record-results">
             <p v-if="selected?.reanalysisStatus === 'Failed'" class="feedback error" role="status">{{ selected.reanalysisScope === 'question' ? '单题修改失败，已保留上次识别结果。' : '重新分析失败，已保留上次识别结果。' }}</p>
-            <section v-if="selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
+            <section v-if="!options?.worksheetArchives && selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
               <h3>处理失败</h3>
               <p v-if="selected.errorCode === 'analysis_provider_unavailable'">处理服务暂时不可用。<template v-if="!reviewer && options?.canUpload && !retryExhausted">请稍后用原图重试，无需重新上传。</template></p>
               <p v-else>这次上传未能生成识别结果。<template v-if="!reviewer && options?.canUpload && !retryExhausted">可以用原图再试一次，也可以更换照片后重新上传。</template></p>
@@ -171,7 +171,7 @@ import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../c
 import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)

@@ -51,9 +51,28 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     public Task<IActionResult> ResultAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/analysis", ct);
 
-    [HttpPost("{id:guid}/analysis")]
-    public Task<IActionResult> AnalyzeAsync(Guid student, Guid id, CancellationToken ct) =>
-        ForwardAsync(student, HttpMethod.Post, $"exams/{id:D}/analysis", ct);
+    private const string Worksheets = "~/api/students/{student:guid}/worksheets";
+
+    [HttpGet(Worksheets)]
+    public Task<IActionResult> WorksheetsAsync(Guid student, int page = 1, CancellationToken ct = default) =>
+        ForwardAsync(student, HttpMethod.Get, $"worksheets?page={page}", ct);
+
+    [HttpGet(Worksheets + "/{id:guid}")]
+    public Task<IActionResult> WorksheetAsync(Guid student, Guid id, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, $"worksheets/{id:D}", ct);
+
+    [HttpPut(Worksheets + "/{id:guid}"), Consumes("application/json"), RequestSizeLimit(8192)]
+    public Task<IActionResult> SaveWorksheetAsync(Guid student, Guid id, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Put, $"worksheets/{id:D}", ct);
+
+    [HttpGet(Worksheets + "/{id:guid}/pages/{position:int}")]
+    public Task<IActionResult> WorksheetPageAsync(Guid student, Guid id, int position, string? size, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, $"worksheets/{id:D}/pages/{position}" +
+            (size == null ? "" : "?size=" + Uri.EscapeDataString(size)), ct, image: true);
+
+    [HttpGet(Worksheets + "/{id:guid}/analysis")]
+    public Task<IActionResult> WorksheetResultAsync(Guid student, Guid id, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, $"worksheets/{id:D}/analysis", ct);
 
     private async Task<IActionResult> ForwardAsync(Guid student, HttpMethod method, string resource, CancellationToken ct, bool image = false)
     {

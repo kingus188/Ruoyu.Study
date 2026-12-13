@@ -106,14 +106,16 @@ test('navigation has five destinations without 记录, and login lands on 错题
   } finally { h.stop() }
 })
 
-test('Mistakes counts failed uploads across sources, pages and tabs for the current student', async () => {
+test('Mistakes counts legacy failures only and never polls extraction failures', async () => {
   const h = harness()
   try {
     await h.login()
     const first = [{ id: 'front', status: 'Failed' }]
+    let extractionReads = 0
     h.auth.apiFetch = async url => {
       if (url === '/api/emenda/options') return json({ data: { enabled: true } })
       if (url.includes('/api/emenda/extractions')) {
+        extractionReads++
         const second = url.includes('page=2')
         return json({ success: true, data: second ? [{ id: 'older', status: 'Failed' }] : first, hasMore: !second })
       }
@@ -123,15 +125,16 @@ test('Mistakes counts failed uploads across sources, pages and tabs for the curr
     const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
     app.ui.uploadStatuses.value = { extraction: first, legacy: [{ id: 'front', status: 'failed' }], nextExtraction: 2, nextLegacy: 0 }
     await settle()
-    assert.equal(badge(), 3)
+    assert.equal(badge(), 1)
     app.ui.setTab('me'); await settle()
-    assert.equal(badge(), 3)
+    assert.equal(badge(), 1)
     app.ui.setTab('mistakes'); await settle()
     app.ui.uploadStatuses.value = { extraction: [{ id: 'front', status: 'Queued' }], legacy: [], nextExtraction: 0, nextLegacy: 0 }
     await settle()
     assert.equal(badge(), 0)
     app.ui.uploadStatuses.value = { extraction: first, legacy: [], nextExtraction: 0, nextLegacy: 0 }
-    assert.equal(badge(), 1)
+    assert.equal(badge(), 0)
+    assert.equal(extractionReads, 0)
     h.auth.selectStudent({ id: 'other-student', name: 'Second' }); await settle()
     assert.equal(badge(), 0)
   } finally { h.stop() }
@@ -141,12 +144,12 @@ test('the badge retains a failed upload displaced onto the next page by a new up
   const h = harness()
   try {
     await h.login()
-    const failed = { id: 'previous-last', status: 'Failed' }
+    const failed = { id: 'previous-last', status: 'failed' }
     let older = []
-    h.auth.apiFetch = async () => json({ success: true, data: older, hasMore: false })
+    h.auth.apiFetch = async () => json({ success: true, data: older, totalPages: 2 })
     const app = h.app(); await settle()
     const badge = () => app.ui.tabs.value.find(tab => tab.id === 'mistakes').badge
-    const publish = extraction => { app.ui.uploadStatuses.value = { extraction, legacy: [], nextExtraction: 2, nextLegacy: 0 } }
+    const publish = legacy => { app.ui.uploadStatuses.value = { extraction: [], legacy, nextExtraction: 0, nextLegacy: 2 } }
     publish([failed]); await settle()
     assert.equal(badge(), 1)
     older = [failed]

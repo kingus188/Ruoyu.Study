@@ -1,6 +1,7 @@
 export interface EmendaOptions {
   enabled: boolean; canUpload: boolean; canReview: boolean
   canReanalyze?: boolean; canRemoveMistake?: boolean; canStart?: boolean; canAdjustQuestion?: boolean
+  worksheetArchives?: boolean
   canReadReviewBatch?: boolean
   canReadOriginals?: boolean
   reviewSubjects?: number[]

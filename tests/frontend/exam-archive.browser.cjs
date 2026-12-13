@@ -8,6 +8,7 @@ async function run() {
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' })
+    page.setDefaultTimeout(6000)
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
     const photo = { name: 'paper.png', mimeType: 'image/png', buffer: png }
     let exam, listReads = 0, created = 0, starts = 0, started = false, finished = false, closed = false
@@ -28,8 +29,9 @@ async function run() {
       if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
       if (parts[1] === 'details') { Object.assign(exam, req.postDataJSON()); return ok({}) }
       if (parts[1] === 'analysis') {
-        // Creating the analysis only binds the task; it waits in AwaitingStart until 上传记录 starts it.
+        // Count any attempts to create a job from the portal.
         if (req.method() === 'POST') { created++; exam.analysisJob = 'sample-job'; return ok({ id: exam.analysisJob, status: started ? 'Queued' : 'AwaitingStart' }) }
+        if (closed && !finished) return ok({ status: 'Closed', summary: null })
         if (closed) return ok({ status: 'Closed', summary:{ total:4, incorrect:2, uncertain:1 } })
         if (finished) return ok({ status:'Succeeded', summary:{ total:3, incorrect:1, uncertain:1 } })
         return ok({ status: started ? 'Queued' : 'AwaitingStart' })
@@ -43,21 +45,9 @@ async function run() {
       }
       return ok(exam)
     })
-    // The bound task appears in 上传记录 as 待分析; only its 分析 button starts it.
-    const task = studentId => ({ id: 'sample-job', studentId, status: started ? 'Queued' : 'AwaitingStart', version: 0, createdAt: '2026-12-10T00:00:00Z', updatedAt: '2026-12-10T00:00:00Z',
-      sources: [{ id: 'source-1', links: { thumbnailUrl: `/api/emenda/extractions/sample-job/sources/source-1?studentId=${encodeURIComponent(studentId)}&size=thumbnail` } }], questions: [] })
-    await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: { enabled: true, canUpload: true, canReview: true, canStart: true } } }))
-    await page.route('**/api/emenda/extractions**', route => {
-      const req = route.request(), url = new URL(req.url()), studentId = url.searchParams.get('studentId')
-      if (req.method() === 'POST' && url.pathname.endsWith('/start')) {
-        starts++; started = true
-        return route.fulfill({ json: { success: true, data: task(studentId) } })
-      }
-      if (req.method() === 'GET' && url.pathname.endsWith('/extractions') && exam?.analysisJob && !finished) {
-        return route.fulfill({ json: { success: true, data: [task(studentId)], hasMore: false } })
-      }
-      return route.continue()
-    })
+    await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: { enabled: true, canUpload: true, canReview: true, worksheetArchives: true } } }))
+    await page.route('**/api/students/*/worksheets**', route => route.fulfill({ json: { success: true, data: { items: [], hasMore: false } } }))
+    page.on('request', req => { if (req.method() === 'POST' && req.url().includes('/start')) starts++ })
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.locator('.login-landing-btn').click()
     await page.getByLabel('账号', { exact:true }).fill('fixture-account')
@@ -131,27 +121,19 @@ async function run() {
     await button('保存资料').click()
     await page.locator('.heading').getByText('92.5 / 100 分', {exact:true}).waitFor()
     assert.equal(await page.locator('.score-figure b').innerText(), '92.5')
-    await button('建立错题分析任务').click()
-    await page.getByText('错题分析任务已建立，尚未开始。请到「上传记录」点击「分析」开始。').waitFor()
-    assert.equal(created, 1)
-    assert.equal(starts, 0, 'creating the task never starts the analysis')
-    assert.equal(await button('建立错题分析任务').count(), 0, 'the exam card offers no start action')
-    assert.equal(await page.getByRole('button', { name: /开始分析/ }).count(), 0, 'no button on the exam card starts the analysis')
-    await button('前往上传记录').click()
-    await page.getByText('待分析', { exact:true }).waitFor()
-    // The waiting card itself is locked (aria-disabled), so its own 分析 button is activated directly.
-    await button('分析').dispatchEvent('click')
-    await page.getByText('等待处理', { exact:true }).waitFor()
-    assert.equal(starts, 1)
-    await button('考试档案').click()
-    await page.getByText('已建任务', { exact:true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: /分析|前往上传记录/ }).count(), 0)
+    assert.equal(created + starts, 0)
+    await button('返回试卷列表').click()
+    exam.analysisJob = 'sample-job'
     await page.locator('.exams .record').click()
-    await page.getByText('分析中，可以稍后回来查看。').waitFor()
+    await button('编辑考试资料').waitFor()
+    assert.equal(await page.getByText('待分析').count(), 0)
+    await button('返回试卷列表').click()
     finished = true
-    await button('刷新分析状态').click()
-    await page.getByText('识别 3 题 · 判错 1 题 · 待核实 1 题').waitFor()
+    await page.locator('.exams .record').click()
+    await page.locator('.analysis-counts').getByText('3', { exact: true }).waitFor()
     assert.equal(receipts.length, 2)
-    await button('查看上传记录详情').click()
+    await button('查看识别结果').click()
     const review = page.getByRole('dialog', {name:'上传记录详情'})
     await review.waitFor()
     await review.getByRole('button', {name:'确认',exact:true}).first().waitFor({ state: 'visible' })
@@ -162,16 +144,18 @@ async function run() {
     await page.getByText('暂无英语考试档案。').waitFor()
     await button('数学').click()
     await page.locator('.exams .record').click()
-    await page.getByText(/上次分析：识别 4 题 · 判错 2 题 · 待核实 1 题。上传记录已结束或已移除/).waitFor()
+    await page.locator('.analysis-counts').getByText('4', { exact: true }).waitFor()
     const mistake = { id: 'test-item', questionText: '本卷专属题目', createdAt: '2026-12-10T00:00:00Z' }
     let fromBook = false
     await page.route('**/api/mistake/list?**', route => {
-      assert.equal(new URL(route.request().url()).searchParams.get('examId'), fromBook ? null : exam.id)
+      if (!fromBook) assert.equal(new URL(route.request().url()).searchParams.get('examId'), exam.id)
       return route.fulfill({ json: { success: true, total: 1, totalPages: 1, data: [mistake] } })
     })
     await page.route('**/api/mistake/test-item?**', route => route.fulfill({ json: {
       success: true, data: { ...mistake, sourceExam: { id: exam.id, title: exam.title } },
     } }))
+    await button('返回试卷列表').click()
+    await page.locator('.exams .record').click()
     await button('查看本卷错题').click()
     const linked = page.getByText('本卷专属题目', { exact: true })
     await linked.waitFor()
@@ -188,8 +172,10 @@ async function run() {
     await button('考试档案').waitFor()
     await page.locator('.exams .record').waitFor()
     assert.equal(await button('数学').getAttribute('aria-pressed'), 'true')
+    finished = false // Retained mistakes remain accessible without any result counters.
     await page.locator('.exams .record').click()
     await button('查看本卷错题').click()
+    assert.equal(await page.locator('.analysis-counts').count(), 0)
     await linked.click()
     await button('来源考试：数学月考').click()
     await page.getByRole('heading', {name:'数学月考'}).waitFor()

@@ -1,6 +1,6 @@
 # Student exam archive
 
-The student destination 收录 opens 错题本. Its other section, 考试档案, lists a learner's exams by exam date and allows subject filtering. A worksheet reminder or guide opens the existing mistake book. A student can switch sections while composing a worksheet. The existing upload, manual analysis, review, failure, retry, and archive behavior belongs to the mistake workspace.
+The student destination 收录 opens 错题本. Its other section, 考试档案, lists a learner's exams by exam date and allows subject filtering. A worksheet reminder or guide opens the existing mistake book. A student can switch sections while composing a worksheet. The mistake book groups 1–30 ordered photos per upload and keeps them available after review. See [worksheet archives](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
 
 ## Archive flow
 
@@ -12,7 +12,7 @@ Each page uses the shared worksheet upload policy. The uploader displays the sha
 
 Emenda stores exams, page IDs and private image bytes. The portal verifies the current account-to-student mapping and signs each call with its existing Emenda caller credentials. Near-visible list rows load first-page thumbnails. Horizontal swipes on the inline viewer stop at the first and last pages. The detail and zoom share a medium preview, and 查看原图 requests the selected original. Saving a paper uses an idempotent exam ID and preserves subsequent metadata changes on replay.
 
-Explicit analysis binds an Emenda task using the same ordered pages and leaves it waiting; it does not start recognition. The bound task appears in 上传记录 as 待分析, and the learner starts it from that card's 分析 button. The archive returns the live status, or the saved counts after the job closes. Confirmed questions use the existing mistake review workflow.
+When an analysis exists, the detail can show its result counts. Families can view saved originals regardless of job state. Only trusted integrations can request analysis. There are no learner start, retry or whole-paper reanalysis actions. Confirmed questions use the existing mistake review workflow.
 
 ## Linked mistakes
 
@@ -20,4 +20,4 @@ The exam detail opens the confirmed mistake list with its exam ID. `GET /api/mis
 
 ## Deployment
 
-Upgrade Emenda to mistake-http-v15, extraction contract v23 and schema 40 before using exam-linked mistakes or the create-only exam analysis. Extraction contract v23 stops the exam analysis endpoint from starting the task it creates; an Emenda on v22 starts recognition as soon as the task is created, so deploy the v23 Emenda before this portal. Back up the Emenda database together with its mistakes bucket. Deploy the portal with its configured Emenda service URL, API key and student assertion signer. After switching clients, upgrade Studia to retire its empty worksheet registry. Each public upload is a single JPEG/PNG with a 15 MiB cap. Use the ordinary public API ingress.
+Deploy Emenda with schema 41, mistake-http-v15 and emenda-extraction-v24 first. Back up the database and private bucket together. Audit and recover historical worksheets with Emenda before switching to this portal API and web app. Keep the configured service URL, API key, caller and student assertion signer. Each public page upload uses ordinary API ingress and has a 15 MiB cap.

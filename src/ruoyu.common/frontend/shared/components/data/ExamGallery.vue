@@ -4,7 +4,7 @@
     <template #unavailable>
       <div class="placeholder">
         <button v-if="failed" class="ip-alert" type="button" @click="loadCurrent">本页读取失败，点击重新加载</button>
-        <span v-else role="status">正在读取原卷…</span>
+        <span v-else role="status">正在读取照片…</span>
       </div>
     </template>
   </RecordPhotoGallery>

@@ -52,11 +52,11 @@ test('the analysis chip and note follow the analysis state', () => {
   assert.equal(analysisNote('waiting'), '')
 })
 
-test('the detail keeps the score text whole and the analysis sentence as the live status', () => {
+test('the detail keeps the score text whole and shows available counts', () => {
   assert.ok(browser.includes('<b>{{ selected.score }}</b>'))
   assert.ok(browser.includes('<template v-else>{{ scoreText(selected) }}</template>'))
-  assert.match(template, /<dl v-if="analysisCounts" class="analysis-counts" aria-hidden="true">/)
-  assert.ok(template.includes('<p role="status" :class="analysisCounts'))
+  assert.ok(template.includes('<dl class="analysis-counts">'))
+  assert.ok(template.includes('<section v-if="analysisCounts"'))
   assert.ok(browser.indexOf('<ExamGallery') < browser.indexOf('<aside'))
   assert.match(browser, /@container \(min-width: 660px\) \{[\s\S]*?\.detail-side \{[^}]*position: sticky;/)
 })
@@ -70,14 +70,13 @@ test('the exam uploader and viewer use the existing worksheet and record control
   assert.match(gallery, /:load-original="loadOriginal"/)
 })
 
-test('the exam card only creates the analysis task; the learner starts it in 上传记录', () => {
-  assert.match(template, /<button\s+v-if="!selected\.analysisJob"\s+type="button"\s+class="primary"\s+:disabled="busy"\s+@click="analyze"\s*>\s*建立错题分析任务\s*<\/button>/, 'the action builds the task and disappears once one exists')
-  assert.doesNotMatch(template, /开始分析错题/, 'a waiting task offers no start action on the exam card')
-  assert.match(component, /result\.status === 'AwaitingStart'\) \{[\s\S]*?错题分析任务已建立，尚未开始。请到「上传记录」点击「分析」开始。/, 'the waiting state points to 上传记录')
-  assert.match(browser, /\{\{ exam\.analysisJob \? '已建任务' : '待分析' \}\}/, 'the list marks a created task, not a started analysis')
+test('the exam viewer exposes results without analysis controls or pending labels', () => {
+  assert.doesNotMatch(component + browser, /建立错题分析任务|开始分析错题|待分析|已建任务|@click="analyze"/)
+  assert.match(template, /查看识别结果/)
+  assert.ok(component.includes("canReview.value = result.status === 'Succeeded'"))
 })
 
-test('the linked mistakes open from the analysis card and list below the pages', () => {
+test('linked mistakes open independently of recognition counts and list below the pages', () => {
   assert.match(template, /:aria-expanded="showMistakes"/)
   assert.match(template, /#below>[\s\S]*?<section v-if="showMistakes"[\s\S]*?<RecordList :key="selected\.id" :exam-id="selected\.id"/)
 })

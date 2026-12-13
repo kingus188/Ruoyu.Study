@@ -29,7 +29,7 @@ public abstract partial class EmendaControllerBase(IEmendaHttpClient client, Eme
         catch (InvalidDataException) { return Failure(400, "EMENDA_INVALID_REQUEST"); }
     }
 
-    protected bool ReanalysisEnabled => EmendaEnabled && options.TaskReanalysisEnabled;
+    protected virtual bool ReanalysisEnabled => EmendaEnabled && options.TaskReanalysisEnabled;
     protected abstract Task<string> RevisionStudentAsync(string? requested, CancellationToken ct);
     protected virtual bool HasRevisionAccess(EmendaJob job) => true;
     protected virtual bool CanReanalyze(EmendaJob job) => HasRevisionAccess(job);

@@ -55,7 +55,7 @@ function routes(url, options, state = {}) {
 test('disabled extraction shows learner unavailability without offering whole-image fallback', async () => {
   const p = page(() => ok({ enabled: false, canUpload: false, canReview: false }))
   await flush(); assert.equal(p.ui.visible.value, false); assert.equal(p.calls.length, 1)
-  assert.match(await p.html(), /错题分析服务暂不可用/)
+  assert.match(await p.html(), /错题资料暂不可用/)
   assert.doesNotMatch(await p.html(), /type="file"|提交识题/)
   await p.ui.loadJobs(); await p.ui.upload(); assert.equal(p.calls.length, 1); p.dispose()
 })
