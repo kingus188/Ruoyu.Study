@@ -1,5 +1,7 @@
 # Teacher homework
 
+Teachers may also [assign an exercise PDF from a learning report](../../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md#assigning-an-exercise). Editing keeps that exercise in the assignment.
+
 Teachers create Normal homework and check-in tasks for their managed students
 from the Homework page. Each new assignment targets exactly one student.
 Homework owns assignments and submissions; vocabulary settings belong to Daily

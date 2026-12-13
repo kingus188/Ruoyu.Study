@@ -27,6 +27,18 @@ All routes are authenticated GET requests under `/api/students/{student}/analysi
 
 Responses use no-store. Studia projects learner-facing text and filters file metadata and bytes. Teachers can additionally read teacher PDFs. Answers and notes cannot be learner attachments. Keep private evidence, source identifiers, HTML and other working files outside the browser. Review summaries, filenames and revision reasons for disclosure before import. A learner mapping alone cannot distinguish a parent from the student.
 
+## Assigning an exercise
+
+In the teacher portal, choose 布置为作业 next to a student-visible exercise. Check the learner, subject and version, adjust the title or instructions and confirm. The task defaults to comment-only review and no deadline. The student opens 作业, downloads the PDF and submits photos as usual. On the original report, 查看作业 or 查看作答 opens the normal review drawer. Status is read from Exercita. Missing or deleted tasks show as unavailable.
+
+The teacher backend accepts `POST /api/homework/analysis-exercises/{student}/{subject}/{report}/{version}/{file}` with title and instructions. It derives the teacher from claims and verifies assigned subject and learner access. Only this backend can use its teacher credential to reserve and confirm the Studia link. There is one homework ID per attachment, even after a timeout. A retry checks that ID in Exercita. If present, the learner, subject, task type and original PDF route must match. Otherwise creation requires a definitive not-found response and uses the reserved ID. Never substitute another report revision. If publication is interrupted, use 继续布置 on this exact file.
+
+Exercita stores one ordinary HTTPS link to the revision file path with subject and `exercise=1`. The shared homework component recognizes the exercise route for the selected learner and fetches it through its own portal with the current session. Never send credentials to the stored host. Other links keep their existing behavior. The original exercise survives edits. Answers, teacher-only exercises and reports have no assignment action.
+
+Deploy Studia with the LinkExerciseHomework migration first, then the student portal and finally the teacher portal. The existing portal credentials are sufficient. No Exercita change is required. Keep the student download support and mapping data available if new assignments are disabled. See [ADR-0044](../../../../docs/adr/0044-assign-analysis-exercises.md).
+
 ## Verification
+
+Run `node --test tests/frontend/analysis-homework.browser.cjs` after building both portals. It covers explicit confirmation, protected downloads, ordinary external links and opening reviewed work from the original report.
 
 Run both portal backend test suites. Build both portal frontends and run `node --test tests/frontend/analysis-archive.browser.cjs` with Playwright and Chromium available. The browser fixture uses synthetic records. For rollout, verify a real account mapping and staff subject restriction with test data, then check both an old revision and a denied download. See [ADR-0043](../../../../docs/adr/0043-learning-analysis-archive.md).

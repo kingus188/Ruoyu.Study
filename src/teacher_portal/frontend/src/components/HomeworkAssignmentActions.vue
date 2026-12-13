@@ -158,6 +158,8 @@ const openEdit = () => {
   attachments.value = {
     images: (task.attachments || []).filter(a => a.kind === 'image' && a.imagePath).map(a => ({ path: a.imagePath! })),
     links: (task.attachments || []).filter(a => a.kind === 'link' && a.url).map(a => a.url!),
+    exercise: task.attachments?.find(a => a.kind === 'link' && a.url?.includes('/analysis-reports/') &&
+      a.url.endsWith('&exercise=1'))?.url ?? undefined,
   }
   error.value = ''; editing.value = true
 }

@@ -1,6 +1,6 @@
 # 功能索引
 
-- [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers read-only reports, revisions and material access.
+- [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers report revisions, material access and exercise publication.
 
 > **共享库文档引用**
 >

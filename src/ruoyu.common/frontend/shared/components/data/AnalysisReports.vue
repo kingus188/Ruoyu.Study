@@ -38,9 +38,13 @@
       </section>
       <section v-if="detail.files.length" class="materials">
         <h3>本版资料</h3>
-        <button v-for="f in detail.files" :key="f.id" type="button" :disabled="busy" @click="download(f)">
-          <span>{{ purposes[f.purpose] }} · {{ f.name }}</span><span>下载 ↓</span>
-        </button>
+        <template v-for="f in detail.files" :key="f.id">
+          <button type="button" :disabled="busy" @click="download(f)">
+            <span>{{ purposes[f.purpose] }} · {{ f.name }}</span><span>下载 ↓</span>
+          </button>
+          <slot v-if="f.purpose === 'exercise' && f.audience === 'student'" name="exercise"
+            :file="f" :report="detail" :busy="busy" />
+        </template>
       </section>
       <button v-if="detail.previousReport && detail.previousRevision" type="button"
         @click="open(detail.previousReport, detail.previousRevision)">查看上一轮分析</button>
@@ -70,7 +74,14 @@ interface Report {
   revision: number
 }
 interface Row extends Report { title: string; summary: string }
-interface Material { id: string; name: string; purpose: string }
+interface Material {
+  id: string
+  name: string
+  purpose: string
+  audience: string
+  homeworkId?: string | null
+  publicationPending?: boolean
+}
 interface Finding {
   title: string
   assessment: string

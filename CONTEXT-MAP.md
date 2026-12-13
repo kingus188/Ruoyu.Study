@@ -16,6 +16,8 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 
 ## Relationships
 
+- [Learning Analysis → Homework](./docs/adr/0044-assign-analysis-exercises.md) — Studia keeps the association between one versioned exercise and its ordinary Exercita homework. The teacher portal coordinates publication.
+
 - **Teaching Staff → Identity and Access**: Teaching Staff provides the facts of Teacher business identity; Identity and Access combines authentication results with business identity claims.
 - **Learner → Identity and Access**: Learner links authentication accounts to Students through Account Mapping.
 - **Learner → Mistake Learning**: Learner provides Students, Source Uploads and classified learning images; Mistake Learning independently owns the analysis and review lifecycle. Mistake Learning has moved out to the separate repository Emenda (ADR-0031), so this relationship now crosses repository boundaries: Emenda calls Studia to hold, read and release shared originals under its service identity.

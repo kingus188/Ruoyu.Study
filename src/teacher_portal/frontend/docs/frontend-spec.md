@@ -8,6 +8,8 @@ Confirmed mistake cards open the record drawer by click, Enter or Space. The thu
 
 ## Collection
 
+Student-visible exercises can be [assigned as ordinary homework](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md#assigning-an-exercise) after confirmation. The original report links to the current homework detail or review drawer. A pending reservation offers 继续布置.
+
 **学情分析** opens [read-only learning reports](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) for the selected learner and one assigned subject. Teachers can switch revisions and download permitted PDFs.
 
 收录 opens 错题本 and offers 考试档案 alongside it. Teachers can read confirmed mistakes and subject-assigned exams for linked students within their assigned subjects. The mistake list omits the explanatory deletion notice. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.

@@ -660,6 +660,8 @@ acceptance; see the [testing entry](../../../../tests/frontend/README.md#textboo
 
 ## Homework assignment attachments
 
+The [report exercise](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md#assigning-an-exercise) appears as a protected PDF download in the homework drawer. The report remains read-only.
+
 `HomeworkDetail` uses a 680px desktop drawer and a full-width mobile sheet. The
 fixed header shows the title as a serif display heading above the subject, status
 and compact grading badge; Normal grading has no separate content section. The body
