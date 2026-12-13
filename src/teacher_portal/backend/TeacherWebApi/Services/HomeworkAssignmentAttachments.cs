@@ -29,7 +29,17 @@ public static class HomeworkAssignmentAttachments
             throw new ArgumentException("HOMEWORK_INVALID_IMAGE_PATH");
         var links = Strings(input, "assignmentLinks") ?? old.OfType<JsonObject>()
             .Where(a => a["kind"]?.GetValue<string>() == "link").Select(a => a["url"]!.GetValue<string>()).ToList();
-        if (paths.Count + parts.Count > 9 || links.Count > 10)
+        // The exercise belongs to the original report revision. Keep its URL and label across edits.
+        static bool IsExercise(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && uri.AbsolutePath.StartsWith("/api/students/", StringComparison.Ordinal)
+            && uri.AbsolutePath.Contains("/analysis-reports/", StringComparison.Ordinal)
+            && uri.Query.EndsWith("&exercise=1", StringComparison.Ordinal);
+        var exercises = old.OfType<JsonObject>().Where(a => a["kind"]?.GetValue<string>() == "link"
+            && IsExercise(a["url"]!.GetValue<string>())).ToArray();
+        if (links.Any(link => IsExercise(link.Trim()) && !exercises.Any(e => e["url"]!.GetValue<string>() == link.Trim())))
+            throw new ArgumentException("HOMEWORK_INVALID_LINK");
+        links.RemoveAll(url => IsExercise(url.Trim()));
+        if (paths.Count + parts.Count > 9 || links.Count + exercises.Length > 10)
             throw new ArgumentException("HOMEWORK_INVALID_ATTACHMENT_COUNT");
         if (links.Any(url => url.Length > 2048 || url.Any(char.IsControl)
             || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
@@ -54,6 +64,9 @@ public static class HomeworkAssignmentAttachments
         }
         var attachments = new JsonArray();
         foreach (var path in paths) attachments.Add(new JsonObject { ["kind"] = "image", ["imagePath"] = path });
+        foreach (var exercise in exercises)
+            attachments.Add(new JsonObject { ["kind"] = "link", ["url"] = exercise["url"]!.DeepClone(),
+                ["displayName"] = exercise["displayName"]?.DeepClone() });
         foreach (var url in links) attachments.Add(new JsonObject { ["kind"] = "link", ["url"] = url.Trim() });
         return attachments;
     }

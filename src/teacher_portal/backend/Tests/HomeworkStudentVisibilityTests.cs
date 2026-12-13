@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -333,6 +336,86 @@ public class HomeworkStudentVisibilityTests
                 },
             }.ToJsonString()),
         };
+
+    [Fact]
+    public async Task AssignExerciseChecksScopeAndRecoversAnInterruptedConfirmation()
+    {
+        var student = Guid.NewGuid();
+        var report = Guid.NewGuid();
+        var file = Guid.NewGuid();
+        var key = Guid.NewGuid().ToString("N");
+        var config = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["AnalysisArchive:PortalKey"] = key }).Build();
+        var clients = new Mock<IHttpClientFactory>();
+        var archive = new ExerciseArchiveHandler();
+        clients.Setup(c => c.CreateClient("AnalysisArchive")).Returns(() =>
+            new HttpClient(archive, false) { BaseAddress = new Uri("https://archive.test/") });
+        _controller.Request.Host = new HostString("school.test");
+        var input = new HomeworkController.ExerciseAssignment("Practice", "Send photos");
+        Task<IActionResult> Assign(int subject) => _controller.AssignExerciseAsync(student, subject, report,
+            2, file, input, clients.Object, config, default);
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo>());
+        Assert.Equal(403, ((ObjectResult)await Assign(2)).StatusCode);
+        _studentFetcher.Setup(f => f.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = student.ToString() } });
+        Assert.IsAssignableFrom<ObjectResult>(await Assign(3));
+        Assert.Empty(archive.Calls);
+        Assert.Empty(_proxy.Paths);
+
+        var pdf = $"/api/students/{student}/analysis-reports/{report}/revisions/2/files/{file}";
+        _proxy.NextResponse = new HttpResponseMessage(HttpStatusCode.NotFound);
+        _proxy.WriteResponse = new HttpResponseMessage
+        {
+            Content = JsonContent.Create(new { success = true, data = new { homework_id = archive.Id } })
+        };
+        Assert.Equal(503, ((StatusCodeResult)await Assign(2)).StatusCode);
+        Assert.Equal($"{pdf}/homework?subject=2", archive.Calls[0].RequestUri!.PathAndQuery);
+        Assert.All(archive.Calls, r =>
+        {
+            Assert.Equal(HttpMethod.Put, r.Method);
+            Assert.Equal("Bearer " + key, r.Headers.Authorization!.ToString());
+            Assert.Equal("teacher", r.Headers.GetValues("X-Archive-Audience").Single());
+        });
+        var body = JsonNode.Parse(Assert.Single(_proxy.ForwardedBodies))!.AsObject();
+        Assert.Equal(archive.Id.ToString(), body["id"]!.ToString());
+        Assert.Equal(TeacherId.ToString(), body["teacherId"]!.ToString());
+        Assert.Equal("CommentOnly", body["gradingType"]!.ToString());
+        var attachment = Assert.Single(body["attachments"]!.AsArray())!;
+        Assert.Equal("link", attachment["kind"]!.ToString());
+        Assert.Equal($"https://school.test{pdf}?subject=2&exercise=1", attachment["url"]!.ToString());
+        Assert.DoesNotContain(key, body.ToJsonString());
+        body["homeworkType"] = "Normal";
+        body["subject"] = 3;
+        _proxy.NextResponse = new HttpResponseMessage { Content = JsonContent.Create(new { data = body }) };
+        Assert.IsType<ConflictResult>(await Assign(2));
+        body["subject"] = 2;
+        _proxy.NextResponse = new HttpResponseMessage { Content = JsonContent.Create(new { data = body }) };
+        Assert.IsType<OkObjectResult>(await Assign(2));
+        Assert.IsType<OkObjectResult>(await Assign(2));
+        Assert.Single(_proxy.ForwardedBodies);
+        Assert.True(archive.Confirmed);
+    }
+
+    private sealed class ExerciseArchiveHandler : HttpMessageHandler
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public bool Confirmed { get; private set; }
+        public List<HttpRequestMessage> Calls { get; } = new();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls.Add(request);
+            if (request.RequestUri!.Query.EndsWith("&confirm=" + Id, StringComparison.Ordinal))
+            {
+                if (Calls.Count == 2) throw new HttpRequestException("Confirmation unavailable");
+                Confirmed = true;
+            }
+            return Task.FromResult(new HttpResponseMessage
+            {
+                Content = JsonContent.Create(new { homeworkId = Id, confirmed = Confirmed, name = "practice.pdf" })
+            });
+        }
+    }
 
     private sealed class RecordingHomeworkProxy : HomeworkProxyService
     {

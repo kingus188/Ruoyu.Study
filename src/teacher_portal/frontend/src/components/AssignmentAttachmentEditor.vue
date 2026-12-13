@@ -28,13 +28,16 @@
       <h3>参考链接（最多 10 个）</h3>
       <span v-if="modelValue.links.length" class="attachment-count">{{ modelValue.links.length }} / 10</span>
     </div>
-    <div v-for="(link, index) in modelValue.links" :key="index" class="link-row">
-      <svg class="link-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 1)" /></svg>
-      <input :value="link" type="url" inputmode="url" :spellcheck="false" maxlength="2048" :aria-label="`参考链接 ${index + 1}`" placeholder="粘贴 https:// 开头的链接" :disabled="disabled" @input="setLink(index, ($event.target as HTMLInputElement).value)" />
-      <button type="button" class="remove-link" :disabled="disabled" :aria-label="`移除参考链接 ${index + 1}`" @click="removeLink(index)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
-      </button>
-    </div>
+    <template v-for="(link, index) in modelValue.links" :key="index">
+      <p v-if="link && link === modelValue.exercise" class="attachment-help">已关联学情练习 PDF，编辑作业时保留原文件。</p>
+      <div v-else class="link-row">
+        <svg class="link-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 1)" /></svg>
+        <input :value="link" type="url" inputmode="url" :spellcheck="false" maxlength="2048" :aria-label="`参考链接 ${index + 1}`" placeholder="粘贴 https:// 开头的链接" :disabled="disabled" @input="setLink(index, ($event.target as HTMLInputElement).value)" />
+        <button type="button" class="remove-link" :disabled="disabled" :aria-label="`移除参考链接 ${index + 1}`" @click="removeLink(index)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+        </button>
+      </div>
+    </template>
     <button type="button" class="add-link" :disabled="disabled || modelValue.links.length >= 10" @click="change({ links: [...modelValue.links, ''] })">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       添加链接
@@ -47,7 +50,7 @@ import { vImageState } from '@shared/utils/imageState'
 import { ref, onBeforeUnmount } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { resolveImageUrl } from '@shared/utils/url'
-export interface AssignmentDraft { images: { path?: string; partId?: string; preview?: string }[]; links: string[]; busy?: boolean }
+export interface AssignmentDraft { images: { path?: string; partId?: string; preview?: string }[]; links: string[]; exercise?: string; busy?: boolean }
 const props = defineProps<{ modelValue: AssignmentDraft; disabled?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: AssignmentDraft] }>()
 const { apiFetch } = useAuth()

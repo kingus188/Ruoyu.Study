@@ -59,6 +59,21 @@ public sealed class HomeworkAssignmentAttachmentTests
     }
 
     [Fact]
+    public async Task ExerciseLinksAreFixedOnEditAndCannotBeAddedAsOrdinaryUrls()
+    {
+        var student = Guid.NewGuid().ToString();
+        var url = $"https://portal.test/api/students/{student}/analysis-reports/{Guid.NewGuid()}/revisions/1/files/{Guid.NewGuid()}?subject=3&exercise=1";
+        var item = new JsonObject { ["kind"] = "link", ["url"] = url, ["displayName"] = "English.pdf" };
+        var existing = new JsonObject { ["attachments"] = new JsonArray(item) };
+        var input = new JsonObject { ["assignmentLinks"] = new JsonArray() };
+        var result = await HomeworkAssignmentAttachments.BuildAsync(input, existing, Guid.NewGuid(), student, null, default);
+        Assert.True(JsonNode.DeepEquals(item, Assert.Single(result!)));
+        input["assignmentLinks"] = new JsonArray(url);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            HomeworkAssignmentAttachments.BuildAsync(input, null, Guid.NewGuid(), student, null, default));
+    }
+
+    [Fact]
     public async Task RegistrationFailure_PreventsImagePromotion()
     {
         var client = new Mock<IStudentHttpClient>(MockBehavior.Strict);

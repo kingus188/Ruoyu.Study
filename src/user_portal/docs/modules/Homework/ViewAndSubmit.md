@@ -65,6 +65,8 @@ responses fall back to `createdAt`. A check-in row names its window and the dail
 
 ## Teacher assignment attachments
 
+An [assigned report exercise](../../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md#assigning-an-exercise) opens through 下载练习 PDF with the current learner session. Submit answers using the normal photo flow.
+
 Normal and check-in details display `attachments` independently of student
 submission images. The shared `HomeworkAttachments` component provides thumbnail
 grids under “附件”, a separate “相关链接” group, full-image preview and HTTP(S) links opening in a new tab with

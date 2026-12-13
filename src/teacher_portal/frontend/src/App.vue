@@ -35,7 +35,12 @@
         <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
         <AnalysisReports v-else ref="reports" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch"
-          :teacher-subjects="teacherSubjects" :initial-subject="selectedSubject" @subject="setSelectedSubject" />
+          :teacher-subjects="teacherSubjects" :initial-subject="selectedSubject" @subject="setSelectedSubject">
+          <template #exercise="{ report, file, busy }">
+            <ExerciseAssignment :key="file.id" :file="file" :report="report" :disabled="busy"
+              :student-id="selectedStudent.id" :student-name="selectedStudent.name" @assigned="refreshBadges(true)" />
+          </template>
+        </AnalysisReports>
       </template>
       <template v-else-if="activeTab === 'mistakes' && collection === 'exams'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
@@ -133,6 +138,7 @@ import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
+import ExerciseAssignment from './components/ExerciseAssignment.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'

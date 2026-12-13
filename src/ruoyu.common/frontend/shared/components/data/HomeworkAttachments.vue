@@ -1,5 +1,12 @@
 <template>
-  <div v-if="images.length || links.length || worksheet" class="assignment-attachments">
+  <div v-if="images.length || links.length || worksheet || exercises.length" class="assignment-attachments">
+    <section v-for="exercise in exercises" :key="exercise.path" class="worksheet-download analysis-exercise">
+      <div><h3>学情练习</h3><span>{{ exercise.name }}</span></div>
+      <button type="button" :disabled="!!activeExercise" @click="downloadExercise(exercise)">
+        {{ activeExercise === exercise.path ? '下载中…' : '下载练习 PDF' }}
+      </button>
+      <p v-if="failedExercise === exercise.path" role="alert">练习下载失败，请重试。</p>
+    </section>
     <section v-if="worksheet" class="worksheet-download">
       <div><h3>作业题单</h3><span>{{ worksheet.displayName }}</span></div>
       <button type="button" :disabled="downloading" @click="download">{{downloading?'下载中…':'下载题单 PDF'}}</button>
@@ -32,7 +39,7 @@
 </template>
 <script setup lang="ts">
 import { vImageState } from '@shared/utils/imageState'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
 import { resolveImageUrl } from '../../utils/url'
 export interface HomeworkAttachment { id?: string; kind: string; imagePath?: string | null; url?: string | null; displayName?: string | null; sortOrder?: number }
@@ -58,7 +65,53 @@ const safeUrl = (value?: string | null) => {
   catch { return undefined }
 }
 const images = computed(() => (props.attachments ?? []).filter(a => a.kind === 'image' && a.imagePath))
-const links = computed(() => (props.attachments ?? []).filter(a => a.kind === 'link' && safeUrl(a.url)))
+// Only use the exact portal route. Never send a session token to a stored link's host.
+const assignmentLinks = computed(() => (props.attachments ?? []).filter(a => a.kind === 'link' && safeUrl(a.url)))
+const isExercise = (item: HomeworkAttachment) => {
+  const url = new URL(item.url!)
+  return url.pathname.startsWith('/api/students/') && url.pathname.includes('/analysis-reports/') &&
+    url.searchParams.get('exercise') === '1'
+}
+const links = computed(() => assignmentLinks.value.filter(a => !isExercise(a)))
+const exercises = computed(() => assignmentLinks.value.filter(isExercise).flatMap(item => {
+  const url = new URL(item.url!)
+  const match = /^\/api\/students\/([\da-f-]{36})\/analysis-reports\/[\da-f-]{36}\/revisions\/[1-9]\d*\/files\/[\da-f-]{36}$/i.exec(url.pathname)
+  if (!match || match[1]?.toLowerCase() !== props.studentId?.toLowerCase() ||
+      !/^\?subject=[1-9]&exercise=1$/.test(url.search)) return []
+  return [{ path: url.pathname + url.search, name: item.displayName || '学情练习.pdf' }]
+}))
+const activeExercise = ref(''), failedExercise = ref('')
+let generation = 0
+function resetDownload() {
+  generation++
+  activeExercise.value = failedExercise.value = ''
+}
+onBeforeUnmount(resetDownload)
+watch(() => [props.studentId, props.attachments], resetDownload)
+async function downloadExercise(exercise: { path: string; name: string }) {
+  if (!props.fetcher || activeExercise.value) return
+  const request = generation
+  activeExercise.value = exercise.path
+  failedExercise.value = ''
+  try {
+    const response = await props.fetcher(exercise.path)
+    if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/octet-stream')
+      throw new Error('Exercise unavailable')
+    const bytes = await response.blob()
+    if (request !== generation) return
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(bytes)
+    link.download = exercise.name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  } catch {
+    if (request === generation) failedExercise.value = exercise.path
+  } finally {
+    if (request === generation) activeExercise.value = ''
+  }
+}
 const linkHost = (value?: string | null) => {
   const url = safeUrl(value)
   return url ? new URL(url).host : ''
@@ -69,6 +122,7 @@ watch(() => props.attachments, () => { preview.value = false; previewIndex.value
 <style scoped>
 .worksheet-download{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f3f5f2;border:1px solid #d6dfd7;border-radius:10px;padding:14px}
 .worksheet-download h3{margin:0 0 4px}.worksheet-download span{font-size:13px;color:#58655c;overflow-wrap:anywhere}.worksheet-download button{cursor:pointer;border:1px solid #b6c9bc;border-radius:7px;background:white;color:#2f513d;padding:8px 12px}.worksheet-download p{width:100%}
+.analysis-exercise > div { min-width: 0; }
 .assignment-attachments { display: flex; flex-direction: column; gap: 24px; min-width: 0; margin: 20px 0; }
 h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); margin: 0 0 12px; }
 .attachment-count { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
