@@ -34,6 +34,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
 
     private static readonly (string Method, string Path)[] GatedEndpoints =
     {
+        ("GET", "/api/students/20000000-0000-0000-0000-000000000002/analysis-reports?subject=2"),
         ("GET", Exams),
         ("GET", $"{Exams}/{ItemId}"),
         ("GET", $"{Exams}/{ItemId}/pages/1"),
@@ -266,12 +267,18 @@ public sealed class SharedMistakeStaffAuthorizationTests
         var mapping = new StudentsByAccountResult();
         factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync("teacher-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(mapping);
+        var reports = $"/api/students/{student}/analysis-reports";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(reports + "?subject=2")).StatusCode);
         var detail = $"{Exams}/{ItemId}";
         var page = $"{detail}/pages/1?size=thumbnail";
         foreach (var path in new[] { Exams, detail, page })
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         mapping.Students.Add(new() { Id = student.ToString() });
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Exams + "?subject=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(reports + "?subject=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(reports)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{reports}/{ItemId}/revisions/1/files/{ItemId}?subject=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(reports + "?subject=2")).StatusCode);
         Assert.Empty(factory.Emenda.Invocations);
 
         object Paper(int? subject) => new { id = ItemId, subject, pageCount = 2, analysisJob = "private-job" };

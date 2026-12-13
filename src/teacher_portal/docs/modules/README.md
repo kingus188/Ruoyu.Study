@@ -1,5 +1,7 @@
 # 功能索引
 
+- [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers read-only reports, revisions and material access.
+
 > **共享库文档引用**
 >
 > 以下端点的端点清单、DTO、设计、UT 策略由共享库提供，单一事实源位于 [common BFF 共享库文档](../../../ruoyu.common/docs/bff-shared/README.md)：

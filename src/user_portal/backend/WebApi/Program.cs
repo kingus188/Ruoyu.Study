@@ -207,6 +207,13 @@ builder.Services.AddHttpClient(Ruoyu.Study.PortalAuthBff.Shared.Services.Listeni
     client.Timeout = TimeSpan.FromSeconds(5);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
 
+builder.Services.AddHttpClient("AnalysisArchive", client =>
+{
+    client.BaseAddress = new Uri((builder.Configuration["StudentService:Url"] ?? "http://localhost:5005").TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(25);
+    client.MaxResponseContentBufferSize = 9 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+
 var app = builder.Build();
 var identityTrust = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityAuthenticationOptions>>()

@@ -4,12 +4,13 @@
     <div class="collection-switch" role="group" aria-label="收录分类">
       <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
       <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
+      <button type="button" :aria-pressed="collection === 'reports'" @click="collection = 'reports'">学情分析</button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-const collection = defineModel<'book' | 'exams'>({ required: true })
+const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
 </script>
 
 <style scoped>
@@ -22,7 +23,7 @@ const collection = defineModel<'book' | 'exams'>({ required: true })
 .collection-header { gap: 14px; margin-bottom: 18px; }
 .collection-switch {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
   max-width: 360px;
@@ -33,7 +34,7 @@ const collection = defineModel<'book' | 'exams'>({ required: true })
 }
 .collection-switch button {
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;

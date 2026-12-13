@@ -69,6 +69,7 @@ docs/
 | [`docs/contexts/`](./contexts/) | Terminology for contexts that span deployment units or are defined by a platform-level ADR; currently Teaching Staff and Vocabulary Learning |
 | [`docs/adr/`](./adr/) | Decisions on cross-context boundaries, data ownership and integration patterns |
 | [ADR-0037: Extract Studia](./adr/0037-extract-studia.md) | Learner service ownership, deployment and Portal integration |
+| [ADR-0042 Learning analysis archive](./adr/0042-learning-analysis-archive.md) | Report ownership and read-only portal integration |
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |
 | [ADR-0031: Retire the in-repo Mistake service for the external Emenda product](./adr/0031-retire-mistake-to-emenda.md) | Accepted: the mistake service is deployed from the external repository Emenda (v0.1.1-rc.2, API-key caller auth); Mistake Learning is maintained there, the Portals' BFF contracts are unchanged |

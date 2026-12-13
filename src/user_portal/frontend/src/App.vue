@@ -46,6 +46,11 @@
 
     <template v-else>
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
+      <template v-if="activeTab === 'mistakes' && collection === 'reports'">
+        <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
+        <AnalysisReports v-else ref="reports" :key="[userInfo?.userId, selectedStudent.id, authToken].join(':')"
+          :student-id="selectedStudent.id" :fetcher="apiFetch" />
+      </template>
       <ExamArchive v-if="selectedStudent && ((activeTab === 'mistakes' && collection === 'exams') || examDraft)"
         v-show="activeTab === 'mistakes' && collection === 'exams'"
         :key="selectedStudent.id" ref="exams" :student-id="selectedStudent.id" :fetcher="apiFetch"
@@ -172,6 +177,7 @@ import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import WorksheetArchive from './components/WorksheetArchive.vue'
 import ExamArchive from './components/ExamArchive.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
@@ -231,7 +237,8 @@ const landingMessage = computed(() => ({
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
 const worksheetDraft = shallowRef<File[]>([])
-const collection = ref<'book' | 'exams'>('book')
+const collection = ref<'book' | 'exams' | 'reports'>('book')
+const reports = ref<InstanceType<typeof AnalysisReports> | null>(null)
 const exams = ref<InstanceType<typeof ExamArchive> | null>(null)
 const examDraft = ref(false)
 const worksheetSubmission = shallowRef<Promise<void>>()
@@ -270,6 +277,7 @@ const uploads = ref<InstanceType<typeof RecordList> | null>(null)
 const archive = ref<InstanceType<typeof RecordList> | null>(null)
 const homework = ref<InstanceType<typeof RecordList> | null>(null)
 async function refreshMistakes() {
+  if (collection.value === 'reports') { await reports.value?.refresh(); return }
   if (collection.value === 'exams') { await exams.value?.refresh(); return }
   await Promise.all([mistakes.value?.refreshUploads(), uploads.value?.refreshPage(), archive.value?.refreshPage()])
 }

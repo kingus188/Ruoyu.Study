@@ -1,6 +1,6 @@
 # Student exam archive
 
-The student destination 收录 opens 错题本. Its other section, 考试档案, lists a learner's exams by exam date and allows subject filtering. A worksheet reminder or guide opens the existing mistake book. A student can switch sections while composing a worksheet. The mistake book groups 1–30 ordered photos per upload and keeps them available after review. See [worksheet archives](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
+The student destination 收录 opens 错题本. The 考试档案 section lists a learner's exams by exam date and allows subject filtering. A worksheet reminder or guide opens the existing mistake book. A student can switch sections while composing a worksheet. The mistake book groups 1–30 ordered photos per upload and keeps them available after review. See [worksheet archives](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
 
 ## Archive flow
 

@@ -7,6 +7,7 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 - [Identity and Access](https://github.com/philfanzhou/SignaCore/blob/main/CONTEXT.md) — maintained in a separate repository; defines authentication accounts, credentials, tokens and app registrations.
 - [Teaching Staff](./docs/contexts/teaching-staff/CONTEXT.md) — defines teachers, staff identity and subject assignments in `src/teacher_portal/`.
 - [Learner](https://github.com/philfanzhou/Studia/blob/main/CONTEXT.md) — defines student profiles, account mappings, open subjects and learning image capture.
+- [Learning Analysis](./docs/adr/0042-learning-analysis-archive.md) — a separate module in Studia owns formal reports, revision history and associated materials. Source records remain in their original contexts.
 - [Vocabulary Learning](./docs/contexts/vocabulary-learning/CONTEXT.md) — defines vocabulary learning plans, memory cards, review scheduling and vocabulary statistics; Student forwards requests to Lexarbor following the [Lexarbor handoff](./docs/adr/0033-lexarbor-learner-handoff.md).
 - [Mistake Learning](https://github.com/philfanzhou/Emenda/blob/main/CONTEXT.md) — maintained in the separate repository Emenda (formerly `src/services/ruoyu.mistake`, ADR-0031); defines learner mistakes, original answers, review and root causes.
 - [Homework](https://github.com/philfanzhou/Exercita/blob/main/CONTEXT.md) — maintained by Exercita ([ADR-0035](docs/adr/0035-extract-exercita.md)). It defines homework assignment, submission, review and periodic check-ins.
