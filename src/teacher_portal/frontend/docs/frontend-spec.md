@@ -8,6 +8,8 @@ Confirmed mistake cards open the record drawer by click, Enter or Space. The thu
 
 ## Collection
 
+**学情分析** opens [read-only learning reports](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) for the selected learner and one assigned subject. Teachers can switch revisions and download permitted PDFs.
+
 收录 opens 错题本 and offers 考试档案 alongside it. Teachers can read confirmed mistakes and subject-assigned exams for linked students within their assigned subjects. The mistake list omits the explanatory deletion notice. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
 ## Continuous daily vocabulary (current)
@@ -145,7 +147,7 @@ When signed out, `PortalShell` hides the rail and bottom navigation. The header 
 
 | 一级页 | 说明 |
 |-------|------|
-| 收录 | Confirmed mistakes and read-only exam papers for the selected student. |
+| 收录 | Confirmed mistakes, exam papers and learning reports for the selected student. |
 | 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. On touch screens the module tabs, filters, check-in expansion and 管理 keep at least a 40px target; the seven-day target extends into the existing spacing rather than stretching the card. |
 | 我的 | 教师账号、关联学生、改密与退出 |

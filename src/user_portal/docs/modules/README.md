@@ -1,5 +1,7 @@
 # 功能索引
 
+- [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers read-only reports, revisions and material access.
+
 - [Exam Archive](./ExamArchive.md) covers the student collection navigation, original pages, score, analysis integration and rollout.
 
 > **共享库文档引用**

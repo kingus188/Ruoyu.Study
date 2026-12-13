@@ -1,5 +1,7 @@
 # BFF 共享库文档
 
+- [Learning analysis archive](./AnalysisArchive.md)
+
 本目录记录所有 Portal（teacher_portal / user_portal）共用的 BFF 共享库，以及跨服务共享的 AI 调用共享库的设计、端点清单、UT 策略。各 Portal 文档只需引用本目录路径，并补充各自特有逻辑。
 
 ## 共享库清单

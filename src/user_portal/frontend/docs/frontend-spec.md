@@ -18,7 +18,7 @@ Confirming or removing the last pending question closes the result and refreshes
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Emenda. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
-The page shows the shared **收录 COLLECTION** eyebrow above a two-option switch. The embedded mistake book omits its own eyebrow there.
+The page shows the shared **收录 COLLECTION** eyebrow above a three-option switch. The embedded mistake book omits its own eyebrow there. **学情分析** opens [read-only learning reports](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) with subject and term filters, revision history and permitted materials.
 
 **考试档案** uses the shared collection switch, exam browser and gallery. The student view uses a compact `WorksheetPhotoUpload` above the list. The whole upload area opens the photo picker and expands into the page organizer after selection. Select and order 1–60 pages, then press 保存 N 页. Progress covers the whole set and each individual page. There is no metadata form during upload. The saved view offers 继续上传, optional subject assignment and 编辑考试资料. Editing preserves the page in view. Changing student or account discards the draft.
 

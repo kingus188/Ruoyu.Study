@@ -40,7 +40,7 @@ Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive
 
 | 子项目 | 仓库 | 职责 | 协议/端口 | 数据库 |
 |--------|------|------|-----------|--------|
-| Studia (Student) | [Studia](https://github.com/philfanzhou/Studia) | Learner profiles, account mappings, open subjects, learning images, shared originals, listening records, vocabulary gateway and login quotes. Both Portals use `StudentService:Url`. [ADR-0037](docs/adr/0037-extract-studia.md) | Internal HTTP :5005 | Owns the existing `ruoyu_study_student` PostgreSQL database. |
+| Studia (Student) | [Studia](https://github.com/philfanzhou/Studia) | Learner profiles, account mappings, open subjects, learning images, shared originals, listening records, vocabulary gateway, login quotes and the [learning analysis archive](docs/adr/0043-learning-analysis-archive.md). Both Portals use `StudentService:Url`. [ADR-0037](docs/adr/0037-extract-studia.md) | Internal HTTP :5005 | Owns the existing `ruoyu_study_student` PostgreSQL database. |
 | Quaestura | [Quaestura](https://github.com/philfanzhou/Quaestura) | Teacher Portal reads questions and tags for homework worksheets via `WorksheetCatalog:Url`. | Internal HTTP | Owns reusable question catalog data. |
 | Exercita | [Exercita](https://github.com/philfanzhou/Exercita) | Homework assignments, submissions, grading and periodic check-ins. Both Portals call its internal API through `HomeworkService:Url`. | HTTP :5009 | Owns the existing Homework PostgreSQL database. |
 | Identity | [SignaCore](https://github.com/philfanzhou/SignaCore) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |

@@ -30,7 +30,14 @@
 
     <template v-else>
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
-      <template v-if="activeTab === 'mistakes' && collection === 'exams'">
+      <template v-if="activeTab === 'mistakes' && collection === 'reports'">
+        <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
+        <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
+        <AnalysisReports v-else ref="reports" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
+          :student-id="selectedStudent.id" :fetcher="apiFetch"
+          :teacher-subjects="teacherSubjects" :initial-subject="selectedSubject" @subject="setSelectedSubject" />
+      </template>
+      <template v-else-if="activeTab === 'mistakes' && collection === 'exams'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
         <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
         <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
@@ -125,6 +132,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
@@ -173,12 +181,13 @@ watch(canViewDaily, allowed => {
 const { loadEnumOptions } = useEnumOptions()
 
 const homeworkList = ref<InstanceType<typeof RecordList> | null>(null)
-const collection = ref<'book' | 'exams'>('book')
+const collection = ref<'book' | 'exams' | 'reports'>('book')
+const reports = ref<InstanceType<typeof AnalysisReports> | null>(null)
 const exams = ref<InstanceType<typeof ExamBrowser> | null>(null)
 const archive = ref<InstanceType<typeof RecordList> | null>(null)
 const daily = ref<InstanceType<typeof DailyBoard> | null>(null)
 const refreshPage = computed(() => ({
-  mistakes: exams.value?.refresh ?? archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
+  mistakes: reports.value?.refresh ?? exams.value?.refresh ?? archive.value?.refresh, homework: homeworkList.value?.refresh, vocabulary: daily.value?.refresh, me: undefined,
 })[activeTab.value])
 const showChangePassword = ref(false)
 const showSsoError = ref(false)
