@@ -4,7 +4,7 @@
       <select v-model.number="subject" aria-label="学科" @change="changeSubject">
         <option v-for="n in options" :key="n" :value="n">{{ subjectName(n) }}</option>
       </select>
-      <input v-model.trim="term" type="search" aria-label="学期" placeholder="学期，如九上" maxlength="64" />
+      <input v-model.trim="term" type="search" aria-label="学期" placeholder="学期全称" maxlength="64" />
       <button type="submit">查询</button>
     </form>
     <div v-else class="topline">
@@ -16,7 +16,7 @@
         </option>
       </select>
     </div>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="refresh">重新加载</button></p>
+    <p v-if="error" role="alert">{{ error }} <button type="button" @click="retry">重新加载</button></p>
     <p v-if="busy" class="muted" role="status">正在读取档案…</p>
     <article v-if="detail">
       <p class="meta">{{ subjectName(detail.subject) }} · {{ detail.term }}　{{ detail.analysisDate }}</p>
@@ -109,6 +109,10 @@ const reason = computed(() => detail.value?.versions.find(v => v.revision === de
 const purposes: Record<string, string> = { report: '报告', exercise: '练习', answer: '答案', notes: '参考' }
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/analysis-reports'
 let current: AbortController | undefined
+let retryRead: (() => Promise<void>) | undefined
+function retry() {
+  return retryRead ? retryRead() : refresh()
+}
 function clear() {
   rows.value = []
   detail.value = null
@@ -118,6 +122,8 @@ async function read(path: string, query: URLSearchParams, apply: (response: Resp
   current?.abort()
   current = new AbortController()
   const { signal } = current
+  retryRead = undefined
+  const repeat = () => read(path, query, apply)
   error.value = ''
   busy.value = true
   if (subject.value) query.set('subject', String(subject.value))
@@ -126,13 +132,17 @@ async function read(path: string, query: URLSearchParams, apply: (response: Resp
     if (signal.aborted) return
     if (!response.ok) {
       if ([401, 403, 404].includes(response.status)) clear()
+      else retryRead = repeat
       error.value = response.status === 503 ? '学情分析服务暂不可用。' : '无法读取这份档案。'
       return
     }
     const update = await apply(response)
     if (!signal.aborted) update()
   } catch {
-    if (!signal.aborted) error.value = '读取失败，请检查网络。'
+    if (!signal.aborted) {
+      retryRead = repeat
+      error.value = '读取失败，请检查网络。'
+    }
   } finally {
     if (!signal.aborted) busy.value = false
   }
@@ -175,6 +185,7 @@ function download(file: Material) {
 }
 function back() {
   current?.abort()
+  retryRead = undefined
   error.value = ''
   busy.value = false
   detail.value = null

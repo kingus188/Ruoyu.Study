@@ -2,6 +2,8 @@
 
 Both portals expose 收录 → 学情分析. The default collection section remains 错题本. A learner can read existing reports without filling in a form. The teacher selects one authorized subject. The list supports exact term filtering and pagination. Each row opens the latest revision. The detail shows the summary, findings, expandable supporting facts, the revision selector, available PDFs and any link to a previous assessment.
 
+A failed read can retry the requested revision, page or material after a temporary service error. Loss of access or a missing record clears the display and reloads from the list on retry.
+
 ## Server configuration
 
 Deploy the Studia archive migration and API before enabling portal reads. Use the existing `StudentService:Url` over trusted internal transport with TLS termination. Set `AnalysisArchive:PortalKey` (environment variable `AnalysisArchive__PortalKey`) separately in each portal backend through its secret provider. Use distinct random secrets of 32–4096 printable non-space ASCII characters.

@@ -14,6 +14,7 @@ for (const teacher of [false, true]) {
     page.setDefaultTimeout(7000)
     const report = { revision: 2, subject: 3, id: 'test', analysisDate: '2026-12-13', term: '九上', title: '英语阅读', summary: '查看指定段落的依据' }
     let revoked = false
+    let unavailable = true
     await page.route('**/api/students/*/analysis-reports**', route => {
       const req = route.request()
       const url = new URL(req.url())
@@ -25,6 +26,10 @@ for (const teacher of [false, true]) {
       }
       if (url.pathname.includes('/files/')) return route.fulfill({ body: '%PDF-1.7' })
       const revision = Number(url.pathname.split('/').at(-1))
+      if (revision === 1 && unavailable) {
+        unavailable = false
+        return route.fulfill({ status: 503 })
+      }
       return route.fulfill({ json: {
         ...report, revision, versions: [{ revision: 2, reason: '结合课堂观察' }, { revision: 1, reason: '首次分析' }],
         body: { title: report.title, summary: report.summary, scope: '九上阅读',
@@ -44,6 +49,10 @@ for (const teacher of [false, true]) {
     await page.getByText('第一段与第二段').waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.getByLabel('分析版本').selectOption('1')
+    await page.locator('.analysis-archive [role=alert]').waitFor()
+    assert.equal(await page.getByLabel('分析版本').inputValue(), '2')
+    await page.getByRole('button', { name: '重新加载', exact: true }).click()
+    await page.getByLabel('分析版本').locator('option:checked[value="1"]').waitFor({ state: 'attached' })
     await page.getByText('首次分析', { exact: true }).waitFor()
     const download = page.waitForEvent('download')
     await page.locator('.analysis-archive .materials button').click()
