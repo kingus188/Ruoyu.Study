@@ -4,7 +4,7 @@ The student portal and its administration console share the [frontend release no
 
 The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. The guide includes a text walkthrough and an opt-in GIF captured from the screening UI using sample vocabulary. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab. Both the header and footer link to the screening card under Daily → Vocabulary → Learning plan. Following either link focuses the card in the same tab so the learner can select a book or resume saved progress.
 
-The worksheet upload card and the guide directory both link to `/guides/worksheet-upload.html`. This signed-in article follows the same sharing and opt-in animation behavior. It covers page order, admission, recognition, corrections, confirmation and recovery. Its action returns to the Mistakes tab.
+The upload card and guide directory link to the signed-in article at `/guides/worksheet-upload.html`. The optional demo covers photo order, submission and opening saved originals.
 
 A question-bank worksheet appears as a named PDF download in the normal homework detail attachment list. It uses the active learner's authenticated homework download route.
 
@@ -12,9 +12,9 @@ Homework cards show `assignedAt ?? createdAt` as assignment time, with check-in
 windows on a separate line. Teacher edits refresh that timestamp without changing
 original creation/submission records; see [homework lists](../../docs/modules/Homework/ViewAndSubmit.md).
 
-Confirming or removing the last pending question closes the upload detail, removes the upload from the list and refreshes the confirmed mistake book. Confirmed items keep their question images.
+Confirming or removing the last pending question closes the result and refreshes the mistake book. The saved photo group remains visible.
 
-## Default worksheet extraction
+## Student collection
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Emenda. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
@@ -22,27 +22,23 @@ The page shows the shared **收录 COLLECTION** eyebrow above a two-option switc
 
 **考试档案** uses the shared collection switch, exam browser and gallery. The student view uses a compact `WorksheetPhotoUpload` above the list. The whole upload area opens the photo picker and expands into the page organizer after selection. Select and order 1–60 pages, then press 保存 N 页. Progress covers the whole set and each individual page. There is no metadata form during upload. The saved view offers 继续上传, optional subject assignment and 编辑考试资料. Editing preserves the page in view. Changing student or account discards the draft.
 
-The list groups papers by month and uses a first-page thumbnail, available subject, date, title, page count and any recorded score. Only the student view shows analysis status. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky detail toolbar keeps the arrow button 返回试卷列表 visible while scrolling through pages, analysis and linked mistakes. Returning from an unchanged paper restores the subject filter, loaded pages and scroll position. After a save the list reloads. Detail opens with the original above the analysis controls on phones and beside them on wide screens. Horizontal swipes page through the inline preview without wrapping. The shared thumbnail strip and zoom follow the same page. 查看原图 loads that original on demand.
+The list groups papers by month and uses a first-page thumbnail, available subject, date, title, page count and any recorded score. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky detail toolbar keeps the arrow button 返回试卷列表 visible while scrolling through pages, analysis and linked mistakes. Returning from an unchanged paper restores the subject filter, loaded pages and scroll position. After a save the list reloads. Detail opens with the original above the optional result counts on phones and beside them on wide screens. Horizontal swipes page through the inline preview without wrapping. The shared thumbnail strip and zoom follow the same page. 查看原图 loads that original on demand.
 
-- **错题分析 card**. 建立错题分析任务 creates a waiting task. 前往上传记录 opens 错题本 where the learner starts recognition with 分析. a state chip (待分析 / 分析中 / 已完成 / 分析失败 / 已结束). Known results show three counts (识别 / 判错 / 待核实) and a short note. A closed task's note says 本卷已核对, 任务在核对完成前已移除 or 上传记录已结束或已移除. The full result sentence stays the live status for screen readers. Once analysis has started, a secondary **查看本卷错题** button opens the exam's confirmed mistakes. They appear below the pages under a 本卷错题 heading.
+Existing exam results may show counts and links to confirmed mistakes. The student portal offers no analysis controls.
 
 In the confirmed mistake list, the **打印试卷** tool ends the record-count row. Its settings panel opens on a full-width line below the count.
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
-The **上传记录** cards show recognition status and open the task result. Each card leads with its status in a per-state color, followed by the page count and upload time. A badge on the page thumbnail repeats the state; a multi-page upload shows a second sheet behind the first. A queued or recognizing card shows an indeterminate progress line along its bottom edge. A completed card ends with a **查看结果** pill; a failed or returned card has a tinted edge and its action button. On phones the action sits below the text. A newly uploaded set waits as **待分析** until the learner clicks its **分析** button; only then does recognition start (see [manual start](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#manual-start)). A waiting card cannot open a detail and is not polled. Switching back to **错题本** from **考试档案** re-reads the upload list, so a task created from an exam appears as **待分析** without a manual refresh.
+**上传记录** lists saved photo groups by upload time with their first page and page count. Opening a group shows its ordered pages with thumbnail navigation, zoom and original access. A usable result adds a review action. Archived results can retain counts. A missing result needs no action and contributes no badge.
 
-On a completed upload with original images, **重新分析** opens a text field beneath the result summary. Submitting requires a nonblank hint about the original pages and current results. Once the server accepts the request, the detail closes and the same upload card tracks progress. A submission error keeps the editor and draft open. **修改** opens a separate field beneath the selected pending mistake’s heading (an incorrect answer or a question the AI could not judge). After the server accepts a single-question adjustment the detail also closes. While an upload is queued or processing, its card and thumbnail cannot open the detail. Other uploads remain accessible. A stale open session returns to the list on detecting the busy state. If the question is confirmed before admission, the portal shows its confirmed status and the result of the edit next to the question. If an edit precedes a stale confirmation, the reviewer must inspect the refreshed card and confirm again. Unavailable AI operations display **即将开放**. The card displays the Portal’s ordered question images in the same gallery as confirmed records. When there are multiple images, thumbnails select them in order. All pending cards use **移除** and **确认**. Each opens an inline explanation with **取消** and either **确定移除** or **确定收录**. Removing a correct answer collected on request reduces the collection count by one and preserves the recognized question and its answer. These actions require a verified pending item in scope. Confirmed cards remain available for inspection. During removal, the detail stays visible while the result refreshes. Focus stays with a confirmed card or moves to the next card in displayed order after removal, falling back to the previous card or the summary. A visible target keeps its scroll position.
-
-The Mistakes page starts with `@shared/components/data/EmendaWorkspace.vue`, the only new-photo upload entry. It calls `/api/emenda/extractions` and displays question images and current review state. The former whole-image `UploadZone` is not mounted on this page, including after sign-in. If extraction is disabled or unavailable, show an explicit unavailable state rather than falling back to whole-image intake. The upload records list displays one upload card per accepted extraction alongside historical Student uploads, ordered by submission time. The confirmed archive follows below. The component receives the selected student, Portal `apiFetch`, and an account/token session key; no upstream address or service credential reaches the browser.
-
-Students submit 1–30 ordered JPEG/PNG files. On desktop the upload card shows the three-step flow **拍照或选图 → 系统识别判错 → 核对后收录** beside the dropzone. Before each batch the student uploader reads the signed collection policy through the BFF. It keeps compliant pages unchanged, resizes only pages above the advertised targets and falls back to the original within the input limits. Errors identify the selected page; a changed size limit permits one retry of that page. Each page is a binary PUT with its JPEG/PNG media type; one JSON submission admits the ordered receipts. A manually repeated unchanged upload preserves the photo bytes and order; Emenda derives the task's content identity within the authorized student, so no browser source key is generated. HTTP 202 means admission only, not started recognition or successful correction. Task pages are bounded to 100; active upload records refresh every four seconds for up to 30 rounds. Returning to the browser tab rechecks active records. Selected active details also poll for at most 30 reads. Failed recognition is retried only by explicit action, with a retained request key after uncertain failure. No write is automatically replayed by this feature.
+Students submit 1–30 ordered JPEG/PNG files through the worksheet page policy and receipt endpoints. The final PUT saves one archive. Preserve receipts and the group ID across an uncertain save. Only an acknowledged save clears the draft. No job is created by uploading.
 
 The student portal keeps unsubmitted photos in page order in memory while the same student navigates between tabs. An upload failure preserves the selection for manual retry. An admission receipt clears it even if the student has navigated away. Clearing the selection, changing student or account, signing out, reloading or closing the browser page discards the draft.
 
-When a student returns to the browser tab, the portal checks the open task if it still shows a pending or running status. In list view it refreshes pages with active tasks. The check also works after periodic polling has stopped and preserves the remaining polling budget.
+The result dialog keeps the existing question review and correction workflow. Changes to one question do not remove the original archive.
 
-Each completed question card leads with its subject and grade. The subject appears as a solid chip in a fixed per-subject color, and the same color marks the card’s leading edge, so a change of subject between neighbouring questions is visible without reading the label. The printed question number follows as secondary plain text (第 N 题, or 题号未知 when absent), preserving duplicate labels and authoritative question/part order. The header displays **识别 X 题 · 收录 Y 题** from Emenda’s whole-upload summary. The collection count includes every listed question once, including uncertain answers and correct answers collected on request. A requested correct answer shows 主动收录 · 作答正确 alongside the shared 确认 action. Confirmation adds it to the archive and preserves the count. Student archive cards display the worksheet question statement alongside the crop. The detail labels the evidence 判定依据 for both correct and incorrect answers. A zero-mistake result retains **重新分析**. Mistake cards show fixed-size thumbnails that open the cropped image in the zoom viewer. Crops use authenticated byte requests and revocable blob URLs, never upstream object paths; opening an upload displays its ordered [original-image gallery](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities). The current review status and root cause are fetched for the question. Confirmed questions open for inspection of the original answer and analysis.
+Each completed question card leads with its subject and grade. The subject appears as a solid chip in a fixed per-subject color, and the same color marks the card’s leading edge, so a change of subject between neighbouring questions is visible without reading the label. The printed question number follows as secondary plain text (第 N 题, or 题号未知 when absent), preserving duplicate labels and authoritative question/part order. The header displays **识别 X 题 · 收录 Y 题** from Emenda’s whole-upload summary. The collection count includes every listed question once, including uncertain answers and correct answers collected on request. A requested correct answer shows 主动收录 · 作答正确 alongside the shared 确认 action. Confirmation adds it to the archive and preserves the count. Student archive cards display the worksheet question statement alongside the crop. The detail labels the evidence 判定依据 for both correct and incorrect answers. Mistake cards show fixed-size thumbnails that open the cropped image in the zoom viewer. Crops use authenticated byte requests and revocable blob URLs, never upstream object paths; opening an upload displays its ordered [original-image gallery](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities). The current review status and root cause are fetched for the question. Confirmed questions open for inspection of the original answer and analysis.
 
 Student/account/token changes, logout, close and unmount invalidate request generations, abort owned requests, stop polling and revoke image URLs. Late fetch, JSON, blob and finally results cannot update another context. Historical snapshots are read-only. Errors distinguish unavailable service, failed requests and conflicts; HTTP 202 is labeled as pending admission.
 
@@ -239,7 +235,7 @@ The student switcher selects a linked student. On the shared account page the cu
 
 ### 2. Worksheet photo upload
 
-The upload tile opens a single system image picker for multiple photos and also accepts drag-and-drop. Selection actions appear after the first photo is added. Tap a thumbnail for a full-size preview. The progress indicator reports photo bytes transmitted, then waits for admission. Numbered thumbnails let the student inspect the order, move pages, remove a page or clear the selection before sending the full exam as one job. A failed historical upload and a returned record both open this panel for a complete new set. A successful admission clears the picker, confirms the submitted count with a hint to click **分析** in the upload records, and immediately adds one **待分析** card for the entire group. A delayed list response preserves the card, and the matching server ID updates it in place. Recognition starts only after the learner clicks **分析** on that card; once recognition finishes, selecting the card opens its details. Tapping through the record, image viewer and editor keeps focus on the appropriate control without outlining it. Keyboard navigation displays the focus indicator, including when returning to the list. The original Student record retains its own status. See the [worksheet extraction contract](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
+The picker supports multi-select, drag and drop, preview, reorder, remove and clear. It reports progress and confirms how many photos were saved. A historical failed or returned upload can open the picker for a fresh group.
 
 ### 3. 记录列表（RecordList，嵌在错题 / 作业页）
 
@@ -248,29 +244,16 @@ The upload tile opens a single system image picker for multiple photos and also 
 | 分类来源 | 一级页由 PortalShell 切换；`category` 传入 RecordList，内部一级分类条在嵌入式模式下隐藏 |
 | 学科筛选 | 按学生已开通的学科标签按钮筛选错题记录（仅当学生已开通 ≥2 个学科时显示选择器；只有 1 个学科时不显示，查询时自动使用该唯一学科） |
 | 记录卡片 | 处理中用 `UploadRecordCard`（见下）；已确认错题用 `RecordCard`：缩略图 + 学科（彩色）+ 年级 + 时间 |
-| Failure reminder | The Mistakes tab shows the selected student’s failed upload count using the Homework badge style. Both extraction jobs and historical failed uploads count, including later pages. |
+| Failure reminder | Only failed historical Student uploads count. |
 | 查看详情 | 抽屉展示完整信息和图片 |
-| Failure recovery | Open **查看并处理** for an extraction. Its detail offers **用原图重试** and **更换照片** when upload is available. **用原图重试** immediately requests another attempt with the same originals. After acceptance the detail closes and the upload list shows progress. After five analysis attempts, the original-photo retry is disabled and the detail directs the learner to an administrator. Historical failed records offer **重新上传照片**. |
+| Failure recovery | Historical Student failures allow a new upload. Analysis failures require no learner action. |
 | 删除 | 退回记录在详情抽屉中删除；卡片上不提供删除 |
 | 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，只把已不存在的记录（老师处理完后记录被删除）从 UI 局部移除；`completed`（待老师确认）记录保留并同步最新状态 |
 | 试卷打印 | 错题本支持跨分页读取全部已确认错题，选择题目后按 A4 试卷版式重新排版；题图、题干和带横线答题空隙进入浏览器打印预览，可选择保存为 PDF。 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | Returned upload | The detail drawer opens the complete-set photo picker. |
 
-**Upload record cards.** Each card shows a thumbnail, image count, upload time and status. Multiple images add an “N 图” badge to the thumbnail. A 3px status strip runs along the left edge, inset from the card's rounded corners. Selecting the card opens the upload details, except while an extraction waits for **分析** or is still being processed. Returned records also show the teacher’s reason or the fallback “教师已退回此记录，请重新上传”.
-
-| Status | Label | Student card footer |
-|--------|-------|---------------------|
-| awaitingStart | 待分析 | 分析 (正在开始… while the request is pending); staff and portals without `canStart` see 等待开始分析 |
-| pending | 等待处理 | Spinner with “排队中” for extractions or “识别中” for legacy uploads |
-| processing | 系统处理中 | — |
-| completed (Student UnderReview) | 待老师确认 | — |
-| recognized | 识别完成 | 查看结果 › for extractions, 去核对 › for historical uploads |
-| unknown | 状态待确认 | 查看结果 › |
-| failed | 处理失败 | 查看并处理 for extractions, 重新上传照片 for historical uploads |
-| returned | 老师已退回 | 处理 |
-
-The photo picker shows the selected count and the submission receipt shows the submitted count. Resubmission asks for the complete set in page order. Task details show the current status, any failure code and available recovery actions. The detail shows the processed total and mistake count across all subjects.
+**Historical upload cards** continue to show Student processing, review, failure and return states. New Emenda photo groups render in WorksheetArchive.
 
 **RecordCard 布局（已确认错题 / 任务卡片）**：
 
@@ -358,8 +341,8 @@ Student login and session restoration read current teacher membership and the ex
 | `/api/student/set-default` | POST | 设置默认学生 |
 | `/api/student/open-subjects` | GET | 获取当前学生已开通的学科列表 |
 | `/api/image/upload-part` | POST | 分片上传图片 |
-| `/api/emenda/extractions` | POST | Submit one ordered worksheet; it waits for **分析** |
-| `/api/emenda/extractions/{job}/start?studentId=` | POST | Start analysis of a waiting upload |
+| `/api/students/{student}/worksheets/{id}` | PUT, GET | Save or read one ordered group |
+| `/api/students/{student}/worksheets` | GET | Browse saved groups |
 | `/api/image/?path=...` | GET | 获取图片 |
 | `/api/pending/list` | GET | 获取待处理上传记录列表（按状态排序） |
 | `/api/pending/batch-status` | POST | 批量查询上传记录状态（body: { ids: string[] }） |

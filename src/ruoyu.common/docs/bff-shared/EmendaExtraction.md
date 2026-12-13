@@ -6,7 +6,7 @@ The User Portal displays each question’s recognized subject and grade next to 
 
 The worksheet snapshot binds its question ID to the mistake item ID. The mistake item’s own `questionId` links to the question catalog and may be empty. Batch reads join on item ID and return the snapshot’s question IDs.
 
-Only the User Portal exposes extraction tasks to linked family accounts. The Teacher Portal exposes the confirmed mistake book through its item endpoints. On final confirmation or withdrawal, Emenda archives the upload and returns `data.jobArchived: true`. The User Portal closes the detail, removes cached copies of the job and refreshes the upload list and mistake book. The remaining task-level endpoints and capabilities described below apply to the User Portal.
+Only the User Portal exposes current result review to linked family accounts. Teachers use the confirmed mistake book. When Emenda returns `data.jobArchived: true` after final review, the portal closes the result, clears the job cache and refreshes the mistake book. The saved photos remain accessible.
 
 ## Portal image delivery
 
@@ -32,21 +32,21 @@ The mistake book uses the authenticated `GET /api/mistake/{itemId}/images/{index
 
 审核队列在计数与分页前，按当前账户的真实关联学生过滤 extraction 来源，并验证返回条目的学生与上传来源一致；传统审核来源保持既有合同。关联查询失败明确返回 503，不能当作没有学生。当前裁图允许至 64 MiB，独立对话图片继续保持 15 MiB；教师相对部署路径也必须通过带会话的图片读取。
 
-## Manual start
+## Independent uploads
 
-A learner upload does not start analysis on its own. Emenda stores the originals and keeps the task in `AwaitingStart`; no worker claims it. The upload list shows the card as **待分析** with an **分析** button. The card and its thumbnail do not open a detail, and the list does not poll a waiting task. An exam archive's analysis task is admitted the same way: creating it from the exam binds the task and leaves it waiting (`Staging` while its originals are stored, then `AwaitingStart`), and the learner starts it from the same upload card once it waits. Clicking **分析** sends one start request. Each card's button is disabled until its own response arrives; separate uploads can be started at the same time. On success the card switches to the queued state, list polling resumes and recognition then follows the usual flow. A failure keeps the card waiting and shows the reason above the list, and the learner can click **分析** again. The message clears once a list refresh shows that upload has started. A waiting card started in another tab or session updates when the learner returns to this tab. A start that finds the task already started returns its current state, so a repeated click never queues a second run. The User Portal advertises the action through `canStart`. Families cannot delete a waiting upload; an Emenda administrator can start or delete it from the Emenda console.
+The learner chooses the mistake book or the exam archive. An acknowledged save completes either flow. Analysis can be absent indefinitely. No family request starts, retries or reruns a whole job. A trusted integration can later bind and start a task directly with Emenda. The student portal reads existing summaries and opens available results for review.
 
 ## Current upload detail
 
-Opening an upload checks its current processing state. The detail opens after the server confirms the record is available. List polling observes active uploads and checks the open upload for work submitted in another session. Review controls use fresh, bound item state. Portals advertising `canReadReviewBatch` read the current items once per upload through Emenda's by-upload route and project only the authorized question IDs, item IDs, review status and root cause. Individual item reads remain available for retry and after a review. Crop previews and original galleries load when they enter view. Multi-part strips fetch visible thumbnails and reuse the selected preview. Collapsed questions issue no crop requests.
+Opening a saved group reads its own ordered pages. Review controls use fresh, bound item state. With `canReadReviewBatch` the portal reads current items once per result and projects only authorized questions, items, review states and causes. Individual reads remain available after review.
 
-Opening an upload shows its current recognition result and the questions the caller can access. Both portals omit extraction history. A failed learner detail includes the upstream attempt count when available. At five total attempts (including the initial run), the learner can ask an Emenda administrator to retry the retained originals. A stale retry conflict refreshes the detail. A crop request pinned to a revision returns 404 if the job has changed. Question edits and confirmations carry the inspected revision so concurrent changes require a fresh read.
+The result shows only the current revision and authorized questions. Stale revision crops return 404. Edits and confirmation carry the inspected version.
 
 When upgrading the portals from a build with a history selector, serve the new frontends before removing the history fields from the BFFs. The new frontends accept either response shape.
 
 ## Boundary
 
-This adapter provides the learner's default new-photo workflow through the existing portals. The Mistakes page starts with extraction and no longer mounts the old whole-image uploader; disabled extraction shows an unavailable state without a silent legacy fallback. It does not migrate historical mistakes or Student upload records. The learner owns authorization through Account Mapping; only linked family accounts can open the upload. Emenda owns original images, ordered crops, extraction jobs and mistake content and review history.
+User Portal stores no original photos or business records. Emenda owns the page registry, grouped originals, jobs and confirmed mistakes.
 
 Historical Student uploads and the confirmed archive remain readable separately. HTTP 202 acknowledges admission. For a completed detail, the BFF authorizes the full upload and reads Emenda’s GET `/api/intake/extractions/{id}/summary`. It matches the task and revision, sums `groups[].summary.total` for the learner’s entire upload across grades, and joins the summary’s mistake UUIDs to the current question details for images and operations. A failed or inconsistent summary read fails the detail request. Printed question numbers may be absent or repeated.
 
@@ -60,9 +60,9 @@ Both archive detail endpoints project the authorized item's statement, original 
 
 Once the review write succeeds, the question immediately shows its confirmed status. If the subsequent detail read fails, the collapsed card keeps that status and offers a retry beside the question. Retrying reads only that question and clears the message when the read succeeds.
 
-The **上传记录** list displays recognition status and opens the result. The list needs no per-upload mistake or summary lookup. The learner sees whole-upload totals. Individual confirmation changes the item state independently of the recognition counts.
+The **上传记录** list uses archive summaries. Review actions can change a question while the original photos stay available.
 
-The learner’s task list previews the first original in upload order using its authenticated thumbnail. If the task has no original or the thumbnail cannot be loaded, the card shows the worksheet icon.
+The first original supplies an authenticated thumbnail in the upload list.
 
 Opening an authorized upload record displays its first original beside the recognized
 questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
@@ -71,7 +71,7 @@ The gallery loads a 400px image for the selected page and 200px thumbnails for t
 
 The learner portal opens each extraction task in the Mistakes page content area. The back button returns to the upload list. On wider screens, review cards use the main column and the original pages sit in a compact side panel. Where a card has enough width, its question and crop appear beside the answer comparison and analysis. On phones the card stacks these sections, with a small crop preview beside its page controls and the original pages after the questions. The original-page count in the header jumps to the gallery. Selecting a preview opens the zoom viewer.
 
-The **修改** button on a pending mistake (an incorrect answer, or a question the AI could not judge) expands a natural-language field below its heading. A separate **重新分析** button in the result summary expands a field for the entire completed upload, including uploads with originals and zero recognized questions. A hint can identify continuation pages, provide grading context or point out a missed question. After Emenda accepts the instruction, the detail closes and the original upload card shows background progress. Admission errors leave the detail and draft open. The summary exposes total, incorrect, uncertain, requested and collected. Collected counts current cards once; incorrect counts only incorrect judgments. Each incorrect answer, uncertain answer and correct answer collected on request counts once. Confirmation keeps the count stable. The adapter reads the collection flag on the question draft and accepts the earlier view-level flag. Confirming a requested correct answer adds it to the same confirmed archive while preserving its original outcome. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. Each empty field shows examples for its scope as native placeholder text. Typing hides the examples, clearing the draft restores them, and the whole-upload editor also accepts an empty hint. Unavailable AI actions display **即将开放** with submission disabled.
+The **修改** button on a pending mistake expands a natural-language instruction for that question. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. The summary counts each collected question once, including uncertain answers and correct answers collected on request. Confirmation preserves its original outcome.
 
 All pending cards place **移除** on the left and **确认** on the right, regardless of the original judgment. Each opens an inline explanation scoped to that question. Focus starts on **取消**. Only the explicit second action sends the command. Cancelling returns focus to the opener.
 
@@ -81,11 +81,10 @@ A student or family account mapped to the learner may confirm. The first accepte
 |---|---|
 | `canReadOriginals` | Read an original belonging to the authorized upload. |
 | `canAdjustQuestion` | POST `questions/{questionId}/adjust` with the inspected version, request key and an instruction for the selected pending incorrect or uncertain question. |
-| `canReanalyze` | POST `extractions/{jobId}/reanalyze` with a task-wide hint, request key and inspected version. |
-| `canStart` | POST `extractions/{jobId}/start` for an upload waiting in `AwaitingStart`. |
+| `worksheetArchives` | Save and read grouped originals. Both `canStart` and `canReanalyze` are false. |
 | `canSupplement` | Reserved for supplemental-photo operations. |
 
-The BFF checks the student, subject and bound mistake, then posts the instruction to Emenda’s extraction v12 `questions/{questionId}/adjustment-requests` endpoint. HTTP 202 must bind the upload, student, question, item and request key. The latest `reanalysisScope` identifies a question or whole-upload correction. Both a single-question adjustment and a whole-upload reanalysis close the detail on admission. During initial recognition, original retry or either correction, the list card is disabled and the portal detail endpoint returns 409. Completion or failure unlocks that upload. Separate uploads remain available. Emenda checks the binding, version and pending status again before publishing under the same lock as confirmation. If confirmation wins, the portal refreshes the card and explains that the edit was discarded. If an edit wins, confirmation from a stale card refreshes the upload and requires a fresh explicit decision. Retrying an unchanged instruction after an uncertain response reuses its request key.
+The BFF checks the student, subject and bound mistake, then posts to `questions/{questionId}/adjustment-requests`. HTTP 202 must bind the upload, student, question, item and request key. A pending correction can temporarily block changes to the result. Emenda checks the binding, version and pending status again before publishing. A stale confirmation requires a fresh decision. Repeating an unchanged instruction after an uncertain response reuses its request key.
 
 ### Removing an incorrectly recognized mistake
 
@@ -94,14 +93,6 @@ The BFF checks the student, subject and bound mistake, then posts the instructio
 The portal command is `POST /api/emenda/extractions/{jobId}/questions/{questionId}/remove-mistake` with `expectedVersion`. After verifying the student, subject, job status, outcome and version, the BFF calls `POST /api/intake/extractions/{jobId}/questions/{questionId}/remove-mistake` with that version, the verified `itemId`, and `expectedReviewStatus: 1` (PendingReview). The BFF rereads the bound mistake before forwarding. Emenda checks the binding, version and pending status atomically with withdrawal and retains the evidence. A concurrent confirmation that wins returns a conflict to the withdrawal caller.
 
 Ruoyu requires HTTP 200 with `{success:true,data:{jobId,studentId,questionId,itemId,version,cleanupComplete:true}}`, where the version is the expected version plus one. The portal closes the detail and removes the upload immediately on `jobArchived:true` or the legacy `jobDeleted:true`. Otherwise it refreshes the current detail. Confirmed mistake book images use the item image endpoint independently of the archived upload. The portal also projects v15 extraction crop links onto that same protected item route, validating the bound item and image index. Legacy extraction links keep their versioned route.
-
-### Emenda contract required for task reanalysis
-
-The portal sends `POST /api/emenda/extractions/{jobId}/reanalyze?studentId=...` with `expectedVersion`, `requestKey` and a trimmed `instruction` of 0–2000 characters. The BFF verifies the student, completed task and original pages, then forwards the same fields and its own `allowedSubjects` to `POST /api/intake/extractions/{jobId}/reanalysis-requests`. Deploy the queue-capable Emenda before enabling this capability.
-
-Emenda reads the original pages with only the current optional hint. A fresh result replaces unconfirmed questions in authorized subjects. Confirmed records survive even when omitted, and a previously removed question can return as pending. Serialize against removal and confirmation. An identical retry returns the original receipt. A new request on stale input returns 409. After durable admission return HTTP 202 with `{success:true,data:{jobId,studentId,requestKey,status}}`. The upload exposes `reanalysisStatus` (Queued, Running, Succeeded or Failed). A failed background run preserves the previous result. A no-op retains the inspected version; a change increments it once. The portal presents the current result.
-
-The portals apply no per-upload question-count limit when reading an extraction or consuming AI suggestions. This includes a record with more than 32 recognized questions. End-to-end support for longer worksheets requires a compatible Emenda and analyzer release as tracked in [Emenda issue 22](https://github.com/philfanzhou/Emenda/issues/22).
 
 ## Configuration and deployment
 
@@ -112,7 +103,7 @@ Each participating BFF has the same independent section:
 | `EmendaService__Enabled` | No, defaults false | Enable only after paired upstream acceptance |
 | `EmendaService__BaseUrl` | Yes | Explicit operator-owned Emenda origin/base URL, not the old Mistake URL |
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
-| `EmendaService__TaskReanalysisEnabled` | User Portal defaults to true | Set false to disable while running an earlier Emenda. |
+| `EmendaService__TaskReanalysisEnabled` | Ignored for family accounts | User Portal always disables whole-task reanalysis. |
 | `EmendaService__StudentAssertionPrivateKeyPath` | For learner uploads and exam collection reads in both portals | Readable, backend-only RSA private PEM file (2048 bits or stronger), mounted read-only; never send it or a signed assertion to the browser. Staff clients that only read mistake items can omit signing configuration. |
 | `EmendaService__StudentAssertionIssuer`, `EmendaService__StudentAssertionAudience` | With a signing key | Exact values registered in Emenda's caller-bound public-key trust configuration. |
 | `EmendaService__CallerName` | With a signing key | The stable caller name resolved by the existing Emenda API key; not a browser-supplied student or account claim. |
@@ -121,22 +112,19 @@ No URL/key is returned to the browser. When disabled, options hide the upload co
 
 Use a stable authenticated Emenda caller name for the learner portal. Caller names are the upstream source-key/list namespace, not a student or tenant boundary. Separate backend keys may resolve to that caller only if configured by the operator. Keep the target database and private bucket dedicated; do not point this adapter at a historical platform database as an implicit cutover.
 
-The mistake book admits 1–30 ordered pages as one job. The browser reads GET `/api/students/{student}/worksheet-pages/policy` once per batch. The BFF returns the Emenda v21 limits capped at its 15 MiB request ceiling. The packaged ingress allows 50 MiB. For a smaller external proxy limit, set `WorksheetUpload:IngressMaxBytes` to its effective byte ceiling on the User Portal API. The uploader sends compliant pages unchanged, attempts oriented resizing when needed, uses the raw-page fallback within input limits, keeps successful receipts for a manual retry, then posts the ordered page IDs. Exam archives accept up to 60 pages. Emenda can read the authorized originals independently for analysis.
+The mistake book admits 1–30 ordered pages as one archive. The browser reads GET `/api/students/{student}/worksheet-pages/policy` once per batch. The BFF returns the Emenda v21 limits capped at its 15 MiB request ceiling. The packaged ingress allows 50 MiB. For a smaller external proxy limit, set `WorksheetUpload:IngressMaxBytes` to its effective byte ceiling on the User Portal API. The uploader sends compliant pages unchanged, attempts oriented resizing when needed, uses the raw-page fallback within input limits, keeps successful receipts for a manual retry, then posts the ordered page IDs. Exam archives accept up to 60 pages. Emenda can read the authorized originals independently for analysis.
 
-Deployment order: Emenda with the versioned extraction contract (`emenda-extraction-v16` or later for manual start), `questionNumber` support and the conditional extraction review endpoint, its configured real StructaDoc/AI Tutor dependencies, BFFs with explicit secrets, then portal frontend. Keep `MistakeService:Url` unchanged. Disabling the new section does not delete retained jobs, originals or mistakes. Existing Student upload/returned-record and old mistake counts remain separate.
+Deploy schema 41 and emenda-extraction-v24 first. Back up the database and private bucket together, then audit and recover eligible historical jobs with Emenda’s `recover-worksheets` command before switching the User Portal API and web app together.
 
-### Signed images-only admission
+### Signed archive access
 
-Learner uploads require Emenda's signed `POST /api/intake/extractions/images` contract (rc.13 or a verified compatible successor). The BFF always adds `?start=manual`, which requires `emenda-extraction-v16`. An earlier Emenda ignores the query and queues the task immediately, and the Portal reports its missing `/start` route as 503 `EMENDA_START_UNAVAILABLE`, so deploy Emenda before the Portal. The Portal still accepts the selected `studentId`, resolves its canonical identity through the authenticated account's current Student mapping, then signs only that authorized identity. The browser sends the selected student and ordered page IDs to the BFF; the BFF forwards the page manifest, with its existing API key and a server-generated `X-Emenda-Student-Assertion`. Grade is inferred by Emenda, not taken from the learner profile. No browser `grade`, `sourceKey`, identity assertion or signing material is accepted or forwarded.
+The BFF verifies current student mapping and signs each request under `/api/intake/extractions/collection/{student}` with its own caller key. Browser-provided assertions, caller names and storage paths are never trusted.
 
-The RS256 assertion uses `typ=emenda-student-assertion+jwt`, integer `iat`/`exp` with a 60-second lifetime, and exact configured issuer/audience/caller, trusted student `sub`, purpose `worksheet-images-upload` and route `/api/intake/extractions/images`. Emenda selects the public verification key from the authenticated API-key caller before verifying the assertion. Provision a dedicated test key pair outside Git: the private PEM stays with User API, and Emenda receives only its public PEM under `Emenda__Security__PortalStudentAssertions__0__{CallerName,Issuer,Audience,PublicKeyPem}`. Never reuse SignaCore's signing key or the API key as an RSA secret.
+The RS256 assertion uses `typ=emenda-student-assertion+jwt`, integer `iat`/`exp` with a 60-second lifetime, and exact configured issuer/audience/caller, trusted student `sub`, purpose `worksheet-collection:{uppercase HTTP method}` and the exact collection path. Emenda selects the public verification key from the authenticated API-key caller before verifying the assertion. Provision a dedicated test key pair outside Git: the private PEM stays with User API, and Emenda receives only its public PEM under `Emenda__Security__PortalStudentAssertions__0__{CallerName,Issuer,Audience,PublicKeyPem}`. Never reuse SignaCore's signing key or the API key as an RSA secret.
 
 Reading [exam archives](MistakeReviewBff.md#teacher-exam-archive) requires an assertion even on GET. Missing signing configuration disables learner upload rather than reverting to the old Emenda route; incomplete or invalid configured signing material fails startup. `start-api.sh` accepts the host file through `EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE` plus `EMENDA_STUDENT_ASSERTION_ISSUER`, `EMENDA_STUDENT_ASSERTION_AUDIENCE` and `EMENDA_CALLER_NAME`, and mounts it at `/run/secrets/emenda-student-assertion.pem` before exposing the container. Existing URL/API-key configuration is unchanged.
 
-After admission, the BFF resolves the returned task ID through the caller-owned job reader and verifies its student before returning the existing Portal job DTO. Same-student ordered content replays the same task; another student produces a separate task. Explicit manual retry preserves the chosen photo bytes/order without a client-generated source key. Content already fenced by deletion returns the upstream deletion outcome rather than creating a replacement job. Deploy provider trust, then the signed BFF and matching frontend; retain the previous image/configuration for paired rollback. This section defines the contract, not proof that a particular environment has completed acceptance.
-
-Images-only jobs report `grade=0` because no learner-profile grade was submitted; per-question content grades remain independent. Portal job/list readers and mistake readers accept `0` as unknown, retaining the `0..12` bound without substituting the Student profile's grade. The admission response is resolved through the task reader before any result is presented as a completed worksheet.
-
+A save uses a client-generated UUID and ordered page receipts. A lost response can be retried with the same ID and receipts. A changed manifest returns 409. Interrupted page uploads retain successful receipts for retry. Roll back API and web app together and preserve all archive data.
 ## Portal API
 
 All `/api/emenda/*` routes require normal Portal authentication and are `Cache-Control: no-store`, including auth failures. Student-scoped reads/writes require exactly one authorized `studentId`; no fallback to another/default student. Response envelopes use `{success:true,data:...}` and fixed safe `errorCode` on failure. Arbitrary object paths, upstream URLs, reviewer IDs and caller credentials are not accepted from the browser.
@@ -145,17 +133,14 @@ All `/api/emenda/*` routes require normal Portal authentication and are `Cache-C
 |---|---|
 | `GET /options` | Enabled, upload/review and revision capabilities |
 | `GET /extractions?studentId=&page=` | Upstream page of at most 20; with upstream `hasMore` preserved |
-| `POST /extractions` | JSON `{pages:[...]}` with studentId in the query. Verifies Account Mapping and signs the canonical student. Grade and content identity derive in Emenda. |
 | `GET /extractions/{job}?studentId=` | Check returned job student against the already-authorized student. A job waiting in `AwaitingStart` returns 409 `EMENDA_NOT_STARTED`; queued or running jobs return 409 `EMENDA_PROCESSING`. |
-| `POST /extractions/{job}/start?studentId=` | No body. Checks the job's student, then forwards to Emenda `POST /api/intake/extractions/{job}/start` and verifies that the returned job and student match. Returns the job as `Queued`, or unchanged when it had already started. A job still storing its originals returns 409. |
-| `POST /extractions/{job}/retry?studentId=` | Explicit `{requestKey:UUID}` without an instruction. Close detail on successful admission and refresh the same upload in the list |
 | `GET /extractions/{job}/sources/{source}?studentId=&size=` | Retained original, byte length and SHA-256 checked; `size=medium/small/thumbnail` returns a bounded JPEG variant after the same checks |
 | `GET /extractions/{job}/questions/{question}/images/{version}/{index}?studentId=&size=` | Current revision, question membership and student ownership checked before bytes. Full PNGs use digest verification. Part indexes start at 0. |
 | `GET /extractions/{job}/reviews?studentId=&version=` | Current review items keyed by question ID. Student, subject, source and item bindings are verified. Stale versions return 409. |
 | `GET /extractions/{job}/questions/{question}/mistake?studentId=` | Current item via task-owned ItemId, with matching student, question, subject and `extract:{job}` source |
 | `POST /extractions/{job}/questions/{question}/review?studentId=` | `{expectedVersion,reviewStatus:2}`; current positive inspected version required; reviewer derives from authenticated claims (maximum 36 characters), item/subject binding derives from the task; pending-only confirmation, with jobArchived on the final receipt |
 
-Page receipts come from `PUT /api/students/{student}/worksheet-pages`. Emenda v19 issues and resolves these IDs in its own worksheet registry. The portal signs collection operations with the existing Emenda student assertion key. Legacy multipart admission remains available for rollout. Admission and mutation errors never become successful empty records. Images are proxied as authenticated same-origin bytes, not redirected to raw object paths.
+Under `/api/students/{student}`, PUT each photo to `/worksheet-pages` and PUT the ordered pages to `/worksheets/{id}`. GET `/worksheets?page=1`, `/worksheets/{id}`, `/worksheets/{id}/pages/{position}` or `/worksheets/{id}/analysis` for the list, detail, authenticated image or summary. Exam and worksheet analysis are read-only in the portal. Student task creation, start, retry and whole-task reanalysis are unavailable.
 
 Review rejection updates standalone Emenda state only. It does not create a Student returned-upload record or silently resubmit to the old pipeline. Single-question saves use the caller revision API. Administrative endpoints and their sessions remain separate.
 
@@ -163,9 +148,7 @@ Review writes use upstream `/api/intake/extractions/{job}/questions/{question}/r
 
 ## UI and isolation
 
-The student switcher selects one linked student. Open an upload in Processing to review its questions. The User Portal refreshes active uploads and offers a retry when the read fails.
-
-The learner’s Mistakes page uses the existing Processing cards for extractions and historical uploads; the confirmed archive follows. Extraction cards open the shared per-question workspace. Current pending items offer confirmation according to the BFF capability. Legacy rejection receipts remain readable but do not create supplement requests.
+Student photo groups show their upload time, page count, first page and optional result. Only historical Student failures count toward the badge. The result action opens the existing question workspace. Saved photos remain accessible when the task is closed or missing.
 
 Student/account/session changes and component disposal cancel requests, invalidate late JSON/body/finally results, stop read polling and revoke generated object URLs. A pending write is never replayed by polling or a network retry. A manually repeated unchanged upload preserves the frozen photo bytes and order; Emenda derives its content identity within the authorized student. Service secrets stay server-side. Model text and labels render as plain text.
 

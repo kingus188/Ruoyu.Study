@@ -49,7 +49,7 @@
       <ExamArchive v-if="selectedStudent && ((activeTab === 'mistakes' && collection === 'exams') || examDraft)"
         v-show="activeTab === 'mistakes' && collection === 'exams'"
         :key="selectedStudent.id" ref="exams" :student-id="selectedStudent.id" :fetcher="apiFetch"
-        @review="openExamReview" @uploads="collection = 'book'" @draft="examDraft = $event" />
+        @review="openExamReview" @draft="examDraft = $event" />
       <button v-else-if="activeTab === 'mistakes' && collection === 'exams'" class="ip-panel" @click="openStudentSelector">选择学生后查看考试档案</button>
       <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes' && collection === 'book'" :key="userInfo?.userId"
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
@@ -61,10 +61,11 @@
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ jobs, page, openJob, startJob, startingIds, listing, hasMore, loadMore, options }">
-          <RecordList ref="uploads" category="pending" embedded compact-empty
-            :can-upload="!!options?.canUpload" :can-start="!!options?.canStart" :starting-extractions="startingIds" :extraction-page="page" @upload-statuses="uploadStatuses = $event" :extraction-jobs="jobs" :extraction-loading="listing" :more-extractions="hasMore"
-            @open-extraction="openJob" @start-extraction="startJob" @more-extractions="loadMore"
+        <template #processing="{ openJob, archiveRefresh, options }">
+          <WorksheetArchive v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
+            :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @review="openJob" />
+          <RecordList v-show="uploads?.totalCount" ref="uploads" category="pending" embedded compact-empty
+            :extraction-jobs="[]" @upload-statuses="uploadStatuses = $event"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />
         </template>
         <template #archive="{ revision }">
@@ -168,6 +169,7 @@ import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
 import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
+import WorksheetArchive from './components/WorksheetArchive.vue'
 import ExamArchive from './components/ExamArchive.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
@@ -384,7 +386,6 @@ async function openSourceExam(id: string) {
 async function openExamReview(job: string) {
   collection.value = 'book'
   await nextTick()
-  // The exam card read its own status, so read the upload list again: a stale active row would otherwise refuse to open a finished task.
   await mistakes.value?.refreshUploads()
   mistakes.value?.openUpload(job)
 }

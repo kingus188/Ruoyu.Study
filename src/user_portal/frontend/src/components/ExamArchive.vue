@@ -28,7 +28,7 @@
         </button>
       </div>
     </template>
-    <template v-if="selected" #side>
+    <template v-if="selected && (!selected.subject || error || analysisCounts || hasMistakes)" #side>
       <div v-if="!selected.subject" class="assign">
         <label>学科
           <select aria-label="设置试卷学科" :disabled="busy" value="" @change="assignSubject">
@@ -39,42 +39,18 @@
         <span>设置后，关联的任课教师可查看原卷。</span>
       </div>
       <p v-if="error" class="ip-alert" role="alert">{{ error }}</p>
-      <section class="analysis" :class="'analysis--' + (analysisState || (selected.analysisJob ? 'loading' : 'none'))" aria-labelledby="analysis-heading">
-        <div class="analysis-head">
-          <h3 id="analysis-heading">错题分析</h3>
-          <span v-if="analysisChip" class="analysis-chip">{{ analysisChip }}</span>
-        </div>
-        <dl v-if="analysisCounts" class="analysis-counts" aria-hidden="true">
+      <section v-if="analysisCounts" class="analysis" aria-labelledby="analysis-heading">
+        <h3 id="analysis-heading">识别结果</h3>
+        <dl class="analysis-counts">
           <div><dt>识别</dt><dd>{{ analysisCounts.total }}</dd></div>
           <div class="is-wrong"><dt>判错</dt><dd>{{ analysisCounts.incorrect }}</dd></div>
           <div class="is-unsure"><dt>待核实</dt><dd>{{ analysisCounts.uncertain }}</dd></div>
         </dl>
-        <!-- The full sentence stays the live status; with counts on screen only the plain note shows. -->
-        <p role="status" :class="analysisCounts ? 'visually-hidden' : 'analysis-copy'">{{ analysisText || '建立任务后，到「上传记录」点击「分析」开始。' }}</p>
-        <p v-if="analysisCounts && analysisLine" class="analysis-copy" aria-hidden="true">{{ analysisLine }}</p>
-        <button
-          v-if="!selected.analysisJob"
-          type="button"
-          class="primary"
-          :disabled="busy"
-          @click="analyze"
-        >
-          建立错题分析任务
-        </button>
-        <button v-else-if="analysisState === 'waiting'" type="button" class="primary" @click="emit('uploads')">前往上传记录</button>
-        <button
-          v-else-if="analysisState === 'ready' || analysisState === 'failed'"
-          type="button"
-          class="primary"
-          @click="emit('review', selected.analysisJob)"
-        >
-          查看上传记录详情
-        </button>
-        <button v-else-if="analysisState !== 'closed'" type="button" class="secondary" :disabled="busy" @click="readAnalysis">刷新分析状态</button>
-        <button v-if="selected.analysisJob" type="button" class="secondary" :aria-expanded="showMistakes" @click="showMistakes = !showMistakes">
-          {{ showMistakes ? '收起本卷错题' : '查看本卷错题' }}
-        </button>
+        <button v-if="canReview && selected.analysisJob" type="button" class="primary" @click="emit('review', selected.analysisJob)">查看识别结果</button>
       </section>
+      <button v-if="hasMistakes" type="button" class="secondary" :aria-expanded="showMistakes" @click="showMistakes = !showMistakes">
+        {{ showMistakes ? '收起本卷错题' : '查看本卷错题' }}
+      </button>
     </template>
     <template v-if="selected" #below>
       <section v-if="showMistakes" class="exam-mistakes" aria-labelledby="exam-mistakes-heading">
@@ -131,7 +107,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { worksheetPageUploader } from '@shared/composables/worksheetPages'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
-import { analysisLabel, analysisNote, subjects, type Exam, type AnalysisCounts, type AnalysisState } from '@shared/utils/examArchive'
+import { subjects, type Exam, type AnalysisCounts } from '@shared/utils/examArchive'
 import RecordList from './RecordList.vue'
 import WorksheetPhotoUpload from './WorksheetPhotoUpload.vue'
 
@@ -144,7 +120,7 @@ const props = defineProps<{
   studentId: string
   fetcher: (url: string, options?: RequestInit) => Promise<Response>
 }>()
-const emit = defineEmits<{ review: [id: string]; uploads: []; draft: [active: boolean] }>()
+const emit = defineEmits<{ review: [id: string]; draft: [active: boolean] }>()
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/exams'
 const life = new AbortController()
 const browser = ref<InstanceType<typeof ExamBrowser>>()
@@ -173,24 +149,17 @@ const title = ref(''),
   maxScore = ref<number | string>('')
 const uploadPages = worksheetPageUploader()
 const uploadStatus = ref('')
-const analysisState = ref<AnalysisState>(''),
-  analysisText = ref(''),
-  analysisCounts = ref<AnalysisCounts | null>(null)
-let analysisTimer: ReturnType<typeof setTimeout> | undefined
+const canReview = ref(false)
+const hasMistakes = ref(false)
+const analysisCounts = ref<AnalysisCounts | null>(null)
 let analysisRequest = 0
-const analysisChip = computed(() => analysisLabel(analysisState.value, !!selected.value?.analysisJob))
-const analysisReviewed = ref<boolean | null>(null)
-const analysisLine = computed(() => analysisNote(analysisState.value, analysisReviewed.value))
-
 watch([photos, editing], () => emit('draft', editing.value || photos.value.length > 0))
 watch(selected, exam => {
   generation++
   if (!exam) saved.value = false
-  clearTimeout(analysisTimer)
-  analysisState.value = ''
-  analysisText.value = ''
+  canReview.value = false
+  hasMistakes.value = false
   analysisCounts.value = null
-  analysisReviewed.value = null
   showMistakes.value = false
   error.value = ''
   if (exam?.analysisJob) void readAnalysis()
@@ -348,72 +317,28 @@ async function updateDetails(details: ReturnType<typeof formDetails>) {
     busy.value = false
   }
 }
-async function analyze() {
-  const exam = selected.value
-  if (!exam || busy.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    const job = await json<{ id: string }>(base + '/' + exam.id + '/analysis', { method: 'POST' })
-    exam.analysisJob = job.id
-    browser.value?.markChanged()
-    await readAnalysis()
-  } catch (e) {
-    error.value = failed(e)
-  } finally {
-    busy.value = false
-  }
-}
 async function readAnalysis() {
   const exam = selected.value
   if (!exam?.analysisJob) return
-  clearTimeout(analysisTimer)
   const requestId = ++analysisRequest
-  const token = generation
+  const current = () => selected.value === exam && requestId === analysisRequest && !life.signal.aborted
+  if (exam.resultTotal != null) analysisCounts.value = {
+    total: exam.resultTotal, incorrect: exam.resultIncorrect ?? 0, uncertain: exam.resultUncertain ?? 0,
+  }
   try {
     const result = await json<Result>(base + '/' + exam.id + '/analysis')
-    if (token !== generation || requestId !== analysisRequest) return
-    if (result.summary) {
-      exam.resultTotal = result.summary.total
-      exam.resultIncorrect = result.summary.incorrect
-      exam.resultUncertain = result.summary.uncertain
-    }
-    analysisCounts.value = result.summary ?? null
-    if (result.status === 'Closed') {
-      analysisState.value = 'closed'
-      analysisCounts.value = exam.resultTotal == null ? null :
-        { total: exam.resultTotal, incorrect: exam.resultIncorrect ?? 0, uncertain: exam.resultUncertain ?? 0 }
-      const saved = exam.resultTotal == null ? '' :
-        `上次分析：识别 ${exam.resultTotal} 题 · 判错 ${exam.resultIncorrect} 题 · 待核实 ${exam.resultUncertain} 题。`
-      analysisReviewed.value = result.reviewed ?? null
-      analysisText.value = saved + (result.reviewed === true ? '本卷已核对。' :
-        result.reviewed === false ? '任务在核对完成前已移除。' : '上传记录已结束或已移除。')
-      return
-    }
-    if (result.status === 'Staging') {
-      analysisState.value = 'waiting'
-      analysisText.value = '错题分析任务正在建立，请稍后到「上传记录」点击「分析」开始。'
-      return
-    }
-    if (result.status === 'AwaitingStart') {
-      analysisState.value = 'waiting'
-      analysisText.value = '错题分析任务已建立，尚未开始。请到「上传记录」点击「分析」开始。'
-      return
-    }
-    analysisState.value =
-      result.status === 'Failed' ? 'failed' : result.status === 'Succeeded' ? 'ready' : 'processing'
-    if (result.summary) {
-      const { total, incorrect, uncertain } = result.summary
-      analysisText.value = `识别 ${total} 题 · 判错 ${incorrect} 题 · 待核实 ${uncertain} 题`
-    } else if (analysisState.value === 'processing') {
-      analysisText.value = '分析中，可以稍后回来查看。'
-      analysisTimer = setTimeout(() => void readAnalysis(), 5000)
-    } else {
-      analysisText.value = analysisState.value === 'failed' ? '分析失败，可在上传记录详情重试。' : '识别完成。'
-    }
-  } catch (e) {
-    if (token === generation && requestId === analysisRequest) analysisText.value = failed(e)
-  }
+    if (!current()) return
+    canReview.value = result.status === 'Succeeded'
+    if (result.summary) analysisCounts.value = result.summary
+  } catch { /* Saved pages and the last known counts remain readable. */ }
+  if (!current()) return
+  try {
+    const query = new URLSearchParams({ studentId: props.studentId, examId: exam.id, page: '1', pageSize: '1' })
+    const response = await request('/api/mistake/list?' + query)
+    if (!response.ok) return
+    const result = await response.json()
+    if (current()) hasMistakes.value = result.success && result.data?.length > 0
+  } catch { /* A failed mistake lookup must not hide the original. */ }
 }
 async function refresh() {
   if (editing.value || busy.value) return
@@ -421,7 +346,6 @@ async function refresh() {
   else await browser.value?.refresh()
 }
 onBeforeUnmount(() => {
-  clearTimeout(analysisTimer)
   life.abort()
   generation++
 })

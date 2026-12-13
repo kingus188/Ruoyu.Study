@@ -24,7 +24,7 @@
                   <span v-if="exam.subject" class="subject-tag">{{ subjectName(exam.subject) }}</span>
                   <span v-if="exam.examDate">{{ dayLabel(exam.examDate + 'T00:00:00') }}</span>
                   <span>{{ exam.pageCount }} 页</span>
-                  <span v-if="!teacherSubjects">{{ exam.analysisJob ? '已建任务' : '待分析' }}</span>
+                  <span v-if="!teacherSubjects && exam.resultIncorrect != null">判错 {{ exam.resultIncorrect }} 题</span>
                 </span>
               </span>
               <span v-if="exam.score != null" class="score" :aria-label="scoreText(exam)">
@@ -183,14 +183,13 @@ function open(exam: Exam, changed = false) {
 }
 async function choose(exam: Exam) {
   lastRecord = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  if (!props.teacherSubjects) return open(exam)
   const token = generation
   opening.value = true
   error.value = ''
   try {
     const detail = await read<Exam>('/' + exam.id)
     if (token !== generation) return
-    if (detail.subject !== subject.value) return clearTeacherArchive()
+    if (props.teacherSubjects && detail.subject !== subject.value) return clearTeacherArchive()
     open(detail)
   } catch {
     if (token === generation) error.value = '无法打开试卷，请刷新列表。'

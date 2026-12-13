@@ -11,12 +11,7 @@
       <div v-else class="mistake-capture-copy">
         <span class="mistake-capture-kicker">上传错题<a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a></span>
         <h2 id="capture-heading">{{ heading }}</h2>
-        <p>{{ mode ? '请按页序重新选齐整组照片。' : '按试卷页序添加照片，跨页题也请一起提交。' }}</p>
-        <ol class="capture-steps" aria-label="上传流程">
-          <li><span aria-hidden="true">1</span>拍照或选图</li>
-          <li><span aria-hidden="true">2</span>系统识别判错</li>
-          <li><span aria-hidden="true">3</span>核对后收录</li>
-        </ol>
+        <p>{{ mode ? '请按页序重新选齐整组照片。' : '同一份材料的照片一起上传，保存后可在上传记录中查看。' }}</p>
       </div>
     </header>
 
@@ -75,7 +70,7 @@
       <span>{{ uploadStatus || (percent < 100 ? '正在上传 ' + percent + '%' : '照片已传完，正在等待受理…') }}</span>
     </div>
     <p v-if="localError || error" class="feedback" role="alert">{{ localError || error }}</p>
-    <p v-if="receipt && !files.length" class="admitted" role="status">已提交 {{ receipt.count }} 张照片。在下方上传记录中点击「分析」开始识别。</p>
+    <p v-if="receipt && !files.length" class="admitted" role="status">已成功上传 {{ receipt.count }} 张照片。</p>
     <div v-if="files.length" class="capture-actions">
       <button type="button" :disabled="busy || files.length >= limit" @click="picker?.click()">继续选图</button>
       <button type="button" :disabled="busy" @click="clearPhotos">清空</button>

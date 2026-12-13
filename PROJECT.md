@@ -8,7 +8,7 @@
 
 Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platform integration. Studia owns the learner service, its database and its releases. See the external service catalog below.
 
-Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) is read-only and scoped to linked students and assigned subjects. Emenda owns exam records, original pages, display variants and explicit analysis.
+Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) is read-only and scoped to linked students and assigned subjects. Emenda owns exam and worksheet records, original pages, display variants and optional analysis. Saving either kind of record completes the family upload.
 
 ## 子项目清单
 

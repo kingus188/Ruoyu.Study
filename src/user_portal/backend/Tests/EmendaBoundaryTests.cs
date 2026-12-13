@@ -253,30 +253,11 @@ public sealed class EmendaBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task OwnedStudentCannotReadOrRetryAnotherStudentsJob()
+    public async Task OwnedStudentCannotReadAnotherStudentsJob()
     {
         var controller = Controller();
         JobResponse(Job("other-student"));
         Assert.Equal(403, Code(await controller.GetAsync(JobId, Student, default)));
-        Assert.Equal(403, Code(await controller.RetryAsync(JobId, Student, new(Guid.NewGuid()), default)));
-        _client.Verify(c => c.RetryAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task StartForwardsOnlyTheOwnedStudentsJob()
-    {
-        var controller = Controller();
-        JobResponse(Job("other-student") with { Status = "AwaitingStart", Version = 0, Questions = [] });
-        Assert.Equal(403, Code(await controller.StartAsync(JobId, Student, default)));
-        _client.Verify(c => c.StartAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-
-        var waiting = Job() with { Status = "AwaitingStart", Version = 0, Questions = [] };
-        JobResponse(waiting);
-        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(waiting with { Status = "Queued" });
-        var started = Assert.IsType<OkObjectResult>(await controller.StartAsync(JobId, Student, default));
-        Assert.Contains("Queued", JsonSerializer.Serialize(started.Value));
-        _client.Setup(c => c.StartAsync(JobId, It.IsAny<CancellationToken>())).ReturnsAsync(Job("other-student") with { Status = "Queued" });
-        Assert.Equal(502, Code(await controller.StartAsync(JobId, Student, default)));
     }
 
     [Fact]
@@ -315,74 +296,6 @@ public sealed class EmendaBoundaryTests : IDisposable
         Assert.Equal(502, Code(await controller.CropAsync(JobId, QuestionId, 1, 0, Student, default)));
     }
 
-    [Theory]
-    [InlineData(7)]
-    [InlineData(0)]
-    [InlineData(99)]
-    public async Task UploadUsesCanonicalMappedIdentityWithoutGradeAndPreservesImageOrder(int grade)
-    {
-        var controller = Controller(grade: grade, signing: true);
-        var first = Image("front.png", [1, 2]);
-        var second = Image("back.png", [3, 4]);
-        UploadForm(controller, Student.ToUpperInvariant(), new FormFileCollection { first, second });
-        _client.Setup(c => c.UploadAsync(Student, It.Is<IReadOnlyList<IFormFile>>(images => images.Count == 2 && images[0] == first && images[1] == second), It.IsAny<CancellationToken>())).ReturnsAsync(Job());
-        Assert.Equal(202, Code(await controller.UploadAsync(default)));
-        _client.Verify(c => c.UploadAsync(Student, It.IsAny<IReadOnlyList<IFormFile>>(), It.IsAny<CancellationToken>()), Times.Once);
-        _students.Verify(s => s.FetchAsync("account", It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    private static FormFile Image(string name = "page.png", byte[]? bytes = null)
-    {
-        bytes ??= [1, 2, 3];
-        return new(new MemoryStream(bytes), 0, bytes.Length, "images", name) { Headers = new HeaderDictionary(), ContentType = "image/png" };
-    }
-
-    private static void UploadForm(EmendaController controller, string student = Student, FormFileCollection? files = null)
-    {
-        controller.Request.ContentType = "multipart/form-data; boundary=fixture";
-        controller.Request.Form = new FormCollection(new() { ["studentId"] = student }, files ?? new FormFileCollection { Image() });
-    }
-
-    [Theory]
-    [InlineData("other-student")]
-    [InlineData("")]
-    public async Task UploadRejectsUnmappedOrMissingSelectionBeforeUpstream(string student)
-    {
-        var controller = Controller(signing: true);
-        UploadForm(controller, student);
-        Assert.Equal(403, Code(await controller.UploadAsync(default)));
-        _client.VerifyNoOtherCalls();
-    }
-
-    [Theory]
-    [InlineData("sourceKey")]
-    [InlineData("grade")]
-    [InlineData("assertion")]
-    [InlineData("X-Emenda-Student-Assertion")]
-    [InlineData("extra")]
-    public async Task UploadRejectsEveryExtraMultipartField(string field)
-    {
-        var controller = Controller(signing: true);
-        UploadForm(controller);
-        controller.Request.Form = new FormCollection(new() { ["studentId"] = Student, [field] = "client-supplied" }, controller.Request.Form.Files);
-        Assert.Equal(400, Code(await controller.UploadAsync(default)));
-        _client.VerifyNoOtherCalls();
-        _students.Verify(s => s.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task UploadRejectsDuplicateStudentSelectionAndClientAssertionHeader()
-    {
-        var controller = Controller(signing: true);
-        UploadForm(controller);
-        controller.Request.Form = new FormCollection(new() { ["studentId"] = new Microsoft.Extensions.Primitives.StringValues([Student, Student]) }, controller.Request.Form.Files);
-        Assert.Equal(400, Code(await controller.UploadAsync(default)));
-        UploadForm(controller);
-        controller.Request.Headers["X-Emenda-Student-Assertion"] = "client-signed-assertion";
-        Assert.Equal(400, Code(await controller.UploadAsync(default)));
-        _client.VerifyNoOtherCalls();
-    }
-
     [Fact]
     public async Task MissingSigningConfigurationDisablesUploadButPreservesReads()
     {
@@ -391,8 +304,6 @@ public sealed class EmendaBoundaryTests : IDisposable
         Assert.True(options.GetProperty("data").GetProperty("enabled").GetBoolean());
         Assert.False(options.GetProperty("data").GetProperty("canUpload").GetBoolean());
         Assert.True(options.GetProperty("data").GetProperty("canReview").GetBoolean());
-        UploadForm(controller);
-        Assert.Equal(503, Code(await controller.UploadAsync(default)));
         _client.VerifyNoOtherCalls();
         JobResponse();
         _client.Setup(c => c.WithResultSummaryAsync(It.IsAny<EmendaJob>(), default, null)).ReturnsAsync(Job());

@@ -25,7 +25,7 @@ const failureText = (error: unknown) => {
     if (error.code === 'EMENDA_INVALID_HINT') return '请补充页码、题号或需要核对的线索，再试一次。'
     if (error.code === 'EMENDA_UNAVAILABLE') return '暂不可用：错题分析服务未配置或未开启。'
     if (error.code === 'EMENDA_START_UNAVAILABLE') return '错题分析服务暂未开放手动开始，请稍后再试。'
-    if (error.code === 'EMENDA_NOT_STARTED') return '这组照片还没有开始分析，请在上传记录中点击「分析」。'
+    if (error.code === 'EMENDA_NOT_STARTED') return '暂无可查看的结果。'
     if (error.status === 409) return '冲突：数据已变化，请刷新核对后再操作。'
     if (error.status === 413) return '失败：请求超过服务端大小限制。'
     if (error.status === 403) return '失败：当前账号没有此项操作权限。'
@@ -123,8 +123,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
   }
+  let worksheetId = ''
+  const archiveRefresh = ref(0)
   let uploadPages = worksheetPageUploader()
   function reset() {
+    worksheetId = ''
     uploadPages = worksheetPageUploader()
     listRead = undefined
     ++epoch; ++listEpoch; rootController.abort(); rootController = new AbortController(); close()
@@ -176,6 +179,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     else updateLearnerRows()
     listing.value = false
     if (admission.value?.id === jobId) admission.value = null
+    archiveRefresh.value++
     afterSave?.('', true)
   }
   let listRead: Promise<void> | undefined
@@ -183,6 +187,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     return listRead ?? loadJobs()
   }
   function loadJobs(target = page.value, polling = false) {
+    if (options.value?.worksheetArchives) {
+      archiveRefresh.value++
+      return Promise.resolve()
+    }
     const read = readJobs(target, polling)
     listRead = read
     return read.finally(() => { if (listRead === read) listRead = undefined })
@@ -342,6 +350,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片。`; return
     }
     admission.value = null
+    worksheetId = ''
     files.value = [...next]
   }
   async function upload() {
@@ -358,6 +367,19 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
         percent => { if (isCurrent(generation)) uploadPercent.value = percent },
         message => { if (isCurrent(generation)) uploadStatus.value = message })
       if (!isCurrent(generation)) return
+      if (options.value?.worksheetArchives) {
+        worksheetId ||= requestKey()
+        const result = await json<{ id: string }>(`/api/students/${encodeURIComponent(studentId)}/worksheets/${worksheetId}`, {
+          method: 'PUT', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
+        }, signal)
+        if (!isCurrent(generation)) return
+        if (result.data.id !== worksheetId) throw new RequestFailure(502)
+        admission.value = { id: worksheetId, count: submitted.length }
+        files.value = []
+        worksheetId = ''
+        archiveRefresh.value++
+        return
+      }
       const result = await json<EmendaJob>(`${base()}/extractions?${studentQuery()}`, {
         method: 'POST', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
       }, signal)
@@ -370,7 +392,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     } catch (cause) {
       if (isCurrent(generation)) {
         uploadError.value = cause instanceof WorksheetUploadError ? cause.message : cause instanceof RequestFailure && cause.status === 400
-          ? '错题分析服务未受理这组照片。请核对图片格式和张数；已选照片仍保留。'
+          ? '这组照片未保存。请核对图片格式和张数；已选照片仍保留。'
           : failureText(cause)
       }
     } finally {
@@ -613,5 +635,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }
