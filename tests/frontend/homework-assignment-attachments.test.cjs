@@ -82,6 +82,25 @@ test('worksheet selection keeps each question ID once and invalidates the review
   } finally { c.stop() }
 })
 
+test('worksheet catalog button takes an added question back out and stops at 100 questions', () => {
+  const props = vue.reactive({ studentId: 'student', studentName: 'Learner', studentGrade: '7', subject: 2,
+    subjectName: 'Math', title: 'Practice', disabled: false })
+  const c = component(teacher('WorksheetPicker'), props, { apiFetch: async () => Response.json({ data: [], totalPages: 0 }) })
+  try {
+    const q = id => ({ id, grade: 7, type: 1, level: 1, content: id, contentFormat: 'plain', picturePaths: [], options: [] })
+    c.ui.toggle(q('question-a'))
+    c.ui.toggle(q('question-b'))
+    c.ui.toggle(q('question-a'))
+    assert.deepEqual(Array.from(c.ui.selected.value, item => item.id), ['question-b'])
+    assert.deepEqual(c.events.at(-1), ['change', 1, ''])
+    for (let i = 0; i < 120; i++) c.ui.toggle(q('bulk-' + i))
+    assert.equal(c.ui.selected.value.length, 100)
+    c.ui.remove(0)
+    assert.equal(c.ui.selected.value[0].id, 'bulk-0')
+    assert.equal(c.ui.selected.value.length, 99)
+  } finally { c.stop() }
+})
+
 for (const type of ['Normal', 'PeriodicCheckIn']) {
   test(`${type}: editing preserves images and links, and a failure retains the draft for retry`, async () => {
     const requests = []
