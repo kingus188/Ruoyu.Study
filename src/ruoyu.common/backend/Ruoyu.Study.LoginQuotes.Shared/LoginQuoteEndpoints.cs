@@ -51,6 +51,12 @@ public static class LoginQuoteEndpointExtensions
 {
     public const int MaxBatch = 50;
 
+    /// <summary>Seconds the anonymous sign-in read may spend before the page falls back to its default line.</summary>
+    private const int ReadBudgetSeconds = 2;
+
+    /// <summary>Candidates proposed when the console request omits a count.</summary>
+    private const int DefaultGenerateCount = 10;
+
     public sealed record AddRequest(IReadOnlyList<string?>? Texts, string? Source);
     public sealed record SetRequest(bool? Enabled);
     public sealed record GenerateRequest(int? Count, string? Theme);
@@ -64,14 +70,14 @@ public static class LoginQuoteEndpointExtensions
         {
             context.Response.Headers.CacheControl = "no-store";
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            budget.CancelAfter(TimeSpan.FromSeconds(2));
+            budget.CancelAfter(TimeSpan.FromSeconds(ReadBudgetSeconds));
             try
             {
                 return Ok(new { text = await quotes.RandomEnabledAsync(budget.Token) });
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                // Over the 2 s budget: the sign-in page keeps its default line.
+                // Over the read budget: the sign-in page keeps its default line.
                 logs.CreateLogger("LoginQuotes").LogDebug("Login quote read exceeded its budget");
                 return Ok(new { text = (string?)null });
             }
@@ -121,7 +127,7 @@ public static class LoginQuoteEndpointExtensions
         console.MapPost("/generate", async (HttpContext context, LoginQuoteGenerator generator, ILoginQuoteStore quotes, CancellationToken ct) =>
         {
             if (await ReadBodyAsync<GenerateRequest>(context, ct) is not { } request) return Malformed();
-            var count = request.Count ?? 10;
+            var count = request.Count ?? DefaultGenerateCount;
             if (count is < 1 or > LoginQuoteGenerator.MaxCount) return Invalid($"一次生成 1 到 {LoginQuoteGenerator.MaxCount} 句");
             var theme = string.IsNullOrWhiteSpace(request.Theme) ? null : request.Theme.Trim();
             if (theme?.Length > LoginQuoteGenerator.MaxThemeLength) return Invalid($"主题不能超过 {LoginQuoteGenerator.MaxThemeLength} 个字");
