@@ -108,15 +108,8 @@ public static class DatabaseInitializer
                     INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
                     VALUES (@MigrationId, @ProductVersion)";
 
-                var migrationIdParam = insertCmd.CreateParameter();
-                migrationIdParam.ParameterName = "@MigrationId";
-                migrationIdParam.Value = migration;
-                insertCmd.Parameters.Add(migrationIdParam);
-
-                var versionParam = insertCmd.CreateParameter();
-                versionParam.ParameterName = "@ProductVersion";
-                versionParam.Value = productVersion;
-                insertCmd.Parameters.Add(versionParam);
+                AddParameter(insertCmd, "@MigrationId", migration);
+                AddParameter(insertCmd, "@ProductVersion", productVersion);
 
                 await insertCmd.ExecuteNonQueryAsync();
             }
@@ -127,6 +120,15 @@ public static class DatabaseInitializer
         {
             await context.Database.CloseConnectionAsync();
         }
+    }
+
+    /// <summary>Adds one named parameter to a command created from the current connection.</summary>
+    private static void AddParameter(System.Data.Common.DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 
     private static async Task EnsureSchemaIntegrityAsync<TDbContext>(
@@ -152,10 +154,7 @@ public static class DatabaseInitializer
                         AND table_name = @tableName
                     )";
 
-                var param = cmd.CreateParameter();
-                param.ParameterName = "@tableName";
-                param.Value = tableName;
-                cmd.Parameters.Add(param);
+                AddParameter(cmd, "@tableName", tableName);
 
                 var result = await cmd.ExecuteScalarAsync();
                 var exists = (bool)result!;
