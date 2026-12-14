@@ -118,7 +118,8 @@
             >
               <div class="rr-who">
                 <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
-                <span class="rr-name"><b>{{ entry.name }}</b><small>{{ entry.sub }}</small></span>
+                <!-- Each " · " part stays whole, so a narrow table column wraps between parts instead of cutting the line. -->
+                <span class="rr-name"><b>{{ entry.name }}</b><small :title="entry.sub"><span v-for="(part, index) in entry.sub.split(' · ')" :key="index" class="rr-sub-part">{{ index ? `· ${part}` : part }}</span></small></span>
               </div>
               <div class="rr-flagcol">
                 <span v-if="entry.flags.length" class="rr-flags">
@@ -615,6 +616,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rr-name b { font-size: 15px; font-weight: 600; }
 .rr-name small { font-size: 11.5px; color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-sub-part + .rr-sub-part { margin-left: 0.3em; }
 .rr-flagcol { margin-top: -4px; }
 .rr-flagcol:not(:has(.rr-flags)) { display: none; }
 .rr-flags { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -708,8 +710,15 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
    tracks are fixed widths that line up row to row; 催一下 and 管理 sit side by side in the last one. */
 @container daily-board (min-width: 884px) {
   .roster { display: block; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
-  .rr { grid-template-columns: minmax(112px, 1fr) 136px 144px minmax(284px, 2.2fr) 126px; column-gap: 12px; align-items: center; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
-  .roster--listen .rr { grid-template-columns: minmax(112px, 1fr) 136px 144px minmax(216px, 2.2fr) 96px; }
+  .rr { grid-template-columns: minmax(124px, 1fr) 108px 138px minmax(308px, 2.2fr) 126px; column-gap: 10px; align-items: center; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; box-shadow: none; }
+  .roster--listen .rr { grid-template-columns: minmax(124px, 1fr) 108px 138px minmax(216px, 2.2fr) 96px; }
+  /* The initial avatar only decorates; the dense table gives its room to the student's plan line. */
+  .rr-who .dz-avatar { display: none; }
+  /* A long plan line wraps between its parts rather than ending in an ellipsis. */
+  .rr-name small { display: flex; flex-wrap: wrap; white-space: normal; overflow: visible; line-height: 1.35; }
+  .rr-sub-part { white-space: nowrap; }
+  .rr-sub-part + .rr-sub-part { margin-left: 0; padding-left: 0.3em; }
+  .wk-row { gap: 3px; }
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
@@ -718,9 +727,12 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-flagcol, .rr-flagcol:not(:has(.rr-flags)) { display: block; margin: 0; }
   .rr:not(.rr--head) .wk em { display: none; }
   .wk-dot { width: 17px; height: 17px; }
-  .rr-nums { grid-template-columns: repeat(4, minmax(43px, 1fr)) minmax(88px, 1.3fr); column-gap: 6px; align-items: center; padding: 0; border: 0; }
-  .rr-prog { gap: 8px; }
-  .rr-bar { min-width: 32px; }
+  /* Numbers sit right-aligned in tracks wide enough for four digits and a unit, so columns never run together. */
+  .rr-nums { grid-template-columns: minmax(40px, .8fr) minmax(56px, 1.1fr) minmax(48px, 1fr) minmax(44px, .9fr) minmax(96px, 1.4fr); column-gap: 6px; align-items: center; padding: 0; border: 0; }
+  .rr-num { align-items: flex-end; text-align: right; }
+  button.rr-num { align-items: flex-end; text-align: right; }
+  .rr-prog { gap: 6px; padding-left: 8px; }
+  .rr-bar { min-width: 24px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .rr-go { justify-content: flex-end; flex-wrap: nowrap; }
   /* Keep 催一下 and 管理 inside the action column of the table. */
@@ -736,10 +748,12 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 }
 /* Table, roomy columns: a 1440px+ screen. */
 @container daily-board (min-width: 1020px) {
-  .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(314px, 2.4fr) 136px; column-gap: 14px; padding: 12px 20px; }
-  .roster--listen .rr { grid-template-columns: minmax(160px, 1.1fr) 156px 150px minmax(220px, 2.4fr) 104px; }
-  .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)) minmax(90px, 1.3fr); column-gap: 8px; }
+  .rr { grid-template-columns: minmax(176px, 1.2fr) 120px 150px minmax(332px, 2.4fr) 136px; column-gap: 14px; padding: 12px 20px; }
+  .roster--listen .rr { grid-template-columns: minmax(176px, 1.2fr) 120px 150px minmax(220px, 2.4fr) 104px; }
+  .rr-who .dz-avatar { display: inline-grid; }
+  .rr-nums { grid-template-columns: minmax(44px, .8fr) minmax(60px, 1.1fr) minmax(52px, 1fr) minmax(48px, .9fr) minmax(96px, 1.4fr); column-gap: 8px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
+  .wk-row { gap: 4px; }
 }
 @media (pointer: coarse) {
   .dz-filter { height: 40px; }
