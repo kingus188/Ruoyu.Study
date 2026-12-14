@@ -78,7 +78,7 @@
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           返回列表
         </button>
-        <span v-if="busy" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>正在读取档案…</span>
+        <span v-if="busy && !downloading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>正在读取档案…</span>
         <div class="version">
           <select aria-label="分析版本" :value="detail.revision" :disabled="busy"
             @change="open(detail.id, Number(($event.target as HTMLSelectElement).value))">
@@ -92,7 +92,7 @@
       </div>
       <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重新加载</button></p>
 
-      <article :key="detail.id + ':' + detail.revision" class="report-detail" :class="{ 'is-stale': busy }">
+      <article :key="detail.id + ':' + detail.revision" class="report-detail" :class="{ 'is-stale': busy && !downloading }">
         <header class="heading">
           <p class="meta">
             <span class="subject-tag">{{ subjectName(detail.subject) }}</span>
