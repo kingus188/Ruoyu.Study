@@ -61,6 +61,10 @@ The student listening calendar starts folded above textbook selection, showing a
 
 Retired plan cards and VocabularyPlan homework rendering/enrichment are removed. Current settings use active only; cached clients temporarily receive latestFinished: null and explicit 409/410 rejection routes. Historical check-in/archive readers and migrations remain.
 
+## Vocabulary statistics
+
+日常 → 背单词 → 统计 pairs the vocabulary overview with a responsive error-prone list. At a list width above 760 CSS pixels, the records share column headers. On smaller screens, each word groups its rates, reasons and details. The meaning visibility controls are temporary and student-specific. See [vocabulary statistics](../../docs/modules/Vocabulary/Statistics.md) for data coverage, retry and self-testing behavior.
+
 ## Vocabulary notebook
 
 学习计划 displays the [scope summary and editor](../../docs/modules/Vocabulary/Plans.md) and the [notebook](../../docs/modules/Vocabulary/Notebook.md) together. The separate 每日学习量 control edits the group size. The notebook shows counts, catalog search, photo import, word-family expansion and filtered lookup directly on the plan. Both portals use `VocabularyPlanCount`, `VocabularyPlanScope`, `VocabularyScopeBooks` and `VocabularyNotebook`. Rejected words show a 未通过 badge and the reason as plain text (no `v-html`). A rejected word can be edited and resubmitted in an inline form. A word revised during review shows a 审核时已修改 badge with the entered text (原来填写) and the note, or a generic line, as plain text.

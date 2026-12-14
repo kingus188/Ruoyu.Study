@@ -214,6 +214,8 @@ After a fresh student build, POST `/__control` with `{ "direction": "FillLetters
 
 ## 学生词汇统计
 
+Run `node tests/frontend/vocabulary-stats.browser.cjs` after the student build with the external Playwright runtime on `NODE_PATH`. The script starts the local statistics fixture and exercises disclosure controls, long words and meanings, page retry, stale data and insufficient history in Chromium and WebKit at 320, 390, 768 and 1440 CSS pixels.
+
 学生端 npm ci/build 后，仓库根执行 `node --test tests/frontend/vocabulary-stats.test.cjs`；实际 composable 与模板覆盖全局/词义历史不足、nullable次数/比例、分页/失败重试、普通/周期作业和拒绝旧任务类型和学生切换/退出/卸载迟到响应。运行 `node tests/frontend/vocabulary-stats-fixture.cjs` 获得动态 loopback 地址，只用虚构登录；检查“单词→我的统计”和一级页“作业”。`POST /__control` 可设 statsScenario 为 normal/empty/insufficient/failure、noPlan、delayStats/delayHomework；真实 Chrome 手机/桌面检查分页、覆盖提示与普通/周期作业。退出自有fixture即清理，不访问真实后端或替代部署联测。
 
 Fill-letter statistics use that same stats fixture and test. Normal shows all three rows with fillLetters 4 attempts, 1 error and 75%; `statsScenario: "zero"` shows 4 errors and 0%; `insufficient` shows 0/0/null, “暂无作答” and an empty bar. At 390×844 and desktop width inspect count/error/accuracy group labels, three readable rows without horizontal overflow, details, paging, failed refresh/retry and delayed student/logout isolation. The product has one token palette in both system schemes; the stats fixture query `?fixtureDark=1` applies a fixture-only dark token override to check readability but does not establish a shipped dark theme. This fixture and `vocabulary-learning-fixture.cjs` remain controlled UI replays, not a real deployment or physical-phone acceptance.
