@@ -24,3 +24,24 @@ test('the landing fills the available space without assuming a fixed header heig
   assert.doesNotMatch(landing, /(?:min-)?height:.*vh/)
   // portal-login.browser.cjs checks the actual scroll height in both production builds.
 })
+
+test('the page column keeps its scrollbar lane, so switching between short and long pages does not shift it', () => {
+  const shell = read('components/layout/PortalShell.vue')
+  assert.match(rule(shell, '.portal-view'), /scrollbar-gutter: stable;/)
+  // The landing art runs to the window edge, so it leaves no empty lane beside it.
+  assert.match(rule(shell, '.portal-view.portal-view--bare'), /scrollbar-gutter: auto;/)
+})
+
+test('the top bar mirrors the measured scrollbar lane, so the account button ends with the page column', () => {
+  const shell = read('components/layout/PortalShell.vue')
+  assert.match(shell, /class="portal-shell"[^>]*:style="\{ '--portal-scrollbar-lane': `\$\{scrollbarLane\}px` \}"/)
+  assert.match(shell, /scrollbarLane\.value = view\.value \? Math\.max\(0, view\.value\.offsetWidth - view\.value\.clientWidth\) : 0/)
+  assert.match(shell, /new ResizeObserver\(measureScrollbarLane\)/)
+  assert.match(shell, /laneObserver\?\.disconnect\(\)/)
+  assert.match(rule(shell, '.topbar-account'), /margin-right: var\(--portal-scrollbar-lane, 0px\);/)
+  // The underline under the desktop top bar ends at the same edge at both desktop paddings.
+  assert.match(shell, /right: calc\(34px \+ var\(--portal-scrollbar-lane, 0px\)\);/)
+  assert.match(shell, /\.portal-topbar::after \{ left: 44px; right: calc\(44px \+ var\(--portal-scrollbar-lane, 0px\)\); \}/)
+  // Clipping the bar would cut off that underline, which sits on the bar's bottom border.
+  assert.doesNotMatch(rule(shell, '.portal-topbar'), /overflow:/)
+})
