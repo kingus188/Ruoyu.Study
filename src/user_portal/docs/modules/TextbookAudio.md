@@ -70,6 +70,8 @@ focus. The transport row places 上一首 and 下一首 on either side of 播放
 The outer buttons seek back or ahead by ten seconds within the recording,
 using the same bounds and listening accounting as the range input. The speed
 selector sits in the player header and 停止 sits beside the loop settings.
+Stopping releases the media and resets the timeline. Seeking becomes available
+again when the next playback loads its duration.
 The buttons draw icons but keep their words as accessible
 names and tooltips. The single play button is named after the action it
 takes: “播放” while paused or stopped, “暂停” while playing. The range input

@@ -1086,6 +1086,24 @@ test('one round button plays or pauses, and the heard share fills the bar and th
   assert.match(html, /class="listen-stage has-player" style="--progress:25%;"/)
   h.dispose()
 })
+test('stop releases the timeline until replay loads fresh metadata', async () => {
+  const h = harness()
+  await h.select()
+  await h.state.startTrack(h.state.tracks.value[0])
+  const audio = h.audio[0]
+  audio.metadata(); await flush()
+  audio.tick(15)
+  h.state.stop()
+  const stopped = await rendered(h)
+  assert.match(stopped, /class="transport skip-ahead"[^>]* disabled/)
+  assert.match(stopped, /aria-label="播放进度"[^>]* disabled/)
+  assert.match(stopped, /class="track-action" aria-hidden="true">待播放</)
+  await h.state.play()
+  audio.metadata(); await flush()
+  assert.equal(audio.currentTime, 0)
+  assert.doesNotMatch(await rendered(h), /class="transport skip-ahead"[^>]* disabled/)
+  h.dispose()
+})
 test('the 听课文 layout: chevron lesson path, dashed hints, a container breakpoint and a short docked phone player', () => {
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/TextbookAudio.vue'), 'utf8')
   // The current-lesson line keeps the plain " > " text (copy, search, the browser check) but draws a chevron for it.

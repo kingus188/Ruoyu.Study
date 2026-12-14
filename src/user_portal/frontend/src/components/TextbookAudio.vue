@@ -95,7 +95,7 @@
             </label>
           </div>
           <label class="player-progress"><span class="progress-label">播放进度</span>
-            <input aria-label="播放进度" type="range" min="0" :max="duration" step="0.1" :value="position" :aria-valuetext="`${formatTime(position)} / ${formatDuration(duration)}`" @input="seek(Number(($event.target as HTMLInputElement).value))" />
+            <input aria-label="播放进度" type="range" :disabled="!duration" min="0" :max="duration" step="0.1" :value="position" :aria-valuetext="`${formatTime(position)} / ${formatDuration(duration)}`" @input="seek(Number(($event.target as HTMLInputElement).value))" />
           </label>
           <span class="player-time" aria-hidden="true"><span>{{ formatTime(position) }}</span><span>{{ formatDuration(duration) }}</span></span>
           <div class="player-transport">
@@ -171,7 +171,7 @@ function pathParts(path: string) {
 }
 // Use the same playback state in the queue and the player.
 const trackState = computed(() => {
-  if (linkLoading.value || mediaLoading.value) return '加载中'
+  if (linkLoading.value || mediaLoading.value || (playing.value && mediaMessage.value)) return '加载中'
   if (mediaMessage.value) return '播放异常'
   if (playing.value) return '播放中'
   if (duration.value > 0 && position.value >= duration.value) return '已结束'
