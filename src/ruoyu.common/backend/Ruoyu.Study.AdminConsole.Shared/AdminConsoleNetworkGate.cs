@@ -11,6 +11,9 @@ namespace Ruoyu.Study.AdminConsole;
 /// </summary>
 internal sealed class AdminConsoleNetworkGate
 {
+    private const int IPv4MappedPrefixBits = 96;
+    private const string ForwardedForHeader = "X-Forwarded-For";
+
     private static readonly IPNetwork[] ProxyNetworks =
     [
         IPNetwork.Parse("10.0.0.0/8"),
@@ -33,8 +36,8 @@ internal sealed class AdminConsoleNetworkGate
                 _allowedNetworks = [];
                 return;
             }
-            if (network.BaseAddress.IsIPv4MappedToIPv6 && network.PrefixLength >= 96)
-                network = new IPNetwork(network.BaseAddress.MapToIPv4(), network.PrefixLength - 96);
+            if (network.BaseAddress.IsIPv4MappedToIPv6 && network.PrefixLength >= IPv4MappedPrefixBits)
+                network = new IPNetwork(network.BaseAddress.MapToIPv4(), network.PrefixLength - IPv4MappedPrefixBits);
             networks.Add(network);
         }
         _allowedNetworks = networks.ToArray();
@@ -47,7 +50,7 @@ internal sealed class AdminConsoleNetworkGate
 
         var client = Normalize(remote);
         if (IsProxyHop(client)
-            && context.Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
+            && context.Request.Headers.TryGetValue(ForwardedForHeader, out var forwarded))
         {
             // The ingress must replace untrusted XFF; internal hops append to that chain.
             // Never fall back to a permitted proxy address when a supplied header is malformed.
