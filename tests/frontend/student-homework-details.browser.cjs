@@ -17,8 +17,9 @@ const attachments = [
   { kind: 'link', url: 'javascript:alert(1)' },
   { kind: 'link', url: 'https://user:password@example.org/private' },
 ]
+const worksheet = { kind: 'worksheet', id: 'fixture-sheet', displayName: '分数加减练习与计算步骤说明.pdf' }
 const rows = [
-  { title: '分数加减练习：完成课本第 26 页并写出每一步计算过程', attachments, assignmentInstructions: '完成第 1—5 题，写出计算过程。\n遇到困难可以先查看附件和相关链接。', maxScore: 120 },
+  { title: '分数加减练习：完成课本第 26 页并写出每一步计算过程', attachments: [worksheet, ...attachments], assignmentInstructions: '完成第 1—5 题，写出计算过程。\n遇到困难可以先查看附件和相关链接。', maxScore: 120 },
   { title: '阅读理解', status: 3, gradingType: 'Percentage', detail: { imagePaths: ['fixture/submission.svg'], gradeValue: 0, reviewComments: '请订正第 1 题。' } },
   { title: '朗读反馈', status: 3, gradingType: 'CommentOnly', attachments: [attachments[3]], detail: { imagePaths: [], submittedAt: '2026-11-17T16:15:00Z', reviewComments: '停顿自然，继续保持。' } },
   { title: '历史作业', gradingType: null, maxScore: null, attachments: null, detail: { imagePaths: [], assignmentInstructions: '旧版要求仍然显示。' } },
@@ -61,12 +62,19 @@ async function scenario(browser, base, engine, viewport) {
   // Opening a reference link is intercepted before any external network access.
   await context.route('https://example.org/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture reference</title>' }))
   const page = await context.newPage()
+  let sheetRequests = 0
   await page.clock.setFixedTime(new Date(now))
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(blob:|data:)/.test(request.url())) unexpected.push(request.url()) })
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url()), json = value => route.fulfill({ json: value })
     if (url.pathname === '/api/image') return route.fulfill({ contentType: 'image/svg+xml', body: image })
+    if (url.pathname === '/api/homework/fixture-sheet/worksheet') {
+      assert.equal(url.searchParams.get('studentId'), 'fixture-student')
+      assert.ok(route.request().headers().authorization)
+      if (++sheetRequests === 1) return json({ success: false })
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7 synthetic' })
+    }
     if (url.pathname === '/api/homework') return json({ success: true, data: { items: rows, pageMeta: { page: 1, size: 20, totalCount: rows.length, totalPages: 1 } } })
     const row = rows.find(item => url.pathname === '/api/homework/' + item.id || url.pathname === '/api/student/homework/' + item.id + '/calendar')
     if (row) {
@@ -124,12 +132,36 @@ async function scenario(browser, base, engine, viewport) {
       assert.equal(await drawer.locator('.attachment-links a').count(), links.length)
       for (const [n, anchor] of (await drawer.locator('.attachment-links a').all()).entries()) {
         assert.equal(await anchor.getAttribute('href'), links[n].url)
+        assert.equal(await anchor.getAttribute('title'), links[n].url)
+        const url = new URL(links[n].url)
+        assert.equal(await anchor.locator('.link-title').textContent(), links[n].displayName || url.host)
+        assert.equal(await anchor.locator('.link-subtitle').textContent(), links[n].displayName ? url.host : url.pathname + url.search)
         assert.equal(await anchor.getAttribute('rel'), 'noopener noreferrer')
         assert.equal(await anchor.getAttribute('target'), '_blank')
       }
       if (!images.length && !links.length) assert.equal(await drawer.locator('.assignment-attachments').count(), 0, 'legacy empty data leaves no blank section')
       if (index === 0) {
         await snapshot('assignment')
+        const tiles = drawer.locator('.attachment-images button')
+        assert.equal(await tiles.count(), 3)
+        const tops = await tiles.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
+        assert.equal(new Set(tops).size, 1, 'all three thumbnails share a row, even on narrow phones')
+        for (const tile of await tiles.all()) {
+          const image = await tile.locator('img').boundingBox()
+          const caption = await tile.locator('.image-caption').boundingBox()
+          assert.ok(caption.y >= image.y + image.height, 'controls never cover the reference image')
+        }
+        const download = drawer.getByRole('button', { name: '下载题单 PDF' })
+        await download.scrollIntoViewIfNeeded()
+        const row = await drawer.locator('.file-row').boundingBox()
+        await page.mouse.click(row.x + 12, row.y + row.height / 2)
+        await drawer.getByRole('alert').filter({ hasText: '题单下载失败' }).waitFor()
+        await download.focus()
+        const saved = page.waitForEvent('download')
+        await page.keyboard.press('Enter')
+        assert.equal((await saved).suggestedFilename(), worksheet.displayName)
+        assert.equal(sheetRequests, 2)
+        assert.equal(await drawer.locator('.worksheet-download [role="alert"]').count(), 0)
         const previewButton = drawer.getByRole('button', {name:'查看附件图片 2',exact:true})
         await previewButton.focus(); await page.keyboard.press('Enter')
         const preview = page.locator('.image-preview-overlay')
