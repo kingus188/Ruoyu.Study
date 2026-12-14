@@ -71,8 +71,8 @@ test('teachers browse only the selected student and subject, with read-only arch
   await button('查看原图').click()
   const preview = page.locator('.image-preview-overlay')
   await preview.getByText('已显示原图').waitFor()
+  await page.locator('.image-preview-overlay.preview-enter-active').waitFor({ state: 'detached' })
   await page.setViewportSize({ width: 740, height: 320 })
-  await preview.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)))
   const original = await preview.locator('img[alt="原图"]').boundingBox()
   assert(original.height >= 280, 'the paper uses the height of a short landscape screen')
   for (const selector of ['.preview-nav', '.toolbar-actions', '.original-label']) {

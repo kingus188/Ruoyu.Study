@@ -107,7 +107,8 @@
           </div>
         </div>
 
-        <div v-if="imageCount > 1" class="preview-nav">
+        <div v-if="imageCount > 1" class="preview-nav"
+          :class="{ 'is-zoomed': scale > 1, 'is-gesturing': isGesturing }">
           <button type="button" class="nav-btn" aria-label="上一张" @click.stop="prevImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 18 9 12 15 6"/>
@@ -748,6 +749,22 @@ const handleImageLoad = () => {
   width: fit-content;
   gap: 8px;
   z-index: 2;
+  transition: opacity .14s ease-out;
+}
+
+.preview-nav.is-zoomed {
+  background: rgb(0 0 0 / 57%);
+  color: white;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 65%);
+}
+
+.preview-nav.is-zoomed .nav-counter { font-weight: 600; }
+
+/* A brief tap should not flash the controls. A sustained press reveals the whole picture. */
+.preview-nav.is-gesturing:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: .08s;
 }
 
 .preview-hint {
