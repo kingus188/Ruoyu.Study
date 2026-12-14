@@ -239,6 +239,23 @@ test('a mouse drag pans a zoomed mistake before an edge swipe selects the next i
   } finally { h.stop() }
 })
 
+test('a wide image can pan clear of the side controls before a swipe changes the page', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, { galleryGestures: true })
+    p.ui.panAreaRef.value = { clientWidth: 240 }
+    p.stage.offsetWidth = 240
+    for (let i = 0; i < 4; i++) p.ui.zoomIn()
+    p.ui.handleTouchStart(touches([300, 400]))
+    p.ui.handleTouchEnd(release(180, 400))
+    assert.equal(p.ui.currentIndex.value, 0)
+    assert.equal(p.stage.style.transform, css(-120, 0, 2))
+    p.ui.handleTouchStart(touches([300, 400]))
+    p.ui.handleTouchEnd(release(220, 400))
+    assert.equal(p.ui.currentIndex.value, 1)
+  } finally { h.stop() }
+})
+
 test('the blurred placeholder leaves the preview once the full image has loaded', async () => {
   const h = harness()
   try {
