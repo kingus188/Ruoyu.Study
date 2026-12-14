@@ -28,6 +28,11 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
 
     /// <summary>Largest accepted duration or goal, in milliseconds (24 hours).</summary>
     private const long MaxDurationMilliseconds = 86_400_000;
+
+    private const string DetailFields = "studentId:g today:d trackingFrom:d date:d listenedMs:n? completed:b page:n pageSize:n totalCount:n";
+    private const string CalendarFields = "studentId:g today:d trackingFrom:d month:m";
+    private const string DetailItemFields = "id:g startedAt:t documentTitle:s scopePath:s nodePath:s fileName:s listenedMs:n";
+    private const string CalendarDayFields = "date:d listenedMs:n? completed:b state:s";
     public async Task<IActionResult> ReadAsync(Guid student, string path, bool details, CancellationToken ct)
     {
         try
@@ -37,12 +42,12 @@ public sealed class ListeningCalendarProxy(IHttpClientFactory clients)
             if (response.StatusCode != System.Net.HttpStatusCode.OK) return Error((int)response.StatusCode is 400 or 404 ? (int)response.StatusCode : 503);
             var root = await response.Content.ReadFromJsonAsync<JsonObject>(ct);
             if (root?["success"]?.GetValue<bool>() != true || root["data"] is not JsonObject data || data["studentId"]?.GetValue<Guid>() != student) return Error(503);
-            var result = Fields(data, details ? "studentId:g today:d trackingFrom:d date:d listenedMs:n? completed:b page:n pageSize:n totalCount:n" : "studentId:g today:d trackingFrom:d month:m");
+            var result = Fields(data, details ? DetailFields : CalendarFields);
             CopyGoal(data, result);
             var list = data[details ? "items" : "days"] as JsonArray ?? throw new JsonException();
             if (list.Count > (details ? MaxDetailItemCount : MaxCalendarDayCount)) throw new JsonException();
             result[details ? "items" : "days"] = new JsonArray(list.Select(item => Fields(item as JsonObject ?? throw new JsonException(),
-                details ? "id:g startedAt:t documentTitle:s scopePath:s nodePath:s fileName:s listenedMs:n" : "date:d listenedMs:n? completed:b state:s")).Cast<JsonNode?>().ToArray());
+                details ? DetailItemFields : CalendarDayFields)).Cast<JsonNode?>().ToArray());
             return new OkObjectResult(new JsonObject { ["success"] = true, ["data"] = result });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
