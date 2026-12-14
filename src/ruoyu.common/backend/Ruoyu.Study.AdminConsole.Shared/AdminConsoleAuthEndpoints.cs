@@ -11,13 +11,19 @@ namespace Ruoyu.Study.AdminConsole;
 
 internal static class AdminConsoleAuthEndpoints
 {
+    private const string AuthorizationHeader = "Authorization";
+    private const string UnauthorizedError = "unauthorized";
+    private const string SignInFailedError = "sign_in_failed";
+    private const string LogoutFailedError = "logout_failed";
+    private const int LogoutKeyBytes = 32;
+
     internal static void Map(RouteGroupBuilder routes)
     {
         routes.MapGet("/start", StartAsync);
         // The OIDC handler normally intercepts these paths before endpoint routing.
-        routes.MapGet("/callback", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, "sign_in_failed"));
-        routes.MapGet("/logout/return", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, "logout_failed"));
-        routes.MapGet("/signin-failed", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, "sign_in_failed"));
+        routes.MapGet("/callback", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, SignInFailedError));
+        routes.MapGet("/logout/return", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, LogoutFailedError));
+        routes.MapGet("/signin-failed", (HttpContext context, AdminConsolePortal portal) => RedirectError(context, portal, SignInFailedError));
         routes.MapGet("/session", SessionAsync);
         routes.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>
             Results.Json(new { token = WithAnonymousUser(context, () => antiforgery.GetAndStoreTokens(context)).RequestToken }));
@@ -37,7 +43,7 @@ internal static class AdminConsoleAuthEndpoints
         var target = returns.Count == 0 ? "/" : returns.ToString();
         if (returns.Count > 1 || (returns.Count == 1 && target != portal.LandingPath))
         {
-            RedirectError(context, portal, "sign_in_failed");
+            RedirectError(context, portal, SignInFailedError);
             return;
         }
 
@@ -53,9 +59,9 @@ internal static class AdminConsoleAuthEndpoints
 
     private static async Task SessionAsync(HttpContext context, AdminConsolePortal portal)
     {
-        if (context.Request.Headers.ContainsKey("Authorization"))
+        if (context.Request.Headers.ContainsKey(AuthorizationHeader))
         {
-            await AdminConsoleResponses.WriteAsync(context.Response, StatusCodes.Status401Unauthorized, "unauthorized", context.RequestAborted);
+            await AdminConsoleResponses.WriteAsync(context.Response, StatusCodes.Status401Unauthorized, UnauthorizedError, context.RequestAborted);
             return;
         }
 
@@ -75,9 +81,9 @@ internal static class AdminConsoleAuthEndpoints
     private static async Task<IResult> LogoutAsync(
         HttpContext context, AdminConsolePortal portal, IAntiforgery antiforgery, AdminConsoleLogoutStore logouts)
     {
-        if (context.Request.Headers.ContainsKey("Authorization"))
+        if (context.Request.Headers.ContainsKey(AuthorizationHeader))
         {
-            await AdminConsoleResponses.WriteAsync(context.Response, StatusCodes.Status401Unauthorized, "unauthorized", context.RequestAborted);
+            await AdminConsoleResponses.WriteAsync(context.Response, StatusCodes.Status401Unauthorized, UnauthorizedError, context.RequestAborted);
             return Results.Empty;
         }
 
@@ -91,7 +97,7 @@ internal static class AdminConsoleAuthEndpoints
         if (AdminConsoleTicketStore.WasRevoked(context) && result.Properties?.GetTokenValue("id_token") is { Length: > 0 }
             && context.RequestServices.GetService<AdminConsoleOidcConfiguration>() is { } configuration)
         {
-            var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(LogoutKeyBytes));
             var properties = new AuthenticationProperties { RedirectUri = portal.LandingPath };
             properties.Items[AdminConsoleOidcEvents.LogoutKey] = key;
             string? redirect = null;
@@ -125,7 +131,7 @@ internal static class AdminConsoleAuthEndpoints
         var redirect = string.IsNullOrEmpty(key) ? null : logouts.TakeRedirect(key);
         if (redirect is null)
         {
-            RedirectError(context, portal, "logout_failed");
+            RedirectError(context, portal, LogoutFailedError);
             return Results.Empty;
         }
 
