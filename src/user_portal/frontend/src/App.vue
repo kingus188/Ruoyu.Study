@@ -492,6 +492,9 @@ const dismissTip = () => {
 .listening-area > .listening-calendar { margin-bottom: 6px; }
 
 @media (min-width: 1024px) {
+  .ip-page:has(.listening-area) > .daily-modules { max-width: none; }
+  .listening-area :deep(.checkin-strip) { padding-block: 9px; }
+  .listening-area :deep(.checkin-copy) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
   .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
   :global(.portal-view:has(.vocabulary-area)) { padding-block: clamp(14px, 2.5vh, 28px); }
   :global(.portal-view:has(.ai-tutor.is-inline)) { padding: 8px clamp(20px, 2vw, 32px) 16px; }

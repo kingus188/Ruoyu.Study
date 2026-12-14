@@ -486,7 +486,7 @@ export function useTextbookAudio() {
     syncMediaSession()
   }
   function stop() {
-    endSession(); clearPlayback(); position.value = 0
+    endSession(); clearPlayback(); position.value = 0; duration.value = 0
   }
   function setSpeed(value: number) {
     if (!speeds.includes(value)) return

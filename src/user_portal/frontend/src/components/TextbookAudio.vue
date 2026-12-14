@@ -10,7 +10,10 @@
       </div>
       <div v-show="!selectedNode || pickerOpen" class="audio-picker">
         <div v-if="documents.length" class="picker-step">
-          <h3 class="step-label">选择教材</h3>
+          <div class="picker-heading">
+            <h3 class="step-label">选择教材</h3>
+            <button v-if="selectedNode" class="summary-change" type="button" @click="pickerOpen = false">收起目录</button>
+          </div>
           <div class="book-list" role="radiogroup" aria-label="教材">
             <button v-for="item in documents" :key="item.id" type="button" role="radio" class="book-card" :class="{ selected: documentId === item.id }"
               :aria-checked="documentId === item.id" :data-document-id="item.id" :disabled="loading === 'documents'" @click="chooseDocument(item.id)">
@@ -52,46 +55,66 @@
               <p v-else-if="!selectedNode" class="audio-hint">请选择一个单元开始收听</p>
               <template v-else>
                 <p v-if="!tracks.length" class="audio-hint">这篇课文暂无录音，可选择其他课文</p>
-                <ol v-else class="audio-tracks" aria-label="课文录音">
-                  <li v-for="(track, index) in tracks" :key="track.id">
-                    <button type="button" class="audio-track" :class="{ selected: selectedTrack?.id === track.id }" :aria-pressed="selectedTrack?.id === track.id" :aria-label="`播放 ${audioTitle(track.fileName)}`" @click="chooseTrack(track)">
-                      <span class="track-number" aria-hidden="true"><span v-if="selectedTrack?.id === track.id" class="eq"><i></i><i></i><i></i></span><template v-else>{{ index + 1 }}</template></span>
-                      <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong><small v-if="track.nodeId !== queueNodeId">{{ track.nodeName }}</small></span>
-                      <!-- The row being heard says so in words; the others show a play glyph that lights up on hover. -->
-                      <span class="track-action" aria-hidden="true">{{ selectedTrack?.id === track.id ? trackState : '' }}</span>
-                    </button>
-                  </li>
-                </ol>
+                <div v-else class="queue">
+                  <div class="queue-heading">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 5h16M3 11h10M3 17h6M17 18V9l4 2"/><ellipse cx="14" cy="18" rx="3" ry="2.5"/>
+                    </svg>
+                    <h3>播放列表</h3>
+                    <span>{{ tracks.length }} 条录音</span>
+                  </div>
+                  <ol class="audio-tracks" aria-label="课文录音">
+                    <li v-for="(track, index) in tracks" :key="track.id">
+                      <button type="button" class="audio-track" :class="{ selected: selectedTrack?.id === track.id }" :aria-pressed="selectedTrack?.id === track.id" :aria-label="`播放 ${audioTitle(track.fileName)}`" @click="chooseTrack(track)">
+                        <span class="track-number" aria-hidden="true"><span v-if="selectedTrack?.id === track.id" class="eq"><i></i><i></i><i></i></span><template v-else>{{ String(index + 1).padStart(2, '0') }}</template></span>
+                        <span class="track-copy"><strong>{{ audioTitle(track.fileName) }}</strong><small v-if="track.nodeId !== queueNodeId">{{ track.nodeName }}</small></span>
+                        <!-- The row being heard says so in words; the others show a play glyph that lights up on hover. -->
+                        <span class="track-action" aria-hidden="true">{{ selectedTrack?.id === track.id ? trackState : '' }}</span>
+                      </button>
+                    </li>
+                  </ol>
+                </div>
               </template>
             </div>
           </template>
         </div>
         <section v-if="selectedTrack" ref="playerPanel" class="audio-player" data-defer-update aria-label="当前录音播放器">
           <div class="player-head">
-            <span class="player-cover" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i></span></span>
-            <div class="player-title"><span>正在听</span><h3>{{ audioTitle(selectedTrack.fileName) }}</h3><p>{{ pathParts(selectedTrack.nodePath).join(' · ') }}</p></div>
-          </div>
-          <label class="player-progress"><span class="progress-label">播放进度</span>
-            <input aria-label="播放进度" type="range" min="0" :max="duration" step="0.1" :value="position" :aria-valuetext="`${formatTime(position)} / ${formatDuration(duration)}`" @input="seek(Number(($event.target as HTMLInputElement).value))" />
-          </label>
-          <span class="player-time" aria-hidden="true"><span>{{ formatTime(position) }}</span><span>{{ formatDuration(duration) }}</span></span>
-          <!-- Icon buttons keep their words as the accessible name; the glyph is drawn by CSS. One button plays or pauses. -->
-          <div class="player-transport">
-            <button type="button" class="transport stop" title="停止" @click="stop">停止</button>
-            <button type="button" class="transport prev" title="上一首" :disabled="!canPrevious || !!loading" @click="previous">上一首</button>
-            <button type="button" class="transport toggle" :class="playing ? 'pause' : 'play'" :title="playing ? '暂停' : '播放'" @click="playing ? pause() : resume()">{{ playing ? '暂停' : '播放' }}</button>
-            <button type="button" class="transport next" title="下一首" :disabled="!canNext || !!loading" @click="next">下一首</button>
+            <span class="player-state" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i></span>{{ trackState }}</span>
+            <div class="player-cover" aria-hidden="true">
+              <span class="record"><span class="record-label"></span></span>
+            </div>
+            <div class="player-title">
+              <h3 :title="audioTitle(selectedTrack.fileName)">{{ audioTitle(selectedTrack.fileName) }}</h3>
+              <p>{{ pathParts(selectedTrack.nodePath).join(' · ') }}</p>
+            </div>
             <label class="player-speed"><span>速度</span>
               <select aria-label="速度" :value="speed" @change="setSpeed(Number(($event.target as HTMLSelectElement).value))">
                 <option v-for="value in speeds" :key="value" :value="value">{{ value }}×</option>
               </select>
             </label>
           </div>
+          <label class="player-progress"><span class="progress-label">播放进度</span>
+            <input aria-label="播放进度" type="range" :disabled="!duration" min="0" :max="duration" step="0.1" :value="position" :aria-valuetext="`${formatTime(position)} / ${formatDuration(duration)}`" @input="seek(Number(($event.target as HTMLInputElement).value))" />
+          </label>
+          <span class="player-time" aria-hidden="true"><span>{{ formatTime(position) }}</span><span>{{ formatDuration(duration) }}</span></span>
+          <div class="player-transport">
+            <button type="button" class="transport skip-back" title="后退 10 秒" aria-label="后退 10 秒" :disabled="!duration || position <= 0 || linkLoading" @click="seek(position - 10)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1-.6 7M4 3.5V8h4.5"/></svg>10
+            </button>
+            <button type="button" class="transport prev" title="上一首" :disabled="!canPrevious || !!loading" @click="previous">上一首</button>
+            <button type="button" class="transport toggle" :class="playing ? 'pause' : 'play'" :title="playing ? '暂停' : '播放'" @click="playing ? pause() : resume()">{{ playing ? '暂停' : '播放' }}</button>
+            <button type="button" class="transport next" title="下一首" :disabled="!canNext || !!loading" @click="next">下一首</button>
+            <button type="button" class="transport skip-ahead" title="前进 10 秒" aria-label="前进 10 秒" :disabled="!duration || position >= duration || linkLoading" @click="seek(position + 10)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a9 9 0 1 0 .6 7M20 3.5V8h-4.5"/></svg>10
+            </button>
+          </div>
           <div class="player-options">
+            <button type="button" class="transport stop" title="停止" @click="stop" aria-label="停止">停止</button>
             <label class="player-toggle"><input type="checkbox" :checked="continuous" @change="setContinuous(($event.target as HTMLInputElement).checked)" /><span>自动连播</span></label>
             <label class="player-toggle"><input type="checkbox" :checked="loop" @change="setLoop(($event.target as HTMLInputElement).checked)" /><span>单曲循环</span></label>
           </div>
-          <p class="player-status" :class="{ alert: !!mediaMessage, quiet: !mediaMessage && !linkLoading && !mediaLoading }" role="status" aria-live="polite">{{ mediaMessage || (linkLoading ? '正在获取播放链接…' : mediaLoading ? '正在加载录音…' : playing ? '播放中' : '已暂停；点击播放可继续') }}</p>
+          <p class="player-status" :class="{ alert: !!mediaMessage, quiet: !mediaMessage && !linkLoading && !mediaLoading }" role="status" aria-live="polite">{{ mediaMessage || (linkLoading ? '正在获取播放链接…' : mediaLoading ? '正在加载录音…' : trackState) }}</p>
         </section>
       </div>
     </template>
@@ -146,8 +169,14 @@ function label(name: string) {
 function pathParts(path: string) {
   return path.split(/\s*>\s*/).filter(Boolean)
 }
-// What the playing row says about itself; the player keeps the longer status line.
-const trackState = computed(() => playing.value ? '播放中' : linkLoading.value || mediaLoading.value ? '加载中' : '已暂停')
+// Use the same playback state in the queue and the player.
+const trackState = computed(() => {
+  if (linkLoading.value || mediaLoading.value || (playing.value && mediaMessage.value)) return '加载中'
+  if (mediaMessage.value) return '播放异常'
+  if (playing.value) return '播放中'
+  if (duration.value > 0 && position.value >= duration.value) return '已结束'
+  return position.value > 0 ? '已暂停' : '待播放'
+})
 function bookFacts(item: TextbookDocument) {
   return [item.subject, item.grade, `${item.audioCount} 条录音`].filter(Boolean).join(' · ')
 }
@@ -263,46 +292,45 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lesson-node.selected, .lesson-node.selected:hover:not(:disabled) { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-surface-elevated); }
 .lesson-node.selected .lesson-count { color: inherit; opacity: 0.8; }
 
-/* One line once a lesson is chosen: book, lesson path and a way back to the picker. */
-.outline-summary { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 14px 12px 12px;
-  border: 1px solid color-mix(in srgb, var(--color-brand) 40%, var(--color-border)); border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated)); box-shadow: var(--shadow-rest); }
+.picker-heading { display: flex; align-items: center; justify-content: space-between; }
+/* The lesson path stays separate from the queue when the directory folds. */
+.outline-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 16px; scroll-margin-top: 12px; }
+.outline-summary .summary-icon { background: transparent; color: var(--color-brand); width: 26px; }
+.summary-icon :deep(svg) { width: 24px; height: 24px; }
 .summary-copy { min-width: 0; display: grid; gap: 2px; line-height: 1.45; }
-.summary-copy small { font-size: 12px; color: var(--color-text-tertiary); overflow-wrap: anywhere; }
-.summary-path { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.summary-copy small { font-size: 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.summary-path { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 /* The path keeps its plain " > " text for copy and search; a small chevron draws the step instead. */
 .path-sep { display: inline-block; width: 10px; height: 14px; vertical-align: -1px; overflow: hidden; color: transparent; font-size: 0; }
 .path-sep::before { content: ""; display: block; width: 10px; height: 14px; background: var(--color-text-tertiary);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 4 4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 4 4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat; }
-.summary-change { min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--color-brand); }
+.summary-change { min-height: 38px; padding: 0 17px; border-radius: var(--radius-full); font-size: 13px; font-weight: 600; color: var(--color-brand); }
 
-/* Playlist and player: one column on phones, side by side once there is room so the controls never scroll away. */
-.listen-stage { min-width: 0; }
-.listen-main { min-width: 0; }
-.audio-list { min-width: 0; }
-.audio-tracks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.audio-track { position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 14px; padding: 13px 14px 13px 16px; border-radius: var(--radius-lg); text-align: left; box-shadow: var(--shadow-rest);
-  transition: border-color 160ms var(--ease-out-quart), background-color 160ms var(--ease-out-quart), box-shadow 200ms var(--ease-out-quart), transform 160ms var(--ease-out-quart); }
-@media (hover: hover) { .audio-track:hover:not(:disabled) { transform: translateY(-1px); background: var(--color-surface-elevated); box-shadow: var(--shadow-hover); } }
-.audio-track:active:not(:disabled) { transform: translateY(0); }
-.audio-track.selected, .audio-track.selected:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-brand) 55%, transparent); background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated)); }
-/* The row being heard carries a thin bar of how far it has played. */
-.audio-track.selected::after { content: ""; position: absolute; left: 0; bottom: 0; width: var(--progress); height: 3px; background: var(--color-brand); transition: width 240ms linear; }
-.track-number { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--color-surface-subtle); color: var(--color-text-tertiary); font-family: var(--font-mono); font-size: 12px; }
-.audio-track.selected .track-number { background: var(--color-brand); color: var(--color-surface-elevated); }
+/* A single queue surface keeps long Unit lists easy to scan. */
+.listen-stage, .listen-main, .audio-list { min-width: 0; }
+.queue { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--paper-high); box-shadow: var(--shadow-rest); overflow: hidden; }
+.queue-heading { display: flex; align-items: center; gap: 10px; padding: 20px 22px; border-bottom: 1px solid var(--color-border-subtle); }
+.queue-heading svg { color: var(--color-brand); }
+.queue-heading h3 { font-size: 16px; font-weight: 600; }
+.queue-heading span { margin-left: auto; font-size: 13px; color: var(--color-text-tertiary); }
+.audio-tracks { list-style: none; margin: 0; padding: 0; }
+.audio-tracks li + li { border-top: 1px solid var(--color-border-subtle); }
+.audio-track { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 22px; text-align: left; border: 0; border-radius: 0; transition: background-color .2s var(--ease-out-quart); }
+.audio-track:focus-visible { outline-offset: -3px; }
+.audio-track.selected, .audio-track.selected:hover:not(:disabled) { background: linear-gradient(var(--color-brand-light), var(--color-brand-light)) left bottom / var(--progress) 2px no-repeat, var(--role-accent-soft); color: var(--color-brand); box-shadow: inset 3px 0 var(--color-brand); }
+.track-number { flex: 0 0 25px; display: grid; place-items: center; color: var(--color-text-tertiary); font: 13px var(--font-mono); }
+.selected .track-number { color: var(--color-brand); }
 .track-copy { min-width: 0; flex: 1; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .track-copy strong { font-size: 15px; font-weight: 500; line-height: 1.45; }
 .audio-track.selected .track-copy strong { font-weight: 600; }
-.track-copy small { font-size: 12px; color: var(--color-text-tertiary); }
-/* Other rows: a round play mark that fills with the brand on hover. The playing row: a 播放中 / 已暂停 pill. */
-.track-action { flex-shrink: 0; position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--color-border); border-radius: 50%; font-size: 0; color: var(--color-text-tertiary);
-  transition: color 160ms, background-color 160ms, border-color 160ms; }
-.track-action::before { content: ""; width: 9px; height: 10px; margin-left: 2px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-@media (hover: hover) { .audio-track:hover:not(:disabled) .track-action { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-surface-elevated); } }
-.audio-track.selected .track-action, .audio-track.selected:hover:not(:disabled) .track-action { width: auto; height: auto; padding: 4px 10px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600;
-  color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 10%, transparent); }
-.audio-track.selected .track-action::before { display: none; }
+.track-copy small { font-size: 12px; line-height: 1.4; color: var(--color-text-tertiary); }
+.track-action { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--color-text-tertiary); }
+.audio-track:not(.selected) .track-action::before { content: ""; width: 11px; height: 12px; margin-left: 2px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (hover: hover) {
+  .audio-track:not(.selected):hover .track-action { background: var(--color-brand); color: var(--paper-high); }
+}
+.audio-track.selected .track-action { width: auto; font-size: 12px; font-weight: 600; color: var(--color-brand); }
 /* Equalizer bars: still while paused, moving while the recording plays. */
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
 .eq i { width: 3px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: bottom; transform: scaleY(0.45); }
@@ -315,75 +343,94 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .playing .eq i:nth-child(4) { animation-delay: -150ms; }
 @keyframes eq-bounce { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 
-/* Player card */
-.audio-player { margin-top: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
-.player-head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px; }
-.player-cover { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; color: var(--color-surface-elevated);
-  background: linear-gradient(145deg, var(--color-brand-light), var(--color-brand)); box-shadow: 0 8px 18px -10px var(--color-brand); }
-.player-cover .eq { gap: 3px; height: 20px; }
-.player-cover .eq i { width: 4px; border-radius: 2px; }
-.player-title { min-width: 0; }
-.player-title > span { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: var(--color-brand); }
-.player-title h3 { margin-top: 2px; font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.player-title p { margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); overflow-wrap: anywhere; }
-.player-progress { position: relative; display: block; margin-top: 18px; }
-.progress-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.player-progress input { display: block; width: 100%; height: 20px; margin: 0; background: transparent; cursor: pointer; appearance: none; -webkit-appearance: none; }
-.player-progress input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px;
-  background: linear-gradient(to right, var(--color-brand) var(--progress), color-mix(in srgb, var(--color-text-primary) 12%, transparent) var(--progress)); }
-.player-progress input::-moz-range-track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-text-primary) 12%, transparent); }
-.player-progress input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--color-brand); }
-.player-progress input::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; border: 3px solid var(--color-brand); border-radius: 50%; background: var(--color-surface-elevated);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18); appearance: none; -webkit-appearance: none; transition: transform 160ms var(--ease-out-quart); }
-.player-progress input::-moz-range-thumb { width: 10px; height: 10px; border: 3px solid var(--color-brand); border-radius: 50%; background: var(--color-surface-elevated); box-shadow: 0 1px 4px rgb(0 0 0 / 0.18); }
-.player-progress input:hover::-webkit-slider-thumb, .player-progress input:active::-webkit-slider-thumb { transform: scale(1.15); }
-.player-progress input:focus-visible { outline-offset: 2px; border-radius: 999px; }
-/* Heard time under the start of the bar, length under its end. */
-.player-time { display: flex; justify-content: space-between; margin-top: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
-/* Transport: 停止 at the left edge and the speed pill at the right frame 上一首 / 播放·暂停 / 下一首 in the middle. */
-.player-transport { display: grid; grid-template-columns: minmax(max-content, 1fr) auto auto auto minmax(max-content, 1fr); align-items: center; gap: 4px; max-width: 420px; margin: 8px auto 16px; }
-.transport { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-color: transparent; border-radius: 50%; background: transparent;
-  color: var(--color-text-secondary); font-size: 0; line-height: 0; transition: background-color 160ms, color 160ms, border-color 160ms, transform 160ms var(--ease-out-quart); }
-/* The glyph is laid out of flow: the hidden words would otherwise take a grid row and push it upward. */
-.transport::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
-@media (hover: hover) { .transport:hover:not(:disabled) { border-color: transparent; background: var(--color-surface-subtle); color: var(--color-text-primary); } }
-.transport:active:not(:disabled) { transform: scale(0.94); }
-.transport.stop { justify-self: start; }
-.transport.stop::before { width: 16px; height: 16px; }
-.transport.toggle, .transport.toggle:hover:not(:disabled) { width: 60px; height: 60px; margin-inline: 4px; border-color: var(--color-brand); background: var(--color-brand); color: var(--color-surface-elevated);
-  box-shadow: 0 10px 22px -12px var(--color-brand); }
-.transport.toggle::before { width: 24px; height: 24px; }
-@media (hover: hover) { .transport.toggle:hover:not(:disabled) { background: var(--color-brand-light); color: var(--color-surface-elevated); } }
+/* The record label turns with playback, while the grooves reflect a fixed light. */
+.audio-player {
+  --deck: color-mix(in srgb, var(--ink) 78%, var(--color-brand));
+  --bright: var(--paper-high);
+  --soft: color-mix(in srgb, var(--bright) 76%, transparent);
+  --hairline: color-mix(in srgb, var(--bright) 16%, transparent);
+  --highlight: color-mix(in srgb, var(--gold) 55%, var(--paper-high));
+  color: var(--bright);
+  background: radial-gradient(ellipse at 50% 0, var(--color-brand-light) -40%, transparent 70%), var(--deck);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-hover);
+  margin-top: 16px;
+  padding: 20px clamp(22px, 3cqi, 34px) 12px;
+}
+.audio-player :focus-visible { outline-color: var(--highlight); }
+.player-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.player-state { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 500; color: var(--soft); }
+.player-state .eq { color: var(--highlight); height: 15px; }
+.player-cover { grid-column: 1 / -1; justify-self: center; width: clamp(128px, 19vh, 182px); }
+.record {
+  --disc: color-mix(in srgb, var(--ink) 50%, black);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 2px, rgba(255,255,255,.09) 2.5px, transparent 3px),
+    conic-gradient(from 20deg, var(--disc), rgba(255,255,255,.18) 12%, var(--disc) 24% 49%, rgba(255,255,255,.14) 62%, var(--disc) 75%),
+    var(--disc);
+  box-shadow: inset 0 0 0 4px var(--disc), 0 0 0 1px var(--hairline), 0 14px 24px rgba(0,0,0,.33);
+}
+.record-label {
+  width: 40%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--deck) 0 6%, var(--highlight) 7% 9%, transparent 10% 58%, var(--highlight) 59% 60%, transparent 61%),
+    linear-gradient(30deg, var(--seal) 30%, var(--gold) 30% 35%, var(--highlight) 35% 40%, var(--color-accent-orange) 40%);
+  box-shadow: 0 0 0 4px var(--disc);
+  animation: spin-label 7s linear infinite paused;
+}
+.playing .record-label { animation-play-state: running; }
+@keyframes spin-label { to { transform: rotate(1turn); } }
+.player-title { grid-column: 1 / -1; min-width: 0; text-align: center; }
+.player-title h3 { font: 600 22px/1.35 var(--font-display); overflow-wrap: anywhere; }
+.player-title p { margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere; }
+.player-speed { grid-area: 1 / 2; position: relative; }
+.player-speed > span, .progress-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.player-speed select { padding: 6px 24px 6px 12px; background: var(--hairline); border: 0; border-radius: var(--radius-full); color: var(--bright); font-size: 13px; cursor: pointer; appearance: none; }
+.player-speed option { color: var(--ink); background: var(--paper-high); }
+.player-speed::after { content: ''; position: absolute; right: 12px; width: 5px; height: 5px; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); pointer-events: none; }
+.player-progress { display: block; margin-top: 8px; }
+.player-progress input { display: block; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+.player-progress input::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-full); background: linear-gradient(to right, var(--highlight) var(--progress), var(--hairline) var(--progress)); }
+.player-progress input::-moz-range-track { height: 4px; border-radius: var(--radius-full); background: var(--hairline); }
+.player-progress input::-moz-range-progress { height: 4px; background: var(--highlight); }
+.player-progress input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; margin-top: -4.5px; border-radius: 50%; background: var(--bright); }
+.player-progress input::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--bright); }
+.player-time { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.player-transport { display: flex; justify-content: space-between; align-items: center; max-width: 360px; margin: 4px auto 16px; }
+.transport { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bright); font-size: 0; transition: background-color .2s var(--ease-out-quart), transform .2s var(--ease-out-quart); }
+.transport::before { content: ""; position: absolute; inset: 0; margin: auto; width: 24px; height: 24px; background: currentColor; mask: var(--glyph) center / contain no-repeat; }
+.transport:hover:not(:disabled) { background: var(--hairline); }
+.transport:active:not(:disabled) { transform: scale(.94); }
+.transport.toggle, .transport.toggle:hover:not(:disabled) { width: 60px; height: 60px; color: var(--deck); background: var(--bright); }
+.transport.toggle::before { width: 28px; height: 28px; }
+.transport.skip-back, .transport.skip-ahead { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.skip-back::before, .skip-ahead::before { display: none; }
+.transport svg { position: absolute; width: 26px; height: 26px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .prev { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='5' width='2.4' height='14' rx='1'/%3E%3Cpath d='M19 6.2v11.6a1 1 0 0 1-1.5.9L9 12.9a1 1 0 0 1 0-1.8l8.5-5.8a1 1 0 0 1 1.5.9z'/%3E%3C/svg%3E"); }
 .next { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='16.6' y='5' width='2.4' height='14' rx='1'/%3E%3Cpath d='M5 6.2v11.6a1 1 0 0 0 1.5.9l8.5-5.8a1 1 0 0 0 0-1.8L6.5 5.3A1 1 0 0 0 5 6.2z'/%3E%3C/svg%3E"); }
 .play { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.3v13.4a1 1 0 0 0 1.5.9l10-6.7a1 1 0 0 0 0-1.7L9.5 4.4A1 1 0 0 0 8 5.3z'/%3E%3C/svg%3E"); }
 .pause { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='5' width='4' height='14' rx='1.2'/%3E%3Crect x='14' y='5' width='4' height='14' rx='1.2'/%3E%3C/svg%3E"); }
 .stop { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6.5' y='6.5' width='11' height='11' rx='2'/%3E%3C/svg%3E"); }
-/* Speed as a pill at the right end of the transport; its word stays for screen readers through the select's label. */
-.player-speed { justify-self: end; position: relative; gap: 0; }
-.player-speed > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.player-speed select { padding: 6px 24px 6px 10px; border-radius: 999px; background: var(--color-surface-subtle) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 7px center / 13px;
-  font-family: var(--font-mono); font-size: 12px; cursor: pointer; appearance: none; -webkit-appearance: none; }
-/* Options: continuous play and single loop as switches. */
-.player-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; padding-top: 14px; border-top: 1px solid var(--color-border); }
-.player-options label { min-height: 30px; color: var(--color-text-primary); }
-.player-toggle { flex-direction: row-reverse; gap: 8px; cursor: pointer; white-space: nowrap; }
-.player-toggle input { flex-shrink: 0; width: 34px; height: 20px; margin: 0; border-radius: 999px; cursor: pointer; appearance: none; -webkit-appearance: none;
-  background: radial-gradient(circle, #fff 0 6.5px, transparent 7.5px) no-repeat left 1px center / 18px 18px, color-mix(in srgb, var(--color-text-primary) 18%, transparent);
-  transition: background-position 180ms var(--ease-out-quart), background-color 180ms; }
-.player-toggle input:checked { background: radial-gradient(circle, #fff 0 6.5px, transparent 7.5px) no-repeat right 1px center / 18px 18px, var(--color-brand); }
-.player-toggle:hover input:not(:checked) { background-color: color-mix(in srgb, var(--color-text-primary) 26%, transparent); }
-.player-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; min-height: 1.6em; color: var(--color-text-secondary); font-size: 12px; line-height: 1.6; text-align: center; }
-.player-status::before { content: ""; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-tertiary); }
-.playing .player-status::before { background: var(--color-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand) 18%, transparent); }
-.player-status.alert { color: var(--color-accent-red); }
-.player-status.alert::before { background: var(--color-accent-red); box-shadow: none; }
-/* Beside the playlist once the page has room: the player stays in view while the list scrolls. */
-@container (min-width: 760px) {
-  .listen-stage.has-player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); align-items: start; gap: 20px; }
-  .has-player .audio-player { position: sticky; top: 16px; margin-top: 0; }
-  .has-player .player-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .has-player .player-options label { justify-content: space-between; }
+.player-options { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--hairline); padding-top: 8px; gap: 6px; }
+.transport.stop { display: flex; gap: 4px; width: auto; font-size: 12px; color: var(--soft); border-radius: var(--radius-sm); }
+.transport.stop::before { position: static; width: 18px; height: 18px; }
+.player-toggle { gap: 7px; min-height: 44px; color: var(--bright); cursor: pointer; white-space: nowrap; font-size: 12px; }
+.player-toggle input { appearance: none; margin: 0; width: 30px; height: 18px; border-radius: var(--radius-full); cursor: pointer; background: var(--hairline); }
+.player-toggle input::before { content: ""; display: block; width: 12px; height: 12px; margin: 3px; border-radius: 50%; background: var(--bright); transition: transform .2s var(--ease-out-quart); }
+.player-toggle input:checked { background: var(--highlight); }
+.player-toggle input:checked::before { transform: translateX(12px); background: var(--deck); }
+.player-status { font-size: 13px; text-align: center; color: var(--soft); }
+.player-status.alert { color: var(--color-accent-orange-border); }
+.player-status.quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 768px) {
+  @container (min-width: 640px) {
+    .listen-stage.has-player { display: grid; grid-template-columns: max(292px, 41%) minmax(0, 1fr); align-items: start; gap: clamp(12px, 2cqi, 20px); }
+    .has-player .listen-main { grid-area: 1 / 2; }
+    .has-player .audio-player { grid-area: 1 / 1; position: sticky; top: 14px; margin-top: 0; }
+  }
 }
 @media (max-width: 767px) {
   .book-list, .lesson-picker { grid-template-columns: minmax(0, 1fr); }
@@ -394,37 +441,45 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   .unit-head { padding: 6px 8px; }
   .unit-head strong { font-size: 16px; }
   .unit-sections { padding: 0 6px; }
-  .audio-track { padding: 11px 12px 11px 14px; gap: 12px; }
-  .audio-track:hover:not(:disabled) { transform: none; }
-  /* The player docks above the tab bar while the playlist scrolls; it keeps to four short rows. */
-  .audio-player { position: sticky; bottom: 0; z-index: 2; margin-top: 14px; padding: 12px 14px 8px; border-radius: var(--radius-lg); box-shadow: var(--shadow-elevated); }
-  .player-head { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
-  .player-cover { width: 36px; height: 36px; border-radius: 11px; }
-  .player-cover .eq { height: 15px; }
-  .player-cover .eq i { width: 3px; }
-  .player-title > span, .player-title p { display: none; }
-  .player-title h3 { margin-top: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player-progress { margin-top: 8px; }
-  .player-transport { gap: 2px; margin: 0 auto 4px; }
-  .transport { width: 40px; height: 40px; }
-  .transport.toggle, .transport.toggle:hover:not(:disabled) { width: 50px; height: 50px; margin-inline: 8px; }
-  .transport.toggle::before { width: 22px; height: 22px; }
-  .player-speed select { padding: 3px 22px 3px 10px; background-position: right 6px center; }
-  .player-options { flex-wrap: nowrap; justify-content: flex-start; gap: 18px; padding-top: 6px; }
-  .player-options label { min-height: 28px; }
-  .player-toggle { flex-direction: row; gap: 6px; font-size: 12px; }
-  .player-toggle input { width: 30px; height: 18px; background: radial-gradient(circle, #fff 0 5.5px, transparent 6.5px) no-repeat left 1px center / 16px 16px, color-mix(in srgb, var(--color-text-primary) 18%, transparent); }
-  .player-toggle input:checked { background: radial-gradient(circle, #fff 0 5.5px, transparent 6.5px) no-repeat right 1px center / 16px 16px, var(--color-brand); }
-  /* Playing / paused is already on the big button and the row; the docked player only spells out loading and errors. */
-  .player-status { justify-content: flex-start; margin-top: 4px; min-height: 0; }
-  .player-status.quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .outline-summary { gap: 8px; margin-bottom: 12px; }
+  .summary-path { font-size: 14px; }
+  .summary-change { padding-inline: 12px; }
+  .queue { border-radius: var(--radius-lg); }
+  .queue-heading { padding: 12px 14px; }
+  .queue-heading h3 { font-size: 14px; }
+  .queue-heading span { font-size: 12px; }
+  .audio-track { gap: 10px; padding: 9px 14px; }
+  .track-copy strong { font-size: 14px; }
+  .track-number { flex-basis: 20px; }
+  .audio-player { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 14px 16px 4px; border-radius: var(--radius-lg); box-shadow: var(--shadow-elevated); }
+  /* Cover the shell padding so scrolling rows cannot peek out beneath the dock. */
+  .audio-player::after { content: ""; position: absolute; inset: 100% 0 auto; height: 26px; background: var(--color-surface); }
+  .has-player .audio-track { scroll-margin-bottom: 226px; }
+  .player-head { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; }
+  .player-state { display: none; }
+  .player-cover { width: 46px; grid-column: 1; }
+  .record { box-shadow: inset 0 0 0 1px var(--disc), 0 0 0 1px var(--hairline); }
+  .record-label { box-shadow: none; }
+  .player-title { grid-column: 2; text-align: left; }
+  .player-title h3, .player-title p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player-title h3 { font: 600 15px/1.4 var(--font-sans); }
+  .player-title p { margin-top: 2px; font-size: 11px; }
+  .player-speed { grid-area: 1 / 3; }
+  .player-progress { margin-top: 4px; }
+  .player-time { font-size: 11px; }
+  .player-transport { margin: 0 auto 8px; }
+  .transport.toggle, .transport.toggle:hover:not(:disabled) { width: 50px; height: 50px; }
+  .player-options { padding-top: 0; }
+  .player-status:not(.quiet) { padding-bottom: 6px; }
 }
-@media (max-width: 360px) {
-  .player-options { gap: 12px; }
-  .player-toggle { font-size: 11px; }
+@media (max-width: 359px) {
+  .player-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .player-title { grid-column: 1; }
+  .player-cover { display: none; }
+  .player-speed { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .playing .eq i { animation: none; }
-  .audio-track, .book-card, .transport, .player-toggle input, .audio-track.selected::after { transition: none; }
+  .playing .eq i, .record-label { animation: none; }
+  .audio-track, .book-card, .transport, .player-toggle input::before { transition: none; }
 }
 </style>
