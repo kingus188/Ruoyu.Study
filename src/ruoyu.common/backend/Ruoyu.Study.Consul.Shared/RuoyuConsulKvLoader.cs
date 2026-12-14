@@ -80,24 +80,27 @@ public sealed class RuoyuConsulKvLoader
                 break;
 
             case JsonValueKind.String:
-                target[prefix ?? string.Empty] = element.GetString();
+                SetValue(target, prefix, element.GetString());
                 break;
 
             case JsonValueKind.Number:
             case JsonValueKind.True:
             case JsonValueKind.False:
-                target[prefix ?? string.Empty] = element.GetRawText();
+                SetValue(target, prefix, element.GetRawText());
                 break;
 
             case JsonValueKind.Null:
-                target[prefix ?? string.Empty] = null;
+                SetValue(target, prefix, null);
                 break;
 
             default:
-                target[prefix ?? string.Empty] = element.GetRawText();
+                SetValue(target, prefix, element.GetRawText());
                 break;
         }
     }
+
+    private static void SetValue(IDictionary<string, string?> target, string? prefix, string? value) =>
+        target[prefix ?? string.Empty] = value;
 
     private IEnumerable<string> FetchPrefix(HttpClient client, string prefix)
     {
