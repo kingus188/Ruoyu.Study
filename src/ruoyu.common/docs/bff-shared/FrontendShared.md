@@ -98,14 +98,22 @@ A row click selects a candidate. 确认选择 switches students, while 设为默
 
 #### Confirmation focus and pending actions
 
-`ConfirmDialog` accepts optional `managedFocus` and `cancelDisabled` props. Portal pages ask with it instead of `window.confirm`; its description uses `text-wrap: pretty` so a short last line isn't left with one or two characters.
-Teacher assignment deletion and Daily revoke opt into both: focus starts on cancel,
-Tab/Shift+Tab stay inside the dialog, Escape requests cancellation without reaching
-an underlying drawer, and focus returns to the opener after dismissal. While
-`cancelDisabled` is true, the cancel button, backdrop and Escape cannot emit cancel;
-`confirmDisabled` also guards the confirm handler against repeated requests.
-Consumers that do not opt into managed focus keep their existing keyboard behavior.
-Teacher styling is isolated through `dialogClass="teacher-action-confirm"`.
+Both portals use `ConfirmDialog` for destructive actions. It shows a warning icon
+by default. Site switching uses `icon="switch"` and the portal's primary color.
+The entire preference row toggles the checkbox. It starts unchecked and only
+saves the selected site for this account and browser when the user confirms.
+
+Long descriptions wrap and scroll within the viewport while the action row stays
+visible. The transition and loading spinner respect reduced motion preferences.
+With `managedFocus`, the dialog exposes its title and description to assistive
+technology. Focus starts on the first available control, usually Cancel. Tab and
+Shift+Tab stay inside the dialog. Escape requests cancellation without closing an
+underlying drawer. Focus returns to the opener if it is still mounted.
+
+Teacher assignment deletion, Daily revocation and student record or photo
+deletion use both pending flags. During the request, `cancelDisabled` blocks
+Cancel, backdrop clicks and Escape. `confirmDisabled` shows progress and prevents
+duplicate submissions. Neither action emits events during the exit transition.
 
 #### LoginDialog 设计说明
 

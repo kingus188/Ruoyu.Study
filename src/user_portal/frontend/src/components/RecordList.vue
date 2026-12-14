@@ -119,7 +119,9 @@
       title="确认删除"
       description="删除后将无法恢复，是否继续？"
       icon="warning"
+      managed-focus
       :confirm-disabled="isDeleting"
+      :cancel-disabled="isDeleting"
       :confirm-loading-text="'删除中…'"
       confirm-text="删除"
       @confirm="executeDelete"
@@ -161,7 +163,9 @@
       title="确认删除"
       :description="deleteImageMessage"
       icon="warning"
+      managed-focus
       :confirm-disabled="isDeletingImage"
+      :cancel-disabled="isDeletingImage"
       :confirm-loading-text="'删除中…'"
       confirm-text="删除"
       dialog-class="image-delete-dialog"

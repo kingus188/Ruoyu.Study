@@ -166,7 +166,8 @@
     <ConfirmDialog
       :visible="!!switchTarget"
       :title="`切换到${targetLabel}站？`"
-      description="可以只切换这一次，也可以记住这个账号在此浏览器的默认站点。"
+      icon="switch"
+      description="默认站点仅对当前账号和浏览器生效。"
       :confirm-text="rememberTarget ? '设为默认并切换' : '仅本次切换'"
       confirm-btn-class="primary"
       managed-focus
@@ -320,14 +321,25 @@ const icons: Record<string, string> = {
 .default-portal-choice {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 20px;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   color: var(--color-text-secondary);
   font-size: 14px;
   cursor: pointer;
 }
-.default-portal-choice input { accent-color: var(--color-brand); }
+.default-portal-choice input { width: 18px; height: 18px; flex: none; accent-color: var(--color-brand); cursor: inherit; }
+.default-portal-choice:has(input:checked) {
+  background: var(--role-accent-soft);
+  border-color: var(--color-brand-lighter);
+  color: var(--color-brand);
+}
+.default-portal-choice:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.default-portal-choice input:focus-visible { outline: none; }
 
 .portal-shell {
   display: flex;

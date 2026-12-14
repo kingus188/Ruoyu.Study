@@ -2,27 +2,36 @@
   <Teleport to="body">
     <Transition name="global-modal">
       <div v-if="visible" class="global-confirm-overlay" @click="handleOverlayClick">
-        <div ref="dialogRef" class="global-confirm-dialog" :class="dialogClass" :role="managedFocus ? 'dialog' : undefined" :aria-modal="managedFocus ? true : undefined" :aria-label="managedFocus ? title : undefined" :tabindex="managedFocus ? -1 : undefined" @click.stop @keydown="handleKeydown">
-          <div v-if="icon" class="confirm-icon" :class="iconType">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <template v-if="icon === 'warning'">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </template>
-              <template v-else-if="icon === 'info'">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-              </template>
-            </svg>
+        <div
+          ref="dialogRef"
+          class="global-confirm-dialog"
+          :class="dialogClass"
+          :role="managedFocus ? 'dialog' : undefined"
+          :aria-modal="managedFocus ? true : undefined"
+          :aria-label="managedFocus ? title : undefined"
+          :aria-describedby="managedFocus ? descriptionId : undefined"
+          :tabindex="managedFocus ? -1 : undefined"
+          @click.stop
+          @keydown="handleKeydown"
+        >
+          <div class="confirm-heading">
+            <span v-if="icon" class="confirm-icon" :class="iconType || icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path v-if="icon === 'switch'" d="M3 8h17l-4-4M21 16H4l4 4"/>
+                <template v-else>
+                  <circle cx="12" cy="12" r="9"/>
+                  <path :d="icon === 'warning' ? 'M12 7.5v5M12 16h.01' : 'M12 11v5M12 8h.01'"/>
+                </template>
+              </svg>
+            </span>
+            <h3 class="dialog-title confirm-title">{{ title }}</h3>
           </div>
-          <h3 class="dialog-title confirm-title">{{ title }}</h3>
-          <p class="confirm-desc">{{ description }}</p>
+          <p :id="descriptionId" class="confirm-desc">{{ description }}</p>
           <slot name="extra" />
           <div class="confirm-actions">
             <button type="button" class="btn-cancel" :disabled="cancelDisabled" @click="handleCancel">取消</button>
             <button type="button" class="btn-confirm" :class="confirmBtnClass" :disabled="confirmDisabled" :aria-busy="confirmDisabled" @click="handleConfirm">
+              <span v-if="confirmDisabled" class="global-spinner" aria-hidden="true"></span>
               {{ confirmDisabled ? confirmLoadingText : confirmText }}
             </button>
           </div>
@@ -33,13 +42,13 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch, onBeforeUnmount } from 'vue'
+import { nextTick, ref, useId, watch, onBeforeUnmount } from 'vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   visible: boolean
   title: string
   description: string
-  icon?: 'warning' | 'info' | null
+  icon?: 'warning' | 'info' | 'switch' | null
   iconType?: string
   confirmText?: string
   confirmLoadingText?: string
@@ -48,19 +57,20 @@ const props = defineProps<{
   dialogClass?: string
   cancelDisabled?: boolean
   managedFocus?: boolean
-}>()
+}>(), { icon: 'warning' })
 
+const descriptionId = useId()
 const emit = defineEmits<{
   confirm: []
   cancel: []
 }>()
 
 const handleConfirm = () => {
-  if (!props.confirmDisabled) emit('confirm')
+  if (props.visible && !props.confirmDisabled) emit('confirm')
 }
 
 const handleCancel = () => {
-  if (!props.cancelDisabled) emit('cancel')
+  if (props.visible && !props.cancelDisabled) emit('cancel')
 }
 
 const handleOverlayClick = (e: MouseEvent) => {
@@ -82,7 +92,7 @@ watch(() => props.visible, async visible => {
   await nextTick()
   if (!props.visible || !dialogRef.value) return
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  ;(focusable()[0] ?? dialogRef.value).focus()
+  ;(focusable()[0] ?? dialogRef.value).focus({ preventScroll: true })
 }, { immediate: true })
 watch(() => [props.cancelDisabled, props.confirmDisabled], async () => {
   if (!props.managedFocus || !props.visible) return
@@ -100,6 +110,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   if (!props.managedFocus) return
   if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); handleCancel() }
   if (event.key === 'Tab') {
+    event.stopPropagation()
     const controls = focusable()
     if (!controls.length) { event.preventDefault(); dialogRef.value?.focus(); return }
     const index = controls.indexOf(document.activeElement as HTMLElement)
@@ -114,109 +125,143 @@ const handleKeydown = (event: KeyboardEvent) => {
 .global-confirm-overlay {
   position: fixed;
   inset: 0;
-  background: var(--color-overlay);
-  backdrop-filter: blur(12px);
   z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--color-overlay);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .global-confirm-dialog {
-  width: 100%;
-  max-width: 320px;
-  background: var(--color-surface-elevated);
+  --inset: clamp(18px, 5vw, 24px);
+  width: min(100%, 392px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--inset) var(--inset) 0;
   border-radius: var(--radius-xl);
-  padding: 28px;
-  text-align: center;
+  background: var(--color-surface-elevated);
   box-shadow: var(--shadow-elevated);
+  text-align: left;
 }
 
-.confirm-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+.confirm-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin: 0 auto 16px;
+  gap: 12px;
+}
+
+.confirm-title { color: var(--color-text-primary); }
+
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background: var(--role-accent-soft);
+  color: var(--color-brand);
 }
 
 .confirm-icon.warning {
-  background: var(--color-accent-yellow-bg);
-  color: var(--color-accent-yellow);
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
 }
-
-.confirm-icon.info {
-  background: var(--color-accent-blue-bg);
-  color: var(--color-accent-blue);
-}
-
-.confirm-title { margin-bottom: 8px; }
 
 .confirm-desc {
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-  margin-bottom: 24px;
-  line-height: 1.5;
-  /* Keeps a lone character or two from wrapping onto the last line. */
+  margin: 14px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.7;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .confirm-actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   gap: 10px;
+  margin-top: 20px;
+  padding: 16px 0 var(--inset);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+}
+
+/* Soften the cut edge when a long description scrolls behind the actions. */
+.confirm-actions::before {
+  content: "";
+  position: absolute;
+  inset: -13px 0 auto;
+  height: 12px;
+  background: linear-gradient(transparent, var(--color-surface-elevated));
+  pointer-events: none;
 }
 
 .btn-cancel,
 .btn-confirm {
   flex: 1;
-  height: 44px;
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-quart);
-  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .btn-cancel {
-  background: var(--color-surface-subtle);
+  border-color: var(--color-border);
+  background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
 }
 
-.btn-cancel:hover {
-  background: var(--color-border);
-}
-
 .btn-confirm {
-  background: var(--color-accent-red-bg);
-  color: var(--color-accent-red);
-}
-
-.btn-confirm:hover:not(:disabled) {
-  background: var(--color-accent-red-border);
-}
-
-.btn-confirm:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.btn-cancel:disabled { opacity: .6; cursor: not-allowed; }
-
-.btn-confirm.primary {
-  background: var(--color-brand);
+  background: var(--color-accent-red);
   color: var(--color-surface-elevated);
 }
 
-.btn-confirm.primary:hover:not(:disabled) {
-  background: var(--color-brand-light);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
+.btn-confirm.primary { background: var(--color-brand); }
+.confirm-actions button:disabled { opacity: .6; cursor: not-allowed; }
+.confirm-actions button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.confirm-actions button:active:not(:disabled) { box-shadow: inset var(--shadow-active); }
+
+.btn-confirm .global-spinner {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+}
+
+@media (max-height: 480px) {
+  .global-confirm-dialog { --inset: 16px; width: min(100%, 540px); }
+  .confirm-icon { width: 32px; height: 32px; }
+  .confirm-desc { margin-top: 10px; line-height: 1.55; }
+  .confirm-actions { margin-top: 14px; padding-top: 12px; }
+}
+
+@media (hover: hover) {
+  .btn-cancel:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface); }
+  .btn-confirm:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent-red) 86%, var(--color-text-primary)); }
+  .btn-confirm.primary:hover:not(:disabled) { background: var(--color-brand-light); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .confirm-actions button { transition: background-color .2s var(--ease-out-quart), border-color .2s var(--ease-out-quart); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-confirm .global-spinner { animation: none; }
 }
 </style>

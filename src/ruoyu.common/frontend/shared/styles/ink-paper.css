@@ -588,40 +588,13 @@ textarea::placeholder {
   background: var(--color-text-tertiary);
 }
 
-.global-modal-enter-active .global-confirm-overlay {
-  animation: globalOverlayFadeIn 0.35s var(--ease-out-quart) forwards;
-}
-
-.global-modal-leave-active .global-confirm-overlay {
-  animation: globalOverlayFadeOut 0.25s var(--ease-out-quart) forwards;
-}
-
-.global-modal-enter-active .global-confirm-dialog {
-  animation: globalDialogScaleIn 0.35s var(--ease-out-quart) forwards;
-}
-
-.global-modal-leave-active .global-confirm-dialog {
-  animation: globalDialogScaleOut 0.25s var(--ease-out-quart) forwards;
-}
-
-@keyframes globalOverlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes globalOverlayFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes globalDialogScaleIn {
-  from { transform: scale(0.96) translateY(8px); opacity: 0; }
-  to { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-@keyframes globalDialogScaleOut {
-  from { transform: scale(1) translateY(0); opacity: 1; }
-  to { transform: scale(0.97) translateY(6px); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .global-modal-enter-active,
+  .global-modal-leave-active { transition: opacity .2s var(--ease-out-quart); }
+  .global-modal-enter-from,
+  .global-modal-leave-to { opacity: 0; }
+  .global-modal-enter-active .global-confirm-dialog { transition: transform .2s var(--ease-out-quart); }
+  .global-modal-enter-from .global-confirm-dialog { transform: translateY(6px) scale(.98); }
 }
 
 /* modal / drawer surfaces */
