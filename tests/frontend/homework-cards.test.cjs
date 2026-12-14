@@ -153,7 +153,9 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
   assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
-  assert.match(sfc, /return segments\.length > 0 \? segments : null/, 'a range with no status counts draws no empty bar')
+  assert.doesNotMatch(sfc, /status-progress/, 'the counts carry the distribution; no extra bar sits inside the 全部 tab')
+  assert.match(sfc, /\.status-tabs \{\s*display: flex;/, 'desktop tabs take their content width, like the Daily section tabs')
+  assert.match(sfc, /@media \(max-width: 767px\)[\s\S]*?\.status-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'phones split the width into four equal tabs')
 })
 
 test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {

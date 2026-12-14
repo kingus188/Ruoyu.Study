@@ -27,9 +27,6 @@
           <span class="status-tab-label"><i class="status-tab-dot" aria-hidden="true"></i>{{ opt.label }}</span>
           <span v-if="opt.count !== null" class="status-count" :class="{ 'is-zero': opt.count === 0 }">{{ opt.count }}</span>
           <span v-else class="status-count is-unknown" aria-hidden="true">–</span>
-          <span v-if="opt.value === 0 && progress" class="status-progress" aria-hidden="true">
-            <i v-for="segment in progress" :key="segment.status" :class="`seg-${segment.status}`" :style="{ flexGrow: segment.count }"></i>
-          </span>
         </button>
       </div>
     </section>
@@ -145,14 +142,6 @@ const groupedItems = computed<ItemGroup[]>(() => {
   ].filter(group => group.items.length > 0)
 })
 
-// Share of the whole range per status, drawn as one thin bar under the 全部 count.
-const progress = computed(() => {
-  const counts = statusCounts.value
-  if (!counts || !(counts[0] > 0)) return null
-  const segments = [3, 2, 1].map(status => ({ status, count: counts[status] ?? 0 })).filter(segment => segment.count > 0)
-  return segments.length > 0 ? segments : null
-})
-
 const openDetail = (item: HomeworkView) => {
   detailHomeworkId.value = item.id
   showDetail.value = true
@@ -251,30 +240,29 @@ defineExpose({
 .homework-range-help { grid-area: help; justify-self: end; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
 .homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
 
-/* Status filters stay lighter than the work below; counts remain available without becoming metric cards. */
+/* Status filters stay lighter than the work below: content-width underline tabs like the Daily section tabs. */
 .status-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
   padding: 0 2px;
   border-bottom: 1px solid var(--color-border);
 }
 .status-tab {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  min-height: 48px;
-  padding: 9px 2px 11px;
+  min-height: 44px;
+  padding: 8px 0 11px;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--color-text-tertiary);
-  text-align: left;
   font: inherit;
   cursor: pointer;
-  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
+  transition: color 0.2s var(--ease-out-quart);
 }
 .status-tab::after {
   content: "";
@@ -286,69 +274,51 @@ defineExpose({
   border-radius: var(--radius-full);
   background: var(--color-brand);
   opacity: 0;
-  transform: scaleX(0.45);
+  transform: scaleX(0.4);
   transition: opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
 }
-.status-tab-label { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.03em; white-space: nowrap; }
+.status-tab-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 500; letter-spacing: 0.03em; white-space: nowrap; }
 .status-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-muted); }
-.status-tab.status-0 .status-tab-dot { background: var(--color-text-secondary); }
+.status-tab.status-0 .status-tab-dot { display: none; }
 .status-tab.status-1 .status-tab-dot { background: var(--color-accent-yellow); }
 .status-tab.status-2 .status-tab-dot { background: var(--color-accent-blue); }
 .status-tab.status-3 .status-tab-dot { background: var(--color-accent-green); }
 .status-count {
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.status-count.is-unknown,
-.status-count.is-zero { color: var(--color-text-muted); font-weight: 400; }
-.status-tab.status-1 .status-count:not(.is-unknown, .is-zero) {
-  min-width: 22px;
+  min-width: 20px;
   padding: 1px 6px;
   border-radius: var(--radius-full);
-  background: var(--color-accent-yellow-bg);
-  color: var(--color-accent-yellow);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
   text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
 }
-.status-tab.active { color: var(--color-brand); }
+.status-count.is-unknown,
+.status-count.is-zero { background: transparent; color: var(--color-text-muted); font-weight: 400; }
+.status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
+.status-tab.active .status-tab-label { color: var(--color-text-primary); font-weight: 600; }
 .status-tab.active::after { opacity: 1; transform: scaleX(1); }
-.status-tab.active .status-tab-label,
-.status-tab.active .status-count { color: var(--color-brand); font-weight: 600; }
-.status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { color: var(--color-accent-yellow); }
-.status-progress {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  width: 48px;
-  height: 3px;
-  margin-left: auto;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-.status-progress i { min-width: 3px; }
-.status-progress .seg-1 { background: var(--color-accent-yellow); }
-.status-progress .seg-2 { background: var(--color-accent-blue); }
-.status-progress .seg-3 { background: var(--color-accent-green); }
+.status-tab.active .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-green-bg); color: var(--color-brand); }
+.status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 @media (hover: hover) {
   .shortcut-btn:hover:not(.active) { color: var(--color-text-primary); }
-  .status-tab:hover:not(.active) { color: var(--color-text-primary); background: color-mix(in srgb, var(--color-surface-subtle) 50%, transparent); }
+  .status-tab:hover:not(.active) { color: var(--color-text-primary); }
 }
-.status-tab:active { background: var(--color-surface-subtle); }
 
 @media (max-width: 767px) {
   .homework-range { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label shortcuts" "help shortcuts" "fields fields" "error error"; gap: 2px 8px; }
   .homework-filter-label { align-self: end; }
   .homework-range-help { align-self: start; justify-self: start; font-size: 11px; }
   .homework-range-fields { margin-top: 8px; height: 40px; }
-  .status-tabs { gap: 8px; }
-  .status-tab { justify-content: center; gap: 5px; padding: 9px 3px 11px; }
-  .status-tab-label { gap: 5px; font-size: 11.5px; letter-spacing: 0.02em; }
+  /* Four equal tabs fill a phone's width; each underline still spans only its own tab. */
+  .status-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .status-tab { justify-content: center; gap: 5px; padding: 8px 2px 11px; }
+  .status-tab-label { gap: 5px; font-size: 12.5px; letter-spacing: 0.02em; }
   .status-tab-dot { width: 5px; height: 5px; }
-  .status-count { font-size: 13px; }
-  .status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { min-width: 18px; padding-inline: 4px; }
-  .status-progress { position: absolute; right: 4px; bottom: 5px; width: 28px; height: 2px; }
+  .status-count { min-width: 18px; padding-inline: 5px; font-size: 11.5px; }
 }
 @media (max-width: 340px) {
   .homework-range-fields { padding: 0 2px; }

@@ -103,3 +103,25 @@ test('listening uses the strict ten-minute pass and untracked days are not zero'
   const trend = roster.listeningTrend([silent, short, fresh, good], TODAY)
   assert.deepEqual(trend.at(-2), { date: '2026-10-16', done: 1, total: 3, today: false })
 })
+
+// The table rows are separate grids with fixed tracks. Their minimum widths must fit the narrowest table
+// (an 884px board, 16px padding each side), and the number tracks need room for four digits and a unit,
+// or 1320 词 runs into the next column.
+test('the compact roster table fits its board and keeps number columns apart', () => {
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/DailyBoard.vue'), 'utf8')
+  const compact = sfc.slice(sfc.indexOf('@container daily-board (min-width: 884px)'), sfc.indexOf('@container daily-board (min-width: 1020px)'))
+  const minimum = track => Number((track.match(/minmax\((\d+)px/) || track.match(/^(\d+)px$/))[1])
+  const tracks = rule => rule.match(/minmax\([^)]*\)|\d+px/g)
+  const row = compact.match(/  \.rr \{ grid-template-columns: ([^;]+); column-gap: (\d+)px; [^}]*padding: \d+px (\d+)px;/)
+  const rowTracks = tracks(row[1])
+  const rowMin = rowTracks.reduce((sum, track) => sum + minimum(track), 0) + (rowTracks.length - 1) * Number(row[2])
+  assert.ok(rowMin <= 884 - 2 * Number(row[3]), `row minimum ${rowMin}px fits the 884px board`)
+  const nums = compact.match(/  \.rr-nums \{ grid-template-columns: ([^;]+); column-gap: (\d+)px;/)
+  const numTracks = tracks(nums[1])
+  const numsMin = numTracks.reduce((sum, track) => sum + minimum(track), 0) + (numTracks.length - 1) * Number(nums[2])
+  assert.ok(numsMin <= minimum(rowTracks[3]), `number tracks (${numsMin}px) fit their column`)
+  assert.ok(minimum(numTracks[1]) >= 56, '已掌握 has room for four digits and a unit')
+  assert.ok(minimum(numTracks[4]) >= 96, 'the book progress text does not run under the actions')
+  assert.match(compact, /\.rr-num \{ align-items: flex-end; text-align: right; \}/, 'numbers line up on the right')
+  assert.match(sfc, /entry\.sub\.split\(' · '\)/, 'the plan line wraps between its parts instead of ending in an ellipsis')
+})
