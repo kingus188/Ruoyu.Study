@@ -19,6 +19,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
+    :student-menu-open="showStudentSelector"
     :immersive="isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
     @select="setTab"
     @students="openStudentSelector"
@@ -224,7 +225,7 @@ const baseTabs = [
 ]
 
 const {
-  apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector,
+  apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector, showStudentSelector,
   showLogin, isRestoringSession, restoreSession, studentLanding, dualPortalAccess, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
 const landingMessage = computed(() => ({

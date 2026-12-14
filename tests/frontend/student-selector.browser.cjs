@@ -38,8 +38,13 @@ async function scenario(role, viewport, roster = students) {
 }
 
 async function open(page) {
-  await page.locator('.student-switch').click()
-  await page.getByRole('dialog', { name: '切换学生' }).waitFor()
+  const trigger = page.locator('.student-switch')
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: '切换学生' })
+  await dialog.waitFor()
+  const dialogId = await dialog.getAttribute('id')
+  check(dialogId && await trigger.getAttribute('aria-expanded') === 'true'
+    && await trigger.getAttribute('aria-controls') === dialogId, 'the expanded switch points to the open dialog')
 }
 
 async function checkSearch(role, viewport) {
@@ -64,15 +69,22 @@ async function checkSearch(role, viewport) {
     }
     await field.fill(' 学生9 ')
     check(await rows.count() === 1 && await confirm.isDisabled(), 'a filtered-out selection cannot be confirmed')
+    check(await rows.locator('mark').innerText() === '学生9' && await rows.locator('.student-name').innerText() === '测试学生9', 'the matching fragment is highlighted in the original name')
     await rows.click()
     check(await confirm.isEnabled() && await page.locator('.secondary-btn').isVisible(), 'both actions target the visible choice')
+    const pending = confirm.locator('#pending-student')
+    check(await pending.innerText() === '测试学生9', 'confirmation identifies the pending student')
     await field.fill('无匹配')
     check(await rows.count() === 0 && await page.getByText('未找到匹配的学生').isVisible(), 'empty search feedback')
-    check(await confirm.isDisabled() && await page.locator('.secondary-btn').count() === 0, 'hidden choice cannot become default')
+    check(await confirm.isDisabled() && await pending.count() === 0 && await page.locator('.secondary-btn').count() === 0, 'hidden choice is absent from the footer')
+    await page.getByRole('button', { name: '查看全部学生' }).click()
+    check(await field.inputValue() === '' && await pending.innerText() === '测试学生9', 'showing the roster restores the pending name')
+    check(await field.evaluate(el => el === document.activeElement), 'showing the roster returns focus to search')
+    await field.fill('学生甲')
     await page.getByRole('button', { name: '清空搜索' }).click()
     check(await field.evaluate(el => el === document.activeElement), 'clear returns focus to the search field')
     check(await rows.count() === roster.length && await confirm.isEnabled(), 'clear restores the pending choice')
-    await confirm.click()
+    await page.getByRole('button', { name: '确认选择', exact: true }).click()
     await page.locator('.student-switch').filter({ hasText: '测试学生9' }).waitFor()
     await open(page)
     check(await field.inputValue() === '' && defaults.length === 0, 'reopening resets search and keeps the default')
@@ -140,6 +152,7 @@ async function checkSearch(role, viewport) {
         await page.keyboard.press('Escape')
         await panel.waitFor({ state: 'detached' })
         check(await page.evaluate(() => document.activeElement?.classList.contains('student-switch') && document.body.style.overflow === ''), `${label}: Escape restores focus and scrolling`)
+        check(await page.locator('.student-switch').getAttribute('aria-expanded') === 'false', `${label}: the switch reports dismissal`)
 
         await open(page)
         await page.mouse.click(viewport.width - 4, viewport.width >= 1024 ? viewport.height - 4 : 4)

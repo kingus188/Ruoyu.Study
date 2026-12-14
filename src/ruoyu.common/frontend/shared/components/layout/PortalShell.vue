@@ -70,16 +70,17 @@
           type="button"
           class="student-switch"
           aria-haspopup="dialog"
-          :class="{ clickable: canSwitch }"
+          :aria-expanded="studentMenuOpen"
+          :aria-controls="studentMenuOpen ? 'portal-student-menu' : undefined"
           :aria-label="studentName ? `当前学生 ${studentName}` : '选择学生'"
-          @click="$emit('students')"
+          @click="openStudents"
         >
           <span class="student-avatar">{{ studentInitial }}</span>
           <span class="student-copy">
-            <b>{{ studentName || '未选择学生' }}</b>
+            <b :title="studentName">{{ studentName || '未选择学生' }}</b>
             <small>{{ studentSub || '选择学生后开始' }}</small>
           </span>
-          <svg v-if="canSwitch" class="student-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <svg v-if="canSwitch" class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
 
         <div class="topbar-spacer"></div>
@@ -110,7 +111,7 @@
             <small>{{ subjectSummary }}</small>
           </span>
           <span v-else class="account-site-label">{{ roleName }}</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <svg class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </header>
 
@@ -218,6 +219,7 @@ const props = withDefaults(defineProps<{
   studentName?: string
   studentSub?: string
   canSwitch?: boolean
+  studentMenuOpen?: boolean
   /** The current page covers every student, so it has no single-student switch. */
   hideStudentSwitch?: boolean
   /** A full-screen page layer is open above the shell. */
@@ -246,6 +248,12 @@ const emit = defineEmits<{
 }>()
 
 const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapse()
+
+function openStudents(event: MouseEvent) {
+  // Safari does not focus clicked buttons. The selector uses focus for positioning and return.
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+  emit('students')
+}
 
 const switchTarget = ref<PortalRole | null>(null)
 const rememberTarget = ref(false)
@@ -295,7 +303,7 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const badgeText = (count: number) => count > 99 ? '99+' : String(count)
 const avatarText = computed(() => props.role === 'teacher' ? Array.from(props.userName)[0] || '教' : '学')
-const studentInitial = computed(() => (props.studentName || '学').trim().slice(0, 1))
+const studentInitial = computed(() => Array.from(props.studentName?.trim() || '学')[0])
 
 const icons: Record<string, string> = {
   records: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/></svg>',
@@ -356,13 +364,14 @@ const icons: Record<string, string> = {
 .topbar-brand {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   flex: none;
   border: 0;
   background: transparent;
   color: var(--color-text-primary);
   cursor: pointer;
-  padding: 3px 2px;
+  padding: 0;
 }
 
 .topbar-seal {
@@ -375,25 +384,16 @@ const icons: Record<string, string> = {
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 14px;
-  position: relative;
-}
-
-.topbar-seal::after {
-  content: "";
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--color-brand-lighter);
+  outline: 1px solid color-mix(in srgb, var(--paper-high) 60%, transparent);
+  outline-offset: -3px;
 }
 
 .topbar-brand-name {
   display: inline;
   font-family: var(--font-display);
-  font-size: 13px;
-  letter-spacing: 0.1em;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   /* The brand is always shown in full; the student name gives way first. */
   white-space: nowrap;
 }
@@ -404,34 +404,39 @@ const icons: Record<string, string> = {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 7px 4px 4px;
+  padding: 4px 0;
   border: 0;
-  border-radius: 99px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
   text-align: left;
-  cursor: default;
-}
-
-.student-switch.clickable {
   cursor: pointer;
 }
 
-.student-switch.clickable:hover {
-  color: var(--color-brand);
+@media (max-width: 1023px) {
+  .topbar-brand:has(+ .student-switch)::after {
+    content: "";
+    width: 1px;
+    height: 22px;
+    background: var(--color-border-hover);
+    margin-inline: 6px 4px;
+  }
 }
 
-.student-avatar {
-  width: 29px;
-  height: 29px;
-  border-radius: 50%;
+.student-avatar, .account-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
   flex: none;
   display: grid;
   place-items: center;
-  background: var(--color-text-primary);
-  color: var(--paper-high);
-  font-size: 11px;
-  font-weight: 500;
+  font: 600 15px/1 var(--font-display);
+}
+
+.student-avatar {
+  background: var(--role-accent-soft);
+  color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .student-copy {
@@ -445,7 +450,7 @@ const icons: Record<string, string> = {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -458,10 +463,28 @@ const icons: Record<string, string> = {
   color: var(--color-text-secondary);
 }
 
-.student-chevron {
+.menu-chevron {
   flex: none;
-  margin-left: 1px;
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
+}
+
+.portal-topbar button[aria-expanded="true"] .menu-chevron {
+  color: var(--color-brand);
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-chevron { transition: transform .2s var(--ease-out-quart); }
+  .student-switch, .topbar-account { transition: color .2s var(--ease-out-quart); }
+}
+
+@media (max-width: 374px) {
+  .portal-topbar { gap: 4px; padding-inline: 12px; }
+  .student-switch, .portal-topbar .topbar-account { gap: 4px; }
+}
+
+@media (max-width: 359px) {
+  .student-avatar { display: none; }
 }
 
 .topbar-spacer {
@@ -494,8 +517,8 @@ const icons: Record<string, string> = {
   cursor: pointer;
 }
 
-.account-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); }
-.account-site-label { font-family: var(--font-sans); font-size: 11px; white-space: nowrap; }
+.account-avatar { background: var(--color-brand); color: var(--paper-high); }
+.account-site-label { font: 500 13px var(--font-sans); white-space: nowrap; }
 .teacher-identity { display: flex; flex-direction: column; gap: 2px; text-align: left; max-width: min(26vw, 15em); line-height: 1.15; }
 .teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
@@ -504,8 +527,8 @@ const icons: Record<string, string> = {
   .portal-topbar:has(.student-switch) .teacher-identity { display: none; }
   .topbar-account { min-width: 44px; justify-content: center; }
 }
-.topbar-account:hover, .topbar-account[aria-expanded="true"] { background: transparent; color: var(--color-brand); }
-.topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.portal-topbar button[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-brand); }
+.student-switch:focus-visible, .topbar-account:focus-visible, .rail-account:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 .pull-status { height: var(--pull-height); display: grid; place-items: center; overflow: hidden; pointer-events: none; }
 .pull-status--busy, .pull-leave-active { transition: height 300ms cubic-bezier(.2, .85, .25, 1.08); }
@@ -659,7 +682,7 @@ const icons: Record<string, string> = {
 
 @media (min-width: 480px) {
   .portal-topbar { padding-left: 22px; padding-right: 22px; }
-  .student-copy b { font-size: 14px; }
+  .student-copy small, .teacher-identity small { font-size: 12px; }
 }
 
 @media (min-width: 1024px) {
@@ -1043,10 +1066,10 @@ const icons: Record<string, string> = {
 
   .topbar-brand { display: none; }
   .portal-topbar--bare .topbar-brand { display: inline-flex; }
-  .student-switch { min-height: 56px; padding-left: 0; }
-  .student-avatar { width: 30px; height: 30px; }
-  .student-copy b { font-size: 14px; }
-  .topbar-account { height: 44px; }
+  .student-switch { min-height: 56px; }
+  .student-switch, .topbar-account { gap: 10px; }
+  .student-avatar, .account-avatar { width: 36px; height: 36px; font-size: 17px; }
+  .student-copy b { font-size: 15px; }
   .portal-view { padding: 28px 34px 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
@@ -1071,8 +1094,7 @@ const icons: Record<string, string> = {
   backdrop-filter: none;
 }
 
-.portal-topbar--bare::after,
-.portal-topbar--bare .topbar-seal::after { display: none; }
+.portal-topbar--bare::after { display: none; }
 .portal-topbar--bare .topbar-brand { gap: 12px; min-height: 44px; }
 .portal-topbar--bare .topbar-brand-name { font-size: clamp(18px, 1.6vw, 24px); font-weight: 600; }
 .portal-topbar--bare .topbar-seal {

@@ -14,6 +14,7 @@
     :student-name="selectedStudent?.name || ''"
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
+    :student-menu-open="showStudentSelector"
     :hide-student-switch="activeTab === 'vocabulary' || students.length === 0"
     @select="setTab"
     @students="openStudentSelector"
@@ -163,7 +164,7 @@ const baseTabs = [
 ]
 
 const {
-  isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector,
+  isLoggedIn, userInfo, authToken, students, selectedStudent, openStudentSelector, showStudentSelector,
   showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, setSelectedSubject, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
