@@ -1,7 +1,7 @@
 // Real User Portal build with synthetic API responses; no learner data or live services.
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { createFixture } = require('./emenda-fixture.cjs')
+const { createFixture, mockAnalyzedWorksheet } = require('./emenda-fixture.cjs')
 
 async function run() {
   const { server } = createFixture()
@@ -48,12 +48,14 @@ async function run() {
           return route.fulfill({ contentType: 'image/svg+xml',
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="410"><rect width="600" height="410" fill="white"/><text x="15" y="35">Question 12</text><text x="15" y="175">Diagram</text><text x="15" y="380">Student work</text></svg>' })
         })
+        await mockAnalyzedWorksheet(page)
         await page.goto('http://127.0.0.1:' + server.address().port)
         await page.locator('.login-landing-btn').click()
         await page.getByLabel('账号', { exact: true }).fill('fixture-account')
         await page.getByLabel('密码', { exact: true }).fill('fixture-password')
         await page.locator('button[type=submit]').click()
-        await page.locator('.upload-card.status-recognized').first().click()
+        await page.locator('.sheet-row').click()
+        await page.getByRole('button', { name: '查看识别结果', exact: true }).click()
         const card = page.locator('.extraction-dialog[open] [data-question-id=q1]')
         await card.scrollIntoViewIfNeeded()
         const empty = page.locator('[data-question-id=q3]')

@@ -3,7 +3,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { createFixture, withImageLinks } = require('./emenda-fixture.cjs')
+const { createFixture, mockAnalyzedWorksheet, withImageLinks } = require('./emenda-fixture.cjs')
 
 async function main() {
   const longStatement = [
@@ -86,12 +86,7 @@ async function main() {
       })
       await page.route('**/q13/images/*/*?*', route => route.fulfill({ contentType: 'image/png', body: nextCrop }))
       let reviewReads = 0
-      await page.route('**/api/emenda/options', async route => {
-        const result = await (await route.fetch()).json()
-        result.data.canReadReviewBatch = true
-        result.data.canRemoveMistake = true
-        await route.fulfill({ json: result })
-      })
+      await mockAnalyzedWorksheet(page, { canReadReviewBatch: true, canRemoveMistake: true })
       await page.route('**/sample-job/reviews?*', route => {
         reviewReads++
         return route.fulfill({ json: { success: true, data: {
@@ -134,11 +129,11 @@ async function main() {
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      await page.locator('.upload-card.status-recognized img').evaluate(img => img.decode())
-      reads.length = 0 // Count gallery reads independently of the processing card's thumbnail.
+      await page.locator('.sheet-row').click()
+      const results = page.getByRole('button', { name: '查看识别结果', exact: true })
       await Promise.all([
         page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/sample-job')),
-        page.locator('.upload-card.status-recognized').first().click()
+        results.click()
       ])
       const dialog = page.locator('.extraction-dialog[open]')
       try {
@@ -197,7 +192,7 @@ async function main() {
       assert.doesNotMatch(await dialog.textContent(), /Only in the unknown question/)
       assert.equal(await dialog.locator('.record-photos').count(), 2)
       const card = dialog.locator('[data-question-id=q1]')
-      await summary.getByRole('button', { name: '重新分析' }).waitFor()
+      assert.equal(await summary.getByRole('button', { name: '重新分析' }).count(), 0)
       await card.scrollIntoViewIfNeeded()
       await capture(width + '-mistakes')
       const answerToggle = card.getByText('查看答案与解题过程', { exact: true })
@@ -266,7 +261,7 @@ async function main() {
       firstConfirmed = true
       cropReads.length = 0
       reads.length = 0
-      await page.locator('.upload-card.status-recognized').first().click()
+      await results.click()
       const disclosure = card.getByRole('button', { name: /已确认.*展开/ })
       await disclosure.waitFor()
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false')
@@ -300,7 +295,7 @@ async function main() {
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         reads.length = 0
         sourceCount = 4
-        await page.locator('.upload-card.status-recognized').first().click()
+        await results.click()
         await gallery.scrollIntoViewIfNeeded()
         await gallery.locator('.thumb img').nth(2).waitFor()
         assert.deepEqual(reads, ['source-2:small', 'source-2:thumbnail', 'source-1:thumbnail', 'source-3:thumbnail'])
@@ -311,7 +306,7 @@ async function main() {
         assert.equal(reads.filter(read => read === 'source-4:small').length, 2)
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         sourceCount = 0
-        await page.locator('.upload-card.status-recognized').first().click()
+        await results.click()
         await dialog.locator('.question').first().waitFor()
         assert.equal(await gallery.count(), 0)
       }
@@ -406,6 +401,7 @@ async function main() {
           await panel.getByRole('button', { name: '重试查看原图' }).click()
           await panel.locator('img[alt="原图"].highres-loaded').waitFor()
           assert.equal(await panel.locator('.original-action').count(), 0)
+          await panel.getByText('已显示原图').waitFor()
           await capture('original-loaded-' + width)
           assert(archiveSizes.includes(null))
           assert(await panel.getByRole('button', { name: '缩小' }).isDisabled())
