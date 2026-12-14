@@ -1,6 +1,6 @@
 # Learning analysis in the portals
 
-Both portals expose 收录 → 学情分析. The default collection section remains 错题本. A learner can read existing reports without filling in a form. The teacher selects one authorized subject. The list supports exact term filtering and pagination. Each row opens the latest revision. The detail shows the summary, findings, expandable supporting facts, the revision selector, available PDFs and any link to a previous assessment.
+Both portals expose 收录 → 学情分析. The default collection section remains 错题本. A learner can read existing reports without filling in a form. Subjects are toggle pills: a learner chooses 全部 or one subject, and a teacher chooses among their authorized subjects (a teacher with one subject sees its name as the title instead). The list supports exact term filtering and pagination. The term box suggests the terms already listed, and an active term shows as a removable chip. Consecutive rows of one term share a group. The list opens on its loading placeholder, and a filtered empty result offers 查看全部. Each row opens the latest revision. The detail shows the summary, findings, expandable supporting facts, the revision selector, available PDFs and any link to a previous assessment. Its back bar stays in view while reading. Going back restores the list position and focus on the opened row.
 
 A failed read can retry the requested revision, page or material after a temporary service error. Loss of access or a missing record clears the display and reloads from the list on retry.
 
