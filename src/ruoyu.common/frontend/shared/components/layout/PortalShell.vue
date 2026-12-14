@@ -1,5 +1,5 @@
 <template>
-  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :inert="menuOpen || !!switchTarget || immersive">
+  <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || !!switchTarget || immersive">
     <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed }" aria-label="主导航">
       <div class="rail-head">
         <button class="rail-brand" type="button" :aria-label="railCollapsed ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
@@ -78,7 +78,7 @@
           <span class="student-avatar">{{ studentInitial }}</span>
           <span class="student-copy">
             <b :title="studentName">{{ studentName || '未选择学生' }}</b>
-            <small>{{ studentSub || '选择学生后开始' }}</small>
+            <small>{{ studentName ? studentSub || '年级未设置' : '选择学生后开始' }}</small>
           </span>
           <svg v-if="canSwitch" class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
@@ -184,7 +184,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePullRefresh } from '../../composables/usePullRefresh'
 import { useRailCollapse } from '../../composables/useRailCollapse'
 import { switchPortal } from '../../utils/portalSwitch'
@@ -240,6 +240,21 @@ const props = withDefaults(defineProps<{
 
 const view = ref<HTMLElement | null>(null)
 const { distance, pullHeight, busy, ready } = usePullRefresh(view, () => props.isAuthenticated ? props.refreshPage : undefined)
+
+// The view keeps its scrollbar lane even on short pages (scrollbar-gutter: stable). The top bar
+// mirrors that lane so the account button and its rule end where the page column ends. It is 0
+// wherever scrollbars overlay the content (phones, macOS by default).
+const scrollbarLane = ref(0)
+const measureScrollbarLane = () => { scrollbarLane.value = view.value ? Math.max(0, view.value.offsetWidth - view.value.clientWidth) : 0 }
+let laneObserver: ResizeObserver | undefined
+onMounted(() => {
+  measureScrollbarLane()
+  if (view.value && typeof ResizeObserver !== 'undefined') {
+    laneObserver = new ResizeObserver(measureScrollbarLane)
+    laneObserver.observe(view.value)
+  }
+})
+onBeforeUnmount(() => laneObserver?.disconnect())
 
 const emit = defineEmits<{
   select: [tab: string]
@@ -507,6 +522,7 @@ const icons: Record<string, string> = {
   gap: 6px;
   height: 44px;
   padding: 0;
+  margin-right: var(--portal-scrollbar-lane, 0px);
   flex: none;
   border: 0;
   border-radius: 0;
@@ -555,6 +571,8 @@ const icons: Record<string, string> = {
   flex: none;
 }
 .portal-view--bare > .release-notice { margin: 4px auto 16px; }
+/* The landing art runs to the window edge; an empty scrollbar lane would leave a strip beside it. */
+.portal-view.portal-view--bare { scrollbar-gutter: auto; }
 
 .portal-view {
   flex: 1;
@@ -563,6 +581,9 @@ const icons: Record<string, string> = {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 18px 14px 26px;
+  /* Keep the scrollbar's lane even on short pages, so switching between a short and a long page
+     does not shift the whole column sideways where scrollbars take up space (Windows, Linux). */
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-border) 75%, transparent) transparent;
 }
@@ -1058,7 +1079,7 @@ const icons: Record<string, string> = {
     content: "";
     position: absolute;
     left: 34px;
-    right: 34px;
+    right: calc(34px + var(--portal-scrollbar-lane, 0px));
     bottom: -1px;
     height: 1px;
     background: linear-gradient(90deg, var(--color-border), transparent 72%);
@@ -1078,7 +1099,7 @@ const icons: Record<string, string> = {
 @media (min-width: 1280px) {
   .portal-rail { width: 286px; padding-left: 22px; padding-right: 22px; }
   .portal-topbar { padding-left: 44px; padding-right: 44px; }
-  .portal-topbar::after { left: 44px; right: 44px; }
+  .portal-topbar::after { left: 44px; right: calc(44px + var(--portal-scrollbar-lane, 0px)); }
   .portal-view { padding-left: 44px; padding-right: 44px; }
 }
 
