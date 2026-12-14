@@ -1,7 +1,7 @@
 <template>
   <div class="pdf-view">
     <div class="sheet"><canvas ref="canvas" :aria-label="'A4 题单第 ' + page + ' 页'"></canvas></div>
-    <nav v-if="total" aria-label="题单分页">
+    <nav v-if="total > 1" aria-label="题单分页">
       <button :disabled="page === 1" @click="page--">上一页</button> <span>{{ page }} / {{ total }}</span
       ><button :disabled="page === total" @click="page++">下一页</button>
     </nav>
@@ -49,35 +49,68 @@ onBeforeUnmount(() => {
 </script>
 <style scoped>
 .pdf-view {
-  background: #e7e9e7;
-  padding: 16px;
-  border-radius: 9px;
+  padding: 24px 20px 0;
 }
 .sheet {
   margin: auto;
   max-width: 620px;
-  background: white;
-  box-shadow: 0 2px 9px #17222924;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(24, 34, 28, 0.08),
+    0 18px 40px -22px rgba(24, 34, 28, 0.35);
 }
 canvas {
   width: 100%;
   display: block;
 }
 nav {
+  position: sticky;
+  bottom: 14px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 14px;
-  margin-top: 12px;
+  gap: 4px;
+  width: max-content;
+  margin: 14px auto 14px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--paper-high) 92%, transparent);
+  box-shadow: var(--shadow-hover);
+  backdrop-filter: blur(6px);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+nav span {
+  padding: 0 8px;
 }
 button {
-  border: 1px solid #c7cecc;
-  background: white;
-  border-radius: 6px;
-  padding: 5px 10px;
-  color: inherit;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-brand);
+  font: inherit;
+  cursor: pointer;
 }
 button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled) {
+    background: var(--color-surface-subtle);
+  }
+}
+@media (max-width: 600px) {
+  .pdf-view {
+    padding: 14px 12px 0;
+  }
 }
 </style>
