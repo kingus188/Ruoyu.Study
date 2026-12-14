@@ -24,11 +24,13 @@ async function run() {
           const page = await browser.newPage({viewport:{width,height},locale:'zh-CN',timezoneId:'Asia/Shanghai',hasTouch:device === 'phone',reducedMotion:'reduce'})
           page.setDefaultTimeout(8000)
           const errors = []
+          let ownerId
           page.on('pageerror', e => errors.push(e.message))
           await page.route(/\/api\/auth\/(password-login|me|refresh)/, async route => {
             const data = await (await route.fetch()).json()
             if (role === 'teacher') Object.assign(data.userInfo, {subjects:[2,3], subjectsName:'数学、英语'})
             data.students = data.students.slice(0,count).map((s,i) => ({...s,name:names[i]}))
+            ownerId = data.students[0].id
             await route.fulfill({json:data})
           })
           if (role === 'teacher') {
@@ -36,39 +38,67 @@ async function run() {
           }
           await page.route('**/worksheet.png*', route => route.fulfill({contentType:'image/png',body:photo}))
           await page.route(/\/extractions\/[^/]+\/(sources|questions\/[^/]+\/images)\//, route => route.fulfill({contentType:'image/png',body:photo}))
+          // The upload list belongs to the worksheet archive. Only an existing result opens an extraction.
+          const sheet = { id: 'saved-sheet', createdAt: '2026-11-17T08:00:00Z', pageCount: 2,
+            resultTotal: 3, resultIncorrect: 1, resultUncertain: 1, analysisJob: 'sample-job' }
           let failList = !baseline && role === 'student' && device === 'desktop'
-          await page.route('**/api/emenda/extractions?*', async route => {
-            if (failList) return route.fulfill({status:502,json:{success:false}})
-            const body = await (await route.fetch()).json()
-            body.data = body.data.filter(job => job.status === 'Succeeded')
-            await route.fulfill({json:body})
-          })
+          if (role === 'student') {
+            await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
+              enabled: true, canUpload: true, canReview: true, worksheetArchives: true,
+              canReadOriginals: true, canReadReviewBatch: true, canAdjustQuestion: true, canRemoveMistake: true,
+            } } }))
+            await page.route('**/api/students/*/worksheets?*', route => {
+              if (failList) return route.fulfill({ status: 502, json: { success: false } })
+              const owner = new URL(route.request().url()).pathname === '/api/students/' + ownerId + '/worksheets'
+              return route.fulfill({ json: { success: true, data: { items: owner ? [sheet] : [], hasMore: false } } })
+            })
+            await page.route(`**/api/students/*/worksheets/${sheet.id}/pages/*`, route =>
+              route.fulfill({ contentType: 'image/png', body: photo }))
+            await page.route(`**/${sheet.analysisJob}/reviews?*`, route => route.fulfill({ json: { success: true, data: {
+              q1: { id: 'item-q1', reviewStatus: state.reviewStatus },
+              q3: { id: 'item-q3', reviewStatus: 1 },
+            } } }))
+          }
           const archive = { id:'archive-1',subject:2,subjectName:'数学',gradeName:'八年级',createdAt:'2026-11-19T08:00:00Z',
             description:'去括号时，常数项也需要乘以括号外的系数。',imageCount:1,thumbnailUrl:'/worksheet.png',imageUrl:'/worksheet.png' }
+          const collected = { ...archive, id: 'item-q1', subject: 3, subjectName: '英语', description: '需核对上下文时态与原始作答。' }
           await page.route('**/api/mistake/list?*', route => {
-            const subject = new URL(route.request().url()).searchParams.get('subject')
-            const data = role === 'teacher' && subject && subject !== '2' ? [] : [archive]
+            const params = new URL(route.request().url()).searchParams
+            const subject = params.get('subject')
+            const records = state.reviewStatus === 2 ? [collected, archive] : [archive]
+            const data = params.get('studentId') === ownerId
+              ? records.filter(record => role === 'student' || !subject || String(record.subject) === subject)
+              : []
             return route.fulfill({json:{success:true,total:data.length,totalPages:data.length,data}})
           })
           const queueRequests = []
           page.on('request', request => {
-            if (role === 'teacher' && request.url().includes('/api/emenda/')) queueRequests.push(request.url())
-            if (/\/mistake\/pending-(?:items|reviews)/.test(request.url())) queueRequests.push(request.url())
+            const { pathname } = new URL(request.url())
+            if ((role === 'teacher' && /\/api\/(emenda\/|students\/[^/]+\/worksheets)/.test(pathname)) ||
+                pathname === '/api/emenda/extractions' || /\/mistake\/pending-(?:items|reviews)/.test(pathname)) {
+              queueRequests.push(request.url())
+            }
           })
           await page.goto('http://127.0.0.1:'+server.address().port+(role==='teacher'?'/teacher/':'/'))
           await page.locator('.login-landing-btn').click()
           await page.getByLabel('账号',{exact:true}).fill('fixture-account')
           await page.getByLabel('密码',{exact:true}).fill('fixture-password')
           await page.locator('button[type=submit]').click()
+          const uploads = page.getByRole('region', { name: '上传记录' })
+          const row = uploads.getByRole('button', { name: /2 张照片/ })
+          const empty = uploads.getByText('暂无上传记录。', { exact: true })
           if (failList) {
-            await page.locator('[aria-labelledby=processing-heading]').getByRole('alert').waitFor()
-            assert.equal(await page.getByText('暂无上传记录。',{exact:true}).count(),0)
+            const alert = uploads.getByRole('alert')
+            assert.match(await alert.innerText(), /暂时无法读取上传记录/)
+            assert.equal(await empty.count(), 0)
             failList = false
-            await page.getByRole('alert').getByRole('button',{name:'重试'}).click()
+            await alert.getByRole('button', { name: '重新加载' }).click()
           }
-          if (role === 'student') await page.locator('.upload-card.status-recognized').first().waitFor()
-          else assert.equal(await page.getByRole('region', {name:'上传记录'}).count(), 0)
           await page.locator('.record-card').first().waitFor()
+          if (role === 'student') {
+            await row.waitFor()
+            assert.equal(await uploads.getByRole('alert').count(), 0)
+          } else assert.equal(await uploads.count(), 0)
           const capture = async suffix => {
             await page.evaluate(async () => {await document.fonts.ready; await Promise.all([...document.images].filter(i=>i.currentSrc).map(i=>i.decode().catch(()=>{})))})
             await page.mouse.move(0,0)
@@ -91,16 +121,23 @@ async function run() {
             await picker.getByRole('button', {name:new RegExp(names[1])}).click()
             await picker.getByRole('button', {name:'确认选择'}).click()
             await page.waitForFunction(name => document.querySelector('.student-switch b').textContent === name, names[1])
-            await page.locator('.upload-card.status-recognized').waitFor({state:'hidden'})
+            await empty.waitFor()
+            assert.equal(await row.count(), 0)
             await page.locator('.student-switch').click()
             await picker.getByRole('button', {name:new RegExp(names[0])}).click()
             await picker.getByRole('button', {name:'确认选择'}).click()
-            await page.locator('.upload-card.status-recognized').first().click()
+            await row.click()
+            await uploads.getByRole('button', { name: '查看识别结果' }).click()
             const dialog = page.getByRole('dialog', {name:'上传记录详情'})
-            await dialog.locator('.question').first().getByRole('button', {name:'确认',exact:true}).click()
+            const question = dialog.locator('[data-question-id="q1"]')
+            await question.getByRole('button', {name:'确认',exact:true}).click()
             await dialog.getByRole('button', {name:'确定收录',exact:true}).click()
-            await dialog.locator('.confirmed-toggle').waitFor()
+            await question.getByRole('button', { name: /已确认/ }).waitFor()
+            assert.equal(state.reviewStatus, 2)
             await dialog.getByRole('button', {name:'关闭详情'}).click()
+            await uploads.getByRole('button', { name: /返回上传记录/ }).click()
+            await row.waitFor()
+            await page.locator('.record-card').filter({ hasText: collected.description }).waitFor()
           }
           assert.deepEqual(queueRequests, [])
           assert.deepEqual(errors,[])
