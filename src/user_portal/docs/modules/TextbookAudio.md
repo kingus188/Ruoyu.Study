@@ -66,8 +66,11 @@ wrap at both ends; they are disabled only when the queue has at most one
 recording, and no action crosses into another Unit. Duration comes from media
 metadata; before it arrives the player shows `--:--`. Controls use native
 labeled buttons, selects, checkboxes and range input, with visible keyboard
-focus. The transport row is 停止, 上一首, one round 播放/暂停 button, 下一首
-and the speed pill. The buttons draw icons but keep their words as accessible
+focus. The transport row places 上一首 and 下一首 on either side of 播放/暂停.
+The outer buttons seek back or ahead by ten seconds within the recording,
+using the same bounds and listening accounting as the range input. The speed
+selector sits in the player header and 停止 sits beside the loop settings.
+The buttons draw icons but keep their words as accessible
 names and tooltips. The single play button is named after the action it
 takes: “播放” while paused or stopped, “暂停” while playing. The range input
 and the playing row share one fill showing how much of the recording has
@@ -146,14 +149,16 @@ Book cards end in a radio mark. Unit cards show the Unit label in the display
 face with its topic underneath and a count pill. Loading, empty and
 “choose first” notes are dashed slips. After a lesson is chosen or resumed,
 the picker folds into one line with the book, the lesson path (its “ > ”
-steps drawn as chevrons) and a “更换” pill; the playlist follows. Each other
-row ends in a round play mark; the row being heard says 播放中, 已暂停 or 加载中.
-Once the module is at least 760 px wide the player sits beside the playlist
-and stays in view while the page scrolls. Below 768 px a compact player stays
-docked above the tab bar. It shows only the title, progress, transport and
-switches, and spells out loading and errors but not plain playing/paused.
-Reopening the picker keeps it open through later playback advances, and the
-picker marks the node of the recording that is currently playing.
+steps drawn as chevrons) and a “更换” button. The playlist lists recordings in order and marks
+the selected row with its playback state and progress. The player shows the
+same state and a record label that turns during playback unless reduced
+motion is requested. From a viewport width of 768 px, a module at least
+640 px wide places the player to the left of the playlist and keeps it
+in view while scrolling. Below 768 px the compact player docks above the
+tab bar. Loading and error messages remain visible on phones.
+Reopening the picker keeps it open through later playback advances. It marks
+the node of the current recording. “收起目录” returns to the list without
+reselecting a lesson or restarting playback.
 
 The current playback attempt can renew once when a link is already expired
 or the native player reports a network error. A link must identify the

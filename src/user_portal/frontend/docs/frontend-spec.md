@@ -590,10 +590,13 @@ single-track loop option repeats the current recording instead of advancing.
 Recordings keep server order and show the file name without its extension;
 duration comes from media metadata (`--:--` before it arrives). Books are
 radio cards and Units are cards with Section chips; after a choice the picker
-folds into a “当前课文 / 更换” line; the player sits beside the playlist once
-the module is 760 px wide and, below 768 px, a compact player docks
-above the tab bar. One round button plays or pauses, between 停止 / 上一首 and
-下一首 / speed. There is no page title under the 听课文 module card.
+folds into a book and lesson path with 更换. 收起目录 closes the reopened
+picker without changing playback. At viewport widths of 768 px and above,
+the player sits left of the playlist when the module is at least 640 px wide.
+On phones a compact player docks above the tab bar. The central 播放/暂停
+button sits between 上一首 and 下一首, flanked by ten-second seek buttons.
+Speed is in the header and 停止 sits with the playback switches.
+There is no page title under the 听课文 module card.
 Reopening the picker keeps it open through playback advances, and it marks
 the node of the currently playing recording. The last choice is
 remembered per student in `localStorage` (IDs only); re-entry opens that

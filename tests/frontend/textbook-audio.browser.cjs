@@ -182,6 +182,20 @@ async function screenshot(page, name) {
     await page.getByRole('button', { name: '暂停', exact: true }).click()
     check(await page.evaluate(() => window.__nativeAudio[0] instanceof HTMLAudioElement && window.__nativeAudio[0].paused && window.__nativeAudio[0].duration >= 0.49 && window.__nativeAudio[0].duration < 0.6), 'actual HTMLAudioElement loads and pauses')
     await page.getByLabel('播放进度', { exact: true }).evaluate(input => { input.value = '0.2'; input.dispatchEvent(new Event('input', { bubbles: true })) })
+    const skipBack = page.getByRole('button', { name: '后退 10 秒' })
+    const skipAhead = page.getByRole('button', { name: '前进 10 秒' })
+    await skipBack.click()
+    check(await skipBack.isDisabled() && await page.evaluate(() => window.__nativeAudio[0].currentTime === 0), 'rewind stops at the start')
+    await skipAhead.click()
+    check(await skipAhead.isDisabled() && await page.evaluate(() => {
+      const audio = window.__nativeAudio[0]
+      return audio.paused && Math.abs(audio.duration - audio.currentTime) < 0.01
+    }), 'forward stops at the end of a short recording while paused')
+    await page.getByLabel('播放进度', { exact: true }).evaluate(input => { input.value = '0.2'; input.dispatchEvent(new Event('input', { bubbles: true })) })
+    const beforePicker = links()
+    await page.getByRole('button', { name: '更换', exact: true }).click()
+    await page.getByRole('button', { name: '收起目录', exact: true }).click()
+    check(await page.locator('.outline-summary').isVisible() && links() === beforePicker, 'closing the picker preserves the recording')
     await page.getByLabel('速度', { exact: true }).selectOption('1.5')
     await page.getByLabel('单曲循环', { exact: true }).check()
     check(await page.evaluate(() => Math.abs(window.__nativeAudio[0].currentTime - 0.2) < 0.08 && window.__nativeAudio[0].playbackRate === 1.5 && window.__nativeAudio[0].loop), 'seek, speed and loop are native media properties')
