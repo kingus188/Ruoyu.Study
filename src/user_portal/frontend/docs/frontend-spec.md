@@ -30,7 +30,9 @@ In the confirmed mistake list, the **打印试卷** tool ends the record-count r
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
-**上传记录** lists saved photo groups by upload time with their first page and page count. Opening a group shows its ordered pages with thumbnail navigation, zoom and original access. A usable result adds a review action. Archived results can retain counts. A missing result needs no action and contributes no badge.
+The mistake-book upload card is titled **拍照上传错题**. On wide screens, three step chips (选择照片 · 排好页序 · 提交保存) sit beside the dropzone. On phones, the whole dropzone is the tap target and reads 拍照或从相册选择. Dragging files over the card highlights it, and dropped photos go to the end of the set. Selected pages appear as numbered 3:4 tiles with a capacity meter (N / 30). A trailing 继续选图 tile adds more photos. With a pointer, tiles can be dragged to reorder them. The arrow and remove buttons stay on every tile for touch and keyboard. 清空 and the primary 提交 N 张 action stay visible at the bottom of the screen while a long set scrolls. Exam uploads use the same component.
+
+**上传记录** lists saved photo groups by upload time with their first page and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. Rows with a result show its counts as chips: 判错 N 题, 待核实 N 题, or 全部正确. Opening a group shows its ordered pages with thumbnail navigation, zoom and original access. A usable result adds a review action. Archived results can retain counts. A missing result needs no action and contributes no badge.
 
 Students submit 1–30 ordered JPEG/PNG files through the worksheet page policy and receipt endpoints. The final PUT saves one archive. Preserve receipts and the group ID across an uncertain save. Only an acknowledged save clears the draft. No job is created by uploading.
 

@@ -68,38 +68,41 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin-top: 6px;
   scroll-margin-top: 16px;
 }
 
 .workspace-section-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 4px 2px 0;
-}
-
-.workspace-section-head h2 {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-/* The upload records section carries a rule under its heading; the confirmed archive keeps the plain heading. */
-.workspace-section--records {
-  gap: 14px;
-}
-
-.workspace-section--records .workspace-section-head {
-  align-items: center;
   padding: 2px 2px 10px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.workspace-section--records .workspace-section-head h2 {
+.workspace-section-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
   font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
+/* Both sections share one heading treatment: a short brand tick, the title and a hairline rule. */
+.workspace-section-head h2::before {
+  content: "";
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--color-brand);
+  opacity: 0.85;
+}
+
+.workspace-section--records {
+  gap: 14px;
+}
 
 </style>

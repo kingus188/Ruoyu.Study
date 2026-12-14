@@ -16,10 +16,16 @@
         <li v-for="row in rows" :key="row.id">
           <button type="button" class="sheet-row" @click="open(row, $event)">
             <ExamCover :path="base + '/' + row.id" :fetcher="fetcher" />
-            <span><strong>{{ label(row) }}</strong>
-              <small>{{ row.pageCount }} 张照片<span v-if="row.resultIncorrect != null"> · 判错 {{ row.resultIncorrect }} 题</span></small>
+            <span class="sheet-copy">
+              <strong><time :datetime="row.createdAt" :title="label(row)">{{ moment(row) }}</time></strong>
+              <small>{{ row.pageCount }} 张照片<span v-if="row.resultTotal != null"> · 识别 {{ row.resultTotal }} 题</span></small>
             </span>
-            <span class="chevron" aria-hidden="true">›</span>
+            <span v-if="row.resultIncorrect != null" class="sheet-tags">
+              <span v-if="row.resultIncorrect" class="tag tag-wrong">判错 {{ row.resultIncorrect }} 题</span>
+              <span v-if="row.resultUncertain" class="tag tag-unsure">待核实 {{ row.resultUncertain }} 题</span>
+              <span v-if="row.resultTotal && !row.resultIncorrect && !row.resultUncertain" class="tag tag-right">全部正确</span>
+            </span>
+            <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </li>
       </ul>
@@ -56,6 +62,17 @@ const page = ref(1)
 const error = ref('')
 const dates = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const label = (sheet: Sheet) => dates.format(new Date(sheet.createdAt))
+const times = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const days = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
+const fullDays = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+// The list names recent uploads by day ("今天 09:15"); the full time stays in the tooltip and the opened record.
+function moment(sheet: Sheet) {
+  const at = new Date(sheet.createdAt), today = new Date()
+  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const ago = Math.round((startOf(today) - startOf(at)) / 86400000)
+  const day = ago === 0 ? '今天' : ago === 1 ? '昨天' : at.getFullYear() === today.getFullYear() ? days.format(at) : fullDays.format(at)
+  return day + ' ' + times.format(at)
+}
 let request: AbortController | undefined
 let scroller: Element | null = null
 let offset = 0
@@ -103,14 +120,34 @@ onBeforeUnmount(() => request?.abort())
 button { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 button:disabled { cursor: default; opacity: .6; }
-.sheets { padding: 0 16px; margin: 0; list-style: none; }
-.sheets li + li { border-top: 1px solid var(--line); }
+.sheets { padding: 4px 8px; margin: 0; list-style: none; }
+.sheets li + li { border-top: 1px solid var(--color-border-subtle); }
 .sheet-row, header, footer { display: flex; align-items: center; gap: 14px; }
-.sheet-row { text-align: left; color: var(--ink); padding: 12px 0; width: 100%; }
+.sheet-row {
+  text-align: left;
+  color: var(--ink);
+  padding: 12px 10px;
+  width: 100%;
+  border-radius: var(--radius-md);
+  transition: background 0.18s var(--ease-out-quart);
+}
 .sheet-row:hover { background: color-mix(in srgb, var(--color-brand) 5%, transparent); }
-.sheet-row strong { font-size: 15px; font-weight: 600; }
-.sheet-row small { display: block; margin-top: 5px; color: var(--ink-muted); }
-.chevron { color: var(--ink-muted); margin-left: auto; font-size: 24px; }
+.sheet-row :deep(.cover) { width: 46px; height: 60px; border-radius: 7px; box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08); transition: transform 0.25s var(--ease-out-quart), box-shadow 0.25s var(--ease-out-quart); }
+.sheet-row:hover :deep(.cover) { transform: rotate(-2deg) translateY(-1px); box-shadow: 0 8px 16px -10px rgba(32, 43, 38, 0.45); }
+.sheet-copy { flex: 1; min-width: 0; }
+.sheet-row strong { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sheet-row small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.sheet-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border: 1px solid; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tag-wrong { color: var(--seal); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
+.tag-unsure { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); border-color: var(--color-accent-yellow-border); }
+.tag-right { color: var(--color-brand); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
+.chevron { flex: none; color: var(--color-text-muted); transition: transform 0.2s var(--ease-out-quart), color 0.2s; }
+.sheet-row:hover .chevron { color: var(--color-brand); transform: translateX(2px); }
+@media (max-width: 420px) {
+  .sheet-row { gap: 12px; padding-inline: 6px; }
+  .sheet-tags { flex-direction: column; align-items: flex-end; }
+}
 .sheet-detail { padding: 14px; scroll-margin-top: 16px; }
 header, footer { justify-content: space-between; flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); }
 header { margin-bottom: 12px; }
