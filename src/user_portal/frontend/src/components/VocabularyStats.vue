@@ -20,10 +20,8 @@
           </div>
           <div class="distribution">
             <h3>记忆阶段</h3>
-            <details>
-              <summary>数据说明</summary>
-              <p>新词仅统计当前计划范围；其他阶段来自全部学习历史。各阶段之和不代表计划总词数，词汇量也不是真实词汇量估算。到期复习按词义卡计数。</p>
-            </details>
+            <button type="button" class="explain" :aria-expanded="showExplanation" @click="showExplanation = !showExplanation">数据说明</button>
+            <p v-show="showExplanation" class="explanation">新词仅统计当前计划范围；其他阶段来自全部学习历史。各阶段之和不代表计划总词数，词汇量也不是真实词汇量估算。到期复习按词义卡计数。</p>
             <div class="stage-bar" aria-hidden="true">
               <template v-for="stage in stages" :key="stage.id">
                 <i v-if="overview.stages[stage.id]" :class="stage.id" :style="{ flexGrow: overview.stages[stage.id] }"></i>
@@ -149,6 +147,7 @@ const stages = [
   { id: 'mastered', label: '掌握' },
 ] as const
 
+const showExplanation = ref(false)
 const hidden = ref(false)
 const revealed = ref(new Set<VocabularyErrorProneItem>())
 const expanded = ref(new Set<VocabularyErrorProneItem>())
@@ -179,7 +178,7 @@ async function changePage(page?: number) {
 
 <style scoped>
 .metric-icon--due { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2M9.5 2.5h5'/%3E%3C/svg%3E"); }
-.refresh-icon { width: 13px; height: 13px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E"); }
+.refresh-icon { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E"); }
 
 .statistics {
   width: 100%;
@@ -247,7 +246,7 @@ details { font-size: 13px; color: var(--color-text-secondary); }
 details p { margin: 6px 0; line-height: 1.7; }
 summary { min-height: 30px; list-style: none; font-size: 12px; }
 summary::-webkit-details-marker { display: none; }
-summary::after, .expand::after {
+summary::after, .explain::after, .expand::after {
   content: '';
   width: 6px;
   height: 6px;
@@ -257,9 +256,9 @@ summary::after, .expand::after {
   transform: rotate(45deg);
   transition: transform .2s var(--ease-out-quart);
 }
-details[open] summary::after, .expand[aria-expanded=true]::after { transform: translateY(3px) rotate(225deg); }
-.distribution summary { margin-right: 65px; }
-.distribution details[open] { grid-column: 1/-1; }
+details[open] summary::after, .explain[aria-expanded=true]::after, .expand[aria-expanded=true]::after { transform: translateY(3px) rotate(225deg); }
+.explain { justify-self: start; margin-right: 65px; font-size: 12px; min-height: 30px; }
+.explanation { grid-column: 1/-1; font-size: 13px; line-height: 1.7; color: var(--color-text-secondary); }
 .stage-bar, .stages, .plan { grid-column: 1/-1; }
 .stage-bar { display: flex; height: 13px; gap: 3px; border-radius: var(--radius-full); overflow: hidden; }
 .stage-bar:not(:has(i)) { background: var(--color-surface-subtle); }
@@ -390,6 +389,6 @@ h4 { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .refresh.busy .refresh-icon, .loading::before { animation: none; }
-  .rate i, summary::after, .expand::after { transition: none; }
+  .rate i, summary::after, .explain::after, .expand::after { transition: none; }
 }
 </style>
