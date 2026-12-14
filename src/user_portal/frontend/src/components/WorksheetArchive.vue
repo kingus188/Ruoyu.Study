@@ -23,7 +23,7 @@
             <span v-if="row.resultIncorrect != null" class="sheet-tags">
               <span v-if="row.resultIncorrect" class="tag tag-wrong">判错 {{ row.resultIncorrect }} 题</span>
               <span v-if="row.resultUncertain" class="tag tag-unsure">待核实 {{ row.resultUncertain }} 题</span>
-              <span v-if="!row.resultIncorrect && !row.resultUncertain" class="tag tag-right">全部正确</span>
+              <span v-if="row.resultTotal && !row.resultIncorrect && !row.resultUncertain" class="tag tag-right">全部正确</span>
             </span>
             <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </button>

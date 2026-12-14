@@ -180,6 +180,11 @@ test('dragging a page tile reorders the set; dropping files on a tile still adds
     ui.pageDrop(0, { preventDefault() {}, dataTransfer: { types: ['Files'], files: [added] } })
     assert.equal(ui.dragging.value, false)
     assert.deepEqual(emitted.list.at(-1)[1].map(file => file.name), [...props.files.map(file => file.name), 'p4.png'])
+    // Dropping a page on the trailing add tile moves it to the end.
+    ui.pageDragStart(0, drag())
+    ui.pageDropAtEnd(drag())
+    assert.deepEqual(emitted.list.at(-1)[1].map(file => file.name).slice(-1), [props.files[0].name])
+    assert.equal(ui.dragFrom.value, null)
     // Nothing moves while the set is being sent.
     props.busy = true
     let prevented = false
@@ -211,4 +216,9 @@ test('leaving an unsaved exam form for its source paper asks in the portal dialo
   assert.match(source, /<ConfirmDialog\s+:visible="!!pendingSource"\s+title="离开当前编辑并查看来源试卷？"\s+description="未保存的内容将丢失。"\s+confirm-text="离开"\s+managed-focus/)
   assert.match(source, /if \(!leavingForm\) return openSource\(id, false\)\s*if \(!busy\.value\) pendingSource\.value = id/, 'a list view opens the paper at once; a form waits for the answer')
   assert.match(source, /function confirmLeave\(\) \{[^}]*if \(id && !busy\.value\) void openSource\(id, true\)/)
+})
+
+test('an upload record with no recognised questions is never labelled all correct', () => {
+  const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/WorksheetArchive.vue'), 'utf8')
+  assert.match(source, /v-if="row\.resultTotal && !row\.resultIncorrect && !row\.resultUncertain" class="tag tag-right"/)
 })

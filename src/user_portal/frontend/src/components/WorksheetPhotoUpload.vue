@@ -75,7 +75,8 @@
             </button>
           </div>
         </li>
-        <li v-if="!busy && files.length < limit" class="add-tile">
+        <li v-if="!busy && files.length < limit" class="add-tile" :class="{ 'is-target': dragOver === files.length }"
+          @dragover="pageDragOver(files.length, $event)" @drop.prevent.stop="pageDropAtEnd($event)">
           <button type="button" @click="picker?.click()">
             <span class="add-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -233,6 +234,10 @@ function pageDrop(index: number, event: DragEvent) {
   endPageDrag()
   if (from === null) { dropFiles(event); return }
   if (from !== index) reorder(from, index)
+}
+// The trailing add tile is the "after the last page" slot: a page dropped there moves to the end.
+function pageDropAtEnd(event: DragEvent) {
+  pageDrop(props.files.length - 1, event)
 }
 // Clearing the chosen pages asks in the portal's own dialog rather than the browser's confirm box.
 const pendingReset = ref<{ title: string; description: string; confirmText: string; run: () => void } | null>(null)
