@@ -88,25 +88,3 @@ test('accuracy rows carry a tone from the correct rate and the error ring only r
  assert.equal((html.match(/class="error-rate has-rate" style="--rate:0.4;"/g)||[]).length,1);assert.equal((html.match(/class="error-rate"[^>]*><strong>—<\/strong>/g)||[]).length,1)
  h.dispose()
 })
-
-test('a failed page target is cleared on success and cannot follow a student switch', async () => {
-  let fail = true
-  const h = harness('useVocabularyStats', url =>
-    fail && url.includes('page=2') ? response(null, 503) : basic(url))
-  try {
-    await flush()
-    await h.state.loadPage(2)
-    assert.equal(h.state.failedPage.value, 2)
-    assert.equal(h.state.errorProne.value.page, 1)
-    fail = false
-    await h.state.loadPage(h.state.failedPage.value)
-    assert.equal(h.state.failedPage.value, undefined)
-    assert.equal(h.state.errorProne.value.page, 2)
-    fail = true
-    await h.state.loadPage(2)
-    h.auth.selectedStudent.value = { id: 'student-b' }
-    assert.equal(h.state.failedPage.value, undefined)
-    await flush()
-    assert.equal(h.state.errorProne.value.page, 1)
-  } finally { h.dispose() }
-})

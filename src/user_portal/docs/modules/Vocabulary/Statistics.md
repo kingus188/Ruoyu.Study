@@ -31,13 +31,7 @@ coverage, error and cancellation behavior is unchanged. This contract adds no le
 
 词汇量是系统内掌握词数；新词仅当前范围，其他阶段全部历史，阶段和不代表计划总数。易错词显示服务端阈值与入选依据、真实作答/错误次数、各题型正确率、最近作答、已记录真实“复习→重新学习”次数与窗口总次数。空比例显示“暂无作答”，窗口遗忘总次数为空显示未知，不能变成0。快照不完整明确显示键回退。
 
-The overview pairs the mastered count and due reviews with the four memory stages. A segmented bar shows the distribution, omitting zero-width segments. 数据说明 explains why the segment counts cannot be used as a plan completion percentage. The current plan, when present, stays below the stage counts.
-
-The error-prone list shows the word, meaning, error count and rate, correct rates by direction and inclusion reasons. Wide layouts align these fields across words. Narrow layouts group them under each word. Correct rates below 50% are red, rates below 80% are amber and higher rates are green. An unattempted direction has an empty grey track and no percentage. The error ring is omitted for a null rate.
-
-隐藏释义 hides the meanings for self-testing. A student can reveal and hide individual meanings or select 显示释义 to restore the list. The preference lasts while paging within the same student's view. A successful list read clears individual reveals and expanded records. Switching students restores visible meanings. These controls do not submit answers, affect scheduling or store a preference.
-
-详细记录 exposes each meaning's history and coverage. 判定依据与数据覆盖 below the list describes the entire window, including records outside the visible page and mastered meanings. Missing start dates show 暂无可验证起点. The global 历史数据不足 warning stays visible even on empty pages. The overview and list load and retry independently. A failed refresh marks retained data as stale. A failed page change keeps the previous list visible and retries the requested page. Page navigation returns focus to the list heading.
+概览以分段条展示四个阶段分布，口径说明收入“数据说明”折叠区。易错词卡片默认显示错误次数/作答次数、错误率、各题型正确率条与入选理由标签，遗忘次数、覆盖起点和最近作答收入“详细记录”折叠区；页级判定依据与覆盖收入“判定依据与数据覆盖”折叠区，全局历史不足时在折叠区外另显提示。Each correct-rate bar is coloured by its rate: below 50% red, below 80% amber, otherwise green; a direction with no attempts shows an empty grey bar. A ring next to the error count shows the error rate and is omitted when the rate is null. The due-review tile switches to amber when any review is due.整页与词义卡分别显示状态及作答覆盖起点；空起点显示“暂无可验证起点”，不足显示“历史数据不足”。全局覆盖直接使用服务端元数据，包含未入选、掌握和其他页，不从本页重算。无作答但真实遗忘入选仍显示，空页也保留全局不足提示。概览和易错词独立加载/重试，同学生失败保留已有数据并明确未刷新。
 
 作业列表仅展示普通作业和周期性打卡，不加载背单词参数或统计，不提供旧背单词卡片和每日学习跳转。批量统计 BFF 仍按既有归属边界提供只读响应，日常统计与历史打卡读取保持。
 
