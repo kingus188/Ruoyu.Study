@@ -48,16 +48,6 @@
 .task-secondary-action p { margin: 0; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.6; }
 .task-dialog-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .task-dialog-pager > span { color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.global-confirm-overlay .global-confirm-dialog.teacher-action-confirm { max-width: 380px; box-sizing: border-box; padding: 28px; text-align: left; }
-.global-confirm-dialog.teacher-action-confirm .confirm-icon.warning { margin: 0 0 18px; border-radius: var(--radius-md); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.global-confirm-dialog.teacher-action-confirm .confirm-desc { margin-top: 10px; line-height: 1.7; overflow-wrap: anywhere; }
-.global-confirm-dialog.teacher-action-confirm .confirm-actions { padding-top: 20px; border-top: 1px solid var(--color-border-subtle); gap: 10px; }
-.global-confirm-dialog.teacher-action-confirm .btn-cancel, .global-confirm-dialog.teacher-action-confirm .btn-confirm { min-height: 44px; border-radius: var(--radius-sm); font-weight: 600; }
-.global-confirm-dialog.teacher-action-confirm .btn-cancel { border: 1px solid var(--color-border); background: var(--color-surface-elevated); }
-.global-confirm-dialog.teacher-action-confirm .btn-cancel:hover { background: var(--color-surface); }
-.global-confirm-dialog.teacher-action-confirm .btn-confirm { background: var(--color-accent-red); color: var(--color-surface-elevated); }
-.global-confirm-dialog.teacher-action-confirm .btn-confirm:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent-red) 86%, var(--color-text-primary)); }
-.global-confirm-dialog.teacher-action-confirm button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 @keyframes task-button-spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
   .teacher-task-drawer.drawer-container { --drawer-inset: 20px; }

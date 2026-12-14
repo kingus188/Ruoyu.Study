@@ -17,7 +17,7 @@ function component(filename, props, overrides = {}) {
     ...overrides,
   }
   const modules = name => {
-    if (name === 'vue') return { ...vue, onBeforeUnmount: vue.onScopeDispose }
+    if (name === 'vue') return { ...vue, onBeforeUnmount: vue.onScopeDispose, useId: () => 'fixture-id' }
     if (name === '@/composables/useEnumOptions') return { useEnumOptions: () => ({ enumOptions: vue.ref({ grades: [] }) }) }
     if (name === '@/composables/useHomework') return { useHomework: () => methods }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
@@ -265,5 +265,8 @@ test('busy confirmation prevents both dismissal and a duplicate destructive requ
     props.confirmDisabled = false; props.cancelDisabled = false
     c.ui.handleCancel(); c.ui.handleConfirm()
     assert.deepEqual(c.events.map(e => e[0]), ['cancel', 'confirm'])
+    props.visible = false
+    c.ui.handleCancel(); c.ui.handleConfirm()
+    assert.equal(c.events.length, 2, 'clicks during the exit transition are ignored')
   } finally { c.stop() }
 })

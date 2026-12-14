@@ -32,6 +32,7 @@ async function scenario(base, viewport) {
   const writes = []
   const row = { id:'33333333-3333-4333-8333-333333333333', studentId:students[0].id, subject:3, title:'英语阅读练习', homeworkType:'Normal', status:1,
     canEdit:true, canDelete:true, canManage:true, hasSubmissions:false, createdAt:new Date().toISOString(), gradingType:'Points', maxScore:100, assignmentVersion:1, attachments:[], detail:{imagePaths:[]} }
+  if (viewport.width === 1280) row.title = '英语阅读练习'.repeat(33)
   let removed = false
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') console.error(message.text()) })
@@ -108,6 +109,20 @@ async function scenario(base, viewport) {
     const cancel = confirmation.getByRole('button',{name:'取消',exact:true})
     await confirmation.waitFor(); assert(await focused(cancel)); assert.equal(writes.length,0)
     assert.equal(await confirmation.evaluate(el => getComputedStyle(el).textAlign), 'left')
+    assert(await confirmation.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent.includes('无法撤销')))
+    if (viewport.width === 1280) {
+      await settled(confirmation)
+      await page.setViewportSize({width:568,height:280})
+      const panel = await confirmation.boundingBox()
+      assert(panel.y >= 0 && panel.y + panel.height <= 280, 'a long assignment name fits a short landscape screen')
+      assert(await confirmation.evaluate(el => el.scrollHeight > el.clientHeight), 'the full description can scroll')
+      for (const edge of ['start','end']) {
+        await confirmation.evaluate((el, pos) => { el.scrollTop = pos === 'start' ? 0 : el.scrollHeight }, edge)
+        const actions = await confirmation.locator('.confirm-actions').boundingBox()
+        assert(actions.y >= panel.y && actions.y + actions.height <= panel.y + panel.height + 1, 'actions stay in view while reading')
+      }
+      await page.setViewportSize(viewport)
+    }
     await page.keyboard.press('Shift+Tab'); assert(await focused(confirmation.getByRole('button',{name:'删除作业',exact:true})))
     await page.keyboard.press('Tab'); assert(await focused(cancel))
     await shot(page,`delete-confirm-${viewport.width}`)
@@ -116,6 +131,7 @@ async function scenario(base, viewport) {
     const startedDelete = new Promise(resolve => { deleteStarted = resolve })
     await confirmation.getByRole('button',{name:'删除作业',exact:true}).click(); await startedDelete
     assert(await cancel.isDisabled()); assert(await confirmation.getByRole('button',{name:'删除中…',exact:true}).isDisabled())
+    assert(await confirmation.locator('[aria-busy="true"] .global-spinner').isVisible())
     assert(await detail.getByRole('button',{name:'关闭作业详情',exact:true}).isDisabled())
     assert(await focused(confirmation), 'disabling both actions moves focus to the confirmation itself')
     await page.keyboard.press('Tab')

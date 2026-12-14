@@ -106,6 +106,21 @@ async function run() {
             if(folder) await page.screenshot({animations:'disabled',path:path.join(folder,(baseline?'before':'after')+'-'+role+'-'+device+'-'+count+suffix+'.png')})
           }
           await capture('')
+          if (!baseline && role === 'student' && count === 1) {
+            const upload = page.locator('.mistake-capture')
+            await upload.locator('input[type=file]').first().setInputFiles({name:'practice.png',mimeType:'image/png',buffer:photo})
+            const clear = upload.getByRole('button', {name:'清空',exact:true})
+            const confirm = page.getByRole('dialog', {name:'清空已选的全部照片？'})
+            await clear.click()
+            await confirm.waitFor()
+            assert(await confirm.getByRole('button', {name:'取消'}).evaluate(el => el === document.activeElement))
+            await page.keyboard.press('Escape')
+            await confirm.waitFor({state:'detached'})
+            assert(await clear.isVisible(), 'cancelling preserves the selected page')
+            await clear.click()
+            await confirm.getByRole('button', {name:'清空',exact:true}).click()
+            await clear.waitFor({state:'detached'})
+          }
           if (!baseline) {
             for (const label of ['待确认错题', '刷新进度', '返回上传记录', '审核']) {
               assert.equal(await page.getByRole('button', {name:label, exact:true}).count(), 0)
