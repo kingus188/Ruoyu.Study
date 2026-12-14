@@ -46,7 +46,7 @@
           <h2 id="worksheet-dialog-title" class="dialog-title">{{ title.trim() || '题库题单' }}</h2>
         </div>
         <button type="button" class="close" aria-label="返回作业表单" @click="dialog?.close()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </header>
       <nav class="steps" aria-label="选题步骤">
@@ -738,12 +738,11 @@ header {
 }
 .dialog-heading h2 {
   margin: 0;
-  font: 600 18px/1.4 var(--font-display);
-  color: var(--color-text-primary);
 }
 .close {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
+  margin: -4px -4px 0 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
