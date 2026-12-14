@@ -57,7 +57,11 @@ Run `portal-account-menu.browser.cjs` for menu layout, keyboard access and sign-
 
 ### 学生选择器
 
-Both portals use `data/StudentSelector.vue`. The heading shows the roster size. With more than five students, a local name filter shows the number of matches. 当前 identifies the active student, 默认 marks the default, and a check marks the pending choice. Filtering out that choice disables confirmation and hides 设为默认. Clearing the search restores the choice. Reopening clears the filter and brings the current student into view.
+Both portals pass the selector's open state to `PortalShell` through `studentMenuOpen`. The top bar distinguishes the selected student’s tinted avatar from the solid account avatar. Below 360px the student name takes the place of its avatar. The menu arrows turn up when expanded. The student button exposes the same state through `aria-expanded` and points to the open dialog with `aria-controls`.
+
+In `data/StudentSelector.vue`, 当前 identifies the active student, a star marks 默认, and the check marks the pending choice. Names can wrap to two lines. When the choice differs from the active student, the confirmation button also shows the chosen name so it stays visible as the list scrolls.
+
+The heading shows the roster size. With more than five students, a local name filter shows the match count and highlights the matching text. Filtering out the pending choice removes its name from the footer, disables confirmation and hides 设为默认. Clearing the search restores the choice. When there are no matches, 查看全部学生 clears the filter and returns focus to the search field. Reopening clears the filter and brings the current student into view.
 
 A row click selects a candidate. 确认选择 switches students, while 设为默认 also saves the default. At 1024px and wider the selector opens below the top bar trigger or in the centre from other entry points. On narrower screens it opens as a bottom sheet. The panel locks background scrolling, traps keyboard focus and restores it on dismissal by close button, outside click or Escape.
 
