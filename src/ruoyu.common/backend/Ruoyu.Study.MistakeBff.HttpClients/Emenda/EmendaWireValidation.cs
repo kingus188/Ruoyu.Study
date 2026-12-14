@@ -75,8 +75,7 @@ internal static class EmendaWireValidation
         {
             RequireValidResponse(source.Id != Guid.Empty && !string.IsNullOrWhiteSpace(source.Path) && source.ContentType is "image/png" or "image/jpeg"
                 && source.Length is > 0 and <= 15 * 1024 * 1024 && Digest(source.Sha256)
-                && source.Width is > 0 and <= 8192 && source.Height is > 0 and <= 8192
-                && (long)source.Width * source.Height <= 16_000_000 && (source.Orientation == null || source.Orientation is >= 1 and <= 8));
+                && Dimensions(source.Width, source.Height) && (source.Orientation == null || source.Orientation is >= 1 and <= 8));
         }
         Questions(job.Questions);
         var sources = job.Sources.Select(s => s.Id).ToHashSet();
@@ -103,8 +102,7 @@ internal static class EmendaWireValidation
             if (view.PrimaryImage is { } primary)
                 RequireValidResponse(view.ItemId.HasValue && !view.ItemDeleted &&
                     !string.IsNullOrWhiteSpace(primary.Path) && primary.Length is > 0 and <= 64 * 1024 * 1024 &&
-                    primary.Width is > 0 and <= 8192 && primary.Height is > 0 and <= 8192 &&
-                    (long)primary.Width * primary.Height <= 16_000_000 && Digest(primary.Sha256));
+                    Dimensions(primary.Width, primary.Height) && Digest(primary.Sha256));
             if (view.IncludedByRequest && !view.ItemDeleted) RequireValidResponse(view.ItemId.HasValue && hasQuestionImage);
             if (q.Outcome != "unknown") RequireValidResponse(!string.IsNullOrWhiteSpace(q.StudentAnswer) && !string.IsNullOrWhiteSpace(q.ReferenceAnswer) && !string.IsNullOrWhiteSpace(q.Evidence));
             for (var index = 0; index < q.Regions.Count; index++)
@@ -116,12 +114,13 @@ internal static class EmendaWireValidation
                 if (view.Images.Count == 0) continue;
                 var crop = view.Images[index];
                 RequireValidResponse(crop.SourceId == region.SourceId && crop.Region == region && !string.IsNullOrWhiteSpace(crop.Path)
-                    && crop.Width is > 0 and <= 8192 && crop.Height is > 0 and <= 8192
-                    && (long)crop.Width * crop.Height <= 16_000_000 && crop.Length is > 0 and <= 64 * 1024 * 1024 && Digest(crop.Sha256));
+                    && Dimensions(crop.Width, crop.Height) && crop.Length is > 0 and <= 64 * 1024 * 1024 && Digest(crop.Sha256));
             }
         }
     }
 
     private static bool Text(string? value, int max, bool required = false) => value != null && value.Length <= max && (!required || !string.IsNullOrWhiteSpace(value));
     private static bool Digest(string? value) => value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+    private static bool Dimensions(int width, int height) =>
+        width is > 0 and <= 8192 && height is > 0 and <= 8192 && (long)width * height <= 16_000_000;
 }
