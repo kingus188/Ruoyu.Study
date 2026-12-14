@@ -69,14 +69,11 @@ public class UploadRecordController : ControllerBase
 
                 if (record.ImageEntries.Count > 0)
                 {
-                    item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
-                    item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
-                    item.ThumbnailUrls = record.ImageEntries
-                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
-                        .ToList();
-                    item.ImageUrls = record.ImageEntries
-                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
-                        .ToList();
+                    var imageUrls = BuildImageUrls(record.ImageEntries);
+                    item.ThumbnailUrl = imageUrls.ThumbnailUrl;
+                    item.ImageUrl = imageUrls.ImageUrl;
+                    item.ThumbnailUrls = imageUrls.ThumbnailUrls;
+                    item.ImageUrls = imageUrls.ImageUrls;
                 }
 
                 items.Add(item);
@@ -202,14 +199,11 @@ public class UploadRecordController : ControllerBase
 
             if (record.ImageEntries.Count > 0)
             {
-                item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
-                item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
-                item.ThumbnailUrls = record.ImageEntries
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
-                    .ToList();
-                item.ImageUrls = record.ImageEntries
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
-                    .ToList();
+                var imageUrls = BuildImageUrls(record.ImageEntries);
+                item.ThumbnailUrl = imageUrls.ThumbnailUrl;
+                item.ImageUrl = imageUrls.ImageUrl;
+                item.ThumbnailUrls = imageUrls.ThumbnailUrls;
+                item.ImageUrls = imageUrls.ImageUrls;
             }
 
             return Ok(new UploadRecordDetailResponse
@@ -292,4 +286,14 @@ public class UploadRecordController : ControllerBase
         }
     }
 
+    private static (string ThumbnailUrl, string ImageUrl, List<string> ThumbnailUrls, List<string> ImageUrls) BuildImageUrls(
+        List<ImageEntryDto> imageEntries)
+    {
+        var firstPath = Uri.EscapeDataString(imageEntries[0].Path);
+        return (
+            $"/api/image?path={firstPath}&size=small",
+            $"/api/image?path={firstPath}&size=medium",
+            imageEntries.Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small").ToList(),
+            imageEntries.Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium").ToList());
+    }
 }
