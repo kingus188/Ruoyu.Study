@@ -190,6 +190,40 @@ test('attachment display supports old empty rows and filters unsafe links', () =
 })
 
 
+test('PDF rows keep authenticated requests local and discard pending state when the student changes', async () => {
+  const student = '11111111-1111-4111-8111-111111111111'
+  const exercisePath = `/api/students/${student}/analysis-reports/${student}/revisions/2/files/${student}?subject=2&exercise=1`
+  const requests = []
+  let resolve
+  const props = vue.reactive({
+    studentId: student,
+    attachments: [
+      { kind: 'link', url: 'https://portal.example.org' + exercisePath },
+      { kind: 'link', url: 'https://portal.example.org' + exercisePath + '&extra=1' },
+      { kind: 'worksheet', id: 'sheet/123' },
+    ],
+    fetcher: url => { requests.push(url); return new Promise(done => { resolve = done }) },
+  })
+  const c = component(path.resolve(frontend, '../../ruoyu.common/frontend/shared/components/data/HomeworkAttachments.vue'), props)
+  try {
+    const [exercise, sheet] = c.ui.files.value
+    assert.equal(c.ui.files.value.length, 2)
+    assert.equal(c.ui.links.value.length, 0)
+    assert.equal(exercise.path, exercisePath)
+    assert.equal(sheet.path, '/api/homework/sheet%2F123/worksheet?studentId=' + student)
+    const pending = c.ui.download(exercise)
+    await c.ui.download(exercise)
+    assert.deepEqual(requests, [exercisePath])
+    assert.equal(c.ui.downloads.value[exercisePath], 'busy')
+    props.studentId = '22222222-2222-4222-8222-222222222222'
+    await settle()
+    resolve({ ok: false })
+    await pending
+    assert.equal(c.ui.files.value.length, 1)
+    assert.equal(c.ui.downloads.value[exercisePath], undefined)
+  } finally { c.stop() }
+})
+
 test('title-only edits preserve the exact deadline instead of rounding it to the end of the day', async () => {
   const props = vue.reactive({ homework: homework({ deadline: '2026-11-12T12:15:00+08:00' }) })
   const c = component(teacher('HomeworkAssignmentActions'), props)

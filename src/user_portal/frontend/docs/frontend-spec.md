@@ -711,8 +711,10 @@ pictures are sent and stays disabled while a retry or check-in upload is running
 
 Shared `HomeworkAttachments` labels images “附件” and links “相关链接”, with counts,
 contained image thumbnails, keyboard-accessible full-image preview, and labelled
-link rows. Named links show their host; long URLs wrap within two lines and retain
-the full destination in the link/title. Empty groups are hidden, including old
+link rows. Named links show their host below the name. Unnamed links lead with
+the host and show up to two lines of URL details. The full destination remains
+in the link and title. See [shared assignment materials](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#assignment-materials)
+for PDF actions and thumbnail layout. Empty groups are hidden, including old
 responses without attachments. Teacher material stays separate from student
 submissions and safe HTTP(S) links open in a new tab. See
 [Homework details](../../docs/modules/Homework/ViewAndSubmit.md#teacher-assignment-attachments).
