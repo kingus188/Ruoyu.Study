@@ -7,7 +7,8 @@ const { createFixture } = require('./login-fixture.cjs')
 const fixture = createFixture()
 const screenshots = process.env.STUDENT_HOMEWORK_SCREENSHOT_DIR
 if (screenshots) fs.mkdirSync(screenshots, { recursive: true })
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
+const today = '2026-12-01'
+const now = today + 'T12:00:00+08:00'
 const image = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420"><rect width="300" height="420" fill="#fffdf8"/><text x="28" y="52" font-family="serif" font-size="22" fill="#38576b">Practice / Fractions</text><path d="M28 76h244M28 170h244M28 250h244M28 330h244" stroke="#d9d4c8"/><g font-family="sans-serif" font-size="20" fill="#555"><text x="28" y="120">1. 1/2 + 1/4 = ?</text><text x="28" y="210">2. 3/5 - 1/5 = ?</text><text x="28" y="290">3. 2/3 + 1/6 = ?</text></g></svg>`
 const attachments = [
   ...[1, 2, 3].map(n => ({ kind: 'image', imagePath: `fixture/reference-${n}.svg` })),
@@ -28,7 +29,7 @@ const rows = [
 ].map((row, index) => ({
   id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`, studentId: 'fixture-student',
   subject: 2, homeworkType: 'Normal', status: 1, gradingType: 'Points', maxScore: 100,
-  createdAt: new Date().toISOString(), deadline: '2027-02-01T15:59:59.999Z', detail: null, ...row,
+  createdAt: now, deadline: '2027-02-01T15:59:59.999Z', detail: null, ...row,
 }))
 const errors = [], unexpected = []
 
@@ -60,6 +61,7 @@ async function scenario(browser, base, engine, viewport) {
   // Opening a reference link is intercepted before any external network access.
   await context.route('https://example.org/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture reference</title>' }))
   const page = await context.newPage()
+  await page.clock.setFixedTime(new Date(now))
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(blob:|data:)/.test(request.url())) unexpected.push(request.url()) })
   await page.route('**/api/**', route => {
@@ -92,7 +94,10 @@ async function scenario(browser, base, engine, viewport) {
     for (const [index, row] of rows.entries()) {
       const card = page.locator('.homework-card').filter({ hasText: row.title })
       const expectedBadge = row.gradingType === 'Percentage' ? '正确率' : row.gradingType === 'CommentOnly' ? '仅评语' : `${row.maxScore ?? 100} 分制`
-      if (row.homeworkType === 'Normal') assert.equal(await card.locator('.grading-badge').innerText(), expectedBadge)
+      if (row.detail?.gradeValue != null) {
+        assert.equal(await card.locator('.hw-score b').innerText(), '0%')
+        assert.equal(await card.locator('.hw-score small').innerText(), expectedBadge)
+      } else if (row.homeworkType === 'Normal') assert.equal(await card.locator('.grading-badge').innerText(), expectedBadge)
       await card.click()
       const drawer = page.locator('.homework-detail-drawer')
       await drawer.getByRole('heading', {name:row.title,exact:true}).waitFor()
@@ -106,7 +111,7 @@ async function scenario(browser, base, engine, viewport) {
       const submissionTime = drawer.locator('.submission-time time')
       if (row.detail?.submittedAt) {
         assert.equal(await submissionTime.getAttribute('datetime'), row.detail.submittedAt)
-        assert.equal(await submissionTime.innerText(), index === 2 ? '2026年11月18日 00:15' : '2026年11月18日 15:24')
+        assert.equal(await submissionTime.innerText(), index === 2 ? '11月18日 00:15' : '11月18日 15:24')
       } else assert.equal(await submissionTime.count(), 0)
       if (row.homeworkType === 'Normal') {
         assert.equal(await drawer.locator('.grading-badge').innerText(), expectedBadge)
@@ -130,6 +135,18 @@ async function scenario(browser, base, engine, viewport) {
         const preview = page.locator('.image-preview-overlay')
         await preview.waitFor()
         assert((await preview.locator('.preview-image-highres').getAttribute('src')).includes('reference-2.svg'))
+        await settled(preview)
+        const zoom = preview.locator('.zoom-level')
+        assert(await zoom.isVisible())
+        assert.equal(await zoom.innerText(), '100%')
+        const photo = await preview.locator('.preview-image-highres').boundingBox()
+        const nav = await preview.locator('.preview-nav').boundingBox()
+        assert(photo.y + photo.height < nav.y, 'the page controls clear the fitted image')
+        await preview.getByRole('button', {name:'放大', exact:true}).click()
+        assert.equal(await zoom.innerText(), '125%')
+        await preview.getByRole('button', {name:'下一张'}).click()
+        assert.equal(await zoom.innerText(), '100%')
+        assert.equal(await preview.locator('.nav-counter').innerText(), '3 / 3')
         const dismiss = preview.getByRole('button', { name: '关闭大图' })
         assert.match(await dismiss.evaluate(el => getComputedStyle(el).backgroundImage), /radial-gradient/, 'the close glyph retains its backing over bright photos')
         await dismiss.click(); await preview.waitFor({state:'hidden'})

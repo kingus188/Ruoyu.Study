@@ -145,6 +145,7 @@ The password requirements appear below the new password field. On submit, the fi
 
 ### data/（B 级及以上，已全部抽取完成）
 
+The shared full-screen image preview fits each picture between the controls at 100%. On short landscape screens, paging and zoom move to the sides. A zoomed page can pan clear of these controls before a swipe advances the gallery. Phones show the zoom percentage, and the gesture hint hides when space is tight or the picture is enlarged. When an original loads, 已显示原图 replaces 查看原图 for that picture. Changing the picture restores the fitted view and the original action when available.
 
 | 组件 | 路径 | props / emits | 用途 | 抽取批次 |
 |------|------|---------------|------|---------|

@@ -95,4 +95,20 @@ if (require.main === module) {
   process.on('SIGINT', () => server.close(() => process.exit(0)))
   process.on('SIGTERM', () => server.close(() => process.exit(0)))
 }
-module.exports = { withImageLinks, createFixture }
+// Enter the image galleries through a worksheet with published analysis results.
+async function mockAnalyzedWorksheet(page, options = {}) {
+  await page.route('**/api/emenda/options', async route => {
+    const result = await (await route.fetch()).json()
+    Object.assign(result.data, { worksheetArchives: true }, options)
+    await route.fulfill({ json: result })
+  })
+  await page.route('**/api/students/*/worksheets**', route => {
+    if (route.request().url().includes('/pages/')) {
+      return route.fulfill({ contentType: 'image/svg+xml', body: image(false) })
+    }
+    const sheet = { id: 'sheet', pageCount: 2, createdAt: '2026-11-17T08:00:00Z', analysisJob: 'sample-job', resultTotal: 3, resultIncorrect: 2 }
+    return route.fulfill({ json: { success: true, data: { items: [sheet], hasMore: false } } })
+  })
+}
+
+module.exports = { withImageLinks, createFixture, mockAnalyzedWorksheet }

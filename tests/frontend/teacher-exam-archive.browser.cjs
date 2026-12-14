@@ -13,7 +13,7 @@ test('teachers browse only the selected student and subject, with read-only arch
   page.setDefaultTimeout(8000)
   const reads = []
   let denied = false
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
+  const image = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1273"><rect width="900" height="1273" fill="white"/></svg>'
   await page.route(/\/api\/auth\/(password-login|me|refresh)$/, async route => {
     const data = await (await route.fetch()).json()
     Object.assign(data.userInfo, { subjects: [2, 3], subjectsName: '数学、英语' })
@@ -28,7 +28,7 @@ test('teachers browse only the selected student and subject, with read-only arch
     if (url.pathname.endsWith('/302/pages/1')) return route.fulfill({ status: 404 })
     if (denied && url.pathname.endsWith('/pages/2') && url.searchParams.get('size') === 'medium')
       return route.fulfill({ status: 404 })
-    if (url.pathname.includes('/pages/')) return route.fulfill({ contentType: 'image/png', body: image })
+    if (url.pathname.includes('/pages/')) return route.fulfill({ contentType: 'image/svg+xml', body: image })
     if (url.pathname.endsWith('/exams')) {
       const subject = Number(url.searchParams.get('subject'))
       const second = url.searchParams.get('page') === '2'
@@ -69,6 +69,21 @@ test('teachers browse only the selected student and subject, with read-only arch
   await button('放大原卷').click()
   await button('下一张').click()
   await button('查看原图').click()
+  const preview = page.locator('.image-preview-overlay')
+  await preview.getByText('已显示原图').waitFor()
+  await page.setViewportSize({ width: 740, height: 320 })
+  await preview.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)))
+  const original = await preview.locator('img[alt="原图"]').boundingBox()
+  assert(original.height >= 280, 'the paper uses the height of a short landscape screen')
+  for (const selector of ['.preview-nav', '.toolbar-actions', '.original-label']) {
+    const box = await preview.locator(selector).boundingBox()
+    assert(box.x + box.width < original.x || box.x > original.x + original.width, selector + ' clears the paper')
+  }
+  await button('上一张').click()
+  await button('查看原图').waitFor()
+  assert.equal(await preview.getByText('已显示原图').count(), 0)
+  await button('下一张').click()
+  await page.setViewportSize({ width: 390, height: 844 })
   await button('关闭大图').click()
   await page.locator('.record-photos').getByText('3 / 3').waitFor()
   await button('返回试卷列表').click()

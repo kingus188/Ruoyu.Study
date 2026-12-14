@@ -7,10 +7,18 @@
         <div class="preview-toolbar">
           <CloseButton variant="quiet" aria-label="关闭大图" @click.stop="close" />
 
-          <div class="toolbar-actions">
-            <button v-if="originalState !== 'shown' && (loadOriginal || originalUrls?.[currentIndex])" class="original-action" type="button"
-              :disabled="originalState === 'loading'" @click.stop="openOriginal">{{ originalState === 'loading' ? '正在加载原图' : originalState === 'error' ? '重试查看原图' : '查看原图' }}</button>
-            <button class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
+          <span v-if="originalState === 'shown'" class="original-label" role="status">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m5 12 4 4L19 6"/>
+            </svg>
+            已显示原图
+          </span>
+          <button v-else-if="loadOriginal || originalUrls?.[currentIndex]" class="original-action" type="button"
+            :disabled="originalState === 'loading'" @click.stop="openOriginal">
+            {{ originalState === 'loading' ? '正在加载原图' : originalState === 'error' ? '重试查看原图' : '查看原图' }}
+          </button>
+          <div class="toolbar-actions" role="group" aria-label="图片缩放">
+            <button type="button" class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -18,7 +26,7 @@
               </svg>
             </button>
             <span class="zoom-level">{{ Math.round(scale * 100) }}%</span>
-            <button class="toolbar-btn" aria-label="放大" :disabled="scale >= maxScale" @click.stop="zoomIn">
+            <button type="button" class="toolbar-btn" aria-label="放大" :disabled="scale >= maxScale" @click.stop="zoomIn">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -26,7 +34,7 @@
                 <line x1="8" y1="11" x2="14" y2="11"/>
               </svg>
             </button>
-            <button class="toolbar-btn" aria-label="重置缩放" @click.stop="resetTransform">
+            <button type="button" class="toolbar-btn" aria-label="重置缩放" @click.stop="resetTransform">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="1 4 1 10 7 10"/>
                 <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
@@ -49,7 +57,7 @@
           @touchend="handleTouchEnd"
           @touchcancel="handleTouchCancel"
         >
-          <div class="preview-image-wrapper">
+          <div ref="panAreaRef" class="preview-image-wrapper">
             <!-- One transformed stage carries every layer, so a gesture frame writes a single transform. -->
             <div
               ref="stageRef"
@@ -100,20 +108,20 @@
         </div>
 
         <div v-if="imageCount > 1" class="preview-nav">
-          <button class="nav-btn" aria-label="上一张" @click.stop="prevImage">
+          <button type="button" class="nav-btn" aria-label="上一张" @click.stop="prevImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 18 9 12 15 6"/>
             </svg>
           </button>
-          <span class="nav-counter">{{ currentIndex + 1 }} / {{ imageCount }}</span>
-          <button class="nav-btn" aria-label="下一张" @click.stop="nextImage">
+          <span class="nav-counter" aria-live="polite">{{ currentIndex + 1 }} / {{ imageCount }}</span>
+          <button type="button" class="nav-btn" aria-label="下一张" @click.stop="nextImage">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
           </button>
         </div>
 
-        <div class="preview-hint">
+        <div v-if="scale <= 1" class="preview-hint">
           <span v-if="isMobile">双指缩放 · 单指拖动 · 轻点空白处关闭</span>
           <span v-else>滚轮缩放 · 拖拽移动 · 点击空白处关闭</span>
         </div>
@@ -152,6 +160,7 @@ const emit = defineEmits<{
 
 const { openModal, closeModal } = useModalManager()
 const imageContainerRef = ref<HTMLElement | null>(null)
+const panAreaRef = ref<HTMLElement | null>(null)
 const stageRef = ref<HTMLElement | null>(null)
 
 const currentIndex = ref(props.initialIndex)
@@ -401,7 +410,9 @@ const finishDrag = (clientX: number, clientY: number) => {
   view.x = dragStart.x + dx
   view.y = dragStart.y + dy
   if (canSwipe && imageContainerRef.value && stageRef.value) {
-    const panLimit = Math.max(0, (stageRef.value.offsetWidth * view.scale - imageContainerRef.value.clientWidth) / 2)
+    // Allow the entire zoomed page to pan past the side controls before paging.
+    const width = panAreaRef.value?.clientWidth ?? imageContainerRef.value.clientWidth
+    const panLimit = Math.max(0, (stageRef.value.offsetWidth * view.scale - width) / 2)
     const boundedX = Math.max(-panLimit, Math.min(panLimit, view.x))
     const overshoot = (view.x - boundedX) * Math.sign(dx)
     const target = currentIndex.value - Math.sign(dx)
@@ -488,74 +499,121 @@ const handleImageLoad = () => {
 </script>
 
 <style scoped>
-.original-action { color: white; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
 .image-preview-overlay {
+  --edge-x: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --edge-y: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --fit-width: calc(100vw - 2 * var(--edge-x));
+  --control-space: 56px;
+  --fit-height: calc(100dvh - 2 * (var(--edge-y) + var(--control-space)));
+  --control: rgb(39 40 40 / 96%);
+  --rim: inset 0 0 0 1px rgb(255 255 255 / 13%);
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  color: #faf9f6;
 }
 
 .preview-backdrop {
   position: absolute;
   inset: 0;
-  /* Opaque enough to hide the page without a backdrop blur, which re-renders under moving content. */
-  background: rgba(12, 12, 12, 0.97);
+  background: #111212;
 }
 
 .preview-toolbar {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: var(--edge-y) var(--edge-x) auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
+  gap: 12px;
   z-index: 2;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.4), transparent);
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toolbar-btn {
-  width: 40px;
-  height: 40px;
-  border: none;
-  background: color-mix(in srgb, var(--color-surface-elevated) 12%, rgba(0, 0, 0, 0.45));
-  border-radius: 10px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-surface-elevated);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.toolbar-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-surface-elevated) 25%, rgba(0, 0, 0, 0.45));
-}
-
-.toolbar-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 .close-btn {
-  --dialog-close-color: white;
-  --dialog-close-backdrop: radial-gradient(circle, rgb(12 12 12 / 72%) 0 13px, transparent 14px);
+  --dialog-close-color: #faf9f6;
+  --dialog-close-backdrop: radial-gradient(circle, var(--control) 70%, transparent 71%);
+  margin-right: auto;
+  border-radius: 50%;
+  box-shadow: var(--rim);
 }
 
-.zoom-level {
+.close-btn :deep(svg) { width: 20px; height: 20px; }
+
+.toolbar-actions,
+.preview-nav,
+.original-action,
+.original-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  background: var(--control);
+  box-shadow: var(--rim);
+  border-radius: 24px;
+}
+
+.original-action,
+.original-label {
+  border: 0;
+  padding: 0 16px;
+  height: 44px;
+  font: inherit;
   font-size: 13px;
-  color: color-mix(in srgb, var(--color-surface-elevated) 80%, transparent);
+  white-space: nowrap;
+}
+
+.original-label {
+  gap: 4px;
+  color: #bce1cb;
+  box-shadow: none;
+}
+
+.toolbar-btn,
+.nav-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.toolbar-btn:last-child { position: relative; }
+.toolbar-btn:last-child::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 16px;
+  background: rgb(255 255 255 / 18%);
+}
+
+.image-preview-overlay button:enabled {
+  cursor: pointer;
+  transition: background-color .16s var(--ease-out-quart);
+}
+
+.image-preview-overlay button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.toolbar-btn:disabled { color: #858686; cursor: default; }
+.original-action:disabled { color: #ccc; cursor: wait; }
+
+@media (hover: hover) {
+  .image-preview-overlay button:hover:enabled {
+    background: #414242;
+  }
+}
+
+.image-preview-overlay button:active:enabled { background: #505151; }
+
+.zoom-level,
+.nav-counter {
+  font-size: 13px;
   font-weight: 500;
   min-width: 48px;
   text-align: center;
@@ -581,8 +639,8 @@ const handleImageLoad = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-width: 90vw;
-  max-height: 80vh;
+  width: 100%;
+  max-height: var(--fit-height);
 }
 
 /* Gestures write `transform` here directly; the transition only animates discrete changes. */
@@ -593,7 +651,7 @@ const handleImageLoad = () => {
   justify-content: center;
   transition: transform 0.3s var(--ease-out-quart);
   will-change: transform;
-  cursor: zoom-in;
+  cursor: default;
 }
 
 .preview-stage.is-zoomed {
@@ -606,8 +664,8 @@ const handleImageLoad = () => {
 }
 
 .preview-image {
-  max-width: 90vw;
-  max-height: 80vh;
+  max-width: var(--fit-width);
+  max-height: var(--fit-height);
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
@@ -684,55 +742,28 @@ const handleImageLoad = () => {
 
 .preview-nav {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  background: color-mix(in srgb, var(--color-surface-elevated) 12%, rgba(0, 0, 0, 0.45));
-  border-radius: 100px;
+  bottom: var(--edge-y);
+  inset-inline: 0;
+  margin: auto;
+  width: fit-content;
+  gap: 8px;
   z-index: 2;
-}
-
-.nav-btn {
-  width: 36px;
-  height: 36px;
-  border: none;
-  background: color-mix(in srgb, var(--color-surface-elevated) 15%, transparent);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-surface-elevated);
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.nav-btn:hover {
-  background: color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
-}
-
-.nav-counter {
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-surface-elevated) 85%, transparent);
-  font-weight: 500;
-  min-width: 48px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .preview-hint {
   position: absolute;
-  bottom: 72px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: var(--edge-x);
+  text-align: center;
+  bottom: calc(var(--edge-y) + 12px);
   font-size: 12px;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--color-surface-elevated) 40%, transparent);
+  line-height: 20px;
+  color: #a5aaa7;
   z-index: 2;
   pointer-events: none;
+}
+
+@media (min-width: 721px) {
+  .preview-nav + .preview-hint { right: auto; }
 }
 
 /* 动画 */
@@ -781,29 +812,52 @@ const handleImageLoad = () => {
   transition: all 0.3s var(--ease-out-quart) 0.1s;
 }
 
-@media (max-width: 640px) {
-  .toolbar-actions .zoom-level {
-    display: none;
+@media (max-width: 720px) {
+  .image-preview-overlay {
+    --edge-x: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
   }
+  .preview-toolbar { gap: 6px; }
+  .preview-hint { bottom: var(--edge-y); }
+  .original-action, .original-label { padding: 0 10px; font-size: 12px; }
+}
 
-  .preview-hint {
-    bottom: 68px;
-  }
+@media (max-width: 720px) and (min-height: 641px) {
+  .image-preview-overlay { --control-space: 80px; }
+  .preview-nav { bottom: calc(var(--edge-y) + 24px); }
+}
 
-  .preview-nav {
-    bottom: 16px;
-    padding: 6px 12px;
-    gap: 8px;
-  }
+@media (max-width: 360px) {
+  .toolbar-btn { width: 40px; }
+  .zoom-level { min-width: 40px; font-size: 12px; }
+  .original-label svg { display: none; }
+  .original-action, .original-label { padding: 0 6px; }
+}
 
-  .nav-btn {
-    width: 32px;
-    height: 32px;
-  }
+@media (max-width: 720px) and (max-height: 640px) {
+  .preview-hint { display: none; }
+}
 
-  .nav-counter {
-    font-size: 12px;
-    min-width: 36px;
+/* On short landscape screens keep the full height of the paper between the two rails. */
+@media (orientation: landscape) and (min-width: 480px) and (min-height: 260px) and (max-height: 500px) {
+  .image-preview-overlay {
+    --fit-width: calc(100vw - 2 * (var(--edge-x) + 110px));
+    --control-space: 0px;
   }
+  .preview-image-wrapper { width: var(--fit-width); }
+  .preview-toolbar { bottom: var(--edge-y); align-items: flex-start; pointer-events: none; }
+  .preview-toolbar > * { pointer-events: auto; }
+  .toolbar-actions, .preview-nav { flex-direction: column; }
+  .zoom-level { min-width: 44px; }
+  .toolbar-btn:last-child::before { top: 0; left: auto; width: 16px; height: 1px; }
+  .preview-nav { left: var(--edge-x); right: auto; bottom: var(--edge-y); gap: 4px; }
+  .nav-counter { min-width: 44px; }
+  .original-action, .original-label { position: absolute; right: 0; bottom: 0; padding: 0 10px; }
+  .preview-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-preview-overlay.preview-enter-active,
+  .image-preview-overlay.preview-leave-active,
+  .image-preview-overlay * { transition: none; }
 }
 </style>
