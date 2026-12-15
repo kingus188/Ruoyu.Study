@@ -31,6 +31,7 @@ test('statistics shows attempted linked types with their individual counts',asyn
  assert.match(html,/变形选择：作答 2 次，错误 1 次，正确率 50%/)
  assert.match(html,/关系辨认：作答 1 次，错误 0 次，正确率 100%/)
  assert.match(html,/变形拼写：作答 1 次，错误 1 次，正确率 0%/)
+ assert.match(html,/<div class="directions"><p class="directions-label">各题型正确率<\/p>/,'the bars say they are correct rates, unlike the error rate beside the word')
  h.dispose()
 })
 test('statistics display global/card coverage, true recorded lower bound and nullable rates without invented zeros',async()=>{const h=harness('useVocabularyStats',basic);await flush();const html=await render('VocabularyStats',{...h.state,...format});assert.match(html,/我的统计|已掌握的词/);assert.match(html,/已记录 2 次/);assert.match(html,/窗口总次数 未知（历史数据不足）/);assert.match(html,/暂无作答/);assert.match(html,/暂无可验证起点/);assert.match(html,/快照不完整/);assert.match(html,/没有进行中的计划/);assert.match(html,/其他阶段来自全部学习历史/);assert.doesNotMatch(html,/错误率 0%/);await h.state.loadPage(2);const empty=await render('VocabularyStats',{...h.state,...format});assert.match(empty,/当前页没有符合条件/);assert.match(empty,/历史数据不足/);assert.equal(h.state.errorProne.value.page,2);h.dispose()})

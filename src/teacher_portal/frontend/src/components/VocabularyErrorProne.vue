@@ -30,7 +30,8 @@
         </div>
         <p v-if="item.snapshotIncomplete" class="history-warning">词义快照不完整，使用词键／词义键回退显示。</p>
         <div class="directions">
-          <div v-for="direction in directionsOf(item)" :key="direction.label" class="direction">
+          <p class="directions-label">各题型正确率</p>
+          <div v-for="direction in directionsOf(item)" :key="direction.label" class="direction" :class="tone(direction.value.correctRate)">
             <span>{{ direction.label }}</span>
             <div class="rate-track" :aria-label="`${direction.label}正确率 ${percent(direction.value.correctRate)}`"><span v-if="direction.value.correctRate !== null" :style="{ width: `${direction.value.correctRate * 100}%` }"></span></div>
             <b>{{ percent(direction.value.correctRate) }}</b>
@@ -63,7 +64,11 @@ const props = defineProps<{ studentId?: string }>()
 const { snapshot, error, loading, load } = useVocabularyErrorProne(() => props.studentId)
 const emit = defineEmits<{ total: [total: number] }>()
 watch(snapshot, value => { if (value) emit('total', value.total) })
-const percent = (value: number | null) => value === null ? '暂无作答' : `${(value * 100).toFixed(1)}%`
+/** Whole percentages drop the trailing .0 so they read like the student portal (50%, 37.5%). */
+const percent = (value: number | null) => value === null ? '暂无作答'
+  : new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
+/** Correct-rate tone for the bar, as in the student statistics: below 50% low, below 80% mid, otherwise high. */
+const tone = (rate: number | null) => rate === null ? 'tone-none' : rate < 0.5 ? 'tone-low' : rate < 0.8 ? 'tone-mid' : 'tone-high'
 const directionsOf = (item: VocabularyErrorProneItem) => [
   { label: '英 → 中', value: item.englishToChinese },
   { label: '中 → 英', value: item.chineseToEnglish },
@@ -96,7 +101,10 @@ h4 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .direction { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; align-items: center; gap: 8px; font-size: 11.5px; color: var(--color-text-tertiary); }
 .direction b { font-family: var(--font-mono); font-size: 11px; font-weight: 400; text-align: right; }
 .rate-track { height: 5px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
-.rate-track span { display: block; height: 100%; border-radius: inherit; background: color-mix(in srgb, var(--seal) 55%, var(--gold)); }
+.directions-label { font-size: 11px; line-height: 1.4; letter-spacing: .06em; color: var(--color-text-muted); }
+.rate-track span { display: block; height: 100%; border-radius: inherit; background: var(--tone); }
+.tone-high { --tone: var(--color-accent-green); } .tone-mid { --tone: var(--gold); } .tone-low { --tone: var(--seal); }
+.tone-low b { color: var(--seal); }
 .reason-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .reason-tags span { padding: 2px 7px; border-radius: 4px; background: var(--color-accent-red-bg); color: var(--seal); font-size: 11px; }
 .fold { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent); }
