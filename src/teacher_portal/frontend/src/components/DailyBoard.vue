@@ -595,7 +595,8 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
-.dz-filters { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
+.dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; }
 .dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
 .dz-filter span { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .dz-filter:hover { background: var(--color-surface-subtle); }
@@ -615,8 +616,11 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-who { display: flex; align-items: center; gap: 10px; }
 .rr-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rr-name b { font-size: 15px; font-weight: 600; }
-.rr-name small { font-size: 11.5px; color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rr-sub-part + .rr-sub-part { margin-left: 0.3em; }
+/* A plan line too long for the card wraps between its parts (每日 30 词 / · 教师安排), never cutting off
+   who set the plan; only a single part wider than the whole column ends in an ellipsis. */
+.rr-name small { display: flex; flex-wrap: wrap; min-width: 0; font-size: 11.5px; line-height: 1.35; color: var(--color-text-tertiary); }
+.rr-sub-part { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-sub-part + .rr-sub-part { padding-left: 0.3em; }
 .rr-flagcol { margin-top: -4px; }
 .rr-flagcol:not(:has(.rr-flags)) { display: none; }
 .rr-flags { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -714,10 +718,6 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .roster--listen .rr { grid-template-columns: minmax(124px, 1fr) 108px 138px minmax(216px, 2.2fr) 96px; }
   /* The initial avatar only decorates; the dense table gives its room to the student's plan line. */
   .rr-who .dz-avatar { display: none; }
-  /* A long plan line wraps between its parts rather than ending in an ellipsis. */
-  .rr-name small { display: flex; flex-wrap: wrap; white-space: normal; overflow: visible; line-height: 1.35; }
-  .rr-sub-part { white-space: nowrap; }
-  .rr-sub-part + .rr-sub-part { margin-left: 0; padding-left: 0.3em; }
   .wk-row { gap: 3px; }
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }

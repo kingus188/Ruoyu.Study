@@ -2,7 +2,7 @@
   <section ref="root" class="ip-page analysis-archive" aria-label="学情分析" :aria-busy="busy">
     <template v-if="!detail">
       <div class="toolbar">
-        <div v-if="options.length > 1" class="subjects" role="group" aria-label="按学科筛选">
+        <div v-if="options.length > 1" v-scroll-fade class="subjects" role="group" aria-label="按学科筛选">
           <button v-for="n in options" :key="n" type="button" :aria-pressed="subject === n" @click="chooseSubject(n)">
             {{ subjectName(n) }}
           </button>
@@ -204,6 +204,7 @@ import SkeletonCard from '../common/SkeletonCard.vue'
 import type { EmendaFetcher } from '../../types/emenda'
 import { dayLabel, weekdayLabel } from '../../utils/dateTime'
 import { subjectName, subjects } from '../../utils/examArchive'
+import { vScrollFade } from '../../utils/scrollFade'
 
 interface Report {
   id: string
@@ -452,8 +453,6 @@ defineExpose({ refresh })
 .subjects {
   display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none;
   margin-inline: -2px; padding: 2px;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 .subjects::-webkit-scrollbar { display: none; }
 .toolbar-title { font: 600 19px/1.4 var(--font-display); letter-spacing: .03em; }
