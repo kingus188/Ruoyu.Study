@@ -250,12 +250,15 @@ dates stack on very narrow screens; controls must not overflow at 320px width.
 Editing uses `HomeworkContextTags` beneath its heading to identify the student,
 subject, submission status and grading scheme. The status tag reads
 `待学生提交`, `待批阅` or `已批阅`, the same words as the homework card. Normal badges use compact labels
-such as `100 分制`, `正确率` and `仅评语`; check-in editing shows `打卡任务`
-without a grading badge. Unknown student names are omitted. These tags describe
-the loaded assignment and do not add student or grading selection controls.
+such as `100 分制`, `正确率` and `不计分`; check-in editing shows `打卡任务`
+without a grading badge. Unknown student names are omitted. The grading tag follows the draft.
+Normal homework uses the same grading fields in the edit drawer at every status.
+Only an actual scheme or maximum change on reviewed work prompts for confirmation
+before saving. Cancel keeps the draft. Confirm clears the previous score and
+returns the submission to 待批阅 with comments and annotations intact.
 Daily vocabulary drawers keep their own layout.
 
-The creation grading selector is a native radio group with arrow-key navigation.
+The shared creation and editing grading selector is a native radio group with arrow-key navigation.
 Its focusable inputs stay inside the visible options. Switching among Points,
 Percentage and CommentOnly preserves the form height, scroll position and other
 draft fields. The shared detail area shows the maximum score or a mode explanation;

@@ -9,7 +9,7 @@
       <strong>{{ studentName }} · {{ subjectName(report.subject) }} · 第 {{ report.revision }} 版</strong>
       <label>作业标题<input v-model.trim="title" required maxlength="100" :disabled="saving"></label>
       <label>作业要求<textarea v-model.trim="instructions" rows="2" maxlength="2000" :disabled="saving" /></label>
-      <small>普通作业 · 仅评语 · 无截止日期</small>
+      <small>普通作业 · 不计分 · 无截止日期</small>
       <div class="actions">
         <button type="button" :disabled="saving" @click="editing = false">取消</button>
         <button class="primary" :disabled="disabled || saving || !title" type="submit">

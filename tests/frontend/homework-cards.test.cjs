@@ -72,7 +72,7 @@ test('normal pending card shows deadline, grading, its status once and a 去提�
 })
 
 test('normal cards label grading compactly and retain the legacy Points default', async () => {
-  for (const [gradingType, expected] of [['Percentage', '正确率'], ['CommentOnly', '仅评语'], [undefined, '100 分制']]) {
+  for (const [gradingType, expected] of [['Percentage', '正确率'], ['CommentOnly', '不计分'], [undefined, '100 分制']]) {
     const html = await renderCard({ item: { ...base, id: 'grading', subject: 2, homeworkType: 'Normal', status: 1, gradingType } })
     assert.match(html, /class="hw-pill grading-badge"/)
     assert(html.includes(`aria-label="批阅方式：${expected}"`))
@@ -95,7 +95,7 @@ test('overdue unsubmitted work is marked, reviewed work shows its score, images 
   html = text(await renderCard({ item: { ...item, gradingType: 'Points', maxScore: 150 }, detail: { imagePaths: ['a'], gradeValue: 120 } }))
   assert.match(html, /120 \/ 150 分/)
   html = text(await renderCard({ item: { ...item, gradingType: 'CommentOnly' }, detail: { imagePaths: ['a'], gradeValue: 1 } }))
-  assert.match(html, /仅评语/); assert.doesNotMatch(html, /正确率|不打分/)
+  assert.match(html, /不计分/); assert.doesNotMatch(html, /正确率|不打分/)
   const raw = await renderCard({ item })
   assert.match(text(raw), /已批阅/); assert.doesNotMatch(text(raw), /张图片/); assert.doesNotMatch(raw, /hw-score/, 'no score is invented before the detail arrives')
   const submitted = text(await renderCard({ item: { ...item, status: 2 }, detail: { imagePaths: ['a', 'b'] } }))

@@ -26,7 +26,8 @@ const props = defineProps<{
 const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[props.homework.status ?? 0] ?? '')
 const gradingLabel = computed(() => {
   if (props.homework.gradingType === 'Percentage') return '正确率'
-  if (props.homework.gradingType === 'CommentOnly') return '仅评语'
+  if (props.homework.gradingType === 'CommentOnly') return '不计分'
+  if (props.homework.maxScore != null && !Number.isFinite(props.homework.maxScore)) return '分数制'
   return `${props.homework.maxScore ?? 100} 分制`
 })
 </script>

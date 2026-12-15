@@ -19,7 +19,10 @@ function component(filename, props, overrides = {}) {
   const modules = name => {
     if (name === 'vue') return { ...vue, onBeforeUnmount: vue.onScopeDispose, useId: () => 'fixture-id' }
     if (name === '@/composables/useEnumOptions') return { useEnumOptions: () => ({ enumOptions: vue.ref({ grades: [] }) }) }
-    if (name === '@/composables/useHomework') return { useHomework: () => methods }
+    if (name === '@/composables/useHomework') return {
+      ...load(fs.readFileSync(path.join(frontend, 'src/composables/useHomework.ts'), 'utf8')),
+      useHomework: () => methods,
+    }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
     if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
     if (name.endsWith('/utils/url')) return { resolveImageUrl: value => value }
@@ -123,6 +126,46 @@ for (const type of ['Normal', 'PeriodicCheckIn']) {
     c.stop()
   })
 }
+
+test('switching back to the reviewed scheme preserves the result without confirmation', async () => {
+  const props = vue.reactive({ homework: homework({ status: 3, hasSubmissions: true, gradingType: 'Points', maxScore: 75.5 }) })
+  const c = component(teacher('HomeworkAssignmentActions'), props)
+  try {
+    c.ui.openEdit()
+    c.ui.gradingType.value = 'Percentage'
+    c.ui.gradingType.value = 'Points'
+    c.ui.title.value = 'New title'
+    await c.ui.save()
+    assert.equal(c.ui.confirmReset.value, false)
+    assert.equal(c.calls.length, 1)
+    const payload = c.calls[0][2]
+    for (const key of ['gradingType', 'maxScore', 'confirmResetForUpdatedAt']) assert(!Object.hasOwn(payload, key))
+  } finally { c.stop() }
+})
+
+test('a stale confirmation cannot be reused and the edited draft survives a conflict', async () => {
+  const updatedAt = '2026-12-14T12:15:00.123456+00:00'
+  const props = vue.reactive({ homework: homework({ status: 3, gradingType: 'CommentOnly', updatedAt }) })
+  const writes = []
+  const c = component(teacher('HomeworkAssignmentActions'), props, {
+    updateAssignment: async (_, body) => { writes.push(body); return { success: false, message: 'Conflict' } },
+  })
+  try {
+    c.ui.openEdit()
+    c.ui.gradingType.value = 'Percentage'
+    await c.ui.save()
+    assert.equal(c.ui.confirmReset.value, true)
+    assert.equal(writes.length, 0)
+    await c.ui.saveConfirmed()
+    assert.equal(writes[0].confirmResetForUpdatedAt, updatedAt)
+    assert.equal(c.ui.confirmReset.value, false)
+    assert.equal(c.ui.editing.value, true)
+    assert.equal(c.ui.error.value, 'Conflict')
+    assert.equal(c.ui.gradingType.value, 'Percentage')
+    await c.ui.saveConfirmed()
+    assert.equal(writes.length, 1)
+  } finally { c.stop() }
+})
 
 test('submitted homework and another creator cannot invoke deletion', async () => {
   const props = vue.reactive({ homework: homework({ canDelete: false, hasSubmissions: true }) })

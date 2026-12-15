@@ -80,6 +80,15 @@ async function scenario(base, viewport) {
       if (request.method() === 'PUT') {
         const body = request.postDataJSON(); writes.push({ pathname, body })
         row.title = body.title; row.assignmentInstructions = body.assignmentInstructions; row.assignmentVersion++
+        if (body.gradingType) {
+          row.gradingType = body.gradingType
+          row.maxScore = body.maxScore
+          if (row.status === 3 && body.confirmResetForUpdatedAt === row.updatedAt) {
+            row.status = 2
+            row.detail.gradeValue = null
+            row.detail.reviewedAt = null
+          }
+        }
         if (Object.hasOwn(body, 'deadline')) row.deadline = body.deadline || null
         return json({success:true})
       }
@@ -164,6 +173,7 @@ async function scenario(base, viewport) {
       await edit.locator('.student-tag').waitFor()
       assert.equal(await edit.locator('.student-tag').innerText(), studentDisplayName)
       assert.equal(await edit.locator('.grading-tag').count(), id === normalId ? 1 : 0)
+      assert.equal(await edit.getByRole('radiogroup', {name:'批阅方式'}).count(), id === normalId ? 1 : 0)
       await edit.getByLabel('作业标题', {exact:true}).fill(title + '（更新）')
       if (id === normalId) {
         assert.equal(await edit.locator('input[name=deadline]').getAttribute('type'), 'date')
@@ -179,6 +189,7 @@ async function scenario(base, viewport) {
       await edit.waitFor({state:'hidden'})
       const saved = writes.at(-1)
       assert.equal(saved.pathname, '/api/homework/' + id)
+      assert(!Object.hasOwn(saved.body, 'gradingType') && !Object.hasOwn(saved.body, 'maxScore'))
       if (id === normalId) assert.equal(saved.body.deadline, '2027-01-20T15:59:59.999Z')
       else assert(!Object.hasOwn(saved.body, 'startDate') && !Object.hasOwn(saved.body, 'periodDays'))
       await page.locator(parent).getByRole('button', {name:'作业操作',exact:true}).click()
@@ -188,7 +199,7 @@ async function scenario(base, viewport) {
       await page.locator(parent + ' > .drawer-header .close-btn').click()
       await page.locator(parent).waitFor({state:'hidden'})
       if (id === normalId) {
-        for (const [gradingType, maxScore, badge] of [['Points',75.5,'75.5 分制'],['Percentage',100,'正确率'],['CommentOnly',100,'仅评语']]) {
+        for (const [gradingType, maxScore, badge] of [['Points',75.5,'75.5 分制'],['Percentage',100,'正确率'],['CommentOnly',100,'不计分']]) {
           Object.assign(data[0], { gradingType, maxScore, title: 'LongHomeworkTitleWithoutSpaces'.repeat(5) })
           await page.locator('.homework-card').filter({hasText:title}).click()
           const detail = page.locator(parent)
@@ -205,6 +216,42 @@ async function scenario(base, viewport) {
           await screenshot(page, `edit-${gradingType}-${viewport.width}`)
           await edit.getByRole('button',{name:'关闭编辑作业',exact:true}).click()
           await edit.waitFor({state:'hidden'})
+          await detail.getByRole('button',{name:'关闭作业详情',exact:true}).click()
+          await detail.waitFor({state:'hidden'})
+        }
+        const detail = page.locator(parent)
+        const updatedAt = '2026-12-14T12:15:00.123456+00:00'
+        for (const status of [2, 3]) {
+          Object.assign(data[0], { title, status, updatedAt, gradingType:'Points', maxScore:100 })
+          if (status === 3) Object.assign(data[0].detail, { gradeValue:81, reviewedAt:updatedAt, reviewComments:'保留这条评语' })
+          await page.locator('.homework-card').filter({hasText:title}).click()
+          await detail.getByRole('button',{name:'作业操作',exact:true}).click()
+          await detail.getByRole('menuitem',{name:'编辑作业',exact:true}).click()
+          const save = edit.getByRole('button',{name:'保存修改',exact:true})
+          const before = writes.length
+          if (status === 2) await edit.getByRole('radio',{name:'正确率'}).check()
+          else await edit.locator('.max-score-field input').fill('120')
+          await save.click()
+          if (status === 3) {
+            const dialog = page.getByRole('dialog',{name:'修改评分并重新批阅？'})
+            await dialog.waitFor()
+            assert.match(await dialog.innerText(), /评语和图片批注都会保留/)
+            await dialog.getByRole('button',{name:'取消'}).click()
+            await dialog.waitFor({state:'hidden'})
+            assert.equal(writes.length, before)
+            assert.equal(await edit.locator('.max-score-field input').inputValue(), '120')
+            await save.click()
+            await dialog.getByRole('button',{name:'确认修改'}).click()
+          }
+          await edit.waitFor({state:'hidden'})
+          assert.equal(writes.length, before + 1)
+          const payload = writes.at(-1).body
+          assert.equal(payload.confirmResetForUpdatedAt, status === 3 ? updatedAt : undefined)
+          assert.equal(payload.gradingType, status === 3 ? 'Points' : 'Percentage')
+          assert.equal(payload.maxScore, status === 3 ? 120 : undefined)
+          await detail.getByLabel('批阅方式：' + (status === 3 ? '120 分制' : '正确率'), {exact:true}).waitFor()
+          assert.equal(await detail.locator('.status-tag').innerText(), '待批阅')
+          if (status === 3) assert.equal(await detail.locator('.comment-field textarea').inputValue(), '保留这条评语')
           await detail.getByRole('button',{name:'关闭作业详情',exact:true}).click()
           await detail.waitFor({state:'hidden'})
         }

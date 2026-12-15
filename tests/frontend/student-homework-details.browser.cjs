@@ -101,7 +101,7 @@ async function scenario(browser, base, engine, viewport) {
     await snapshot('list')
     for (const [index, row] of rows.entries()) {
       const card = page.locator('.homework-card').filter({ hasText: row.title })
-      const expectedBadge = row.gradingType === 'Percentage' ? '正确率' : row.gradingType === 'CommentOnly' ? '仅评语' : `${row.maxScore ?? 100} 分制`
+      const expectedBadge = row.gradingType === 'Percentage' ? '正确率' : row.gradingType === 'CommentOnly' ? '不计分' : `${row.maxScore ?? 100} 分制`
       if (row.detail?.gradeValue != null) {
         assert.equal(await card.locator('.hw-score b').innerText(), '0%')
         assert.equal(await card.locator('.hw-score small').innerText(), expectedBadge)

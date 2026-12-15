@@ -182,7 +182,7 @@ public class HomeworkStudentVisibilityTests
         _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
         _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", Guid.NewGuid());
-        SetRequestBody("{\"gradeValue\":138.5,\"reviewComments\":\"good\",\"reviewerId\":\"client-value\"}");
+        SetRequestBody("{\"gradeValue\":138.5,\"expectedVersion\":4,\"reviewComments\":\"good\",\"reviewerId\":\"client-value\"}");
 
         var result = await _controller.Review(homeworkId, CancellationToken.None);
 
@@ -191,6 +191,7 @@ public class HomeworkStudentVisibilityTests
         _proxy.ForwardedBodies.Should().ContainSingle();
         var body = JsonNode.Parse(_proxy.ForwardedBodies[0])!;
         body["reviewerId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
+        body["expectedVersion"]!.GetValue<int>().Should().Be(4);
         body["gradeValue"]!.GetValue<decimal>().Should().Be(138.5m);
     }
 
@@ -254,6 +255,31 @@ public class HomeworkStudentVisibilityTests
         result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
         _proxy.Paths.Should().ContainSingle($"api/homework/{homeworkId}");
         _proxy.ForwardedBodies.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Points", 75.5)]
+    [InlineData("Percentage", null)]
+    [InlineData("CommentOnly", null)]
+    public async Task Update_ForwardsGradingWithCreatorAndVersion(string scheme, double? maximum)
+    {
+        var id = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
+        var request = new JsonObject { ["gradingType"] = scheme, ["expectedVersion"] = 0 };
+        if (maximum.HasValue) request["maxScore"] = maximum.Value;
+        const string timestamp = "2026-12-15T12:00:00.123456+00:00";
+        if (scheme == "CommentOnly") request["confirmResetForUpdatedAt"] = timestamp;
+        SetRequestBody(request.ToJsonString());
+
+        (await _controller.Update(id, CancellationToken.None)).Should().BeOfType<ContentResult>();
+        var body = JsonNode.Parse(_proxy.ForwardedBodies.Should().ContainSingle().Subject)!;
+        body["actorId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
+        body["expectedVersion"]!.GetValue<int>().Should().Be(0);
+        body["gradingType"]!.GetValue<string>().Should().Be(scheme);
+        (body["confirmResetForUpdatedAt"]?.GetValue<string>()).Should().Be(scheme == "CommentOnly" ? timestamp : null);
+        (body["maxScore"]?.GetValue<decimal>()).Should().Be((decimal?)maximum);
     }
 
     [Fact]

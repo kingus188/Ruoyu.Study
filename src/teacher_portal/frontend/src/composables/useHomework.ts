@@ -6,6 +6,11 @@ import { useAuth } from '@/composables/useAuth'
 export type TaskType = 'normal' | 'periodic' | 'vocabulary'
 export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
+export function isValidMaxScore(value: number): boolean {
+  return Number.isFinite(value) && value >= 0.01 && value <= 10000
+    && Math.abs(value * 100 - Math.round(value * 100)) <= 1e-8
+}
+
 export interface NormalHomeworkPayload {
   worksheetId?: string
   studentId: string
@@ -135,6 +140,7 @@ const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_SINGLE_STUDENT_REQUIRED: '每次只能为一名学生布置作业',
   HOMEWORK_NOT_CREATOR: '只有布置者可以编辑或删除这份作业',
   HOMEWORK_ALREADY_SUBMITTED: '学生已提交或已有打卡记录，不能删除',
+  HOMEWORK_REVIEW_RESET_REQUIRED: '作业已批阅，请重新打开作业并确认是否清除原评分。',
   HOMEWORK_WINDOW_LOCKED: '已有打卡记录，不能修改打卡日期和天数',
   HOMEWORK_CONFLICT: '作业已发生变化，请重新打开后再操作',
   HOMEWORK_INVALID_LINK: '请输入完整的 http:// 或 https:// 链接',
@@ -157,7 +163,7 @@ const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_INVALID_GRADING_TYPE: '批阅方式无效',
   HOMEWORK_INVALID_MAX_SCORE: '满分必须在0.01到10000之间，且最多保留两位小数',
   HOMEWORK_GRADE_VALUE_REQUIRED: '请填写批阅结果',
-  HOMEWORK_GRADE_VALUE_NOT_ALLOWED: '仅评语方式不能填写数值结果',
+  HOMEWORK_GRADE_VALUE_NOT_ALLOWED: '不计分的作业不能填写分数或正确率',
   HOMEWORK_INVALID_GRADE_VALUE: '批阅结果超出允许范围',
   HOMEWORK_INTERNAL: '服务器内部错误，请稍后重试',
 }
@@ -321,6 +327,7 @@ export function useHomework() {
 
   const updateAssignment = async (id: string, payload: {
     title: string; assignmentInstructions: string; expectedVersion?: number; deadline?: string;
+    gradingType?: GradingType; maxScore?: number; confirmResetForUpdatedAt?: string;
     startDate?: string; periodDays?: number; assignmentImagePartIds: string[];
     assignmentImagePaths: string[]; assignmentLinks: string[];
   }) => {
@@ -336,15 +343,15 @@ export function useHomework() {
       message: getHomeworkErrorMessage(result.errorCode, '删除作业失败') }
   }
 
-  const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string) => {
+  const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string, expectedVersion?: number) => {
     const response = await apiFetch(`/api/homework/${id}/review`, {
       method: 'POST',
-      body: JSON.stringify({ gradeValue, reviewComments }),
+      body: JSON.stringify({ gradeValue, reviewComments, expectedVersion }),
     })
     const result = await response.json()
     return response.ok && result.success
       ? { success: true }
-      : { success: false, errorCode: result.errorCode, message: result.message || '批阅失败' }
+      : { success: false, errorCode: result.errorCode, message: getHomeworkErrorMessage(result.errorCode, result.message || '批阅失败') }
   }
 
   const saveHomeworkAnnotation = async (
