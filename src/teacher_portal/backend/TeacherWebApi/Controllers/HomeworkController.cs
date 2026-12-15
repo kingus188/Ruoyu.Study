@@ -210,7 +210,10 @@ public partial class HomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("periodDays", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("gradingType", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("maxScore", HomeworkJsonParser.FieldType.Decimal),
             new HomeworkJsonParser.FieldDefinition("expectedVersion", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("confirmResetForUpdatedAt", HomeworkJsonParser.FieldType.String),
         }.Concat(HomeworkAssignmentAttachments.Fields).ToArray());
         if (!parsed.IsValid || parsed.Normalized == null)
             return BadRequestResult("HOMEWORK_INVALID_REQUEST", "Invalid assignment update");
@@ -219,7 +222,7 @@ public partial class HomeworkController : ControllerBase
             && expected.GetValue<int>() != current.GetValue<int>())
             return new ObjectResult(new { success = false, errorCode = "HOMEWORK_CONFLICT", message = "Homework changed; reload before editing" }) { StatusCode = 409 };
         var outbound = new JsonObject { ["actorId"] = teacherId.Value.ToString() };
-        foreach (var field in new[] { "title", "assignmentInstructions", "comments", "startDate", "periodDays", "expectedVersion" })
+        foreach (var field in new[] { "title", "assignmentInstructions", "comments", "startDate", "periodDays", "expectedVersion", "gradingType", "maxScore", "confirmResetForUpdatedAt" })
             if (parsed.Normalized.ContainsKey(field)) outbound[field] = parsed.Normalized[field]?.DeepClone();
         if (parsed.Normalized.ContainsKey("deadline"))
         {
@@ -272,6 +275,7 @@ public partial class HomeworkController : ControllerBase
 
         var parsed = await ParseBodyAsync(ct, new[]
         {
+            new HomeworkJsonParser.FieldDefinition("expectedVersion", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("score", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("gradeValue", HomeworkJsonParser.FieldType.Decimal),
             new HomeworkJsonParser.FieldDefinition("reviewComments", HomeworkJsonParser.FieldType.String),
@@ -284,6 +288,7 @@ public partial class HomeworkController : ControllerBase
         {
             ["reviewerId"] = teacherId.Value.ToString(),
         };
+        CopyOptionalInt(parsed.Normalized, outbound, "expectedVersion");
         CopyOptionalInt(parsed.Normalized, outbound, "score");
         CopyOptionalDecimal(parsed.Normalized, outbound, "gradeValue");
         CopyOptionalString(parsed.Normalized, outbound, "reviewComments");

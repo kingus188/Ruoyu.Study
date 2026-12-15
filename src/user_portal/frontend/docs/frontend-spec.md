@@ -304,7 +304,7 @@ The date range sits on one line: the 布置时间 label, a rounded range field h
 
 “作业”一级导航显示待提交数字角标：数量是当前查询窗口内 `statusCounts[1]`（与页内“待提交”筛选计数同源同义，含尚未首次打卡的打卡任务）。角标随已有的列表往返合并刷新：挂载的作业页在列表响应后发布计数，提交或刷新后免费更新；登录或切换学生发生在其他一级页时，才用 `GET /api/homework?status=1&page=1&size=1`（默认两周窗口）补一次计数查询。退出登录立即归零；读取失败或为 0 时隐藏角标，旧服务无 `statusCounts` 时保持原值。
 
-- Normal homework shows a compact grading badge beside the subject: “N 分制” (including the maximum), “正确率” or “仅评语”. The deadline stays on its own metadata line; overdue unreviewed work keeps its warning. Reviewed cards show the actual numeric result and review date when available; CommentOnly never invents a score. The footer names the status once, as a colored dot with 待提交, 已提交 or 已批阅, followed by “· N 张图片” when the detail is known. Its action is a filled 去提交 pill for pending work and a 查看详情 link otherwise. Missing legacy grading fields default to 100-point grading.
+- Normal homework shows a compact grading badge beside the subject: “N 分制” (including the maximum), “正确率” or “不计分”. The deadline stays on its own metadata line; overdue unreviewed work keeps its warning. Reviewed cards show the actual numeric result and review date when available; CommentOnly never invents a score. The footer names the status once, as a colored dot with 待提交, 已提交 or 已批阅, followed by “· N 张图片” when the detail is known. Its action is a filled 去提交 pill for pending work and a 查看详情 link otherwise. Missing legacy grading fields default to 100-point grading.
 - Check-in tasks show assignment time in the header and the task window on a separate
   line. They retain the “今天待打卡 / 今天已打卡” hint, the seven-day calendar ending
   today, completion counts and the “查看日历” action.

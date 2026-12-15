@@ -351,6 +351,7 @@ const submitReview = async () => {
     props.homeworkId,
     gradingType.value === 'CommentOnly' ? undefined : gradeValue.value ?? undefined,
     reviewComments.value.trim() || undefined,
+    homework.value?.assignmentVersion,
   )
   submitting.value = false
   if (!result.success) {

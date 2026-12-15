@@ -47,7 +47,7 @@ responses fall back to `createdAt`. A check-in row names its window and the dail
 
 ## 卡片与详情
 
-- Normal：显示标题、学科、状态、布置时间、截止日期和批阅方式；详情在提交前显示详情及要求、正确率/分数制/仅评语方案，批阅后显示当前结果。提交、追加和图片引用规则见[一次性作业提交](./NormalHomeworkSubmission.md)。
+- Normal detail shows the title, subject, status, assignment time, deadline, instructions and current grading scheme (正确率, 分数制 or 不计分). After review it shows the result. See [Normal submissions](./NormalHomeworkSubmission.md) for uploads and additional images.
 - A Normal row names its status once, at the start of its meta line. The deadline appears only while the work is pending and is highlighted within 36 hours. The grading scheme appears until a score replaces it.
 - The Normal detail puts the teacher review above the assignment requirements once reviewed. Pending work shows how many days remain before the deadline, and unreviewed work past its deadline shows “已过截止”. Submitted pictures are numbered, and annotated ones are marked “批注”. Appending more pictures is a secondary action that shows the uploaded count out of 30.
 - PeriodicCheckIn：卡片后台读取日历展示周期、今日状态和完成天数；详情展示 `submitted/absent` 日历。只允许当天提交，已打卡照片可预览，不伪造迟到或评分状态。见[每日打卡提交](./DailyCheckInSubmission.md)。

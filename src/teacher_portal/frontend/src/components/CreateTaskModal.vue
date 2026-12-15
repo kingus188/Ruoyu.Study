@@ -147,24 +147,7 @@
         :subject="selectedSubjectValue ?? 0" :subject-name="getSubjectName(selectedSubjectValue ?? 0)" :title="title" :disabled="isSubmitting"
         @change="(count,id)=>{worksheetCount=count;worksheetId=id}" />
       <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
-      <div v-if="taskType === 'normal'" class="hw-field hw-grading">
-        <div class="hw-label"><span>批阅方式</span><span class="hw-optional">学生提交前可见</span></div>
-        <div class="grading-options" role="radiogroup" aria-label="批阅方式">
-          <label v-for="option in gradingOptions" :key="option.value" class="grading-option" :class="{ active: gradingType === option.value }">
-            <input v-model="gradingType" type="radio" name="homework-grading" :value="option.value" :disabled="isSubmitting" />
-            <span>{{ option.label }}</span>
-          </label>
-        </div>
-        <div class="grading-details">
-          <label class="grading-detail max-score-field" :class="{ active: gradingType === 'Points' }" :aria-hidden="gradingType !== 'Points'">
-            <span>满分</span>
-            <input v-model.number="maxScore" type="number" min="0.01" max="10000" step="0.01" class="hw-input" :disabled="isSubmitting || gradingType !== 'Points'" />
-            <span>分</span>
-          </label>
-          <p class="grading-detail grading-hint" :class="{ active: gradingType === 'Percentage' }" :aria-hidden="gradingType !== 'Percentage'">按答对比例批阅，范围为 0–100%。</p>
-          <p class="grading-detail grading-hint" :class="{ active: gradingType === 'CommentOnly' }" :aria-hidden="gradingType !== 'CommentOnly'">仅填写评语，不记录分数。</p>
-        </div>
-      </div>
+      <HomeworkGradingFields v-if="taskType === 'normal'" v-model:grading-type="gradingType" v-model:max-score="maxScore" :disabled="isSubmitting" />
     </template>
 
     <!-- Vocabulary: 背单词计划参数 -->
@@ -268,7 +251,8 @@ import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAt
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import { useHomework, type GradingType, type TaskType } from '@/composables/useHomework'
+import HomeworkGradingFields from './HomeworkGradingFields.vue'
+import { isValidMaxScore, useHomework, type GradingType, type TaskType } from '@/composables/useHomework'
 import {
   useVocabulary,
   getVocabErrorMessage,
@@ -353,11 +337,6 @@ const assignmentInstructions = ref('')
 const deadline = ref('')
 const gradingType = ref<GradingType>('Points')
 const maxScore = ref<number>(100)
-const gradingOptions: { value: GradingType; label: string }[] = [
-  { value: 'Percentage', label: '正确率' },
-  { value: 'Points', label: '分数制' },
-  { value: 'CommentOnly', label: '仅评语' },
-]
 
 // Periodic fields
 const periodDays = ref<number>(7)
@@ -466,11 +445,7 @@ const canSubmit = computed(() => {
   if (!title.value.trim() || attachmentDraft.value.busy) return false
   if (attachmentDraft.value.links.some(link => !/^https?:\/\/\S+$/i.test(link.trim()))) return false
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
-  if (taskType.value === 'normal' && gradingType.value === 'Points') {
-    if (!Number.isFinite(maxScore.value) || maxScore.value < 0.01 || maxScore.value > 10000) return false
-    const scaledMaxScore = maxScore.value * 100
-    if (Math.abs(scaledMaxScore - Math.round(scaledMaxScore)) > 1e-8) return false
-  }
+  if (taskType.value === 'normal' && gradingType.value === 'Points' && !isValidMaxScore(maxScore.value)) return false
   if (taskType.value === 'periodic') {
     if (periodDays.value < 1) return false
     if (!startDate.value) return false
@@ -1055,78 +1030,6 @@ const handleSubmit = async () => {
 
 .form-section {
   margin-bottom: 16px;
-}
-
-.grading-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.grading-option {
-  position: relative;
-  padding: 9px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
-}
-
-.grading-option:hover {
-  border-color: var(--color-border-hover);
-}
-
-.grading-option.active {
-  border-color: var(--color-brand);
-  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
-  color: var(--color-text-primary);
-  font-weight: 600;
-}
-
-.grading-option input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-
-.grading-details {
-  display: grid;
-  margin-top: 12px;
-}
-
-/* Retain every panel's intrinsic height so switching cannot move the scroll boundary. */
-.grading-detail {
-  grid-area: 1 / 1;
-  align-self: center;
-  margin: 0;
-  visibility: hidden;
-}
-
-.grading-detail.active {
-  visibility: visible;
-}
-
-.grading-hint {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.max-score-field {
-  display: grid;
-  grid-template-columns: auto minmax(0, 150px) auto;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
 }
 
 .section-label {

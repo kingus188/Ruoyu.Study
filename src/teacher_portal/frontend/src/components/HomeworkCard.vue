@@ -135,7 +135,7 @@ const gradingType = computed(() => String(props.item.gradingType || 'Points'))
 const maxScore = computed(() => Number(props.item.maxScore) || 100)
 const gradingText = computed(() => {
   if (gradingType.value === 'Percentage') return '正确率（0–100%）'
-  if (gradingType.value === 'CommentOnly') return '仅评语，不打分'
+  if (gradingType.value === 'CommentOnly') return '不计分'
   return `分数制 · 满分 ${maxScore.value} 分`
 })
 

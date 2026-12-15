@@ -96,7 +96,7 @@ test('compact grading and review feedback retain legacy values without inventing
       { gradingType: 'Points', maxScore: 120, gradeValue: 85.5, badge: '120 分制', result: '得分：85.5 / 120 分' },
       { gradingType: 'Percentage', gradeValue: 0, badge: '正确率', result: '正确率：0%' },
       { gradingType: 'Points', gradeValue: null, score: null, badge: '100 分制', result: '' },
-      { gradingType: 'CommentOnly', gradeValue: 99, reviewComments: '表达清楚。', badge: '仅评语', result: '' },
+      { gradingType: 'CommentOnly', gradeValue: 99, reviewComments: '表达清楚。', badge: '不计分', result: '' },
     ]) {
       detail.ui.homework.value = { ...reviewed, gradingType: sample.gradingType, maxScore: sample.maxScore,
         detail: { imagePaths: [], gradeValue: sample.gradeValue, score: sample.score, reviewComments: sample.reviewComments } }

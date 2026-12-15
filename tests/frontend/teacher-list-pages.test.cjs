@@ -323,7 +323,7 @@ test('homework cards show the deadline, grading, score, submission and progress'
 
     const overdue = h.homeworkCard({ item: { ...base, id: 'c', taskType: 'Normal', status: '1', title: 'Reading', gradingType: 'CommentOnly', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' } }).render()
     assert.equal(textOf(overdue.classed('hw-pill')[0]), '待学生提交')
-    assert.match(overdue.text, /已过截止/); assert.match(overdue.text, /仅评语，不打分/)
+    assert.match(overdue.text, /已过截止/); assert.match(overdue.text, /不计分/)
     assert.equal(overdue.classed('meta').length, 0, 'the status pill already says the student has not submitted')
     assert.equal(overdue.classed('is-overdue').length, 1, 'an overdue deadline is marked')
 
@@ -493,7 +493,7 @@ test('homework tags show the student and compact grading scheme without inventin
     const props = vue.reactive({ homework: { homeworkType: 'Normal', status: 1 }, studentName: '陈若愚', subjectName: '数学' })
     const tags = h.contextTags(props)
     assert.match(tags.render().text, /陈若愚.*数学.*待学生提交.*100 分制/, 'the status reads as on the homework card')
-    for (const [gradingType, maxScore, label] of [['Points',120,'120 分制'],['Points',75.5,'75.5 分制'],['Percentage',null,'正确率'],['CommentOnly',null,'仅评语']]) {
+    for (const [gradingType, maxScore, label] of [['Points',120,'120 分制'],['Points',75.5,'75.5 分制'],['Percentage',null,'正确率'],['CommentOnly',null,'不计分']]) {
       Object.assign(props.homework, { gradingType, maxScore, status: 2 })
       assert.equal(textOf(tags.render().classed('grading-tag')[0]), label)
       assert.equal(textOf(tags.render().classed('status-tag')[0]), '待批阅')

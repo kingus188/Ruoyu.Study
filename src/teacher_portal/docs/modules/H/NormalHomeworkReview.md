@@ -7,7 +7,8 @@
 - 有管理权时，点击缩略图进入该图片的在线批改编辑器并加载原图；无管理权时使用 `ImagePreview` 只读查看原图。详情页当前图片索引与编辑器索引保持同步：从非第一张图片进入时，编辑器必须定位到同一张；编辑器内切换图片后也保留该位置。
 - `GET /api/homework/{id}` 和 `POST /api/homework/{id}/review` 均由 BFF 校验任务所属学生是否在当前教师管辖范围内；批阅时由 BFF 注入当前教师身份，客户端 teacherId/reviewerId 不具备授权效力。
 - Teachers who manage the student and teach the assignment subject share read, review, annotation and history rights (`canManage`/`canReview`). Only the assignment creator receives `canEdit`; `canDelete` additionally requires no student submission. See [assignment management](./Homework.md#attachments-and-assignment-management). Review and annotation still record the actual acting teacher.
-- 教师布置 Normal 时选择正确率、分数制或仅评语，默认分数制满分 100。正确率和得分最多两位小数，分数制满分范围 0.01–10000。批阅表单按方案显示，学生提交前可以看到方案。
+- Review requests include the loaded assignment version so a stale review cannot apply a score to a changed scheme. After a confirmed grading change the previous comment remains editable and the submission awaits a new review.
+- The Normal review form follows the current grading scheme visible to the student. The choices are 正确率, 分数制 (default 100, maximum 0.01–10000) and 不计分 (`CommentOnly`). Numeric values allow up to two decimal places. Unscored work still supports optional comments and image annotations.
 - `Submitted` 和 `Reviewed` 都允许提交批阅；再次批阅覆盖当前结果、评语、批阅教师和时间，保持 `Reviewed` 状态，并追加记录修改教师和数值变化的流程日志。
 - PeriodicCheckIn 进度和日历同样按当前选中学生授权和返回，不因任务由另一位教师指派而拒绝，也不返回同一批次中当前教师未管辖的其他学生数据。
 - 每张原图提供“在线批改”。编辑器默认进入拖动模式，选择、拖动、画笔、打勾、文字、颜色、粗细、撤销和删除均使用紧凑图标工具；颜色与粗细组成可伸缩的样式设置区，画笔、打勾与文字在其右侧组成固定宽度的批注工具组，并与画布右上角的缩小、放大、还原按钮逐列对齐；顶栏只保留撤销、删除与关闭操作，保存位置改为只读的自动保存状态（“自动保存 / 保存中 / 已自动保存 / 未保存”），不再提供保存按钮，不显示标题和当前版本说明，拖动模式与批注模式明确分离。

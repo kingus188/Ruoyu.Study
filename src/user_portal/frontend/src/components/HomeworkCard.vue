@@ -130,7 +130,7 @@ const overdue = computed(() => !!props.item.deadline && props.item.status !== 3 
 const gradingType = computed(() => props.item.gradingType ?? 'Points')
 const gradingText = computed(() => {
   if (gradingType.value === 'Percentage') return '正确率'
-  if (gradingType.value === 'CommentOnly') return '仅评语'
+  if (gradingType.value === 'CommentOnly') return '不计分'
   return `${props.item.maxScore ?? 100} 分制`
 })
 

@@ -270,7 +270,7 @@ const gradingType = computed(() => homework.value?.gradingType ?? 'Points')
 const maxScore = computed(() => homework.value?.maxScore ?? 100)
 const gradingDescription = computed(() => {
   if (gradingType.value === 'Percentage') return '正确率'
-  if (gradingType.value === 'CommentOnly') return '仅评语'
+  if (gradingType.value === 'CommentOnly') return '不计分'
   return `${maxScore.value} 分制`
 })
 /** The result is split so the number can lead visually; its text still reads as one phrase. */

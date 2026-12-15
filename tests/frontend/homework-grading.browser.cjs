@@ -9,7 +9,7 @@ const { createFixture } = require('./login-fixture.cjs')
 const fixture = createFixture()
 const screenshots = process.env.HOMEWORK_GRADING_SCREENSHOT_DIR
 if (screenshots) fs.mkdirSync(screenshots, { recursive: true })
-const labels = { Points: '分数制', Percentage: '正确率', CommentOnly: '仅评语' }
+const labels = { Points: '分数制', Percentage: '正确率', CommentOnly: '不计分' }
 const errors = []
 const external = []
 

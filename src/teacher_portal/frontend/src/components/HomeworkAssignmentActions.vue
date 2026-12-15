@@ -18,11 +18,11 @@
       <p v-if="!homework.canDelete" class="assignment-menu-hint">已有提交或打卡记录，不可删除</p>
     </div>
   </div>
-  <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy" @close="closeEdit">
+  <BaseDrawer :visible="editing" max-width="620px" drawer-class="teacher-task-drawer homework-form-drawer edit-homework-drawer" :dismissal-locked="saving || attachments.busy || confirmReset" @close="closeEdit">
     <template #header>
       <div class="hw-form-header">
         <h2 class="dialog-title" ref="editTitleRef" tabindex="-1">编辑{{ homework.homeworkType === 'PeriodicCheckIn' ? '打卡任务' : '作业' }}</h2>
-        <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" class="edit-context" />
+        <HomeworkContextTags :homework="editContext" :student-name="studentName" :subject-name="subjectName" class="edit-context" />
       </div>
       <CloseButton variant="quiet" aria-label="关闭编辑作业" :disabled="saving || attachments.busy" @click="closeEdit" />
     </template>
@@ -59,6 +59,7 @@
       <div class="hw-counter">{{ instructions.length }} / 2000</div>
     </div>
     <AssignmentAttachmentEditor v-if="editing" v-model="attachments" :disabled="saving" />
+    <HomeworkGradingFields v-if="canEditGrading" v-model:grading-type="gradingType" v-model:max-score="maxScore" :disabled="saving" />
     <p v-if="error" role="alert" class="hw-alert">{{ error }}</p>
     <template #footer>
       <button type="button" class="task-button task-button--secondary" :disabled="saving || attachments.busy" @click="closeEdit">取消</button>
@@ -69,11 +70,19 @@
       </button>
     </template>
   </BaseDrawer>
+  <ConfirmDialog
+    :visible="confirmReset" title="修改评分并重新批阅？"
+    description="这份作业已批阅。修改批阅方式或满分会清除原评分，作业将回到待批阅。学生提交的内容、评语和图片批注都会保留。"
+    confirm-text="确认修改" confirm-loading-text="保存中…" :confirm-disabled="saving" :cancel-disabled="saving"
+    managed-focus dialog-class="teacher-action-confirm" icon="warning"
+    @cancel="confirmReset = false" @confirm="saveConfirmed"
+  />
   <ConfirmDialog :visible="confirmDelete" title="删除这份作业？" :description="`“${homework.title || '未命名作业'}”及附带图片将被删除，此操作无法撤销。`" confirm-text="删除作业" confirm-loading-text="删除中…" :confirm-disabled="deleting" :cancel-disabled="deleting" managed-focus dialog-class="teacher-action-confirm" icon="warning" icon-type="warning" @cancel="cancelDelete" @confirm="remove" />
 </template>
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
-import { useHomework, type HomeworkListItem } from '@/composables/useHomework'
+import HomeworkGradingFields from './HomeworkGradingFields.vue'
+import { isValidMaxScore, useHomework, type GradingType, type HomeworkListItem } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -85,6 +94,8 @@ const emit = defineEmits<{ saved: []; deleted: []; 'active-change': [active: boo
 const { updateAssignment, deleteAssignment } = useHomework()
 const { showToast } = useToast()
 const editing = ref(false), saving = ref(false), confirmDelete = ref(false), deleting = ref(false)
+const confirmReset = ref(false)
+const reviewTimestamp = ref<string>()
 const menuOpen = ref(false)
 const actionsRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
@@ -144,6 +155,16 @@ const localDate = (value?: string | null) => {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+const gradingType = ref<GradingType>('Points')
+const maxScore = ref(100)
+const canEditGrading = computed(() => props.homework.canEdit && props.homework.homeworkType === 'Normal')
+const editContext = computed(() => canEditGrading.value
+  ? { ...props.homework, gradingType: gradingType.value, maxScore: maxScore.value }
+  : props.homework)
+const gradingChanged = computed(() => canEditGrading.value && (
+  gradingType.value !== (props.homework.gradingType ?? 'Points')
+  || (gradingType.value === 'Points' && maxScore.value !== (props.homework.maxScore ?? 100))
+))
 const openEdit = () => {
   if (!props.homework.canEdit || props.disabled || saving.value || deleting.value) return
   closeMenu()
@@ -154,7 +175,10 @@ const openEdit = () => {
   originalDeadlineDate.value = deadline.value
   startDate.value = task.startDate || ''
   periodDays.value = task.periodDays || 1
+  gradingType.value = task.gradingType ?? 'Points'
+  maxScore.value = task.maxScore ?? 100
   version.value = task.assignmentVersion
+  reviewTimestamp.value = task.updatedAt ?? task.createdAt
   attachments.value = {
     images: (task.attachments || []).filter(a => a.kind === 'image' && a.imagePath).map(a => ({ path: a.imagePath! })),
     links: (task.attachments || []).filter(a => a.kind === 'link' && a.url).map(a => a.url!),
@@ -164,17 +188,29 @@ const openEdit = () => {
   error.value = ''; editing.value = true
 }
 const canSave = computed(() => props.homework.canEdit && !saving.value && !attachments.value.busy && !!title.value.trim()
+  && (!canEditGrading.value || gradingType.value !== 'Points' || isValidMaxScore(maxScore.value))
   && attachments.value.links.every(link => /^https?:\/\/\S+$/i.test(link.trim()))
   && (props.homework.homeworkType !== 'Normal' || !deadline.value || Number.isFinite(new Date(deadline.value).getTime()))
   && (props.homework.homeworkType !== 'PeriodicCheckIn' || props.homework.hasSubmissions || (!!startDate.value && periodDays.value >= 1)))
-const closeEdit = () => { if (!saving.value && !attachments.value.busy) editing.value = false }
+const closeEdit = () => { if (!saving.value && !attachments.value.busy && !confirmReset.value) editing.value = false }
 const cancelDelete = () => { if (!deleting.value) confirmDelete.value = false }
 const openDelete = () => {
   if (!props.homework.canDelete || props.disabled || saving.value || deleting.value) return
   closeMenu(); confirmDelete.value = true
 }
 const save = async () => {
-  if (!canSave.value) return
+  if (!canSave.value || confirmReset.value) return
+  if (gradingChanged.value && props.homework.status === 3) {
+    confirmReset.value = true
+    return
+  }
+  await persistEdit()
+}
+const saveConfirmed = async () => {
+  if (!confirmReset.value || !canSave.value) return
+  await persistEdit(reviewTimestamp.value)
+}
+const persistEdit = async (confirmResetForUpdatedAt?: string) => {
   const id = props.homework.id
   saving.value = true; error.value = ''
   try {
@@ -184,6 +220,11 @@ const save = async () => {
       ...(props.homework.homeworkType === 'Normal'
         ? (deadline.value !== originalDeadlineDate.value ? { deadline: date } : {})
         : (props.homework.hasSubmissions ? {} : { startDate: startDate.value, periodDays: periodDays.value })),
+      ...(gradingChanged.value ? {
+        gradingType: gradingType.value,
+        confirmResetForUpdatedAt,
+        maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
+      } : {}),
       assignmentImagePaths: attachments.value.images.flatMap(item => item.path ? [item.path] : []),
       assignmentImagePartIds: attachments.value.images.flatMap(item => item.partId ? [item.partId] : []),
       assignmentLinks: attachments.value.links.map(link => link.trim()),
@@ -192,7 +233,7 @@ const save = async () => {
     if (result.success) { editing.value = false; showToast('作业已更新', 'success'); emit('saved') }
     else error.value = result.message
   } catch { if (!disposed && id === props.homework.id) error.value = '保存失败，请重试' }
-  finally { saving.value = false }
+  finally { confirmReset.value = false; saving.value = false }
 }
 const remove = async () => {
   if (!props.homework.canDelete || deleting.value) return
@@ -209,7 +250,7 @@ const remove = async () => {
   } catch { if (!disposed && id === props.homework.id) showToast('删除结果未确认，请刷新后查看', 'warning') }
   finally { deleting.value = false }
 }
-watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confirmDelete.value = false; error.value = '' })
+watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confirmDelete.value = false; confirmReset.value = false; error.value = '' })
 </script>
 <style scoped>
 .edit-context { margin-top: 8px; }

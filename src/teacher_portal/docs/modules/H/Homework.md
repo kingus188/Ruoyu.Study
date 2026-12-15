@@ -102,6 +102,16 @@ confirmation dialog. Legacy rows with no known creator remain readable.
 
 `HomeworkAssignmentActions` appears in the fixed header of both Normal detail and check-in progress as the 作业操作 menu. Editing and deletion are separate menu items; deletion is disabled with a reason when submissions exist. The confirmation names the assignment and requires an explicit delete action. Editing/confirmation locks dismissal of the underlying detail, and in-flight deletion locks both confirmation buttons.
 Editing identifies the student, subject, status and grading scheme in compact header tags; check-in editing shows its task type instead of a grading scheme. It loads existing title, instructions, attachments and deadline/date window.
+The teacher list reads `gradingType` and `maxScore` from Exercita's task summaries.
+The creator can change the scheme or maximum before or after submission, even
+after the deadline. The editor sends these fields only when changed and omits
+the maximum outside Points. A change on reviewed work requires confirmation.
+Cancellation keeps the draft. Confirmation sends `confirmResetForUpdatedAt` from
+the opened detail and `expectedVersion`. Exercita checks both before returning
+the work to 待批阅 with its original submission, review comments and annotations.
+A stale confirmation requires reopening the assignment. Upgrade Exercita before enabling
+these edits in the Teacher Portal because older services ignore the new PUT fields.
+
 Normal displays a date-only input directly after the title and provides an explicit
 clear action. New or changed dates use the end of that local calendar day
 (23:59:59.999), matching creation; the UI explains the 23:59 cutoff and never asks
@@ -112,8 +122,7 @@ creation timestamps remain intact.
 Saving sends `expectedVersion` and explicit attachment collections. The check-in
 window is locked after any submission, including legacy rows without a complete
 window. Editing another field preserves the original deadline timestamp unless
-the teacher explicitly changes or clears the date. Submission images, grading and annotations
-are preserved. Failed saves retain the draft. Success refreshes the detail/list;
+the teacher explicitly changes or clears the date. Unrelated edits preserve the grading scheme, score, submission and annotations. Failed saves retain the draft. Success refreshes the detail/list;
 delete requires confirmation and refreshes the list. A pending image-cleanup retry
 is shown separately from successful physical cleanup. Switching tasks or closing
 the view prevents a late response from closing another detail.

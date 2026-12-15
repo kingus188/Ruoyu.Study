@@ -29,7 +29,7 @@ async function scenario(base, viewport) {
   const context = await browser.newContext({viewport, locale:'zh-CN', timezoneId:'Asia/Shanghai', isMobile:viewport.width < 768, hasTouch:viewport.width < 768})
   const page = await context.newPage()
   let releaseDelete, releaseSave, releaseRevoke, deleteStarted, saveStarted, revokeStarted
-  const writes = []
+  const writes = [], gradingWrites = []
   const row = { id:'33333333-3333-4333-8333-333333333333', studentId:students[0].id, subject:3, title:'英语阅读练习', homeworkType:'Normal', status:1,
     canEdit:true, canDelete:true, canManage:true, hasSubmissions:false, createdAt:new Date().toISOString(), gradingType:'Points', maxScore:100, assignmentVersion:1, attachments:[], detail:{imagePaths:[]} }
   if (viewport.width === 1280) row.title = '英语阅读练习'.repeat(33)
@@ -40,6 +40,13 @@ async function scenario(base, viewport) {
   await page.route(/\/api\/homework(?:[/?].*)?$/, async route => {
     const request = route.request(), url = new URL(request.url()), pathname = url.pathname.replace(/^\/teacher/,'')
     if (pathname === '/api/homework') return route.fulfill({json:{success:true,data:{items:removed ? [] : [row],pageMeta:{page:1,size:20,totalCount:removed ? 0 : 1,totalPages:1}}}})
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON()
+      gradingWrites.push(body)
+      if (body.gradingType) Object.assign(row, { gradingType: body.gradingType, maxScore: body.maxScore })
+      row.assignmentVersion++
+      return route.fulfill({json:{success:true}})
+    }
     if (request.method() === 'DELETE') {
       writes.push('delete')
       await new Promise(resolve => { releaseDelete = resolve; deleteStarted() })
@@ -78,7 +85,7 @@ async function scenario(base, viewport) {
     await detail.locator('.homework-context-tags').waitFor()
     assert.equal(await detail.locator('.student-tag').innerText(), students[0].name)
     assert.equal(await detail.locator('.grading-tag').innerText(), '100 分制')
-    assert.equal(await detail.locator('.status-tag').innerText(), '未提交')
+    assert.equal(await detail.locator('.status-tag').innerText(), '待学生提交')
     assert.equal(await detail.locator('.summary-row, .submission, .review-section, .submission-time').count(), 0)
     await layout(page,detail,viewport); await shot(page,`pending-detail-${viewport.width}`)
     const trigger = detail.getByRole('button',{name:'作业操作',exact:true})
@@ -104,6 +111,36 @@ async function scenario(base, viewport) {
     assert(await focused(editor.getByRole('button',{name:'关闭编辑作业',exact:true})), 'Tab starts inside the editor')
     await page.keyboard.press('Escape'); await editor.waitFor({state:'hidden'})
     assert(await detail.isVisible(), 'Escape closes only the editor')
+    for (const [type, label, badge] of [['Percentage','正确率','正确率'], ['CommentOnly','不计分','不计分'], ['Points','分数制','75.5 分制']]) {
+      await trigger.click(); await edit.click()
+      const previous = row.gradingType
+      assert(await editor.locator('input[value="' + previous + '"]').isChecked())
+      await editor.getByRole('radio', {name:label,exact:true}).check()
+      const save = editor.getByRole('button',{name:'保存修改',exact:true})
+      if (type === 'Points') {
+        const score = editor.locator('.max-score-field input')
+        await score.fill('1.001')
+        assert(await save.isDisabled())
+        await score.fill('75.5')
+      }
+      assert.equal(await editor.locator('.grading-tag').innerText(), badge)
+      await layout(page,editor,viewport)
+      await save.click(); await editor.waitFor({state:'hidden'})
+      const body = gradingWrites.at(-1)
+      assert.equal(body.expectedVersion, gradingWrites.length)
+      assert.equal(body.gradingType, type)
+      assert.equal(body.maxScore, type === 'Points' ? 75.5 : undefined)
+      await detail.getByLabel('批阅方式：' + badge, {exact:true}).waitFor()
+      await page.locator('.homework-card').filter({hasText:type === 'Points' ? '满分 75.5 分' : label}).waitFor()
+    }
+    await trigger.click(); await edit.click()
+    assert.equal(await editor.locator('.max-score-field input').inputValue(), '75.5')
+    await editor.getByLabel('详情及要求', {exact:false}).fill('写出解题过程')
+    await editor.getByRole('button',{name:'保存修改',exact:true}).click()
+    await editor.waitFor({state:'hidden'})
+    assert(!Object.hasOwn(gradingWrites.at(-1), 'gradingType'))
+    assert(!Object.hasOwn(gradingWrites.at(-1), 'maxScore'))
+    await detail.getByLabel('批阅方式：75.5 分制', {exact:true}).waitFor()
     await trigger.click(); await remove.click()
     const confirmation = page.getByRole('dialog',{name:'删除这份作业？',exact:true})
     const cancel = confirmation.getByRole('button',{name:'取消',exact:true})
