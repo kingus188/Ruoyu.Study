@@ -4,12 +4,11 @@
       <header>
         <button type="button" class="back" @click="back">← 返回上传记录</button>
         <span>{{ label(selected) }} · {{ selected.pageCount }} 张</span>
+        <button v-if="selected.reviewJob" type="button" class="status pending"
+          @click="emit('review', selected.reviewJob)">{{ statusLabel[selected.status] }}</button>
+        <span v-else-if="selected.status === 'complete'" class="status complete">已完成</span>
       </header>
       <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetcher" />
-      <footer v-if="selected.resultTotal != null">
-        <span>识别 {{ selected.resultTotal }} 题 · 判错 {{ selected.resultIncorrect }} 题<span v-if="selected.resultUncertain"> · 待核实 {{ selected.resultUncertain }} 题</span></span>
-        <button v-if="selected.analysisJob" type="button" @click="emit('review', selected.analysisJob)">查看识别结果</button>
-      </footer>
     </section>
     <template v-else>
       <ul v-if="rows.length" class="sheets ip-panel">
@@ -18,13 +17,9 @@
             <ExamCover :path="base + '/' + row.id" :fetcher="fetcher" />
             <span class="sheet-copy">
               <strong><time :datetime="row.createdAt" :title="label(row)">{{ moment(row) }}</time></strong>
-              <small>{{ row.pageCount }} 张照片<span v-if="row.resultTotal != null"> · 识别 {{ row.resultTotal }} 题</span></small>
+              <small>{{ row.pageCount }} 张照片</small>
             </span>
-            <span v-if="row.resultIncorrect != null" class="sheet-tags">
-              <span v-if="row.resultIncorrect" class="tag tag-wrong">判错 {{ row.resultIncorrect }} 题</span>
-              <span v-if="row.resultUncertain" class="tag tag-unsure">待核实 {{ row.resultUncertain }} 题</span>
-              <span v-if="row.resultTotal && !row.resultIncorrect && !row.resultUncertain" class="tag tag-right">全部正确</span>
-            </span>
+            <span v-if="row.status !== 'saved'" class="status" :class="row.status">{{ statusLabel[row.status] }}</span>
             <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </li>
@@ -32,7 +27,7 @@
       <p v-else-if="!error" class="compact-empty">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
       <button v-if="more && !error" type="button" class="more" :disabled="loading" @click="load(page + 1)">查看更多</button>
     </template>
-    <p v-if="error" role="alert" class="ip-alert">{{ error }} <button @click="load(1)">重新加载</button></p>
+    <p v-if="error" role="alert" class="ip-alert">{{ error }} <button @click="load(page)">重新加载</button></p>
   </div>
 </template>
 
@@ -54,8 +49,10 @@ interface Sheet {
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; revision: number }>()
 const emit = defineEmits<{ review: [id: string] }>()
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/worksheets'
-const rows = ref<Sheet[]>([])
-const selected = ref<Sheet | null>(null)
+const statusLabel = { saved: '', pending: '待审核', complete: '已完成', available: '查看结果' }
+type UploadRow = Sheet & { status: keyof typeof statusLabel; reviewJob: string | null }
+const rows = ref<UploadRow[]>([])
+const selected = ref<UploadRow | null>(null)
 const loading = ref(false)
 const more = ref(false)
 const page = ref(1)
@@ -76,11 +73,34 @@ function moment(sheet: Sheet) {
 let request: AbortController | undefined
 let scroller: Element | null = null
 let offset = 0
-function open(row: Sheet, event: MouseEvent) {
+function open(row: UploadRow, event: MouseEvent) {
+  if (row.reviewJob) {
+    emit('review', row.reviewJob)
+    return
+  }
   scroller = (event.currentTarget as HTMLElement).closest('.portal-view')
   offset = scroller?.scrollTop ?? 0
   selected.value = row
   void nextTick(() => scroller?.querySelector('.sheet-detail')?.scrollIntoView({ block: 'start' }))
+}
+function uploadRow(sheet: Sheet): UploadRow {
+  if (sheet.resultTotal == null) return { ...sheet, status: 'saved', reviewJob: null }
+  if (!sheet.analysisJob) return { ...sheet, status: 'complete', reviewJob: null }
+  return { ...sheet, status: sheet.resultIncorrect || sheet.resultUncertain ? 'pending' : 'available', reviewJob: sheet.analysisJob }
+}
+// A correct answer collected by request is absent from both worksheet outcome counts.
+async function checkCollection(row: UploadRow, signal: AbortSignal) {
+  if (!row.reviewJob || row.status !== 'available') return
+  try {
+    const url = '/api/emenda/extractions/' + encodeURIComponent(row.reviewJob) + '?studentId=' + encodeURIComponent(props.studentId)
+    const response = await props.fetcher(url, { signal })
+    if (!response.ok) return
+    const result = await response.json()
+    const count = result.data?.summary?.collected
+    if (signal.aborted || !result.success || !Number.isInteger(count) || count < 0) return
+    row.status = count > 0 ? 'pending' : 'complete'
+    if (count === 0) row.reviewJob = null
+  } catch { /* The result can still be opened directly. */ }
 }
 async function back() {
   selected.value = null
@@ -94,25 +114,39 @@ async function load(target: number) {
   error.value = ''
   loading.value = true
   try {
-    const response = await props.fetcher(base + '?page=' + target, { signal })
-    if (response.status === 403 && !signal.aborted) { rows.value = []; selected.value = null }
-    if (!response.ok) throw new Error()
-    const result = await response.json()
-    if (!result.success || !Array.isArray(result.data?.items)) throw new Error()
-    if (signal.aborted) return
-    const merged = new Map((target === 1 ? [] : rows.value).map(row => [row.id, row]))
-    for (const row of result.data.items as Sheet[]) merged.set(row.id, row)
+    const append = target > page.value
+    const merged = new Map((append ? rows.value : []).map(row => [row.id, row]))
+    // Returning from review must keep the reviewed row even when it was on a later page.
+    for (let number = append ? target : 1; number <= target; number++) {
+      const response = await props.fetcher(base + '?page=' + number, { signal })
+      if (response.status === 403 && !signal.aborted) { rows.value = []; selected.value = null }
+      if (!response.ok) throw new Error()
+      const result = await response.json()
+      if (!result.success || !Array.isArray(result.data?.items)) throw new Error()
+      if (signal.aborted) return
+      for (const row of result.data.items as Sheet[]) merged.set(row.id, uploadRow(row))
+      if (!result.data.hasMore || number === target) {
+        more.value = result.data.hasMore
+        page.value = number
+        break
+      }
+    }
     rows.value = Array.from(merged.values())
-    more.value = result.data.hasMore
-    page.value = target
     if (selected.value) selected.value = merged.get(selected.value.id) ?? null
+    void checkCollections(rows.value, signal)
   } catch {
     if (!signal.aborted) error.value = '暂时无法读取上传记录。'
   } finally {
     if (!signal.aborted) loading.value = false
   }
 }
-watch(() => props.revision, () => void load(1), { immediate: true })
+async function checkCollections(uploads: UploadRow[], signal: AbortSignal) {
+  for (const row of uploads) {
+    if (signal.aborted) return
+    if (row.status === 'available') await checkCollection(row, signal)
+  }
+}
+watch(() => props.revision, () => void load(page.value), { immediate: true })
 onBeforeUnmount(() => request?.abort())
 </script>
 
@@ -122,7 +156,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 button:disabled { cursor: default; opacity: .6; }
 .sheets { padding: 4px 8px; margin: 0; list-style: none; }
 .sheets li + li { border-top: 1px solid var(--color-border-subtle); }
-.sheet-row, header, footer { display: flex; align-items: center; gap: 14px; }
+.sheet-row, header { display: flex; align-items: center; gap: 14px; }
 .sheet-row {
   text-align: left;
   color: var(--ink);
@@ -137,21 +171,17 @@ button:disabled { cursor: default; opacity: .6; }
 .sheet-copy { flex: 1; min-width: 0; }
 .sheet-row strong { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sheet-row small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); }
-.sheet-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border: 1px solid; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.tag-wrong { color: var(--seal); background: var(--color-accent-red-bg); border-color: var(--color-accent-red-border); }
-.tag-unsure { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); border-color: var(--color-accent-yellow-border); }
-.tag-right { color: var(--color-brand); background: var(--color-accent-green-bg); border-color: var(--color-accent-green-border); }
+.status { flex: none; font-size: 14px; font-weight: 600; padding: 5px 10px; border-radius: 8px; }
+.pending { color: white; background: var(--seal); }
+.available { color: var(--color-brand); }
+.complete { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .chevron { flex: none; color: var(--color-text-muted); transition: transform 0.2s var(--ease-out-quart), color 0.2s; }
 .sheet-row:hover .chevron { color: var(--color-brand); transform: translateX(2px); }
 @media (max-width: 420px) {
   .sheet-row { gap: 12px; padding-inline: 6px; }
-  .sheet-tags { flex-direction: column; align-items: flex-end; }
 }
 .sheet-detail { padding: 14px; scroll-margin-top: 16px; }
-header, footer { justify-content: space-between; flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); }
-header { margin-bottom: 12px; }
-footer { margin-top: 12px; }
-.back, .more, footer button, .ip-alert button { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
+header { justify-content: space-between; flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); margin-bottom: 12px; }
+.back, .more, .ip-alert button { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
 .more { display: block; margin: 6px auto; }
 </style>

@@ -627,7 +627,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function refreshVisibleJob() {
     if (document.visibilityState !== 'visible' || detailLoading.value) return
-    if (!listing.value && !writing.value && jobs.value.length) void loadJobs(page.value)
+    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !selected.value))) {
+      void loadJobs(page.value)
+    }
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
   onMounted(() => document.addEventListener('visibilitychange', refreshVisibleJob))

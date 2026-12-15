@@ -25,7 +25,16 @@
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
       <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <div v-if="selected.summary">
+          <template v-if="worksheetReview">
+            <h3 aria-live="polite">
+              <template v-if="pendingCount === null">{{ detailLoading ? '正在读取审核状态…' : '审核状态暂未完整加载' }}</template>
+              <template v-else-if="pendingCount">待审核 <b>{{ pendingCount }}</b> 题</template>
+              <template v-else>已完成</template>
+            </h3>
+            <button v-if="hasConfirmed" type="button" class="task-hint" :aria-expanded="showConfirmed"
+              @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
+          </template>
+          <div v-else-if="selected.summary">
             <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
             <p v-if="reviewQuestions.length || reviewer" class="summary-counts">
               <span>判错 {{ outcomes.incorrect }}</span><span v-if="outcomes.unknown">待核实 {{ outcomes.unknown }}</span><span v-if="outcomes.correct">主动收录 {{ outcomes.correct }}</span>
@@ -56,8 +65,8 @@
                 <summary>错误信息</summary><code>{{ selected.errorCode }}</code>
               </details>
             </section>
-            <p v-if="detailLoading && !reviewQuestions.length" role="status">正在读取识题结果…</p>
-            <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
+            <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" role="status">正在读取识题结果…</p>
+            <section v-for="view in displayedQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
               :data-subject="subjects[view.question.subject] ? view.question.subject : undefined" tabindex="-1" :aria-label="questionLabel(view)">
               <div class="question-head">
                 <div class="question-title">
@@ -66,7 +75,7 @@
                     <span class="grade">{{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>{{ ' ' }}
                     <span class="question-number">{{ view.question.questionNumber ? `第 ${view.question.questionNumber} 题` : '题号未知' }}</span>
                   </h3>
-                  <small v-if="view.question.outcome === 'unknown'">作答结果待核实</small>
+                  <small v-if="view.question.outcome === 'unknown' && items[view.question.id]?.reviewStatus === 1">作答结果待核实</small>
                   <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                 </div>
                 <div class="question-tools">
@@ -192,10 +201,32 @@ const outcomes = computed(() => {
   }
   return counts
 })
+const worksheetReview = computed(() => !props.reviewer && options.value?.worksheetArchives)
+const showConfirmed = ref(false)
+function isConfirmed(view: EmendaQuestionView) {
+  const id = view.question.id
+  return items.value[id]?.reviewStatus === 2 && !itemErrors.value[id]
+}
+const hasConfirmed = computed(() => reviewQuestions.value.some(isConfirmed))
+const displayedQuestions = computed(() => {
+  if (!worksheetReview.value || showConfirmed.value) return reviewQuestions.value
+  return reviewQuestions.value.filter(view => {
+    const id = view.question.id
+    if (detailLoading.value && !items.value[id] && !itemErrors.value[id]) return false
+    return !isConfirmed(view)
+  })
+})
 const pendingCount = computed(() => {
-  const scoped = reviewQuestions.value.filter(view => view.itemId)
-  if (scoped.some(view => !items.value[view.question.id] || itemErrors.value[view.question.id])) return null
-  return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
+  let count = 0
+  for (const view of reviewQuestions.value) {
+    if (!view.itemId && !worksheetReview.value) continue
+    const id = view.question.id
+    const status = items.value[id]?.reviewStatus
+    if (status === 2) continue
+    if (itemErrors.value[id] || (status !== 1 && status !== 3)) return null
+    if (status === 1) count++
+  }
+  return count
 })
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
 const expandedConfirmed = ref(new Set<string>())
@@ -220,9 +251,11 @@ async function togglePanel(key: string) {
   await nextTick()
   container.value?.querySelector<HTMLElement>('[data-panel-focus]')?.focus({ preventScroll:true })
 }
+let decisionIndex = 0
 async function commitDecision(view: EmendaQuestionView) {
   const key = panel.value
   if (writing.value || items.value[view.question.id]?.reviewStatus !== 1) return
+  decisionIndex = displayedQuestions.value.indexOf(view)
   if (key === 'remove-' + view.question.id) await removeMistake(view.question.id)
   if (key === 'confirm-' + view.question.id && !itemErrors.value[view.question.id]) await review(view)
   if (panel.value === key) await cancelPanel()
@@ -240,6 +273,7 @@ watch([() => selected.value?.id, version], () => {
   panel.value = ''; drafts.value = { task: '' }
 })
 watch(() => selected.value?.id, () => {
+  showConfirmed.value = false
   expandedConfirmed.value.clear()
   expandedStatements.value.clear()
 })
@@ -247,7 +281,10 @@ const container = ref<HTMLDialogElement>()
 async function focusSavedQuestion(id: string) {
   await nextTick()
   if (!container.value?.open) return
+  // A confirmed card leaves the pending list. Continue at its position, or the last remaining card.
+  const cards = container.value.querySelectorAll<HTMLElement>('[data-question-id]')
   const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
+    ?? cards[Math.min(decisionIndex, cards.length - 1)]
     ?? container.value.querySelector<HTMLElement>('.recognition-summary')
   const body = question?.closest<HTMLElement>('.detail-body')
   if (!question || !body) return
