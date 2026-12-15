@@ -332,7 +332,7 @@ The three learning numbers on a roster card open the drawer's 学习情况 tab (
 
 ### 4.5 学生易错词
 
-紧凑卡片默认展示单词与词义、“错 N / M”与错误率、英译中、中译英和“填字母”三行短正确率条（含百分比和可访问标签）与理由标签。“详细记录”保留各题型作答/错误次数、遗忘、覆盖和最近作答，页级“判定依据与数据覆盖”保留窗口、阈值和全局历史；全局历史不足仍直接提示。
+紧凑卡片默认展示单词与词义、“错 N / M”与错误率、英译中、中译英和“填字母”三行短正确率条（含百分比和可访问标签）与理由标签。 The bars sit under a 各题型正确率 caption and are coloured by rate (below 50% seal red, below 80% gold, otherwise green); percentages drop a trailing .0.“详细记录”保留各题型作答/错误次数、遗忘、覆盖和最近作答，页级“判定依据与数据覆盖”保留窗口、阈值和全局历史；全局历史不足仍直接提示。
 
 易错词组件（mounted in the drawer's 学习情况 tab; it reads the `studentId` prop and falls back to the current student）显示分页、服务端理由/阈值、三种题型的真实作答与nullable比例（无作答显示“暂无作答”且不绘制比例）、全局/卡级覆盖及不足；空页保留全局提示，未知不置零。独立错误重试，同学生失败保留原页并标未刷新；切学生回第1页，退出/关闭/卸载取消并拒绝迟到。完整合同见[教师易错词能力](../../docs/modules/Vocabulary/TeacherVocabularyErrorProne.md)。
 

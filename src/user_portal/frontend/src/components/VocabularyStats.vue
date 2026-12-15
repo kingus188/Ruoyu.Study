@@ -50,6 +50,7 @@
           </div>
           <p v-if="item.snapshotIncomplete" class="note">词义快照不完整，已使用保存的词义键显示</p>
           <div class="directions">
+            <p class="directions-label">各题型正确率</p>
             <div v-for="{ label, counts } in directions(item)" :key="label" :class="tone(counts.correctRate)" role="group" :aria-label="`${label}：作答 ${counts.attempts} 次，错误 ${counts.errors} 次，正确率 ${vocabularyPercent(counts.correctRate)}`">
               <span>{{ label }}</span><div class="rate" aria-hidden="true"><i :style="{ width: Math.round((counts.correctRate ?? 0) * 100) + '%' }"></i></div><b>{{ vocabularyPercent(counts.correctRate) }}</b>
             </div>
@@ -176,6 +177,7 @@ h4 { font-family: var(--font-display); font-size: 26px; font-weight: 600; line-h
   background: radial-gradient(closest-side, var(--color-surface-elevated) 72%, transparent 74%), conic-gradient(var(--color-accent-red) calc(var(--rate) * 360deg), var(--color-accent-red-bg) 0); }
 .error-rate.has-rate strong, .error-rate.has-rate span { grid-column: 1; }
 .directions { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--color-surface-subtle); }
+.directions-label { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: var(--color-text-tertiary); }
 .directions > div { display: grid; grid-template-columns: 56px 1fr 68px; align-items: center; gap: 10px; font-size: 12px; color: var(--color-text-secondary); }
 .directions b { font-weight: 600; text-align: right; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
 .rate { height: 8px; background: color-mix(in srgb, var(--color-text-primary) 7%, transparent); border-radius: var(--radius-full); overflow: hidden; }
