@@ -557,6 +557,28 @@ textarea::placeholder {
   [data-image-state="loading"][data-image-state] > img { animation: none; background-image: none; }
 }
 
+/* Sideways chip rows with a hidden scrollbar: <div v-scroll-fade …> (`@shared/utils/scrollFade`).
+   Only an edge that still hides chips fades out, so the row shows there is more to swipe to, and the
+   first or last chip reads in full once the row reaches it. A row that fits has no attribute. */
+[data-scroll-fade] {
+  --scroll-fade-size: 28px;
+}
+
+[data-scroll-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--scroll-fade-size)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--scroll-fade-size)), transparent);
+}
+
+[data-scroll-fade="start"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--scroll-fade-size)), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--scroll-fade-size)), transparent);
+}
+
+[data-scroll-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-size), #000 calc(100% - var(--scroll-fade-size)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-size), #000 calc(100% - var(--scroll-fade-size)), transparent);
+}
+
 .global-spinner {
   width: 22px;
   height: 22px;
