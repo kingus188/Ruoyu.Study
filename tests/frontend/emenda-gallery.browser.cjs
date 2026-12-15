@@ -129,8 +129,7 @@ async function main() {
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      await page.locator('.sheet-row').click()
-      const results = page.getByRole('button', { name: '查看识别结果', exact: true })
+      const results = page.locator('.sheet-row').filter({ hasText: '待审核' })
       await Promise.all([
         page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/sample-job')),
         results.click()
@@ -185,8 +184,8 @@ async function main() {
       await firstCard.getByRole('button', { name: '收起题干' }).click()
       assert.equal(await statement.isVisible(), false)
       const summary = dialog.getByRole('region', { name: '识别结果概览' })
-      assert.match(await summary.innerText(), /识别 4 题 · 收录 2 题/)
-      assert.doesNotMatch(await summary.innerText(), /待核对|待审核/)
+      assert.match(await summary.innerText(), /待审核 2 题/)
+      assert.doesNotMatch(await summary.innerText(), /判错|待核实/)
       assert.deepEqual(await dialog.locator('.question').evaluateAll(cards => cards.map(card => card.dataset.questionId)), ['q1', 'q13'])
       assert.doesNotMatch(await dialog.textContent(), /Only in the correct question/)
       assert.doesNotMatch(await dialog.textContent(), /Only in the unknown question/)
@@ -262,6 +261,9 @@ async function main() {
       cropReads.length = 0
       reads.length = 0
       await results.click()
+      await summary.getByRole('heading', { name: '待审核 1 题' }).waitFor()
+      assert.equal(await card.count(), 0)
+      await summary.getByRole('button', { name: '显示已确认' }).click()
       const disclosure = card.getByRole('button', { name: /已确认.*展开/ })
       await disclosure.waitFor()
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false')
