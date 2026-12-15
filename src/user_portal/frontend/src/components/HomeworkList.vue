@@ -46,11 +46,12 @@
       </div>
       <div v-else key="list" class="list-groups" :class="{ 'is-refreshing': isLoading }">
         <!-- Group by status: each group is one surface with hairlines between rows. -->
-        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="`${group.label} ${group.items.length} 份`">
+        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length} 份` : `${group.label} 本页 ${group.items.length} 份，共 ${group.total} 份`">
           <div class="group-header" :class="`status-${group.status}`">
             <span class="group-dot" aria-hidden="true"></span>
             <span class="group-label">{{ group.label }}</span>
-            <span class="group-count">{{ group.items.length }}</span>
+            <span v-if="group.total === null" class="group-count">{{ group.items.length }}</span>
+            <span v-else class="group-count is-partial">本页 {{ group.items.length }}<i>·</i>共 {{ group.total }}</span>
           </div>
           <div class="group-items">
             <HomeworkCard
@@ -122,23 +123,27 @@ interface ItemGroup {
   status: number
   label: string
   items: HomeworkView[]
+  /** The group's size across all pages, set only when this page shows part of it. */
+  total: number | null
+}
+
+/** Group counts cover this page; once a group continues on another page, its header also names the full count. */
+const withTotal = (status: number, label: string, items: HomeworkView[]): ItemGroup => {
+  const all = statusCounts.value?.[status]
+  return { status, label, items, total: typeof all === 'number' && all > items.length ? all : null }
 }
 
 const groupedItems = computed<ItemGroup[]>(() => {
   // When a specific status filter is selected, show only that group
   if (selectedStatus.value > 0) {
     const labelMap: Record<number, string> = { 1: '待提交', 2: '已提交', 3: '已批阅' }
-    return [{
-      status: selectedStatus.value,
-      label: labelMap[selectedStatus.value] || '',
-      items: allItems.value,
-    }]
+    return [withTotal(selectedStatus.value, labelMap[selectedStatus.value] || '', allItems.value)]
   }
   // When All is selected, group by status in order: Pending → Submitted → Reviewed
   return [
-    { status: 1, label: '待提交', items: allItems.value.filter(i => i.status === 1) },
-    { status: 2, label: '已提交', items: allItems.value.filter(i => i.status === 2) },
-    { status: 3, label: '已批阅', items: allItems.value.filter(i => i.status === 3) },
+    withTotal(1, '待提交', allItems.value.filter(i => i.status === 1)),
+    withTotal(2, '已提交', allItems.value.filter(i => i.status === 2)),
+    withTotal(3, '已批阅', allItems.value.filter(i => i.status === 3)),
   ].filter(group => group.items.length > 0)
 })
 
@@ -375,6 +380,17 @@ defineExpose({
   text-align: center;
   letter-spacing: 0;
 }
+.group-count.is-partial {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.group-count.is-partial i { font-style: normal; color: var(--color-text-muted); }
 
 /* One surface per group; rows are separated by inset hairlines. */
 .group-items {

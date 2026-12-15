@@ -248,7 +248,8 @@ images and links. Creation keeps grading options below the content. Fields use
 associated labels, visible keyboard focus and 16px mobile input text. Check-in
 dates stack on very narrow screens; controls must not overflow at 320px width.
 Editing uses `HomeworkContextTags` beneath its heading to identify the student,
-subject, submission status and grading scheme. Normal badges use compact labels
+subject, submission status and grading scheme. The status tag reads
+`待学生提交`, `待批阅` or `已批阅`, the same words as the homework card. Normal badges use compact labels
 such as `100 分制`, `正确率` and `仅评语`; check-in editing shows `打卡任务`
 without a grading badge. Unknown student names are omitted. These tags describe
 the loaded assignment and do not add student or grading selection controls.

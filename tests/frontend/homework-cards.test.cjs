@@ -158,6 +158,39 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.match(sfc, /@media \(max-width: 767px\)[\s\S]*?\.status-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'phones split the width into four equal tabs')
 })
 
+async function renderList(state) {
+  const filename = path.join(frontend, 'src/components/HomeworkList.vue')
+  const { descriptor } = compiler.parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const script = compiler.compileScript(descriptor, { id: 'homework-list', inlineTemplate: true })
+  const stub = name => vue.defineComponent({ name, props: ['item'], setup: props => () => vue.h('i', { class: name }, props.item?.id) })
+  const list = { studentId: vue.ref('student-a'), calendars: vue.ref({}), details: vue.ref({}), isLoading: vue.ref(false), listError: vue.ref(''),
+    currentPage: vue.ref(1), totalPages: vue.ref(2), totalCount: vue.ref(25), loadList() {}, refreshPage() {}, setStatus() {}, goToPage() {},
+    appliedRange: vue.ref({ start: day(-13), end: day(0) }), startDate: vue.ref(day(-13)), endDate: vue.ref(day(0)), rangeError: vue.ref(''), applyDates() {}, setRecent() {},
+    selectedStatus: vue.ref(state.selectedStatus ?? 0), allItems: vue.ref(state.items), statusCounts: vue.ref(state.statusCounts) }
+  const component = loader(name => {
+    if (name.endsWith('useHomeworkList')) return { useHomeworkList: () => list }
+    if (name.endsWith('useLinkedHomework')) return { useLinkedHomework: () => vue.ref(null) }
+    if (name.endsWith('.vue')) return { __esModule: true, default: stub(path.basename(name, '.vue')) }
+  })(filename + '.script.ts', script.content).default
+  return renderToString(vue.createSSRApp(component))
+}
+const page = (status, count, offset = 0) => Array.from({ length: count }, (_, i) => ({ id: `s${status}-${offset + i}`, homeworkType: 'Normal', status }))
+const headers = html => [...html.matchAll(/<section class="list-group" aria-label="([^"]+)"[\s\S]*?<\/div>/g)].map(([block, label]) => ({ label, text: text(block).trim() }))
+
+test('group headers say when a status group continues on another page', async () => {
+  const items = [...page(1, 7), ...page(2, 6), ...page(3, 7)]
+  const all = headers(await renderList({ items, statusCounts: { 0: 25, 1: 9, 2: 6, 3: 10 } }))
+  assert.deepEqual(all, [
+    { label: '待提交 本页 7 份，共 9 份', text: '待提交 本页 7 · 共 9' },
+    { label: '已提交 6 份', text: '已提交 6' },
+    { label: '已批阅 本页 7 份，共 10 份', text: '已批阅 本页 7 · 共 10' },
+  ], 'a group that fits on this page keeps its plain count')
+  const filtered = headers(await renderList({ items: page(2, 3, 20), selectedStatus: 2, statusCounts: { 0: 25, 1: 9, 2: 23, 3: 10 } }))
+  assert.deepEqual(filtered, [{ label: '已提交 本页 3 份，共 23 份', text: '已提交 本页 3 · 共 23' }], 'a single filtered group compares against its tab total')
+  const unknown = headers(await renderList({ items: page(1, 2), statusCounts: null }))
+  assert.deepEqual(unknown, [{ label: '待提交 2 份', text: '待提交 2' }], 'without range counts the header keeps the page count only')
+})
+
 test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {
   const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
   const item = { ...base, id: 's', subject: 2, title: '周末卷', homeworkType: 'Normal', deadline, gradingType: 'Points', maxScore: 120, detail: null }

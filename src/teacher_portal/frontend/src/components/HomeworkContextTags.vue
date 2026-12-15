@@ -23,7 +23,7 @@ const props = defineProps<{
   studentName?: string | null
   subjectName?: string
 }>()
-const statusLabel = computed(() => ({ 1: '未提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[props.homework.status ?? 0] ?? '')
+const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[props.homework.status ?? 0] ?? '')
 const gradingLabel = computed(() => {
   if (props.homework.gradingType === 'Percentage') return '正确率'
   if (props.homework.gradingType === 'CommentOnly') return '仅评语'
