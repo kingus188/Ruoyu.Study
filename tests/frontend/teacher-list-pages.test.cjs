@@ -492,7 +492,7 @@ test('homework tags show the student and compact grading scheme without inventin
   try {
     const props = vue.reactive({ homework: { homeworkType: 'Normal', status: 1 }, studentName: '陈若愚', subjectName: '数学' })
     const tags = h.contextTags(props)
-    assert.match(tags.render().text, /陈若愚.*数学.*未提交.*100 分制/)
+    assert.match(tags.render().text, /陈若愚.*数学.*待学生提交.*100 分制/, 'the status reads as on the homework card')
     for (const [gradingType, maxScore, label] of [['Points',120,'120 分制'],['Points',75.5,'75.5 分制'],['Percentage',null,'正确率'],['CommentOnly',null,'仅评语']]) {
       Object.assign(props.homework, { gradingType, maxScore, status: 2 })
       assert.equal(textOf(tags.render().classed('grading-tag')[0]), label)
