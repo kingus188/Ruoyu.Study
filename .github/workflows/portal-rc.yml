@@ -112,8 +112,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      DOCKER_CONFIG: ${{ runner.temp }}/portal-rc-docker
     steps:
       - name: Check out the same trusted publication helper
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,6 +130,7 @@ jobs:
       - name: Recheck privacy and collisions, then publish saved images only
         env:
           GH_TOKEN: ${{ github.token }}
+          DOCKER_CONFIG: ${{ runner.temp }}/portal-rc-docker
         run: python3 automation/script/portal-rc/portal_rc.py publish
       - name: Preserve full or partial publication evidence
         if: ${{ always() && hashFiles('evidence/release.json') != '' }}
