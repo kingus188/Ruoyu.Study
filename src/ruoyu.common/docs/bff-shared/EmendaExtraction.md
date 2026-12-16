@@ -64,9 +64,7 @@ The **上传记录** list uses archive summaries. Emenda exposes `analysisJob` f
 
 The first original supplies an authenticated thumbnail in the upload list.
 
-Opening an authorized upload record displays its first original beside the recognized
-questions on desktop, or above them on phones. Thumbnails and arrows switch pages in
-upload order. A magnifier marks the original page preview. Tapping either a page or a question crop, or activating it with the keyboard, opens the shared zoom and pan viewer.
+Saved, pending and completed uploads open the same detail view and original-page gallery. When a review job is available, its authorized source links supply the gallery and its current items supply the review cards. Without a review job, the portal reads the ordered originals from the student's worksheet page routes. It makes no extraction requests for an archived upload. Thumbnails and arrows switch pages in upload order. A magnifier marks the original page preview. Tapping either a page or a question crop, or activating it with the keyboard, opens the shared zoom and pan viewer.
 The gallery loads a 400px image for the selected page and 200px thumbnails for the visible strip. Enlarging a page or crop opens the 800px preview. Reading the original requires a second action in the viewer.
 
 The learner portal opens each extraction task in the Mistakes page content area. The back button returns to the upload list. On wider screens, review cards use the main column and the original pages sit in a compact side panel. Where a card has enough width, its question and crop appear beside the answer comparison and analysis. On phones the card stacks these sections, with a small crop preview beside its page controls and the original pages after the questions. The original-page count in the header jumps to the gallery. Selecting a preview opens the zoom viewer.

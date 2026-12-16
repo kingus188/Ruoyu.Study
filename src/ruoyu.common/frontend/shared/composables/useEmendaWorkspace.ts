@@ -1,6 +1,6 @@
 import { WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView, WorksheetUpload } from '../types/emenda'
 
 // Limits the workspace works within: list polling, upload intake and request payloads.
 const LIST_READ_BUDGET = 30
@@ -66,6 +66,25 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
+  const worksheet = ref<WorksheetUpload | null>(null)
+  // A saved upload outlives its analysis job. Only the job can supply review cards.
+  const detailRecord = computed(() => {
+    const sheet = worksheet.value
+    if (!sheet) return selected.value
+    if (selected.value) return { ...selected.value, createdAt: sheet.createdAt }
+    const base = `/api/students/${encodeURIComponent(props.studentId)}/worksheets/${encodeURIComponent(sheet.id)}/pages/`
+    const sources = Array.from({ length: sheet.pageCount }, (_, index) => {
+      const originalUrl = base + (index + 1)
+      return {
+        id: String(index + 1),
+        links: {
+          originalUrl, thumbnailUrl: originalUrl + '?size=thumbnail', displayUrl: originalUrl + '?size=small',
+          detailUrl: originalUrl + '?size=small', fullscreenUrl: originalUrl + '?size=medium',
+        },
+      }
+    })
+    return { id: sheet.id, createdAt: sheet.createdAt, status: sheet.status, sources }
+  })
   // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= MAX_RETRY_ATTEMPTS || selected.value?.errorCode === 'attempts_exhausted')
@@ -118,7 +137,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
-    releaseImages(); selected.value = null
+    releaseImages(); selected.value = null; worksheet.value = null
     items.value = {}; itemErrors.value = {}
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
@@ -234,6 +253,21 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       listPoll = window.setTimeout(() => void loadJobs(page.value, true), delay)
     }
   }
+  function openWorksheet(row: WorksheetUpload, onReadable: () => void) {
+    if (props.reviewer || !options.value?.worksheetArchives || !visible.value) return
+    if (row.reviewJob) {
+      void openJob(row.reviewJob, false, () => {
+        if (selected.value) worksheet.value = row
+        onReadable()
+      })
+      return
+    }
+    close()
+    error.value = ''
+    notice.value = ''
+    worksheet.value = row
+    onReadable()
+  }
   async function openJob(id: string, refresh = false, onReadable?: () => void) {
     if (!refresh) {
       close()
@@ -297,7 +331,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
     if (props.reviewer && !options.value?.canReadOriginals) return
-    const url = selected.value?.sources.find(source => source.id === id)?.links?.[purpose]
+    const url = detailRecord.value?.sources.find(source => source.id === id)?.links?.[purpose]
     if (url) await loadImage(emendaImageKey(`source:${id}`, purpose), url)
   }
   function outsideReviewSubjects(view: EmendaQuestionView) {
@@ -627,7 +661,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function refreshVisibleJob() {
     if (document.visibilityState !== 'visible' || detailLoading.value) return
-    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !selected.value))) {
+    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !detailRecord.value))) {
       void loadJobs(page.value)
     }
   }
@@ -637,5 +671,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { detailRecord, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

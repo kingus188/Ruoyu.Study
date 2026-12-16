@@ -6,35 +6,36 @@
     错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
-  <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
+  <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :open-worksheet="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
   <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header class="detail-head">
       <button class="back-button" type="button" aria-label="关闭详情" title="返回上传记录" autofocus @click="dismiss">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg>
       </button>
       <h2 class="dialog-title">上传记录详情</h2>
-      <small v-if="selected" class="detail-meta">
-        <time :datetime="selected.createdAt" :title="exactLabel(selected.createdAt)">{{ momentLabel(selected.createdAt) || '时间未知' }}</time> ·
-        <button v-if="showOriginals" type="button" class="original-link" @click="originals?.focusGallery()">{{ selected.sources.length }} 张原图</button>
-        <span v-else>{{ selected.sources.length }} 张原图</span>
+      <small v-if="detailRecord" class="detail-meta">
+        <time :datetime="detailRecord.createdAt" :title="exactLabel(detailRecord.createdAt)">{{ momentLabel(detailRecord.createdAt) || '时间未知' }}</time> ·
+        <button v-if="showOriginals" type="button" class="original-link" @click="originals?.focusGallery()">{{ detailRecord.sources.length }} 张原图</button>
+        <span v-else>{{ detailRecord.sources.length }} 张原图</span>
       </small>
     </header>
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
-      <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
-        <section v-if="selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
+      <article v-if="detailRecord" tabindex="-1" class="job-detail" :class="{ worksheet: worksheetReview }" aria-label="识题任务详情" :aria-busy="detailLoading">
+        <section v-if="!selected || (selected.status === 'Succeeded' && version > 0)" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <template v-if="worksheetReview">
             <h3 aria-live="polite">
-              <template v-if="pendingCount === null">{{ detailLoading ? '正在读取审核状态…' : '审核状态暂未完整加载' }}</template>
+              <template v-if="detailRecord.status === 'saved'">已保存</template>
+              <template v-else-if="pendingCount === null">{{ detailLoading ? '正在读取审核状态…' : '审核状态暂未完整加载' }}</template>
               <template v-else-if="pendingCount">待审核 <b>{{ pendingCount }}</b> 题</template>
               <template v-else>已完成</template>
             </h3>
             <button v-if="hasConfirmed" type="button" class="task-hint" :aria-expanded="showConfirmed"
               @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
           </template>
-          <div v-else-if="selected.summary">
+          <div v-else-if="selected?.summary">
             <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
             <p v-if="reviewQuestions.length || reviewer" class="summary-counts">
               <span>判错 {{ outcomes.incorrect }}</span><span v-if="outcomes.unknown">待核实 {{ outcomes.unknown }}</span><span v-if="outcomes.correct">主动收录 {{ outcomes.correct }}</span>
@@ -42,7 +43,7 @@
             </p>
           </div>
           <h3 v-else>题目统计暂时无法读取</h3>
-          <button v-if="selected.sources.length && !options?.worksheetArchives" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
+          <button v-if="selected?.sources.length && !options?.worksheetArchives" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
@@ -110,7 +111,7 @@
               <p v-if="removalError?.id === view.question.id" class="feedback error" role="alert">{{ removalError.text }}</p>
               <div v-if="showQuestionBody(view)" :id="'question-body-' + view.question.id" class="question-body">
                 <div class="question-evidence">
-                  <EmendaQuestionCrops v-if="view.images.length" :key="selected.id + ':' + version + ':' + view.question.id"
+                  <EmendaQuestionCrops v-if="view.images.length" :key="detailRecord.id + ':' + version + ':' + view.question.id"
                     :view="view" :images="images" :crop-key="cropKey" :load-crop="loadCrop" />
                   <p v-else class="muted">暂无题图</p>
                 </div>
@@ -161,8 +162,8 @@
               </div>
             </section>
           </div>
-          <EmendaOriginalGallery v-if="selected && showOriginals" ref="originals" :key="selected.id + ':' + version"
-            :sources="selected.sources" :images="images" :load-source="loadSource" />
+          <EmendaOriginalGallery v-if="showOriginals" ref="originals" :key="detailRecord.id + ':' + version"
+            :sources="detailRecord.sources" :images="images" :load-source="loadSource" />
         </div>
       </article>
     </div>
@@ -177,10 +178,10 @@ import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
 import { exactLabel, momentLabel } from '../../utils/dateTime'
 import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
-import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
+import type { EmendaFetcher, EmendaQuestionView, WorksheetUpload } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { detailRecord, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
@@ -188,7 +189,7 @@ const { archiveRefresh, options, visible, discoveryError, error, listError, noti
   if (container.value?.open) dismiss()
   else void loadJobs()
 })
-const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
+const showOriginals = computed(() => !!detailRecord.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
 const outcomes = computed(() => {
   const summary = selected.value?.summary
   if (summary?.uncertain !== undefined && summary.requested !== undefined) {
@@ -295,15 +296,17 @@ async function focusSavedQuestion(id: string) {
   }
 }
 let listScrollTop = 0
-function showDetail(id: string) {
-  const job = jobs.value.find(row => row.id === id)
+function showDetail(record: string | WorksheetUpload) {
+  const job = typeof record === 'string' && jobs.value.find(row => row.id === record)
   if (job && active(job)) return
   const detail = container.value
   listScrollTop = detail?.closest('.portal-view')?.scrollTop ?? 0
-  void openJob(id, false, () => {
+  function reveal() {
     detail?.show()
     detail?.querySelector('.detail-body')?.scrollTo(0, 0)
-  })
+  }
+  if (typeof record === 'string') void openJob(record, false, reveal)
+  else openWorksheet(record, reveal)
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {
@@ -386,11 +389,13 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 .with-originals { display: grid; gap: 12px; }
 .record-results { min-width: 0; }
 .record-results:empty { display: none; }
+.worksheet .recognition-summary { min-height: 58px; }
+.worksheet .original-gallery :deep(.photo) { height: clamp(260px, 48svh, 600px); }
 .with-originals .record-results > :first-child { margin-top: 0; }
 @media (min-width: 960px) {
   .with-originals { grid-template-columns: minmax(0, 1fr) clamp(218px, 18vw, 300px); align-items: start; }
   .with-originals > .original-gallery { grid-column: 2; position: sticky; top: 0; }
-  .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 340px); }
+  .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
 summary { cursor: pointer; padding-block: 10px; }
