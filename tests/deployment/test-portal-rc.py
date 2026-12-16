@@ -22,7 +22,7 @@ ENV = {
     "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "123", "AUTOMATION_SHA": "a" * 40,
     "GITHUB_ACTOR": "release-test", "CANDIDATE_RUN_ID": "",
 }
-PRIVATE = {"visibility": "private", "repository": {"full_name": rc.REPOSITORY}}
+PRIVATE = {"id": 11, "visibility": "private", "repository": {"id": 7, "full_name": rc.REPOSITORY, "private": True}}
 
 
 class Api:
@@ -31,9 +31,9 @@ class Api:
     def __init__(self, package=None, versions=None, source=SOURCE, annotated=False):
         self.package, self.versions, self.source, self.annotated = package, versions or {}, source, annotated
 
-    def get(self, path, missing=False, *, timeout=30):
+    def get(self, path, missing=False):
         if path == f"/repos/{rc.REPOSITORY}":
-            return {"private": True}
+            return {"id": 7, "full_name": rc.REPOSITORY, "private": True}
         if "/git/ref/tags/" in path:
             return {"ref": "refs/tags/" + ENV["RELEASE_TAG"], "object": {
                 "type": "tag" if self.annotated else "commit", "sha": "b" * 40 if self.annotated else self.source}}
@@ -59,8 +59,10 @@ class ResumeApi(Api):
         self.remote_id = "sha256:" + "c" * 64
         self.remote_labels = {}
         self.calls = []
+        self.package_repository = PRIVATE["repository"]
+        self.visibility = "private"
 
-    def get(self, path, missing=False, *, timeout=30):
+    def get(self, path, missing=False):
         if path.endswith("/actions/runs/123"):
             return self.run
         if "/attempts/1/jobs?" in path:
@@ -72,8 +74,10 @@ class ResumeApi(Api):
             if "/versions?" in path:
                 return ([{"name": self.published[component], "metadata": {"container": {"tags": [ENV["RELEASE_TAG"]]}}}]
                         if component in self.published else [])
-            return PRIVATE if component in self.published else None
-        return super().get(path, missing, timeout=timeout)
+            return ({**PRIVATE, "id": list(rc.DOCKERFILES).index(component) + 11,
+                     "repository": self.package_repository, "visibility": self.visibility}
+                    if component in self.published else None)
+        return super().get(path, missing)
 
     def command(self, *args, **kwargs):
         self.calls.append(args)
@@ -119,10 +123,9 @@ class PortalRcBoundary(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "private repository"):
                 rc.preflight(Api(), self.release)
 
-    def test_existing_packages_must_be_private_and_linked(self):
+    def test_existing_packages_must_be_private_without_conflicting_association(self):
         for package in ({**PRIVATE, "visibility": "public"},
-                        {**PRIVATE, "repository": {"full_name": "other/project"}},
-                        {"visibility": "private"}):
+                        {**PRIVATE, "repository": {"full_name": "other/project"}}):
             with self.subTest(package=package), self.assertRaises(ValueError):
                 rc.preflight(Api(package=package), self.release)
 
@@ -153,6 +156,8 @@ class PortalRcBoundary(unittest.TestCase):
             self.archive(archive, rc.image_ref(component, self.release))
             images[component] = {"image": rc.image_ref(component, self.release), "image_id": "sha256:" + "c" * 64,
                                  "archive_sha256": rc.checksum(archive), "dockerfile": dockerfile}
+            if component.endswith("-web"):
+                images[component]["frontend_build_id"] = "12345678-1234-4234-8234-123456789abc"
         candidate = {**self.release, "images": images}
         rc.save_json(directory / "candidate.json", candidate)
         return candidate
@@ -258,7 +263,8 @@ class PortalRcBoundary(unittest.TestCase):
             result = json.loads((directory / "evidence/release.json").read_text())
             self.assertEqual(result["status"], "incomplete")
             self.assertEqual([(record["service"], record["digest"]) for record in result["images"]], [("user-api", digest)])
-            self.assertTrue(result["images"][0]["private_verified"])
+            self.assertFalse(result["images"][0]["private_verified"])
+            self.assertTrue(result["images"][0]["visibility_verified"])
             self.assertFalse(any("build" in args or "buildx" in args for args in calls))
             self.assertEqual(calls[-1], ("docker", "logout", "ghcr.io"))
 
@@ -280,11 +286,11 @@ class PortalRcBoundary(unittest.TestCase):
             with patch.object(rc, "command", side_effect=api.command), patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(directory / "summary")}):
                 rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
             result = json.loads((directory / "evidence/release.json").read_text())
-            self.assertEqual(result["status"], "published")
+            self.assertEqual(result["status"], "uploaded")
             self.assertEqual((result["run_id"], result["workflow_sha"]), ("123", ENV["AUTOMATION_SHA"]))
             self.assertEqual((result["publication_run_id"], result["publication_workflow_sha"]), ("456", "f" * 40))
             self.assertEqual([(r["service"], r["digest"], r["private_verified"]) for r in result["images"]],
-                             [(component, api.digest, True) for component in rc.DOCKERFILES])
+                             [(component, api.digest, False) for component in rc.DOCKERFILES])
             pushes = [args[3] for args in api.calls if args[:3] == ("docker", "image", "push")]
             self.assertEqual(pushes, [rc.image_ref(component, self.release) for component in rc.DOCKERFILES if component != "user-api"])
             self.assertIn(("docker", "image", "pull", "--platform", rc.PLATFORM, receipt["images"][0]["immutable_image"]), api.calls)
@@ -348,8 +354,8 @@ class PortalRcBoundary(unittest.TestCase):
                     api.published["teacher-web"] = api.digest
                 else:
                     original_get = api.get
-                    api.get = lambda path, missing=False, timeout=30: ({**PRIVATE, "visibility": "public"}
-                              if path == rc.package_path("user-api") else original_get(path, missing, timeout=timeout))
+                    api.get = lambda path, missing=False: ({**PRIVATE, "visibility": "public"}
+                              if path == rc.package_path("user-api") else original_get(path, missing))
                 with patch.object(rc, "command", side_effect=api.command), self.assertRaises(ValueError):
                     rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
                 self.assertFalse(any(args[:3] == ("docker", "image", "push") for args in api.calls))
@@ -397,71 +403,142 @@ class PortalRcBoundary(unittest.TestCase):
                 build.assert_not_called()
                 command.assert_not_called()
 
-    def test_postpush_wait_only_retries_missing_private_repository_association(self):
-        missing = {"visibility": "private", "repository": None}
-        with patch.object(Api, "get", side_effect=[missing, missing, PRIVATE]) as get, patch.object(rc.time, "sleep") as sleep:
-            self.assertEqual(rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True), PRIVATE)
-            self.assertEqual(get.call_count, 3)
-            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
-        for package in ({**PRIVATE, "visibility": "public"}, {**PRIVATE, "repository": {"full_name": "other/repo"}}):
-            with self.subTest(package=package), patch.object(Api, "get", return_value=package) as get, patch.object(rc.time, "sleep") as sleep:
-                with self.assertRaises(rc.PackagePolicyError):
-                    rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
-                self.assertEqual(get.call_count, 1)
-                sleep.assert_not_called()
-        with patch.object(Api, "get", side_effect=ValueError("HTTP 403")) as get, patch.object(rc.time, "sleep") as sleep:
-            with self.assertRaisesRegex(ValueError, "HTTP 403"):
-                rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
-            self.assertEqual(get.call_count, 1)
-            sleep.assert_not_called()
-        with patch.object(Api, "get", return_value=missing) as get, patch.object(rc.time, "sleep") as sleep:
-            with self.assertRaisesRegex(rc.PackagePolicyError, "missing_repository"):
-                rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
-            self.assertEqual(get.call_count, 5)
-            self.assertEqual(sum(call.args[0] for call in sleep.call_args_list), 30)
+    def uploaded_fixture(self, directory):
+        candidate = self.candidate(directory)
+        api = ResumeApi()
+        api.published = dict.fromkeys(rc.DOCKERFILES, api.digest)
+        records = [{**rc.publication_record(component, record, self.release, api.digest),
+                    **rc.visibility_observation({"visibility": "private", "repository": None})}
+                   for component, record in candidate["images"].items()]
+        uploaded = {**self.release, "publication_run_id": "456", "publication_workflow_sha": "f" * 40,
+                    "status": "uploaded", "images": records,
+                    "artifact_transport": {"candidate": {"id": "1", "digest": api.digest}}}
+        return api, uploaded
 
-    def test_postpush_deadline_includes_reads_and_rejects_late_success(self):
-        for cost, late_success, expected_timeouts, expected_sleeps in (
-                (10, False, [30, 18, 4], [2, 4]),
-                (29, False, [30], [1]),
-                (30, True, [30], [])):
-            with self.subTest(cost=cost, late_success=late_success):
-                now, timeouts, sleeps = [0], [], []
-                def get(path, missing=False, *, timeout=30):
-                    timeouts.append(timeout)
-                    now[0] += min(cost, timeout)
-                    return PRIVATE if late_success else {"visibility": "private", "repository": None}
-                def sleep(seconds):
-                    sleeps.append(seconds)
-                    now[0] += seconds
-                with patch.object(Api, "get", side_effect=get), patch.object(rc.time, "monotonic", side_effect=lambda: now[0]), patch.object(rc.time, "sleep", side_effect=sleep):
-                    with self.assertRaisesRegex(rc.PackagePolicyError, "association_deadline"):
-                        rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
-                self.assertEqual(now[0], 30)
-                self.assertEqual(timeouts, expected_timeouts)
-                self.assertEqual(sleeps, expected_sleeps)
-
-    def test_postpush_missing_link_failure_preserves_sanitized_evidence_without_retrying_push(self):
+    def test_ci_missing_association_remains_uploaded_unverified_and_never_repushes(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
-            self.candidate(directory)
-            api = Api(package=PRIVATE)
-            docker = ResumeApi()
-            def command(*args, **kwargs):
-                result = docker.command(*args, **kwargs)
-                if args[:3] == ("docker", "image", "push"):
-                    api.package = {"visibility": "private", "repository": None}
-                return result
-            with patch.object(rc, "command", side_effect=command), patch.object(rc.time, "sleep"), self.assertRaises(rc.PackagePolicyError):
-                rc.publish(api, self.release, directory, directory / "evidence")
-            result = json.loads((directory / "evidence/release.json").read_text())
-            self.assertEqual(result["package_failure"], {"service": "user-api", "category": "missing_repository",
-                                                       "visibility": "private", "repository_full_name": None})
-            self.assertEqual(result["status"], "incomplete")
-            self.assertEqual(result["images"][0]["digest"], docker.digest)
-            self.assertFalse(result["images"][0]["private_verified"])
-            self.assertEqual(sum(args[:3] == ("docker", "image", "push") for args in docker.calls), 1)
-            self.assertNotIn(api.token, json.dumps(result))
+            api, current, candidate, receipt, path = self.resume_fixture(directory)
+            api.package_repository = None
+            with patch.object(rc, "command", side_effect=api.command), patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(directory / "summary")}):
+                rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+            uploaded = json.loads((directory / "evidence/release.json").read_text())
+            self.assertEqual(uploaded["status"], "uploaded")
+            for record in uploaded["images"]:
+                self.assertFalse(record["private_verified"])
+                self.assertTrue(record["visibility_verified"])
+                self.assertEqual(record["association_observation"], {"status": "unverified", "repository_full_name": None})
+            self.assertEqual([args[3] for args in api.calls if args[:3] == ("docker", "image", "push")],
+                             [rc.image_ref(component, self.release) for component in rc.DOCKERFILES if component != "user-api"])
+
+    def test_ci_postpush_public_or_conflicting_package_fails_without_claiming_publication(self):
+        for category in ("not_private", "conflicting_repository"):
+            with self.subTest(category=category), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                self.candidate(directory)
+                api = ResumeApi()
+                api.published = {}
+                def command(*args, **kwargs):
+                    result = api.command(*args, **kwargs)
+                    if args[:3] == ("docker", "image", "push"):
+                        if category == "not_private":
+                            api.visibility = "public"
+                        else:
+                            api.package_repository = {"full_name": "other/repo"}
+                    return result
+                with patch.object(rc, "command", side_effect=command), self.assertRaises(rc.PackagePolicyError):
+                    rc.publish(api, self.release, directory, directory / "evidence")
+                result = json.loads((directory / "evidence/release.json").read_text())
+                self.assertEqual(result["status"], "incomplete")
+                self.assertEqual(result["package_failure"]["category"], category)
+                self.assertFalse(result["images"][0]["private_verified"])
+                self.assertEqual(sum(args[:3] == ("docker", "image", "push") for args in api.calls), 1)
+                self.assertNotIn(api.token, json.dumps(result))
+
+    def test_operator_finalization_preserves_input_and_all_provenance_with_four_proofs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            api, uploaded = self.uploaded_fixture(Path(temp))
+            original = json.dumps(uploaded)
+            with patch.object(rc, "command") as command, patch.dict(os.environ, {}, clear=True):
+                finalized = rc.finalize_associations(api, uploaded)
+            command.assert_not_called()
+            self.assertEqual(finalized["status"], "published")
+            for record in finalized["images"]:
+                self.assertTrue(record["private_verified"])
+                self.assertEqual(record["association_proof"], {
+                    "method": "authenticated-github-rest", "package_id": list(rc.DOCKERFILES).index(record["service"]) + 11,
+                    "repository_id": 7, "repository_full_name": rc.REPOSITORY, "visibility": "private",
+                    "release_tag": ENV["RELEASE_TAG"], "digest": api.digest})
+            preserved = {**finalized, "status": "uploaded", "images": [
+                {**{key: value for key, value in record.items() if key != "association_proof"}, "private_verified": False}
+                for record in finalized["images"]]}
+            self.assertEqual(preserved, uploaded)
+            self.assertEqual(json.dumps(uploaded), original)
+            finalized["artifact_transport"]["candidate"]["id"] = "changed"
+            finalized["images"][0]["association_observation"]["repository_full_name"] = "changed"
+            self.assertEqual(json.dumps(uploaded), original)
+
+    def test_operator_finalization_rejects_missing_public_conflicting_and_retagged_packages(self):
+        variants = ("missing", "public", "foreign", "wrong-id", "linked-public", "no-package-id", "retag", "missing-tag")
+        for variant in variants:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                api, uploaded = self.uploaded_fixture(Path(temp))
+                original = json.dumps(uploaded)
+                original_get = api.get
+                def get(path, missing=False):
+                    value = original_get(path, missing)
+                    if path == rc.package_path("teacher-web"):
+                        if variant == "missing":
+                            value["repository"] = None
+                        elif variant == "public":
+                            value["visibility"] = "public"
+                        elif variant == "foreign":
+                            value["repository"] = {**PRIVATE["repository"], "full_name": "other/repo"}
+                        elif variant == "wrong-id":
+                            value["repository"] = {**PRIVATE["repository"], "id": 999}
+                        elif variant == "linked-public":
+                            value["repository"] = {**PRIVATE["repository"], "private": False}
+                        elif variant == "no-package-id":
+                            del value["id"]
+                    if path.startswith(rc.package_path("teacher-web") + "/versions?"):
+                        if variant == "retag":
+                            value[0]["name"] = "sha256:" + "e" * 64
+                        elif variant == "missing-tag":
+                            value = []
+                    return value
+                api.get = get
+                with self.assertRaises(ValueError):
+                    rc.finalize_associations(api, uploaded)
+                self.assertEqual(json.dumps(uploaded), original)
+
+    def test_operator_finalization_rejects_invalid_uploaded_identity_and_configuration(self):
+        header_changes = [("repository", "other/repo"), ("platform", "linux/arm64"), ("status", "incomplete"),
+                          ("source_sha", "master"), ("release_tag", "latest"), ("workflow_sha", "invalid"),
+                          ("publication_workflow_sha", "invalid"), ("run_id", "0"), ("publication_run_id", "0")]
+        image_changes = [("service", "foreign"), ("image_id", "invalid"), ("archive_sha256", "invalid"),
+                         ("digest", "invalid"), ("reference", "ghcr.io/other/image:latest"), ("immutable_image", "invalid"),
+                         ("source", "b" * 40), ("platform", "linux/arm64"), ("dockerfile", "other/Dockerfile"),
+                         ("private_verified", True), ("visibility_verified", False),
+                         ("association_observation", {"status": "verified", "repository_full_name": rc.REPOSITORY})]
+        for target, field, value in [("header", *change) for change in header_changes] + [("image", *change) for change in image_changes]:
+            with self.subTest(target=target, field=field), tempfile.TemporaryDirectory() as temp:
+                api, uploaded = self.uploaded_fixture(Path(temp))
+                (uploaded if target == "header" else uploaded["images"][0])[field] = value
+                with self.assertRaises(ValueError):
+                    rc.finalize_associations(api, uploaded)
+        for variant in ("duplicate", "missing", "frontend-id", "source-tag-drift"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                api, uploaded = self.uploaded_fixture(Path(temp))
+                if variant == "duplicate":
+                    uploaded["images"][-1] = uploaded["images"][0]
+                elif variant == "missing":
+                    uploaded["images"].pop()
+                elif variant == "frontend-id":
+                    uploaded["images"][1]["frontend_build_id"] = "not-a-uuid"
+                else:
+                    api.source = "b" * 40
+                with self.assertRaises(ValueError):
+                    rc.finalize_associations(api, uploaded)
 
 
 if __name__ == "__main__":

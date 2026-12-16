@@ -1,4 +1,4 @@
-name: Publish Portal RC
+name: Upload Portal RC
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
         default: ''
         type: string
 
-# Publication authorization is confined to the publish job, never source checks/builds.
+# Registry writes are confined to publish; operator finalization is required before deployment.
 permissions: {}
 concurrency:
   group: portal-rc-${{ github.repository }}-${{ inputs.release_tag }}
@@ -165,12 +165,12 @@ jobs:
           path: previous-evidence
           merge-multiple: true
           digest-mismatch: error
-      - name: Recheck privacy and collisions, then publish saved images only
+      - name: Recheck private visibility and collisions, then upload saved images only
         env:
           GH_TOKEN: ${{ github.token }}
           DOCKER_CONFIG: ${{ runner.temp }}/portal-rc-docker
         run: python3 automation/script/portal-rc/portal_rc.py publish
-      - name: Preserve full or partial publication evidence
+      - name: Preserve upload evidence for separate operator finalization
         if: ${{ always() && hashFiles('evidence/release.json') != '' }}
         id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

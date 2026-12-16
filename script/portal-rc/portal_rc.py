@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Publish only saved Portal RC images; never deploy or rebuild during publication."""
+"""Upload saved Portal RC images; finalize publication only with operator association proof."""
 import argparse
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -9,7 +10,6 @@ import re
 import subprocess
 import sys
 import tarfile
-import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import UUID
@@ -55,14 +55,14 @@ class GitHub:
     def __init__(self, token):
         self.token = token
 
-    def get(self, path, missing=False, *, timeout=30):
+    def get(self, path, missing=False):
         request = Request("https://api.github.com" + path, headers={
             "Authorization": "Bearer " + self.token,
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         })
         try:
-            with urlopen(request, timeout=timeout) as response:
+            with urlopen(request, timeout=30) as response:
                 return json.load(response)
         except HTTPError as error:
             if missing and error.code == 404:
@@ -74,6 +74,7 @@ class GitHub:
 def verify_source(api, release):
     repository = api.get(f"/repos/{REPOSITORY}")
     require(repository["private"] is True, "Publication requires a private repository")
+    require(repository["full_name"] == REPOSITORY, "Unexpected repository identity")
     tag = release["release_tag"]
     ref = api.get(f"/repos/{REPOSITORY}/git/ref/tags/{tag}")
     require(ref["ref"] == f"refs/tags/{tag}", "Expected exact tag ref")
@@ -85,6 +86,7 @@ def verify_source(api, release):
         obj = api.get(f"/repos/{REPOSITORY}/git/tags/{obj['sha']}")["object"]
     require(obj["type"] == "commit" and obj["sha"] == release["source_sha"],
             "RC tag does not resolve to source_sha")
+    return repository
 
 
 def package_path(component):
@@ -100,35 +102,22 @@ class PackagePolicyError(ValueError):
                          f"repository={self.observation['repository_full_name']!r}")
 
 
-def private_package(api, component, must_exist=False, *, wait_for_link=False):
-    # Only a private package's absent association may be eventual metadata. Never retry
-    # public/conflicting associations, missing packages, authentication failures or pushes.
-    deadline = time.monotonic() + 30 if wait_for_link else None
-    package = {}
-    for delay in ((0, 2, 4, 8, 16) if wait_for_link else (0,)):
-        timeout = 30
-        if deadline is not None:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise PackagePolicyError(component, "association_deadline", package)
-            if delay:
-                time.sleep(min(delay, remaining))
-            timeout = deadline - time.monotonic()
-            if timeout <= 0:
-                raise PackagePolicyError(component, "association_deadline", package)
-        package = api.get(package_path(component), missing=not must_exist, timeout=timeout)
-        if package is None:
-            return None
+def private_package(api, component, must_exist=False):
+    package = api.get(package_path(component), missing=not must_exist)
+    if package is not None:
         if package["visibility"] != "private":
             raise PackagePolicyError(component, "not_private", package)
         repository = (package.get("repository") or {}).get("full_name")
-        if repository and repository != REPOSITORY:
+        if repository is not None and repository != REPOSITORY:
             raise PackagePolicyError(component, "conflicting_repository", package)
-        if deadline is not None and time.monotonic() >= deadline:
-            raise PackagePolicyError(component, "association_deadline", package)
-        if repository == REPOSITORY:
-            return package
-    raise PackagePolicyError(component, "missing_repository", package)
+    return package
+
+
+def visibility_observation(package):
+    # CI's token may omit repository association. Visibility alone is not publication.
+    return {"private_verified": False, "visibility_verified": True,
+            "association_observation": {"status": "unverified",
+                                        "repository_full_name": (package.get("repository") or {}).get("full_name")}}
 
 
 def available(api, component, tag):
@@ -148,7 +137,7 @@ def available(api, component, tag):
 
 
 def recorded_tag(api, component, tag, digest):
-    private_package(api, component, must_exist=True)
+    package = private_package(api, component, must_exist=True)
     page, matches = 1, []
     while True:
         versions = api.get(f"{package_path(component)}/versions?per_page=100&page={page}")
@@ -157,6 +146,7 @@ def recorded_tag(api, component, tag, digest):
             break
         page += 1
     require(matches == [digest], f"{component}: existing RC tag differs from recorded digest")
+    return package
 
 
 def candidate_run(api, release, run_id):
@@ -355,7 +345,7 @@ def load_receipt(path, release, candidate):
         failure = receipt["package_failure"]
         require(set(failure) == {"service", "category", "visibility", "repository_full_name"}
                 and failure["service"] in previous
-                and failure["category"] in {"not_private", "conflicting_repository", "missing_repository", "association_deadline"},
+                and failure["category"] in {"not_private", "conflicting_repository"},
                 "Unexpected package failure observation")
     return previous
 
@@ -366,7 +356,7 @@ def verify_previous_image(api, component, record, candidate, release):
     remote = inspect_image(record["immutable_image"], release)
     require(remote["Id"] == candidate["image_id"] and record["immutable_image"] in remote["RepoDigests"],
             "Remote image differs from saved candidate")
-    recorded_tag(api, component, release["release_tag"], record["digest"])
+    return recorded_tag(api, component, release["release_tag"], record["digest"])
 
 
 def publish(api, release, artifacts, evidence, *, candidate_run_id="", receipt=None):
@@ -400,8 +390,8 @@ def publish(api, release, artifacts, evidence, *, candidate_run_id="", receipt=N
                 "--password-stdin", stdin=api.token + "\n")
         # Validate every previously published image before publishing any missing one.
         for component, record in previous.items():
-            verify_previous_image(api, component, record, candidate["images"][component], release)
-            result["images"].append({**record, "private_verified": True})
+            package = verify_previous_image(api, component, record, candidate["images"][component], release)
+            result["images"].append({**record, **visibility_observation(package)})
             save_json(output, result)
         for component, record in candidate["images"].items():
             if component in previous:
@@ -418,14 +408,15 @@ def publish(api, release, artifacts, evidence, *, candidate_run_id="", receipt=N
             published = publication_record(component, record, release, digests[0])
             result["images"].append(published)
             save_json(output, result)
-            private_package(api, component, must_exist=True, wait_for_link=True)
-            published["private_verified"] = True
+            package = private_package(api, component, must_exist=True)
+            published.update(visibility_observation(package))
             save_json(output, result)
         verify_source(api, release)
-        result["status"] = "published"
+        result["status"] = "uploaded"
         save_json(output, result)
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-            summary.write(f"## Portal RC {release['release_tag']}\n\nSource: `{release['source_sha']}`\n\n")
+            summary.write(f"## Portal RC upload {release['release_tag']}\n\nSource: `{release['source_sha']}`\n\n"
+                          "Not published or deployable: authenticated operator association finalization is required.\n\n")
             for record in result["images"]:
                 summary.write(f"- `{record['immutable_image']}` ({PLATFORM})\n")
     except PackagePolicyError as error:
@@ -434,6 +425,61 @@ def publish(api, release, artifacts, evidence, *, candidate_run_id="", receipt=N
         raise
     finally:
         command("docker", "logout", "ghcr.io")
+
+
+def finalize_associations(api, uploaded):
+    """Return a new published receipt after operator-authenticated REST checks; write nothing."""
+    require(uploaded.get("schema_version") == 1 and uploaded.get("status") == "uploaded", "Expected uploaded CI receipt")
+    require(uploaded.get("repository") == REPOSITORY and uploaded.get("platform") == PLATFORM, "Unexpected release destination")
+    tag = uploaded.get("release_tag")
+    require(isinstance(tag, str) and RC_TAG.fullmatch(tag) is not None and len(tag) <= 128, "Invalid release tag")
+    for field in ("source_sha", "workflow_sha", "publication_workflow_sha"):
+        require(isinstance(uploaded.get(field), str) and SHA.fullmatch(uploaded[field]) is not None, "Invalid release provenance SHA")
+    for field in ("run_id", "publication_run_id"):
+        require(isinstance(uploaded.get(field), str) and re.fullmatch(r"[1-9][0-9]*", uploaded[field]) is not None,
+                "Invalid release provenance run")
+    images = uploaded.get("images")
+    require(isinstance(images, list) and len(images) == len(DOCKERFILES), "Expected four uploaded images")
+    services = set()
+    for record in images:
+        component = record.get("service")
+        require(component in DOCKERFILES and component not in services, "Unexpected or duplicate uploaded service")
+        services.add(component)
+        require(record.get("source") == uploaded["source_sha"] and record.get("platform") == PLATFORM
+                and record.get("dockerfile") == DOCKERFILES[component], "Invalid uploaded image metadata")
+        for field in ("digest", "image_id", "archive_sha256"):
+            require(isinstance(record.get(field), str) and DIGEST.fullmatch(record[field]) is not None, "Invalid uploaded image digest")
+        reference = image_ref(component, uploaded)
+        require(record.get("reference") == reference
+                and record.get("immutable_image") == f"{reference.rsplit(':', 1)[0]}@{record['digest']}", "Invalid uploaded image reference")
+        require(record.get("visibility_verified") is True and record.get("private_verified") is False,
+                "Expected visibility-only CI verification")
+        observation = record.get("association_observation")
+        require(isinstance(observation, dict) and set(observation) == {"status", "repository_full_name"}
+                and observation["status"] == "unverified" and observation["repository_full_name"] in (None, REPOSITORY),
+                "Invalid CI association observation")
+        if component.endswith("-web"):
+            build_id = record.get("frontend_build_id")
+            require(isinstance(build_id, str) and str(UUID(build_id, version=4)) == build_id, "Invalid frontend build identity")
+    repository = verify_source(api, uploaded)
+    require(type(repository.get("id")) is int and repository["id"] > 0, "Missing authoritative repository ID")
+    proofs = {}
+    for record in images:
+        component = record["service"]
+        package = recorded_tag(api, component, tag, record["digest"])
+        linked = package.get("repository") or {}
+        require(linked.get("full_name") == REPOSITORY and linked.get("private") is True
+                and type(linked.get("id")) is int and linked["id"] == repository["id"], "Operator repository association is not verified")
+        require(type(package.get("id")) is int and package["id"] > 0, "Missing authoritative package ID")
+        proofs[component] = {"method": "authenticated-github-rest", "package_id": package["id"],
+                             "repository_id": linked["id"], "repository_full_name": linked["full_name"],
+                             "visibility": package["visibility"], "release_tag": tag, "digest": record["digest"]}
+    result = deepcopy(uploaded)
+    result["status"] = "published"
+    for record in result["images"]:
+        record["private_verified"] = True
+        record["association_proof"] = proofs[record["service"]]
+    return result
 
 
 def main():
