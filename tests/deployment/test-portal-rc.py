@@ -20,7 +20,7 @@ ENV = {
     "RELEASE_TAG": "v0.1.0-rc.1", "SOURCE_SHA": SOURCE,
     "GITHUB_REPOSITORY": rc.REPOSITORY, "GITHUB_SERVER_URL": "https://github.com",
     "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "123", "AUTOMATION_SHA": "a" * 40,
-    "GITHUB_ACTOR": "release-test",
+    "GITHUB_ACTOR": "release-test", "CANDIDATE_RUN_ID": "",
 }
 PRIVATE = {"visibility": "private", "repository": {"full_name": rc.REPOSITORY}}
 
@@ -31,7 +31,7 @@ class Api:
     def __init__(self, package=None, versions=None, source=SOURCE, annotated=False):
         self.package, self.versions, self.source, self.annotated = package, versions or {}, source, annotated
 
-    def get(self, path, missing=False):
+    def get(self, path, missing=False, *, timeout=30):
         if path == f"/repos/{rc.REPOSITORY}":
             return {"private": True}
         if "/git/ref/tags/" in path:
@@ -42,6 +42,54 @@ class Api:
         if "/versions?" in path:
             return self.versions.get(int(path.rsplit("=", 1)[1]), [])
         return self.package
+
+
+class ResumeApi(Api):
+    def __init__(self):
+        super().__init__()
+        self.run = {"id": 123, "head_sha": ENV["AUTOMATION_SHA"], "run_attempt": 1,
+                    "repository": {"full_name": rc.REPOSITORY, "private": True},
+                    "path": ".github/workflows/portal-rc.yml", "event": "workflow_dispatch", "status": "completed"}
+        self.jobs = [{"name": "build", "status": "completed", "conclusion": "success", "run_id": 123,
+                      "head_sha": ENV["AUTOMATION_SHA"]}]
+        self.digest = "sha256:" + "d" * 64
+        self.published = {"user-api": self.digest}
+        self.artifacts = [{"id": index, "name": f"portal-rc-{kind}-123", "digest": self.digest, "expired": False}
+                          for index, kind in enumerate(("candidate", "evidence"), 1)]
+        self.remote_id = "sha256:" + "c" * 64
+        self.remote_labels = {}
+        self.calls = []
+
+    def get(self, path, missing=False, *, timeout=30):
+        if path.endswith("/actions/runs/123"):
+            return self.run
+        if "/attempts/1/jobs?" in path:
+            return {"jobs": self.jobs}
+        if "/artifacts?" in path:
+            return {"artifacts": self.artifacts}
+        if "/packages/container/ruoyu-study-" in path:
+            component = path.split("/packages/container/ruoyu-study-", 1)[1].split("/", 1)[0]
+            if "/versions?" in path:
+                return ([{"name": self.published[component], "metadata": {"container": {"tags": [ENV["RELEASE_TAG"]]}}}]
+                        if component in self.published else [])
+            return PRIVATE if component in self.published else None
+        return super().get(path, missing, timeout=timeout)
+
+    def command(self, *args, **kwargs):
+        self.calls.append(args)
+        if args[:3] == ("docker", "image", "inspect"):
+            reference = args[3]
+            repository = reference.split("@", 1)[0] if "@" in reference else reference.rsplit(":", 1)[0]
+            labels = {"org.opencontainers.image.source": f"https://github.com/{rc.REPOSITORY}",
+                      "org.opencontainers.image.revision": SOURCE, "org.opencontainers.image.version": ENV["RELEASE_TAG"]}
+            if "@" in reference:
+                labels.update(self.remote_labels)
+            return json.dumps([{"Id": self.remote_id if "@" in reference else "sha256:" + "c" * 64,
+                                "Os": "linux", "Architecture": "amd64", "Config": {"Labels": labels},
+                                "RepoDigests": [f"{repository}@{self.digest}"]}])
+        if args[:3] == ("docker", "image", "push"):
+            component = args[3].split("/ruoyu-study-", 1)[1].split(":", 1)[0]
+            self.published[component] = self.digest
 
 
 class PortalRcBoundary(unittest.TestCase):
@@ -213,6 +261,207 @@ class PortalRcBoundary(unittest.TestCase):
             self.assertTrue(result["images"][0]["private_verified"])
             self.assertFalse(any("build" in args or "buildx" in args for args in calls))
             self.assertEqual(calls[-1], ("docker", "logout", "ghcr.io"))
+
+    def resume_fixture(self, directory):
+        candidate = self.candidate(directory)
+        api = ResumeApi()
+        record = rc.publication_record("user-api", candidate["images"]["user-api"], self.release, api.digest)
+        receipt = {**self.release, "status": "incomplete", "images": [record]}
+        path = directory / "previous.json"
+        rc.save_json(path, receipt)
+        current = {**self.release, "run_id": "456", "workflow_sha": "f" * 40}
+        return api, current, candidate, receipt, path
+
+    def test_resume_uses_original_bytes_skips_existing_push_and_preserves_origins(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            api, current, candidate, receipt, path = self.resume_fixture(directory)
+            original = (directory / "candidate.json").read_bytes()
+            with patch.object(rc, "command", side_effect=api.command), patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(directory / "summary")}):
+                rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+            result = json.loads((directory / "evidence/release.json").read_text())
+            self.assertEqual(result["status"], "published")
+            self.assertEqual((result["run_id"], result["workflow_sha"]), ("123", ENV["AUTOMATION_SHA"]))
+            self.assertEqual((result["publication_run_id"], result["publication_workflow_sha"]), ("456", "f" * 40))
+            self.assertEqual([(r["service"], r["digest"], r["private_verified"]) for r in result["images"]],
+                             [(component, api.digest, True) for component in rc.DOCKERFILES])
+            pushes = [args[3] for args in api.calls if args[:3] == ("docker", "image", "push")]
+            self.assertEqual(pushes, [rc.image_ref(component, self.release) for component in rc.DOCKERFILES if component != "user-api"])
+            self.assertIn(("docker", "image", "pull", "--platform", rc.PLATFORM, receipt["images"][0]["immutable_image"]), api.calls)
+            self.assertFalse(any("build" in args or "buildx" in args or "tag" in args for args in api.calls))
+            self.assertEqual((directory / "candidate.json").read_bytes(), original)
+
+    def test_resume_rejects_foreign_runs_and_unsuccessful_original_builds(self):
+        variants = [("run", "path", "other.yml"), ("run", "event", "pull_request"),
+                    ("run", "status", "in_progress"), ("run", "run_attempt", 2), ("run", "id", 999),
+                    ("run", "head_sha", "b" * 40), ("run", "repository", {"full_name": "other/repo", "private": True}),
+                    ("run", "repository", {"full_name": rc.REPOSITORY, "private": False}),
+                    ("job", "conclusion", "failure"), ("job", "status", "queued"),
+                    ("job", "run_id", 999), ("job", "head_sha", "b" * 40), ("job", "name", "other")]
+        for target, field, value in variants:
+            with self.subTest(target=target, field=field), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                api, current, candidate, receipt, path = self.resume_fixture(directory)
+                (api.run if target == "run" else api.jobs[0])[field] = value
+                with patch.object(rc, "command") as command, self.assertRaises(ValueError):
+                    rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+                command.assert_not_called()
+
+    def test_resume_rejects_changed_candidate_and_incomplete_receipt(self):
+        variants = ("source", "tag", "workflow", "run", "tar", "receipt-source", "receipt-run", "receipt-workflow",
+                    "receipt-config", "receipt-archive", "receipt-destination", "receipt-duplicate", "receipt-published")
+        for variant in variants:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                api, current, candidate, receipt, path = self.resume_fixture(directory)
+                if variant in {"source", "tag", "workflow", "run"}:
+                    candidate[{"source": "source_sha", "tag": "release_tag", "workflow": "workflow_sha", "run": "run_id"}[variant]] = "changed"
+                elif variant == "tar":
+                    (directory / "teacher-web.tar").write_bytes(b"changed")
+                elif variant in {"receipt-source", "receipt-run", "receipt-workflow"}:
+                    receipt[{"receipt-source": "source_sha", "receipt-run": "run_id", "receipt-workflow": "workflow_sha"}[variant]] = "changed"
+                elif variant == "receipt-duplicate":
+                    receipt["images"].append(receipt["images"][0])
+                elif variant == "receipt-published":
+                    receipt["status"] = "published"
+                else:
+                    receipt["images"][0][{"receipt-config": "image_id", "receipt-archive": "archive_sha256",
+                                          "receipt-destination": "reference"}[variant]] = "changed"
+                rc.save_json(directory / "candidate.json", candidate)
+                rc.save_json(path, receipt)
+                with patch.object(rc, "command") as command, self.assertRaises(ValueError):
+                    rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+                command.assert_not_called()
+
+    def test_resume_rejects_changed_registry_digest_config_and_source_before_any_push(self):
+        for variant in ("digest", "config", "source", "foreign-existing", "public"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                api, current, candidate, receipt, path = self.resume_fixture(directory)
+                if variant == "digest":
+                    api.published["user-api"] = "sha256:" + "e" * 64
+                elif variant == "config":
+                    api.remote_id = "sha256:" + "e" * 64
+                elif variant == "source":
+                    api.remote_labels["org.opencontainers.image.revision"] = "b" * 40
+                elif variant == "foreign-existing":
+                    api.published["teacher-web"] = api.digest
+                else:
+                    original_get = api.get
+                    api.get = lambda path, missing=False, timeout=30: ({**PRIVATE, "visibility": "public"}
+                              if path == rc.package_path("user-api") else original_get(path, missing, timeout=timeout))
+                with patch.object(rc, "command", side_effect=api.command), self.assertRaises(ValueError):
+                    rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+                self.assertFalse(any(args[:3] == ("docker", "image", "push") for args in api.calls))
+
+    def test_resume_rechecks_missing_tag_immediately_before_its_push(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            api, current, candidate, receipt, path = self.resume_fixture(directory)
+            def command(*args, **kwargs):
+                result = api.command(*args, **kwargs)
+                if args[:3] == ("docker", "image", "pull"):
+                    api.published["user-web"] = api.digest
+                return result
+            with patch.object(rc, "command", side_effect=command), self.assertRaisesRegex(ValueError, "already exists"):
+                rc.publish(api, current, directory, directory / "evidence", candidate_run_id="123", receipt=path)
+            self.assertFalse(any(args[:3] == ("docker", "image", "push") for args in api.calls))
+
+    def test_artifact_selection_requires_both_unexpired_original_artifacts(self):
+        for variant in ("valid", "expired", "missing", "duplicate"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                directory = Path(temp)
+                api, current, candidate, receipt, path = self.resume_fixture(directory)
+                if variant == "expired":
+                    api.artifacts[0]["expired"] = True
+                elif variant == "missing":
+                    api.artifacts.pop()
+                elif variant == "duplicate":
+                    api.artifacts.append(api.artifacts[0])
+                output = directory / "output"
+                with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                    if variant == "valid":
+                        rc.select_candidate(api, current, "123")
+                        self.assertEqual(dict(line.split("=", 1) for line in output.read_text().splitlines()),
+                                         {"candidate_id": "1", "candidate_digest": api.digest, "evidence_id": "2", "evidence_digest": api.digest})
+                    else:
+                        with self.assertRaises(ValueError):
+                            rc.select_candidate(api, current, "123")
+                        self.assertFalse(output.exists())
+
+    def test_resume_cannot_call_build_or_accept_whole_run_rerun(self):
+        for operation, attempt in (("build", "1"), ("preflight", "1"), ("publish", "2")):
+            with self.subTest(operation=operation, attempt=attempt), patch.dict(os.environ, {"CANDIDATE_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": attempt}), patch("sys.argv", ["portal_rc.py", operation]):
+                with patch.object(rc, "build") as build, patch.object(rc, "command") as command, self.assertRaises(ValueError):
+                    rc.main()
+                build.assert_not_called()
+                command.assert_not_called()
+
+    def test_postpush_wait_only_retries_missing_private_repository_association(self):
+        missing = {"visibility": "private", "repository": None}
+        with patch.object(Api, "get", side_effect=[missing, missing, PRIVATE]) as get, patch.object(rc.time, "sleep") as sleep:
+            self.assertEqual(rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True), PRIVATE)
+            self.assertEqual(get.call_count, 3)
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+        for package in ({**PRIVATE, "visibility": "public"}, {**PRIVATE, "repository": {"full_name": "other/repo"}}):
+            with self.subTest(package=package), patch.object(Api, "get", return_value=package) as get, patch.object(rc.time, "sleep") as sleep:
+                with self.assertRaises(rc.PackagePolicyError):
+                    rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
+                self.assertEqual(get.call_count, 1)
+                sleep.assert_not_called()
+        with patch.object(Api, "get", side_effect=ValueError("HTTP 403")) as get, patch.object(rc.time, "sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, "HTTP 403"):
+                rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
+            self.assertEqual(get.call_count, 1)
+            sleep.assert_not_called()
+        with patch.object(Api, "get", return_value=missing) as get, patch.object(rc.time, "sleep") as sleep:
+            with self.assertRaisesRegex(rc.PackagePolicyError, "missing_repository"):
+                rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
+            self.assertEqual(get.call_count, 5)
+            self.assertEqual(sum(call.args[0] for call in sleep.call_args_list), 30)
+
+    def test_postpush_deadline_includes_reads_and_rejects_late_success(self):
+        for cost, late_success, expected_timeouts, expected_sleeps in (
+                (10, False, [30, 18, 4], [2, 4]),
+                (29, False, [30], [1]),
+                (30, True, [30], [])):
+            with self.subTest(cost=cost, late_success=late_success):
+                now, timeouts, sleeps = [0], [], []
+                def get(path, missing=False, *, timeout=30):
+                    timeouts.append(timeout)
+                    now[0] += min(cost, timeout)
+                    return PRIVATE if late_success else {"visibility": "private", "repository": None}
+                def sleep(seconds):
+                    sleeps.append(seconds)
+                    now[0] += seconds
+                with patch.object(Api, "get", side_effect=get), patch.object(rc.time, "monotonic", side_effect=lambda: now[0]), patch.object(rc.time, "sleep", side_effect=sleep):
+                    with self.assertRaisesRegex(rc.PackagePolicyError, "association_deadline"):
+                        rc.private_package(Api(), "user-api", must_exist=True, wait_for_link=True)
+                self.assertEqual(now[0], 30)
+                self.assertEqual(timeouts, expected_timeouts)
+                self.assertEqual(sleeps, expected_sleeps)
+
+    def test_postpush_missing_link_failure_preserves_sanitized_evidence_without_retrying_push(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            self.candidate(directory)
+            api = Api(package=PRIVATE)
+            docker = ResumeApi()
+            def command(*args, **kwargs):
+                result = docker.command(*args, **kwargs)
+                if args[:3] == ("docker", "image", "push"):
+                    api.package = {"visibility": "private", "repository": None}
+                return result
+            with patch.object(rc, "command", side_effect=command), patch.object(rc.time, "sleep"), self.assertRaises(rc.PackagePolicyError):
+                rc.publish(api, self.release, directory, directory / "evidence")
+            result = json.loads((directory / "evidence/release.json").read_text())
+            self.assertEqual(result["package_failure"], {"service": "user-api", "category": "missing_repository",
+                                                       "visibility": "private", "repository_full_name": None})
+            self.assertEqual(result["status"], "incomplete")
+            self.assertEqual(result["images"][0]["digest"], docker.digest)
+            self.assertFalse(result["images"][0]["private_verified"])
+            self.assertEqual(sum(args[:3] == ("docker", "image", "push") for args in docker.calls), 1)
+            self.assertNotIn(api.token, json.dumps(result))
 
 
 if __name__ == "__main__":

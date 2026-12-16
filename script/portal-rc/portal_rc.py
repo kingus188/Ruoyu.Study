@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import UUID
@@ -38,7 +39,7 @@ def identity():
     require(SHA.fullmatch(source) is not None, "source_sha must be a full lowercase commit SHA")
     require(os.environ["GITHUB_REPOSITORY"] == REPOSITORY, "Unauthorized repository")
     require(os.environ["GITHUB_SERVER_URL"] == "https://github.com", "GitHub.com only")
-    require(os.environ["GITHUB_RUN_ATTEMPT"] == "1", "Do not rerun builds or partial publications; use a new RC tag")
+    require(os.environ["GITHUB_RUN_ATTEMPT"] == "1", "Do not rerun; dispatch a new run to build or resume saved artifacts")
     return {
         "schema_version": 1,
         "repository": REPOSITORY,
@@ -54,14 +55,14 @@ class GitHub:
     def __init__(self, token):
         self.token = token
 
-    def get(self, path, missing=False):
+    def get(self, path, missing=False, *, timeout=30):
         request = Request("https://api.github.com" + path, headers={
             "Authorization": "Bearer " + self.token,
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         })
         try:
-            with urlopen(request, timeout=30) as response:
+            with urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as error:
             if missing and error.code == 404:
@@ -90,13 +91,44 @@ def package_path(component):
     return f"/users/kingus188/packages/container/ruoyu-study-{component}"
 
 
-def private_package(api, component, must_exist=False):
-    package = api.get(package_path(component), missing=not must_exist)
-    if package is not None:
-        require(package["visibility"] == "private", f"{component}: package is not private")
-        require((package.get("repository") or {}).get("full_name") == REPOSITORY,
-                f"{component}: package must be linked to {REPOSITORY}")
-    return package
+class PackagePolicyError(ValueError):
+    def __init__(self, component, category, package):
+        self.observation = {"service": component, "category": category,
+                            "visibility": package.get("visibility"),
+                            "repository_full_name": (package.get("repository") or {}).get("full_name")}
+        super().__init__(f"{component}: {category}; visibility={self.observation['visibility']!r}; "
+                         f"repository={self.observation['repository_full_name']!r}")
+
+
+def private_package(api, component, must_exist=False, *, wait_for_link=False):
+    # Only a private package's absent association may be eventual metadata. Never retry
+    # public/conflicting associations, missing packages, authentication failures or pushes.
+    deadline = time.monotonic() + 30 if wait_for_link else None
+    package = {}
+    for delay in ((0, 2, 4, 8, 16) if wait_for_link else (0,)):
+        timeout = 30
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise PackagePolicyError(component, "association_deadline", package)
+            if delay:
+                time.sleep(min(delay, remaining))
+            timeout = deadline - time.monotonic()
+            if timeout <= 0:
+                raise PackagePolicyError(component, "association_deadline", package)
+        package = api.get(package_path(component), missing=not must_exist, timeout=timeout)
+        if package is None:
+            return None
+        if package["visibility"] != "private":
+            raise PackagePolicyError(component, "not_private", package)
+        repository = (package.get("repository") or {}).get("full_name")
+        if repository and repository != REPOSITORY:
+            raise PackagePolicyError(component, "conflicting_repository", package)
+        if deadline is not None and time.monotonic() >= deadline:
+            raise PackagePolicyError(component, "association_deadline", package)
+        if repository == REPOSITORY:
+            return package
+    raise PackagePolicyError(component, "missing_repository", package)
 
 
 def available(api, component, tag):
@@ -113,6 +145,64 @@ def available(api, component, tag):
         if len(versions) < 100:
             return
         page += 1
+
+
+def recorded_tag(api, component, tag, digest):
+    private_package(api, component, must_exist=True)
+    page, matches = 1, []
+    while True:
+        versions = api.get(f"{package_path(component)}/versions?per_page=100&page={page}")
+        matches.extend(version["name"] for version in versions if tag in version["metadata"]["container"]["tags"])
+        if len(versions) < 100:
+            break
+        page += 1
+    require(matches == [digest], f"{component}: existing RC tag differs from recorded digest")
+
+
+def candidate_run(api, release, run_id):
+    require(re.fullmatch(r"[1-9][0-9]*", run_id) is not None and run_id != release["run_id"],
+            "candidate_run_id must identify a previous run")
+    verify_source(api, release)
+    run = api.get(f"/repos/{REPOSITORY}/actions/runs/{run_id}")
+    require(str(run["id"]) == run_id and run["repository"]["full_name"] == REPOSITORY
+            and run["repository"]["private"] is True, "Foreign candidate run")
+    require(run["path"] == ".github/workflows/portal-rc.yml" and run["event"] == "workflow_dispatch",
+            "Candidate must come from this dispatch workflow")
+    require(run["status"] == "completed" and run["run_attempt"] == 1, "Candidate run must be completed attempt 1")
+    require(SHA.fullmatch(run["head_sha"]) is not None, "Invalid candidate workflow SHA")
+    page, builds = 1, []
+    while True:
+        jobs = api.get(f"/repos/{REPOSITORY}/actions/runs/{run_id}/attempts/1/jobs?per_page=100&page={page}")["jobs"]
+        builds.extend(job for job in jobs if job["name"] == "build")
+        if len(jobs) < 100:
+            break
+        page += 1
+    require(len(builds) == 1 and builds[0]["status"] == "completed" and builds[0]["conclusion"] == "success"
+            and str(builds[0]["run_id"]) == run_id and builds[0]["head_sha"] == run["head_sha"],
+            "Selected run has no successful original build")
+    return {**release, "run_id": run_id, "workflow_sha": run["head_sha"]}
+
+
+def select_candidate(api, release, run_id):
+    candidate_run(api, release, run_id)
+    names = {f"portal-rc-{kind}-{run_id}": kind for kind in ("candidate", "evidence")}
+    selected, page = {}, 1
+    while True:
+        artifacts = api.get(f"/repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100&page={page}")["artifacts"]
+        for artifact in artifacts:
+            if artifact["name"] in names:
+                kind = names[artifact["name"]]
+                require(kind not in selected and artifact["expired"] is False, "Missing or ambiguous original artifact")
+                require(isinstance(artifact["id"], int) and artifact["id"] > 0
+                        and DIGEST.fullmatch(artifact["digest"]) is not None, "Invalid original artifact identity")
+                selected[kind] = artifact
+        if len(artifacts) < 100:
+            break
+        page += 1
+    require(set(selected) == {"candidate", "evidence"}, "Original candidate and evidence artifacts are required")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        for kind, artifact in selected.items():
+            output.write(f"{kind}_id={artifact['id']}\n{kind}_digest={artifact['digest']}\n")
 
 
 def preflight(api, release):
@@ -226,15 +316,74 @@ def load_candidate(release, artifacts):
     require(set(candidate["images"]) == set(DOCKERFILES), "Expected exactly four Portal images")
     # Validate every archive before loading or publishing any image.
     for component, record in candidate["images"].items():
+        require(record["dockerfile"] == DOCKERFILES[component] and DIGEST.fullmatch(record["image_id"]) is not None,
+                "Unexpected candidate image identity")
         require(record["image"] == image_ref(component, release), "Unexpected image destination")
         require(record["archive_sha256"] == checksum(artifacts / f"{component}.tar"), "Archive checksum mismatch")
         validate_archive(artifacts / f"{component}.tar", record["image"])
     return candidate
 
 
-def publish(api, release, artifacts, evidence):
-    preflight(api, release)
-    candidate = load_candidate(release, artifacts)
+def publication_record(component, record, release, digest, private_verified=False):
+    published = {**record, "service": component, "reference": record["image"], "source": release["source_sha"],
+                 "digest": digest, "immutable_image": f"{record['image'].rsplit(':', 1)[0]}@{digest}",
+                 "platform": PLATFORM, "private_verified": private_verified}
+    del published["image"]
+    return published
+
+
+def load_receipt(path, release, candidate):
+    receipt = json.loads(path.read_text())
+    require(all(receipt.get(key) == value for key, value in release.items()) and receipt.get("status") == "incomplete",
+            "Previous receipt identity or status mismatch")
+    extra = set(receipt) - set(release) - {"status", "images", "package_failure"}
+    require(extra in (set(), {"publication_run_id", "publication_workflow_sha"}), "Unexpected receipt header")
+    if extra:
+        require(receipt["publication_run_id"] == release["run_id"]
+                and receipt["publication_workflow_sha"] == release["workflow_sha"], "Receipt is not from the original run")
+    previous = {}
+    require(isinstance(receipt["images"], list), "Invalid previous image records")
+    for record in receipt["images"]:
+        component = record["service"]
+        require(component in DOCKERFILES and component not in previous, "Unexpected previous image service")
+        require(DIGEST.fullmatch(record["digest"]) is not None and type(record["private_verified"]) is bool,
+                "Invalid previous registry identity")
+        require(record == publication_record(component, candidate["images"][component], release,
+                                             record["digest"], record["private_verified"]), "Previous image record differs from candidate")
+        previous[component] = record
+    if "package_failure" in receipt:
+        failure = receipt["package_failure"]
+        require(set(failure) == {"service", "category", "visibility", "repository_full_name"}
+                and failure["service"] in previous
+                and failure["category"] in {"not_private", "conflicting_repository", "missing_repository", "association_deadline"},
+                "Unexpected package failure observation")
+    return previous
+
+
+def verify_previous_image(api, component, record, candidate, release):
+    recorded_tag(api, component, release["release_tag"], record["digest"])
+    command("docker", "image", "pull", "--platform", PLATFORM, record["immutable_image"])
+    remote = inspect_image(record["immutable_image"], release)
+    require(remote["Id"] == candidate["image_id"] and record["immutable_image"] in remote["RepoDigests"],
+            "Remote image differs from saved candidate")
+    recorded_tag(api, component, release["release_tag"], record["digest"])
+
+
+def publish(api, release, artifacts, evidence, *, candidate_run_id="", receipt=None):
+    publication = release
+    if candidate_run_id:
+        release = candidate_run(api, release, candidate_run_id)
+        candidate = load_candidate(release, artifacts)
+        previous = load_receipt(receipt, release, candidate)
+        for component in DOCKERFILES:
+            if component in previous:
+                recorded_tag(api, component, release["release_tag"], previous[component]["digest"])
+            else:
+                available(api, component, release["release_tag"])
+    else:
+        preflight(api, release)
+        candidate = load_candidate(release, artifacts)
+        previous = {}
     for component, record in candidate["images"].items():
         command("docker", "image", "load", "--input", str(artifacts / f"{component}.tar"))
         verify_candidate_image(record, release)
@@ -242,13 +391,21 @@ def publish(api, release, artifacts, evidence):
     for record in candidate["images"].values():
         verify_candidate_image(record, release)
     evidence.mkdir(parents=True, exist_ok=False)
-    result = {**release, "status": "incomplete", "images": []}
+    result = {**release, "publication_run_id": publication["run_id"],
+              "publication_workflow_sha": publication["workflow_sha"], "status": "incomplete", "images": []}
     output = evidence / "release.json"
     save_json(output, result)
     try:
         command("docker", "login", "ghcr.io", "--username", os.environ["GITHUB_ACTOR"],
                 "--password-stdin", stdin=api.token + "\n")
+        # Validate every previously published image before publishing any missing one.
+        for component, record in previous.items():
+            verify_previous_image(api, component, record, candidate["images"][component], release)
+            result["images"].append({**record, "private_verified": True})
+            save_json(output, result)
         for component, record in candidate["images"].items():
+            if component in previous:
+                continue  # Never repush even an identical, verified existing RC tag.
             verify_source(api, release)
             available(api, component, release["release_tag"])
             reference = record["image"]
@@ -258,13 +415,10 @@ def publish(api, release, artifacts, evidence):
             repository = reference.rsplit(":", 1)[0]
             digests = [ref.split("@", 1)[1] for ref in image["RepoDigests"] if ref.startswith(repository + "@")]
             require(len(digests) == 1 and DIGEST.fullmatch(digests[0]) is not None, "Expected one registry digest")
-            published = {**record, "service": component, "reference": reference, "source": release["source_sha"],
-                         "digest": digests[0], "immutable_image": f"{repository}@{digests[0]}",
-                         "platform": PLATFORM, "private_verified": False}
-            del published["image"]
+            published = publication_record(component, record, release, digests[0])
             result["images"].append(published)
             save_json(output, result)
-            private_package(api, component, must_exist=True)
+            private_package(api, component, must_exist=True, wait_for_link=True)
             published["private_verified"] = True
             save_json(output, result)
         verify_source(api, release)
@@ -274,26 +428,35 @@ def publish(api, release, artifacts, evidence):
             summary.write(f"## Portal RC {release['release_tag']}\n\nSource: `{release['source_sha']}`\n\n")
             for record in result["images"]:
                 summary.write(f"- `{record['immutable_image']}` ({PLATFORM})\n")
+    except PackagePolicyError as error:
+        result["package_failure"] = error.observation
+        save_json(output, result)
+        raise
     finally:
         command("docker", "logout", "ghcr.io")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("preflight", "build", "publish"))
+    parser.add_argument("operation", choices=("preflight", "build", "select-candidate", "publish"))
     parser.add_argument("--source", type=Path, default=Path("source"))
     parser.add_argument("--artifacts", type=Path, default=Path("candidate"))
     parser.add_argument("--evidence", type=Path, default=Path("evidence"))
+    parser.add_argument("--receipt", type=Path, default=Path("previous-evidence/release.json"))
     args = parser.parse_args()
     release = identity()
+    run_id = os.environ.get("CANDIDATE_RUN_ID", "")
+    require(not run_id or args.operation in {"select-candidate", "publish"}, "Resume cannot execute a build or fresh preflight")
     if args.operation == "build":
         build(release, args.source, args.artifacts)
     else:
         api = GitHub(os.environ["GH_TOKEN"])
         if args.operation == "preflight":
             preflight(api, release)
+        elif args.operation == "select-candidate":
+            select_candidate(api, release, run_id)
         else:
-            publish(api, release, args.artifacts, args.evidence)
+            publish(api, release, args.artifacts, args.evidence, candidate_run_id=run_id, receipt=args.receipt)
 
 
 if __name__ == "__main__":

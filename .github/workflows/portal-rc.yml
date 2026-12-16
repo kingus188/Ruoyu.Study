@@ -11,6 +11,11 @@ on:
         description: Full product commit SHA to which release_tag must resolve
         required: true
         type: string
+      candidate_run_id:
+        description: Optional completed original run whose saved candidate and incomplete receipt will be resumed without rebuilding
+        required: false
+        default: ''
+        type: string
 
 # Publication authorization is confined to the publish job, never source checks/builds.
 permissions: {}
@@ -22,10 +27,12 @@ env:
   RELEASE_TAG: ${{ inputs.release_tag }}
   SOURCE_SHA: ${{ inputs.source_sha }}
   AUTOMATION_SHA: ${{ github.workflow_sha }}
+  CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
   PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   build:
+    if: ${{ inputs.candidate_run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -107,11 +114,13 @@ jobs:
 
   publish:
     needs: build
+    if: ${{ always() && !cancelled() && (needs.build.result == 'success' || (inputs.candidate_run_id != '' && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - name: Check out the same trusted publication helper
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,11 +129,40 @@ jobs:
           path: automation
           persist-credentials: false
           sparse-checkout: script/portal-rc
+      - name: Validate original run and select its immutable artifacts
+        if: ${{ inputs.candidate_run_id != '' }}
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 automation/script/portal-rc/portal_rc.py select-candidate
       - name: Download this run's saved candidate, never rebuild
+        if: ${{ inputs.candidate_run_id == '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.build.outputs.artifact_id }}
           path: candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Download original candidate without source checkout or build
+        if: ${{ inputs.candidate_run_id != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.selected.outputs.candidate_id }}
+          run-id: ${{ inputs.candidate_run_id }}
+          repository: kingus188/Ruoyu.Study
+          github-token: ${{ github.token }}
+          path: candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Download original incomplete publication receipt
+        if: ${{ inputs.candidate_run_id != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.selected.outputs.evidence_id }}
+          run-id: ${{ inputs.candidate_run_id }}
+          repository: kingus188/Ruoyu.Study
+          github-token: ${{ github.token }}
+          path: previous-evidence
           merge-multiple: true
           digest-mismatch: error
       - name: Recheck privacy and collisions, then publish saved images only
@@ -145,8 +183,8 @@ jobs:
       - name: Record artifact transport identities
         if: ${{ always() && steps.evidence.outcome == 'success' }}
         env:
-          CANDIDATE_ID: ${{ needs.build.outputs.artifact_id }}
-          CANDIDATE_DIGEST: ${{ needs.build.outputs.artifact_digest }}
+          CANDIDATE_ID: ${{ steps.selected.outputs.candidate_id || needs.build.outputs.artifact_id }}
+          CANDIDATE_DIGEST: ${{ steps.selected.outputs.candidate_digest || needs.build.outputs.artifact_digest }}
           EVIDENCE_ID: ${{ steps.evidence.outputs.artifact-id }}
           EVIDENCE_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
         shell: bash
