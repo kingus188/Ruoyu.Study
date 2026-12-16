@@ -1,0 +1,157 @@
+name: Publish Portal RC
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable Git tag (vX.Y.Z-rc.N)
+        required: true
+        type: string
+      source_sha:
+        description: Full product commit SHA to which release_tag must resolve
+        required: true
+        type: string
+
+# Publication authorization is confined to the publish job, never source checks/builds.
+permissions: {}
+concurrency:
+  group: portal-rc-${{ github.repository }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag }}
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  AUTOMATION_SHA: ${{ github.workflow_sha }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      artifact_id: ${{ steps.candidate.outputs.artifact-id }}
+      artifact_digest: ${{ steps.candidate.outputs.artifact-digest }}
+    steps:
+      - name: Check out trusted automation, not product source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: automation
+          persist-credentials: false
+          sparse-checkout: |
+            script/portal-rc
+            tests/deployment
+      - name: Validate publication helper boundaries
+        run: python3 automation/tests/deployment/test-portal-rc.py
+      - name: Check private repository, exact tag source and all four unused image tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 automation/script/portal-rc/portal_rc.py preflight
+      - name: Check out the product RC tag independently
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          path: source
+          persist-credentials: false
+      - name: Verify checked-out product identity before executing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Set up the Portal SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Set up the frontend test runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+          package-manager-cache: false
+      - name: Check affected Portal authorization and worksheet boundaries
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --configuration Release --nologo --filter 'FullyQualifiedName~HomeworkStudentVisibilityTests|FullyQualifiedName~WorksheetPrintImageClientTests|FullyQualifiedName~SharedMistakeStaffAuthorizationTests'
+          dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj --configuration Release --nologo --filter 'FullyQualifiedName~WorksheetPrintImageClientTests|FullyQualifiedName~MistakeImageBoundaryTests'
+          npm ci --prefix src/user_portal/frontend
+          npm ci --prefix src/teacher_portal/frontend
+          node --test tests/frontend/homework-cards.test.cjs tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/student-homework-annotations.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/mistake-worksheet-print.test.cjs
+          python3 tests/contracts/check_mistake_http.py
+      - name: Check Portal deployment boundaries without providers or business writes
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/deployment/test-user-console-input.py
+          python3 tests/deployment/test-teacher-console-input.py
+          python3 tests/deployment/test-login-quote-ai.py
+          python3 tests/deployment/test-console-nginx.py
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and save each linux/amd64 image once from the repository root
+        run: python3 automation/script/portal-rc/portal_rc.py build
+      - name: Store private immutable candidate archives
+        id: candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portal-rc-candidate-${{ github.run_id }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: false
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DOCKER_CONFIG: ${{ runner.temp }}/portal-rc-docker
+    steps:
+      - name: Check out the same trusted publication helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: automation
+          persist-credentials: false
+          sparse-checkout: script/portal-rc
+      - name: Download this run's saved candidate, never rebuild
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Recheck privacy and collisions, then publish saved images only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 automation/script/portal-rc/portal_rc.py publish
+      - name: Preserve full or partial publication evidence
+        if: ${{ always() && hashFiles('evidence/release.json') != '' }}
+        id: evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portal-rc-evidence-${{ github.run_id }}
+          path: evidence/release.json
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: false
+      - name: Record artifact transport identities
+        if: ${{ always() && steps.evidence.outcome == 'success' }}
+        env:
+          CANDIDATE_ID: ${{ needs.build.outputs.artifact_id }}
+          CANDIDATE_DIGEST: ${{ needs.build.outputs.artifact_digest }}
+          EVIDENCE_ID: ${{ steps.evidence.outputs.artifact-id }}
+          EVIDENCE_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '\nCandidate artifact: `%s`, SHA256 `%s`\n\nEvidence artifact: `%s`, SHA256 `%s`\n' \
+            "$CANDIDATE_ID" "$CANDIDATE_DIGEST" "$EVIDENCE_ID" "$EVIDENCE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
