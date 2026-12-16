@@ -6,9 +6,19 @@
     错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
   <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
-  <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
-  <dialog v-if="visible" ref="container" class="extraction-dialog" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
-    <header class="detail-head">
+  <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :open-worksheet="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
+  <dialog v-if="visible" ref="container" :class="worksheet ? 'ip-panel sheet-detail' : 'extraction-dialog'" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
+    <header v-if="worksheet" class="sheet-head">
+      <button class="back" type="button" autofocus @click="dismiss">← 返回上传记录</button>
+      <span><time :datetime="worksheet.createdAt">{{ uploadDate.format(new Date(worksheet.createdAt)) }}</time> · {{ worksheet.pageCount }} 张</span>
+      <div class="sheet-status" tabindex="-1">
+        <h3 aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
+        <button v-if="hasConfirmed" type="button" :aria-expanded="showConfirmed"
+          @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
+        <button v-if="displayedQuestions.length" type="button" class="jump-pages" @click="focusPages">查看原卷</button>
+      </div>
+    </header>
+    <header v-else class="detail-head">
       <button class="back-button" type="button" aria-label="关闭详情" title="返回上传记录" autofocus @click="dismiss">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg>
       </button>
@@ -23,9 +33,14 @@
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
       <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
-      <article v-if="selected" tabindex="-1" class="job-detail" aria-label="识题任务详情" :aria-busy="detailLoading">
-        <section v-if="selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
-          <div v-if="selected.summary">
+      <article v-if="worksheet || selected" tabindex="-1" class="job-detail" :class="{ worksheet: worksheetReview }" aria-label="识题任务详情" :aria-busy="detailLoading">
+        <section v-if="!worksheet && selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
+          <template v-if="worksheetReview">
+            <h3 aria-live="polite">{{ reviewStatus }}</h3>
+            <button v-if="hasConfirmed" type="button" class="task-hint" :aria-expanded="showConfirmed"
+              @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
+          </template>
+          <div v-else-if="selected?.summary">
             <h3>{{ reviewer ? '任教学科识别' : '识别' }} <b>{{ selected.summary.total }}</b> 题 · 收录 <b>{{ selected.summary.collected ?? reviewQuestions.length }}</b> 题</h3>
             <p v-if="reviewQuestions.length || reviewer" class="summary-counts">
               <span>判错 {{ outcomes.incorrect }}</span><span v-if="outcomes.unknown">待核实 {{ outcomes.unknown }}</span><span v-if="outcomes.correct">主动收录 {{ outcomes.correct }}</span>
@@ -33,7 +48,7 @@
             </p>
           </div>
           <h3 v-else>题目统计暂时无法读取</h3>
-          <button v-if="selected.sources.length && !options?.worksheetArchives" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
+          <button v-if="selected?.sources.length && !options?.worksheetArchives" class="task-hint" type="button" data-trigger="task" :disabled="writing || active(selected)"
             :aria-expanded="panel === 'task'" @click="togglePanel('task')">重新分析</button>
         </section>
         <EmendaHintEditor v-if="panel === 'task'" v-model="drafts.task" class="task-editor"
@@ -41,7 +56,7 @@
           placeholder="例如：第二页是续答，请一起核对。&#10;或者：第15题也是错题，请补进来。"
           action="开始分析" :busy="writing" :submit="options?.canReanalyze ? reanalyze : undefined" @close="cancelPanel" />
         <div class="record-layout" :class="{ 'with-originals': showOriginals }">
-          <div class="record-results">
+          <div v-if="selected" class="record-results">
             <p v-if="selected?.reanalysisStatus === 'Failed'" class="feedback error" role="status">{{ selected.reanalysisScope === 'question' ? '单题修改失败，已保留上次识别结果。' : '重新分析失败，已保留上次识别结果。' }}</p>
             <section v-if="!options?.worksheetArchives && selected?.status === 'Failed'" class="failed-task" aria-label="处理失败">
               <h3>处理失败</h3>
@@ -56,8 +71,8 @@
                 <summary>错误信息</summary><code>{{ selected.errorCode }}</code>
               </details>
             </section>
-            <p v-if="detailLoading && !reviewQuestions.length" role="status">正在读取识题结果…</p>
-            <section v-for="view in reviewQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
+            <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" role="status">正在读取识题结果…</p>
+            <section v-for="view in displayedQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
               :data-subject="subjects[view.question.subject] ? view.question.subject : undefined" tabindex="-1" :aria-label="questionLabel(view)">
               <div class="question-head">
                 <div class="question-title">
@@ -66,7 +81,7 @@
                     <span class="grade">{{ grades[view.question.grade ?? 0] || '年级未识别' }}</span>{{ ' ' }}
                     <span class="question-number">{{ view.question.questionNumber ? `第 ${view.question.questionNumber} 题` : '题号未知' }}</span>
                   </h3>
-                  <small v-if="view.question.outcome === 'unknown'">作答结果待核实</small>
+                  <small v-if="view.question.outcome === 'unknown' && items[view.question.id]?.reviewStatus === 1">作答结果待核实</small>
                   <small v-else-if="isRequestedCorrect(view)">主动收录 · 作答正确</small>
                 </div>
                 <div class="question-tools">
@@ -129,7 +144,7 @@
                   <template v-else>
                     <strong>将{{ questionName(view) }}收录到错题本？</strong>
                     <p>收录后，无法再从本次上传中移除这道题。</p>
-                    <p v-if="pendingCount === 1">处理完最后一道错题后，本次上传将从列表移除。已收录的题图仍可在错题本查看。</p>
+                    <p v-if="pendingCount === 1 && !worksheetReview">处理完最后一道错题后，本次上传将从列表移除。已收录的题图仍可在错题本查看。</p>
                   </template>
                   <div class="check-actions">
                     <button type="button" data-panel-focus @click="cancelPanel">取消</button>
@@ -152,7 +167,10 @@
               </div>
             </section>
           </div>
-          <EmendaOriginalGallery v-if="selected && showOriginals" ref="originals" :key="selected.id + ':' + version"
+          <div v-if="worksheet" ref="sheetPages" class="sheet-pages" tabindex="-1">
+            <ExamGallery :key="worksheet.id" :path="worksheetPath" :count="worksheet.pageCount" :fetcher="fetcher" />
+          </div>
+          <EmendaOriginalGallery v-else-if="selected && showOriginals" ref="originals" :key="selected.id + ':' + version"
             :sources="selected.sources" :images="images" :load-source="loadSource" />
         </div>
       </article>
@@ -162,16 +180,17 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import ExamGallery from './ExamGallery.vue'
 import MistakeAnswerAnalysis from './MistakeAnswerAnalysis.vue'
 import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
 import { exactLabel, momentLabel } from '../../utils/dateTime'
 import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
-import type { EmendaFetcher, EmendaQuestionView } from '../../types/emenda'
+import type { EmendaFetcher, EmendaQuestionView, WorksheetUpload } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
@@ -179,7 +198,9 @@ const { archiveRefresh, options, visible, discoveryError, error, listError, noti
   if (container.value?.open) dismiss()
   else void loadJobs()
 })
-const showOriginals = computed(() => !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
+const uploadDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+const worksheetPath = computed(() => '/api/students/' + encodeURIComponent(props.studentId) + '/worksheets/' + encodeURIComponent(worksheet.value?.id ?? ''))
+const showOriginals = computed(() => !worksheet.value && !!selected.value?.sources.length && (!props.reviewer || options.value?.canReadOriginals))
 const outcomes = computed(() => {
   const summary = selected.value?.summary
   if (summary?.uncertain !== undefined && summary.requested !== undefined) {
@@ -192,11 +213,43 @@ const outcomes = computed(() => {
   }
   return counts
 })
-const pendingCount = computed(() => {
-  const scoped = reviewQuestions.value.filter(view => view.itemId)
-  if (scoped.some(view => !items.value[view.question.id] || itemErrors.value[view.question.id])) return null
-  return scoped.filter(view => items.value[view.question.id]?.reviewStatus === 1).length
+const worksheetReview = computed(() => !props.reviewer && options.value?.worksheetArchives)
+const showConfirmed = ref(false)
+function isConfirmed(view: EmendaQuestionView) {
+  const id = view.question.id
+  return items.value[id]?.reviewStatus === 2 && !itemErrors.value[id]
+}
+const hasConfirmed = computed(() => reviewQuestions.value.some(isConfirmed))
+const displayedQuestions = computed(() => {
+  if (!worksheetReview.value || showConfirmed.value) return reviewQuestions.value
+  return reviewQuestions.value.filter(view => {
+    const id = view.question.id
+    if (detailLoading.value && !items.value[id] && !itemErrors.value[id]) return false
+    return !isConfirmed(view)
+  })
 })
+const pendingCount = computed(() => {
+  let count = 0
+  for (const view of reviewQuestions.value) {
+    if (!view.itemId && !worksheetReview.value) continue
+    const id = view.question.id
+    const status = items.value[id]?.reviewStatus
+    if (status === 2) continue
+    if (itemErrors.value[id] || (status !== 1 && status !== 3)) return null
+    if (status === 1) count++
+  }
+  return count
+})
+const reviewStatus = computed(() => {
+  if (worksheet.value?.status === 'saved') return '已保存'
+  if (pendingCount.value === null) return detailLoading.value ? '正在读取审核状态…' : '审核状态暂未完整加载'
+  return pendingCount.value ? '待审核 ' + pendingCount.value + ' 题' : '已完成'
+})
+const sheetPages = ref<HTMLElement>()
+function focusPages() {
+  sheetPages.value?.focus({ preventScroll: true })
+  sheetPages.value?.scrollIntoView({ block: 'start' })
+}
 const originals = ref<InstanceType<typeof EmendaOriginalGallery>>()
 const expandedConfirmed = ref(new Set<string>())
 const expandedStatements = ref(new Set<string>())
@@ -220,9 +273,11 @@ async function togglePanel(key: string) {
   await nextTick()
   container.value?.querySelector<HTMLElement>('[data-panel-focus]')?.focus({ preventScroll:true })
 }
+let decisionIndex = 0
 async function commitDecision(view: EmendaQuestionView) {
   const key = panel.value
   if (writing.value || items.value[view.question.id]?.reviewStatus !== 1) return
+  decisionIndex = displayedQuestions.value.indexOf(view)
   if (key === 'remove-' + view.question.id) await removeMistake(view.question.id)
   if (key === 'confirm-' + view.question.id && !itemErrors.value[view.question.id]) await review(view)
   if (panel.value === key) await cancelPanel()
@@ -240,6 +295,7 @@ watch([() => selected.value?.id, version], () => {
   panel.value = ''; drafts.value = { task: '' }
 })
 watch(() => selected.value?.id, () => {
+  showConfirmed.value = false
   expandedConfirmed.value.clear()
   expandedStatements.value.clear()
 })
@@ -247,9 +303,12 @@ const container = ref<HTMLDialogElement>()
 async function focusSavedQuestion(id: string) {
   await nextTick()
   if (!container.value?.open) return
+  // A confirmed card leaves the pending list. Continue at its position, or the last remaining card.
+  const cards = container.value.querySelectorAll<HTMLElement>('[data-question-id]')
   const question = container.value.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(id)}"]`)
-    ?? container.value.querySelector<HTMLElement>('.recognition-summary')
-  const body = question?.closest<HTMLElement>('.detail-body')
+    ?? cards[Math.min(decisionIndex, cards.length - 1)]
+    ?? container.value.querySelector<HTMLElement>('.sheet-status, .recognition-summary')
+  const body = question?.closest<HTMLElement>(worksheet.value ? '.portal-view' : '.detail-body')
   if (!question || !body) return
   question.focus({ preventScroll: true })
   const card = question.getBoundingClientRect(), viewport = body.getBoundingClientRect()
@@ -258,15 +317,21 @@ async function focusSavedQuestion(id: string) {
   }
 }
 let listScrollTop = 0
-function showDetail(id: string) {
-  const job = jobs.value.find(row => row.id === id)
+function showDetail(record: string | WorksheetUpload) {
+  const job = typeof record === 'string' && jobs.value.find(row => row.id === record)
   if (job && active(job)) return
   const detail = container.value
   listScrollTop = detail?.closest('.portal-view')?.scrollTop ?? 0
-  void openJob(id, false, () => {
-    detail?.show()
-    detail?.querySelector('.detail-body')?.scrollTo(0, 0)
-  })
+  function reveal() {
+    void nextTick(() => {
+      if (!detail?.isConnected) return
+      detail.show()
+      if (worksheet.value) detail.scrollIntoView({ block: 'start' })
+      else detail.querySelector('.detail-body')?.scrollTo(0, 0)
+    })
+  }
+  if (typeof record === 'string') void openJob(record, false, reveal)
+  else openWorksheet(record, reveal)
 }
 function dismiss() { container.value?.close() }
 function onDialogClose() {
@@ -349,11 +414,12 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 .with-originals { display: grid; gap: 12px; }
 .record-results { min-width: 0; }
 .record-results:empty { display: none; }
+.worksheet .recognition-summary { min-height: 58px; }
 .with-originals .record-results > :first-child { margin-top: 0; }
 @media (min-width: 960px) {
   .with-originals { grid-template-columns: minmax(0, 1fr) clamp(218px, 18vw, 300px); align-items: start; }
   .with-originals > .original-gallery { grid-column: 2; position: sticky; top: 0; }
-  .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 340px); }
+  .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
 summary { cursor: pointer; padding-block: 10px; }
@@ -445,5 +511,43 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
   .question { padding: 7px 10px 10px 14px; }
   .recognition-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 7px 12px; }
   .task-hint { grid-area: 1 / 2; justify-self: end; color: var(--color-brand); }
+}
+.sheet-detail {
+  position: static;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  scroll-margin-top: 16px;
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 14px; color: var(--ink-muted); }
+.sheet-head button { padding: 8px 0; border: 0; background: transparent; color: var(--color-brand); font-weight: 600; }
+.sheet-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.sheet-status h3 { font: inherit; font-weight: 600; padding: 5px 10px; border-radius: 8px; color: var(--color-accent-green); background: var(--color-accent-green-bg); }
+.sheet-status .pending { color: var(--seal); background: color-mix(in srgb, var(--seal) 9%, transparent); }
+.sheet-detail .detail-body { padding: 0; overflow: visible; }
+.sheet-detail .record-layout { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sheet-detail .question { padding: 8px 12px 12px; background: var(--paper-high); box-shadow: none; border-radius: var(--radius-lg); }
+.sheet-detail .question:first-child { margin-top: 0; }
+.sheet-detail .question-head { gap: 6px; }
+.sheet-detail .question-head h3 { font-size: 14px; gap: 6px; }
+.sheet-detail .subject-chip { padding: 0; background: transparent; color: var(--ink); letter-spacing: normal; }
+.sheet-detail .grade { color: var(--ink-muted); font-weight: 400; }
+.sheet-detail .question-number { color: var(--ink); font-size: inherit; font-weight: 600; }
+.sheet-detail .adjust-trigger { padding: 4px; background: transparent; border: 0; }
+@media (max-width: 650px) {
+  .sheet-detail .question-evidence :deep(.detail-image-wrapper:only-child) { flex-basis: 100%; height: auto; min-height: 76px; }
+}
+@container (max-width: 260px) {
+  .sheet-detail .question-head { flex-wrap: wrap; }
+}
+.sheet-pages { min-width: 0; scroll-margin-top: 12px; }
+@media (min-width: 960px) {
+  .jump-pages { display: none; }
+  .sheet-detail .record-layout:has(.record-results:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .sheet-pages { grid-column: 1; grid-row: 1; position: sticky; top: 12px; }
 }
 </style>

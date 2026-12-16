@@ -12,9 +12,9 @@ async function run() {
       const page = await browser.newPage({ viewport: { width, height: 844 }, locale: 'zh-CN' })
       page.setDefaultTimeout(6000)
       const photos = [], saves = [], jobs = []
-      let sheet, interrupted = true
+      let sheet, interrupted = true, secondPage = false
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
-        enabled: true, canUpload: true, canReview: true, worksheetArchives: true,
+        enabled: true, canUpload: true, canReview: true, canReadReviewBatch: true, canRemoveMistake: true, worksheetArchives: true,
       } } }))
       page.on('request', req => { if (req.url().includes('/api/emenda/extractions')) jobs.push(req.url()) })
       await page.route('**/api/students/*/worksheets**', route => {
@@ -28,6 +28,9 @@ async function run() {
           return ok(sheet)
         }
         if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: photos[Number(parts[2]) - 1].buffer })
+        if (secondPage && new URL(request.url()).searchParams.get('page') === '1') {
+          return ok({ items: [{ id: 'newer', pageCount: 1, createdAt: '2026-12-13T10:35:00Z' }], hasMore: true })
+        }
         return ok({ items: sheet ? [sheet] : [], hasMore: false })
       })
       await page.goto('http://127.0.0.1:' + server.address().port)
@@ -61,9 +64,22 @@ async function run() {
       assert.equal(saves.length, 2)
       assert.deepEqual(saves[0], saves[1])
       assert.equal(saves[0].pages.length, 2)
+      const review = page.getByRole('dialog', { name: '上传记录详情' })
+      const gallery = review.getByRole('region', { name: '试卷照片', exact: true })
+      const checkDetail = async status => {
+        await review.getByRole('heading', { name: status, exact: true }).waitFor()
+        await review.getByRole('button', { name: '← 返回上传记录' }).waitFor()
+        await gallery.getByRole('button', { name: '放大原卷' }).waitFor()
+        assert(await review.evaluate(el => el.matches('.ip-panel.sheet-detail') && !el.matches(':modal')))
+        assert.equal(await review.locator('.recognition-summary').count(), 0)
+        assert.equal(await page.getByRole('heading', { name: '上传记录', exact: true }).count(), 0)
+        assert(await review.evaluate(el => el.scrollWidth <= el.clientWidth))
+        return review.locator('.sheet-head > span').innerText()
+      }
       await page.locator('.sheet-row').click()
-      await button('下一页').click()
-      await page.locator('.sheet-detail').getByText('2 / 2', { exact: true }).waitFor()
+      const uploadHeader = await checkDetail('已保存')
+      await gallery.getByRole('button', { name: '下一页' }).click()
+      await gallery.getByText('2 / 2', { exact: true }).waitFor()
       await button('放大原卷').click()
       await button('查看原图').click()
       await button('关闭大图').click()
@@ -71,26 +87,100 @@ async function run() {
       await page.reload()
       await page.locator('.sheet-row').waitFor()
       assert.equal(await page.locator('.sheet-row').evaluate(el => getComputedStyle(el).borderTopWidth), '0px')
-      assert.equal(await page.getByText(/待分析|建立错题分析任务|启动分析|分析失败/).count(), 0)
+      assert.equal(await page.getByText(/待分析|建立错题分析任务|启动分析|分析失败|待审核|已完成/).count(), 0)
       assert.equal(await page.locator('.sheet-row').count(), 1)
       assert.deepEqual(jobs, [])
       // Simulate publication by an external worker after upload.
-      Object.assign(sheet, { analysisJob: 'sample-job', resultTotal: 3, resultIncorrect: 2, resultUncertain: 1 })
-      await page.reload()
-      await page.locator('.sheet-row').click()
-      await button('查看识别结果').click()
-      const review = page.getByRole('dialog', { name: '上传记录详情' })
-      await review.getByRole('button', { name: '确认', exact: true }).first().waitFor()
+      Object.assign(sheet, { analysisJob: 'sample-job', resultTotal: 3, resultIncorrect: 1, resultUncertain: 1 })
+      secondPage = width === 1280
+      const row = page.locator('.sheet-row').last()
+      const decisions = []
+      const remove = width === 390
+      let firstStatus = 1
+      await page.route('**/sample-job/reviews?*', route => route.fulfill({ json: { success: true, data: {
+        q1: { id: 'item-q1', reviewStatus: firstStatus }, q3: { id: 'item-q3', reviewStatus: 1 },
+      } } }))
+      await page.route('**/sample-job/questions/q1/review?*', route => {
+        firstStatus = 2
+        return route.fulfill({ json: { success: true, data: { success: true, jobArchived: false } } })
+      })
+      await page.route('**/sample-job/questions/q1/mistake?*', route => route.fulfill({ json: {
+        success: true, data: { id: 'item-q1', reviewStatus: firstStatus },
+      } }))
+      await page.route('**/sample-job/questions/q3/*?*', route => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        decisions.push(new URL(route.request().url()).pathname.split('/').pop())
+        sheet.analysisJob = null
+        return route.fulfill({ json: { success: true, data: { success: true, jobArchived: true, questionId: 'q3', version: 3 } } })
+      })
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      if (secondPage) await page.locator('.worksheet-archive .more').click()
+      await row.getByText('待审核').waitFor()
+      assert.doesNotMatch(await row.innerText(), /判错|待核实/)
+      assert.deepEqual(jobs, [])
+      await row.click()
+      assert.equal(await checkDetail('待审核 2 题'), uploadHeader)
+      const jump = review.getByRole('button', { name: '查看原卷' })
+      if (width < 960) {
+        await jump.click()
+        assert(await gallery.evaluate(el => el.parentElement === document.activeElement))
+      } else {
+        assert.equal(await jump.count(), 0)
+        assert((await gallery.boundingBox()).x < (await review.locator('.question').first().boundingBox()).x)
+      }
+      await gallery.getByRole('button', { name: '下一页' }).click()
+      await gallery.getByText('2 / 2', { exact: true }).waitFor()
+      await review.locator('[data-question-id=q1]').getByRole('button', { name: '确认', exact: true }).click()
+      await button('确定收录').click()
+      await review.getByRole('heading', { name: '待审核 1 题' }).waitFor()
+      await review.locator('[data-question-id=q3]:focus').waitFor()
+      await gallery.getByText('2 / 2', { exact: true }).waitFor()
+      assert(await review.locator('[data-question-id=q3]').evaluate(el => el.getBoundingClientRect().top < innerHeight))
+      assert.equal(await review.locator('.question').count(), 1)
+      await review.locator('[data-question-id=q3]').getByRole('button', { name: '确认', exact: true }).waitFor()
+      await button('显示已确认').click()
+      await review.locator('[data-question-id=q1]').getByText('已确认').waitFor()
       assert.equal(await review.getByText('重新分析', { exact: true }).count(), 0)
-      await review.getByRole('button', { name: '关闭详情' }).click()
-      Object.assign(sheet, { analysisJob: null })
+      await review.getByRole('button', { name: '← 返回上传记录' }).click()
+      await row.click()
+      await review.getByRole('heading', { name: '待审核 1 题' }).waitFor()
+      assert.equal(await review.locator('.question').count(), 1)
+      await button(remove ? '移除' : '确认').click()
+      assert.doesNotMatch(await review.innerText(), /本次上传将从列表移除/)
+      await button(remove ? '确定移除' : '确定收录').click()
+      await row.getByText('已完成').waitFor()
+      assert.deepEqual(decisions, [remove ? 'remove-mistake' : 'review'])
+      assert.doesNotMatch(await row.innerText(), /判错|待核实|待审核/)
+      secondPage = false
       await page.reload()
-      await page.locator('.sheet-row').click()
-      await page.locator('.sheet-detail').getByText(/识别 3 题/).waitFor()
-      assert.equal(await button('查看识别结果').count(), 0)
-      await button('下一页').click()
-      await page.locator('.sheet-detail').getByText('2 / 2', { exact: true }).waitFor()
+      await row.getByText('已完成').waitFor()
+      const jobReads = jobs.length
+      await row.click()
+      assert.equal(await checkDetail('已完成'), uploadHeader)
+      assert.doesNotMatch(await review.innerText(), /待审核|判错|待核实|查看识别结果|显示已确认/)
+      assert.equal(await review.locator('.question').count(), 0)
+      await gallery.getByRole('button', { name: '下一页' }).click()
+      await gallery.getByText('2 / 2', { exact: true }).waitFor()
+      await button('放大原卷').click()
+      await button('查看原图').click()
+      await button('关闭大图').click()
+      await button('← 返回上传记录').click()
+      await row.getByText('已完成').waitFor()
+      assert.equal(jobs.length, jobReads)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      Object.assign(sheet, { resultTotal: 0, resultIncorrect: 0, resultUncertain: 0 })
+      await page.reload()
+      await row.getByText('已完成').waitFor()
+      assert.doesNotMatch(await row.innerText(), /全部正确|待审核/)
+      Object.assign(sheet, { analysisJob: 'all-correct', resultTotal: 3 })
+      const requested = width === 1280
+      await page.route('**/extractions/all-correct?*', route => route.fulfill({ json: { success: true, data: {
+        summary: { collected: requested ? 1 : 0 },
+      } } }))
+      await page.reload()
+      await row.getByText(requested ? '待审核' : '已完成').waitFor()
+      // Finish the enabled page's lazy cover request before counting reads on the disabled page.
+      await row.locator('.cover img').waitFor()
       let readsWhileDisabled = 0
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
         enabled: false, canUpload: false, canReview: false, worksheetArchives: true,
