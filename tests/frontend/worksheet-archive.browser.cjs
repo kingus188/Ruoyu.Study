@@ -179,6 +179,8 @@ async function run() {
       } } }))
       await page.reload()
       await row.getByText(requested ? '待审核' : '已完成').waitFor()
+      // Finish the enabled page's lazy cover request before counting reads on the disabled page.
+      await row.locator('.cover img').waitFor()
       let readsWhileDisabled = 0
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
         enabled: false, canUpload: false, canReview: false, worksheetArchives: true,
