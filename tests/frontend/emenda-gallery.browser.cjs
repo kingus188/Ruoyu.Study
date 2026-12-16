@@ -129,10 +129,24 @@ async function main() {
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
-      const results = page.locator('.sheet-row').filter({ hasText: '待审核' })
+      // Exam results still use the extraction gallery with per-source links.
+      const exam = { id: 'exam', title: '期中考试', subject: 2, pageCount: 2, analysisJob: 'sample-job' }
+      await page.route('**/api/students/*/exams**', route => {
+        const parts = new URL(route.request().url()).pathname.split('/').slice(5)
+        const ok = data => route.fulfill({ json: { success: true, data } })
+        if (!parts.length) return ok({ items: [exam], subjects: [2], hasMore: false })
+        if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: first })
+        if (parts[1] === 'analysis') return ok({ status: 'Succeeded', summary: { total: 3, incorrect: 2, uncertain: 0 } })
+        return ok(exam)
+      })
+      async function openResults() {
+        await page.getByRole('button', { name: '考试档案', exact: true }).click()
+        await page.locator('.exams .record').click()
+        await page.getByRole('button', { name: '查看识别结果' }).click()
+      }
       await Promise.all([
         page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/sample-job')),
-        results.click()
+        openResults()
       ])
       const dialog = page.locator('.extraction-dialog[open]')
       try {
@@ -260,7 +274,7 @@ async function main() {
       firstConfirmed = true
       cropReads.length = 0
       reads.length = 0
-      await results.click()
+      await openResults()
       await summary.getByRole('heading', { name: '待审核 1 题' }).waitFor()
       assert.equal(await card.count(), 0)
       await summary.getByRole('button', { name: '显示已确认' }).click()
@@ -297,7 +311,7 @@ async function main() {
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         reads.length = 0
         sourceCount = 4
-        await results.click()
+        await openResults()
         await gallery.scrollIntoViewIfNeeded()
         await gallery.locator('.thumb img').nth(2).waitFor()
         assert.deepEqual(reads, ['source-2:small', 'source-2:thumbnail', 'source-1:thumbnail', 'source-3:thumbnail'])
@@ -308,7 +322,7 @@ async function main() {
         assert.equal(reads.filter(read => read === 'source-4:small').length, 2)
         await dialog.getByRole('button', { name: '关闭详情' }).click()
         sourceCount = 0
-        await results.click()
+        await openResults()
         await dialog.locator('.question').first().waitFor()
         assert.equal(await gallery.count(), 0)
       }

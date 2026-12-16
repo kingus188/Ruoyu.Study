@@ -151,7 +151,7 @@ async function run() {
             await dialog.getByRole('button', { name: '显示已确认' }).click()
             await question.getByRole('button', { name: /已确认/ }).waitFor()
             assert.equal(state.reviewStatus, 2)
-            await dialog.getByRole('button', {name:'关闭详情'}).click()
+            await dialog.getByRole('button', {name:'← 返回上传记录'}).click()
             await row.filter({ hasText: '待审核' }).waitFor()
             await page.locator('.record-card').filter({ hasText: collected.description }).waitFor()
           }

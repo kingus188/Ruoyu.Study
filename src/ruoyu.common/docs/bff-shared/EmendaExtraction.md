@@ -64,10 +64,13 @@ The **上传记录** list uses archive summaries. Emenda exposes `analysisJob` f
 
 The first original supplies an authenticated thumbnail in the upload list.
 
-Saved, pending and completed uploads open the same detail view and original-page gallery. When a review job is available, its authorized source links supply the gallery and its current items supply the review cards. Without a review job, the portal reads the ordered originals from the student's worksheet page routes. It makes no extraction requests for an archived upload. Thumbnails and arrows switch pages in upload order. A magnifier marks the original page preview. Tapping either a page or a question crop, or activating it with the keyboard, opens the shared zoom and pan viewer.
-The gallery loads a 400px image for the selected page and 200px thumbnails for the visible strip. Enlarging a page or crop opens the 800px preview. Reading the original requires a second action in the viewer.
+Saved, pending and completed uploads share the worksheet archive detail and paper gallery. The portal reads ordered pages from the student's worksheet routes in every state. It uses the extraction job for review cards and their crops while the job is available. Archived uploads require no extraction requests.
 
-The learner portal opens each extraction task in the Mistakes page content area. The back button returns to the upload list. On wider screens, review cards use the main column and the original pages sit in a compact side panel. Where a card has enough width, its question and crop appear beside the answer comparison and analysis. On phones the card stacks these sections, with a small crop preview beside its page controls and the original pages after the questions. The original-page count in the header jumps to the gallery. Selecting a preview opens the zoom viewer.
+The paper gallery loads a medium preview for the selected page and thumbnails for the visible strip. Thumbnails, arrows and swipes switch pages in upload order. A magnifier marks the page preview. Activating a page or question crop opens the zoom and pan viewer. Reading the original requires a second action in the viewer.
+
+On wide screens the paper stays on the left while the learner reviews questions on the right. On phones the cards come first and **查看原卷** jumps to the paper. Confirming a question preserves the selected page while other questions remain. **← 返回上传记录** returns to the upload list.
+
+Extraction tasks opened from an exam use the job's authorized source links. Their header links to the original gallery. On wide screens these pages sit in a compact side panel. On phones they follow the questions.
 
 The **修改** button on a pending mistake expands a natural-language instruction for that question. Only one editor or confirmation can be open at once. Collapsing an editor preserves its draft within the current detail. The summary counts each collected question once, including uncertain answers and correct answers collected on request. Confirmation preserves its original outcome.
 

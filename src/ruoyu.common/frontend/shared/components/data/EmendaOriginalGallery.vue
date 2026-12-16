@@ -47,7 +47,7 @@ import ImagePreview from './ImagePreview.vue'
 import type { EmendaImagePurpose, EmendaImageState, EmendaSource } from '../../types/emenda'
 
 const props = defineProps<{
-  sources: Pick<EmendaSource, 'id'>[]
+  sources: EmendaSource[]
   images: Record<string, EmendaImageState>
   loadSource: (id: string, size?: EmendaImagePurpose) => Promise<void>
 }>()

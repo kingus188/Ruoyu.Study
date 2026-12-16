@@ -67,24 +67,6 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
   const worksheet = ref<WorksheetUpload | null>(null)
-  // A saved upload outlives its analysis job. Only the job can supply review cards.
-  const detailRecord = computed(() => {
-    const sheet = worksheet.value
-    if (!sheet) return selected.value
-    if (selected.value) return { ...selected.value, createdAt: sheet.createdAt }
-    const base = `/api/students/${encodeURIComponent(props.studentId)}/worksheets/${encodeURIComponent(sheet.id)}/pages/`
-    const sources = Array.from({ length: sheet.pageCount }, (_, index) => {
-      const originalUrl = base + (index + 1)
-      return {
-        id: String(index + 1),
-        links: {
-          originalUrl, thumbnailUrl: originalUrl + '?size=thumbnail', displayUrl: originalUrl + '?size=small',
-          detailUrl: originalUrl + '?size=small', fullscreenUrl: originalUrl + '?size=medium',
-        },
-      }
-    })
-    return { id: sheet.id, createdAt: sheet.createdAt, status: sheet.status, sources }
-  })
   // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= MAX_RETRY_ATTEMPTS || selected.value?.errorCode === 'attempts_exhausted')
@@ -331,7 +313,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function loadSource(id: string, purpose: EmendaImagePurpose = 'detailUrl') {
     if (props.reviewer && !options.value?.canReadOriginals) return
-    const url = detailRecord.value?.sources.find(source => source.id === id)?.links?.[purpose]
+    const url = selected.value?.sources.find(source => source.id === id)?.links?.[purpose]
     if (url) await loadImage(emendaImageKey(`source:${id}`, purpose), url)
   }
   function outsideReviewSubjects(view: EmendaQuestionView) {
@@ -661,7 +643,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function refreshVisibleJob() {
     if (document.visibilityState !== 'visible' || detailLoading.value) return
-    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !detailRecord.value))) {
+    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !selected.value && !worksheet.value))) {
       void loadJobs(page.value)
     }
   }
@@ -671,5 +653,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { detailRecord, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }
