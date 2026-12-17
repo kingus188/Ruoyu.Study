@@ -12,7 +12,14 @@ async function run() {
       const page = await browser.newPage({ viewport: { width, height: 844 }, locale: 'zh-CN' })
       page.setDefaultTimeout(6000)
       const photos = [], saves = [], jobs = []
-      let sheet, interrupted = true, secondPage = false
+      let sheet, interrupted = true, secondPage = false, checks = 0, uploads = 0
+      page.on('request', req => { if (req.url().endsWith('/worksheet-pages')) uploads++ })
+      await page.route('**/api/students/*/worksheet-pages/check', route => {
+        checks++
+        assert.equal(route.request().postDataJSON().destination, 'worksheet')
+        const data = sheet ? [{ kind: 'existing', position: 1, sourcePosition: 1, archiveId: sheet.id }] : []
+        return route.fulfill({ json: { success: true, data } })
+      })
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
         enabled: true, canUpload: true, canReview: true, canReadReviewBatch: true, canRemoveMistake: true, worksheetArchives: true,
       } } }))
@@ -29,6 +36,7 @@ async function run() {
           return ok(sheet)
         }
         if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: photos[Number(parts[2]) - 1].buffer })
+        if (sheet && parts[0] === sheet.id) return ok(sheet)
         if (secondPage && new URL(request.url()).searchParams.get('page') === '1') {
           return ok({ items: [{ id: 'newer', pageCount: 1, createdAt: new Date().toISOString(), resultTotal: 2, resultIncorrect: 0, resultUncertain: 0, analysisJob: null }], hasMore: true })
         }
@@ -67,7 +75,10 @@ async function run() {
         }, i)
         photos.push({ name: 'page' + i + '.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
       }
-      await page.locator('.mistake-capture input[type=file]').setInputFiles(photos)
+      const picker = page.locator('.mistake-capture input[type=file]')
+      await picker.setInputFiles([...photos, { ...photos[0], name: 'renamed.png' }])
+      await button('移除 1 张重复照片').click()
+      assert.equal(uploads, 0)
       await button('提交 2 张').click()
       await page.locator('.mistake-capture [role=alert]').waitFor()
       await button('提交 2 张').click()
@@ -87,7 +98,13 @@ async function run() {
         assert(await review.evaluate(el => el.scrollWidth <= el.clientWidth))
         return review.locator('.sheet-head > span').innerText()
       }
-      await page.locator('.sheet-row').click()
+      assert.equal(checks, 1)
+      assert.equal(uploads, 2)
+      await picker.setInputFiles(photos[0])
+      await button('提交 1 张').click()
+      await button('查看原记录').click()
+      assert.equal(uploads, 2)
+      assert.equal(saves.length, 2)
       const uploadHeader = await checkDetail('已保存')
       await gallery.getByRole('button', { name: '下一页' }).click()
       await gallery.getByText('2 / 2', { exact: true }).waitFor()

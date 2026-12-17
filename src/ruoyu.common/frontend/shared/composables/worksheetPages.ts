@@ -1,5 +1,101 @@
 import type { EmendaFetcher } from '../types/emenda'
 
+export interface PageMatch {
+  position: number
+  kind: 'draft' | 'existing' | 'reuse'
+  sourcePosition: number
+  archiveId?: string
+  imageId?: string
+}
+
+const hashes = new WeakMap<File, Promise<string | null>>()
+async function digest(file: File) {
+  if (!globalThis.crypto?.subtle || file.size > 15 * 1024 * 1024) return null
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('')
+  } catch { return null }
+}
+
+function repeated(ids: (string | null)[]) {
+  const matches: PageMatch[] = []
+  const first = new Map<string, number>()
+  ids.forEach((id, index) => {
+    if (!id) return
+    const sourcePosition = first.get(id)
+    if (sourcePosition) matches.push({ position: index + 1, kind: 'draft', sourcePosition })
+    else first.set(id, index + 1)
+  })
+  return matches
+}
+
+// One instance per ordered selection. A retry after a lost PUT response must replay the UUID
+// without interpreting its own newly committed pages as a different archive.
+export class ArchiveDraft {
+  matches: PageMatch[] = []
+  confirmed: PageMatch[] = []
+  checked = false
+  cancelled = false
+  scanning?: Promise<(string | null)[]>
+  prepare(files: File[]) {
+    this.scanning = this.scan(files).then(values => {
+      if (!this.cancelled) this.matches = repeated(values)
+      return values
+    })
+  }
+  async scan(files: File[]) {
+    const values = []
+    for (const file of files) {
+      if (this.cancelled) return []
+      if (!hashes.has(file)) hashes.set(file, digest(file))
+      values.push(await hashes.get(file)!)
+    }
+    return values
+  }
+  async check(student: string, files: File[], destination: 'exam' | 'worksheet', send: EmendaFetcher) {
+    if (this.checked) return !this.matches.length
+    const values = await (this.scanning ?? this.scan(files))
+    if (this.cancelled) return false
+    this.matches = repeated(values)
+    if (!this.matches.length && values.some(Boolean)) {
+      try {
+        const response = await send('/api/students/' + encodeURIComponent(student) + '/worksheet-pages/check', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ destination, hashes: values }),
+        })
+        if (response.status === 401 || response.status === 403)
+          throw new WorksheetUploadError('上传未获授权，请检查当前学生。')
+        if (response.ok) {
+          const result = await response.json()
+          if (result.success && Array.isArray(result.data)) this.matches = result.data
+        }
+      } catch (error) {
+        if (error instanceof WorksheetUploadError || (error as Error)?.name === 'AbortError') throw error
+        // Older portals and transient failures still have the authoritative save check.
+      }
+    }
+    this.checked = true
+    return !this.cancelled && !this.matches.length
+  }
+  confirm() {
+    if (!this.matches.every(m => m.kind === 'reuse')) return
+    this.confirmed.push(...this.matches)
+    this.matches = []
+  }
+  manifest(pages: string[]) {
+    this.matches = repeated(pages)
+    if (this.matches.length) throw new WorksheetUploadError('请先核对重复照片。')
+    const reuse = this.confirmed.map(({ imageId, archiveId }) => ({ imageId, archiveId }))
+    return reuse.length ? { pages, reuse } : { pages }
+  }
+  conflict(body: { errorCode?: string; matches?: PageMatch[] }) {
+    if (body?.errorCode === 'DUPLICATE_PAGES' && body.matches?.length) {
+      this.matches = body.matches
+      throw new WorksheetUploadError('请先核对重复照片。')
+    }
+  }
+}
+
 interface PagePolicy {
   maxUploadBytes: number
   maxInputPixels: number
@@ -69,7 +165,7 @@ export function worksheetPageUploader() {
   return async (student: string, files: File[], send: EmendaFetcher,
     progress?: (percent: number) => void, status?: (message: string) => void,
     /** One page: its zero-based index and the share of its bytes sent; `stored` marks the receipt that keeps it. */
-    page?: (index: number, percent: number, stored: boolean) => void) => {
+    page?: (index: number, percent: number, stored: boolean) => void, draft?: ArchiveDraft) => {
     const path = '/api/students/' + encodeURIComponent(student) + '/worksheet-pages'
     let policy = await readPolicy(path, send)
     const total = files.reduce((sum, file) => sum + file.size, 0)
@@ -78,7 +174,8 @@ export function worksheetPageUploader() {
     for (const [index, file] of files.entries()) {
       const label = `第 ${index + 1} 张（${file.name}）`
       const saved = receipts.get(file)
-      let id = saved?.student === student ? saved.id : undefined
+      let id = draft?.confirmed.find(m => m.position === index + 1)?.imageId ??
+        (saved?.student === student ? saved.id : undefined)
       for (let attempt = 0; !id && attempt < 2; attempt++) {
         status?.('')
         page?.(index, 0, false)

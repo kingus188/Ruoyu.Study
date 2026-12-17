@@ -63,12 +63,13 @@
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
-        <template #upload="{ files, busy, percent, uploadStatus, admission, error, change, submit }">
+        <template #upload="{ files, busy, percent, uploadStatus, admission, error, change, submit, duplicates, confirmReuse }">
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
+            :duplicates="duplicates" @confirm-reuse="confirmReuse" @open-existing="worksheetArchive?.openById($event)"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ openWorksheet, archiveRefresh, options }">
-          <WorksheetArchive v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
+          <WorksheetArchive ref="worksheetArchive" v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
             :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @open="openWorksheet" />
           <RecordList v-show="uploads?.totalCount" ref="uploads" category="pending" embedded compact-empty
             :extraction-jobs="[]" @upload-statuses="uploadStatuses = $event"
@@ -238,6 +239,7 @@ const landingMessage = computed(() => ({
 })[studentLanding.value])
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
+const worksheetArchive = ref<InstanceType<typeof WorksheetArchive> | null>(null)
 const worksheetDraft = shallowRef<File[]>([])
 const collection = ref<'book' | 'exams' | 'reports'>('book')
 const reports = ref<InstanceType<typeof AnalysisReports> | null>(null)
@@ -286,7 +288,8 @@ async function refreshMistakes() {
 const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
   : activeTab.value === 'homework' ? homework.value?.refreshPage : undefined)
 
-const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
+// Keep the admission UUID, duplicate confirmations and page receipts with an unsaved selection.
+const workspaceMounted = computed(() => activeTab.value === 'mistakes' || worksheetDraft.value.length > 0 || !!worksheetSubmission.value)
 const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
   () => isLoggedIn.value && studentLanding.value === 'ready' ? selectedStudent.value?.id : undefined,
   () => userInfo.value?.userId, workspaceMounted, apiFetch,

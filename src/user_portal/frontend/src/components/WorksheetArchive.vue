@@ -128,8 +128,26 @@ async function checkCollections(uploads: UploadRow[], signal: AbortSignal) {
     if (row.status === 'available') await checkCollection(row, signal)
   }
 }
+let detail: AbortController | undefined
+async function openById(id: string) {
+  detail?.abort()
+  detail = new AbortController()
+  const { signal } = detail
+  try {
+    const response = await props.fetcher(base + '/' + encodeURIComponent(id), { signal })
+    if (!response.ok) throw new Error()
+    const result = await response.json()
+    if (!result.success || result.data?.id !== id) throw new Error()
+    const row = uploadRow(result.data)
+    await checkCollection(row, signal)
+    if (!signal.aborted) emit('open', row)
+  } catch {
+    if (!signal.aborted) error.value = '未能打开原上传记录，请稍后重试。'
+  }
+}
+defineExpose({ openById })
 watch(() => props.revision, () => void load(page.value), { immediate: true })
-onBeforeUnmount(() => request?.abort())
+onBeforeUnmount(() => { request?.abort(); detail?.abort() })
 </script>
 
 <style scoped>
