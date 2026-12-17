@@ -1,24 +1,38 @@
 <template>
-  <section class="vocabulary-notebook" :class="{ 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'"
+  <section class="vocabulary-notebook" :class="{ 'is-panel': !mode, 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'"
     :data-defer-update="editing || showSubmit || saving || uploading || writingPhoto ? '' : undefined">
+    <!-- The teacher drawer's card header matches 每日学习量 and 教材 above it: icon tile, display title, one summary line. -->
     <header v-if="!mode" class="notebook-head">
-      <h2>补充生词</h2>
-      <button type="button" class="link" :disabled="!studentId || loading" @click="load">刷新</button>
+      <span class="head-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M12 7.5v6M9 10.5h6"/></svg>
+      </span>
+      <div class="head-text">
+        <h2>补充生词</h2>
+        <p class="head-summary">{{ studentId && ready ? `生词本共 ${items.length} 条释义` : '从词库、照片或已学的词添加' }}</p>
+      </div>
+      <button type="button" class="refresh" :class="{ busy: loading }" :disabled="!studentId || loading" @click="load">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>
+        刷新
+      </button>
     </header>
     <p v-if="!studentId" class="status">请先选择学生</p>
     <template v-if="studentId && mode !== 'results'">
       <form class="search" role="search" aria-label="搜索词库" @submit.prevent="search">
-        <input ref="catalogInput" v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" />
+        <span class="search-field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+          <input ref="catalogInput" v-model="keyword" type="search" maxlength="100" placeholder="输入英文单词或短语" aria-label="搜索单词" autocomplete="off" />
+        </span>
         <button type="submit" class="primary" :disabled="searching || !keyword.trim()">{{ mode === 'catalog' ? '查词库' : '搜索' }}</button>
       </form>
+      <!-- Each tile keeps its plain name (tests and screen readers find it by name); the caption only adds a hint. -->
       <div class="import-actions">
-        <button type="button" aria-haspopup="dialog" @click="openImportDialog('photo', $event)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          拍照加词
+        <button type="button" aria-haspopup="dialog" aria-label="拍照加词" @click="openImportDialog('photo', $event)">
+          <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <span class="tile-text"><b>拍照加词</b><small>识别单词表照片</small></span>
         </button>
-        <button type="button" aria-haspopup="dialog" :aria-expanded="familyOpen" @click="openImportDialog('family', $event)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-3c8 0 12-1 12-6"/></svg>
-          词形与派生词
+        <button type="button" aria-haspopup="dialog" aria-label="词形与派生词" :aria-expanded="familyOpen" @click="openImportDialog('family', $event)">
+          <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-3c8 0 12-1 12-6"/></svg></span>
+          <span class="tile-text"><b>词形与派生词</b><small>从已学的词扩展</small></span>
         </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
@@ -116,17 +130,17 @@
           <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="!canConfirmPhoto || !readyRows.length" @click="addCandidates()">{{ readyRows.length ? `加入所选 ${readyRows.length} 个` : '加入所选' }}</button>
         </footer>
       </dialog>
-      <p v-if="searchError" class="status error" role="alert">{{ searchError }}</p>
-      <p v-else-if="searching" class="status" role="status">正在搜索词库…</p>
+      <p v-if="searchError" class="ip-alert" role="alert">{{ searchError }} <button type="button" :disabled="searching || !keyword.trim()" @click="search">重试</button></p>
+      <p v-else-if="searching" class="status loading" role="status">正在搜索词库…</p>
       <div v-else-if="searched" class="results" aria-label="词库中的释义">
-        <p v-if="!exactFound" class="status">词库里没有「{{ searchedKeyword }}」{{ groups.length ? '，下面是拼写相近的词' : '' }}。</p>
+        <p v-if="!exactFound" class="status miss">词库里没有「{{ searchedKeyword }}」{{ groups.length ? '，下面是拼写相近的词' : '' }}。</p>
         <article v-for="group in groups" :key="group.wordId" class="result">
-          <h3>{{ group.word }}<small v-if="group.phonetic"> {{ group.phonetic }}</small></h3>
+          <h3><span lang="en">{{ group.word }}</span><small v-if="group.phonetic"> {{ group.phonetic }}</small></h3>
           <ul>
             <li v-for="meaning in group.meanings" :key="meaning.meaningId">
               <span class="meaning"><b v-if="meaning.partOfSpeech">{{ meaning.partOfSpeech }}</b> {{ meaning.meaning }}<small>{{ meaning.bookName }}</small></span>
               <span v-if="inNotebook(meaning.wordKey, meaning.meaningKey)" class="badge learned">已在生词本</span>
-              <button v-else type="button" :disabled="saving || !ready" @click="addExisting(meaning)">加入</button>
+              <button v-else type="button" class="add" :disabled="saving || !ready" @click="addExisting(meaning)">加入</button>
             </li>
           </ul>
         </article>
@@ -134,25 +148,27 @@
       </div>
       <form v-if="showSubmit" class="submit" @submit.prevent="submit">
         <h3>填写新释义</h3>
-        <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
-        <label>词性<NotebookPartOfSpeech v-model="draft.partOfSpeech" :catalog-labels="catalogLabels(draft.word, matches)" /></label>
-        <label>中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
-        <p class="hint">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
+        <div class="fields">
+          <label>单词或短语<input v-model="draft.word" maxlength="100" required /></label>
+          <label>词性<NotebookPartOfSpeech v-model="draft.partOfSpeech" :catalog-labels="catalogLabels(draft.word, matches)" /></label>
+          <label class="wide">中文释义<input v-model="draft.meaning" maxlength="500" required /></label>
+        </div>
+        <p class="hint note">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
           <span v-if="sameSubmittedMeaning(draft.word, draft.meaning)" class="badge learned">已在生词本</span>
           <button v-else type="submit" class="primary" :disabled="saving || !ready || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
-          <button type="button" :disabled="saving" @click="showSubmit = false">取消</button>
+          <button type="button" class="quiet" :disabled="saving" @click="showSubmit = false">取消</button>
         </div>
       </form>
     </template>
     <template v-if="studentId">
-      <p v-if="notice" class="status" role="status">{{ notice }}</p>
-      <p v-if="error" class="status error" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
-      <p v-else-if="loading && !ready" class="status" role="status">正在读取生词本…</p>
+      <p v-if="notice" class="status notice" role="status">{{ notice }}</p>
+      <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
+      <p v-else-if="loading && !ready" class="status loading" role="status">正在读取生词本…</p>
       <component :is="mode ? 'div' : 'details'" v-if="mode === 'results' || (!mode && ready)" :key="studentId" class="notebook-list">
-        <summary v-if="!mode">查看生词本（{{ items.length }}）</summary>
+        <summary v-if="!mode"><span class="summary-label">查看生词本</span><span class="summary-count">{{ items.length }}</span><span v-if="pendingCount" class="badge pending">待审核 <b>{{ pendingCount }}</b></span><span v-if="rejectedCount" class="badge rejected">未通过 <b>{{ rejectedCount }}</b></span></summary>
         <ul v-if="visibleItems.length" class="items" :class="{ paged: mode === 'results' }" aria-label="生词本里的词">
-          <li v-for="item in visibleItems" :key="item.id" :class="{ editing: editing === item.id }">
+          <li v-for="item in visibleItems" :key="item.id" :class="[`is-${item.status}`, { editing: editing === item.id }]">
             <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
             <small v-if="mode && item.addedAt" class="added-date">{{ addedDate(item.addedAt) }} 加入</small>
             <div class="entry-actions">
@@ -167,9 +183,11 @@
               <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
             </div>
             <form v-if="editing === item.id" class="submit resubmit" :aria-label="`修改 ${item.word}`" @submit.prevent="resubmit(item)">
-              <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
-              <label>词性<NotebookPartOfSpeech v-model="edit.partOfSpeech" :original="item.partOfSpeech" :catalog-labels="catalogLabels(edit.word, matches)" /></label>
-              <label>中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
+              <div class="fields">
+                <label>单词或短语<input v-model="edit.word" maxlength="100" required /></label>
+                <label>词性<NotebookPartOfSpeech v-model="edit.partOfSpeech" :original="item.partOfSpeech" :catalog-labels="catalogLabels(edit.word, matches)" /></label>
+                <label class="wide">中文释义<input v-model="edit.meaning" maxlength="500" required /></label>
+              </div>
               <p class="hint">修改后重新提交给管理员审核，审核通过后开始学。</p>
               <p v-if="editError" class="status error" role="alert">{{ editError }}</p>
               <div class="actions">
@@ -224,6 +242,9 @@ const props = defineProps<{ studentId: string; fetcher: (url: string, options?: 
 
 const items = ref<Item[]>([]), matches = ref<Match[]>([])
 const visibleItems = computed(() => props.mode === 'results' ? props.pageItems ?? [] : items.value)
+// The teacher card's summary line: words still waiting for review, and words review turned down.
+const pendingCount = computed(() => items.value.filter(item => item.status === 'pending').length)
+const rejectedCount = computed(() => items.value.filter(item => item.status === 'rejected').length)
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai' })
 const addedDate = (value: string) => dateFormat.format(new Date(value))
 const familyOpen = ref(false)
@@ -707,50 +728,152 @@ onUnmounted(() => { active = false; clearTimeout(membershipTimer); generation++;
 </script>
 
 <style scoped>
-.vocabulary-notebook { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); }
-.inline-catalog { padding: 0; border: 0; background: transparent; }
-.notebook-list { border-top: 1px solid var(--color-border-subtle); }
-.notebook-list summary { padding: 12px 0 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.notebook-list[open] summary { margin-bottom: 8px; }
-.import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.import-actions > * { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
-.import-actions svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.import-actions button[aria-expanded="true"] { border-color: var(--color-brand); }
-.search input { min-height: 44px; font-size: 16px; }
+/* The teacher drawer's card (no mode) sits under 每日学习量 and 教材 and shares their frame. It and the student
+   catalog column are size containers, so the tiles, the form and the rows follow their own width, not the page's. */
+.vocabulary-notebook { min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 3vw, 22px); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); color: var(--color-text-primary); }
+.is-panel, .inline-catalog { container: notebook / inline-size; }
+.inline-catalog { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 
-.notebook-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.notebook-head h2 { margin: 0; font-size: 18px; }
+.notebook-head { display: flex; align-items: center; gap: 14px; }
+.head-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 10%, var(--paper-high)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 16%, transparent); }
+.head-icon svg, .tile-icon svg, .refresh svg, .search-field svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.head-icon svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.head-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.notebook-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: .04em; line-height: 1.35; }
+.head-summary { margin: 0; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+button.refresh { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px; border-radius: var(--radius-full); color: var(--color-text-secondary); font-weight: 600; }
+.refresh svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.refresh.busy svg { animation: notebook-spin .9s linear infinite; }
+
 .search { display: flex; gap: 8px; }
-.search input { flex: 1; min-width: 0; }
+.search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.search-field:hover { border-color: var(--color-border-hover); }
+.search-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.search-field svg { flex: none; width: 17px; height: 17px; stroke-width: 1.8; color: var(--color-text-tertiary); }
+.search-field input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; font-size: 16px; }
+.search .primary, .submit .actions button { min-height: 44px; padding: 6px 20px; border-radius: var(--radius-full); }
+
+.import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.import-actions > button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 62px; padding: 10px 14px; text-align: left; border-color: var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface); transition: border-color .2s var(--ease-out-quart), background-color .2s var(--ease-out-quart), transform .15s var(--ease-out-quart); }
+.import-actions > button:hover { border-color: var(--color-border-hover); background: var(--paper-high); }
+.import-actions > button:active { transform: scale(.98); }
+.import-actions button[aria-expanded="true"] { border-color: var(--color-brand); }
+.tile-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); }
+.tile-icon svg { width: 19px; height: 19px; stroke-width: 1.6; }
+.tile-text { min-width: 0; display: grid; gap: 2px; }
+.tile-text b { font-size: 14px; font-weight: 600; }
+.tile-text small { font-size: 12px; color: var(--color-text-tertiary); }
+
 input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.results, .submit { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
-.result h3, .submit h3 { margin: 0 0 6px; font-size: 15px; }
-.result h3 small { margin-left: 6px; font-weight: 400; color: var(--color-text-tertiary); }
+.results, .submit { display: flex; flex-direction: column; gap: 10px; }
+/* Catalog matches read like a dictionary: a headword with its phonetic, then one row per meaning. */
+.results:not(.photo) { gap: 0; padding: 2px 16px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface); }
+.results:not(.photo):not(:has(.result)) { padding: 0; border: 0; background: none; }
+.status.miss { padding: 12px 0 4px; color: var(--color-text-secondary); }
+.result { padding: 12px 0 4px; }
+.result + .result { border-top: 1px solid var(--color-border-subtle); }
+.result h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 2px; font: 600 17px/1.35 var(--font-sans); }
+.result h3 small { font-size: 13px; font-weight: 400; color: var(--color-text-tertiary); }
 .result ul, .items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.result li, .items li { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.items li { padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
+.result ul { gap: 0; }
+.result li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 0; }
+.result li + li { border-top: 1px dashed var(--color-border-subtle); }
 .meaning, .item-text { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
-.meaning small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
-.item-text i { font-style: normal; color: var(--color-text-tertiary); }
+.meaning { line-height: 1.5; }
+.meaning b, .item-text i { margin-right: 2px; font-weight: 400; font-style: italic; color: var(--color-text-tertiary); }
+.meaning small { display: block; margin-top: 1px; font-size: 12px; color: var(--color-text-tertiary); }
 .item-text .review { display: block; margin-top: 2px; font-size: 12px; color: var(--color-accent-red); }
 .item-text .revision { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); }
-.submit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-tertiary); }
+button.add { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 14px 4px 11px; border-color: color-mix(in srgb, var(--color-brand) 32%, var(--color-border)); border-radius: var(--radius-full); color: var(--color-brand); font-weight: 600; transition: background-color .2s var(--ease-out-quart), color .2s var(--ease-out-quart), border-color .2s var(--ease-out-quart); }
+/* Plus and pencil glyphs are drawn, not written, so the buttons keep their plain names. */
+button.add::before, button.add-new::before { content: ''; flex: none; width: 11px; height: 11px; background: linear-gradient(currentColor, currentColor) center / 100% 1.7px no-repeat, linear-gradient(currentColor, currentColor) center / 1.7px 100% no-repeat; }
+button.add:hover:not(:disabled) { border-color: var(--color-brand); background: var(--color-brand); color: var(--paper-high); }
+.result .badge.learned { padding-block: 3px; }
+button.add-new { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-top: 6px; padding: 6px 2px; border: 0; background: none; color: var(--color-brand); font-weight: 600; }
+button.add-new::before { width: 13px; height: 13px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+button.add-new:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.submit:not(.resubmit) { gap: 12px; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface); }
+.submit h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px 12px; }
+.fields .wide { grid-column: 1 / -1; }
+.submit label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.submit :is(input, select) { min-height: 42px; font-size: 16px; background: var(--color-surface-elevated); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.submit :is(input, select):focus { outline: 0; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
 .hint, .status { margin: 0; font-size: 13px; color: var(--color-text-tertiary); }
+.note { display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-accent-blue) 7%, var(--color-surface-elevated)); font-size: 12px; line-height: 1.65; color: var(--color-text-secondary); }
+.note::before { content: ''; flex: none; width: 14px; height: 14px; margin-top: 2px; background: var(--color-accent-blue);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .status.error { color: var(--color-accent-red); }
+.status.loading { display: inline-flex; align-items: center; gap: 8px; }
+.status.loading::before { content: ''; flex: none; width: 13px; height: 13px; border: 2px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; animation: notebook-spin .7s linear infinite; }
+.status.notice { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--color-accent-green-bg); color: var(--color-accent-green); font-weight: 500; }
+.status.notice::before { content: ''; flex: none; width: 5px; height: 9px; margin: -2px 3px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@keyframes notebook-spin { to { transform: rotate(360deg); } }
 .badges { display: flex; flex-shrink: 0; gap: 4px; }
-.badge { padding: 1px 8px; font-size: 11px; border-radius: var(--radius-full); color: var(--color-text-secondary); background: var(--color-surface-subtle); }
+.badge { padding: 1px 8px; font-size: 11px; white-space: nowrap; border-radius: var(--radius-full); color: var(--color-text-secondary); background: var(--color-surface-subtle); }
 .badge.pending { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
 .badge.rejected { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
 .badge.learned { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .badge.teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
-.actions { display: flex; gap: 8px; }
-.items li.editing { flex-wrap: wrap; }
+.actions { display: flex; align-items: center; gap: 8px; }
 .resubmit { flex-basis: 100%; }
 button { font: inherit; font-size: 13px; flex-shrink: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); padding: 8px 14px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface-elevated); font-weight: 600; }
-button.add-new { align-self: flex-start; }
+button.primary:disabled { opacity: .42; }
+button.quiet { border-color: transparent; background: transparent; color: var(--color-text-secondary); }
+button.quiet:hover:not(:disabled) { background: var(--color-surface-subtle); }
 button.link { align-self: flex-start; padding: 4px 8px; border: none; background: transparent; font-size: 12px; color: var(--color-text-tertiary); }
+
+/* The teacher card's notebook: a disclosure row, then one hairline row per meaning. Words awaiting review or
+   turned down carry a thin colour bar so they stand out in a long list. */
+.notebook-list { border-top: 1px solid var(--color-border-subtle); }
+.notebook-list > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-top: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: color .2s var(--ease-out-quart); list-style: none; }
+.notebook-list > summary::-webkit-details-marker { display: none; }
+/* The same arrow as each saved word's row, at the line's end. */
+.notebook-list > summary::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 3px 3px auto; border: solid var(--color-text-secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.notebook-list[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.notebook-list > summary:hover { color: var(--color-brand); }
+.notebook-list > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
+.notebook-list > summary .badge { font-weight: 500; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.summary-count { min-width: 22px; padding: 0 7px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.notebook-list > .status { padding: 8px 0 4px; }
+.items:not(.paged) { gap: 0; margin-top: 4px; }
+.items:not(.paged) > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; min-width: 0; padding: 12px 2px 12px 14px; border-bottom: 1px solid var(--color-border-subtle); }
+.items:not(.paged) > li:last-child { border-bottom: 0; padding-bottom: 4px; }
+.items:not(.paged) > li::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; }
+.items:not(.paged) > li.is-pending::before { background: var(--color-accent-orange); }
+.items:not(.paged) > li.is-rejected::before { background: var(--color-accent-red); }
+.items:not(.paged) > li:last-child::before { bottom: 6px; }
+.items:not(.paged) .item-text { line-height: 1.55; color: var(--color-text-secondary); }
+.items:not(.paged) .item-text > b { margin-right: 5px; font-size: 15px; font-weight: 600; color: var(--color-text-primary); }
+.items:not(.paged) .entry-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 6px; }
+.items:not(.paged) .badges { flex-wrap: wrap; justify-content: flex-end; }
+.items:not(.paged) .badges:empty { display: none; }
+.items:not(.paged) .link { min-height: 32px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--color-brand); }
+.items:not(.paged) .link:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+.items:not(.paged) .link[aria-label^="移除"] { font-weight: 400; color: var(--color-text-tertiary); }
+.items:not(.paged) .link[aria-label^="移除"]:hover:not(:disabled) { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
+.items:not(.paged) .resubmit { grid-column: 1 / -1; padding: 14px; border-radius: var(--radius-md); background: var(--color-surface); }
+/* Narrow cards (the phone drawer, the student catalog column): the badges and actions move under the text,
+   so a long review reason keeps the full width. */
+@container notebook (max-width: 460px) {
+  .import-actions > button { flex-direction: column; justify-content: center; gap: 6px; padding: 12px 8px; text-align: center; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .items:not(.paged) > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .items:not(.paged) .entry-actions { justify-content: flex-start; }
+  .items:not(.paged) .badges { margin-right: auto; justify-content: flex-start; }
+  .items:not(.paged) .entry-actions:not(:has(.badge)) { margin-top: -4px; }
+}
+/* The student lookup results are not a notebook container; their resubmit form follows the viewport. */
+@media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 360px) { .head-icon { display: none; } .notebook-head { gap: 10px; } }
+@media (prefers-reduced-motion: reduce) { .refresh.busy svg, .status.loading::before { animation: none; } .import-actions > button { transition: none; } }
 .photo-button { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; font-size: 13px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .photo-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height: min(84dvh, 740px); padding:0; margin:auto; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:0 18px 60px rgb(0 0 0 / .18); }
 .photo-dialog[open] { display:flex; flex-direction:column; }
@@ -820,7 +943,6 @@ select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; bac
 @media (max-width:360px) {
   .edit-row { grid-template-columns:minmax(0, 1fr); }
 }
-@media (max-width: 480px) { .items li { flex-wrap: wrap; } .search { flex-wrap: wrap; } }
 .entry-actions { display: contents; }
 /* Student notebook lookup results: a compact dictionary list. Word, part of speech and meaning share
    one line, the added date sits at the right, and badges and actions follow underneath only when present. */
