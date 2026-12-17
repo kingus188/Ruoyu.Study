@@ -228,3 +228,40 @@ The resumed test deployment is **accepted and active** on `192.168.1.8`. This su
 - The active transaction directory is `$HOME/docker/ruoyu/releases/worksheet-label-clearance-resume-20261211`. The previous `20261211a` API containers remain stopped and retained with their original startup snapshots. If recovery is authorized, use this directory's `resume.py --rollback`, not either older completed rollback transaction.
 - `acceptance-evidence.tar.gz` in that directory contains all six receipts, both PDFs, exact pixel proofs, preflight and diagnostic evidence, secret-free runtime inspection, and the verification/recovery tools. Local and remote SHA-256 match: `05f5b90a6156d001891d4515a8081e3532acf749ceca4c84c0e8ffc9c2c4bb77` (4,355,771 bytes; 191 members).
 - Local evidence remains under `/tmp/ruoyu-clearance-resume-20261211`. Its `verification.json` records `accepted-and-deployed`, `candidateAccepted: true`, six actual preparation requests, and zero business-data writes.
+
+## Private Portal RC: accepted and active (2026-12-16)
+
+All four Portal services on `192.168.1.8` are **accepted and active** at `v0.1.0-rc.1`, from product source `39590946bf41d4d39cab9a60b47454db9bdd6ae7`. This replaces the four `20261215` Portal services and supersedes the active-release record above. Provider services, model settings, protected configuration, and business data were not changed.
+
+### Published artifacts
+
+- The private repository is `kingus188/Ruoyu.Study`. [Build run 49730469489](https://github.com/kingus188/Ruoyu.Study/actions/runs/49730469489) produced the four images once. [Publication run 49735869600](https://github.com/kingus188/Ruoyu.Study/actions/runs/49735869600), using automation commit `4d06585f1842c9b3cf9dee4f1cb2c68357e4eeb3`, published those retained artifacts without rebuilding or overwriting an RC tag. No `latest` tag was published.
+- The CI upload receipt remains distinct from the final publication receipt. All four package visibility, repository association, and tagged digest checks passed using the existing operator credentials before deployment. Raw registry manifest/configuration hashes, source labels, and `linux/amd64` platform were independently verified.
+- Final `release.json` SHA-256: `10a35223655d3f16c0aa7fccc4e45d39c9b17d5345debe20619f4f93d9212216`. The receipt retains the original build and publication provenance; the automation commit is not the product source.
+
+| Service | Immutable image |
+| --- | --- |
+| Student API | `ghcr.io/kingus188/ruoyu-study-user-api@sha256:4cb58fc7be1fd8ccc84723ce72838729da136eb85a96547f7f2289122854660e` |
+| Student Web | `ghcr.io/kingus188/ruoyu-study-user-web@sha256:e1e70ed32a3f3a27199aed7b8c3dde21dc0a76acb6c2ff1969af584bf6d5b585` |
+| Teacher API | `ghcr.io/kingus188/ruoyu-study-teacher-api@sha256:fd6acdc526491feb2cb8143e312142ce4af8bf0e2e9dbc41bdfa2d47b13f211e` |
+| Teacher Web | `ghcr.io/kingus188/ruoyu-study-teacher-web@sha256:9e9e39b6adf1fb26217f268078115a3a50d1476dff428b125743913380248777` |
+
+### Live acceptance and invariants
+
+| Portal | Clean geometry | Light handwriting | Heavy handwriting |
+| --- | --- | --- | --- |
+| Student | `200`; one complete A4 PDF | `422`; no print/PDF | `422`; no print/PDF |
+| Teacher | `200`; one complete A4 PDF | `422`; no print/PDF | `422`; no print/PDF |
+
+- Each case made exactly one actual UI preparation request, without retries, mocks, or response replay. Both PDFs were visually inspected. Selectable question text appears once with new numbering, one separate source-pixel figure, and answer space.
+- The student crop is `[152,175,454,354]` (`302×179`); the teacher crop is `[152,175,455,353]` (`303×178`) in the unchanged `549×800` medium source. Both retain all 23 S-label ink pixels and all 1,389 known diagram foreground pixels exactly. Each rendered image matches the API PNG bytes.
+- All five notebook records and every protected original/medium image remained unchanged. No question was uploaded, edited, or confirmed. Read-only before/after schema checks matched all five migration entries, three tables, 16 columns, and seven indexes; no migration or repair was required.
+- Independent final verification matched the four running containers to their immutable images, configuration hashes, startup pins, and health/version responses. All four prior containers are stopped and retained. The other 59 containers were unchanged.
+- Student Web build ID: `c3611a86-d054-404a-ba44-baf2360fb345`; Teacher Web build ID: `422e5133-8c37-4787-9538-62755f39bcb4`. Both match the original CI artifacts.
+
+### Evidence and recovery
+
+- The active transaction directory is `$HOME/docker/ruoyu/releases/portal-rc-v0.1.0-rc.1-20261216-final`. Its `acceptance-verification.json` records `candidateAccepted: true` and contains the exact running and rollback container identities. Earlier failed or completed transaction directories must not be replayed.
+- Local evidence is under `/tmp/ruoyu-portal-rc-20261216`. If recovery is authorized, use the retained detached operator: `python3 -B /tmp/ruoyu-portal-rc-20261216/operator-final/transport.py rollback`. An uncertain transport outcome requires `inspect`, not another dispatch. Recovery uses the four retained `20261215` containers and their original startup snapshots.
+- `accepted-release-evidence.tar.gz` is retained locally and in the active remote transaction directory. SHA-256 matches on both hosts: `f394e1afb3bf24ad07780130921af5d4284ed39fbdd39dddbae36b01af2c2bd4` (9,556,288 bytes; 127 members). It contains publication proofs, all six actual acceptance receipts, both PDFs, pixel evidence, schema/runtime checks, and the verification/recovery tools; no credentials or private runtime snapshots are included.
+

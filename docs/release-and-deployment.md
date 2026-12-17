@@ -11,7 +11,7 @@ This is the operational contract for Ruoyu.Study and the companion services depl
 
 ## Test environment destination
 
-The maintainer-designated test server is **`zhf@192.168.31.5`** (SSH user `zhf`, host `192.168.31.5`). This destination is the default for the shared test release and handoff workflow below, not a production target.
+The maintainer-designated test server is **`zhf@192.168.1.8`** (SSH user `zhf`, host `192.168.1.8`). This destination replaces the previous `192.168.31.5` address and is the default for the shared test release and handoff workflow below, not a production target.
 
 This identifies the server only. Its SSH reachability, operating system, repository/deployment paths, service ports, running versions and account permissions must be read back before relying on them. Do not infer those values from older environment examples. In particular, references to `192.168.55.10` or `/mnt/data1/Ruoyu.Study` in older runbooks are not verified facts about this server. Credentials remain outside repository documentation.
 
