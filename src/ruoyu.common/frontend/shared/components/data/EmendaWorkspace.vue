@@ -12,7 +12,7 @@
       <button class="back" type="button" autofocus @click="dismiss">← 返回上传记录</button>
       <span><time :datetime="worksheet.createdAt">{{ uploadDate.format(new Date(worksheet.createdAt)) }}</time> · {{ worksheet.pageCount }} 张</span>
       <div class="sheet-status" tabindex="-1">
-        <h3 aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
+        <h3 class="dialog-title" aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
         <button v-if="hasConfirmed" type="button" :aria-expanded="showConfirmed"
           @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
         <button v-if="displayedQuestions.length" type="button" class="jump-pages" @click="focusPages">查看原卷</button>
