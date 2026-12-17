@@ -1,9 +1,14 @@
 <template>
-  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '620px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
+  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '960px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer homework-create-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
     <template #header>
       <div v-if="taskType !== 'vocabulary'" class="hw-form-header">
         <h2 class="dialog-title">新建任务</h2>
-        <p>{{ homeworkStudentId ? `为 ${studentName(homeworkStudentId)} 布置作业或打卡任务` : '请先在页面顶部选择学生' }}</p>
+        <p v-if="homeworkStudentId" class="hw-form-sub">
+          <span class="hw-sub-avatar" aria-hidden="true">{{ studentName(homeworkStudentId).slice(0, 1) }}</span>
+          <span>布置给 <b>{{ studentName(homeworkStudentId) }}</b></span>
+          <span v-if="studentGradeLabel" class="hw-sub-meta">{{ studentGradeLabel }}</span>
+        </p>
+        <p v-else class="hw-form-sub hw-form-sub--warn">请先在页面顶部选择学生</p>
       </div>
       <div v-else class="hw-form-header">
         <h2 class="dialog-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
@@ -30,7 +35,7 @@
     <template v-else>
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
-    <div v-if="resultPanel" class="result-panel" :class="{ success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
+    <div v-if="resultPanel" class="result-panel" :class="{ 'result-panel--inset': taskType !== 'vocabulary', success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
       <div class="result-header">
         <div class="result-icon">
           <svg v-if="resultPanel.success" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -65,30 +70,6 @@
       </div>
     </div>
 
-    <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
-    <div v-if="initialTaskType !== 'vocabulary'" class="segmented-bar hw-type-tabs" role="group" aria-label="作业类型">
-      <button
-        class="segmented-btn"
-        :class="{ active: taskType === 'normal' }"
-        :aria-pressed="taskType === 'normal'"
-        :disabled="isSubmitting || attachmentDraft.busy"
-        type="button"
-        @click="switchTaskType('normal')"
-      >
-        通用作业
-      </button>
-      <button
-        class="segmented-btn"
-        :class="{ active: taskType === 'periodic' }"
-        :aria-pressed="taskType === 'periodic'"
-        :disabled="isSubmitting || attachmentDraft.busy"
-        type="button"
-        @click="switchTaskType('periodic')"
-      >
-        打卡任务
-      </button>
-
-    </div>
 
     <!-- Vocabulary: settings apply only to the student the drawer was opened for. -->
     <div v-if="taskType === 'vocabulary' && !studentTabs" class="form-section" :class="{ divided: !studentTabs }">
@@ -107,48 +88,201 @@
       </ul>
     </div>
 
-    <template v-if="taskType !== 'vocabulary'">
-      <div v-if="teacherSubjects.length > 1" class="hw-field">
-        <label for="new-homework-subject" class="hw-label"><span>学科 <span class="required-mark">*</span></span></label>
-        <select id="new-homework-subject" v-model="selectedSubjectValue" class="hw-input" :disabled="isSubmitting">
-          <option :value="null" disabled>请选择学科</option>
-          <option v-for="subj in teacherSubjects" :key="subj" :value="subj">{{ getSubjectName(subj) }}</option>
-        </select>
-      </div>
-      <div class="hw-field">
-        <label for="new-homework-title" class="hw-label"><span>作业标题 <span class="required-mark">*</span></span></label>
-        <input id="new-homework-title" v-model="title" type="text" class="hw-input" placeholder="请输入作业标题" maxlength="100" :disabled="isSubmitting" />
-      </div>
-      <div v-if="taskType === 'normal'" class="hw-field">
-        <div class="hw-label">
-          <label for="new-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
-          <button v-if="deadline" type="button" class="hw-clear" :disabled="isSubmitting" @click="deadline = ''">清除截止日期</button>
+    <!-- Homework: the form, with a live preview and readiness check beside it on wide screens. -->
+    <div v-if="taskType !== 'vocabulary'" class="task-compose">
+      <div class="task-compose-main">
+        <div v-if="initialTaskType !== 'vocabulary'" class="task-type-cards" role="group" aria-label="作业类型">
+          <button
+            v-for="option in TASK_TYPE_OPTIONS"
+            :key="option.id"
+            type="button"
+            class="task-type-card"
+            :class="{ active: taskType === option.id }"
+            :aria-pressed="taskType === option.id"
+            :aria-label="option.label"
+            :disabled="isSubmitting || attachmentDraft.busy"
+            @click="switchTaskType(option.id)"
+          >
+            <span class="task-type-icon" aria-hidden="true">
+              <svg v-if="option.id === 'normal'" viewBox="0 0 24 24"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12.5h6M10 16h4"/><path d="M4.5 6.5v14a1 1 0 0 0 1 1H16"/></svg>
+              <svg v-else viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>
+            </span>
+            <span class="task-type-copy">
+              <strong>{{ option.label }}</strong>
+              <small><span v-for="part in option.hint" :key="part">{{ part }}</span></small>
+            </span>
+            <span class="task-type-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span>
+          </button>
         </div>
-        <input id="new-homework-deadline" v-model="deadline" type="date" :data-empty="!deadline || undefined" class="hw-input" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
-        <p id="new-homework-deadline-hint" class="hw-help">当天 23:59 截止，留空则不限日期。</p>
+
+        <section class="task-section" aria-labelledby="task-section-basics">
+          <header class="task-section-head">
+            <span class="task-section-index" aria-hidden="true">01</span>
+            <h3 id="task-section-basics">基本信息</h3>
+          </header>
+          <div v-if="teacherSubjects.length > 1" class="hw-field">
+            <label for="new-homework-subject" class="hw-label"><span>学科 <span class="required-mark">*</span></span></label>
+            <select id="new-homework-subject" v-model="selectedSubjectValue" class="hw-input" :disabled="isSubmitting">
+              <option :value="null" disabled>请选择学科</option>
+              <option v-for="subj in teacherSubjects" :key="subj" :value="subj">{{ getSubjectName(subj) }}</option>
+            </select>
+          </div>
+          <div class="hw-field">
+            <div class="hw-label">
+              <label for="new-homework-title">作业标题 <span class="required-mark">*</span></label>
+              <span class="hw-count" :class="{ near: title.length >= 90 }" aria-hidden="true">{{ title.length }} / 100</span>
+            </div>
+            <input id="new-homework-title" v-model="title" type="text" class="hw-input hw-input--title" :placeholder="taskType === 'normal' ? '例如：Unit 3 阅读理解练习' : '例如：每日英语朗读 15 分钟'" maxlength="100" autocomplete="off" :disabled="isSubmitting" />
+          </div>
+
+          <div v-if="taskType === 'normal'" class="hw-field">
+            <div class="hw-label">
+              <label for="new-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
+            </div>
+            <div class="date-line">
+              <input id="new-homework-deadline" v-model="deadline" type="date" :min="today" :data-empty="!deadline || undefined" class="hw-input hw-input--date" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
+              <div class="date-chips" role="group" aria-label="常用日期">
+                <button
+                  v-for="preset in deadlinePresets"
+                  :key="preset.label"
+                  type="button"
+                  class="date-chip"
+                  :class="{ active: deadline === preset.value }"
+                  :aria-pressed="deadline === preset.value"
+                  :title="preset.value ? longDate(preset.value) : '不设截止日期'"
+                  :disabled="isSubmitting"
+                  @click="deadline = preset.value"
+                >{{ preset.label }}</button>
+              </div>
+            </div>
+            <p id="new-homework-deadline-hint" class="hw-help hw-when" :class="{ warn: deadlinePast }">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              <span>{{ deadlineHint }}</span>
+            </p>
+          </div>
+
+          <template v-else>
+            <div class="hw-field">
+              <label for="new-homework-start" class="hw-label">开始日期</label>
+              <div class="date-line">
+                <input id="new-homework-start" v-model="startDate" type="date" :data-empty="!startDate || undefined" class="hw-input hw-input--date" :disabled="isSubmitting" />
+                <div class="date-chips" role="group" aria-label="常用开始日期">
+                  <button
+                    v-for="preset in startPresets"
+                    :key="preset.label"
+                    type="button"
+                    class="date-chip"
+                    :class="{ active: startDate === preset.value }"
+                    :aria-pressed="startDate === preset.value"
+                    :title="longDate(preset.value)"
+                    :disabled="isSubmitting"
+                    @click="startDate = preset.value"
+                  >{{ preset.label }}</button>
+                </div>
+              </div>
+            </div>
+            <div class="hw-field">
+              <label for="new-homework-days" class="hw-label">打卡天数</label>
+              <div class="date-line">
+                <div class="day-stepper">
+                  <button type="button" class="day-step" aria-label="减少一天" :disabled="isSubmitting || !(periodDays > 1)" @click="stepDays(-1)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+                  </button>
+                  <input id="new-homework-days" v-model.number="periodDays" type="number" min="1" inputmode="numeric" class="hw-input day-input" placeholder="如 10" :disabled="isSubmitting" />
+                  <span class="day-unit" aria-hidden="true">天</span>
+                  <button type="button" class="day-step" aria-label="增加一天" :disabled="isSubmitting" @click="stepDays(1)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>
+                  </button>
+                </div>
+                <div class="date-chips" role="group" aria-label="常用天数">
+                  <button
+                    v-for="days in DAY_PRESETS"
+                    :key="days"
+                    type="button"
+                    class="date-chip"
+                    :class="{ active: periodDays === days }"
+                    :aria-pressed="periodDays === days"
+                    :disabled="isSubmitting"
+                    @click="periodDays = days"
+                  >{{ days }} 天</button>
+                </div>
+              </div>
+              <p class="hw-help hw-when" :class="{ warn: !periodRange }">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                <span>{{ periodRange ? `${periodRange.from} 至 ${periodRange.to}，共 ${periodRange.days} 天` : '请选择开始日期并填写至少 1 天' }}</span>
+              </p>
+            </div>
+          </template>
+        </section>
+
+        <section class="task-section" aria-labelledby="task-section-content">
+          <header class="task-section-head">
+            <span class="task-section-index" aria-hidden="true">02</span>
+            <h3 id="task-section-content">内容与材料</h3>
+            <span class="task-section-note">均为可选</span>
+          </header>
+          <div class="hw-field">
+            <label for="new-homework-instructions" class="hw-label"><span>详情及要求<span class="hw-optional">可选</span></span></label>
+            <textarea id="new-homework-instructions" v-model="assignmentInstructions" class="hw-input" :placeholder="taskType === 'normal' ? '写下练习范围和完成要求，例如：完成第 1–5 题，写出解题过程' : '写下每天需要完成和提交的内容，例如：朗读课文并上传录音截图'" maxlength="2000" rows="3" :disabled="isSubmitting"></textarea>
+            <div class="hw-counter">{{ assignmentInstructions.length }} / 2000</div>
+          </div>
+          <WorksheetPicker ref="worksheetPicker" v-if="visible && taskType==='normal' && homeworkStudentId" :key="homeworkStudentId+':'+selectedSubjectValue"
+            :student-id="homeworkStudentId" :student-name="studentName(homeworkStudentId)" :student-grade="selectedStudent?.grade || selectedStudent?.gradeName"
+            :subject="selectedSubjectValue ?? 0" :subject-name="getSubjectName(selectedSubjectValue ?? 0)" :title="title" :disabled="isSubmitting"
+            @change="(count,id)=>{worksheetCount=count;worksheetId=id}" />
+          <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
+        </section>
+
+        <section v-if="taskType === 'normal'" class="task-section task-section--grading" aria-labelledby="task-section-grading">
+          <header class="task-section-head">
+            <span class="task-section-index" aria-hidden="true">03</span>
+            <h3 id="task-section-grading">批阅方式</h3>
+            <span class="task-section-note">学生提交前可见</span>
+          </header>
+          <HomeworkGradingFields v-model:grading-type="gradingType" v-model:max-score="maxScore" :disabled="isSubmitting" />
+        </section>
       </div>
-      <div v-else class="hw-row">
-        <div class="hw-field">
-          <label for="new-homework-start" class="hw-label">开始日期</label>
-          <input id="new-homework-start" v-model="startDate" type="date" :data-empty="!startDate || undefined" class="hw-input" :disabled="isSubmitting" />
+
+      <aside class="task-compose-aside" aria-label="任务预览">
+        <div class="aside-sticky">
+        <p class="aside-eyebrow"><span>预览</span><em>PREVIEW</em></p>
+        <article class="preview-card" :class="`preview-card--${taskType}`">
+          <div class="preview-top">
+            <span class="preview-type">{{ taskType === 'normal' ? '作业' : '打卡' }}</span>
+            <span v-if="previewSubject" class="preview-subject">{{ previewSubject }}</span>
+            <span class="preview-status">待提交</span>
+          </div>
+          <h4 class="preview-title" :class="{ placeholder: !title.trim() }">{{ title.trim() || '作业标题' }}</h4>
+          <p class="preview-meta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+            {{ previewWhen }}
+          </p>
+          <p v-if="assignmentInstructions.trim()" class="preview-desc">{{ assignmentInstructions.trim() }}</p>
+          <ul v-if="previewMaterials.length" class="preview-materials">
+            <li v-for="item in previewMaterials" :key="item">{{ item }}</li>
+          </ul>
+          <div class="preview-foot">
+            <span>{{ homeworkStudentId ? studentName(homeworkStudentId) : '未选择学生' }}</span>
+            <span>{{ previewGrading }}</span>
+          </div>
+        </article>
+
+        <div class="readiness" :class="{ ready: !missingItems.length }">
+          <p class="readiness-title">
+            <span class="readiness-dot" aria-hidden="true"></span>
+            {{ missingItems.length ? `发布前还需 ${missingItems.length} 项` : '可以发布了' }}
+          </p>
+          <ul v-if="missingItems.length">
+            <li v-for="item in missingItems" :key="item.label">
+              <button v-if="item.field" type="button" class="readiness-link" @click="focusField(item.field)">{{ item.label }}</button>
+              <span v-else>{{ item.label }}</span>
+            </li>
+          </ul>
+          <p v-else>创建后立即出现在{{ studentName(homeworkStudentId) }}的{{ taskType === 'normal' ? '作业' : '打卡' }}列表。</p>
         </div>
-        <div class="hw-field">
-          <label for="new-homework-days" class="hw-label">打卡天数</label>
-          <input id="new-homework-days" v-model.number="periodDays" type="number" min="1" class="hw-input" placeholder="如 10" :disabled="isSubmitting" />
         </div>
-      </div>
-      <div class="hw-field">
-        <label for="new-homework-instructions" class="hw-label"><span>详情及要求<span class="hw-optional">可选</span></span></label>
-        <textarea id="new-homework-instructions" v-model="assignmentInstructions" class="hw-input" placeholder="写下练习范围、完成要求，或打卡时需要提交的内容" maxlength="2000" rows="3" :disabled="isSubmitting"></textarea>
-        <div class="hw-counter">{{ assignmentInstructions.length }} / 2000</div>
-      </div>
-      <WorksheetPicker ref="worksheetPicker" v-if="visible && taskType==='normal' && homeworkStudentId" :key="homeworkStudentId+':'+selectedSubjectValue"
-        :student-id="homeworkStudentId" :student-name="studentName(homeworkStudentId)" :student-grade="selectedStudent?.grade || selectedStudent?.gradeName"
-        :subject="selectedSubjectValue ?? 0" :subject-name="getSubjectName(selectedSubjectValue ?? 0)" :title="title" :disabled="isSubmitting"
-        @change="(count,id)=>{worksheetCount=count;worksheetId=id}" />
-      <AssignmentAttachmentEditor v-if="visible" :key="homeworkStudentId" v-model="attachmentDraft" :disabled="isSubmitting" />
-      <HomeworkGradingFields v-if="taskType === 'normal'" v-model:grading-type="gradingType" v-model:max-score="maxScore" :disabled="isSubmitting" />
-    </template>
+      </aside>
+    </div>
 
     <!-- Vocabulary: 背单词计划参数 -->
     <template v-else>
@@ -233,6 +367,10 @@
     />
 
     <template v-if="!studentTabs" #footer>
+      <p v-if="taskType !== 'vocabulary'" class="task-footer-hint" :class="{ ready: !missingItems.length }" aria-live="polite">
+        <span class="task-footer-dot" aria-hidden="true"></span>
+        <span>{{ footerHint }}</span>
+      </p>
       <button type="button" class="task-button task-button--secondary" :disabled="isSubmitting || attachmentDraft.busy || handingBack" @click="handleClose">取消</button>
       <button type="button" class="task-button task-button--primary" :disabled="!canSubmit || isSubmitting || handingBack" :aria-busy="isSubmitting" @click="handleSubmit">
         <span v-if="isSubmitting" class="task-button-spinner" aria-hidden="true"></span>
@@ -401,6 +539,150 @@ const endOfLocalDayIso = (date: string): string => {
   return new Date(year, month - 1, day, 23, 59, 59, 999).toISOString()
 }
 
+// ---- Homework form helpers: dates, presets, preview and readiness ----
+
+// Each hint is two phrases, so a narrow card wraps between them rather than inside one.
+const TASK_TYPE_OPTIONS: { id: 'normal' | 'periodic'; label: string; hint: [string, string] }[] = [
+  { id: 'normal', label: '通用作业', hint: ['一次提交，', '可设截止与评分'] },
+  { id: 'periodic', label: '打卡任务', hint: ['按天提交，', '连续打卡若干天'] },
+]
+const DAY_PRESETS = [7, 14, 21, 30]
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+
+// Today's local date, refreshed whenever the drawer opens so presets never go stale overnight.
+const today = ref(todayDateString())
+
+const parseDate = (value: string): Date | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null
+}
+const dateKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const addDays = (value: string, days: number): string => {
+  const d = parseDate(value) ?? new Date()
+  d.setDate(d.getDate() + days)
+  return dateKey(d)
+}
+const daysBetween = (from: string, to: string): number => {
+  const a = parseDate(from), b = parseDate(to)
+  return a && b ? Math.round((b.getTime() - a.getTime()) / 86_400_000) : 0
+}
+const shortDate = (value: string): string => {
+  const d = parseDate(value)
+  return d ? `${d.getMonth() + 1}月${d.getDate()}日` : value
+}
+const longDate = (value: string): string => {
+  const d = parseDate(value)
+  if (!d) return value
+  const sameYear = d.getFullYear() === (parseDate(today.value)?.getFullYear() ?? d.getFullYear())
+  return `${sameYear ? '' : `${d.getFullYear()}年`}${d.getMonth() + 1}月${d.getDate()}日（周${WEEKDAYS[d.getDay()]}）`
+}
+
+const deadlinePresets = computed(() => {
+  const weekday = parseDate(today.value)?.getDay() ?? 0
+  const candidates = [
+    { label: '明天', value: addDays(today.value, 1) },
+    { label: '本周日', value: addDays(today.value, weekday === 0 ? 7 : 7 - weekday) },
+    { label: '下周一', value: addDays(today.value, ((8 - weekday) % 7) || 7) },
+    { label: '一周后', value: addDays(today.value, 7) },
+  ]
+  // Two names for the same day would light up together; keep the first.
+  const seen = new Set<string>()
+  const unique = candidates.filter(item => !seen.has(item.value) && seen.add(item.value))
+  return [...unique, { label: '不限', value: '' }]
+})
+
+const startPresets = computed(() => {
+  const weekday = parseDate(today.value)?.getDay() ?? 0
+  return [
+    { label: '今天', value: today.value },
+    { label: '明天', value: addDays(today.value, 1) },
+    { label: '下周一', value: addDays(today.value, ((8 - weekday) % 7) || 7) },
+  ].filter((item, index, all) => all.findIndex(other => other.value === item.value) === index)
+})
+
+const deadlinePast = computed(() => !!deadline.value && daysBetween(today.value, deadline.value) < 0)
+const deadlineHint = computed(() => {
+  if (!deadline.value) return '不设截止日期，学生随时可以提交。选定日期后当天 23:59 截止。'
+  const left = daysBetween(today.value, deadline.value)
+  if (left < 0) return `${longDate(deadline.value)} 已经过去，请确认日期。`
+  const relative = left === 0 ? '今天截止' : left === 1 ? '明天截止' : `还有 ${left} 天`
+  return `${longDate(deadline.value)}23:59 截止 · ${relative}`
+})
+
+function stepDays(delta: number) {
+  const current = Number.isFinite(periodDays.value) && periodDays.value >= 1 ? Math.floor(periodDays.value) : 0
+  periodDays.value = Math.max(1, current + delta)
+}
+
+const periodRange = computed(() => {
+  const days = Number(periodDays.value)
+  if (!parseDate(startDate.value) || !Number.isInteger(days) || days < 1) return null
+  return { from: shortDate(startDate.value), to: shortDate(addDays(startDate.value, days - 1)), days }
+})
+
+const studentGradeLabel = computed(() => {
+  const student = students.value.find(s => s.id === homeworkStudentId.value)
+  return student?.gradeName || ''
+})
+const previewSubject = computed(() => {
+  const subject = selectedSubjectValue.value ?? (teacherSubjects.value.length === 1 ? teacherSubjects.value[0] : null)
+  return subject == null ? '' : getSubjectName(subject)
+})
+const previewWhen = computed(() => {
+  if (taskType.value === 'periodic') {
+    return periodRange.value ? `${periodRange.value.from} 起，连续打卡 ${periodRange.value.days} 天` : '打卡日期待定'
+  }
+  return deadline.value ? `${shortDate(deadline.value)} 周${WEEKDAYS[parseDate(deadline.value)?.getDay() ?? 0]} 23:59 截止` : '不限截止日期'
+})
+const previewMaterials = computed(() => {
+  const items: string[] = []
+  if (taskType.value === 'normal' && worksheetCount.value) items.push(`题单 ${worksheetCount.value} 题`)
+  const images = attachmentDraft.value.images.length
+  if (images) items.push(`${images} 张图片`)
+  const links = attachmentDraft.value.links.filter(link => /^https?:\/\/\S+$/i.test(link.trim())).length
+  if (links) items.push(`${links} 个链接`)
+  return items
+})
+const previewGrading = computed(() => {
+  if (taskType.value === 'periodic') return '每日提交打卡'
+  if (gradingType.value === 'Points') return isValidMaxScore(maxScore.value) ? `${maxScore.value} 分制` : '分数制'
+  return gradingType.value === 'Percentage' ? '按正确率批阅' : '只写评语，不计分'
+})
+
+// What still blocks 创建任务, in form order; mirrors canSubmit for the homework types.
+// `field` is the control the readiness list moves focus to.
+const missingItems = computed(() => {
+  if (taskType.value === 'vocabulary') return []
+  const items: { label: string; field?: string }[] = []
+  if (!students.value.some(student => student.id === homeworkStudentId.value)) items.push({ label: '在页面顶部选择学生' })
+  if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) items.push({ label: '选择学科', field: '#new-homework-subject' })
+  if (!title.value.trim()) items.push({ label: '填写作业标题', field: '#new-homework-title' })
+  if (taskType.value === 'periodic') {
+    if (!startDate.value) items.push({ label: '选择开始日期', field: '#new-homework-start' })
+    if (!(periodDays.value >= 1)) items.push({ label: '填写打卡天数', field: '#new-homework-days' })
+  }
+  if (taskType.value === 'normal' && worksheetCount.value && !worksheetId.value) items.push({ label: '等待题单生成' })
+  if (attachmentDraft.value.busy) items.push({ label: '等待图片上传完成' })
+  const badLink = attachmentDraft.value.links.findIndex(link => !/^https?:\/\/\S+$/i.test(link.trim()))
+  if (badLink >= 0) items.push({ label: '修正参考链接，需以 http(s):// 开头', field: `[aria-label="参考链接 ${badLink + 1}"]` })
+  if (taskType.value === 'normal' && gradingType.value === 'Points' && !isValidMaxScore(maxScore.value)) items.push({ label: '填写有效的满分', field: '.max-score-field input' })
+  return items
+})
+const footerHint = computed(() => {
+  if (isSubmitting.value) return '正在创建…'
+  const [first] = missingItems.value
+  if (first) return missingItems.value.length > 1 ? `还需${first.label}等 ${missingItems.value.length} 项` : `还需${first.label}`
+  return `将布置给 ${studentName(homeworkStudentId.value)}`
+})
+function focusField(selector: string) {
+  const field = document.querySelector<HTMLElement>(`.homework-create-drawer ${selector}`)
+  if (!field) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  field.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+  field.focus({ preventScroll: true })
+}
+
 const isSubmitting = ref(false)
 const resultPanel = ref<{
   success: boolean
@@ -558,6 +840,7 @@ const loadVocabPlanStates = () => {
 // which reads the targets and task type it sets.
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    today.value = todayDateString()
     editingScope.value = false
     editingCount.value = false
     initialCount.value = 20
@@ -1251,6 +1534,536 @@ const handleSubmit = async () => {
   font-size: 13px;
   color: var(--color-accent-red);
   padding: 8px 0;
+}
+
+/* ---------- Homework creation: header context ---------- */
+.hw-form-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.hw-form-sub b { color: var(--color-text-primary); font-weight: 600; }
+.hw-sub-avatar {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand) 13%, var(--color-surface-elevated));
+  color: var(--color-brand);
+  font-size: 11px;
+  font-weight: 600;
+}
+.hw-sub-meta {
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 20px;
+}
+.hw-form-sub--warn { color: var(--color-accent-orange); }
+
+/* ---------- Task type cards ---------- */
+.task-type-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 26px;
+}
+.task-type-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s var(--ease-out-quart), background-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart), transform .2s var(--ease-out-quart);
+}
+.task-type-card:hover:not(:disabled):not(.active) {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-1px);
+}
+.task-type-card:active:not(:disabled) { transform: translateY(0); }
+.task-type-card.active {
+  border-color: color-mix(in srgb, var(--color-brand) 60%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
+}
+.task-type-card:disabled { opacity: .6; }
+.task-type-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  transition: background-color .2s var(--ease-out-quart), color .2s var(--ease-out-quart);
+}
+.task-type-card.active .task-type-icon { background: var(--color-brand); color: var(--color-surface-elevated); }
+.task-type-icon svg,
+.task-type-check svg,
+.hw-when svg,
+.day-step svg,
+.preview-meta svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.task-type-icon svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.task-type-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 18px;
+}
+.task-type-copy strong { color: var(--color-text-primary); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.task-type-copy small { color: var(--color-text-tertiary); font-size: 12px; line-height: 1.5; }
+.task-type-copy small span { white-space: nowrap; }
+.task-type-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-surface-elevated);
+  transition: background-color .2s var(--ease-out-quart), border-color .2s var(--ease-out-quart);
+}
+.task-type-check svg { width: 12px; height: 12px; stroke-width: 2.8; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .25s var(--ease-out-quart); }
+.task-type-card.active .task-type-check { border-color: var(--color-brand); background: var(--color-brand); }
+.task-type-card.active .task-type-check svg { opacity: 1; transform: none; }
+
+/* ---------- Sections ---------- */
+.task-section + .task-section {
+  margin-top: 4px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.task-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.task-section-index {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-brand) 9%, transparent);
+  color: var(--color-brand);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  line-height: 1.5;
+}
+.task-section-head h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.task-section-note { margin-left: auto; color: var(--color-text-muted); font-size: 12px; }
+.task-section--grading .hw-grading { margin-bottom: 0; padding-top: 0; border-top: 0; }
+/* Inside 内容与材料 the picker and attachments are parts of one section, not sections of their own. */
+.task-section .worksheet-entry { margin-top: 4px; padding-top: 0; border-top: 0; }
+.task-section .attachment-editor { margin: 26px 0 4px; padding-top: 0; border-top: 0; }
+.task-section--grading :deep(.hw-grading > .hw-label) { display: none; }
+
+/* ---------- Fields ---------- */
+.hw-count {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.hw-count.near { color: var(--color-accent-orange); }
+.hw-field .hw-input.hw-input--title { font-size: 16px; font-weight: 500; }
+
+.date-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.hw-field .date-line > .hw-input.hw-input--date { flex: 0 1 196px; width: auto; }
+.date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.date-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .18s var(--ease-out-quart), background-color .18s var(--ease-out-quart), color .18s var(--ease-out-quart);
+}
+.date-chip:hover:not(:disabled):not(.active) { border-color: var(--color-border-hover); color: var(--color-text-primary); }
+.date-chip.active {
+  border-color: color-mix(in srgb, var(--color-brand) 70%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface-elevated));
+  color: var(--color-brand);
+  font-weight: 600;
+}
+.date-chip:disabled { opacity: .6; }
+
+.hw-when {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface));
+  color: var(--color-text-secondary);
+}
+.hw-when svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--color-brand); stroke-width: 1.8; }
+.hw-when.warn { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.hw-when.warn svg { color: currentColor; }
+
+.day-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 46px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  overflow: hidden;
+  transition: border-color .15s, box-shadow .15s;
+}
+.day-stepper:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent);
+}
+.day-step {
+  width: 42px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.day-step:hover:not(:disabled) { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+.day-step:disabled { opacity: .35; }
+.day-step svg { width: 16px; height: 16px; stroke-width: 2; }
+.hw-field .day-stepper .hw-input.day-input {
+  width: 52px;
+  min-height: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.day-input::-webkit-inner-spin-button,
+.day-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.day-unit { padding-right: 4px; color: var(--color-text-secondary); font-size: 13px; }
+
+/* ---------- Preview and readiness (wide screens only) ---------- */
+.task-compose-aside { display: none; }
+.aside-eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+.aside-eyebrow em {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: .16em;
+}
+.preview-card {
+  position: relative;
+  padding: 16px 16px 14px 18px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-hover);
+}
+.preview-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--color-brand);
+  transition: background-color .2s var(--ease-out-quart);
+}
+.preview-card--periodic::before { background: var(--color-accent-green); }
+.preview-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.preview-type {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  color: var(--color-brand);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.preview-card--periodic .preview-type { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.preview-subject { color: var(--color-text-tertiary); font-size: 12px; }
+.preview-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-size: 11.5px;
+}
+.preview-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent-orange); }
+.preview-title {
+  display: -webkit-box;
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.preview-title.placeholder { color: var(--color-text-muted); font-weight: 500; }
+.preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+.preview-meta svg { width: 14px; height: 14px; flex: none; stroke-width: 1.8; }
+.preview-desc {
+  display: -webkit-box;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.preview-materials { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.preview-materials li {
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.preview-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-border);
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+.readiness {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+  transition: background-color .25s var(--ease-out-quart), border-color .25s var(--ease-out-quart);
+}
+.readiness.ready { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); }
+.readiness-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.readiness-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent-orange);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-orange) 16%, transparent);
+}
+.readiness.ready .readiness-dot {
+  background: var(--color-accent-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-green) 18%, transparent);
+}
+.readiness ul { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.readiness li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.readiness li::before {
+  content: "";
+  position: absolute;
+  top: .5em;
+  left: 1px;
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: 50%;
+}
+.readiness-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.readiness-link:hover { color: var(--color-brand); text-decoration-color: currentColor; }
+.readiness > p:not(.readiness-title) { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12.5px; line-height: 1.6; }
+
+/* ---------- Footer status ---------- */
+.task-footer-hint { display: none; }
+.task-footer-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent-orange);
+}
+.task-footer-hint.ready .task-footer-dot {
+  background: var(--color-accent-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-green) 18%, transparent);
+}
+.task-footer-hint span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 768px) {
+  .task-footer-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 auto 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .task-compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    min-height: 100%;
+  }
+  .task-compose-main { min-width: 0; padding: 26px 32px 32px; }
+  .task-compose-aside {
+    display: block;
+    border-left: 1px solid var(--color-border-subtle);
+    background: color-mix(in srgb, var(--color-surface) 65%, var(--color-surface-elevated));
+  }
+  .aside-sticky {
+    position: sticky;
+    top: 0;
+    display: grid;
+    gap: 14px;
+    padding: 26px 24px 28px;
+  }
+  .result-panel--inset { margin: 22px 32px 0; }
+}
+
+@media (max-width: 767px) {
+  .task-type-cards { gap: 8px; margin-bottom: 22px; }
+  /* Icon and name share the first line; the hint takes the card's full width below. */
+  .task-type-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px;
+  }
+  .task-type-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .task-type-icon svg { width: 18px; height: 18px; }
+  .task-type-copy { display: contents; }
+  .task-type-copy strong { padding-right: 20px; }
+  .task-type-copy small { grid-column: 1 / -1; font-size: 11.5px; }
+  .hw-field .date-line > .hw-input.hw-input--date { flex: 1 1 100%; }
+  /* One even row of quick picks under the input, never a lone chip on a second line. */
+  .date-chips {
+    display: grid;
+    flex: 1 1 100%;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .date-chip { min-height: 40px; padding: 0 4px; }
+  .day-stepper + .date-chips { flex-basis: 100%; }
+}
+
+@media (max-width: 359px) {
+  .task-type-card { grid-template-columns: minmax(0, 1fr); }
+  .task-type-icon { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-type-card,
+  .task-type-check svg,
+  .date-chip,
+  .readiness { transition: none; }
+  .task-type-card:hover:not(:disabled):not(.active) { transform: none; }
 }
 </style>
 

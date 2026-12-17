@@ -136,7 +136,7 @@ for (const taskType of ['normal', 'periodic']) {
       assert.equal(c.ui.homeworkStudentId.value, 'student-b')
       const view = c.render()
       assert.equal(view.nodes.some(node => node?.props?.name === 'homework-student'), false)
-      assert.match(view.text, /为 Student B 布置/)
+      assert.match(view.text, /布置给 +Student B/)
       for (const other of ['Student A', 'Student C', 'Student D']) assert.ok(!view.text.includes(other))
       c.ui.title.value = 'Practice'
       c.ui.assignmentInstructions.value = '  Upload a practice photo  '
@@ -603,5 +603,57 @@ test('adjusting only the group size of one student sends no book list', async ()
     await c.ui.handleSubmit(); await settle()
     const put = h.requests.find(request => request.method === 'PUT')
     assert.deepEqual(put.body, { version: 4, dailyNewWords: 30 })
+  } finally { c.stop() }
+})
+
+test('homework readiness names what blocks creation and the quick picks fill dates', async () => {
+  const h = harness()
+  const props = vue.reactive({ visible: false })
+  const c = h.component('CreateTaskModal', props)
+  const labels = () => [...c.ui.missingItems.value.map(item => item.label)]
+  try {
+    props.visible = true; await settle()
+    assert.deepEqual(labels(), ['填写作业标题'])
+    assert.equal(c.ui.missingItems.value[0].field, '#new-homework-title')
+    assert.equal(c.ui.footerHint.value, '还需填写作业标题')
+
+    c.ui.title.value = 'Practice'
+    c.ui.maxScore.value = 0
+    c.ui.attachmentDraft.value = { images: [], links: ['https://example.org/a', 'example.org'] }
+    assert.deepEqual(labels(), ['修正参考链接，需以 http(s):// 开头', '填写有效的满分'])
+    assert.equal(c.ui.missingItems.value[0].field, '[aria-label="参考链接 2"]')
+    assert.equal(c.ui.canSubmit.value, false)
+    assert.equal(c.ui.footerHint.value, '还需修正参考链接，需以 http(s):// 开头等 2 项')
+    assert.deepEqual([...c.ui.previewMaterials.value], ['1 个链接'])
+
+    c.ui.attachmentDraft.value = { images: [], links: ['https://example.org/a'] }
+    c.ui.maxScore.value = 100
+    assert.deepEqual(labels(), [])
+    assert.equal(c.ui.canSubmit.value, true)
+    assert.equal(c.ui.footerHint.value, '将布置给 Student B')
+
+    // Quick picks never repeat a day, end with 不限 and start from tomorrow.
+    const presets = c.ui.deadlinePresets.value
+    const values = presets.map(preset => preset.value)
+    assert.equal(new Set(values).size, values.length)
+    assert.deepEqual({ ...presets.at(-1) }, { label: '不限', value: '' })
+    assert.equal(c.ui.daysBetween(c.ui.today.value, presets[0].value), 1)
+    c.ui.deadline.value = presets[0].value
+    assert.match(c.ui.deadlineHint.value, /23:59 截止 · 明天截止$/)
+    c.ui.deadline.value = c.ui.addDays(c.ui.today.value, -1)
+    assert.equal(c.ui.deadlinePast.value, true)
+
+    c.ui.switchTaskType('periodic')
+    c.ui.periodDays.value = ''
+    assert.ok(labels().includes('填写打卡天数'))
+    assert.equal(c.ui.periodRange.value, null)
+    c.ui.stepDays(-1)
+    assert.equal(c.ui.periodDays.value, 1)
+    c.ui.stepDays(1)
+    assert.equal(c.ui.periodDays.value, 2)
+    c.ui.startDate.value = '2027-01-30'
+    c.ui.periodDays.value = 3
+    assert.deepEqual({ ...c.ui.periodRange.value }, { from: '1月30日', to: '2月1日', days: 3 })
+    assert.deepEqual(labels(), [])
   } finally { c.stop() }
 })

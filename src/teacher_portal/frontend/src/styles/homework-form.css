@@ -130,6 +130,14 @@
 @media (min-width: 768px) {
   .drawer-overlay > .drawer-container.homework-form-drawer { width: min(620px, calc(100vw - 48px)); }
 }
+/* Creation adds a preview column on wide screens; the form column keeps the editing drawer's measure. */
+@media (min-width: 1024px) {
+  .drawer-overlay > .drawer-container.homework-form-drawer.homework-create-drawer {
+    width: min(960px, calc(100vw - 48px));
+    max-width: 960px;
+  }
+  .homework-create-drawer.homework-form-drawer > .drawer-body { padding: 0; }
+}
 @media (max-width: 767px) {
   .homework-form-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
   .homework-form-drawer.drawer-container { --drawer-inset: 20px; }

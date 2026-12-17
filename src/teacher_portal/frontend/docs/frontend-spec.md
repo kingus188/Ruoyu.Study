@@ -241,12 +241,29 @@ remain readable. Form and API rules are maintained in
 [Teacher homework](../../docs/modules/H/Homework.md).
 
 Creation and editing share `styles/homework-form.css`, scoped to
-`homework-form-drawer`. Both use a 620px desktop drawer, a full-width mobile sheet,
-fixed title/context and footer actions, and a separately scrolling form body.
-The title is followed by the deadline or check-in window, then instructions,
-images and links. Creation keeps grading options below the content. Fields use
-associated labels, visible keyboard focus and 16px mobile input text. Check-in
-dates stack on very narrow screens; controls must not overflow at 320px width.
+`homework-form-drawer`. Both use a full-width mobile sheet, fixed title/context and
+footer actions, and a separately scrolling form body. Editing is a 620px desktop
+drawer. Creation is 620px from 768px and 960px from 1024px, where a 300px preview column
+sits beside the form.
+
+The creation subtitle names the page student and grade (布置给 …). Two type cards
+(通用作业 / 打卡任务, each with a one-line description) replace the segmented switch.
+The form is numbered: 01 基本信息 (subject when needed, title with a 0/100 count, then
+the deadline or check-in window), 02 内容与材料 (instructions, question-bank worksheet,
+images and links) and, for normal homework, 03 批阅方式. The deadline input is followed
+by quick picks 明天, 本周日, 下周一, 一周后 and 不限. Picks that fall on the same day collapse
+into one. A note below spells out the chosen day, the 23:59 cutoff and the days left,
+and warns about a past date. Check-ins offer 今天, 明天 and 下周一 starts, a −/+ day stepper with
+7/14/21/30-day picks and the resulting date range. On phones the quick picks form one
+even row under the full-width input.
+
+The preview column shows a card for the task as it is being written: type, subject,
+title, timing, instructions, materials and grading. Below it, a readiness list names
+each requirement that still blocks 创建任务. Each item that belongs to a field moves
+focus to that field. From 768px the footer repeats the first missing item, or
+whom the task goes to, beside the actions. Fields use associated labels, visible
+keyboard focus and 16px mobile input text. Type cards drop their icons below 360px;
+controls must not overflow at 320px width.
 Editing uses `HomeworkContextTags` beneath its heading to identify the student,
 subject, submission status and grading scheme. The status tag reads
 `待学生提交`, `待批阅` or `已批阅`, the same words as the homework card. Normal badges use compact labels
