@@ -833,13 +833,14 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 /* The teacher card's notebook: a disclosure row, then one hairline row per meaning. Words awaiting review or
    turned down carry a thin colour bar so they stand out in a long list. */
 .notebook-list { border-top: 1px solid var(--color-border-subtle); }
-.notebook-list summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-top: 12px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; transition: color .2s var(--ease-out-quart); }
-.notebook-list summary::-webkit-details-marker { display: none; }
-.notebook-list summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 6px 0 auto; border: solid var(--color-text-secondary); border-width: 0 1.7px 1.7px 0; transform: rotate(45deg); transition: transform .25s var(--ease-out-quart), margin .25s var(--ease-out-quart); }
-.notebook-list[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
-.notebook-list summary:hover { color: var(--color-brand); }
-.notebook-list summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-.notebook-list summary .badge { font-weight: 500; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.notebook-list > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-top: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: color .2s var(--ease-out-quart); list-style: none; }
+.notebook-list > summary::-webkit-details-marker { display: none; }
+/* The same arrow as each saved word's row, at the line's end. */
+.notebook-list > summary::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 3px 3px auto; border: solid var(--color-text-secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.notebook-list[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.notebook-list > summary:hover { color: var(--color-brand); }
+.notebook-list > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
+.notebook-list > summary .badge { font-weight: 500; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .summary-count { min-width: 22px; padding: 0 7px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .notebook-list > .status { padding: 8px 0 4px; }
 .items:not(.paged) { gap: 0; margin-top: 4px; }
@@ -872,7 +873,7 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 /* The student lookup results are not a notebook container; their resubmit form follows the viewport. */
 @media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 360px) { .head-icon { display: none; } .notebook-head { gap: 10px; } }
-@media (prefers-reduced-motion: reduce) { .refresh.busy svg, .status.loading::before { animation: none; } .import-actions > button, .notebook-list summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .refresh.busy svg, .status.loading::before { animation: none; } .import-actions > button { transition: none; } }
 .photo-button { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; font-size: 13px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .photo-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height: min(84dvh, 740px); padding:0; margin:auto; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:0 18px 60px rgb(0 0 0 / .18); }
 .photo-dialog[open] { display:flex; flex-direction:column; }

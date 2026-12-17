@@ -422,7 +422,12 @@ button:disabled { opacity: .54; cursor: not-allowed; }
   .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
-summary { cursor: pointer; padding-block: 10px; }
+/* Disclosures carry the same down/up arrow as 查看题干, not the browser's triangle. */
+summary { display: flex; align-items: center; gap: 6px; padding-block: 10px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
@@ -490,7 +495,7 @@ summary { cursor: pointer; padding-block: 10px; }
 }
 .question-statement { max-width: 78ch; margin: 0 0 12px; padding: 8px 12px; border-inline-start: 2px solid var(--line); font: 400 1rem/1.75 var(--font-sans); }
 .analysis-details { margin-top: 4px; }
-.analysis-details summary { min-height: 44px; color: var(--color-brand); font-size: 14px; }
+.analysis-details summary { width: fit-content; min-height: 44px; color: var(--color-brand); font-size: 14px; }
 .analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 
