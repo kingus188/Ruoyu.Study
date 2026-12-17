@@ -31,7 +31,7 @@
       </details>
       <p v-if="snapshot.items.length === 0" class="empty-note" :class="{ stale: loading }">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-        {{ snapshot.total === 0 ? `近 ${snapshot.thresholds.windowDays} 天没有易错词义` : '本页暂无易错词义' }}
+        {{ snapshot.total === 0 && snapshot.page === 1 ? `近 ${snapshot.thresholds.windowDays} 天没有易错词义` : '本页暂无易错词义' }}
       </p>
       <div v-else class="meaning-list" :class="{ stale: loading }">
         <article v-for="(item, index) in snapshot.items" :key="JSON.stringify([snapshot.page, item.wordKey, item.meaningKey])" class="meaning-card" :style="{ '--i': index }">
@@ -77,7 +77,7 @@
       </div>
       <nav v-if="pageCount > 1 || snapshot.page > 1" class="pagination" aria-label="易错词分页">
         <button type="button" class="prev" aria-label="上一页易错词" :disabled="loading || snapshot.page <= 1" @click="goPage(snapshot.page - 1)">上一页</button>
-        <span>第 <b>{{ snapshot.page }}</b> / {{ pageCount }} 页 · 共 {{ snapshot.total }} 个词义</span>
+        <span>第 <b>{{ snapshot.page }}</b> / {{ Math.max(pageCount, snapshot.page) }} 页 · 共 {{ snapshot.total }} 个词义</span>
         <button type="button" class="next" aria-label="下一页易错词" :disabled="loading || snapshot.page * snapshot.size >= snapshot.total" @click="goPage(snapshot.page + 1)">下一页</button>
       </nav>
     </template>
@@ -108,6 +108,8 @@ const statusText = computed(() => loading.value ? '正在读取易错词…' : '
 /** A new page starts from its first meaning: bring the heading back into view (it sits under the sticky tabs). */
 const goPage = async (page: number) => {
   await load(page)
+  // Only the page that was asked for scrolls: a dropped read (newer request, student switch) leaves the drawer alone.
+  if (snapshot.value?.page !== page && !error.value) return
   await nextTick()
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   head.value?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
@@ -133,7 +135,8 @@ const directionsOf = (item: VocabularyErrorProneItem) => [
 p { margin: 0; font-size: 12px; line-height: 1.7; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .stale { opacity: .55; transition: opacity .2s var(--ease-out-quart); }
 
-/* Heading: title, window and total, refresh at the line end. scroll-margin keeps it clear of the sticky status tabs. */
+/* Heading: title, window and total, refresh at the line end.
+   scroll-margin keeps it clear of the sticky status tabs in VocabularyLearningStatus.vue (about 74px tall): change both together. */
 .section-head { display: flex; align-items: baseline; gap: 10px; scroll-margin-top: 84px; }
 h3 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: 0.03em; }
 .section-count { font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
@@ -246,7 +249,7 @@ details[open] > .more-body, details[open] > .basis-body { animation: reveal .25s
 
 @keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes grow { from { transform: scaleX(0); } }
-@keyframes ring-in { from { opacity: 0; transform: rotate(-30deg) scale(.9); } }
+@keyframes ring-in { from { opacity: 0; transform: scale(.85); } }
 @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
