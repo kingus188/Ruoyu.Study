@@ -645,7 +645,10 @@ test('homework readiness names what blocks creation and the quick picks fill dat
 
     c.ui.switchTaskType('periodic')
     c.ui.periodDays.value = ''
-    assert.ok(labels().includes('填写打卡天数'))
+    assert.ok(labels().includes('填写打卡天数（整数）'))
+    c.ui.periodDays.value = 2.5
+    assert.equal(c.ui.canSubmit.value, false)
+    assert.ok(labels().includes('填写打卡天数（整数）'))
     assert.equal(c.ui.periodRange.value, null)
     c.ui.stepDays(-1)
     assert.equal(c.ui.periodDays.value, 1)

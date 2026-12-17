@@ -122,8 +122,6 @@
 .homework-form-drawer .grading-option { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .homework-form-drawer .grading-option:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-form-drawer .max-score-field { grid-template-columns: auto 100px auto; justify-content: start; }
-.homework-form-drawer .hw-type-tabs { margin-bottom: 24px; }
-.homework-form-drawer .hw-type-tabs .segmented-btn { min-height: 42px; }
 .homework-form-drawer button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .homework-form-drawer button:disabled { cursor: not-allowed; }
 

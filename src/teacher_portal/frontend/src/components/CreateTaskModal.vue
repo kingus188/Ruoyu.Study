@@ -140,7 +140,7 @@
               <label for="new-homework-deadline">截止日期<span class="hw-optional">可选</span></label>
             </div>
             <div class="date-line">
-              <input id="new-homework-deadline" v-model="deadline" type="date" :min="today" :data-empty="!deadline || undefined" class="hw-input hw-input--date" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
+              <input id="new-homework-deadline" v-model="deadline" type="date" :data-empty="!deadline || undefined" class="hw-input hw-input--date" :disabled="isSubmitting" aria-describedby="new-homework-deadline-hint" />
               <div class="date-chips" role="group" aria-label="常用日期">
                 <button
                   v-for="preset in deadlinePresets"
@@ -610,14 +610,17 @@ const deadlineHint = computed(() => {
   return `${longDate(deadline.value)}23:59 截止 · ${relative}`
 })
 
+// The API takes whole days; v-model.number leaves '' or a fraction when the field holds one.
+const validPeriodDays = (days: unknown): days is number => Number.isInteger(days) && (days as number) >= 1
+
 function stepDays(delta: number) {
   const current = Number.isFinite(periodDays.value) && periodDays.value >= 1 ? Math.floor(periodDays.value) : 0
   periodDays.value = Math.max(1, current + delta)
 }
 
 const periodRange = computed(() => {
-  const days = Number(periodDays.value)
-  if (!parseDate(startDate.value) || !Number.isInteger(days) || days < 1) return null
+  const days = periodDays.value
+  if (!parseDate(startDate.value) || !validPeriodDays(days)) return null
   return { from: shortDate(startDate.value), to: shortDate(addDays(startDate.value, days - 1)), days }
 })
 
@@ -660,7 +663,7 @@ const missingItems = computed(() => {
   if (!title.value.trim()) items.push({ label: '填写作业标题', field: '#new-homework-title' })
   if (taskType.value === 'periodic') {
     if (!startDate.value) items.push({ label: '选择开始日期', field: '#new-homework-start' })
-    if (!(periodDays.value >= 1)) items.push({ label: '填写打卡天数', field: '#new-homework-days' })
+    if (!validPeriodDays(periodDays.value)) items.push({ label: '填写打卡天数（整数）', field: '#new-homework-days' })
   }
   if (taskType.value === 'normal' && worksheetCount.value && !worksheetId.value) items.push({ label: '等待题单生成' })
   if (attachmentDraft.value.busy) items.push({ label: '等待图片上传完成' })
@@ -729,7 +732,7 @@ const canSubmit = computed(() => {
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (taskType.value === 'normal' && gradingType.value === 'Points' && !isValidMaxScore(maxScore.value)) return false
   if (taskType.value === 'periodic') {
-    if (periodDays.value < 1) return false
+    if (!validPeriodDays(periodDays.value)) return false
     if (!startDate.value) return false
   }
   return true
