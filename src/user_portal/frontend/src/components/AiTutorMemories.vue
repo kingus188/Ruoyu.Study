@@ -7,7 +7,7 @@
     <article v-for="item in items" :key="item.id">
       <template v-if="editing === item.id">
         <label>记忆内容<textarea v-model="content" :disabled="busy" rows="3" /></label>
-        <label>性质<select v-model="kind" :disabled="busy"><option value="fact">事实（学生自述）</option><option value="inference">推断（待验证）</option></select></label>
+        <label>性质<select v-model="kind" class="ip-select" :disabled="busy"><option value="fact">事实（学生自述）</option><option value="inference">推断（待验证）</option></select></label>
         <div><button type="button" :disabled="busy" @click="saveEdit(item)">保存更正</button><button type="button" :disabled="busy" @click="editing = null">取消</button></div>
       </template>
       <template v-else>

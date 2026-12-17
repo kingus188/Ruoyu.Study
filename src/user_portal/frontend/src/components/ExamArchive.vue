@@ -31,7 +31,7 @@
     <template v-if="selected && (!selected.subject || error || analysisCounts || hasMistakes)" #side>
       <div v-if="!selected.subject" class="assign">
         <label>学科
-          <select aria-label="设置试卷学科" :disabled="busy" value="" @change="assignSubject">
+          <select class="ip-select" aria-label="设置试卷学科" :disabled="busy" value="" @change="assignSubject">
             <option value="" disabled>选择学科</option>
             <option v-for="(name, i) in subjects.slice(1)" :key="name" :value="i + 1">{{ name }}</option>
           </select>
@@ -75,7 +75,7 @@
         <div class="fields">
           <label>考试名称<input v-model.trim="title" maxlength="100" placeholder="例如：十二月月考" /></label>
           <div class="pair">
-            <label>学科<select v-model="examSubject" aria-label="学科">
+            <label>学科<select v-model="examSubject" class="ip-select" aria-label="学科">
               <option :value="null">未填写</option>
               <option v-for="(name, i) in subjects.slice(1)" :key="name" :value="i + 1">{{ name }}</option>
             </select></label>

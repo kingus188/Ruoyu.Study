@@ -13,7 +13,7 @@
     </template>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
-    <nav v-if="studentTabs" ref="studentTabsNav" class="segmented-bar" role="tablist" aria-label="学生背单词">
+    <nav v-if="studentTabs" ref="studentTabsNav" v-glide class="segmented-bar" role="tablist" aria-label="学生背单词">
       <button
         v-for="tab in STUDENT_TABS"
         :key="tab.id"
@@ -66,7 +66,7 @@
     </div>
 
     <!-- Segmented: 通用作业 / 打卡任务 / 背单词 -->
-    <div v-if="initialTaskType !== 'vocabulary'" class="segmented-bar hw-type-tabs" role="group" aria-label="作业类型">
+    <div v-if="initialTaskType !== 'vocabulary'" v-glide class="segmented-bar hw-type-tabs" role="group" aria-label="作业类型">
       <button
         class="segmented-btn"
         :class="{ active: taskType === 'normal' }"
@@ -110,7 +110,7 @@
     <template v-if="taskType !== 'vocabulary'">
       <div v-if="teacherSubjects.length > 1" class="hw-field">
         <label for="new-homework-subject" class="hw-label"><span>学科 <span class="required-mark">*</span></span></label>
-        <select id="new-homework-subject" v-model="selectedSubjectValue" class="hw-input" :disabled="isSubmitting">
+        <select id="new-homework-subject" v-model="selectedSubjectValue" class="hw-input ip-select" :disabled="isSubmitting">
           <option :value="null" disabled>请选择学科</option>
           <option v-for="subj in teacherSubjects" :key="subj" :value="subj">{{ getSubjectName(subj) }}</option>
         </select>
@@ -249,6 +249,7 @@ import WorksheetPicker from './WorksheetPicker.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
 
 import { ref, computed, watch, onUnmounted } from 'vue'
+import { vGlide } from '@shared/utils/glide'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import HomeworkGradingFields from './HomeworkGradingFields.vue'
@@ -993,6 +994,8 @@ const handleSubmit = async () => {
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-subtle);
   margin-bottom: 20px;
+  --glide-bg: var(--color-brand);
+  --glide-radius: var(--radius-sm);
 }
 
 .segmented-bar.segmented-sm {
@@ -1009,7 +1012,7 @@ const handleSubmit = async () => {
   font-weight: 500;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
+  transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color 0.2s var(--ease-out-quart);
   white-space: nowrap;
 }
 
@@ -1022,6 +1025,9 @@ const handleSubmit = async () => {
   background: var(--color-brand);
   color: var(--color-surface-elevated);
 }
+
+/* The ink block glides to the chosen tab (ink-paper.css). */
+.segmented-bar[data-glide] .segmented-btn.active { background: transparent; }
 
 .segmented-sm .segmented-btn {
   padding: 6px 10px;

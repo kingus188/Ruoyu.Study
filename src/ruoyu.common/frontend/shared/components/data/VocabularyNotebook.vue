@@ -103,7 +103,7 @@
                     </div>
                     <span v-if="row.choice !== SUBMIT && (chosenMeaning(row) || row.meaning)" class="candidate-definition">{{ [chosenMeaning(row)?.partOfSpeech ?? row.partOfSpeech, chosenMeaning(row)?.meaning ?? row.meaning].filter(Boolean).join(' ') }}</span>
                     <small v-if="row.recognized" class="revision">照片上是「{{ row.recognized }}」，已按拼写改正</small>
-                    <select v-if="row.meanings.length" v-model="row.choice" :disabled="candidateBusy" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
+                    <select v-if="row.meanings.length" v-model="row.choice" class="ip-select" :disabled="candidateBusy" @change="row.checked = !chosenInNotebook(row)" :aria-label="`${row.word} 的释义`">
                       <option v-if="row.state === 'choose'" value="" disabled>请选择一个释义</option>
                       <option v-for="meaning in row.meanings" :key="meaning.meaningId" :value="meaning.meaningId">{{ [meaning.partOfSpeech, meaning.meaning].filter(Boolean).join(' ') }}（{{ meaning.bookName }}{{ inNotebook(meaning.wordKey, meaning.meaningKey) ? ' · 已在生词本' : '' }}）</option>
                       <option :value="SUBMIT">{{ row.hasPrintedMeaning ? '都不对，用照片上的释义提交审核' : '没有合适的释义，自己填写' }}</option>

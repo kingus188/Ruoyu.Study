@@ -234,6 +234,28 @@ input[type="date"]:disabled::-webkit-calendar-picker-indicator {
   cursor: default;
 }
 
+/* Drop-down fields: <select class="ip-select">. The browser's bold black arrow, hugging the border,
+   gives way to a thin chevron in the date icon's ink with room to breathe; the native option list stays.
+   `:not(#ip-select)` lifts the rule above a component's own scoped field rule (whose `padding` or
+   `background` shorthand would otherwise drop the chevron) while touching only these longhands.
+   A select on a dark surface sets --ip-select-chevron; a borderless one sets --ip-select-inset: 0px. */
+.ip-select:not(#ip-select) {
+  --ip-select-inset-end: var(--ip-select-inset, 12px);
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: calc(var(--ip-select-inset-end) + 24px);
+  background-image: var(--ip-select-chevron, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d776f' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"));
+  background-repeat: no-repeat;
+  background-position: right var(--ip-select-inset-end) center;
+  background-size: 16px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.ip-select:not(#ip-select):disabled {
+  cursor: not-allowed;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--color-text-muted);
@@ -577,6 +599,55 @@ textarea::placeholder {
 [data-scroll-fade="both"] {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-size), #000 calc(100% - var(--scroll-fade-size)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade-size), #000 calc(100% - var(--scroll-fade-size)), transparent);
+}
+
+/* Segmented switches and tab rows: <div v-glide …> or <nav v-glide="'line'" …> (`@shared/utils/glide`).
+   One marker slides to the chosen item, so the eye follows the change instead of seeing one item
+   switch off and another switch on. The row's `::before` is the marker, painted under its items.
+   Components colour it with --glide-bg / --glide-shadow / --glide-radius and time their label colour
+   with --glide-duration so a light label never sits on the old, empty spot. */
+[data-glide] {
+  --glide-duration: 0.36s;
+  position: relative;
+  isolation: isolate;
+}
+
+[data-glide]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--glide-w, 0px);
+  height: var(--glide-h, 0px);
+  border-radius: var(--glide-radius, var(--radius-full));
+  background: var(--glide-bg, var(--color-surface-elevated));
+  box-shadow: var(--glide-shadow, none);
+  transform: translate(var(--glide-x, 0px), var(--glide-y, 0px));
+  pointer-events: none;
+  transition:
+    transform var(--glide-duration) var(--ease-out-expo),
+    width var(--glide-duration) var(--ease-out-expo),
+    height var(--glide-duration) var(--ease-out-expo),
+    opacity 0.2s var(--ease-out-quart);
+}
+
+/* An underline on the row's bottom rule, the same 2px stroke the tabs drew for themselves. */
+[data-glide-kind="line"][data-glide]::before {
+  top: auto;
+  bottom: -1px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--glide-bg, var(--color-brand));
+  transform: translateX(var(--glide-x, 0px));
+}
+
+[data-glide="pending"]::before { transition: none; }
+[data-glide="none"]::before { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-glide] { --glide-duration: 0s; }
+  [data-glide]::before { transition: none; }
 }
 
 .global-spinner {
