@@ -551,8 +551,10 @@ const icons: Record<string, string> = {
 .teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
 .teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
+/* On a phone the avatar alone opens the account menu, in both portals: the current student's name gets the room
+   that the account's name (教职) or the 学生 label beside the 学 avatar would take. */
 @media (max-width: 600px) {
-  .portal-topbar:has(.student-switch) .teacher-identity { display: none; }
+  .portal-topbar:has(.student-switch) :is(.teacher-identity, .account-site-label) { display: none; }
   .topbar-account { min-width: 44px; justify-content: center; }
 }
 .portal-topbar button[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-brand); }

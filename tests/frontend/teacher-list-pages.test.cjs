@@ -648,3 +648,15 @@ test('a failed list read shows the retry line without the empty state', async ()
     } finally { stale.stop() }
   } finally { h.stop() }
 })
+
+// The row lays itself out by its own width: a tablet in portrait (a row of about 740px) keeps the one-line
+// desktop row like the student list, and only a phone-width row drops its actions under the title.
+test('homework rows stack by their own width, not by the viewport', () => {
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
+  assert.match(sfc, /\.homework-card-shell \{[^}]*container: homework-row \/ inline-size;/, 'each row is a size container')
+  const stacked = sfc.match(/@container homework-row \(max-width: (\d+)px\) \{[\s\S]*?grid-template-areas: "mark main" "mark trail";/)
+  assert.ok(stacked, 'a narrow row puts the trail under the title')
+  assert.ok(Number(stacked[1]) < 700, 'a 768px tablet row stays on one line')
+  assert.ok(Number(stacked[1]) >= 400, 'a phone row still stacks')
+  assert.doesNotMatch(sfc, /@media \(max-width: 1023px\)/, 'the viewport no longer decides the row layout')
+})
