@@ -52,7 +52,7 @@
             <p class="note">覆盖针对所有已保存记录，包含本页以外及已掌握词义；缺失历史不补算，可能漏掉仅因缺失记录达到阈值的词义。</p>
           </div>
         </details>
-        <p v-if="errorProne.items.length === 0" class="empty">当前页没有符合条件的易错词义</p>
+        <p v-if="errorProne.items.length === 0" class="empty" :class="{ stale: errorProneLoading }">当前页没有符合条件的易错词义</p>
         <div v-else class="panel meaning-list" :class="{ stale: errorProneLoading }">
           <article v-for="(item, index) in errorProne.items" :key="JSON.stringify([errorProne.page, item.wordKey, item.meaningKey])" class="meaning-card" :style="{ '--i': index }">
             <div class="word">
@@ -74,9 +74,9 @@
             </details>
           </article>
         </div>
-        <nav v-if="errorProne.page > 1 || errorProne.total > errorProne.size" class="pagination" aria-label="易错词分页">
+        <nav v-if="errorProne.page > 1 || (errorProne.size > 0 && errorProne.total > errorProne.size)" class="pagination" aria-label="易错词分页">
           <button class="prev" :disabled="errorProneLoading || errorProne.page <= 1" @click="goPage(errorProne.page - 1)">上一页</button>
-          <span>第 <b>{{ errorProne.page }}</b> / {{ Math.max(1, Math.ceil(errorProne.total / errorProne.size)) }} 页 · 共 {{ errorProne.total }} 个词义</span>
+          <span>第 <b>{{ errorProne.page }}</b> / {{ errorProne.size > 0 ? Math.max(1, Math.ceil(errorProne.total / errorProne.size)) : errorProne.page }} 页 · 共 {{ errorProne.total }} 个词义</span>
           <button class="next" :disabled="errorProneLoading || errorProne.page * errorProne.size >= errorProne.total" @click="goPage(errorProne.page + 1)">下一页</button>
         </nav>
       </template>
@@ -181,7 +181,8 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min
 dt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); white-space: nowrap; }
 dt i { flex: none; width: 8px; height: 8px; border-radius: 3px; background: var(--stage); }
 dd { margin: 4px 0 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
-/* Pointing at a stage, in the legend or the bar, brings it forward. */
+/* Pointing at a stage, in the legend or the bar, brings it forward (pointer devices only, so a tap never leaves it stuck). */
+@media (hover: hover) {
 .stage-block:has(.stages > div:hover) .stage-bar i,
 .stage-bar:has(i:hover) i { opacity: .28; }
 .stage-block:has(.stages > .new:hover) .stage-bar .new, .stage-block:has(.stages > .learning:hover) .stage-bar .learning,
@@ -190,6 +191,7 @@ dd { margin: 4px 0 0; font-family: var(--font-display); font-size: 24px; font-we
 .stage-block:has(.stage-bar .new:hover) .stages > div:not(.new), .stage-block:has(.stage-bar .learning:hover) .stages > div:not(.learning),
 .stage-block:has(.stage-bar .familiar:hover) .stages > div:not(.familiar), .stage-block:has(.stage-bar .mastered:hover) .stages > div:not(.mastered),
 .stages:has(> div:hover) > div:not(:hover) { opacity: .45; }
+}
 .overview > details { padding: 11px 20px; border-top: 1px solid var(--color-border-subtle); background: color-mix(in srgb, var(--color-text-primary) 2%, transparent); }
 
 @container (min-width: 680px) {
