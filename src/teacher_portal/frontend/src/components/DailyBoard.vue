@@ -1,6 +1,6 @@
 <template>
   <section class="daily-board" aria-label="日常：全班学生">
-    <nav class="dz-tabs" role="tablist" aria-label="每日学习模块">
+    <nav v-glide="'line'" class="dz-tabs" role="tablist" aria-label="每日学习模块">
       <button
         v-for="tab in tabs"
         :key="tab.id"
@@ -85,7 +85,7 @@
         </section>
 
         <div class="dz-toolbar">
-          <div class="dz-filters" role="group" aria-label="筛选">
+          <div v-glide class="dz-filters" role="group" aria-label="筛选">
             <button v-for="item in filters" :key="item.id" type="button" class="dz-filter" :class="{ on: filter === item.id }" :aria-pressed="filter === item.id" @click="setFilter(item.id)">
               {{ item.label }}<span>{{ item.count }}</span>
             </button>
@@ -262,6 +262,7 @@ import { ref, computed, watch } from 'vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
+import { vGlide } from '@shared/utils/glide'
 import { useAuth } from '@/composables/useAuth'
 import { useDailyRoster } from '@/composables/useDailyRoster'
 import { planSegments } from '@/composables/useVocabulary'
@@ -542,7 +543,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-tab:hover { color: var(--color-text-secondary); }
 .dz-tab.on { color: var(--color-text-primary); }
 .dz-tab.on small { color: var(--color-brand); }
-.dz-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-brand); }
+.dz-tabs:not([data-glide]) .dz-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-brand); }
 .dz-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .dz-asof { margin-left: auto; padding-bottom: 13px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
 
@@ -596,12 +597,15 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
 /* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
-.dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; }
-.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
+.dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; --glide-bg: var(--color-brand); }
+.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color .2s var(--ease-out-quart); }
 .dz-filter span { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .dz-filter:hover { background: var(--color-surface-subtle); }
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
+/* The ink pill glides to the chosen filter (ink-paper.css); the label turns light in step with it. */
+.dz-filters[data-glide] .dz-filter.on { background: transparent; }
+.dz-filter span { transition: color var(--glide-duration, .2s) var(--ease-out-expo); }
 
 /* roster: cards on a narrow board, a table once the board itself is 884px wide */
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }

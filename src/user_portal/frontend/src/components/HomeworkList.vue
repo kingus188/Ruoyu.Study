@@ -8,13 +8,13 @@
           <span aria-hidden="true">至</span>
           <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
         </div>
-        <div class="homework-shortcuts" role="group" aria-label="快捷日期范围">
+        <div v-glide class="homework-shortcuts" role="group" aria-label="快捷日期范围">
           <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="shortcut-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
         </div>
         <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
         <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
       </div>
-      <div class="status-tabs" role="group" aria-label="作业状态">
+      <div v-glide="'line'" class="status-tabs" role="group" aria-label="作业状态">
         <button
           v-for="opt in statusFilters"
           :key="opt.value"
@@ -89,6 +89,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { vGlide } from '@shared/utils/glide'
 import type { HomeworkView } from '@/composables/useHomework'
 import { useHomeworkList } from '@/composables/useHomeworkList'
 import { useLinkedHomework } from '@/composables/useLinkedHomework'
@@ -226,6 +227,7 @@ defineExpose({
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
   box-shadow: inset 0 0 0 1px var(--color-border-subtle, var(--color-border));
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
 }
 .shortcut-btn {
   min-height: 30px;
@@ -241,6 +243,8 @@ defineExpose({
   transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
 .shortcut-btn.active { background: var(--color-surface-elevated); color: var(--color-brand); font-weight: 600; box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+/* With the gliding thumb (ink-paper.css) the raised paper slides between the shortcuts. */
+.homework-shortcuts[data-glide] .shortcut-btn.active { background: transparent; box-shadow: none; }
 .shortcut-btn:focus-visible, .status-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-range-help { grid-area: help; justify-self: end; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
 .homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
@@ -306,6 +310,8 @@ defineExpose({
 .status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 .status-tab.active .status-tab-label { color: var(--color-text-primary); font-weight: 600; }
 .status-tab.active::after { opacity: 1; transform: scaleX(1); }
+/* One underline slides along the rule (ink-paper.css) instead of each tab drawing its own. */
+.status-tabs[data-glide] .status-tab::after { display: none; }
 .status-tab.active .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-green-bg); color: var(--color-brand); }
 .status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 @media (hover: hover) {

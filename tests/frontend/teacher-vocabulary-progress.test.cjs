@@ -30,6 +30,8 @@ function harness({realEnums=false,realLogin=false}={}){
   if(name==='./useHomework'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/composables/useHomework.ts','utf8')));return cache.get(name)}
   if(name.startsWith('@/composables/')){if(!cache.has(name))cache.set(name,load(fs.readFileSync(frontend+'/src/'+name.slice(2)+'.ts','utf8')));return cache.get(name)}
   if(name.endsWith('.vue'))return {default:{render:()=>null}}
+  // The setup under test never renders the template, so the gliding-marker directive is inert here.
+  if (name === '@shared/utils/glide') return { vGlide: {} }
   throw new Error('Unexpected import '+name)
  }
  auth=load(fs.readFileSync(frontend+'/src/composables/useAuth.ts','utf8')).useAuth();auth.isLoggedIn.value=true;auth.selectedStudent.value={id:student,name:'Alice',grade:8};auth.selectedSubject.value=3;auth.teacherSubjects.value=[3]

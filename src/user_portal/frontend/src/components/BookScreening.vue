@@ -29,7 +29,7 @@
     <template v-if="s.view === 'books'">
       <div class="heading"><strong>选择筛查词书</strong><button class="link" @click="s.close">返回</button></div>
       <label for="screen-book">{{ s.active ? '当前词书的进度已保存，换回来可以继续。' : '每次筛查一本书，进度自动保存。' }}</label>
-      <select id="screen-book" v-model="s.selectedBook" :disabled="s.busy">
+      <select id="screen-book" class="ip-select" v-model="s.selectedBook" :disabled="s.busy">
         <option disabled value="">请选择词书</option>
         <option v-for="book in s.books" :key="book.id" :value="book.id">{{ book.bookName }}</option>
       </select>

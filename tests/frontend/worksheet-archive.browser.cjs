@@ -23,13 +23,14 @@ async function run() {
         const ok = data => route.fulfill({ json: { success: true, data } })
         if (request.method() === 'PUT') {
           saves.push({ id: parts[0], ...request.postDataJSON() })
-          sheet = { id: parts[0], pageCount: 2, createdAt: '2026-12-12T10:35:00Z' }
+          // A fresh save stays among the uploads that still need the learner.
+          sheet = { id: parts[0], pageCount: 2, createdAt: new Date(Date.now() - 3600000).toISOString() }
           if (interrupted) { interrupted = false; return route.fulfill({ status: 503, json: { success: false } }) }
           return ok(sheet)
         }
         if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: photos[Number(parts[2]) - 1].buffer })
         if (secondPage && new URL(request.url()).searchParams.get('page') === '1') {
-          return ok({ items: [{ id: 'newer', pageCount: 1, createdAt: '2026-12-13T10:35:00Z' }], hasMore: true })
+          return ok({ items: [{ id: 'newer', pageCount: 1, createdAt: new Date().toISOString(), resultTotal: 2, resultIncorrect: 0, resultUncertain: 0, analysisJob: null }], hasMore: true })
         }
         return ok({ items: sheet ? [sheet] : [], hasMore: false })
       })
@@ -39,6 +40,16 @@ async function run() {
       await page.getByLabel('密码', { exact: true }).fill('fixture-password')
       await page.locator('button[type=submit]').click()
       const button = name => page.getByRole('button', { name, exact: true })
+      // Finished uploads leave the page and stay in the full history.
+      const inline = page.locator('.worksheet-archive > .sheets .sheet-row')
+      const history = page.getByRole('dialog', { name: '全部上传记录' })
+      const finished = history.locator('.sheet-row').filter({ hasText: '2 张照片' })
+      const openHistory = async () => { await button('全部上传记录').click(); await history.waitFor() }
+      const closeHistory = async () => { await button('关闭全部上传记录').click(); await history.waitFor({ state: 'detached' }) }
+      const allClear = async () => {
+        await page.getByText('目前没有待处理的上传', { exact: true }).waitFor()
+        assert.equal(await inline.count(), 0)
+      }
       await page.locator('.worksheet-archive').waitFor()
       for (const i of [1, 2]) {
         const png = await page.evaluate(n => {
@@ -93,7 +104,7 @@ async function run() {
       // Simulate publication by an external worker after upload.
       Object.assign(sheet, { analysisJob: 'sample-job', resultTotal: 3, resultIncorrect: 1, resultUncertain: 1 })
       secondPage = width === 1280
-      const row = page.locator('.sheet-row').last()
+      const row = inline.last()
       const decisions = []
       const remove = width === 390
       let firstStatus = 1
@@ -114,7 +125,13 @@ async function run() {
         return route.fulfill({ json: { success: true, data: { success: true, jobArchived: true, questionId: 'q3', version: 3 } } })
       })
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-      if (secondPage) await page.locator('.worksheet-archive .more').click()
+      if (secondPage) {
+        // Older pages load in the history; a pending group found there joins the page.
+        await openHistory()
+        await history.locator('.more').click()
+        await finished.waitFor()
+        await closeHistory()
+      }
       await row.getByText('待审核').waitFor()
       assert.doesNotMatch(await row.innerText(), /判错|待核实/)
       assert.deepEqual(jobs, [])
@@ -148,14 +165,19 @@ async function run() {
       await button(remove ? '移除' : '确认').click()
       assert.doesNotMatch(await review.innerText(), /本次上传将从列表移除/)
       await button(remove ? '确定移除' : '确定收录').click()
-      await row.getByText('已完成').waitFor()
+      await allClear()
       assert.deepEqual(decisions, [remove ? 'remove-mistake' : 'review'])
-      assert.doesNotMatch(await row.innerText(), /判错|待核实|待审核/)
+      await openHistory()
+      await finished.getByText('已完成').waitFor()
+      assert.doesNotMatch(await finished.innerText(), /判错|待核实|待审核/)
       secondPage = false
       await page.reload()
-      await row.getByText('已完成').waitFor()
+      await allClear()
+      await openHistory()
+      await finished.getByText('已完成').waitFor()
       const jobReads = jobs.length
-      await row.click()
+      await finished.click()
+      await history.waitFor({ state: 'detached' })
       assert.equal(await checkDetail('已完成'), uploadHeader)
       assert.doesNotMatch(await review.innerText(), /待审核|判错|待核实|查看识别结果|显示已确认/)
       assert.equal(await review.locator('.question').count(), 0)
@@ -165,22 +187,26 @@ async function run() {
       await button('查看原图').click()
       await button('关闭大图').click()
       await button('← 返回上传记录').click()
-      await row.getByText('已完成').waitFor()
+      await allClear()
       assert.equal(jobs.length, jobReads)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       Object.assign(sheet, { resultTotal: 0, resultIncorrect: 0, resultUncertain: 0 })
       await page.reload()
-      await row.getByText('已完成').waitFor()
-      assert.doesNotMatch(await row.innerText(), /全部正确|待审核/)
+      await allClear()
+      await openHistory()
+      await finished.getByText('已完成').waitFor()
+      assert.doesNotMatch(await finished.innerText(), /全部正确|待审核/)
       Object.assign(sheet, { analysisJob: 'all-correct', resultTotal: 3 })
       const requested = width === 1280
       await page.route('**/extractions/all-correct?*', route => route.fulfill({ json: { success: true, data: {
         summary: { collected: requested ? 1 : 0 },
       } } }))
       await page.reload()
-      await row.getByText(requested ? '待审核' : '已完成').waitFor()
+      const checked = requested ? row : finished
+      if (!requested) { await allClear(); await openHistory() }
+      await checked.getByText(requested ? '待审核' : '已完成').waitFor()
       // Finish the enabled page's lazy cover request before counting reads on the disabled page.
-      await row.locator('.cover img').waitFor()
+      await checked.locator('.cover img').waitFor()
       let readsWhileDisabled = 0
       await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
         enabled: false, canUpload: false, canReview: false, worksheetArchives: true,

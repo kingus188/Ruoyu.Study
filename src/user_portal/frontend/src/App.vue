@@ -102,7 +102,7 @@
           <TextbookAudio />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
-          <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
+          <nav v-glide="'line'" class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
@@ -201,6 +201,7 @@ import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
 import { parseStudentLink, stripStudentLink, type StudentLink } from '@shared/utils/studentLink'
+import { vGlide } from '@shared/utils/glide'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
@@ -550,7 +551,7 @@ const dismissTip = () => {
   font-weight: 600;
 }
 
-.vocabulary-tabs button.active::after {
+.vocabulary-tabs:not([data-glide]) button.active::after {
   content: "";
   position: absolute;
   left: 0;

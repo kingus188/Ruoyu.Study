@@ -1,5 +1,5 @@
 <template>
-  <select v-model="value">
+  <select v-model="value" class="ip-select">
     <option value="">不指定词性</option>
     <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
   </select>
