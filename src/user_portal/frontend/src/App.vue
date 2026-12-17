@@ -67,9 +67,9 @@
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
-        <template #processing="{ openJob, archiveRefresh, options }">
+        <template #processing="{ openWorksheet, archiveRefresh, options }">
           <WorksheetArchive v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
-            :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @review="openJob" />
+            :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @open="openWorksheet" />
           <RecordList v-show="uploads?.totalCount" ref="uploads" category="pending" embedded compact-empty
             :extraction-jobs="[]" @upload-statuses="uploadStatuses = $event"
             @reupload="startResubmission" @need-select-student="openStudentSelector" />

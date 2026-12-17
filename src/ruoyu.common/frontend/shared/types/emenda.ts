@@ -6,6 +6,13 @@ export interface EmendaOptions {
   canReadOriginals?: boolean
   reviewSubjects?: number[]
 }
+export interface WorksheetUpload {
+  id: string
+  createdAt: string
+  pageCount: number
+  reviewJob: string | null
+  status: 'saved' | 'pending' | 'complete' | 'available'
+}
 export interface EmendaJob {
   reanalysisScope?: 'question' | 'upload' | null
   reanalysisStatus?: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | null

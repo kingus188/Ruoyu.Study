@@ -1,6 +1,6 @@
 import { WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView } from '../types/emenda'
+import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView, WorksheetUpload } from '../types/emenda'
 
 // Limits the workspace works within: list polling, upload intake and request payloads.
 const LIST_READ_BUDGET = 30
@@ -66,6 +66,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   const options = ref<EmendaOptions | null>(null), discoveryError = ref(''), error = ref(''), notice = ref('')
   const jobs = ref<EmendaJob[]>([]), page = ref(1), hasMore = ref(false), listing = ref(false)
   const selected = ref<EmendaJob | null>(null), detailLoading = ref(false)
+  const worksheet = ref<WorksheetUpload | null>(null)
   // Ids of uploads whose start request is in flight; the start error names the upload it belongs to.
   const startingIds = ref<string[]>([]), startError = ref(''), startErrorJob = ref('')
   const retryExhausted = computed(() => (selected.value?.attempt ?? 0) >= MAX_RETRY_ATTEMPTS || selected.value?.errorCode === 'attempts_exhausted')
@@ -118,7 +119,7 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function close() {
     ++detailEpoch; detailController.abort(); detailController = new AbortController()
-    releaseImages(); selected.value = null
+    releaseImages(); selected.value = null; worksheet.value = null
     items.value = {}; itemErrors.value = {}
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
@@ -233,6 +234,21 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       const delay = !listError.value && jobs.value.some(active) && listReadsRemaining-- > 0 ? ACTIVE_POLL_DELAY_MS : IDLE_POLL_DELAY_MS
       listPoll = window.setTimeout(() => void loadJobs(page.value, true), delay)
     }
+  }
+  function openWorksheet(row: WorksheetUpload, onReadable: () => void) {
+    if (props.reviewer || !options.value?.worksheetArchives || !visible.value) return
+    if (row.reviewJob) {
+      void openJob(row.reviewJob, false, () => {
+        if (selected.value) worksheet.value = row
+        onReadable()
+      })
+      return
+    }
+    close()
+    error.value = ''
+    notice.value = ''
+    worksheet.value = row
+    onReadable()
   }
   async function openJob(id: string, refresh = false, onReadable?: () => void) {
     if (!refresh) {
@@ -627,7 +643,9 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   function refreshVisibleJob() {
     if (document.visibilityState !== 'visible' || detailLoading.value) return
-    if (!listing.value && !writing.value && jobs.value.length) void loadJobs(page.value)
+    if (!listing.value && !writing.value && (jobs.value.length || (visible.value && options.value?.worksheetArchives && !selected.value && !worksheet.value))) {
+      void loadJobs(page.value)
+    }
   }
   watch(() => [props.studentId, props.sessionKey, props.reviewer], () => { void discover() }, { immediate: true, flush: 'sync' })
   onMounted(() => document.addEventListener('visibilitychange', refreshVisibleJob))
@@ -635,5 +653,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

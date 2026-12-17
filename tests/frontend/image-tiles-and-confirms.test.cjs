@@ -220,5 +220,5 @@ test('leaving an unsaved exam form for its source paper asks in the portal dialo
 
 test('an upload record with no recognised questions is never labelled all correct', () => {
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/WorksheetArchive.vue'), 'utf8')
-  assert.match(source, /v-if="row\.resultTotal && !row\.resultIncorrect && !row\.resultUncertain" class="tag tag-right"/)
+  assert.doesNotMatch(source, /全部正确/)
 })

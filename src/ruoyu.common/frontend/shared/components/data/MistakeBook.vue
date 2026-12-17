@@ -56,6 +56,7 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
 </script>
 
 <style scoped>
+.mistake-book:has(> .sheet-detail[open]) > .workspace-section--records { display: none; }
 .mistake-book:has(> .extraction-dialog[open]) { max-width: none; height: 100%; }
 .mistake-book:has(> .extraction-dialog[open]) > :deep(:not(.extraction-dialog)) { display: none; }
 :global(.portal-view:has(.mistake-book > .extraction-dialog[open])) { padding: 0 clamp(12px, 2vw, 32px); }

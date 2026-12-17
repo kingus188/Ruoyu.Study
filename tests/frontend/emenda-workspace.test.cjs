@@ -462,6 +462,24 @@ for (const reviewer of [true, false]) test(`authorized portal confirms once (sta
   assert.doesNotMatch(await p.html(), />\s*确认\s*<|退回此题/); p.dispose()
 })
 
+test('an unreadable worksheet review stays visible for retry and cannot imply completion', async () => {
+  const data = job({ questions: [q(), q('q2')] })
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled:true, worksheetArchives:true, canReadReviewBatch:true })
+    if (url.includes('/reviews?')) return ok({ q1: { id:'item-q1', reviewStatus:2 } })
+    if (url.includes('/q2/mistake?')) return ok({ id:'item-q2', reviewStatus:1 })
+    return routes(url, options, { job:data })
+  })
+  await flush()
+  await p.ui.openJob('job1')
+  const html = await p.html()
+  assert.match(html, /重新读取审核结果/)
+  assert.doesNotMatch(html, /已完成|data-question-id="q1"/)
+  await p.ui.loadItem(p.ui.displayedQuestions.value[0])
+  assert.equal(p.ui.pendingCount.value, 1)
+  p.dispose()
+})
+
 test('a successful confirmation collapses the card before the detail read finishes', async () => {
   const readback = deferred()
   let saved = false
