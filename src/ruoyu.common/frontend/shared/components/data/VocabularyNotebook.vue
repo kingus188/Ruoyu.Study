@@ -710,8 +710,13 @@ onUnmounted(() => { active = false; clearTimeout(membershipTimer); generation++;
 .vocabulary-notebook { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); }
 .inline-catalog { padding: 0; border: 0; background: transparent; }
 .notebook-list { border-top: 1px solid var(--color-border-subtle); }
-.notebook-list summary { padding: 12px 0 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.notebook-list[open] summary { margin-bottom: 8px; }
+.notebook-list > summary { display: flex; align-items: center; gap: 8px; padding: 12px 0 4px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.notebook-list > summary::-webkit-details-marker { display: none; }
+/* The same arrow as each saved word's row, at the line's end. */
+.notebook-list > summary::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 3px 3px auto; border: solid var(--color-text-secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.notebook-list[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.notebook-list > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
+.notebook-list[open] > summary { margin-bottom: 8px; }
 .import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .import-actions > * { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
 .import-actions svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
