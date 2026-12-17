@@ -130,7 +130,7 @@
           <button v-if="candidates.some(row => !chosenInNotebook(row))" type="button" class="primary" :disabled="!canConfirmPhoto || !readyRows.length" @click="addCandidates()">{{ readyRows.length ? `加入所选 ${readyRows.length} 个` : '加入所选' }}</button>
         </footer>
       </dialog>
-      <p v-if="searchError" class="ip-alert" role="alert">{{ searchError }} <button type="button" :disabled="searching" @click="search">重试</button></p>
+      <p v-if="searchError" class="ip-alert" role="alert">{{ searchError }} <button type="button" :disabled="searching || !keyword.trim()" @click="search">重试</button></p>
       <p v-else-if="searching" class="status loading" role="status">正在搜索词库…</p>
       <div v-else-if="searched" class="results" aria-label="词库中的释义">
         <p v-if="!exactFound" class="status miss">词库里没有「{{ searchedKeyword }}」{{ groups.length ? '，下面是拼写相近的词' : '' }}。</p>
