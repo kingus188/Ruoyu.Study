@@ -288,7 +288,8 @@ async function refreshMistakes() {
 const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
   : activeTab.value === 'homework' ? homework.value?.refreshPage : undefined)
 
-const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
+// Keep the admission UUID, duplicate confirmations and page receipts with an unsaved selection.
+const workspaceMounted = computed(() => activeTab.value === 'mistakes' || worksheetDraft.value.length > 0 || !!worksheetSubmission.value)
 const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
   () => isLoggedIn.value && studentLanding.value === 'ready' ? selectedStudent.value?.id : undefined,
   () => userInfo.value?.userId, workspaceMounted, apiFetch,
