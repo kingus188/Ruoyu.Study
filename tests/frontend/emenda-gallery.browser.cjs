@@ -331,7 +331,11 @@ async function main() {
       const cards = page.locator('.record-card.type-mistake')
       async function captureList(role) {
         await cards.last().scrollIntoViewIfNeeded()
-        await cards.first().locator('.card-image img').evaluate(img => img.decode())
+        if (role === 'student') {
+          // Student cards lead with the statement; only an item without one shows the top of its crop.
+          await cards.locator('.mistake-slice img').first().evaluate(img => img.decode())
+          assert.equal(await cards.filter({ hasText: archived.questionText }).locator('img').count(), 0)
+        } else await cards.first().locator('.card-image img').evaluate(img => img.decode())
         assert.equal(await cards.getByRole('button', { name: '查看错题' }).count(), 0)
         await capture(role + '-' + width + '-list')
       }
@@ -376,7 +380,7 @@ async function main() {
       await captureList('student')
       for (const item of archivedItems) {
         const record = cards.filter({ hasText: item.questionText || item.description })
-        if (width === 390) await record.locator('.card-info').click()
+        if (width === 390) await record.locator('.mistake-body').click()
         else await record.press('Enter')
         await drawer.locator('.detail-image-wrapper img').evaluate(img => img.decode())
         assert.equal(await drawer.getByText('解题过程', { exact: true }).count(), item === archived ? 1 : 0)

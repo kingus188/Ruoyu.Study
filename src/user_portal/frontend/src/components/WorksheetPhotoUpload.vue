@@ -1,8 +1,8 @@
 <template>
-  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length, 'exam-drop': exam && !files.length, 'is-dragging': dragging }" tabindex="-1" :aria-labelledby="exam ? 'exam-heading' : 'capture-heading'"
+  <section ref="panel" class="mistake-capture ip-panel" :class="{ 'has-files': !!files.length, 'compact-drop': compact, 'is-dragging': dragging }" tabindex="-1" :aria-labelledby="exam ? 'exam-heading' : 'capture-heading'"
     :data-defer-update="busy || files.length ? '' : undefined"
     @dragenter="dragEnter" @dragleave="dragLeave" @dragover.prevent @drop.prevent="dropFiles">
-    <header v-if="!exam || files.length" class="mistake-capture-head">
+    <header v-if="!compact" class="mistake-capture-head">
       <div v-if="exam" class="mistake-capture-copy">
         <span class="mistake-capture-kicker">上传试卷</span>
         <h2 id="exam-heading">确认试卷页序</h2>
@@ -11,12 +11,7 @@
       <div v-else class="mistake-capture-copy">
         <span class="mistake-capture-kicker">上传错题<a class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a></span>
         <h2 id="capture-heading">{{ heading }}</h2>
-        <p>{{ mode ? '请按页序重新选齐整组照片。' : files.length ? '同一份材料的照片一起提交，保存后可在上传记录中查看。' : '试卷、作业、练习册都可以。同一份材料的照片一起上传，保存后可在上传记录中查看。' }}</p>
-        <ol v-if="!files.length && !mode" class="capture-steps" aria-label="上传步骤">
-          <li><span>1</span>选择照片</li>
-          <li><span>2</span>排好页序</li>
-          <li><span>3</span>提交保存</li>
-        </ol>
+        <p>{{ mode ? '请按页序重新选齐整组照片。' : '同一份材料的照片一起提交，保存后可在上传记录中查看。' }}</p>
       </div>
     </header>
 
@@ -30,6 +25,10 @@
       <span v-if="exam" class="upload-zone-copy">
         <strong id="exam-heading">{{ dragging ? '松开即可添加照片' : '上传试卷' }}</strong>
         <small>按页序拍照或选图<span class="drop-tip">，也可拖入照片</span><span class="file-limit">每份最多 {{ limit }} 张 · JPG&nbsp;/&nbsp;PNG</span></small>
+      </span>
+      <span v-else-if="compact" class="upload-zone-copy">
+        <strong id="capture-heading">{{ dragging ? '松开即可添加照片' : '上传错题' }}</strong>
+        <small>同一份材料的照片一起传<span class="drop-tip">，也可拖入照片</span><span class="file-limit">每次最多 {{ limit }} 张 · JPG&nbsp;/&nbsp;PNG</span></small>
       </span>
       <span v-else class="upload-zone-copy">
         <strong v-if="dragging">松开即可添加照片</strong>
@@ -87,6 +86,8 @@
         </li>
       </ol>
     </template>
+    <!-- A link cannot sit inside the dropzone button, so the guide badge is laid over its right edge. -->
+    <a v-if="compact && !exam" class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a>
     <ImagePreview v-model:visible="previewOpen" :initial-index="previewIndex" :image-urls="previews.map(page => page.url)" />
     <ConfirmDialog
       :visible="!!pendingReset"
@@ -135,6 +136,8 @@ const draft = defineModel<File[]>('draft', { required: true })
 const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
 const mode = ref(''), localError = ref('')
+// Without a draft the upload is one compact bar, the same for mistakes and exams; a resubmission keeps its explanation.
+const compact = computed(() => !props.files.length && (props.exam || !mode.value))
 const heading = computed(() => mode.value === 'returned' ? '退回后整组重交' : mode.value === 'failed' ? '重新上传错题照片' : '拍照上传错题')
 const previewOpen = ref(false), previewIndex = ref(0)
 function openPreview(index: number) {
@@ -331,42 +334,6 @@ p {
   line-height: 1.7;
   color: var(--color-text-secondary);
   text-wrap: pretty;
-}
-
-.capture-steps {
-  display: none;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12.5px;
-  color: var(--color-text-secondary);
-}
-
-.capture-steps li {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px 0 5px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--paper-high) 80%, transparent);
-}
-
-.capture-steps span {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
-  color: var(--color-brand);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
 }
 
 .capture-guide {
@@ -777,17 +744,16 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 
 /* Desktop: the copy explains, the dropzone acts. */
 @media (min-width: 1024px) {
-  .mistake-capture:not(.has-files, .exam-drop) {
+  .mistake-capture:not(.has-files, .compact-drop) {
     grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
     column-gap: clamp(24px, 3vw, 40px);
     align-items: center;
   }
 
-  .mistake-capture:not(.has-files, .exam-drop) .mistake-capture-head { grid-column: 1; }
-  .mistake-capture:not(.has-files, .exam-drop) .capture-steps { display: flex; }
+  .mistake-capture:not(.has-files, .compact-drop) .mistake-capture-head { grid-column: 1; }
   .capture-actions { bottom: -54px; }
 
-  .mistake-capture:not(.has-files, .exam-drop) .upload-zone {
+  .mistake-capture:not(.has-files, .compact-drop) .upload-zone {
     grid-column: 2;
     grid-row: 1 / span 4;
     align-self: stretch;
@@ -799,31 +765,37 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
     text-align: center;
   }
 
-  .mistake-capture:not(.has-files, .exam-drop) .upload-zone-copy { justify-items: center; }
-  .mistake-capture:not(.has-files, .exam-drop) .upload-zone-cta { justify-self: center; margin-top: 4px; }
+  .mistake-capture:not(.has-files, .compact-drop) .upload-zone-copy { justify-items: center; }
+  .mistake-capture:not(.has-files, .compact-drop) .upload-zone-cta { justify-self: center; margin-top: 4px; }
 }
 
 /* Leave room for the archive when there is no draft. */
-.mistake-capture.exam-drop {
+.mistake-capture.compact-drop {
+  container-type: inline-size;
   padding: 0;
   border: 0;
   box-shadow: none;
   background: transparent;
   overflow: visible;
 }
-.exam-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 96px; }
-.exam-drop .upload-zone-copy strong { color: var(--ink); font: 600 20px/1.35 var(--font-display); }
-.exam-drop .file-limit::before { content: " · "; }
+.compact-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 96px; }
+.compact-drop .upload-zone-copy strong { color: var(--ink); font: 600 20px/1.35 var(--font-display); }
+.compact-drop .file-limit::before { content: " · "; }
 @container (max-width: 354px) {
-  .exam-drop .file-limit { display: block; }
-  .exam-drop .file-limit::before { content: none; }
+  .compact-drop .file-limit { display: block; }
+  .compact-drop .file-limit::before { content: none; }
 }
-.exam-drop .upload-zone-cta { grid-column: 3; min-height: 40px; }
+.compact-drop .upload-zone-cta { grid-column: 3; min-height: 40px; }
 @container (max-width: 580px) {
-  .exam-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
-  .exam-drop .upload-zone-cta, .exam-drop .drop-tip { display: none; }
-  .exam-drop .upload-zone-copy strong { font-size: 18px; }
+  .compact-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .compact-drop .upload-zone-cta, .compact-drop .drop-tip { display: none; }
+  .compact-drop .upload-zone-copy strong { font-size: 18px; }
 }
+/* The mistake bar's help badge sits after the call to action, or in its place once that is hidden. */
+.compact-drop .capture-guide { position: absolute; top: 50%; right: 18px; transform: translateY(-50%); background: var(--paper-high); }
+.compact-drop .capture-guide:hover { background: var(--seal); }
+.compact-drop:has(.capture-guide) .upload-zone { padding-right: 54px; }
+
 
 /* Phones and tablets keep the help link in the corner so the title keeps its full width. */
 @media (max-width: 1023px) {
@@ -835,17 +807,17 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 }
 
 @media (max-width: 600px) {
-  .mistake-capture:not(.exam-drop) { padding: 18px 16px; }
-  .mistake-capture:not(.exam-drop) .capture-actions { margin: 0 -16px -18px; padding: 12px 16px; }
-  .mistake-capture:not(.has-files, .exam-drop) .upload-zone {
+  .mistake-capture:not(.compact-drop) { padding: 18px 16px; }
+  .mistake-capture:not(.compact-drop) .capture-actions { margin: 0 -16px -18px; padding: 12px 16px; }
+  .mistake-capture:not(.has-files, .compact-drop) .upload-zone {
     grid-template-columns: auto minmax(0, 1fr);
     min-height: 0;
     padding: 16px;
     gap: 14px;
   }
   /* The whole zone is the button on phones; its own label already says what a tap does. */
-  .mistake-capture:not(.has-files, .exam-drop) .upload-zone-cta,
-  .mistake-capture:not(.has-files, .exam-drop) .resize-note { display: none; }
+  .mistake-capture:not(.has-files, .compact-drop) .upload-zone-cta,
+  .mistake-capture:not(.has-files, .compact-drop) .resize-note { display: none; }
   .upload-zone-icon { width: 42px; height: 42px; border-radius: 12px; }
   .pages { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .page-actions button { min-height: 34px; }

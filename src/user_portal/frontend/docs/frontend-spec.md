@@ -30,9 +30,9 @@ In the confirmed mistake list, the **打印试卷** tool ends the record-count r
 
 See the [shared question-editing and confirmation capabilities](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#per-question-review-capabilities) for upload detail actions and upstream availability.
 
-The mistake-book upload card is titled **拍照上传错题**. On wide screens, three step chips (选择照片 · 排好页序 · 提交保存) sit beside the dropzone. On phones, the whole dropzone is the tap target and reads 拍照或从相册选择. Dragging files over the card highlights it, and dropped photos go to the end of the set. Selected pages appear as numbered 3:4 tiles with a capacity meter (N / 30). A trailing 继续选图 tile adds more photos. With a pointer, tiles can be dragged to reorder them. The arrow and remove buttons stay on every tile for touch and keyboard. 清空 and the primary 提交 N 张 action stay visible at the bottom of the screen while a long set scrolls. Exam uploads use the same component.
+With no photos selected, the mistake-book upload is the same compact bar as the exam upload: **上传错题**, one line of guidance (同一份材料的照片一起传，也可拖入照片 · 每次最多 30 张 · JPG / PNG) and a **选择照片** button. A **?** badge at its right edge opens the upload guide. Below 580px the bar drops the button and the drag hint, and the whole bar is the tap target. A resubmission keeps the full card with its heading (退回后整组重交 or 重新上传错题照片) and explanation. Dragging files over the card highlights it, and dropped photos go to the end of the set. Selected pages appear as numbered 3:4 tiles with a capacity meter (N / 30). A trailing 继续选图 tile adds more photos. With a pointer, tiles can be dragged to reorder them. The arrow and remove buttons stay on every tile for touch and keyboard. 清空 and the primary 提交 N 张 action stay visible at the bottom of the screen while a long set scrolls. Exam uploads use the same component.
 
-**上传记录** lists saved photo groups by upload time with their first page and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. A **待审核** row opens the pending questions directly. A group without a result has no badge. A finished group shows **已完成** even if the archive retains the original outcome counts. Returning to the browser tab refreshes the list when no detail is open.
+**上传记录** shows only the photo groups that still concern the learner, from the first page of the list. These are groups with questions to review (**待审核**), results still to open (**查看结果**), and groups saved in the last three days without a result (**已保存**). Finished groups leave the page. When none remain, a green line reads 目前没有待处理的上传. **全部上传记录** opens every group in a drawer, newest first, with **查看更多** for older pages. Opening a group there closes the drawer and opens its detail. A group found on an older page that still needs review also joins the page. Rows show the first page, upload time and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. A **待审核** row opens the pending questions directly. A finished group shows **已完成** even if the archive retains the original outcome counts. Returning to the browser tab refreshes the list when no detail is open.
 
 Every upload opens the same paper panel with **← 返回上传记录**, the upload timestamp, page count, status badge and original pages. The badge reads **已保存** before a result is available and **已完成** after review. Pending uploads add question cards above the original pages on phones and to their right on wide screens. **查看原卷** jumps past the cards on narrow screens. Page selection and zoom work the same way in every state.
 
@@ -182,7 +182,7 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片（错题本从 640px 起按每列至少 280px 自动排列，同行卡片等高）；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. On the shared account page the current student's name, grade and 更换 action form one compact context block; the linked-student count belongs to the list below. Administrative ownership is explained once, and sign-out stays secondary. All existing student-selection, password, guide and sign-out events remain unchanged; see the [shared profile contract](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#布局组件componentslayout). The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
@@ -247,7 +247,7 @@ The picker supports multi-select, drag and drop, preview, reorder, remove and cl
 |------|------|
 | 分类来源 | 一级页由 PortalShell 切换；`category` 传入 RecordList，内部一级分类条在嵌入式模式下隐藏 |
 | 学科筛选 | 按学生已开通的学科标签按钮筛选错题记录（仅当学生已开通 ≥2 个学科时显示选择器；只有 1 个学科时不显示，查询时自动使用该唯一学科） |
-| 记录卡片 | 处理中用 `UploadRecordCard`（见下）；已确认错题用 `RecordCard`：缩略图 + 学科（彩色）+ 年级 + 时间 |
+| 记录卡片 | 处理中用 `UploadRecordCard`（见下）；已确认错题用 `RecordCard` 的错题版式：题干文字 + 错因 + 年级 + 时间（见下） |
 | Failure reminder | Only failed historical Student uploads count. |
 | 查看详情 | 抽屉展示完整信息和图片 |
 | Failure recovery | Historical Student failures allow a new upload. Analysis failures require no learner action. |
@@ -259,7 +259,9 @@ The picker supports multi-select, drag and drop, preview, reorder, remove and cl
 
 **Historical upload cards** continue to show Student processing, review, failure and return states. New Emenda photo groups render in WorksheetArchive.
 
-**RecordCard 布局（已确认错题 / 任务卡片）**：
+**Confirmed mistake cards** lead with the question, not the photo crop. A crop includes the learner's own working, which for a worked problem is long and noisy. The card shows the statement (`questionText`) clamped to three lines. It then shows the cause (`description`) after a **错因** label, clamped to two lines. A footer holds the grade, the collection time and a chevron. An item without a statement shows only the top 62px of its crop, fading out, with a **原图** tag. Its description then appears without the 错因 label, because older descriptions are not necessarily a reviewed cause. Subject pills are omitted because the list is already filtered by subject. The detail drawer still shows the full crop, both answers and the explanation. The task-card layout below applies to non-mistake records.
+
+**RecordCard 布局（任务卡片）**：
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -287,8 +289,8 @@ The picker supports multi-select, drag and drop, preview, reorder, remove and cl
 ```
 
 - 有状态标签时（待处理/处理中/已完成/处理失败/已退回）：学科和年级在独立行显示
-- 无状态标签时（错题本）：学科和年级上移至 `info-header` 行（与导入时间同行），学科按学科类型着色，导入时间右对齐
-- Confirmed cards do not repeat an “已确认” status above their description. Their quiet timestamp has no background, a trailing chevron indicates the detail action, and the content is centred against the thumbnail. Record skeletons use the same compact subject/time header and two-line body.
+- 无状态标签时：学科和年级上移至 `info-header` 行（与导入时间同行），学科按学科类型着色，导入时间右对齐
+- Confirmed mistake cards do not repeat an “已确认” status. Their quiet timestamp has no background and a trailing chevron indicates the detail action. Record skeletons use a compact subject/time header and a two-line body.
 - 学科标签按学科类型着色：数学(蓝)、语文(黄)、英语(绿)、物理(橙)、化学(紫)、生物(绿)、历史(红)、地理(蓝)、政治(紫)，未知学科使用默认灰色
 - 年级标签始终使用默认灰色样式
 - 描述文本（`.info-body`）展示优先级（与 RecordDetail 一致）：
