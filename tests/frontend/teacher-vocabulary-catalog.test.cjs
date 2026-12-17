@@ -53,6 +53,8 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
       if (name === '@/composables/useHomework') return { useHomework: () => ({}) }
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
       if (name.endsWith('.vue')) return { default: { name, render: () => null } }
+      // The setup under test never renders the template, so the gliding-marker directive is inert here.
+      if (name === '@shared/utils/glide') return { vGlide: {} }
       throw new Error(`Unexpected import: ${name}`)
     }
     vm.runInContext(`(function(require,exports){${code}\n})`, context)(resolve, exports)

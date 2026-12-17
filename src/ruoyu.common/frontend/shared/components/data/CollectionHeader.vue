@@ -1,7 +1,7 @@
 <template>
   <section class="ip-page collection-header" :data-section="collection">
     <div class="page-overline"><span class="cn">收录</span><span lang="en">COLLECTION</span></div>
-    <div class="collection-switch" role="group" aria-label="收录分类">
+    <div v-glide class="collection-switch" role="group" aria-label="收录分类">
       <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
       <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
       <button type="button" :aria-pressed="collection === 'reports'" @click="collection = 'reports'">学情分析</button>
@@ -10,6 +10,8 @@
 </template>
 
 <script setup lang="ts">
+import { vGlide } from '../../utils/glide'
+
 const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
 </script>
 
@@ -31,6 +33,7 @@ const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-full);
   background: var(--color-surface-subtle);
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px var(--color-border-subtle);
 }
 .collection-switch button {
   min-height: 38px;
@@ -44,6 +47,8 @@ const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
   cursor: pointer;
   transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
+/* The gliding thumb (ink-paper.css) carries the raised paper; the chosen label only changes ink. */
+.collection-switch[data-glide] button[aria-pressed=true] { background: transparent; box-shadow: none; }
 .collection-switch button:hover { color: var(--color-text-primary); }
 .collection-switch button[aria-pressed=true] {
   color: var(--color-brand);
