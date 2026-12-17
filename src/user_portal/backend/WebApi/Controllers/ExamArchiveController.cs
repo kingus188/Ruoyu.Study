@@ -31,11 +31,15 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     public Task<IActionResult> PagePolicyAsync(Guid student, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Get, "worksheet-pages/policy", ct);
 
+    [HttpPost("~/api/students/{student:guid}/worksheet-pages/check"), Consumes("application/json"), RequestSizeLimit(8192)]
+    public Task<IActionResult> CheckPagesAsync(Guid student, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Post, "worksheet-pages/check", ct);
+
     [HttpPut("~/api/students/{student:guid}/worksheet-pages"), Consumes("image/jpeg", "image/png"), RequestSizeLimit(MaxPageBytes)]
     public Task<IActionResult> UploadPageAsync(Guid student, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, "worksheet-pages", ct);
 
-    [HttpPut("{id:guid}"), Consumes("application/json"), RequestSizeLimit(8192)]
+    [HttpPut("{id:guid}"), Consumes("application/json"), RequestSizeLimit(16384)]
     public Task<IActionResult> SaveAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, $"exams/{id:D}", ct);
 
@@ -61,7 +65,7 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     public Task<IActionResult> WorksheetAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Get, $"worksheets/{id:D}", ct);
 
-    [HttpPut(Worksheets + "/{id:guid}"), Consumes("application/json"), RequestSizeLimit(8192)]
+    [HttpPut(Worksheets + "/{id:guid}"), Consumes("application/json"), RequestSizeLimit(16384)]
     public Task<IActionResult> SaveWorksheetAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Put, $"worksheets/{id:D}", ct);
 
@@ -77,7 +81,7 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     private async Task<IActionResult> ForwardAsync(Guid student, HttpMethod method, string resource, CancellationToken ct, bool image = false)
     {
         if (await authorization.ValidateAsync(User, student.ToString(), ct) == null) return StudentAuthorizationService.StudentForbidden();
-        using var body = method == HttpMethod.Put ? new StreamContent(Request.Body) : null;
+        using var body = method == HttpMethod.Put || method == HttpMethod.Post ? new StreamContent(Request.Body) : null;
         if (body != null)
         {
             if (!MediaTypeHeaderValue.TryParse(Request.ContentType, out var type)) return BadRequest();
@@ -100,6 +104,7 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
                 var effectiveBytes = Math.Min(Math.Min(MaxPageBytes, ingressBytes), policy.MaxUploadBytes);
                 return Ok(new { success = true, data = policy with { MaxUploadBytes = effectiveBytes } });
             }
+            Response.StatusCode = result.StatusCode;
             return File(result.Bytes, result.ContentType);
         }
         catch (JsonException) { return StatusCode(502, new { success = false, errorCode = "EMENDA_INVALID_RESPONSE" }); }

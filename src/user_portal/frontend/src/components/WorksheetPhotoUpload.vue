@@ -49,7 +49,7 @@
         </span>
       </div>
       <ol class="pages" aria-label="照片页序">
-        <li v-for="(photo, index) in previews" :key="photo.url" :class="{ 'is-dragged': dragFrom === index, 'is-target': dragOver === index && dragFrom !== index }"
+        <li v-for="(photo, index) in previews" :key="photo.url" :class="{ 'is-duplicate': flagged.has(index + 1), 'is-dragged': dragFrom === index, 'is-target': dragOver === index && dragFrom !== index }"
           :draggable="!busy" @dragstart="pageDragStart(index, $event)" @dragover="pageDragOver(index, $event)" @dragend="endPageDrag" @drop.prevent.stop="pageDrop(index, $event)">
           <button type="button" class="photo-preview" :aria-label="'放大查看第 ' + (index + 1) + ' 页'" @click="openPreview(index)">
             <img :src="photo.url" :alt="'第 ' + (index + 1) + ' 页，' + photo.file.name" loading="lazy" decoding="async" draggable="false">
@@ -106,6 +106,20 @@
       </span>
       <progress :value="percent" max="100" aria-label="照片传输进度"></progress>
     </div>
+    <div v-if="duplicates?.length" class="duplicates" role="alert">
+      <strong>{{ blocked.size ? '有重复照片，请核对后再提交' : '这些照片已在另一处收录' }}</strong>
+      <div v-for="match in duplicates" :key="match.position">
+        第 {{ match.position }} 页
+        <template v-if="match.kind === 'draft'">与本次第 {{ match.sourcePosition }} 页相同</template>
+        <template v-else-if="match.kind === 'existing'">
+          已收录在原{{ exam ? '试卷' : '上传记录' }}第 {{ match.sourcePosition }} 页
+          <button type="button" :disabled="busy" @click="emit('openExisting', match.archiveId!)">查看原{{ exam ? '试卷' : '记录' }}</button>
+        </template>
+        <template v-else>已收录在{{ exam ? '错题本' : '考试档案' }}，可按当前次序复用</template>
+      </div>
+      <button v-if="blocked.size" type="button" :disabled="busy" @click="change(files.filter((_, i) => !blocked.has(i + 1)))">移除 {{ blocked.size }} 张重复照片</button>
+      <button v-else type="button" :disabled="busy" @click="emit('confirmReuse')">确认复用 {{ duplicates.length }} 张照片</button>
+    </div>
     <p v-if="localError || error" class="feedback" role="alert">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
       <span>{{ localError || error }}</span>
@@ -116,7 +130,7 @@
     </p>
     <div v-if="files.length" class="capture-actions">
       <button type="button" class="clear" :disabled="busy" @click="clearPhotos">清空</button>
-      <button type="button" class="submit" :disabled="busy" @click="submitPhotos">
+      <button type="button" class="submit" :disabled="busy || !!duplicates?.length" @click="submitPhotos">
         <span>{{ busy ? (exam ? '正在保存…' : '正在提交，请稍候…') : exam ? '保存 ' + files.length + ' 页' : '提交 ' + files.length + ' 张' }}</span>
         <svg v-if="!busy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </button>
@@ -127,13 +141,16 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { PageMatch } from '@shared/composables/worksheetPages'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
-const props = defineProps<{ exam?: boolean; files: File[]; busy: boolean; percent: number; pageProgress?: { page: number; pagePercent: number }; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
+const props = defineProps<{ duplicates?: PageMatch[]; exam?: boolean; files: File[]; busy: boolean; percent: number; pageProgress?: { page: number; pagePercent: number }; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
 const limit = computed(() => props.exam ? 60 : 30)
 const draft = defineModel<File[]>('draft', { required: true })
-const emit = defineEmits<{ change: [files: File[]]; submit: [] }>()
+const blocked = computed(() => new Set(props.duplicates?.filter(m => m.kind !== 'reuse').map(m => m.position)))
+const flagged = computed(() => new Set(props.duplicates?.flatMap(m => m.kind === 'draft' ? [m.position, m.sourcePosition] : [m.position])))
+const emit = defineEmits<{ confirmReuse: []; openExisting: [id: string]; change: [files: File[]]; submit: [] }>()
 const panel = ref<HTMLElement>(), picker = ref<HTMLInputElement>()
 const mode = ref(''), localError = ref('')
 // Without a draft the upload is one compact bar, the same for mistakes and exams; a resubmission keeps its explanation.
@@ -162,7 +179,7 @@ watch(() => props.receipt, receipt => {
   }
 })
 onMounted(() => {
-  if (draft.value.length) emit('change', draft.value)
+  if (draft.value.length && !props.files.length) emit('change', draft.value)
 })
 onBeforeUnmount(() => { urls.forEach(url => URL.revokeObjectURL(url)) })
 
@@ -253,6 +270,7 @@ function clearPhotos() {
   pendingReset.value = { title: '清空已选的全部照片？', description: `清空后需要重新选择这 ${props.files.length} 张照片。`, confirmText: '清空', run: () => change([]) }
 }
 function submitPhotos() {
+  if (props.duplicates?.length) return
   localError.value = ''
   emit('submit')
 }
@@ -830,4 +848,8 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   .photo-meter i, .upload-zone, .upload-zone-icon, .pages li, .pages img, .add-icon, .capture-actions button, .capacity-meter i { transition: none; }
   .transfer-spinner { animation: none; }
 }
+.pages li.is-duplicate { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.duplicates { margin: 12px 0; padding: 12px; background: var(--color-brand-light); border-radius: 12px; font-size: 14px; line-height: 1.7; }
+.duplicates button { color: var(--color-brand); border: 0; background: transparent; padding: 8px; cursor: pointer; font-weight: 600; }
+.duplicates > button { background: var(--paper-high); border-radius: 8px; margin-top: 6px; }
 </style>

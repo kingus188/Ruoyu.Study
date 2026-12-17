@@ -12,7 +12,16 @@ async function run() {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
     const photo = { name: 'paper.png', mimeType: 'image/png', buffer: png }
     let exam, listReads = 0, created = 0, starts = 0, started = false, finished = false, closed = false
-    const receipts = []
+    const archiveId = require('node:crypto').randomUUID()
+    const receipts = [require('node:crypto').randomUUID()]
+    await page.route('**/api/students/*/worksheet-pages/check', route => {
+      const check = route.request().postDataJSON()
+      assert.equal(check.destination, 'exam')
+      assert.equal(check.hashes[1], require('node:crypto').createHash('sha256').update(png).digest('hex'))
+      return route.fulfill({ json: { success: true, data: [
+        { kind: 'reuse', position: 1, sourcePosition: 3, archiveId, imageId: receipts[0] },
+      ] } })
+    })
     await page.route('**/api/students/*/worksheet-pages', async route => {
       assert.equal(route.request().method(), 'PUT')
       assert.deepEqual(route.request().postDataBuffer(), png)
@@ -41,6 +50,7 @@ async function run() {
         for (const field of ['title', 'subject', 'examDate', 'score', 'maxScore']) assert.equal(manifest[field], null)
         assert.equal(receipts.length, 2)
         assert.deepEqual(manifest.pages, receipts)
+        assert.deepEqual(manifest.reuse, [{ archiveId, imageId: receipts[0] }])
         exam = { id:parts[0], ...manifest, pageCount:2, score:null, maxScore:null, analysisJob:null }
       }
       return ok(exam)
@@ -63,11 +73,15 @@ async function run() {
     assert((await page.locator('.exams .upload-zone').boundingBox()).height <= 120)
     assert.equal(await page.locator('.exams input:not([type=file]), .exams select').count(), 0)
     assert(!(await page.getByLabel('考试名称').isVisible()))
-    await page.locator('.exams input[type=file]').setInputFiles([photo, { ...photo, name:'paper2.png' }])
+    const second = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+    await page.locator('.exams input[type=file]').setInputFiles([photo, { ...photo, name:'paper2.png', buffer: Buffer.from(second, 'base64') }])
     await button('第 2 页前移').click()
     await button('错题本').click()
     await button('提交 1 张').waitFor()
     await button('考试档案').click()
+    await button('保存 2 页').click()
+    await button('确认复用 1 张照片').click()
+    assert.equal(receipts.length, 1)
     await button('保存 2 页').click()
     await button('放大原卷').waitFor()
     assert.equal(created, 0)

@@ -1,6 +1,6 @@
 # Student image uploads
 
-The capture panel uploads one JPEG/PNG per PUT to `/api/students/{student}/worksheet-pages` and posts the ordered page IDs to `/api/emenda/extractions?studentId=...`. Initial uploads, replacements for failed records and complete-set resubmissions after a return create an ordered Emenda extraction job that waits until the student clicks **分析** on its upload card. A failed request retains the selection for a manual retry. See the [extraction contract and rollout](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md).
+The capture panel uploads one JPEG/PNG per PUT to `/api/students/{student}/worksheet-pages` and saves ordered receipts at `/api/students/{student}/worksheets/{id}`. Saving a worksheet creates an archive without starting analysis. The shared picker offers to remove exact duplicate pages, open an existing upload or reuse an exam page with confirmation. A failed request retains the selection for manual retry. See the [archive contract and rollout](../../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#exact-page-checks).
 
 Homework and daily check-ins stage attachments through Student. The shared staging and fingerprint lookup endpoints have the following contracts.
 

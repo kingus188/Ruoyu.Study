@@ -33,6 +33,29 @@ public sealed class ExamArchiveTests
     }
 
     [Fact]
+    public async Task PageCheckRequiresMappingAndSavePreservesConflict()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        var query = new { destination = "exam", hashes = new[] { new string('a', 64) } };
+        const string check = "worksheet-pages/check";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/students/{Guid.NewGuid()}/{check}", query)).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Post, check, It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
+        (await client.PostAsJsonAsync($"/api/students/{student}/{check}", query)).EnsureSuccessStatusCode();
+        var resource = $"exams/{Guid.NewGuid()}";
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Put, resource, It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("""{"errorCode":"DUPLICATE_PAGES"}"""u8.ToArray(), "application/json", 409));
+        var conflict = await client.PutAsJsonAsync($"/api/students/{student}/{resource}", new { pages = new[] { Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Contains("DUPLICATE_PAGES", await conflict.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task DetailsEditRequiresStudentMappingAndForwardsMetadata()
     {
         using var factory = new AiTutorFactory();

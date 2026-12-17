@@ -2,6 +2,7 @@
   <ExamBrowser v-show="!editing" ref="browser" v-model="selected" :student-id="studentId" :fetcher="fetcher" :busy="busy">
     <template #upload>
       <WorksheetPhotoUpload ref="uploader" exam v-model:draft="photos" :files="photos" :busy="busy" :percent="upload.percent" :page-progress="upload"
+        :duplicates="draft.matches" @confirm-reuse="draft.confirm()" @open-existing="openById"
         :upload-status="uploadStatus || transferText" :receipt="null" :error="error" @change="changePhotos" @submit="save" />
     </template>
     <template #status>
@@ -104,7 +105,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { worksheetPageUploader } from '@shared/composables/worksheetPages'
+import { ArchiveDraft, worksheetPageUploader } from '@shared/composables/worksheetPages'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import { subjects, type Exam, type AnalysisCounts } from '@shared/utils/examArchive'
@@ -148,6 +149,7 @@ const title = ref(''),
   score = ref<number | string>(''),
   maxScore = ref<number | string>('')
 const uploadPages = worksheetPageUploader()
+const draft = ref(new ArchiveDraft())
 const uploadStatus = ref('')
 const canReview = ref(false)
 const hasMistakes = ref(false)
@@ -165,7 +167,10 @@ watch(selected, exam => {
   if (exam?.analysisJob) void readAnalysis()
 })
 function changePhotos(files: File[]) {
+  draft.value.cancelled = true
+  draft.value = new ArchiveDraft()
   photos.value = files
+  draft.value.prepare(files)
   admissionId.value = newId()
   error.value = ''
 }
@@ -181,6 +186,8 @@ function request(url: string, options: RequestInit = {}) {
 }
 async function json<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await request(url, options)
+  if (response.status === 409 && options?.method === 'PUT' && url === base + '/' + admissionId.value)
+    draft.value.conflict(await response.json().catch(() => null))
   if (!response.ok)
     throw new Error(
       response.status === 403
@@ -219,20 +226,24 @@ async function save() {
   upload.value = { percent: 0, page: 0, pagePercent: 0 }
   try {
     const path = base + '/' + admissionId.value
+    uploadStatus.value = '正在检查重复照片…'
+    if (!await draft.value.check(props.studentId, photos.value, 'exam', request) || life.signal.aborted) return
+    uploadStatus.value = ''
     const pages = await uploadPages(props.studentId, photos.value, request,
       value => { upload.value.percent = value }, message => { uploadStatus.value = message },
       (index, percent, stored) => {
         upload.value.page = stored ? index + 1 : index
         upload.value.pagePercent = percent
-      })
+      }, draft.value)
     await json(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: null, subject: null, examDate: null, score: null, maxScore: null, pages }) })
+      body: JSON.stringify({ title: null, subject: null, examDate: null, score: null, maxScore: null, ...draft.value.manifest(pages) }) })
     const exam = await json<Exam>(path)
     photos.value = []
+    draft.value = new ArchiveDraft()
     saved.value = true
     browser.value?.open(exam, true)
   } catch (e) {
-    error.value = failed(e)
+    error.value = draft.value.matches.length ? '' : failed(e)
   } finally {
     uploadStatus.value = ''
     upload.value = { percent: 0, page: 0, pagePercent: 0 }
@@ -346,6 +357,7 @@ async function refresh() {
   else await browser.value?.refresh()
 }
 onBeforeUnmount(() => {
+  draft.value.cancelled = true
   life.abort()
   generation++
 })

@@ -115,7 +115,13 @@ Use a stable authenticated Emenda caller name for the learner portal. Caller nam
 
 The mistake book admits 1–30 ordered pages as one archive. The browser reads GET `/api/students/{student}/worksheet-pages/policy` once per batch. The BFF returns the Emenda v21 limits capped at its 15 MiB request ceiling. The packaged ingress allows 50 MiB. For a smaller external proxy limit, set `WorksheetUpload:IngressMaxBytes` to its effective byte ceiling on the User Portal API. The uploader sends compliant pages unchanged, attempts oriented resizing when needed, uses the raw-page fallback within input limits, keeps successful receipts for a manual retry, then posts the ordered page IDs. Exam archives accept up to 60 pages. Emenda can read the authorized originals independently for analysis.
 
-Deploy schema 41 and emenda-extraction-v24 first. Back up the database and private bucket together, then audit and recover eligible historical jobs with Emenda’s `recover-worksheets` command before switching the User Portal API and web app together.
+Deploy schema 42 and emenda-extraction-v25 first. Drain older writers. For a staged switch, set `Emenda__DuplicatePages__ObserveOnly=true` until the resumable startup backfill is complete and both portal components support duplicate responses. Remove the override to enforce. See [ADR-0045](../../../../docs/adr/0045-exact-page-deduplication.md). Back up the database and private bucket together, then audit and recover eligible historical jobs with Emenda’s `recover-worksheets` command before switching the User Portal API and web app together.
+
+### Exact page checks
+
+The shared picker hashes files up to 15 MiB sequentially when Web Crypto is available. A draft with a repeated photo offers to keep its first occurrence. Before transfer, a signed `POST /api/students/{student}/worksheet-pages/check` sends the destination and ordered lowercase SHA-256 hashes with null for skipped pages. A missing check, different encoding or unavailable digest falls back to the normal upload and transactional receipt check. No historical images are fetched.
+
+Both archive PUTs accept up to 16 KiB of JSON, including optional `reuse` pairs of `imageId` and `archiveId` for explicitly confirmed cross-destination matches. HTTP 409 `DUPLICATE_PAGES` carries one-based `position`, `sourcePosition`, `kind` and permitted IDs in `matches`. The preflight returns the same rows in `data`. The BFF validates and projects these fields. The picker keeps the draft and page order. A retry of a lost save response preserves its UUID, receipts and confirmations and skips the advisory check. A changed selection requires new confirmation. Historical duplicates remain readable.
 
 ### Signed archive access
 
