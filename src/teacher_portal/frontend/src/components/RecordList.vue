@@ -54,7 +54,7 @@
         <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
         <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
       </div>
-      <div class="status-filter" role="group" aria-label="按状态筛选">
+      <div v-glide class="status-filter" role="group" aria-label="按状态筛选">
         <button
           v-for="filter in homeworkFilters"
           :key="filter.value"
@@ -232,6 +232,7 @@ import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
 import { resolveImageUrl } from '@shared/utils/url'
+import { vGlide } from '@shared/utils/glide'
 
 interface CategoryFilter {
   value: string
@@ -963,6 +964,7 @@ const openImageViewer = (item: RecordItem) => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background: var(--color-surface-subtle);
+  --glide-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
 }
 .status-filter-btn {
   display: inline-flex;
@@ -989,6 +991,8 @@ const openImageViewer = (item: RecordItem) => {
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
 }
+/* The raised paper glides between filters (ink-paper.css). */
+.status-filter[data-glide] .status-filter-btn.active { background: transparent; box-shadow: none; }
 .status-filter-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 .status-filter-count {
   min-width: 18px;

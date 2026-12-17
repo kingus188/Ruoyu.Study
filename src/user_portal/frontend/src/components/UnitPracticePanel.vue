@@ -19,7 +19,7 @@
         </button>
         <div v-if="p.books.length" class="cover">
           <label for="practice-book">练习教材</label>
-          <select id="practice-book" :value="p.bookId" :disabled="p.busy || p.confirming" @change="p.selectBook(($event.target as HTMLSelectElement).value)">
+          <select id="practice-book" class="ip-select" :value="p.bookId" :disabled="p.busy || p.confirming" @change="p.selectBook(($event.target as HTMLSelectElement).value)">
             <option v-for="b in p.books" :key="b.id" :value="b.id">{{ b.bookName }}</option>
           </select>
           <small v-if="p.units.length">{{ p.units.length }} 个单元</small>
@@ -127,7 +127,7 @@ p { margin:4px 0 12px; }
 .cover::after { content:""; pointer-events:none; position:absolute; right:20px; top:0; width:10px; height:20px; background:var(--color-accent-yellow-border); clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%); }
 .selection-scope { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .actions > span { min-width:0; }
-.cover select { display:block; width:100%; margin-top:4px; font:600 19px var(--font-display); color:inherit; background:transparent; padding:2px 0; border:0; }
+.cover select { display:block; width:100%; margin-top:4px; font:600 19px var(--font-display); color:inherit; background:transparent; padding:2px 0; border:0; --ip-select-inset: 0px; --ip-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbf9f3' stroke-opacity='.8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); }
 .cover option { color:var(--color-text-primary); background:var(--color-surface-elevated); }
 .cover label,.cover small { color:inherit; font-size:13px; }
 .cover .daily-words { display:block; margin-top:6px; font-weight:600; }
