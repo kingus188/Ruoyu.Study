@@ -18,3 +18,10 @@ test('the student switch shows the grade, or says the grade is missing, once a s
 test('the student switch asks for a student only while none is selected', () => {
   assert.equal(subtitle('', ''), '选择学生后开始')
 })
+
+// On a phone the account entry is the avatar alone in both portals, so the student's name has the room.
+test('a phone top bar with a student switch drops the account text in both portals', () => {
+  const rule = shell.match(/@media \(max-width: 600px\) \{\s*\.portal-topbar:has\(\.student-switch\) :is\(([^)]+)\) \{ display: none; \}/)
+  assert.ok(rule, 'the account text hides beside a student switch')
+  assert.deepEqual(rule[1].split(',').map(name => name.trim()).sort(), ['.account-site-label', '.teacher-identity'])
+})

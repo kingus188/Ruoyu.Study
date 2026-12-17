@@ -690,6 +690,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 @container daily-board (min-width: 620px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* A tablet in portrait: the summary spans the full width, so yesterday's result and the seven-day trend sit
+   side by side as on a wide screen instead of stacking into the left half and leaving the right half empty. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .dz-hero-main { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: end; column-gap: 28px; padding: 22px 26px 20px; }
+  .dz-trend { padding-left: 24px; border-left: 1px dashed var(--color-border); }
+  .dz-tb-track { height: 72px; }
+}
 @media (min-width: 900px) {
   .dz-hero { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); }
   .dz-hero-main { padding: 22px 26px 20px; }

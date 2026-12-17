@@ -51,6 +51,8 @@ The student and teacher `PortalShell` tracks the last input across the page and 
 
 两端均使用 `PortalAccountMenu`。顶栏账号入口只保留头像、当前站点文字与下拉箭头，沿用学生切换入口的轻量样式；默认、悬停和展开时均无外框、底色或阴影，保留至少 44px 的触摸高度和键盘焦点提示。桌面菜单位于该按钮下方或 rail 账号上方，低于 1024px 使用底部面板。支持关闭按钮、点击外部、Escape、键盘焦点循环与关闭后返回触发按钮；打开时背景应用设为 inert，并复用本站模态计数器锁定滚动。导航、退出或账号/token 变化关闭菜单；尺寸变化重新定位，触发按钮隐藏时关闭。手机支持底部安全区与短屏内滚动。
 
+At 600px and below, when the top bar also holds the student switch, the account entry in both portals shows only the avatar and the arrow, so the selected student's name gets that room.
+
 User Portal 是学生站点：顶栏、侧栏和菜单统一显示“学生”，内部站点键为 `student`（`PortalRole` / `PortalShell` 的 `role`）；`parent` 不再使用，留给今后可能单独提供的家长站点。
 
 Both menus provide profile and sign-out. A single-site menu shows the site beside the account name and keeps teaching subjects under the teacher's name. The switcher appears only when Student Portal `/api/auth/me` confirms the same account, teacher membership, the explicit student portal grant and at least one mapped learner. The site list marks the current portal. Choosing the other portal opens a confirmation dialog. Its optional checkbox makes the destination the account’s default site in this browser after a successful switch. Leaving it unchecked switches once. The destination rechecks access during SSO. The [portal authentication contract](./PortalAuthBff.md) describes handoff and revocation.

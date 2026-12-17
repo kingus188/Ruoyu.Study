@@ -125,3 +125,11 @@ test('the compact roster table fits its board and keeps number columns apart', (
   assert.match(compact, /\.rr-num \{ align-items: flex-end; text-align: right; \}/, 'numbers line up on the right')
   assert.match(sfc, /entry\.sub\.split\(' · '\)/, 'the plan line wraps between its parts instead of ending in an ellipsis')
 })
+
+// On a portrait tablet the summary spans the whole width, so yesterday's result and the seven-day trend share it.
+test('the summary puts yesterday beside the seven-day trend on a tablet', () => {
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/DailyBoard.vue'), 'utf8')
+  const tablet = sfc.slice(sfc.indexOf('@media (min-width: 600px) and (max-width: 899px)'), sfc.indexOf('@media (min-width: 900px)'))
+  assert.match(tablet, /\.dz-hero-main \{ grid-template-columns: minmax\(0, 1fr\) minmax\(\d+px, \d+px\);/, 'two columns')
+  assert.match(tablet, /\.dz-trend \{[^}]*border-left: 1px dashed/, 'the trend is set off by the same divider as on a wide screen')
+})

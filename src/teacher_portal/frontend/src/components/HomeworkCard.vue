@@ -165,8 +165,9 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 </script>
 
 <style scoped>
-/* A list row: the group surface draws the card and the hairlines between rows. */
-.homework-card-shell { position: relative; min-width: 0; }
+/* A list row: the group surface draws the card and the hairlines between rows. The row lays itself out
+   by its own width, so a tablet in portrait keeps the one-line desktop row like the student list does. */
+.homework-card-shell { position: relative; min-width: 0; container: homework-row / inline-size; }
 
 .homework-card {
   display: grid;
@@ -360,7 +361,7 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 .hw-score small { font-size: 11.5px; color: var(--color-text-tertiary); }
 
 .hw-submission { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
-.hw-submission .meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
+.hw-submission .meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hw-submission .meta svg { flex: none; color: var(--color-text-muted); }
 .meta-time { color: var(--color-text-muted); }
 .meta-time::before { content: "·"; margin: 0 5px 0 1px; }
@@ -409,8 +410,8 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   .hw-score + .hw-submission .meta { display: none; }
 }
 
-/* Below desktop the trail drops under the title so the meta keeps its width. */
-@media (max-width: 1023px) {
+/* A narrow row (a phone) drops the trail under the title so the meta keeps its width. */
+@container homework-row (max-width: 639px) {
   .homework-card {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: "mark main" "mark trail";
