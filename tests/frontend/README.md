@@ -9,7 +9,8 @@
 After building the Teacher frontend, run `node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs` and `node tests/frontend/homework-forms.browser.cjs`.
 The browser check uses the existing external Playwright runtime (`NODE_PATH` when
 needed), an owned loopback fixture and the production build; no dependency is added.
-It covers 320, 390, 768 and 1280px widths, fixed header/footer visibility, field
+It covers 320, 390, 768 and 1280px widths, the editing and creation drawer widths
+(creation shows its preview column from 1024px), fixed header/footer visibility, field
 overflow, keyboard access to uploads, multiple images, upload locks, link editing,
 date-only deadlines, grading changes after submission and cancelling or confirming a reviewed maximum change. It also verifies
 that payloads retain the current student and locked check-in windows. Detail/edit headers retain student and grading context, including long names/titles and all three grading schemes; text-only submissions show their real timestamp without a zero-image count. Set

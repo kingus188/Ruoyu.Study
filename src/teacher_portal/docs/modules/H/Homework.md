@@ -24,7 +24,8 @@ check-in progress supplement the list response. These requests share list
 cancellation and generation guards; stale results cannot update a new list.
 
 The page header opens `CreateTaskModal` (`BaseDrawer`) on desktop and mobile.
-The form has Normal and check-in tabs, a scrollable body and fixed footer actions;
+The form has Normal and check-in type cards, a scrollable body, a live preview with a
+readiness list on wide screens and fixed footer actions;
 visual rules are in the [frontend specification](../../../frontend/docs/frontend-spec.md).
 
 - Homework always targets the current page student. The drawer names that student

@@ -130,7 +130,8 @@ const glides = [
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<nav v-glide="'line'" class="dz-tabs"/, /\.dz-tabs:not\(\[data-glide\]\) \.dz-tab\.on::after/],
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<div v-glide class="dz-filters"/, /\.dz-filters\[data-glide\] \.dz-filter\.on \{ background: transparent; \}/],
   ['src/teacher_portal/frontend/src/components/RecordList.vue', /<div v-glide class="status-filter"/, /\.status-filter\[data-glide\] \.status-filter-btn\.active \{ background: transparent; box-shadow: none; \}/],
-  ['src/teacher_portal/frontend/src/components/CreateTaskModal.vue', /v-glide class="segmented-bar hw-type-tabs"/, /\.segmented-bar\[data-glide\] \.segmented-btn\.active \{ background: transparent; \}/],
+  // Homework creation picks its type with cards; the student drawer's 学习计划 / 学习情况 tabs keep the segmented bar.
+  ['src/teacher_portal/frontend/src/components/CreateTaskModal.vue', /v-glide class="segmented-bar" role="tablist"/, /\.segmented-bar\[data-glide\] \.segmented-btn\.active \{ background: transparent; \}/],
 ]
 for (const [file, markup, handover] of glides) {
   test(`${path.basename(file)} ${markup.source.match(/class="([\w-]+)/)[1]} glides its marker`, () => {
