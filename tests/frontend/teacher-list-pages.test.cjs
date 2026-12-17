@@ -307,7 +307,9 @@ test('homework cards show the deadline, grading, score, submission and progress'
     const submitted = h.homeworkCard({ item: { ...base, id: 'a', taskType: 'Normal', status: '2', title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' }, detail: { imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: ' Question 6? ', submittedAt: '2026-10-15T12:00:00Z' } }).render()
     assert.equal(textOf(submitted.classed('hw-pill')[0]), '待批阅')
     assert.match(submitted.text, /不限截止/); assert.match(submitted.text, /分数制 · 满分 120 分/)
-    assert.match(textOf(submitted.classed('meta')[0]), /^已提交 2 张图片\s*10月15日 \d\d:\d\d 提交$/)
+    assert.equal(textOf(submitted.classed('meta')[0]), '已提交 2 张图片')
+    assert.match(textOf(submitted.classed('meta-time')[0]), /^10月15日 \d\d:\d\d 提交$/, 'the submission time has its own line under the count')
+    assert.equal(textOf(submitted.classed('hw-meta-tail')[0]), '分数制 · 满分 120 分 10月15日 布置', 'a wrapped meta line takes the grading with the date')
     assert.equal(textOf(submitted.classed('hw-note')[0]), 'Question 6?', 'a waiting submission quotes the student note')
     assert.equal(textOf(submitted.classed('hw-link')[0]), '去批阅')
     assert.equal(submitted.classed('is-primary').length, 1, 'reviewing is the card’s primary action')
@@ -336,6 +338,7 @@ test('homework cards show the deadline, grading, score, submission and progress'
     assert.equal(textOf(checkin.classed('hw-time')[0]), '10月4日 布置')
     assert.match(checkin.text, /2026-10-05 开始/)
     assert.match(checkin.text, /3 名学生 · 每人每天一次/); assert.match(checkin.text, /陈若愚 10 \/ 21 天/)
+    assert.equal(textOf(checkin.classed('hw-meta-tail')[0]), '3 名学生 · 每人每天一次 10月4日 布置')
     assert.equal(textOf(checkin.classed('hw-progress')[0]), '48%')
 
   } finally { h.stop() }
@@ -659,4 +662,15 @@ test('homework rows stack by their own width, not by the viewport', () => {
   assert.ok(Number(stacked[1]) < 700, 'a 768px tablet row stays on one line')
   assert.ok(Number(stacked[1]) >= 400, 'a phone row still stacks')
   assert.doesNotMatch(sfc, /@media \(max-width: 1023px\)/, 'the viewport no longer decides the row layout')
+})
+
+// A wrapped meta line breaks between whole facts, never before a lone date, and the submission column keeps
+// one width so scores and actions line up down the list.
+test('homework rows wrap the meta line before its last fact and keep the submission column one width', () => {
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
+  const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\n\s*<\/span>/g) ?? []
+  assert.equal(tails.length, 2, 'both row kinds group their last fact with the date')
+  for (const tail of tails) assert.match(tail, /hw-time/)
+  assert.match(sfc, /\.hw-meta-tail \{[^}]*flex-wrap: wrap;/, 'a tail wider than the line still breaks rather than overflowing')
+  assert.match(sfc, /\.hw-submission \{[^}]*min-width: (1[2-9]\d)px;/, 'the submission column is wide enough for a dated line')
 })

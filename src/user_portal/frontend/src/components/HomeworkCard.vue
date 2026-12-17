@@ -10,20 +10,26 @@
       <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-meta">
         <span class="hw-pill checkin-badge">打卡任务</span>
         <span v-if="windowText" class="hw-meta-item">{{ windowText }}</span>
-        <span class="hw-meta-item">每天传一张照片</span>
-        <span v-if="checkedToday" class="hw-pill ok">今天已打卡</span>
-        <span v-else-if="inWindowToday" class="hw-pill warn">今天待打卡</span>
-        <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        <span v-if="checkedToday || inWindowToday" class="hw-meta-item">每天传一张照片</span>
+        <!-- The last fact and the 布置 time wrap as one unit, so a wrapped line never holds the date alone. -->
+        <span class="hw-meta-tail">
+          <span v-if="!checkedToday && !inWindowToday" class="hw-meta-item">每天传一张照片</span>
+          <span v-if="checkedToday" class="hw-pill ok">今天已打卡</span>
+          <span v-else-if="inWindowToday" class="hw-pill warn">今天待打卡</span>
+          <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        </span>
       </span>
 
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
         <span class="hw-status" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}<template v-if="imageCount"> · {{ imageCount }} 张图片</template></span>
         <span v-if="!scoreText" class="hw-pill grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
-        <span v-if="item.status === 1" class="hw-meta-item hw-deadline" :class="{ 'is-soon': dueSoon }">{{ deadlineText }}</span>
-        <span v-if="overdue" class="hw-pill late">已过截止</span>
-        <span v-if="reviewedText" class="hw-meta-item">{{ reviewedText }}</span>
-        <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        <span class="hw-meta-tail">
+          <span v-if="item.status === 1" class="hw-meta-item hw-deadline" :class="{ 'is-soon': dueSoon }">{{ deadlineText }}</span>
+          <span v-if="overdue" class="hw-pill late">已过截止</span>
+          <span v-if="reviewedText" class="hw-meta-item">{{ reviewedText }}</span>
+          <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        </span>
       </span>
     </span>
 
@@ -286,9 +292,25 @@ const handleClick = () => {
   border-radius: 50%;
   background: var(--color-border-hover);
 }
+/* The tail moves to the next line as one unit; it breaks inside only when it alone is wider than a line.
+   Its items carry the spacing and dots themselves, so a line it starts hides the dot like any other line. */
+.hw-meta > .hw-meta-tail { flex-wrap: wrap; row-gap: 4px; margin-left: 0; }
+.hw-meta > .hw-meta-tail::before { display: none; }
+.hw-meta-tail > * { position: relative; display: inline-flex; align-items: center; margin-left: 15px; }
+.hw-meta-tail > *::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--color-border-hover);
+}
 /* Pills sit next to the fact they qualify without a dot between them. */
 .hw-meta > :first-child::before { display: none; }
-.hw-meta > .hw-pill.late::before,
+.hw-meta-tail > .hw-pill.late::before,
 .hw-meta > .hw-pill + .hw-pill::before { display: none; }
 .hw-time { color: var(--color-text-muted); }
 
@@ -440,8 +462,11 @@ const handleClick = () => {
   .hw-title { font-size: 15px; }
   .hw-meta { font-size: 11.5px; }
   .hw-meta { margin-left: -12px; }
-  .hw-meta > * { margin-left: 12px; }
-  .hw-meta > *::before { left: -7.5px; }
+  .hw-meta > *,
+  .hw-meta-tail > * { margin-left: 12px; }
+  .hw-meta > *::before,
+  .hw-meta-tail > *::before { left: -7.5px; }
+  .hw-meta > .hw-meta-tail { margin-left: 0; }
   .hw-trail { gap: 10px; }
   .hw-score b { font-size: 22px; }
   .hw-score small { font-size: 10.5px; }

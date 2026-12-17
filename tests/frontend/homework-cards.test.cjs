@@ -208,6 +208,19 @@ test('rows keep one meta line: deadlines only while pending, grading only until 
   assert.match(soon, /hw-deadline is-soon/)
 })
 
+test('a wrapped meta line keeps the assignment date with the fact before it', async () => {
+  const tailOf = raw => text(raw.slice(raw.indexOf('class="hw-meta-tail"'), raw.indexOf('</span></span>', raw.indexOf('class="hw-meta-tail"'))))
+  const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
+  const pending = await renderCard({ item: { ...base, id: 't', subject: 2, homeworkType: 'Normal', status: 1, deadline, detail: null } })
+  assert.match(tailOf(pending), /^[^>]*> 截止 .+ 今天 布置 ?$/, 'the deadline and the date wrap together')
+  assert.doesNotMatch(tailOf(pending), /待提交|分制/, 'status and grading stay on the first line')
+  const checkin = await renderCard({ item: { ...base, id: 'c', subject: 2, homeworkType: 'PeriodicCheckIn', status: 1, detail: null } })
+  assert.match(tailOf(checkin), /每天传一张照片 .*今天 布置/)
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
+  assert.match(sfc, /<span v-if="checkedToday \|\| inWindowToday" class="hw-meta-item">每天传一张照片<\/span>/, 'a today pill takes the date with it, so the photo note stays on the first line')
+  assert.match(sfc, /\.hw-meta-tail \{[^}]*flex-wrap: wrap;/, 'a tail wider than the line still breaks rather than overflowing')
+})
+
 test('date helpers use local calendar days and individual offsets across DST', () => {
   const previous = process.env.TZ
   try {
