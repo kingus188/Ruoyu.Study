@@ -515,6 +515,9 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .capacity-meter { width: 84px; height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
 .capacity-meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand); transition: width 0.3s var(--ease-out-quart); }
 
+/* The page list grows with the page rather than scrolling on its own: a nested scroller would trap a
+   swipe that starts on a photo, so a long set could only be scrolled from outside the list on a phone.
+   The sticky action bar keeps 提交 in reach instead. */
 .pages {
   list-style: none;
   padding: 2px;
@@ -522,9 +525,6 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 12px;
-  max-height: min(64vh, 560px);
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .pages li {
