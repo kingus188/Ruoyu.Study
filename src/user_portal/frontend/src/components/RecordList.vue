@@ -1,5 +1,5 @@
 <template>
-  <div class="record-list-wrapper" :class="{ embedded: props.embedded }">
+  <div class="record-list-wrapper" :class="{ embedded: props.embedded, 'is-mistake': activeCategory === 'mistake' }">
     <div v-if="!props.embedded" class="list-toolbar">
       <div class="category-filter-bar">
         <div class="category-slider" :style="sliderStyle"></div>
@@ -1261,6 +1261,16 @@ const handleDetailDelete = (record: RecordItem) => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
+  }
+}
+
+/* Mistake cards are short text cards: as many columns as fit, rows of equal height. */
+@media (min-width: 640px) {
+  .record-list-wrapper.embedded.is-mistake .list-items-wrapper {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    align-items: stretch;
   }
 }
 

@@ -10,7 +10,7 @@ const vm = require('node:vm')
 const { createRequire } = require('node:module')
 const root = path.resolve(__dirname, '../..')
 
-function loadCard(portal) {
+function loadCard(portal, { imagesLoaded = false } = {}) {
   const frontend = path.join(root, `src/${portal}_portal/frontend`)
   const req = createRequire(path.join(frontend, 'package.json'))
   const vue = req('vue'), ts = req('typescript'), { parse, compileScript } = req('@vue/compiler-sfc')
@@ -22,9 +22,9 @@ function loadCard(portal) {
   const resolve = name => {
     if (name === 'vue') return vue
     if (name === '@/types') return {}
-    if (name === '@shared/utils/record') return { formatTime: () => '今天', getSubjectClass: () => 'subject-math' }
+    if (name === '@shared/utils/record' || name === '@/utils/record') return { formatTime: () => '今天', getSubjectClass: () => 'subject-math', getTaskEmoji: () => '' }
     if (name === '@shared/utils/dateTime') return { momentLabel: () => '今天 16:00' }
-    if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { loading: vue.ref(false), shouldLoad: vue.ref(false) }, onLoad() {}, onError() {} }) }
+    if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { loading: vue.ref(false), shouldLoad: vue.ref(imagesLoaded) }, onLoad() {}, onError() {} }) }
     if (name.endsWith('.vue')) return { default: { render: () => null } }
     throw new Error(`Unexpected import: ${name}`)
   }
@@ -59,3 +59,26 @@ for (const portal of ['teacher']) {
     assert.doesNotMatch(html, /逐条核对原图与 AI 错因/)
   })
 }
+
+// Student mistake cards read as the question: never the crop with the learner's own working.
+const student = loadCard('user', { imagesLoaded: true })
+const mistake = extra => ({ id: 'item-3', type: 'mistake', status: '2', subject: '数学', gradeName: '八年级', imageCount: 1,
+  thumbnailUrl: '/crop.png', createdAt: '2026-10-17T08:00:00Z', description: '移项时没有变号', ...extra })
+
+test('student mistake card shows the statement and labelled cause without the crop', async () => {
+  const html = await student(mistake({ questionText: '解方程：2(x − 1) = 3x + 4' }))
+  assert.match(html, /class="mistake-stem"[^>]*>解方程：2\(x − 1\) = 3x \+ 4</)
+  assert.match(html, /错因<\/span>移项时没有变号/)
+  assert.doesNotMatch(html, /mistake-slice|card-image|原图/)
+  assert.doesNotMatch(html, /subject-pill/, 'the list is already filtered by subject')
+  assert.match(html, /八年级/)
+})
+
+test('student mistake card without a statement shows only the top of the crop', async () => {
+  const html = await student(mistake())
+  assert.match(html, /class="mistake-slice"/)
+  assert.match(html, /class="mistake-tag"[^>]*>原图</)
+  assert.match(html, /移项时没有变号/)
+  assert.doesNotMatch(html, /错因<\/span>/, 'a legacy description is not necessarily a reviewed cause')
+})
+
