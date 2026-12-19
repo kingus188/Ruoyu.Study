@@ -1,5 +1,7 @@
 # Reflowed worksheet printing
 
+The portal action has been retired. Both mistake books now enter [paper-based re-practice](../../../../docs/integrations/mistake-repractice/design.md). The following describes the legacy figure service retained for compatibility. The current workflow prints only an assigned catalog-based PDF.
+
 Both Portal BFFs expose authenticated `POST /api/mistake/{id}/images/{index}/print-figures?studentId=...&size=medium`. The image action checks account, student, item and applicable subject scope before reading the indexed crop from Emenda. GET continues to return the original bytes. POST returns `204` only for a verified text-only crop, or `200 application/json` with `{"figures":["<base64 PNG>","..."]}`: one to eight independent original-pixel crops in reading order. Both responses are `Cache-Control: no-store`. The retired `/print` and `/print-figure` routes are not aliases. Upgrade the API and Web together; the previous single-PNG response is not accepted by the current print preview. No source image, mistake, database record or object-store object is updated.
 
 ## Server configuration

@@ -61,6 +61,11 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name.endsWith('/useHomeworkBadge')) return { useHomeworkBadge: () => ({ pendingCount: vue.ref(0), refreshHomeworkBadge: async () => {}, publishPendingCount: () => {} }) }
       if (name.endsWith('/useHomework')) return { useHomework: () => ({ fetchTeacherTasks: async () => ({ success: false }) }) }
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
+      if (name === '@shared/components/practice/feed') return {
+        providePractice: () => vue.ref(0),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+      }
+      if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => {} }

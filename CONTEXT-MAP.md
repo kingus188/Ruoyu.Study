@@ -16,6 +16,8 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 
 ## Relationships
 
+- **Mistake Learning, Question Catalog and Homework** — [ADR-0046](./docs/adr/0046-mistake-repractice.md) describes [paper-based mistake re-practice](./docs/integrations/mistake-repractice/spec.md). Mistake Learning supplies original error evidence and catalog references. Question Catalog supplies print content before publication. Homework owns the assigned paper, return, assessment and progress.
+
 - [Learning Analysis → Homework](./docs/adr/0044-assign-analysis-exercises.md) — Studia keeps the association between one versioned exercise and its ordinary Exercita homework. The teacher portal coordinates publication.
 
 - **Teaching Staff → Identity and Access**: Teaching Staff provides the facts of Teacher business identity; Identity and Access combines authentication results with business identity claims.

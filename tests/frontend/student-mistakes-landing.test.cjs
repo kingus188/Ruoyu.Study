@@ -42,6 +42,11 @@ function harness() {
     const resolve = name => {
       if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth' || name === './composables/useAuth' || name.endsWith('/useAuth') || name === './useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
+      if (name === '@shared/components/practice/feed') return {
+        providePractice: () => vue.ref(0),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+      }
+      if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => { unlocks.push(true) } }

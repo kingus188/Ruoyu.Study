@@ -14,6 +14,15 @@
         <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
         <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
       </div>
+      <div class="rp rp-row">
+        <label>作业类型
+          <select class="ip-select" v-model="practiceType">
+            <option value="all">全部作业</option>
+            <option value="ordinary">普通作业</option>
+            <option value="practice">错题重练</option>
+          </select>
+        </label>
+      </div>
       <div v-glide="'line'" class="status-tabs" role="group" aria-label="作业状态">
         <button
           v-for="opt in statusFilters"
@@ -37,7 +46,7 @@
       <div v-if="isLoading && !allItems.length" key="loading">
         <SkeletonCard variant="homework-rows" :count="5" />
       </div>
-      <div v-else-if="allItems.length === 0 && !listError" key="empty">
+      <div v-else-if="!groupedItems.some(g=>g.items.length+g.practice.length) && !listError" key="empty">
         <EmptyState
           icon="inbox"
           title="当前条件下没有作业"
@@ -46,14 +55,16 @@
       </div>
       <div v-else key="list" class="list-groups" :class="{ 'is-refreshing': isLoading }">
         <!-- Group by status: each group is one surface with hairlines between rows. -->
-        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length} 份` : `${group.label} 本页 ${group.items.length} 份，共 ${group.total} 份`">
+        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length + group.practice.length} 份` : `${group.label} 本页 ${group.items.length + group.practice.length} 份，共 ${group.total} 份`">
           <div class="group-header" :class="`status-${group.status}`">
             <span class="group-dot" aria-hidden="true"></span>
             <span class="group-label">{{ group.label }}</span>
-            <span v-if="group.total === null" class="group-count">{{ group.items.length }}</span>
-            <span v-else class="group-count is-partial">本页 {{ group.items.length }}<i>·</i>共 {{ group.total }}</span>
+            <span v-if="group.total === null" class="group-count">{{ group.items.length + group.practice.length }}</span>
+            <span v-else class="group-count is-partial">本页 {{ group.items.length + group.practice.length }}<i>·</i>共 {{ group.total }}</span>
           </div>
           <div class="group-items">
+            <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
+                :student-id="studentId" />
             <HomeworkCard
               v-for="item in group.items"
               :key="item.id"
@@ -68,7 +79,7 @@
     </Transition>
 
     <ListPagination
-      v-if="totalPages > 1"
+      v-if="totalPages > 1 && !practiceOnly"
       :current-page="currentPage"
       :total-pages="totalPages"
       :total-count="totalCount"
@@ -88,6 +99,11 @@
 </template>
 
 <script setup lang="ts">
+import PracticeCard from '@shared/components/practice/PracticeCard.vue'
+import { usePractice } from '@shared/components/practice/feed'
+import { useAuth } from '@/composables/useAuth'
+import { day } from '@shared/components/practice/practice'
+
 import { ref, computed, watch, onMounted } from 'vue'
 import { vGlide } from '@shared/utils/glide'
 import type { HomeworkView } from '@/composables/useHomework'
@@ -102,6 +118,16 @@ import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
 const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, totalCount, loadList, refreshPage, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
+const { apiFetch } = useAuth()
+const { type: practiceType, only: practiceOnly, active: practiceFeed } = usePractice()
+const practiceRows = computed(() => practiceFeed.value.filter(r =>
+  day(r.assignedAt) >= appliedRange.value.start && day(r.assignedAt) <= appliedRange.value.end))
+const practiceFor = (status:number) => practiceRows.value.filter(r => !status ||
+  (r.state === 'pending' ? 1 : ['completed','canceled'].includes(r.state) ? 3 : 2) === status)
+const countFor = (status:number) => {
+  if (!statusCounts.value && !practiceOnly.value) return null
+  return (practiceOnly.value ? 0 : statusCounts.value?.[status] ?? 0) + practiceFor(status).length
+}
 const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]
 const isRecent = (days: number) => {
   const range = recentHomeworkRange(days)
@@ -113,10 +139,10 @@ const detailHomeworkId = ref<string | null>(null)
 
 const statusFilters = computed(() => {
   return [
-    { value: 0, label: '全部', count: statusCounts.value?.[0] ?? null },
-    { value: 1, label: '待提交', count: statusCounts.value ? statusCounts.value[1] ?? 0 : null },
-    { value: 2, label: '已提交', count: statusCounts.value ? statusCounts.value[2] ?? 0 : null },
-    { value: 3, label: '已批阅', count: statusCounts.value ? statusCounts.value[3] ?? 0 : null },
+    { value: 0, label: '全部', count: countFor(0) },
+    { value: 1, label: '待提交', count: countFor(1) },
+    { value: 2, label: '已提交', count: countFor(2) },
+    { value: 3, label: '已批阅', count: countFor(3) },
   ]
 })
 
@@ -124,14 +150,17 @@ interface ItemGroup {
   status: number
   label: string
   items: HomeworkView[]
+  practice: ReturnType<typeof practiceFor>
   /** The group's size across all pages, set only when this page shows part of it. */
   total: number | null
 }
 
 /** Group counts cover this page; once a group continues on another page, its header also names the full count. */
 const withTotal = (status: number, label: string, items: HomeworkView[]): ItemGroup => {
-  const all = statusCounts.value?.[status]
-  return { status, label, items, total: typeof all === 'number' && all > items.length ? all : null }
+  const all = countFor(status)
+  if (practiceOnly.value) items=[]
+  const practice = practiceOnly.value || currentPage.value === 1 ? practiceFor(status) : []
+  return { status, label, items, practice, total: typeof all === 'number' && all > items.length + practice.length ? all : null }
 }
 
 const groupedItems = computed<ItemGroup[]>(() => {
@@ -145,7 +174,7 @@ const groupedItems = computed<ItemGroup[]>(() => {
     withTotal(1, '待提交', allItems.value.filter(i => i.status === 1)),
     withTotal(2, '已提交', allItems.value.filter(i => i.status === 2)),
     withTotal(3, '已批阅', allItems.value.filter(i => i.status === 3)),
-  ].filter(group => group.items.length > 0)
+  ].filter(group => group.items.length + group.practice.length > 0)
 })
 
 const openDetail = (item: HomeworkView) => {

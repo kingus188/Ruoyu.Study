@@ -117,7 +117,7 @@ test('ink-paper.css draws the marker under the items and keeps it still when ask
   assert.match(rule('[data-glide-kind="line"][data-glide]::before'), /height: 2px/)
   assert.match(css, /\[data-glide="pending"\]::before \{ transition: none; \}/)
   assert.match(css, /\[data-glide="none"\]::before \{ opacity: 0; \}/)
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\n  \[data-glide\] \{ --glide-duration: 0s; \}/)
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\r?\n  \[data-glide\] \{ --glide-duration: 0s; \}/)
 })
 
 // Each control keeps its static active style for the moment before the directive runs.
@@ -160,6 +160,10 @@ test('drop-down fields share the paper chevron and keep room for it against scop
 })
 
 const selects = [
+  'src/user_portal/frontend/src/components/HomeworkList.vue',
+  'src/teacher_portal/frontend/src/components/RecordList.vue',
+  'src/ruoyu.common/frontend/shared/components/practice/PracticeDraft.vue',
+  'src/ruoyu.common/frontend/shared/components/practice/PracticeTask.vue',
   'src/teacher_portal/frontend/src/components/CreateTaskModal.vue',
   'src/user_portal/frontend/src/components/UnitPracticePanel.vue',
   'src/user_portal/frontend/src/components/ExamArchive.vue',
@@ -179,7 +183,7 @@ const ownChevron = {
 test('every portal drop-down draws a themed chevron', () => {
   const portalFiles = dir => fs.readdirSync(path.join(root, dir), { recursive: true })
     .filter(name => name.endsWith('.vue') && !name.includes('node_modules') && !name.includes('console'))
-    .map(name => path.join(dir, name))
+    .map(name => path.join(dir, name).split(path.sep).join('/'))
   const files = ['src/user_portal/frontend/src', 'src/teacher_portal/frontend/src', 'src/ruoyu.common/frontend/shared/components'].flatMap(portalFiles)
   for (const file of files) {
     const template = read(file).split('<script')[0]

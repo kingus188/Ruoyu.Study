@@ -101,6 +101,7 @@ builder.Services.AddHttpClient("WorksheetCatalog", client =>
         client.DefaultRequestHeaders.Add("X-Worksheet-Reader", builder.Configuration["WorksheetCatalog:ReaderKey"]);
     }
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+Ruoyu.Study.MistakeBff.HttpClients.PracticeProxy.Register(builder.Services);
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["HomeworkService:Url"] ?? "http://localhost:5009");
