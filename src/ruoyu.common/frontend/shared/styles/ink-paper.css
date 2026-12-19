@@ -2,6 +2,13 @@
    Ink & Paper — shared portal design system
    Imported once per portal before the portal-specific global.css.
    The portal global.css only overrides the role accent and page tint.
+
+   Skins: the default 纸墨 (paper) skin is the plain :root below. The 晴空 (sky)
+   skin is `<html data-skin="sky">`: it redefines the tokens (colour, type, radius,
+   shadow) further down and adds a few skin-scoped rules at the end of this file.
+   The choice is a browser-local preference (`@shared/utils/portalSkin`); no
+   server or database stores it. Components read the tokens, so a value that must
+   change with the skin is a token rather than a test of the skin.
    ========================================================================== */
 
 * {
@@ -27,6 +34,8 @@
   --color-brand: #2f6350;
   --color-brand-light: #3d7561;
   --color-brand-lighter: #6a9382;
+  /* the brand on the rail and in brand gradients (rail avatar, console seal) */
+  --color-brand-deep: #2f6350;
 
   --color-surface: var(--paper);
   --color-surface-elevated: var(--paper-high);
@@ -58,6 +67,37 @@
   --color-accent-yellow: #896531;
   --color-accent-yellow-bg: #f5eee1;
   --color-accent-yellow-border: #e3d5bb;
+  --color-accent-plum: #a21caf;
+  --color-accent-plum-bg: #fdf4ff;
+  --color-accent-plum-border: #f0abfc;
+  --color-accent-violet: #7c3aed;
+  --color-accent-violet-bg: #faf5ff;
+  --color-accent-violet-border: #ddd6fe;
+
+  /* text on a filled brand / seal / red surface (buttons, badges, current steps) */
+  --color-on-brand: #ffffff;
+  --color-on-accent: #fffdf8;
+
+  /* the navigation rail and console sidebar: dark ink under 纸墨 */
+  --rail-paper: #f3efe6;
+  --rail-paper-high: #fbf8f0;
+  --rail-ink-rgb: 243 239 230;
+  --rail-wash-rgb: 255 255 255;
+  --rail-edge: rgba(0, 0, 0, 0.16);
+  --rail-bg-from: #1d2a24;
+  --rail-bg-to: #17211c;
+  --rail-badge-ring: #1a251f;
+  --rail-tip-bg: #1d2a24;
+
+  /* a featured dark panel (the textbook audio deck) and the ink on it */
+  --color-feature-surface: #202b26;
+  --color-on-feature: #fbf8f0;
+
+  /* the reading tint behind AI tutor answers and quotes */
+  --tint-brand: #e7efe9;
+  --tint-brand-strong: #d6e4da;
+  --tint-brand-border: #cbdccf;
+  --highlight-inset: rgba(255, 255, 255, 0.7);
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
@@ -78,6 +118,96 @@
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 晴空 (sky): a second visual scheme, not a dark mode. Cool white surfaces instead of
+   warm paper, sans-serif headings instead of serif, rounder cards that float on soft
+   shadows instead of hairline rules, saturated role colours and a light rail. Each
+   portal's global.css sets its own sky role colour. The few rules that are more than
+   a token sit at the end of this file and in the shells, all under [data-skin="sky"]. */
+:root[data-skin="sky"] {
+  --paper: #f4f6fb;
+  --paper-deep: #eaedf6;
+  --paper-high: #ffffff;
+  --ink: #1e2235;
+  --ink-soft: #363b52;
+  --ink-muted: #6b7089;
+  --line: #e4e7f0;
+  --seal: #e5484d;
+  --gold: #f0a020;
+
+  --color-surface: var(--paper);
+  --color-surface-elevated: var(--paper-high);
+  --color-surface-subtle: #f0f2f8;
+
+  --color-border: var(--line);
+  --color-border-subtle: #eceef5;
+  --color-border-hover: #c9cede;
+
+  --color-text-primary: var(--ink);
+  --color-text-secondary: #464b63;
+  --color-text-tertiary: #6b7089;
+  --color-text-muted: #9095ab;
+
+  --color-overlay: rgba(22, 26, 45, 0.42);
+
+  --color-accent-orange: #e0661f;
+  --color-accent-orange-bg: #fff3ea;
+  --color-accent-orange-border: #fcd7bd;
+  --color-accent-green: #16a061;
+  --color-accent-green-bg: #e9f9f0;
+  --color-accent-green-border: #bde9d0;
+  --color-accent-red: #e5484d;
+  --color-accent-red-bg: #fdeeee;
+  --color-accent-red-border: #f8c9cb;
+  --color-accent-blue: #2f7cf6;
+  --color-accent-blue-bg: #edf4ff;
+  --color-accent-blue-border: #c6dbfd;
+  --color-accent-yellow: #c27c00;
+  --color-accent-yellow-bg: #fff7e0;
+  --color-accent-yellow-border: #f6dea0;
+  --color-accent-plum: #c026d3;
+  --color-accent-plum-bg: #fcf0fe;
+  --color-accent-plum-border: #f1c2f7;
+  --color-accent-violet: #7c3aed;
+  --color-accent-violet-bg: #f4efff;
+  --color-accent-violet-border: #dccdfd;
+
+  --color-on-brand: #ffffff;
+  --color-on-accent: #ffffff;
+
+  /* a white rail: its ink is the page ink, its washes are faint ink */
+  --rail-paper: #1e2235;
+  --rail-paper-high: #11142a;
+  --rail-ink-rgb: 30 34 53;
+  --rail-wash-rgb: 30 34 53;
+  --rail-edge: #e4e7f0;
+  --rail-bg-from: #ffffff;
+  --rail-bg-to: #ffffff;
+  --rail-badge-ring: #ffffff;
+  --rail-tip-bg: #1e2235;
+
+  --color-feature-surface: #262a6b;
+  --color-on-feature: #ffffff;
+
+  --tint-brand: color-mix(in srgb, var(--color-brand) 7%, #ffffff);
+  --tint-brand-strong: color-mix(in srgb, var(--color-brand) 14%, #ffffff);
+  --tint-brand-border: color-mix(in srgb, var(--color-brand) 24%, #ffffff);
+  --highlight-inset: rgba(255, 255, 255, 0.9);
+
+  --font-display: var(--font-sans);
+  /* small English labels and figures set in the same sans, not a typewriter mono */
+  --font-mono: var(--font-sans);
+
+  --shadow-rest: 0 1px 2px rgba(30, 34, 53, 0.04), 0 4px 14px -6px rgba(30, 34, 53, 0.08);
+  --shadow-hover: 0 18px 40px -18px rgba(30, 34, 53, 0.26), 0 2px 8px rgba(30, 34, 53, 0.05);
+  --shadow-active: 0 2px 6px -2px rgba(30, 34, 53, 0.12);
+  --shadow-elevated: 0 32px 72px -30px rgba(22, 26, 45, 0.38), 0 2px 10px rgba(22, 26, 45, 0.05);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
 }
 
 html {
@@ -382,7 +512,7 @@ textarea::placeholder {
   border-radius: 14px;
   background: color-mix(in srgb, var(--paper-high) 94%, transparent);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 1px 0 var(--highlight-inset) inset,
     0 18px 40px -18px rgba(24, 34, 28, 0.34),
     0 3px 10px -4px rgba(24, 34, 28, 0.12);
   color: var(--color-text-primary);
@@ -738,4 +868,69 @@ textarea::placeholder {
   .list-stats {
     font-size: 12.5px;
   }
+}
+
+/* ==========================================================================
+   晴空 (sky) — the rules that are more than a token
+   ========================================================================== */
+
+/* A clear page: a soft wash of the role colour across the top instead of paper glows. */
+:root[data-skin="sky"] body {
+  background-image:
+    radial-gradient(900px 420px at 88% -140px, color-mix(in srgb, var(--color-brand) 13%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-brand) 5%, var(--paper)) 0, var(--paper) 340px);
+}
+
+:root[data-skin="sky"] ::selection {
+  background: color-mix(in srgb, var(--color-brand) 20%, transparent);
+}
+
+/* Sans headings set heavier and without the serif's open tracking. */
+:root[data-skin="sky"] :is(h1, h2) {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+:root[data-skin="sky"] .ip-serif {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* The page eyebrow becomes the page title: larger Chinese name, a filled role-colour mark,
+   and no decorative English label. */
+:root[data-skin="sky"] .page-overline {
+  gap: 10px;
+  min-height: 28px;
+}
+
+:root[data-skin="sky"] .page-overline::before {
+  width: 8px;
+  height: 20px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--color-brand-light), var(--color-brand));
+  opacity: 1;
+}
+
+:root[data-skin="sky"] .page-overline .cn {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--color-text-primary);
+}
+
+:root[data-skin="sky"] .page-overline [lang="en"] {
+  display: none;
+}
+
+:root[data-skin="sky"] .ip-overline {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* Cards float on their shadow; the rule around them all but disappears. */
+:root[data-skin="sky"] .ip-panel {
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
 }

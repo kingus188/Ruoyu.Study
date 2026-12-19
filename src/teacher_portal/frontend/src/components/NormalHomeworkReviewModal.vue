@@ -405,7 +405,7 @@ const submitReview = async () => {
 .thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-family: var(--font-mono); font-size: 10px; text-align: center; pointer-events: none; }
 .thumb-action { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
 .thumb-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: #fffdf8; }
+.thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: var(--color-on-accent); }
 .student-message { position: relative; margin: 14px 0 0; padding: 9px 14px 10px; border: 1px solid var(--color-accent-blue-border); border-radius: 3px var(--radius-md) var(--radius-md) var(--radius-md); background: var(--color-accent-blue-bg); }
 .student-message-label { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; color: var(--color-accent-blue); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
 .student-message-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

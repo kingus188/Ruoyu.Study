@@ -138,7 +138,7 @@ form { gap: 12px; background: var(--color-surface-subtle); padding: 14px; border
 input, textarea, button { border-radius: 9px; border: 1px solid var(--color-border-subtle); padding: 9px 12px; font: inherit; color: var(--color-text-primary); background: var(--color-surface-elevated); }
 input, textarea { min-width: 0; width: 100%; box-sizing: border-box; font-size: 16px; }
 button { color: var(--color-brand); cursor: pointer; min-height: 40px; }
-button.primary { background: var(--color-brand); color: white; }
+button.primary { background: var(--color-brand); color: var(--color-on-brand); }
 button:disabled { opacity: .55; }
 p[role=alert] { color: var(--color-danger, #a33127); }
 </style>
