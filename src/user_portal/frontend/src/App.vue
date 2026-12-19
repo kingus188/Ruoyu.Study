@@ -82,8 +82,10 @@
 
       <PracticeTask v-if="practiceLink && selectedStudent?.id===practiceLink.studentId" :id="practiceLink.id"
         :student-id="practiceLink.studentId" :fetcher="apiFetch" @close="practiceLink=null" />
-      <div v-if="activeTab === 'homework'" class="ip-page">
-        <div class="page-overline">
+      <div v-if="activeTab === 'homework'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="作业与批阅" eyebrow-en="HOMEWORK" title="作业"
+          :sub="homeworkBadge ? `当前范围内 ${homeworkBadge} 项待提交` : '布置、提交与批阅'" />
+        <div v-else class="page-overline">
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
         </div>
@@ -94,8 +96,11 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession }">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession, 'rizhi-page': rizhi, 'rizhi-daily': rizhiAside }">
+        <RizhiPageHead v-if="rizhi" eyebrow="学习手记" eyebrow-en="DAILY JOURNAL" sub="学贵有恒，今天也积累一点。">
+          {{ greeting }}<template v-if="selectedStudent?.name">，<mark>{{ selectedStudent.name }}</mark></template>
+        </RizhiPageHead>
+        <div v-else class="page-overline">
           <span class="cn">每日学习</span>
           <span lang="en">DAILY</span>
         </div>
@@ -117,6 +122,9 @@
           </div>
           <VocabularyStats v-else embedded />
         </section>
+        <RizhiDailyAside v-if="rizhiAside" class="rizhi-daily-aside" :student-id="selectedStudent?.id || ''"
+          :student-name="selectedStudent?.name || ''" :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+          :can-switch="students.length > 1" @students="openStudentSelector" @homework="openHomeworkFromAside" />
       </div>
 
       <AiTutor
@@ -129,8 +137,9 @@
         @exit="activeTab = tabBeforeTutor"
       />
 
-      <div v-else-if="activeTab === 'me'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="学生账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" />
+        <div v-else class="page-overline">
           <span class="cn">学生账号</span>
           <span lang="en">ACCOUNT</span>
         </div>
@@ -211,6 +220,9 @@ import { vGlide } from '@shared/utils/glide'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
+import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
+import RizhiDailyAside from './components/RizhiDailyAside.vue'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics'
@@ -274,6 +286,15 @@ function startResubmission(status: string) {
   else showToast('错题分析服务暂不可用，请稍后再试。', 'warning')
 }
 const desktop = useMediaQuery(DESKTOP_QUERY)
+// 日知 skin: journal headings on the main pages and, on a wide desktop, a context column beside 日常.
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
+const wideDesktop = useMediaQuery('(min-width: 1280px)')
+const rizhiAside = computed(() => rizhi.value && wideDesktop.value && !vocabularySession.value)
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  return hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
+})
 
 // 作业 badge: tasks waiting for the student to submit. The mounted homework page publishes it
 // from its list response, so only login/student changes away from that page need a count query.
@@ -424,6 +445,12 @@ const setTab = (tab: string) => {
   activeTab.value = tab as TabId
 }
 
+// 日知 aside on 日常: 全部 opens the homework page, a task opens that task there.
+const openHomeworkFromAside = (id: string | null) => {
+  if (id) linkedHomeworkId.value = id
+  setTab('homework')
+}
+
 async function openSourceExam(id: string) {
   collection.value = 'exams'
   await nextTick()
@@ -553,6 +580,18 @@ const dismissTip = () => {
 
 .ip-page.is-session :deep(.screening),
 .ip-page.is-session :deep(.notebook-page) { padding: 0; margin: 0; border: 0; background: transparent; }
+
+/* 日知 skin, wide desktop: 日常 takes a context column on the right; the session view keeps its own layout. */
+.ip-page.rizhi-daily:not(.is-session) {
+  max-width: 1280px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: 28px;
+  align-items: start;
+}
+.ip-page.rizhi-daily:not(.is-session) > :not(.rizhi-daily-aside) { grid-column: 1; }
+.ip-page.rizhi-daily:not(.is-session) > .rizhi-daily-aside { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 0; }
 
 .vocabulary-tabs {
   display: flex;

@@ -146,8 +146,8 @@ const props = withDefaults(defineProps<{
 
 // The console has room for one switch: it flips between the two skins.
 const { skin, setSkin } = usePortalSkin()
-const skinToggleLabel = computed(() => skin.value === 'sky' ? '切换到纸墨皮肤' : '切换到晴空皮肤')
-const toggleSkin = () => setSkin(skin.value === 'sky' ? 'paper' : 'sky')
+const skinToggleLabel = computed(() => skin.value === 'rizhi' ? '切换到纸墨皮肤' : '切换到日知皮肤')
+const toggleSkin = () => setSkin(skin.value === 'rizhi' ? 'paper' : 'rizhi')
 
 const { state, displayName, notice, busy, refresh, signIn, logout, expire, fetch } =
   useConsoleSession({ landingPath: props.landingPath, apiBase: props.apiBase })
@@ -423,7 +423,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
     padding: 22px 14px 14px;
     border-right: 1px solid var(--rail-edge);
     border-bottom: 0;
-    /* The rail tokens: dark ink under 纸墨, white under 晴空. Inside it, "paper" is the rail's own ink. */
+    /* The rail tokens: dark ink under 纸墨, white under 日知. Inside it, "paper" is the rail's own ink. */
     --paper: var(--rail-paper);
     --paper-high: var(--rail-paper-high);
     background:
@@ -854,60 +854,50 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   .cx-spinner { animation-duration: 2s; }
 }
 
-/* ---------- 晴空 (sky) skin ----------
-   A white side bar whose current area is a role-colour pill; the rest follows the rail tokens. */
+/* ---------- 日知 (rizhi) skin ----------
+   The console keeps its side bar, set in rice paper under a cinnabar seal; the current area sits on a
+   mineral wash with a bar at its left. The rest follows the rail tokens. */
 @media (min-width: 1024px) {
-  :root[data-skin="sky"] .cx-side {
+  :root[data-skin="rizhi"] .cx-side {
     background: var(--rail-bg-from);
-    box-shadow: 6px 0 28px -22px rgba(30, 34, 53, 0.35);
+    box-shadow: none;
   }
 
-  :root[data-skin="sky"] .cx-seal {
-    border: 0;
-    border-radius: 11px;
-    background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
-    color: var(--color-on-brand);
-    font-family: var(--font-sans);
-    font-weight: 700;
-  }
+  :root[data-skin="rizhi"] .cx-side-foot { border-top-color: var(--color-border-subtle); }
+}
 
-  :root[data-skin="sky"] .cx-brand-copy .cx-brand-en,
-  :root[data-skin="sky"] .cx-side-portal em { display: none; }
+:root[data-skin="rizhi"] .cx-seal {
+  border: 0;
+  border-radius: 6px;
+  background: var(--seal);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px var(--rizhi-seal-rule);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
 
-  :root[data-skin="sky"] .cx-side-portal {
-    border-color: transparent;
-    border-radius: 12px;
-    background: var(--color-surface-subtle);
-  }
+:root[data-skin="rizhi"] .cx-side-dot { background: var(--color-brand); }
 
-  :root[data-skin="sky"] .cx-side-dot { background: var(--color-brand); }
+:root[data-skin="rizhi"] .cx-tab { color: var(--color-text-secondary); }
+:root[data-skin="rizhi"] .cx-tab:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .cx-tab::before { background: var(--color-brand); }
 
-  :root[data-skin="sky"] .cx-tab {
-    border-radius: 12px;
-    color: var(--color-text-secondary);
-    font-weight: 500;
-  }
+:root[data-skin="rizhi"] .cx-tab[aria-current='page'] {
+  background: color-mix(in srgb, var(--color-brand) 11%, #fff);
+  color: var(--color-brand);
+  font-weight: 600;
+  box-shadow: none;
+}
 
-  :root[data-skin="sky"] .cx-tab::before { display: none; }
-  :root[data-skin="sky"] .cx-tab:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .cx-side-foot .cx-account {
+  border-color: transparent;
+  background: var(--color-surface-subtle);
+}
 
-  :root[data-skin="sky"] .cx-tab[aria-current='page'] {
-    background: color-mix(in srgb, var(--color-brand) 10%, var(--rail-bg-from));
-    color: var(--color-brand);
-    font-weight: 700;
-  }
-
-  :root[data-skin="sky"] .cx-side-foot { border-top: 0; }
-
-  :root[data-skin="sky"] .cx-side-foot .cx-account {
-    border-color: transparent;
-    border-radius: 16px;
-    background: var(--color-surface-subtle);
-  }
-
-  :root[data-skin="sky"] .cx-side-foot .cx-avatar {
-    background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
-    color: var(--color-on-brand);
-  }
+:root[data-skin="rizhi"] .cx-avatar {
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-display);
 }
 </style>

@@ -2,14 +2,16 @@
  * Portal skins: two visual schemes for the same pages.
  *
  * - 纸墨 (`paper`, the default): the Ink & Paper look — warm paper, serif headings,
- *   hairline rules and a dark ink navigation rail.
- * - 晴空 (`sky`): a bright, modern look — cool white surfaces, sans-serif headings,
- *   rounder floating cards with soft shadows, saturated role colours and a light rail.
+ *   hairline rules and a wide dark ink navigation rail.
+ * - 日知 (`rizhi`): the 青绿山水 workspace from the Rizhi prototype — rice-paper white,
+ *   mineral blue and green with a cinnabar seal, a narrow icon rail and, on wide
+ *   desktops, a third column of context beside the page. Key pages (daily study, the
+ *   teacher's class overview) add landscape heroes and that context column.
  *
  * A skin changes tokens (colour, type, radius, shadow) in `@shared/styles/ink-paper.css`
- * and each portal's role tint, plus a few skin-scoped rules in the shells; markup and
- * behaviour stay the same. Light and dark are left to the browser and operating system:
- * neither skin is a dark mode.
+ * and each portal's role tint, plus skin-scoped rules in the shells and a few pages.
+ * The pages read the same data and offer the same actions under both skins. Light and
+ * dark are left to the browser and operating system: neither skin is a dark mode.
  *
  * The choice is a browser-local preference: it lives in `localStorage` under
  * `SKIN_STORAGE_KEY`, shared by both portals and their consoles on the same origin.
@@ -20,7 +22,7 @@
  * applies before the first paint instead of flashing the paper skin.
  */
 
-export type Skin = 'paper' | 'sky'
+export type Skin = 'paper' | 'rizhi'
 
 export const SKIN_STORAGE_KEY = 'portalSkin'
 export const DEFAULT_SKIN: Skin = 'paper'
@@ -28,7 +30,7 @@ export const DEFAULT_SKIN: Skin = 'paper'
 /** The browser chrome colour (`<meta name="theme-color">`) of each skin: its page background. */
 export const SKIN_THEME_COLORS: Readonly<Record<Skin, string>> = Object.freeze({
   paper: '#f3efe6',
-  sky: '#f4f6fb',
+  rizhi: '#f6f4ee',
 })
 
 export interface SkinOption {
@@ -39,14 +41,14 @@ export interface SkinOption {
 
 export const SKIN_OPTIONS: readonly SkinOption[] = Object.freeze([
   { value: 'paper', label: '纸墨', hint: '书卷雅致' },
-  { value: 'sky', label: '晴空', hint: '明亮清爽' },
+  { value: 'rizhi', label: '日知', hint: '青绿山水' },
 ])
 
 type SkinStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** Anything that is not a known skin (missing, retired or hand-edited) means the default. */
+/** Anything that is not a known skin (missing, retired such as `sky`, or hand-edited) means the default. */
 export function normalizeSkin(value: unknown): Skin {
-  return value === 'sky' ? 'sky' : DEFAULT_SKIN
+  return value === 'rizhi' ? 'rizhi' : DEFAULT_SKIN
 }
 
 /** Storage that is missing or blocked (private mode, tests) reads as the default. */
@@ -75,13 +77,14 @@ interface SkinDocument {
   querySelector(selector: string): { setAttribute(name: string, value: string): void } | null
 }
 
-/** The paper skin is the bare document; the sky skin is `<html data-skin="sky">`. */
+/** The paper skin is the bare document; the 日知 skin is `<html data-skin="rizhi">`. */
 export function applySkin(doc: SkinDocument | null | undefined, skin: Skin): void {
-  if (!doc) return
-  const root = doc.documentElement
-  if (skin === 'sky') root.setAttribute('data-skin', 'sky')
+  // A document without a root (server rendering, minimal test doubles) has nothing to mark.
+  const root = doc?.documentElement
+  if (!doc || !root) return
+  if (skin === 'rizhi') root.setAttribute('data-skin', 'rizhi')
   else root.removeAttribute('data-skin')
-  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', SKIN_THEME_COLORS[skin])
+  doc.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', SKIN_THEME_COLORS[skin])
 }
 
 /**
@@ -89,4 +92,4 @@ export function applySkin(doc: SkinDocument | null | undefined, skin: Skin): voi
  * stylesheets paint and must stay self-contained ES5: Vite copies it verbatim.
  * `tests/frontend/portal-skin.test.cjs` checks each HTML entry carries exactly this text.
  */
-export const skinBootScript = "(function(){try{if(localStorage.getItem('portalSkin')==='sky'){document.documentElement.setAttribute('data-skin','sky');var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.setAttribute('content','#f4f6fb')}}catch(e){}})()"
+export const skinBootScript = "(function(){try{if(localStorage.getItem('portalSkin')==='rizhi'){document.documentElement.setAttribute('data-skin','rizhi');var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.setAttribute('content','#f6f4ee')}}catch(e){}})()"

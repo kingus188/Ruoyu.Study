@@ -12,15 +12,15 @@
   --page-glow-warm: rgba(176, 139, 87, 0.05);
 }
 
-/* 晴空 skin: a clear teal for the teacher portal. */
-:root[data-skin="sky"] {
-  --role-accent: #0d8277;
-  --role-accent-soft: #e4f4f2;
+/* 日知 skin: 黛蓝 (indigo) for the teacher portal. */
+:root[data-skin="rizhi"] {
+  --role-accent: #2e4a6b;
+  --role-accent-soft: #e5ebf3;
 
-  --color-brand: #0d8277;
-  --color-brand-light: #14998c;
-  --color-brand-lighter: #7cc9c0;
-  --color-brand-deep: #0b6b62;
+  --color-brand: #2e4a6b;
+  --color-brand-light: #3d5c80;
+  --color-brand-lighter: #8ea3bd;
+  --color-brand-deep: #223a56;
 }
 
 body {

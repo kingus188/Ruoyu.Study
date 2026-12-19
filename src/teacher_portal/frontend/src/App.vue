@@ -75,16 +75,18 @@
         <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" />
       </div>
 
-      <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'vocabulary'" class="ip-page" :class="{ 'rizhi-page rizhi-board': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="班级日常" eyebrow-en="CLASS JOURNAL" title="班级日常" sub="全班每日学习：昨天谁完成了，谁需要提醒。" tone="dai" />
+        <div v-else class="page-overline">
           <span class="cn">每日学习 · 全班</span>
           <span lang="en">DAILY</span>
         </div>
         <DailyBoard ref="daily" />
       </div>
 
-      <div v-else-if="activeTab === 'me'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="教师账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" tone="dai" />
+        <div v-else class="page-overline">
           <span class="cn">教师账号</span>
           <span lang="en">ACCOUNT</span>
         </div>
@@ -144,6 +146,8 @@ import ExerciseAssignment from './components/ExerciseAssignment.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
+import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
@@ -174,6 +178,9 @@ const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.v
 const { homeworkBadge, refreshBadges } = useNavBadges()
 
 const activeTab = ref<TabId>('mistakes')
+// 日知 skin: journal headings on 日常 and 我的.
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 
 const canViewDaily = computed(() =>
   isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
@@ -283,6 +290,8 @@ watch(isLoggedIn, (signedIn) => {
 </script>
 
 <style scoped>
+/* 日知 skin: the class board takes a context column on a wide desktop, so its page runs wider. */
+.ip-page.rizhi-board { max-width: 1320px; }
 
 .page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 

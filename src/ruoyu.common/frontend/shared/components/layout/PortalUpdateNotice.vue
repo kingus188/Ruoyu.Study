@@ -176,23 +176,23 @@ button:active { transform: scale(0.96); }
 .release-enter-from { opacity: 0; transform: translateY(-6px) scale(0.98); }
 .release-leave-to { opacity: 0; transform: scale(0.98); }
 
-/* 晴空: the notice follows the role colour. Paper keeps the fixed ink green above. */
-:root[data-skin="sky"] .release-notice {
+/* 日知: the notice follows the role colour. Paper keeps the fixed ink green above. */
+:root[data-skin="rizhi"] .release-notice {
   border-color: var(--tint-brand-border);
   background: linear-gradient(135deg, var(--tint-brand), var(--paper-high) 62%);
   box-shadow: var(--shadow-hover);
 }
-:root[data-skin="sky"] .release-mark {
+:root[data-skin="rizhi"] .release-mark {
   background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand-deep));
   box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 80%, transparent);
 }
-:root[data-skin="sky"] .release-later:hover { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
-:root[data-skin="sky"] .release-update {
+:root[data-skin="rizhi"] .release-later:hover { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+:root[data-skin="rizhi"] .release-update {
   background: var(--color-brand);
   box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 90%, transparent);
 }
-:root[data-skin="sky"] .release-update:hover { background: var(--color-brand-deep); }
-:root[data-skin="sky"] button:focus-visible { outline-color: var(--color-brand-lighter); }
+:root[data-skin="rizhi"] .release-update:hover { background: var(--color-brand-deep); }
+:root[data-skin="rizhi"] button:focus-visible { outline-color: var(--color-brand-lighter); }
 
 @keyframes release-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {

@@ -9,11 +9,12 @@
       <div v-if="!screening" class="today" :class="{ 'is-replaced': focusOpen && desktop }" :inert="focusOpen">
         <VocabularyCheckIns :refresh-key="checkInRefreshKey" />
         <div class="daily-tasks">
+          <RizhiLandscape v-if="rizhi" class="rizhi-scene" :sun-x="600" :sun-y="78" />
           <div v-if="today && !noPlan" class="card progress">
             <div class="card-head">
               <span class="card-icon card-icon--book" aria-hidden="true"></span>
               <div class="card-title"><h2>今日任务</h2><small v-if="taskDate" class="card-date">{{ taskDate }}</small></div>
-              <span v-if="dailyProgress.total" class="card-percent" aria-hidden="true">{{ percent(dailyProgress.done, dailyProgress.total) }}<small>%</small></span>
+              <span v-if="dailyProgress.total" class="card-percent" :style="{ '--pct': percent(dailyProgress.done, dailyProgress.total) }" aria-hidden="true">{{ percent(dailyProgress.done, dailyProgress.total) }}<small>%</small></span>
             </div>
             <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
             <div class="meter">
@@ -235,6 +236,8 @@ import type { BookScreeningSession } from '../composables/useBookScreening'
 import { useUnitPractice } from '../composables/useUnitPractice'
 import UnitPracticePanel from './UnitPracticePanel.vue'
 import VocabularyCheckIns from './VocabularyCheckIns.vue'
+import RizhiLandscape from '@shared/components/layout/RizhiLandscape.vue'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 
 import { vocabularyPartsOfSpeech } from '@shared/components/data/vocabularyPartsOfSpeech'
@@ -383,6 +386,8 @@ function openPlans() {
   emit('create-plan')
 }
 const desktop = useMediaQuery(DESKTOP_QUERY)
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 // Lets the page give a desktop study session the whole content area.
 watch(focusOpen, active => emit('session', active), { immediate: true })
 // Emit before unmounting: Vue drops events from an already unmounted component.
@@ -948,6 +953,39 @@ button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
 .practice-input.correct { background:var(--color-accent-green-bg); border-color:var(--color-accent-green); }
 .practice-scored { text-align:center; overflow-wrap:anywhere; }
 .practice-scored b { color:var(--color-brand); font:600 21px var(--font-latin); }
-/* 晴空: brand tints use the role colour; paper keeps the accent green. */
-:root[data-skin="sky"] .learning, :root[data-skin="sky"] .study { --vocab-tint: var(--tint-brand); }
+/* 日知: brand tints use the role colour; paper keeps the accent green. */
+:root[data-skin="rizhi"] .learning, :root[data-skin="rizhi"] .study { --vocab-tint: var(--tint-brand); }
+
+/* 日知: today's task is a 青绿山水 hero. The landscape lies under a white wash on the left that keeps
+   the text legible; the day's percentage becomes a ring. */
+:root[data-skin="rizhi"] .daily-tasks { overflow: hidden; isolation: isolate; border: 0; border-radius: var(--radius-xl); background: #f3f6f0; box-shadow: 0 18px 40px -26px rgba(31, 42, 46, .35); }
+:root[data-skin="rizhi"] .rizhi-scene { z-index: -2; }
+/* Below the two-column hero the ring sits where the sun would rise. */
+@media (max-width: 1023px) { :root[data-skin="rizhi"] .rizhi-scene :deep(.rizhi-sun) { display: none; } }
+:root[data-skin="rizhi"] .daily-tasks::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .9) 0, rgba(255, 255, 255, .78) 55%, rgba(255, 255, 255, .35) 100%); }
+:root[data-skin="rizhi"] .daily-tasks .card-icon { border-radius: 12px; box-shadow: none; }
+:root[data-skin="rizhi"] .daily-tasks .card-title h2 { font-size: 22px; }
+:root[data-skin="rizhi"] .daily-tasks .meter { background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+:root[data-skin="rizhi"] .daily-tasks .bar { background: rgba(31, 42, 46, .08); box-shadow: none; }
+:root[data-skin="rizhi"] .daily-tasks .bar i { background: var(--color-brand); }
+:root[data-skin="rizhi"] .daily-tasks .meter .hint::before { background: var(--rizhi-citrus); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rizhi-citrus) 60%, #8a9a2a); }
+:root[data-skin="rizhi"] .card-percent { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; font-size: 20px; background: radial-gradient(closest-side, #fff 76%, transparent 78% 100%), conic-gradient(var(--color-brand) calc(var(--pct, 0) * 1%), rgba(31, 42, 46, .1) 0); }
+:root[data-skin="rizhi"] .card-percent small { margin: 0.5em 0 0 1px; font-size: 10px; }
+:root[data-skin="rizhi"] .modes-row button { border-radius: var(--radius-full); }
+:root[data-skin="rizhi"] .modes-row button:not([data-recommended]):not(:disabled) { background: rgba(255, 255, 255, .85); }
+:root[data-skin="rizhi"] button.practice-entry { border-radius: var(--radius-xl); }
+:root[data-skin="rizhi"] .practice-book { background: var(--seal); }
+:root[data-skin="rizhi"] .entry-kicker { display: block; color: var(--color-brand); }
+@media (min-width: 1024px) {
+  :root[data-skin="rizhi"] .today { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); grid-template-areas: "hero hero" "checks sprint"; align-items: start; }
+  :root[data-skin="rizhi"] .today > .checkins { grid-area: checks; }
+  :root[data-skin="rizhi"] .today > .daily-tasks { grid-area: hero; }
+  :root[data-skin="rizhi"] .today > .practice-entry { grid-area: sprint; align-self: stretch; }
+  :root[data-skin="rizhi"] .daily-tasks { min-height: 290px; align-content: center; padding: 30px 34px; }
+  :root[data-skin="rizhi"] .daily-tasks::after { background: linear-gradient(90deg, rgba(255, 255, 255, .92) 0, rgba(255, 255, 255, .8) 38%, rgba(255, 255, 255, .15) 66%, rgba(255, 255, 255, 0) 100%); }
+  :root[data-skin="rizhi"] .daily-tasks > .card { position: relative; padding-right: 210px; }
+  :root[data-skin="rizhi"] .daily-tasks > .modes-row { max-width: calc(100% - 210px); }
+  :root[data-skin="rizhi"] .daily-tasks .card-percent { position: absolute; top: 50%; right: 0; width: 168px; height: 168px; margin-top: -84px; font-size: 44px; background: radial-gradient(closest-side, rgba(255, 255, 255, .9) 80%, transparent 81% 100%), conic-gradient(var(--color-brand) calc(var(--pct, 0) * 1%), rgba(255, 255, 255, .6) 0); box-shadow: 0 16px 36px -20px rgba(31, 42, 46, .5); }
+  :root[data-skin="rizhi"] .daily-tasks .card-percent small { font-size: 14px; }
+}
 </style>
