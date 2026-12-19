@@ -854,7 +854,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .duplicates > button { background: var(--paper-high); border-radius: 8px; margin-top: 6px; }
 
 /* 明窗: the drop zone is a quiet white-to-indigo card with the gradient tile; on the 收录 page, once
-   there is room, it becomes the K3 hero — tile, line and button centred in one column. */
+   there is room, it becomes a centred hero — tile, line and button centred in one column. */
 :root[data-skin="mingchuang"] .upload-zone {
   border: 1px solid var(--color-border);
   background: linear-gradient(180deg, var(--color-surface-elevated), var(--tint-brand));

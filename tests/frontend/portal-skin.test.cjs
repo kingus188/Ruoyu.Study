@@ -125,7 +125,7 @@ test('日知 is a visual scheme of its own: colour, shape, depth and the rail al
   const paper = tokens(css, ':root'), rizhi = tokens(css, ':root[data-skin="rizhi"]')
   assert.deepEqual([...rizhi.keys()].filter(name => !paper.has(name) && !name.startsWith('--rizhi-')), [],
     'every 日知 token overrides a paper token, apart from its own --rizhi-* details')
-  assert.ok(!rizhi.has('--font-display'), 'serif display type stays, as in the Rizhi prototype')
+  assert.ok(!rizhi.has('--font-display'), 'serif display type stays')
   for (const name of ['--radius-sm', '--radius-md', '--radius-lg', '--radius-xl']) {
     assert.ok(parseFloat(rizhi.get(name)) > parseFloat(paper.get(name)), `${name} is rounder`)
   }

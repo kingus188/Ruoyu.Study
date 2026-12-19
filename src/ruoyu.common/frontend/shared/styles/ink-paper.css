@@ -121,7 +121,7 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 日知 (rizhi): the 青绿山水 workspace from the Rizhi prototype, not a dark mode. Rice-paper
+/* 日知 (rizhi): a 青绿山水 workspace, not a dark mode. Rice-paper
    white instead of warm paper, mineral blue (石青) and green (石绿) with a cinnabar (朱砂)
    seal, serif display type, soft-shadowed cards and a light, narrow icon rail. Each
    portal's global.css sets its own role colour (石青 for students, 黛蓝 for teachers).
@@ -216,7 +216,7 @@
   --radius-xl: 24px;
 }
 
-/* 明窗 (mingchuang): the clean indigo workspace from the K3 prototype (明窗净几), not a dark
+/* 明窗 (mingchuang): a clean indigo workspace (明窗净几), not a dark
    mode. A cool grey canvas under white cards, sans-serif type throughout (no serif display
    face), indigo for the role colour, a white sidebar and soft rounded corners. Each portal's
    global.css sets the role colour. The rules that are more than a token sit at the end of
