@@ -1,128 +1,237 @@
 <template>
-  <PracticeDialog :title="task?.title || '错题重练'" @close="emit('close')">
-    <p v-if="error" class="rp-alert" role="alert">{{ error }} <button @click="reload">重新读取</button></p>
-    <p v-if="busy" role="status">正在处理，请稍候…</p>
+  <PracticeDialog
+    :landscape="teacher ? 'dai' : 'qing'"
+    ref="surface"
+    :title="task?.title || '错题重练'"
+    @close="emit('close')"
+  >
+    <p v-if="error && !edit" class="ip-alert" role="alert">
+      {{ error }} <button @click="reload">重新读取</button>
+    </p>
+    <p v-if="!task && !error" role="status">正在读取作业…</p>
     <template v-if="task && detail">
-      <div class="rp-row">
-        <strong class="tag">错题重练 · {{ subjects[task.subject] }} · {{ states[task.state] }}</strong>
-        <button class="primary" :disabled="busy" @click="download">下载 / 打印 PDF</button>
-      </div>
-      <p>
-        共 {{ task.total }} 道题 · {{ task.pageCount }} 页　{{
-          task.deadline ? '截止 ' + momentLabel(task.deadline) : '不限截止'
-        }}
-        <span v-if="task.late" class="warning">逾期提交</span>
-      </p>
-      <p v-if="task.submittedAt">提交于 {{ momentLabel(task.submittedAt) }}</p>
-      <div class="rp-card">
+      <div class="ip-panel rp-card rp-stack rp-overview">
         <div class="rp-row">
-          <strong>答卷照片　{{ detail.pages.length }} / {{ task.pageCount }}</strong>
-          <label v-if="canUpload"
-            >添加或替换照片 <input :disabled="busy" type="file" multiple accept="image/*" @change="choose"
-          /></label>
+          <span class="rp-tag" :data-state="task.state">{{ states[task.state] }}</span>
+          <strong>{{ subjects[task.subject] }} · 错题重练</strong>
+          <span v-if="task.late" class="rp-warning">逾期提交</span>
+          <button class="rp-end" :disabled="busy" @click="download">
+            <PracticeIcon name="download" />下载 / 打印 PDF
+          </button>
+        </div>
+        <div class="rp-row rp-muted">
+          <span>{{ task.total }} 道题 · {{ task.pageCount }} 页</span>
+          <time v-if="task.deadline" :title="exactLabel(task.deadline)"
+            >{{ momentLabel(task.deadline) }} 截止</time
+          >
+          <span v-else>无截止日期</span>
+          <time v-if="task.submittedAt" :title="exactLabel(task.submittedAt)"
+            >{{ momentLabel(task.submittedAt) }} 提交</time
+          >
+          <time v-if="task.confirmedAt" :title="exactLabel(task.confirmedAt)"
+            >{{ momentLabel(task.confirmedAt) }} 确认</time
+          >
+        </div>
+        <ol v-if="task.state !== 'canceled'" class="rp-progress" aria-label="重练进度">
+          <li
+            v-for="(step, i) in ['提交答卷', '批改', '核对结果', '完成']"
+            :key="step"
+            :class="{ 'is-done': i < stage }"
+            :aria-current="stage === i ? 'step' : undefined"
+          >
+            <i
+              ><PracticeIcon v-if="i < stage" name="check" /><template v-else>{{ i + 1 }}</template></i
+            ><span>{{ step }}</span>
+          </li>
+        </ol>
+        <p role="status" :class="task.state === 'failed' ? 'rp-warning' : 'rp-info'">{{ guidance }}</p>
+        <div class="rp-counts" v-if="task.state === 'completed'">
+          <span class="rp-tag" data-state="correct">正确 {{ task.correct }}</span>
+          <span class="rp-tag" data-state="wrong">错误 {{ task.wrong }}</span>
+          <span class="rp-tag" data-state="blank">未作答 {{ task.blank }}</span>
+        </div>
+      </div>
+      <details class="ip-panel rp-card rp-gallery" :open="!reviewing && task.state !== 'canceled'">
+        <summary>
+          答卷照片 <span class="rp-muted">{{ detail.pages.length }} / {{ task.pageCount }} 页</span>
+        </summary>
+        <div v-if="canUpload" class="rp-row rp-upload">
+          <div class="rp-grow">
+            <strong>{{ missing.length ? '还缺第 ' + missing.join('、') + ' 页' : '答卷已齐' }}</strong>
+            <p class="rp-muted">
+              {{ task.state === 'pending' ? '照片自动保存，可分次上传。' : '替换照片后会重新提交答卷。' }}
+            </p>
+          </div>
+          <label class="rp-picker" :class="{ 'is-busy': busy }">
+            <PracticeIcon name="camera" />{{ busy ? '处理中…' : '添加或替换照片' }}
+            <input :disabled="busy" type="file" multiple accept="image/*" @change="choose" />
+          </label>
         </div>
         <div class="rp-grid">
           <button
             v-for="n in task.pageCount"
             :key="n"
-            :disabled="!detail.pages.includes(n)"
+            class="rp-photo"
+            :disabled="!photos[n]"
             @click="full = photos[n] || ''"
           >
-            <img v-if="photos[n]" :src="photos[n]" :alt="'答卷第 ' + n + ' 页'" />第 {{ n }} 页
-            {{ detail.pages.includes(n) ? '' : '待上传' }}
+            <span v-if="photos[n]"><img v-image-state :src="photos[n]" :alt="'答卷第 ' + n + ' 页'" /></span>
+            <PracticeIcon v-else name="paper" />
+            第 {{ n }} 页
+            <small v-if="!detail.pages.includes(n)">{{
+              task.state === 'canceled' ? '未上传' : '待上传'
+            }}</small>
+            <small v-else-if="!photos[n]">{{ error ? '暂不可用' : '读取中…' }}</small>
           </button>
         </div>
-        <p v-if="canUpload" class="muted">
-          照片自动保存。可分次拍摄，全部上传后再提交。已提交的答卷替换照片后会重新提交。
-        </p>
-        <button
-          v-if="!teacher && task.state === 'pending'"
-          class="primary"
-          :disabled="busy || detail.pages.length !== task.pageCount"
-          @click="act('submit')"
-        >
-          提交答卷
-        </button>
-        <button
-          v-if="['submitted', 'failed'].includes(task.state)"
-          class="primary"
-          :disabled="busy"
-          @click="start"
-        >
-          {{ task.state === 'failed' ? '重新批改' : '开始批改' }}
-        </button>
-        <p v-if="task.state === 'grading'" role="status">正在批改，照片已锁定。可稍后返回查看。</p>
+      </details>
+      <div class="rp-row" v-if="task.canCancel">
+        <button class="rp-flat rp-danger rp-end" :disabled="busy" @click="cancel">取消作业</button>
       </div>
-      <div v-if="task.canCancel" class="rp-row">
-        <label class="rp-grow"><input type="checkbox" v-model="putBack" />取消时将题目放回待组卷列表</label>
-        <button :disabled="busy" @click="cancel">取消作业</button>
-      </div>
-      <p v-if="task.state === 'completed'">
-        正确 {{ task.correct }} · 错误 {{ task.wrong }} · 未作答 {{ task.blank }}　已于
-        {{ momentLabel(task.confirmedAt!) }} 确认
-      </p>
-      <template v-if="['review', 'completed'].includes(task.state)">
-        <article v-for="item in detail.items" :key="item.id" class="rp-card">
+      <template v-if="reviewing">
+        <div class="rp-row">
+          <h3 class="rp-grow">逐题核对</h3>
+          <button v-if="unresolved" class="rp-soft" @click="jump(unresolved.number)">
+            定位待判定题<PracticeIcon name="down" />
+          </button>
+        </div>
+        <nav class="rp-row rp-index" aria-label="按题号查看">
+          <button
+            v-for="item in detail.items"
+            :key="item.id"
+            :data-state="item.result?.outcome"
+            :aria-label="'第 ' + item.number + ' 题，' + outcomes[item.result?.outcome || 'uncertain']"
+            @click="jump(item.number)"
+          >
+            {{ item.number }}
+          </button>
+        </nav>
+        <article
+          v-for="item in detail.items"
+          :key="item.id"
+          ref="results"
+          :data-question="item.number"
+          class="ip-panel rp-card rp-stack rp-result"
+          tabindex="-1"
+        >
           <div class="rp-row">
-            <strong>第 {{ item.number }} 题 · {{ outcomes[item.result?.outcome || 'uncertain'] }}</strong>
-            <button v-if="teacher || task.state === 'review'" :disabled="busy" @click="editItem(item)">
-              修正 / 重新分析
+            <h3>第 {{ item.number }} 题</h3>
+            <span class="rp-tag" :data-state="item.result?.outcome || 'uncertain'">{{
+              outcomes[item.result?.outcome || 'uncertain']
+            }}</span>
+            <button
+              v-if="item.result && (teacher || task.state === 'review')"
+              class="rp-flat rp-end"
+              :disabled="busy"
+              @click="editItem(item)"
+            >
+              <PracticeIcon name="edit" />修正 / 重新分析
             </button>
           </div>
           <PracticeEvidence v-bind="props" :item="item" />
         </article>
-        <div v-if="teacher">
-          <label>教师评语</label><textarea v-model="comment" maxlength="2000" />
-          <button :disabled="busy" @click="act('comment', { comment })">保存评语</button>
+        <div v-if="teacher" class="ip-panel rp-card rp-stack">
+          <label class="rp-field">教师评语<textarea v-model="comment" maxlength="2000" /></label>
+          <button
+            class="rp-end"
+            :disabled="busy || comment === (task.comment ?? '')"
+            @click="act('comment', { comment })"
+          >
+            保存评语
+          </button>
         </div>
-        <p v-else-if="task.comment">教师评语　{{ task.comment }}</p>
-        <footer v-if="task.state === 'review'" class="rp-row rp-foot">
-          <strong>{{ unresolved ? '请先修正所有待判定的小问' : '核对无误后可整卷确认' }}</strong>
-          <button class="primary" :disabled="busy || unresolved" @click="act('confirm')">确认整卷</button>
-        </footer>
+        <div class="ip-panel rp-card" v-else-if="task.comment">
+          <h3>教师评语</h3>
+          <p>{{ task.comment }}</p>
+        </div>
       </template>
     </template>
-    <PracticeDialog v-if="edit" title="修正批改结果" panel @close="edit = null">
-      <p v-if="error" class="rp-alert">{{ error }}</p>
-      <div v-for="(part, i) in edit.parts" :key="i" class="rp-card">
-        <label
-          >{{ part.label || '作答' }}
-          <select class="ip-select" v-model="part.verdict">
-            <option value="uncertain" disabled>待判定</option>
-            <option value="correct">正确</option>
-            <option value="wrong">错误</option>
-            <option value="blank">未作答</option>
-          </select></label
-        >
-        <textarea v-model="part.response" aria-label="学生作答" />
-      </div>
-      <label>参考答案</label><textarea v-model="edit.answer" /> <label>解析</label
-      ><textarea v-model="edit.solution" /> <label>错因</label><textarea v-model="edit.cause" />
-      <label>重练效果分析</label><textarea v-model="edit.trend" />
-      <div class="rp-row">
-        <button class="primary" :disabled="busy" @click="commit(false)">保存修正</button>
-        <button :disabled="busy" @click="commit(true)">保存并重新分析</button>
-      </div>
-      <p v-if="busy">处理中…</p>
-      <div class="rp-card" v-if="proposal">
-        <strong>分析建议</strong>
-        <p>答案　{{ proposal.result.answer }}</p>
-        <p>解析　{{ proposal.result.solution }}</p>
-        <p>错因　{{ proposal.result.cause }}</p>
-        <p>重练效果　{{ proposal.result.trend }}</p>
-        <button :disabled="busy" @click="act('adopt', { itemId, proposal: proposal.proposal })">
-          确认采用
+    <template v-if="task && (canUpload || ['submitted', 'failed', 'review'].includes(task.state))" #footer>
+      <template v-if="task.state === 'pending'">
+        <strong class="rp-grow">{{ missing.length ? '还缺 ' + missing.length + ' 页' : '答卷已齐' }}</strong>
+        <button class="rp-primary" :disabled="busy || !!missing.length" @click="act('submit')">
+          提交答卷
         </button>
-        <button @click="proposal = null">放弃建议</button>
+      </template>
+      <template v-else-if="task.state === 'review'">
+        <button class="rp-flat rp-grow" v-if="unresolved" @click="jump(unresolved.number)">
+          第 {{ unresolved.number }} 题待判定
+        </button>
+        <strong class="rp-grow" v-else>核对无误后确认</strong>
+        <button class="rp-primary" :disabled="busy || !!unresolved" @click="confirmPaper">确认整卷</button>
+      </template>
+      <template v-else>
+        <span class="rp-muted rp-grow">开始后将锁定答卷照片</span>
+        <button class="rp-primary" :disabled="busy" @click="start">
+          {{ task.state === 'failed' ? '重新批改' : '开始批改' }}
+        </button>
+      </template>
+    </template>
+    <template #confirm-extra>
+      <label class="rp rp-pick" v-if="canceling"
+        ><input type="checkbox" v-model="putBack" />将题目放回待组卷列表</label
+      >
+    </template>
+    <PracticeDialog v-if="manual" title="选择答卷页码" panel @close="pickPage(0)">
+      <p>未识别到二维码，请核对照片并选择对应的页码。</p>
+      <div class="rp-row">
+        <button v-for="n in task?.pageCount" :key="n" @click="pickPage(n)">
+          第 {{ n }} 页{{ detail?.pages.includes(n) ? ' · 已上传' : '' }}
+        </button>
       </div>
+      <img class="rp-original" :src="manual" alt="待匹配的答卷照片" />
     </PracticeDialog>
-    <PracticeDialog v-if="full" title="答卷原图" @close="full = ''"
-      ><img style="width: 100%" :src="full" alt="答卷"
-    /></PracticeDialog>
+    <PracticeDialog v-if="edit" ref="correction" title="修正批改结果" panel @close="!busy && (edit = null)">
+      <p v-if="error" class="ip-alert" role="alert">{{ error }}</p>
+      <template v-if="proposal">
+        <h3>分析建议</h3>
+        <p class="rp-muted">采用后将替换下列内容，保留已保存的判定和学生作答。</p>
+        <div class="rp-card ip-panel rp-stack">
+          <p v-for="(label, key) in fields" :key="key">
+            <strong>{{ label }}</strong><br />{{ proposal.result[key] || '—' }}
+          </p>
+        </div>
+      </template>
+      <template v-else>
+        <div v-for="(part, i) in edit.parts" :key="i" class="rp-card ip-panel rp-stack">
+          <label class="rp-row"
+            ><strong class="rp-grow">{{ part.label || '作答' }}</strong>
+            <select class="ip-select" v-model="part.verdict" :disabled="busy">
+              <option value="uncertain" disabled>待判定</option>
+              <option value="correct">正确</option>
+              <option value="wrong">错误</option>
+              <option value="blank">未作答</option>
+            </select>
+          </label>
+          <textarea v-model="part.response" aria-label="学生作答" :disabled="busy" />
+        </div>
+        <label class="rp-field" v-for="(label, key) in fields" :key="key"
+          >{{ label }}<textarea v-model="edit[key]" :disabled="busy" />
+        </label>
+      </template>
+      <template #footer>
+        <span v-if="busy" role="status">处理中…</span>
+        <template v-else-if="proposal">
+          <button @click="proposal = null">放弃建议</button>
+          <button class="rp-primary rp-grow" @click="act('adopt', { itemId, proposal: proposal.proposal })">
+            确认采用
+          </button>
+        </template>
+        <template v-else>
+          <button @click="commit(true)">保存并重新分析</button>
+          <button class="rp-primary rp-grow" @click="commit(false)">保存修正</button>
+        </template>
+      </template>
+    </PracticeDialog>
+    <PracticeDialog v-if="full" title="答卷原图" @close="full = ''">
+      <div class="rp-sheet"><img v-image-state :src="full" alt="答卷" /></div>
+    </PracticeDialog>
   </PracticeDialog>
 </template>
 <script setup lang="ts">
-import { momentLabel } from '@shared/utils/dateTime'
+import PracticeIcon from './PracticeIcon.vue'
+import { vImageState } from '@shared/utils/imageState'
+import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PracticeDialog from './PracticeDialog.vue'
 import PracticeEvidence from './PracticeEvidence.vue'
@@ -148,11 +257,75 @@ const detail = ref<Detail>(),
   comment = ref(''),
   full = ref('')
 const task = computed(() => detail.value?.summary)
+const surface = ref<InstanceType<typeof PracticeDialog>>()
+const correction = ref<InstanceType<typeof PracticeDialog>>()
+const results = ref<HTMLElement[]>([])
+const canceling = ref(false)
+const manual = ref('')
+let resolvePage: ((page: number) => void) | undefined
+function pickPage(page: number) {
+  manual.value = ''
+  resolvePage?.(page)
+  resolvePage = undefined
+}
+function jump(number: number) {
+  const result = results.value.find((el) => el.dataset.question === String(number))
+  result?.focus({ preventScroll: true })
+  result?.scrollIntoView({ block: 'start' })
+}
+const fields = { answer: '参考答案', solution: '解析', cause: '错因', trend: '重练效果分析' } as const
+const missing = computed(() =>
+  Array.from({ length: task.value?.pageCount || 0 }, (_, i) => i + 1).filter(
+    (n) => !detail.value?.pages.includes(n),
+  ),
+)
+const stage = computed(() => {
+  switch (task.value?.state) {
+    case 'pending':
+      return 0
+    case 'review':
+      return 2
+    case 'completed':
+      return 3
+    default:
+      return 1
+  }
+})
+const reviewing = computed(() => stage.value >= 2)
+const guidance = computed(() => {
+  switch (task.value?.state) {
+    case 'pending':
+      return props.teacher
+        ? '等待学生提交答卷。'
+        : missing.value.length
+          ? '打印试卷并在纸上作答。拍照时保留页眉二维码，系统会自动排序。'
+          : '请检查照片是否清晰完整。提交后还需手动开始批改。'
+    case 'submitted':
+      return '答卷已提交，确认照片无误后即可开始批改。'
+    case 'grading':
+      return '正在批改，答卷照片已锁定。可以稍后回来查看结果。'
+    case 'failed':
+      return props.teacher
+        ? '批改失败，请重试或联系学生检查照片。'
+        : '可直接重新批改，也可以先替换不清晰的照片。'
+    case 'review':
+      return unresolved.value
+        ? '还有题目需要判定，修正后才能确认整卷。'
+        : '请对照手写作答核对批改结果，确认后将计入重练记录。'
+    case 'completed':
+      return '本次重练已计入错题本，点击题号查看作答与解析。'
+    case 'canceled':
+      return '本次作业已取消，不计入重练记录。'
+  }
+})
 const canUpload = computed(
   () => !props.teacher && ['pending', 'submitted', 'failed'].includes(task.value?.state || ''),
 )
 const unresolved = computed(() =>
-  detail.value?.items.some((i) => !i.result || i.result.outcome === 'uncertain'),
+  detail.value?.items.find(
+    (i) =>
+      !i.result || i.result.outcome === 'uncertain' || i.result.parts.some((p) => p.verdict === 'uncertain'),
+  ),
 )
 const edit = ref<Result | null>(null),
   itemId = ref(''),
@@ -170,9 +343,14 @@ async function reload() {
   try {
     const next = await request<Detail>(props, 'detail', { id: props.id })
     if (disposed) return
-    if (task.value && task.value.state !== next.summary.state) changed()
+    if (task.value && task.value.state !== next.summary.state) {
+      changed()
+      surface.value?.top()
+    }
+    if (!task.value || comment.value === (task.value.comment ?? '')) {
+      comment.value = next.summary.comment ?? ''
+    }
     detail.value = next
-    comment.value = next.summary.comment
     if (next.summary.state === 'grading') timer = window.setTimeout(reload, 4000)
     for (const page of next.pages) {
       if (disposed || detail.value?.summary.version !== next.summary.version) break
@@ -182,13 +360,14 @@ async function reload() {
         photos.value[page] = URL.createObjectURL(blob)
     }
   } catch (e) {
-    error.value = message(e)
+    error.value = task.value ? '作业未完整刷新，' + message(e) : message(e)
   }
 }
 onMounted(reload)
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(timer)
+  pickPage(0)
   cleanup()
 })
 async function run(fn: () => Promise<void>) {
@@ -199,6 +378,7 @@ async function run(fn: () => Promise<void>) {
     await fn()
   } catch (e) {
     error.value = message(e)
+    ;(correction.value ?? surface.value)?.top()
   } finally {
     busy.value = false
   }
@@ -224,11 +404,37 @@ function act(op: string, extra: object = {}) {
     await reload()
   })
 }
-function cancel() {
-  if (confirm('确认取消本次重练作业？')) void act('cancel', { returnToList: putBack.value })
+async function cancel() {
+  canceling.value = true
+  const accepted = await surface.value?.confirmAction(
+    '取消本次重练作业？',
+    '取消后将无法提交答卷。',
+    '确认取消作业',
+  )
+  canceling.value = false
+  if (accepted) void act('cancel', { returnToList: putBack.value })
 }
-function start() {
-  if (confirm('开始批改后将锁定答卷照片，是否继续？')) void act('grade')
+async function start() {
+  if (
+    await surface.value?.confirmAction(
+      '开始批改？',
+      '开始后将锁定照片，请先检查答卷是否完整、清晰。',
+      '确认批改',
+      true,
+    )
+  )
+    void act('grade')
+}
+async function confirmPaper() {
+  if (
+    await surface.value?.confirmAction(
+      '确认整卷？',
+      '结果将计入重练记录。确认后只有任课教师可以修正。',
+      '确认结果',
+      true,
+    )
+  )
+    void act('confirm')
 }
 function editItem(i: Item) {
   itemId.value = i.id
@@ -247,6 +453,7 @@ function commit(again: boolean) {
       return
     }
     proposal.value = await request(props, 'reanalyze', payload({ itemId: itemId.value }))
+    correction.value?.top()
   })
 }
 async function choose(event: Event) {
@@ -273,13 +480,22 @@ async function choose(event: Event) {
           payload({ photo, page, replace }),
         )
         if (res.needsPage) {
-          page = Number(
-            prompt('未识别二维码，请输入 ' + file.name + ' 的页码（1–' + task.value!.pageCount + '）'),
-          )
-          if (!Number.isInteger(page) || page < 1 || page > task.value!.pageCount) break
+          if (disposed) return
+          page = await new Promise<number>((resolve) => {
+            resolvePage = resolve
+            manual.value = 'data:image/jpeg;base64,' + photo
+          })
+          if (!page) break
         } else if (res.duplicatePage) {
           page = res.duplicatePage
-          if (!confirm('第 ' + page + ' 页已有照片，是否替换？')) break
+          if (
+            !(await surface.value?.confirmAction(
+              '替换第 ' + page + ' 页？',
+              '新的照片会覆盖这一页已上传的照片。',
+              '替换照片',
+            ))
+          )
+            break
           replace = true
         } else {
           if (page && photos.value[page]) {

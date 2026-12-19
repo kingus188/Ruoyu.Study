@@ -20,6 +20,16 @@ The repository plan is in [mistake-repractice.md](../../../.agent/plans/mistake-
 
 [PracticeBook](../../../src/ruoyu.common/frontend/shared/components/practice/PracticeBook.vue) is mounted in both existing mistake lists, including the learner exam-scoped view. The original detail remains available. The session filter map is isolated by role and student. [PracticeDraft](../../../src/ruoyu.common/frontend/shared/components/practice/PracticeDraft.vue) edits the persistent list directly. It queues saves, discards stale visual previews and displays a separate preview before publication. [PracticeTask](../../../src/ruoyu.common/frontend/shared/components/practice/PracticeTask.vue) handles photos, review and corrections. [PracticeEvidence](../../../src/ruoyu.common/frontend/shared/components/practice/PracticeEvidence.vue) draws normalized crops from authenticated images.
 
+### Portal interaction
+
+The workflow follows the shared [portal skins](../../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins). 日知 shows a role-specific landscape on the composition, assignment and history headers. 明窗 uses the student homework grid for both ordinary tasks and re-practice, with a separate action row from 900 px. Both student homework headings use the pending tab count for the selected dates and homework type. The navigation badge also includes other unfinished re-practice states. Both homework lists keep the task dialog open when submission or confirmation moves its card to another group. Switching students closes the dialog. The same actions and data are available in all three skins.
+
+- The book keeps filtering, batch mode and the saved list in a sticky toolbar. The batch action shows the number of unsaved selections. A successful batch addition exits selection mode. Opening the list starts with the recently added subject when available, then a single filtered subject, then a saved or eligible subject.
+- The editor numbers checked questions in print order. `调整排版` reveals the spacing and page break controls. The title, optional teacher deadline and first-page thumbnail sit alongside the list on larger screens and above it on narrow ones. The separate preview keeps page navigation and publication within reach while scrolling.
+- The assignment shows the current step and missing pages. When a QR code cannot be read, the family can match a photo to a page visually. Grading requires explicit confirmation before photos are locked. During review, the page gallery collapses and the question index links to each result, with a shortcut to the first unresolved judgment. Whole-paper confirmation explains who can still make corrections. The same evidence view is available from the book history.
+
+### Server operations
+
 Both [learner](../../../src/user_portal/backend/WebApi/Controllers/RepracticeController.cs) and [teacher](../../../src/teacher_portal/backend/TeacherWebApi/Controllers/HomeworkController.Repractice.cs) controllers accept POST `/api/homework/repractice/{studentId:guid}/{op}`. Use a JSON object, including `{}` for empty inputs. The [proxy](../../../src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/PracticeProxy.cs) allowlists operations, applies role checks and sends POST `/internal/repractice/{op}` with `{studentId,actorId,teacher,subjects,body}`. Only the nested body comes from the browser. Server-side identity checks run for every resource including files, history and QR resolution. The BFF rejects arbitrary paths and redirects. Protected responses use no-store.
 
 | Operations | Inputs and observable results |
@@ -60,7 +70,7 @@ Expire unused previews after 24 hours and queue replaced image cleanup. Object w
 
 ## Delivery and verification
 
-Run the providers' own build and test commands. In Exercita, run `node src/Host/renderer/repractice.test.cjs` and the opt-in `RepracticeFlowTests` described in its `docs/modules/Homework/Repractice.md`. In Ruoyu.Study use the existing Playwright setup and run `node --test tests/frontend/mistake-repractice.test.cjs` in addition to the regression commands. Verify the actual signed image origins, model configuration, QR login and camera readability on printed sheets before enabling in a shared environment.
+Run the providers' own build and test commands. In Exercita, run `node src/Host/renderer/repractice.test.cjs` and the opt-in `RepracticeFlowTests` described in its `docs/modules/Homework/Repractice.md`. In Ruoyu.Study use the existing Playwright setup and run `node --test tests/frontend/mistake-repractice.test.cjs` in addition to the regression commands. Set `PRACTICE_BROWSER=webkit` to repeat the Chromium check in WebKit. Set `RP_ARTIFACTS` to an output directory for screenshots of the synthetic workflow. Verify the actual signed image origins, model configuration, QR login and camera readability on printed sheets before enabling in a shared environment.
 
 ### Verification strategy
 

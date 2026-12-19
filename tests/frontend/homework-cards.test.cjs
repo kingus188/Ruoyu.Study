@@ -169,13 +169,33 @@ async function renderList(state) {
     selectedStatus: vue.ref(state.selectedStatus ?? 0), allItems: vue.ref(state.items), statusCounts: vue.ref(state.statusCounts) }
   const component = loader(name => {
     if (name.endsWith('useHomeworkList')) return { useHomeworkList: () => list }
+    if (name.endsWith('practice/feed')) return { usePractice: () => ({
+      type: vue.ref(state.type ?? 'all'), only: vue.ref(state.type === 'practice'),
+      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []),
+    }) }
     if (name.endsWith('useLinkedHomework')) return { useLinkedHomework: () => vue.ref(null) }
     if (name.endsWith('.vue')) return { __esModule: true, default: stub(path.basename(name, '.vue')) }
   })(filename + '.script.ts', script.content).default
+  if (state.readHeading) {
+    const setup = component.setup
+    component.setup = (props, context) => setup(props, { ...context, expose: state.readHeading })
+  }
   return renderToString(vue.createSSRApp(component))
 }
 const page = (status, count, offset = 0) => Array.from({ length: count }, (_, i) => ({ id: `s${status}-${offset + i}`, homeworkType: 'Normal', status }))
 const headers = html => [...html.matchAll(/<section class="list-group" aria-label="([^"]+)"[\s\S]*?<\/div>/g)].map(([block, label]) => ({ label, text: text(block).trim() }))
+
+test('the page heading counts only pending items in the current date and type filters', async () => {
+  const practice = ['pending', 'review', 'pending'].map((state, i) => ({
+    id: 'practice-' + i, state, assignedAt: day(i === 2 ? -30 : -2) + 'T12:00:00',
+  }))
+  for (const [type, expected] of [['all', 3], ['practice', 1], ['ordinary', 2]]) {
+    let exposed
+    await renderList({ items: page(1, 2), statusCounts: { 0: 2, 1: 2 }, type, practice,
+      readHeading: bindings => { exposed = bindings } })
+    assert.equal(exposed.pendingCount.value, expected, type)
+  }
+})
 
 test('group headers say when a status group continues on another page', async () => {
   const items = [...page(1, 7), ...page(2, 6), ...page(3, 7)]

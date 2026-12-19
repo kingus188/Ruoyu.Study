@@ -52,7 +52,7 @@
       :key="selectedStudent.id" ref="practiceBook" teacher
       :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
-    <div v-if="isHomeworkBoard" class="rp rp-row">
+    <div v-if="isHomeworkBoard" class="rp rp-type">
       <label>作业类型
         <select class="ip-select" v-model="practiceType">
           <option value="all">全部作业</option><option value="ordinary">普通作业</option>
@@ -123,8 +123,8 @@
               <span class="group-count">{{ group.items.length + group.practice.length }}</span>
             </h3>
             <div class="group-items">
-              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
-                teacher :student-id="selectedStudent?.id || ''" />
+              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" teacher
+                @open="practiceId = task.id" />
               <HomeworkCard
                 v-for="item in group.items"
                 :key="item.id"
@@ -187,14 +187,14 @@
       @open-preview="openDetailPreview"
     >
       <template #practice>
-        <div class="rp" v-if="practiceBook && practiceRow">
-          <p v-if="practiceRow.stats">{{statsText(practiceRow.stats)}}</p>
-          <button :disabled="!practiceRow.linked || practiceBook.busy" @click="practiceBook.toggle(practiceRow)">{{practiceBook.label(practiceRow)}}</button>
-          <button v-if="practiceRow.stats?.latest" @click="practiceBook.history(practiceRow)">重练记录</button>
-          <p v-if="practiceBook.error" role="alert">{{practiceBook.error}}</p>
-        </div>
+        <PracticeActions v-if="practiceBook && practiceRow" detail :row="practiceRow"
+          :busy="practiceBook.busy" :error="practiceBook.error"
+          @toggle="practiceBook?.toggle($event)" @history="practiceBook?.history($event)" />
       </template>
     </RecordDetail>
+
+    <PracticeTask v-if="practiceId && selectedStudent" :id="practiceId" teacher
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @close="closePractice" />
 
     <CreateTaskModal
       :visible="showCreateTask"
@@ -223,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
 import { usePractice } from '@shared/components/practice/feed'
 
@@ -244,7 +245,7 @@ import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import PracticeBook from '@shared/components/practice/PracticeBook.vue'
-import { statsText } from '@shared/components/practice/practice'
+import PracticeActions from '@shared/components/practice/PracticeActions.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
@@ -316,7 +317,9 @@ const homeworkGroupOf = (item: RecordItem): HomeworkGroup => {
   if (item.taskType === 'PeriodicCheckIn') return 'ongoing'
   return item.status === '2' ? 'submitted' : item.status === '3' ? 'reviewed' : 'ongoing'
 }
-const { type: practiceType, only: practiceOnly, active: practiceFeed } = usePractice()
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+  () => isHomeworkBoard.value && isLoggedIn.value ? selectedStudent.value?.id : undefined,
+)
 const regularRows = computed(() => practiceOnly.value ? [] : recordList.value)
 const practiceRows = computed(() => practiceFeed.value.filter(r => selectedSubject.value == null || r.subject === Number(selectedSubject.value)))
 const practiceGroup = (state:string): HomeworkGroup => state === 'pending' ? 'ongoing' :

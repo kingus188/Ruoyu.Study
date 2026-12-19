@@ -1,5 +1,5 @@
 import { ref, computed, inject, provide, watch, onBeforeUnmount, type InjectionKey, type Ref } from 'vue'
-import { request, filters, type Fetcher, type Summary } from './practice'
+import { changed, request, filters, type Fetcher, type Summary } from './practice'
 
 const key: InjectionKey<Ref<Summary[]>> = Symbol('practice-feed')
 export function providePractice(student: () => string | undefined, fetcher: Fetcher, teacher = false) {
@@ -39,10 +39,17 @@ export function providePractice(student: () => string | undefined, fetcher: Fetc
   })
   return computed(() => rows.value.filter((r) => r.todo).length)
 }
-export function usePractice() {
+export function usePractice(student: () => string | undefined) {
   const rows = inject(key) ?? ref<Summary[]>([])
   const type = ref('all')
   const only = computed(() => type.value === 'practice')
   const active = computed(() => (type.value === 'ordinary' ? [] : rows.value))
-  return { type, only, active }
+  // A refresh can move the card to another group while its dialog is still open.
+  const practiceId = ref('')
+  watch(student, () => { practiceId.value = '' }, { flush: 'sync' })
+  function closePractice() {
+    practiceId.value = ''
+    changed()
+  }
+  return { type, only, active, practiceId, closePractice }
 }
