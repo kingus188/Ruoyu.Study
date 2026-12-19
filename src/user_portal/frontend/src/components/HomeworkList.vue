@@ -63,8 +63,8 @@
             <span v-else class="group-count is-partial">本页 {{ group.items.length + group.practice.length }}<i>·</i>共 {{ group.total }}</span>
           </div>
           <div class="group-items">
-            <PracticeCard class="homework-card" v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
-                :student-id="studentId" />
+            <PracticeCard class="homework-card" v-for="task in group.practice" :key="task.id" :task="task"
+                @open="practiceId = task.id" />
             <HomeworkCard
               v-for="item in group.items"
               :key="item.id"
@@ -88,6 +88,9 @@
       @change="goToPage"
     />
 
+    <PracticeTask v-if="practiceId && studentId" :id="practiceId"
+      :student-id="studentId" :fetcher="apiFetch" @close="closePractice" />
+
     <!-- Detail Drawer -->
     <HomeworkDetail
       :visible="showDetail"
@@ -99,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
 import { usePractice } from '@shared/components/practice/feed'
 import { useAuth } from '@/composables/useAuth'
@@ -119,7 +123,9 @@ import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, totalCount, loadList, refreshPage, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
 const { apiFetch } = useAuth()
-const { type: practiceType, only: practiceOnly, active: practiceFeed } = usePractice()
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+  () => studentId.value,
+)
 const practiceRows = computed(() => practiceFeed.value.filter(r =>
   day(r.assignedAt) >= appliedRange.value.start && day(r.assignedAt) <= appliedRange.value.end))
 const practiceFor = (status:number) => practiceRows.value.filter(r => !status ||

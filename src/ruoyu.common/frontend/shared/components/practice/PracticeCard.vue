@@ -1,6 +1,6 @@
 <template>
   <div class="rp">
-    <button class="rp-plain rp-homework" @click="show = true">
+    <button class="rp-plain rp-homework" @click="$emit('open')">
       <span class="rp-mark">{{ subjects[task.subject] || '重练' }}</span>
       <span class="rp-grow">
         <strong>{{ task.title }}</strong>
@@ -23,28 +23,15 @@
         </span>
       </span>
     </button>
-    <PracticeTask
-      v-if="show"
-      :id="task.id"
-      :student-id="studentId"
-      :teacher="teacher"
-      :fetcher="fetcher"
-      @close="
-        () => {
-          show = false
-          changed()
-        }
-      "
-    />
   </div>
 </template>
 <script setup lang="ts">
 import PracticeIcon from './PracticeIcon.vue'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
-import { computed, ref } from 'vue'
-import PracticeTask from './PracticeTask.vue'
-import { states, subjects, changed, type Context, type Summary } from './practice'
-const props = defineProps<Context & { task: Summary }>()
+import { computed } from 'vue'
+import { states, subjects, type Summary } from './practice'
+const props = defineProps<{ task: Summary; teacher?: boolean }>()
+defineEmits<{ open: [] }>()
 const action = computed(() => {
   switch (props.task.state) {
     case 'pending':
@@ -61,5 +48,5 @@ const action = computed(() => {
       return '查看详情'
   }
 })
-const show = ref(false)
+
 </script>

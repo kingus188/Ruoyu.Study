@@ -123,8 +123,8 @@
               <span class="group-count">{{ group.items.length + group.practice.length }}</span>
             </h3>
             <div class="group-items">
-              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
-                teacher :student-id="selectedStudent?.id || ''" />
+              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" teacher
+                @open="practiceId = task.id" />
               <HomeworkCard
                 v-for="item in group.items"
                 :key="item.id"
@@ -193,6 +193,9 @@
       </template>
     </RecordDetail>
 
+    <PracticeTask v-if="practiceId && selectedStudent" :id="practiceId" teacher
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @close="closePractice" />
+
     <CreateTaskModal
       :visible="showCreateTask"
       :initial-task-type="createTaskInitialType"
@@ -220,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
 import { usePractice } from '@shared/components/practice/feed'
 
@@ -313,7 +317,9 @@ const homeworkGroupOf = (item: RecordItem): HomeworkGroup => {
   if (item.taskType === 'PeriodicCheckIn') return 'ongoing'
   return item.status === '2' ? 'submitted' : item.status === '3' ? 'reviewed' : 'ongoing'
 }
-const { type: practiceType, only: practiceOnly, active: practiceFeed } = usePractice()
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+  () => isHomeworkBoard.value && isLoggedIn.value ? selectedStudent.value?.id : undefined,
+)
 const regularRows = computed(() => practiceOnly.value ? [] : recordList.value)
 const practiceRows = computed(() => practiceFeed.value.filter(r => selectedSubject.value == null || r.subject === Number(selectedSubject.value)))
 const practiceGroup = (state:string): HomeworkGroup => state === 'pending' ? 'ongoing' :
