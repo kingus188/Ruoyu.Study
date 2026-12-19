@@ -3,8 +3,8 @@
    Imported once per portal before the portal-specific global.css.
    The portal global.css only overrides the role accent and page tint.
 
-   Skins: the default 纸墨 (paper) skin is the plain :root below. The 晴空 (sky)
-   skin is `<html data-skin="sky">`: it redefines the tokens (colour, type, radius,
+   Skins: the default 纸墨 (paper) skin is the plain :root below. The 日知 (rizhi)
+   skin is `<html data-skin="rizhi">`: it redefines the tokens (colour, type, radius,
    shadow) further down and adds a few skin-scoped rules at the end of this file.
    The choice is a browser-local preference (`@shared/utils/portalSkin`); no
    server or database stores it. Components read the tokens, so a value that must
@@ -120,94 +120,99 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 晴空 (sky): a second visual scheme, not a dark mode. Cool white surfaces instead of
-   warm paper, sans-serif headings instead of serif, rounder cards that float on soft
-   shadows instead of hairline rules, saturated role colours and a light rail. Each
-   portal's global.css sets its own sky role colour. The few rules that are more than
-   a token sit at the end of this file and in the shells, all under [data-skin="sky"]. */
-:root[data-skin="sky"] {
-  --paper: #f4f6fb;
-  --paper-deep: #eaedf6;
+/* 日知 (rizhi): the 青绿山水 workspace from the Rizhi prototype, not a dark mode. Rice-paper
+   white instead of warm paper, mineral blue (石青) and green (石绿) with a cinnabar (朱砂)
+   seal, serif display type, soft-shadowed cards and a light, narrow icon rail. Each
+   portal's global.css sets its own role colour (石青 for students, 黛蓝 for teachers).
+   The rules that are more than a token sit at the end of this file, in the shells and
+   in a few pages, all under [data-skin="rizhi"]. */
+:root[data-skin="rizhi"] {
+  --paper: #f6f4ee;
+  --paper-deep: #ede9df;
   --paper-high: #ffffff;
-  --ink: #1e2235;
-  --ink-soft: #363b52;
-  --ink-muted: #6b7089;
-  --line: #e4e7f0;
-  --seal: #e5484d;
-  --gold: #f0a020;
+  --ink: #1f2a2e;
+  --ink-soft: #34403f;
+  --ink-muted: #6e7a7c;
+  --line: #e6e2d8;
+  --seal: #c2452f;
+  --gold: #c98a12;
 
   --color-surface: var(--paper);
   --color-surface-elevated: var(--paper-high);
-  --color-surface-subtle: #f0f2f8;
+  --color-surface-subtle: #f1eee6;
 
   --color-border: var(--line);
-  --color-border-subtle: #eceef5;
-  --color-border-hover: #c9cede;
+  --color-border-subtle: #eeeae1;
+  --color-border-hover: #cfc8b8;
 
   --color-text-primary: var(--ink);
-  --color-text-secondary: #464b63;
-  --color-text-tertiary: #6b7089;
-  --color-text-muted: #9095ab;
+  --color-text-secondary: #47534f;
+  --color-text-tertiary: #6e7a7c;
+  --color-text-muted: #98a09c;
 
-  --color-overlay: rgba(22, 26, 45, 0.42);
+  --color-overlay: rgba(26, 38, 42, 0.4);
 
-  --color-accent-orange: #e0661f;
-  --color-accent-orange-bg: #fff3ea;
-  --color-accent-orange-border: #fcd7bd;
-  --color-accent-green: #16a061;
-  --color-accent-green-bg: #e9f9f0;
-  --color-accent-green-border: #bde9d0;
-  --color-accent-red: #e5484d;
-  --color-accent-red-bg: #fdeeee;
-  --color-accent-red-border: #f8c9cb;
-  --color-accent-blue: #2f7cf6;
-  --color-accent-blue-bg: #edf4ff;
-  --color-accent-blue-border: #c6dbfd;
-  --color-accent-yellow: #c27c00;
-  --color-accent-yellow-bg: #fff7e0;
-  --color-accent-yellow-border: #f6dea0;
-  --color-accent-plum: #c026d3;
-  --color-accent-plum-bg: #fcf0fe;
-  --color-accent-plum-border: #f1c2f7;
-  --color-accent-violet: #7c3aed;
-  --color-accent-violet-bg: #f4efff;
-  --color-accent-violet-border: #dccdfd;
+  --color-accent-orange: #c2662f;
+  --color-accent-orange-bg: #fbeee4;
+  --color-accent-orange-border: #f0d2bd;
+  --color-accent-green: #3e8a74;
+  --color-accent-green-bg: #e3f1ec;
+  --color-accent-green-border: #c3dfd4;
+  --color-accent-red: #c2452f;
+  --color-accent-red-bg: #f9e4de;
+  --color-accent-red-border: #efc3b8;
+  --color-accent-blue: #2f6f87;
+  --color-accent-blue-bg: #e4eff1;
+  --color-accent-blue-border: #c4dce3;
+  --color-accent-yellow: #a8740a;
+  --color-accent-yellow-bg: #fbf0d6;
+  --color-accent-yellow-border: #eed9a6;
+  --color-accent-plum: #a1457a;
+  --color-accent-plum-bg: #f8e9f1;
+  --color-accent-plum-border: #e8c6d9;
+  --color-accent-violet: #5f5aa2;
+  --color-accent-violet-bg: #eeedf7;
+  --color-accent-violet-border: #d3d1ea;
 
   --color-on-brand: #ffffff;
   --color-on-accent: #ffffff;
 
-  /* a white rail: its ink is the page ink, its washes are faint ink */
-  --rail-paper: #1e2235;
-  --rail-paper-high: #11142a;
-  --rail-ink-rgb: 30 34 53;
-  --rail-wash-rgb: 30 34 53;
-  --rail-edge: #e4e7f0;
-  --rail-bg-from: #ffffff;
-  --rail-bg-to: #ffffff;
-  --rail-badge-ring: #ffffff;
-  --rail-tip-bg: #1e2235;
+  /* a light rice-paper rail: its ink is the page ink, its washes are faint ink */
+  --rail-paper: #1f2a2e;
+  --rail-paper-high: #121a1d;
+  --rail-ink-rgb: 31 42 46;
+  --rail-wash-rgb: 31 42 46;
+  --rail-edge: #e6e2d8;
+  --rail-bg-from: #fbfaf6;
+  --rail-bg-to: #fbfaf6;
+  --rail-badge-ring: #fbfaf6;
+  --rail-tip-bg: #1f2a2e;
 
-  --color-feature-surface: #262a6b;
+  --color-feature-surface: #1f4a5c;
   --color-on-feature: #ffffff;
 
-  --tint-brand: color-mix(in srgb, var(--color-brand) 7%, #ffffff);
-  --tint-brand-strong: color-mix(in srgb, var(--color-brand) 14%, #ffffff);
+  --tint-brand: color-mix(in srgb, var(--color-brand) 8%, #ffffff);
+  --tint-brand-strong: color-mix(in srgb, var(--color-brand) 15%, #ffffff);
   --tint-brand-border: color-mix(in srgb, var(--color-brand) 24%, #ffffff);
-  --highlight-inset: rgba(255, 255, 255, 0.9);
+  --highlight-inset: rgba(255, 255, 255, 0.85);
 
-  --font-display: var(--font-sans);
-  /* small English labels and figures set in the same sans, not a typewriter mono */
+  /* serif display type stays; small English labels are set in the sans, letter-spaced */
   --font-mono: var(--font-sans);
 
-  --shadow-rest: 0 1px 2px rgba(30, 34, 53, 0.04), 0 4px 14px -6px rgba(30, 34, 53, 0.08);
-  --shadow-hover: 0 18px 40px -18px rgba(30, 34, 53, 0.26), 0 2px 8px rgba(30, 34, 53, 0.05);
-  --shadow-active: 0 2px 6px -2px rgba(30, 34, 53, 0.12);
-  --shadow-elevated: 0 32px 72px -30px rgba(22, 26, 45, 0.38), 0 2px 10px rgba(22, 26, 45, 0.05);
+  /* 日知-only details: the 青柠 highlight under a page's key words, and the thin white rule inside
+     the cinnabar seal */
+  --rizhi-citrus: #dde874;
+  --rizhi-seal-rule: rgba(255, 255, 255, 0.55);
+
+  --shadow-rest: 0 1px 2px rgba(31, 42, 46, 0.04), 0 6px 18px -12px rgba(31, 42, 46, 0.14);
+  --shadow-hover: 0 18px 40px -20px rgba(31, 42, 46, 0.26), 0 2px 8px rgba(31, 42, 46, 0.05);
+  --shadow-active: 0 2px 6px -2px rgba(31, 42, 46, 0.12);
+  --shadow-elevated: 0 32px 72px -30px rgba(26, 38, 42, 0.36), 0 2px 10px rgba(26, 38, 42, 0.05);
 
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 26px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 }
 
 html {
@@ -871,66 +876,78 @@ textarea::placeholder {
 }
 
 /* ==========================================================================
-   晴空 (sky) — the rules that are more than a token
+   日知 (rizhi) — the rules that are more than a token
    ========================================================================== */
 
-/* A clear page: a soft wash of the role colour across the top instead of paper glows. */
-:root[data-skin="sky"] body {
-  background-image:
-    radial-gradient(900px 420px at 88% -140px, color-mix(in srgb, var(--color-brand) 13%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--color-brand) 5%, var(--paper)) 0, var(--paper) 340px);
+/* Rice paper: a faint dot grain instead of the paper glows. */
+:root[data-skin="rizhi"] body {
+  background-image: radial-gradient(rgba(31, 42, 46, 0.045) 1px, transparent 1.2px);
+  background-size: 5px 5px;
+  background-attachment: scroll;
 }
 
-:root[data-skin="sky"] ::selection {
-  background: color-mix(in srgb, var(--color-brand) 20%, transparent);
+:root[data-skin="rizhi"] ::selection {
+  background: color-mix(in srgb, var(--rizhi-citrus) 70%, transparent);
 }
 
-/* Sans headings set heavier and without the serif's open tracking. */
-:root[data-skin="sky"] :is(h1, h2) {
-  font-weight: 700;
-  letter-spacing: 0;
+:root[data-skin="rizhi"] :is(h1, h2) {
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
-:root[data-skin="sky"] .ip-serif {
-  font-weight: 700;
-  letter-spacing: 0;
+/* The page eyebrow becomes a journal heading: a short rule and the English label above, the
+   Chinese page name set large in the serif below. */
+:root[data-skin="rizhi"] .page-overline {
+  display: grid;
+  grid-template-columns: 18px auto;
+  justify-content: start;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 0;
 }
 
-/* The page eyebrow becomes the page title: larger Chinese name, a filled role-colour mark,
-   and no decorative English label. */
-:root[data-skin="sky"] .page-overline {
-  gap: 10px;
-  min-height: 28px;
-}
-
-:root[data-skin="sky"] .page-overline::before {
-  width: 8px;
-  height: 20px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, var(--color-brand-light), var(--color-brand));
+:root[data-skin="rizhi"] .page-overline::before {
+  grid-row: 1;
+  width: 18px;
+  height: 1.5px;
+  background: var(--color-brand);
   opacity: 1;
 }
 
-:root[data-skin="sky"] .page-overline .cn {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+:root[data-skin="rizhi"] .page-overline [lang="en"] {
+  grid-row: 1;
+  grid-column: 2;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--color-brand);
+}
+
+:root[data-skin="rizhi"] .page-overline .cn {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
   color: var(--color-text-primary);
 }
 
-:root[data-skin="sky"] .page-overline [lang="en"] {
-  display: none;
-}
-
-:root[data-skin="sky"] .ip-overline {
+:root[data-skin="rizhi"] .ip-overline {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  letter-spacing: 0.18em;
+  color: var(--color-brand);
 }
 
-/* Cards float on their shadow; the rule around them all but disappears. */
-:root[data-skin="sky"] .ip-panel {
-  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+/* Cards: white on the rice paper, a softer rule and a longer shadow. */
+:root[data-skin="rizhi"] .ip-panel {
+  border-color: var(--color-border-subtle);
+}
+
+@media (max-width: 600px) {
+  :root[data-skin="rizhi"] .page-overline .cn { font-size: 22px; }
 }

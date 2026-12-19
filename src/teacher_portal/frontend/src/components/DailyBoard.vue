@@ -33,6 +33,7 @@
         <!-- Summary: yesterday at a glance, the class trend and three filtering numbers. -->
         <section class="dz-hero" aria-label="昨日汇总">
           <div class="dz-hero-main">
+            <RizhiLandscape v-if="rizhi" class="rizhi-scene" tone="dai" :width="300" :height="124" :sun-x="246" :sun-y="34" />
             <div>
               <div class="dz-kicker">{{ hero.kicker }}</div>
               <div class="dz-big" :class="{ 'dz-big--ok': hero.total > 0 && hero.done === hero.total }">
@@ -279,6 +280,8 @@ import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import CreateTaskModal from './CreateTaskModal.vue'
 import NudgeButton from './NudgeButton.vue'
 import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
+import RizhiLandscape from '@shared/components/layout/RizhiLandscape.vue'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
 
 type Module = 'vocabulary' | 'listening'
 interface WeekDay { date: string; state?: string | null; label: string; className?: string; height?: number }
@@ -300,6 +303,8 @@ interface Stat { label: string; value: number | string; of?: number; unit: strin
 
 const { students, selectStudent, apiFetch } = useAuth()
 const module = ref<Module>('vocabulary')
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 // Read only the visible module; opening Daily must not fan out both full class rosters.
 const vocabulary = useDailyRoster<VocabularyRosterRow>('/api/admin/vocabulary/roster', computed(() => module.value === 'vocabulary'))
 const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', computed(() => module.value === 'listening'))
@@ -777,6 +782,62 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-go :deep(.nudge-chip) { gap: 3px; padding: 0 9px; }
   .rr-edit { padding: 0 10px; }
 }
+/* ---------- 日知 skin ----------
+   The roster stays a wall of student cards at every width (no container table), each card that needs
+   attention topped with a cinnabar or amber bar. Yesterday's summary is a 黛蓝 landscape card; on a
+   wide desktop it moves into a context column on the right. */
+:root[data-skin="rizhi"] .daily-board { container: none; }
+:root[data-skin="rizhi"] .dz-hero { border-color: var(--color-border-subtle); border-radius: var(--radius-xl); }
+:root[data-skin="rizhi"] .dz-hero-main { position: relative; isolation: isolate; overflow: hidden; background: transparent; }
+:root[data-skin="rizhi"] .rizhi-scene { z-index: -2; top: auto; height: 132px; }
+/* In the bottom band the sun would sit on the last bar of the week chart. */
+@media (max-width: 1279px) { :root[data-skin="rizhi"] .rizhi-scene :deep(.rizhi-sun) { display: none; } }
+:root[data-skin="rizhi"] .dz-hero-main::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, .94) 0, rgba(255, 255, 255, .82) 45%, rgba(255, 255, 255, .35) 100%); }
+:root[data-skin="rizhi"] .dz-big b { color: var(--color-brand); }
+:root[data-skin="rizhi"] .dz-big--ok b { color: var(--color-accent-green); }
+:root[data-skin="rizhi"] .dz-avatar { background: var(--role-accent-soft); color: var(--color-brand); }
+:root[data-skin="rizhi"] .dz-tb-track { background: rgba(255, 255, 255, .7); }
+:root[data-skin="rizhi"] .dz-tb-track i { background: var(--color-brand-lighter); }
+:root[data-skin="rizhi"] .dz-stat.on { background: var(--role-accent-soft); }
+:root[data-skin="rizhi"] .dz-stat-value b { color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .dz-stat--warn b { color: var(--color-accent-yellow); }
+:root[data-skin="rizhi"] .dz-stat--bad b { color: var(--color-accent-red); }
+:root[data-skin="rizhi"] .roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+:root[data-skin="rizhi"] .rr { border-color: var(--color-border-subtle); border-radius: var(--radius-lg); padding: 16px 18px; }
+:root[data-skin="rizhi"] .rr:has(.rr-flag--bad) { box-shadow: inset 0 3px 0 var(--color-accent-red), var(--shadow-rest); }
+:root[data-skin="rizhi"] .rr:has(.rr-flag--warn):not(:has(.rr-flag--bad)) { box-shadow: inset 0 3px 0 var(--gold), var(--shadow-rest); }
+:root[data-skin="rizhi"] .rr-name b { font-family: var(--font-display); font-size: 16px; }
+:root[data-skin="rizhi"] .rr-nums { border-top-style: solid; border-top-color: var(--color-border-subtle); }
+:root[data-skin="rizhi"] .rr-num b { color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .rr-num--ok b { color: var(--color-accent-green); }
+:root[data-skin="rizhi"] .rr-num--warn b { color: var(--color-accent-yellow); }
+:root[data-skin="rizhi"] .rr-num--bad b { color: var(--color-accent-red); }
+:root[data-skin="rizhi"] .rr-bar { height: 6px; border-radius: 3px; }
+:root[data-skin="rizhi"] .rr-edit { border-color: color-mix(in srgb, var(--color-brand) 28%, var(--color-border)); }
+:root[data-skin="rizhi"] .rr-edit:hover { border-color: var(--color-brand); background: var(--role-accent-soft); }
+@media (min-width: 560px) {
+  :root[data-skin="rizhi"] .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  :root[data-skin="rizhi"] .daily-board { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 26px; align-items: start; }
+  :root[data-skin="rizhi"] .daily-board > * { grid-column: 1; }
+  :root[data-skin="rizhi"] .daily-board > .dz-tabs { grid-column: 1 / -1; }
+  :root[data-skin="rizhi"] .daily-board > .dz-hero { grid-column: 2; grid-row: 2 / -1; position: sticky; top: 0; margin-bottom: 0; }
+  :root[data-skin="rizhi"] .dz-hero,
+  :root[data-skin="rizhi"] .dz-hero-main { grid-template-columns: minmax(0, 1fr); }
+  :root[data-skin="rizhi"] .dz-hero-main { padding: 22px 22px 20px; }
+  :root[data-skin="rizhi"] .dz-hero-main::after { background: linear-gradient(180deg, rgba(255, 255, 255, .45) 0, rgba(255, 255, 255, .25) 64px, rgba(255, 255, 255, .7) 100px, #fff 124px); }
+  :root[data-skin="rizhi"] .dz-hero-main .rizhi-scene { top: 0; height: 124px; bottom: auto; }
+  :root[data-skin="rizhi"] .dz-big b { font-size: 50px; }
+  :root[data-skin="rizhi"] .dz-trend { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px dashed var(--color-border); }
+  :root[data-skin="rizhi"] .dz-tb-track { height: 56px; background: var(--color-surface-subtle); }
+  :root[data-skin="rizhi"] .dz-hero-stats { border-left: 0; border-top: 1px solid var(--color-border-subtle); }
+  :root[data-skin="rizhi"] .dz-stat { padding: 12px 22px; }
+}
+@media (min-width: 1560px) {
+  :root[data-skin="rizhi"] .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
   .dz-asof { display: none; }

@@ -8,8 +8,8 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../..');
+// The Rizhi (v3) copy of this prototype became the 日知 portal skin and was removed.
 const entries = [
-  { name: 'rizhi', file: 'prototype/portal-redesign-v3/parent.html', link: '?phrase=1#/vocab/today' },
   { name: 'k3-mobile', file: 'prototype/portal-KimiK3-prototype/user-portal-redesign.html', link: '#/vocab?open=phrase' },
   { name: 'k3-desktop', file: 'prototype/portal-KimiK3-prototype/user-portal-pc-redesign.html', link: '#/vocab?open=phrase' }
 ];
@@ -89,10 +89,7 @@ async function screenshot(page, name, options = {}) {
   await page.screenshot({ path: path.join(process.env.PROTOTYPE_SCREENSHOT_DIR, name), animations: 'disabled', ...options });
 }
 
-test('both self-contained prototype copies use the same grouping and layout contract', async () => {
-  for (const file of ['phrase-fill.js', 'phrase-fill.css']) {
-    assert.equal(await fs.readFile(path.join(root, 'prototype/portal-redesign-v3/assets', file), 'utf8'), await fs.readFile(path.join(root, 'prototype/portal-KimiK3-prototype/assets', file), 'utf8'));
-  }
+test('the self-contained prototype keeps its grouping and layout contract', async () => {
   const page = await open(entries[0]);
   const words = await page.evaluate(() => {
     const holder = document.createElement('div');
@@ -107,7 +104,7 @@ test('both self-contained prototype copies use the same grouping and layout cont
   await page.close();
 });
 
-test('three entry layouts keep whole words on separate rows and reveal complete answers', async () => {
+test('both entry layouts keep whole words on separate rows and reveal complete answers', async () => {
   for (const entry of entries) {
     const sizes = entry.name === 'k3-desktop' ? [[1024, 768], [1440, 900]] : [[320, 667], [375, 667], [390, 844], [1440, 900]];
     for (const [width, height] of sizes) {

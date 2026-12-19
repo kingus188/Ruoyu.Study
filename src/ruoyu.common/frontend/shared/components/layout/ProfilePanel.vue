@@ -4,6 +4,7 @@
   <div class="profile-panel">
     <div class="profile-grid">
       <section class="profile-card profile-hero" aria-labelledby="profile-name">
+        <RizhiLandscape v-if="skin === 'rizhi'" class="profile-scene" :tone="roleName === '教师' ? 'dai' : 'qing'" :width="900" :height="200" :sun-x="560" :sun-y="54" />
         <span class="profile-avatar" aria-hidden="true">{{ initial }}</span>
         <div class="profile-identity">
           <h2 id="profile-name">{{ userName }}</h2>
@@ -127,6 +128,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import SkinPicker from '../common/SkinPicker.vue'
+import RizhiLandscape from './RizhiLandscape.vue'
+import { usePortalSkin } from '../../composables/usePortalSkin'
+
+const { skin } = usePortalSkin()
 
 interface ProfileStudent {
   id: string
@@ -859,4 +864,11 @@ const visibleStudents = computed(() => {
     transform: none;
   }
 }
+
+/* 日知: the identity banner sits on a 青绿山水 scene, washed white on the left. */
+:root[data-skin="rizhi"] .profile-hero { isolation: isolate; min-height: 128px; background: #f3f6f0; }
+:root[data-skin="rizhi"] .profile-scene { z-index: -2; }
+:root[data-skin="rizhi"] .profile-hero::after { inset: 0; height: auto; z-index: -1; background: linear-gradient(90deg, rgba(255, 255, 255, .94) 0, rgba(255, 255, 255, .8) 40%, rgba(255, 255, 255, .2) 100%); }
+:root[data-skin="rizhi"] .profile-avatar { border-radius: 50%; background: var(--color-brand); box-shadow: 0 0 0 4px rgba(255, 255, 255, .8); }
+:root[data-skin="rizhi"] .profile-facts { background: rgba(255, 255, 255, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 </style>

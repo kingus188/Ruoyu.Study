@@ -1,8 +1,8 @@
 <template>
   <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || !!switchTarget || immersive">
-    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed }" aria-label="主导航">
+    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed && !rizhi }" aria-label="主导航">
       <div class="rail-head">
-        <button class="rail-brand" type="button" :aria-label="railCollapsed ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
+        <button class="rail-brand" type="button" :aria-label="railCollapsed || rizhi ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
           <span class="rail-seal">若</span>
           <span class="rail-brand-copy">
             <b>若愚智库</b>
@@ -10,6 +10,7 @@
           </span>
         </button>
         <button
+          v-if="!rizhi"
           class="rail-toggle"
           type="button"
           :aria-label="railCollapsed ? '展开侧栏' : '收起侧栏'"
@@ -40,7 +41,7 @@
           @click="$emit('select', tab.id)"
         >
           <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
-          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed }">{{ tab.label }}</span>
+          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed && !rizhi }">{{ tab.label }}</span>
           <span v-if="tab.badge" class="nav-badge rail-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
         </button>
       </nav>
@@ -54,7 +55,8 @@
           </span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <p class="rail-signature">INK &amp; PAPER · 2026</p>
+        <p v-if="rizhi" class="rail-verse" aria-hidden="true">日知其所亡</p>
+        <p v-else class="rail-signature">INK &amp; PAPER · 2026</p>
       </div>
     </aside>
 
@@ -188,6 +190,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePullRefresh } from '../../composables/usePullRefresh'
 import { useRailCollapse } from '../../composables/useRailCollapse'
+import { usePortalSkin } from '../../composables/usePortalSkin'
 import { switchPortal } from '../../utils/portalSwitch'
 import { useToast } from '../../composables/useToast'
 import type { PortalRole } from '../../utils/portalAccess'
@@ -264,6 +267,9 @@ const emit = defineEmits<{
 }>()
 
 const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapse()
+// 日知 always shows a narrow rail with each label under its icon, so it has no collapse toggle.
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 
 function openStudents(event: MouseEvent) {
   // Safari does not focus clicked buttons. The selector uses focus for positioning and return.
@@ -728,7 +734,7 @@ const icons: Record<string, string> = {
     flex: none;
     height: 100dvh;
     padding: 25px 18px 18px;
-    /* The rail tokens: dark ink under 纸墨, white under 晴空. Inside it, "paper" is the rail's own ink. */
+    /* The rail tokens: dark ink under 纸墨, white under 日知. Inside it, "paper" is the rail's own ink. */
     --paper: var(--rail-paper);
     --paper-high: var(--rail-paper-high);
     color: var(--paper);
@@ -1152,94 +1158,202 @@ const icons: Record<string, string> = {
   .portal-topbar--bare { min-height: 60px; }
 }
 
-/* ---------- 晴空 (sky) skin ----------
-   A white top bar and tab bar, and a light rail whose current item is a role-colour pill.
-   The rest of the rail follows the rail tokens in ink-paper.css. */
-:root[data-skin="sky"] .portal-topbar {
+/* ---------- 日知 (rizhi) skin ----------
+   青绿山水: a rice-paper top bar and tab bar with a cinnabar seal; on a desktop, a narrow 84px rail
+   of icons with their labels underneath, the current item on a mineral wash with a bar at its left,
+   and the line 「日知其所亡」 set vertically above the account. The rail never collapses. */
+:root[data-skin="rizhi"] .portal-topbar {
   border-bottom-color: transparent;
-  background: color-mix(in srgb, var(--paper-high) 82%, transparent);
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
   box-shadow: 0 1px 0 var(--color-border-subtle);
 }
 
-:root[data-skin="sky"] .topbar-seal {
-  border-radius: 9px;
+:root[data-skin="rizhi"] .topbar-seal,
+:root[data-skin="rizhi"] .portal-topbar--bare .topbar-seal {
+  border-radius: 4px;
   outline: 0;
-  background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
-  color: var(--color-on-brand);
+  background: var(--seal);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px var(--rizhi-seal-rule);
+  font-family: var(--font-display);
   font-weight: 700;
 }
 
-:root[data-skin="sky"] .portal-tabbar {
+:root[data-skin="rizhi"] .student-avatar,
+:root[data-skin="rizhi"] .account-avatar {
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-display);
+}
+
+:root[data-skin="rizhi"] .portal-tabbar {
   border-top-color: var(--color-border-subtle);
   background: color-mix(in srgb, var(--paper-high) 94%, transparent);
-  box-shadow: 0 -8px 24px -18px rgba(30, 34, 53, 0.2);
+  box-shadow: 0 -8px 24px -18px rgba(31, 42, 46, 0.2);
+}
+
+:root[data-skin="rizhi"] .tabbar-item.active .tabbar-icon {
+  background: color-mix(in srgb, var(--color-brand) 13%, transparent);
 }
 
 @media (min-width: 1024px) {
-  :root[data-skin="sky"] .portal-topbar { box-shadow: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  :root[data-skin="sky"] .portal-topbar::after { display: none; }
+  :root[data-skin="rizhi"] .portal-topbar {
+    min-height: 64px;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 
-  :root[data-skin="sky"] .portal-rail {
+  :root[data-skin="rizhi"] .portal-topbar::after { display: none; }
+
+  :root[data-skin="rizhi"] .portal-rail,
+  :root[data-skin="rizhi"] .portal-rail.is-collapsed {
+    width: 84px;
+    align-items: center;
+    padding: 18px 0 16px;
+    overflow: visible;
     background: var(--rail-bg-from);
-    box-shadow: 6px 0 28px -22px rgba(30, 34, 53, 0.35);
+    border-right: 1px solid var(--rail-edge);
+    box-shadow: none;
   }
 
-  :root[data-skin="sky"] .portal-rail::before { display: none; }
+  :root[data-skin="rizhi"] .portal-rail::before { display: none; }
 
-  :root[data-skin="sky"] .rail-seal,
-  :root[data-skin="sky"] .rail-avatar {
+  :root[data-skin="rizhi"] .rail-head { flex-direction: column; gap: 0; }
+  :root[data-skin="rizhi"] .rail-brand { flex: none; padding: 0; }
+  :root[data-skin="rizhi"] .rail-brand-copy { display: none; }
+
+  /* The cinnabar seal: a square stamp with a thin white inner rule. */
+  :root[data-skin="rizhi"] .rail-seal {
+    width: 44px;
+    height: 44px;
     border: 0;
-    border-radius: 11px;
-    background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
-    color: var(--color-on-brand);
-    font-family: var(--font-sans);
+    border-radius: 6px;
+    background: var(--seal);
+    color: #fff;
+    box-shadow: inset 0 0 0 3px var(--seal), inset 0 0 0 4px var(--rizhi-seal-rule);
+    font-family: var(--font-display);
+    font-size: 21px;
     font-weight: 700;
-    box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--color-brand) 70%, transparent);
   }
 
-  :root[data-skin="sky"] .rail-brand-copy b { font-weight: 700; letter-spacing: 0.04em; }
+  :root[data-skin="rizhi"] .rail-role {
+    flex-direction: column;
+    gap: 0;
+    margin: 12px 0 18px;
+    color: var(--color-text-muted);
+  }
 
-  :root[data-skin="sky"] .rail-brand-copy small,
-  :root[data-skin="sky"] .rail-role-en,
-  :root[data-skin="sky"] .rail-signature { display: none; }
+  :root[data-skin="rizhi"] .rail-role-dot,
+  :root[data-skin="rizhi"] .rail-role-en { display: none; }
 
-  :root[data-skin="sky"] .rail-role { color: var(--color-text-muted); }
-  :root[data-skin="sky"] .rail-role-dot { background: var(--color-brand); }
+  :root[data-skin="rizhi"] .rail-role-name {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em;
+  }
 
-  :root[data-skin="sky"] .rail-nav { gap: 6px; }
+  :root[data-skin="rizhi"] .rail-nav {
+    align-items: center;
+    gap: 6px;
+  }
 
-  :root[data-skin="sky"] .rail-nav-item {
-    height: 46px;
+  :root[data-skin="rizhi"] .rail-nav-item {
+    width: 62px;
+    height: auto;
+    min-height: 58px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 0 7px;
     border-radius: 14px;
-    color: var(--color-text-secondary);
-    font-weight: 500;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    text-align: center;
   }
 
-  :root[data-skin="sky"] .rail-nav-item::before { display: none; }
+  :root[data-skin="rizhi"] .rail-nav-item::before {
+    left: -11px;
+    width: 4px;
+    height: 26px;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-brand);
+  }
 
-  :root[data-skin="sky"] .rail-nav-item:hover {
+  :root[data-skin="rizhi"] .rail-nav-item:hover {
     color: var(--color-text-primary);
     background: var(--color-surface-subtle);
   }
 
-  :root[data-skin="sky"] .rail-nav-item.active {
+  :root[data-skin="rizhi"] .rail-nav-item.active {
     color: var(--color-brand);
-    font-weight: 700;
-    background: color-mix(in srgb, var(--color-brand) 10%, var(--rail-bg-from));
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-brand) 11%, #fff);
     box-shadow: none;
   }
 
-  :root[data-skin="sky"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+  :root[data-skin="rizhi"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+  :root[data-skin="rizhi"] .rail-nav-icon,
+  :root[data-skin="rizhi"] .rail-nav-icon :deep(svg) { width: 22px; height: 22px; }
+  :root[data-skin="rizhi"] .rail-nav-label { letter-spacing: 0.08em; }
 
-  :root[data-skin="sky"] .rail-foot { border-top: 0; }
-
-  :root[data-skin="sky"] .rail-account {
-    border-color: transparent;
-    border-radius: 16px;
-    background: var(--color-surface-subtle);
+  :root[data-skin="rizhi"] .rail-badge {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    margin: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    box-shadow: 0 0 0 2px var(--rail-badge-ring);
   }
 
-  :root[data-skin="sky"] .rail-account:hover { background: var(--paper-deep); }
+  :root[data-skin="rizhi"] .rail-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-top: 12px;
+    border-top: 0;
+  }
+
+  /* 「日知其所亡」: the line from 论语·子张 that names the skin, read top to bottom. */
+  :root[data-skin="rizhi"] .rail-verse {
+    order: -1;
+    margin: 0;
+    writing-mode: vertical-rl;
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.42em;
+    color: color-mix(in srgb, var(--color-brand) 55%, var(--color-text-muted));
+  }
+
+  :root[data-skin="rizhi"] .rail-account {
+    width: auto;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  :root[data-skin="rizhi"] .rail-account:hover { background: var(--color-surface-subtle); }
+  :root[data-skin="rizhi"] .rail-account-copy,
+  :root[data-skin="rizhi"] .rail-account > svg { display: none; }
+
+  :root[data-skin="rizhi"] .rail-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--color-brand);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 16px;
+  }
+
+  :root[data-skin="rizhi"] .portal-view { padding-top: 8px; }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {

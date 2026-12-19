@@ -71,6 +71,8 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => {} }
       if (name === './composables/useAiTutor') return { useAiTutor: () => ({ leavePage: () => {} }) }
       if (name === './composables/useLinkedHomework') return load(path.join(root, 'src/user_portal/frontend/src/composables/useLinkedHomework.ts'))
+      // The skin is the browser's; these renders keep the default 纸墨.
+      if (name.endsWith('/usePortalSkin')) return { usePortalSkin: () => ({ skin: vue.ref('paper'), setSkin: () => {} }) }
       if (name.endsWith('.vue')) return { __esModule: true, default: { name, render: () => null } }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
       throw new Error(`Unexpected import ${name}`)

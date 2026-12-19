@@ -12,15 +12,15 @@
   --page-glow-warm: rgba(177, 74, 51, 0.045);
 }
 
-/* 晴空 skin: a clear indigo for the student portal. */
-:root[data-skin="sky"] {
-  --role-accent: #5a55e6;
-  --role-accent-soft: #eeedfd;
+/* 日知 skin: 石青 (mineral blue) for the student portal. */
+:root[data-skin="rizhi"] {
+  --role-accent: #2f6f87;
+  --role-accent-soft: #e4eff1;
 
-  --color-brand: #5a55e6;
-  --color-brand-light: #716cf0;
-  --color-brand-lighter: #a9a6f7;
-  --color-brand-deep: #4640c9;
+  --color-brand: #2f6f87;
+  --color-brand-light: #3d8099;
+  --color-brand-lighter: #8fbccb;
+  --color-brand-deep: #1f5468;
 }
 
 body {

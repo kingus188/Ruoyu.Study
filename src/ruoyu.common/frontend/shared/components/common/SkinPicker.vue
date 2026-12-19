@@ -193,15 +193,16 @@ legend {
 .skin-swatch--paper .swatch-card i { background: #34423a; }
 .skin-swatch--paper .swatch-card em { background: #2f6350; border-radius: 2px; }
 
-/* 晴空: cool white, light rail with a pill, floating rounded card, vivid brand. */
-.skin-swatch--sky { background: #f4f6fb; }
-.skin-swatch--sky .swatch-rail { background: #ffffff; box-shadow: 1px 0 0 #e6e9f2; }
-.skin-swatch--sky .swatch-rail i { background: #d9ddea; border-radius: 3px; }
-.skin-swatch--sky .swatch-rail i:nth-child(2) { background: #5b5bea; }
-.skin-swatch--sky .swatch-title { background: #1e2235; border-radius: 3px; }
-.skin-swatch--sky .swatch-card { background: #ffffff; border-radius: 8px 8px 0 0; box-shadow: 0 4px 12px rgba(30, 34, 53, 0.1); }
-.skin-swatch--sky .swatch-card i { background: #3a3f57; }
-.skin-swatch--sky .swatch-card em { background: linear-gradient(90deg, #5b5bea, #8b5cf6); border-radius: 999px; }
+/* 日知: rice paper, a narrow light rail under a cinnabar seal, a landscape card, mineral blue. */
+.skin-swatch--rizhi { background: #f6f4ee; }
+.skin-swatch--rizhi .swatch-rail { width: 15%; padding-inline: 4px; background: #fbfaf6; box-shadow: 1px 0 0 #e6e2d8; }
+.skin-swatch--rizhi .swatch-rail i { background: #dcd8cd; border-radius: 3px; }
+.skin-swatch--rizhi .swatch-rail i:first-child { background: #c2452f; border-radius: 2px; }
+.skin-swatch--rizhi .swatch-rail i:nth-child(2) { background: #2f6f87; }
+.skin-swatch--rizhi .swatch-title { background: #1f2a2e; border-radius: 2px; box-shadow: 0 3px 0 -1px #dde874; }
+.skin-swatch--rizhi .swatch-card { background: linear-gradient(180deg, #f3f6f0 0 34%, #a8cdbf 34% 58%, #3e7f95 58%); border-radius: 7px 7px 0 0; box-shadow: 0 4px 12px rgba(31, 42, 46, 0.1); }
+.skin-swatch--rizhi .swatch-card i { background: #1f2a2e; }
+.skin-swatch--rizhi .swatch-card em { background: #fff; border-radius: 999px; }
 
 .skin-copy {
   min-width: 0;
