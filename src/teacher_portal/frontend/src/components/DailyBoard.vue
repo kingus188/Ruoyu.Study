@@ -850,7 +850,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 }
 
 /* ---------- 明窗 (mingchuang) ----------
-   The K3 summary: yesterday's count and the week's bars on a full-width indigo banner, the three
+   The summary: yesterday's count and the week's bars on a full-width indigo banner, the three
    filtering numbers as separate white cards below it, and the module tabs as pills on the canvas. */
 :root[data-skin="mingchuang"] .dz-tabs { width: 100%; align-items: center; padding: 0; background: transparent; }
 :root[data-skin="mingchuang"] .dz-tabs > .dz-tab { flex: none; min-height: 40px; padding: 0 16px; }

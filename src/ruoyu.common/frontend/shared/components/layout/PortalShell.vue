@@ -1373,7 +1373,7 @@ const icons: Record<string, string> = {
 }
 
 /* ---------- 明窗 (mingchuang) skin ----------
-   The K3 workspace: a white top bar and tab bar; on a desktop, a white 236px sidebar with a gradient
+   A white top bar and tab bar; on a desktop, a white 236px sidebar with a gradient
    logo tile, labelled items on a soft indigo wash and the account as a card at the foot, and the
    page title in the top bar with the current student as a pill on the right. On a phone the header
    is the current student and the account button, over four bottom tabs with a bar on the current one. */

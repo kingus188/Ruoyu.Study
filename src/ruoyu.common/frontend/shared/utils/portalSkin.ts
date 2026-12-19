@@ -3,11 +3,11 @@
  *
  * - 纸墨 (`paper`, the default): the Ink & Paper look — warm paper, serif headings,
  *   hairline rules and a wide dark ink navigation rail.
- * - 日知 (`rizhi`): the 青绿山水 workspace from the Rizhi prototype — rice-paper white,
+ * - 日知 (`rizhi`): a 青绿山水 workspace — rice-paper white,
  *   mineral blue and green with a cinnabar seal, a narrow icon rail and, on wide
  *   desktops, a third column of context beside the page. Key pages (daily study, the
  *   teacher's class overview) add landscape heroes and that context column.
- * - 明窗 (`mingchuang`): the clean indigo workspace from the K3 prototype (明窗净几) —
+ * - 明窗 (`mingchuang`): a clean indigo workspace (明窗净几) —
  *   a cool grey canvas, white cards, sans-serif type throughout, a white sidebar with
  *   the page title in the top bar, segmented tabs, card grids for homework and, on
  *   phones, four bottom tabs with 我的 reached from the account button.

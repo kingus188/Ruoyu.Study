@@ -16,7 +16,7 @@
 
 ### Skins
 
-Both portals and both administration consoles offer three visual schemes for the same pages. **纸墨** (paper) is the default and is the Ink & Paper design described above. **日知** (`rizhi`) is the 青绿山水 workspace from the former Rizhi prototype. **明窗** (`mingchuang`, from 明窗净几) is the clean indigo workspace from the K3 prototype. Each is a different palette and a different page structure, not only different colours. No skin is a dark mode: light and dark are left to the browser and the operating system.
+Both portals and both administration consoles offer three visual schemes for the same pages. **纸墨** (paper) is the default and is the Ink & Paper design described above. **日知** (`rizhi`) is a 青绿山水 workspace. **明窗** (`mingchuang`, from 明窗净几) is a clean indigo workspace. Each is a different palette and a different page structure, not only different colours. No skin is a dark mode: light and dark are left to the browser and the operating system.
 
 | | 纸墨 (paper) | 日知 (rizhi) | 明窗 (mingchuang) |
 | --- | --- | --- | --- |
