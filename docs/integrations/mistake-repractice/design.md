@@ -1,6 +1,6 @@
 # Implementing paper-based mistake re-practice
 
-**Implementation contract for the six local branches** · [Product behavior](spec.md) · [ADR-0045](../../adr/0045-mistake-repractice.md) · [Initial proposals](initial-design.md)
+**Implementation contract for the six local branches** · [Product behavior](spec.md) · [ADR-0046](../../adr/0046-mistake-repractice.md) · [Initial proposals](initial-design.md)
 
 ## Implementation order
 

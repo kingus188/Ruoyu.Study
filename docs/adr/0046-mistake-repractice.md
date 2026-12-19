@@ -1,4 +1,4 @@
-# ADR-0045. Publish paper-based mistake re-practice through Homework
+# ADR-0046. Publish paper-based mistake re-practice through Homework
 
 **Implemented in local branches.** The [product behavior](../integrations/mistake-repractice/spec.md) is agreed. The ownership and integration choices below are the implementation contract. They describe no deployed change.
 

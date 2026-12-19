@@ -2,7 +2,7 @@
 
 **Product specification · agreed target for both portals · implementation in local branches**
 
-[Technical design and delivery](design.md) · [Ownership decision](../../adr/0045-mistake-repractice.md) · [Platform index](../../README.md)
+[Technical design and delivery](design.md) · [Ownership decision](../../adr/0046-mistake-repractice.md) · [Platform index](../../README.md)
 
 A student picks previous mistakes, prepares one subject's paper, assigns it as homework, prints it, works on paper and photographs the completed pages. A linked family account can submit and check the work. A teacher can also compose and assign a paper to a managed student. Everyone sees the same published assignment and confirmed results for that student within their access rights.
 

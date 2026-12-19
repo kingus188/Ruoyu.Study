@@ -1,6 +1,6 @@
 # Cross-Service Integration Contracts
 
-- Paper-based mistake re-practice · [Product specification](mistake-repractice/spec.md) · [Provider contracts and implementation](mistake-repractice/design.md) · [ADR-0045](../adr/0045-mistake-repractice.md)
+- Paper-based mistake re-practice · [Product specification](mistake-repractice/spec.md) · [Provider contracts and implementation](mistake-repractice/design.md) · [ADR-0046](../adr/0046-mistake-repractice.md)
 
 ## Historical references
 
