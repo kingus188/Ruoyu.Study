@@ -673,7 +673,7 @@ test('homework rows stack by their own width, not by the viewport', () => {
 // one width so scores and actions line up down the list.
 test('homework rows wrap the meta line before its last fact and keep the submission column one width', () => {
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
-  const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\n\s*<\/span>/g) ?? []
+  const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\r?\n\s*<\/span>/g) ?? []
   assert.equal(tails.length, 2, 'both row kinds group their last fact with the date')
   for (const tail of tails) assert.match(tail, /hw-time/)
   assert.match(sfc, /\.hw-meta-tail \{[^}]*flex-wrap: wrap;/, 'a tail wider than the line still breaks rather than overflowing')

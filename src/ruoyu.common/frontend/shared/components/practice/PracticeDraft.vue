@@ -134,7 +134,7 @@
         >
       </div>
       <div class="rp-row">
-        <select v-model="order" aria-label="推荐顺序">
+        <select class="ip-select" v-model="order" aria-label="推荐顺序">
           <option value="oldest">最早优先</option>
           <option value="newest">最近优先</option>
           <option value="random">随机抽取</option>

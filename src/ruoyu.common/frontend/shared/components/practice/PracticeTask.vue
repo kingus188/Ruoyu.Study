@@ -87,7 +87,7 @@
       <div v-for="(part, i) in edit.parts" :key="i" class="rp-card">
         <label
           >{{ part.label || '作答' }}
-          <select v-model="part.verdict">
+          <select class="ip-select" v-model="part.verdict">
             <option value="uncertain" disabled>待判定</option>
             <option value="correct">正确</option>
             <option value="wrong">错误</option>

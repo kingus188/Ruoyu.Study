@@ -54,7 +54,7 @@
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
     <div v-if="isHomeworkBoard" class="rp rp-row">
       <label>作业类型
-        <select v-model="practiceType">
+        <select class="ip-select" v-model="practiceType">
           <option value="all">全部作业</option><option value="ordinary">普通作业</option>
           <option value="practice">错题重练</option>
         </select>
