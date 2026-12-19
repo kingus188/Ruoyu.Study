@@ -848,4 +848,56 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .dz-stat-value b { font-size: 22px; }
   .dz-stat-sub { overflow: visible; margin-top: 2px; line-height: 1.45; white-space: normal; text-overflow: clip; text-wrap: pretty; }
 }
+
+/* ---------- 明窗 (mingchuang) ----------
+   The K3 summary: yesterday's count and the week's bars on a full-width indigo banner, the three
+   filtering numbers as separate white cards below it, and the module tabs as pills on the canvas. */
+:root[data-skin="mingchuang"] .dz-tabs { width: 100%; align-items: center; padding: 0; background: transparent; }
+:root[data-skin="mingchuang"] .dz-tabs > .dz-tab { flex: none; min-height: 40px; padding: 0 16px; }
+:root[data-skin="mingchuang"] .dz-tab b { font-size: 15px; font-weight: 700; }
+:root[data-skin="mingchuang"] .dz-asof { padding-bottom: 0; }
+
+:root[data-skin="mingchuang"] .dz-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+:root[data-skin="mingchuang"] .dz-hero-main { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--radius-lg); color: #fff; background: var(--mingchuang-gradient); box-shadow: 0 18px 36px -22px color-mix(in srgb, var(--color-brand) 85%, transparent); }
+:root[data-skin="mingchuang"] .dz-hero-main::after { content: ""; position: absolute; z-index: -1; right: -60px; top: -90px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255, 255, 255, .07); pointer-events: none; }
+:root[data-skin="mingchuang"] .dz-hero-main .dz-kicker { color: rgba(255, 255, 255, .8); }
+:root[data-skin="mingchuang"] .dz-big b { font-weight: 800; color: #fff; }
+:root[data-skin="mingchuang"] .dz-big i,
+:root[data-skin="mingchuang"] .dz-big small { color: rgba(255, 255, 255, .75); }
+:root[data-skin="mingchuang"] .dz-hero-main .dz-avatar { background: rgba(255, 255, 255, .18); color: #fff; }
+:root[data-skin="mingchuang"] .dz-face i { box-shadow: 0 0 0 2px var(--color-brand); }
+:root[data-skin="mingchuang"] .dz-face.s-done i { background: #34d399; }
+:root[data-skin="mingchuang"] .dz-face.s-missed i { background: #fb7185; }
+:root[data-skin="mingchuang"] .dz-face.s-missed .dz-avatar { box-shadow: 0 0 0 2px var(--color-brand), 0 0 0 3.5px #fda4af; }
+:root[data-skin="mingchuang"] .dz-face em { color: rgba(255, 255, 255, .78); }
+:root[data-skin="mingchuang"] .dz-hero-note { color: rgba(255, 255, 255, .88); }
+:root[data-skin="mingchuang"] .dz-hero-note b { color: #fff; }
+:root[data-skin="mingchuang"] .dz-hero-note .text-link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+:root[data-skin="mingchuang"] .dz-tb b { color: #fff; }
+:root[data-skin="mingchuang"] .dz-tb em { color: rgba(255, 255, 255, .72); }
+:root[data-skin="mingchuang"] .dz-tb-track { background: rgba(255, 255, 255, .16); }
+:root[data-skin="mingchuang"] .dz-tb-track i { background: rgba(255, 255, 255, .88); }
+:root[data-skin="mingchuang"] .dz-tb.is-today b,
+:root[data-skin="mingchuang"] .dz-tb.is-today em { color: #fff; }
+:root[data-skin="mingchuang"] .dz-tb.is-today .dz-tb-track i { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .95) 0 3px, rgba(255, 255, 255, .45) 3px 6px); }
+:root[data-skin="mingchuang"] .dz-hero-main :focus-visible { outline-color: #fff; }
+
+:root[data-skin="mingchuang"] .dz-hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; border: 0; background: transparent; }
+:root[data-skin="mingchuang"] .dz-stat { padding: 16px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
+:root[data-skin="mingchuang"] .dz-stat + .dz-stat { border-left: 1px solid var(--color-border); }
+:root[data-skin="mingchuang"] .dz-stat:not(.dz-stat--static):hover { border-color: color-mix(in srgb, var(--color-brand) 30%, var(--color-border)); box-shadow: var(--shadow-hover); background: var(--color-surface-elevated); }
+:root[data-skin="mingchuang"] .dz-stat.on { border-color: var(--color-brand); background: var(--tint-brand); }
+:root[data-skin="mingchuang"] .dz-stat.on::after { display: none; }
+:root[data-skin="mingchuang"] .dz-stat-value b { font-weight: 800; }
+:root[data-skin="mingchuang"] .dz-filters { --glide-bg: var(--color-brand); }
+:root[data-skin="mingchuang"] .dz-avatar { background: var(--role-accent-soft); color: var(--color-brand); }
+
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .dz-hero-main { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: end; column-gap: 28px; padding: 24px 28px 22px; }
+}
+
+@media (max-width: 559px) {
+  :root[data-skin="mingchuang"] .dz-hero-stats { gap: 8px; }
+  :root[data-skin="mingchuang"] .dz-stat { padding: 12px; border-radius: var(--radius-md); }
+}
 </style>

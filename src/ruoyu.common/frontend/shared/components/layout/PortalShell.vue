@@ -1,16 +1,16 @@
 <template>
   <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || !!switchTarget || immersive">
-    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed && !rizhi }" aria-label="主导航">
+    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed && paper }" aria-label="主导航">
       <div class="rail-head">
         <button class="rail-brand" type="button" :aria-label="railCollapsed || rizhi ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
           <span class="rail-seal">若</span>
           <span class="rail-brand-copy">
             <b>若愚智库</b>
-            <small>RUOYU STUDY</small>
+            <small>{{ mingchuang ? `${roleName}端` : 'RUOYU STUDY' }}</small>
           </span>
         </button>
         <button
-          v-if="!rizhi"
+          v-if="paper"
           class="rail-toggle"
           type="button"
           :aria-label="railCollapsed ? '展开侧栏' : '收起侧栏'"
@@ -41,7 +41,7 @@
           @click="$emit('select', tab.id)"
         >
           <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
-          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed && !rizhi }">{{ tab.label }}</span>
+          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed && paper }">{{ tab.label }}</span>
           <span v-if="tab.badge" class="nav-badge rail-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
         </button>
       </nav>
@@ -56,7 +56,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <p v-if="rizhi" class="rail-verse" aria-hidden="true">日知其所亡</p>
-        <p v-else class="rail-signature">INK &amp; PAPER · 2026</p>
+        <p v-else-if="paper" class="rail-signature">INK &amp; PAPER · 2026</p>
       </div>
     </aside>
 
@@ -85,6 +85,12 @@
           <svg v-if="canSwitch" class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
 
+        <!-- 明窗 names the current page in the top bar on a desktop; phones keep the in-page title. -->
+        <div v-if="mingchuang && isAuthenticated && currentTab" class="topbar-title">
+          <h1>{{ currentTab.label }}</h1>
+          <p v-if="currentTab.hint">{{ currentTab.hint }}</p>
+        </div>
+
         <div class="topbar-spacer"></div>
 
         <div v-if="!isAuthenticated" class="topbar-role">
@@ -101,6 +107,7 @@
           v-if="isAuthenticated"
           type="button"
           class="topbar-account"
+          :class="{ 'is-current': mingchuang && compactTabbar && activeTab === 'me' }"
           :aria-label="accountMenuLabel"
           aria-haspopup="dialog"
           :aria-expanded="menuOpen"
@@ -134,7 +141,7 @@
 
       <nav v-if="isAuthenticated" class="portal-tabbar" aria-label="底部导航">
         <button
-          v-for="tab in tabs"
+          v-for="tab in tabbarTabs"
           :key="tab.id"
           type="button"
           class="tabbar-item"
@@ -203,6 +210,8 @@ export interface PortalTab {
   id: string
   label: string
   icon: string
+  /** A short line under the page title in the 明窗 top bar. */
+  hint?: string
   /** Pending count shown on the navigation item; hidden when absent or zero. */
   badge?: number
   badgeDescription?: string
@@ -267,9 +276,16 @@ const emit = defineEmits<{
 }>()
 
 const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapse()
-// 日知 always shows a narrow rail with each label under its icon, so it has no collapse toggle.
+// Only 纸墨 has the collapse toggle: 日知 always shows a narrow rail with each label under its
+// icon, and 明窗 always shows its white sidebar in full.
 const { skin } = usePortalSkin()
+const paper = computed(() => skin.value === 'paper')
 const rizhi = computed(() => skin.value === 'rizhi')
+const mingchuang = computed(() => skin.value === 'mingchuang')
+const currentTab = computed(() => props.tabs.find(tab => tab.id === props.activeTab))
+// 明窗 keeps four tabs on a phone: 我的 moves to the account button, whose menu opens it (个人中心).
+const compactTabbar = computed(() => mingchuang.value && props.tabs.length > 4 && props.tabs.some(tab => tab.id === 'me'))
+const tabbarTabs = computed(() => compactTabbar.value ? props.tabs.filter(tab => tab.id !== 'me') : props.tabs)
 
 function openStudents(event: MouseEvent) {
   // Safari does not focus clicked buttons. The selector uses focus for positioning and return.
@@ -1354,6 +1370,225 @@ const icons: Record<string, string> = {
   }
 
   :root[data-skin="rizhi"] .portal-view { padding-top: 8px; }
+}
+
+/* ---------- 明窗 (mingchuang) skin ----------
+   The K3 workspace: a white top bar and tab bar; on a desktop, a white 236px sidebar with a gradient
+   logo tile, labelled items on a soft indigo wash and the account as a card at the foot, and the
+   page title in the top bar with the current student as a pill on the right. On a phone the header
+   is the current student and the account button, over four bottom tabs with a bar on the current one. */
+.topbar-title { display: none; }
+
+:root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) {
+  border-bottom-color: var(--color-border);
+  background: color-mix(in srgb, #fff 88%, transparent);
+}
+
+:root[data-skin="mingchuang"] .topbar-seal,
+:root[data-skin="mingchuang"] .portal-topbar--bare .topbar-seal {
+  border-radius: 9px;
+  outline: 0;
+  background: var(--mingchuang-gradient);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--color-brand) 60%, transparent);
+}
+
+/* The student's name stands where the brand would: the brand gives way on a phone. */
+:root[data-skin="mingchuang"] .topbar-brand:has(+ .student-switch) { display: none; }
+
+:root[data-skin="mingchuang"] .student-avatar,
+:root[data-skin="mingchuang"] .account-avatar {
+  background: var(--color-brand);
+  color: #fff;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+:root[data-skin="mingchuang"] .student-copy b { font-weight: 700; }
+
+:root[data-skin="mingchuang"] .topbar-account { border-radius: var(--radius-full); }
+:root[data-skin="mingchuang"] .topbar-account.is-current .account-avatar {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-brand);
+}
+
+:root[data-skin="mingchuang"] .portal-tabbar {
+  border-top-color: var(--color-border);
+  background: color-mix(in srgb, #fff 96%, transparent);
+}
+
+:root[data-skin="mingchuang"] .tabbar-item { color: var(--color-text-muted); }
+:root[data-skin="mingchuang"] .tabbar-item.active { color: var(--color-brand); }
+:root[data-skin="mingchuang"] .tabbar-item.active .tabbar-icon { background: transparent; }
+:root[data-skin="mingchuang"] .tabbar-item.active .tabbar-label { font-weight: 700; }
+
+:root[data-skin="mingchuang"] .tabbar-item::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--color-brand);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.22s var(--ease-out-quart);
+}
+
+:root[data-skin="mingchuang"] .tabbar-item.active::before { transform: translateX(-50%) scaleX(1); }
+
+@media (min-width: 1024px) {
+  :root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) {
+    min-height: 68px;
+    gap: 16px;
+  }
+
+  :root[data-skin="mingchuang"] .portal-topbar::after { display: none; }
+
+  :root[data-skin="mingchuang"] .topbar-title {
+    order: -1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  :root[data-skin="mingchuang"] .topbar-title h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :root[data-skin="mingchuang"] .topbar-title p {
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: var(--color-text-tertiary);
+  }
+
+  /* The current student: a soft indigo pill at the right of the top bar. */
+  :root[data-skin="mingchuang"] .student-switch {
+    order: 1;
+    min-height: 38px;
+    gap: 8px;
+    padding: 3px 12px 3px 4px;
+    border-radius: var(--radius-full);
+    background: var(--role-accent-soft);
+    color: var(--color-brand-deep);
+  }
+
+  :root[data-skin="mingchuang"] .student-switch:hover { background: color-mix(in srgb, var(--color-brand) 14%, #fff); }
+  :root[data-skin="mingchuang"] .student-avatar { width: 30px; height: 30px; font-size: 13px; }
+  :root[data-skin="mingchuang"] .student-copy { flex-direction: row; align-items: baseline; gap: 6px; }
+  :root[data-skin="mingchuang"] .student-copy b { font-size: 13.5px; }
+  :root[data-skin="mingchuang"] .student-copy small { margin: 0; font-size: 12.5px; color: inherit; opacity: 0.72; }
+  :root[data-skin="mingchuang"] .student-switch .menu-chevron { color: inherit; }
+
+  /* The sidebar's account card opens the account menu on a desktop. */
+  :root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) .topbar-account { display: none; }
+
+  :root[data-skin="mingchuang"] .portal-rail {
+    width: 236px;
+    padding: 18px 14px 16px;
+    background: var(--rail-bg-from);
+    border-right: 1px solid var(--rail-edge);
+  }
+
+  :root[data-skin="mingchuang"] .portal-rail::before { display: none; }
+
+  :root[data-skin="mingchuang"] .rail-head {
+    padding: 2px 4px 18px;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand { gap: 11px; padding: 0; }
+
+  :root[data-skin="mingchuang"] .rail-seal {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--mingchuang-gradient);
+    color: #fff;
+    box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--color-brand) 45%, transparent);
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand-copy b {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand-copy small {
+    margin-top: 2px;
+    font-size: 11.5px;
+    letter-spacing: 0;
+    color: var(--color-text-muted);
+  }
+
+  :root[data-skin="mingchuang"] .rail-role { display: none; }
+
+  :root[data-skin="mingchuang"] .rail-nav { gap: 3px; margin-top: 14px; }
+
+  :root[data-skin="mingchuang"] .rail-nav-item {
+    height: 42px;
+    gap: 11px;
+    border-radius: 11px;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item::before { display: none; }
+  :root[data-skin="mingchuang"] .rail-nav-icon { color: var(--color-text-muted); }
+  :root[data-skin="mingchuang"] .rail-nav-icon :deep(svg) { width: 19px; height: 19px; }
+
+  :root[data-skin="mingchuang"] .rail-nav-item:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-subtle);
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item.active {
+    color: var(--color-brand);
+    font-weight: 650;
+    background: var(--role-accent-soft);
+    box-shadow: none;
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item.active .rail-nav-icon { color: var(--color-brand); }
+  :root[data-skin="mingchuang"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+  :root[data-skin="mingchuang"] .rail-badge { background: var(--color-brand); }
+
+  :root[data-skin="mingchuang"] .rail-foot { padding-top: 12px; border-top: 0; }
+
+  :root[data-skin="mingchuang"] .rail-account {
+    padding: 10px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 14px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-tertiary);
+  }
+
+  :root[data-skin="mingchuang"] .rail-account:hover { background: color-mix(in srgb, var(--color-brand) 6%, #fff); }
+
+  :root[data-skin="mingchuang"] .rail-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--color-brand);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  :root[data-skin="mingchuang"] .rail-account-copy b { font-size: 13.5px; font-weight: 650; color: var(--color-text-primary); }
+  :root[data-skin="mingchuang"] .rail-account-copy small { font-size: 11.5px; color: var(--color-text-muted); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="mingchuang"] .tabbar-item::before { transition: none; }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {

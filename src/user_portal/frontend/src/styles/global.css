@@ -23,6 +23,17 @@
   --color-brand-deep: #1f5468;
 }
 
+/* 明窗 skin: indigo for the student portal, as in the K3 prototype. */
+:root[data-skin="mingchuang"] {
+  --role-accent: #4f46e5;
+  --role-accent-soft: #eef0fe;
+
+  --color-brand: #4f46e5;
+  --color-brand-light: #6366f1;
+  --color-brand-lighter: #a5b4fc;
+  --color-brand-deep: #4338ca;
+}
+
 body {
   background-image:
     radial-gradient(820px 520px at 94% -12%, var(--page-glow), transparent 62%),

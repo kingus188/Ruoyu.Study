@@ -132,6 +132,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PortalUpdateNotice from './PortalUpdateNotice.vue'
 import { useConsoleSession } from '@shared/composables/useConsoleSession'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
+import { SKIN_OPTIONS } from '@shared/utils/portalSkin'
 
 const props = withDefaults(defineProps<{
   /** The Portal the console administers, for example 学生门户. */
@@ -144,10 +145,11 @@ const props = withDefaults(defineProps<{
   sections?: ConsoleSection[]
 }>(), { sections: () => [] })
 
-// The console has room for one switch: it flips between the two skins.
+// The console has room for one switch: it steps through the skins in picker order.
 const { skin, setSkin } = usePortalSkin()
-const skinToggleLabel = computed(() => skin.value === 'rizhi' ? '切换到纸墨皮肤' : '切换到日知皮肤')
-const toggleSkin = () => setSkin(skin.value === 'rizhi' ? 'paper' : 'rizhi')
+const nextSkin = computed(() => SKIN_OPTIONS[(SKIN_OPTIONS.findIndex(option => option.value === skin.value) + 1) % SKIN_OPTIONS.length])
+const skinToggleLabel = computed(() => `切换到${nextSkin.value.label}皮肤`)
+const toggleSkin = () => setSkin(nextSkin.value.value)
 
 const { state, displayName, notice, busy, refresh, signIn, logout, expire, fetch } =
   useConsoleSession({ landingPath: props.landingPath, apiBase: props.apiBase })
@@ -854,16 +856,17 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   .cx-spinner { animation-duration: 2s; }
 }
 
-/* ---------- 日知 (rizhi) skin ----------
-   The console keeps its side bar, set in rice paper under a cinnabar seal; the current area sits on a
-   mineral wash with a bar at its left. The rest follows the rail tokens. */
+/* ---------- 日知 (rizhi) and 明窗 (mingchuang) skins ----------
+   The console keeps its side bar, set light (rice paper under 日知, white under 明窗) under the skin's
+   seal (cinnabar, or the indigo gradient tile); the current area sits on a soft wash of the role colour.
+   The rest follows the rail tokens. */
 @media (min-width: 1024px) {
-  :root[data-skin="rizhi"] .cx-side {
+  :root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side {
     background: var(--rail-bg-from);
     box-shadow: none;
   }
 
-  :root[data-skin="rizhi"] .cx-side-foot { border-top-color: var(--color-border-subtle); }
+  :root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-foot { border-top-color: var(--color-border-subtle); }
 }
 
 :root[data-skin="rizhi"] .cx-seal {
@@ -876,25 +879,33 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   font-weight: 700;
 }
 
-:root[data-skin="rizhi"] .cx-side-dot { background: var(--color-brand); }
+:root[data-skin="mingchuang"] .cx-seal {
+  border: 0;
+  border-radius: 10px;
+  background: var(--mingchuang-gradient);
+  color: #fff;
+  font-weight: 800;
+}
 
-:root[data-skin="rizhi"] .cx-tab { color: var(--color-text-secondary); }
-:root[data-skin="rizhi"] .cx-tab:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
-:root[data-skin="rizhi"] .cx-tab::before { background: var(--color-brand); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-dot { background: var(--color-brand); }
 
-:root[data-skin="rizhi"] .cx-tab[aria-current='page'] {
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab { color: var(--color-text-secondary); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab::before { background: var(--color-brand); }
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab[aria-current='page'] {
   background: color-mix(in srgb, var(--color-brand) 11%, #fff);
   color: var(--color-brand);
   font-weight: 600;
   box-shadow: none;
 }
 
-:root[data-skin="rizhi"] .cx-side-foot .cx-account {
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-foot .cx-account {
   border-color: transparent;
   background: var(--color-surface-subtle);
 }
 
-:root[data-skin="rizhi"] .cx-avatar {
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-avatar {
   border-radius: 50%;
   background: var(--color-brand);
   color: #fff;

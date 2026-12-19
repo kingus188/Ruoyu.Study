@@ -106,4 +106,9 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
   gap: 14px;
 }
 
+
+/* 明窗: section titles are plain bold sans, without the brand bar or the hairline under them. */
+:root[data-skin="mingchuang"] .workspace-section-head { padding-bottom: 2px; border-bottom: 0; }
+:root[data-skin="mingchuang"] .workspace-section-head h2 { font-size: 16px; font-weight: 700; letter-spacing: 0; }
+:root[data-skin="mingchuang"] .workspace-section-head h2::before { display: none; }
 </style>

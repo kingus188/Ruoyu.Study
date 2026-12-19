@@ -58,7 +58,7 @@ const { skin, setSkin } = usePortalSkin()
   padding: 0;
   border: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -203,6 +203,17 @@ legend {
 .skin-swatch--rizhi .swatch-card { background: linear-gradient(180deg, #f3f6f0 0 34%, #a8cdbf 34% 58%, #3e7f95 58%); border-radius: 7px 7px 0 0; box-shadow: 0 4px 12px rgba(31, 42, 46, 0.1); }
 .skin-swatch--rizhi .swatch-card i { background: #1f2a2e; }
 .skin-swatch--rizhi .swatch-card em { background: #fff; border-radius: 999px; }
+
+/* 明窗: a cool grey canvas, a white sidebar with an indigo current item, a white card. */
+.skin-swatch--mingchuang { background: #f3f4f9; }
+.skin-swatch--mingchuang .swatch-rail { background: #fff; box-shadow: 1px 0 0 #e4e7f1; }
+.skin-swatch--mingchuang .swatch-rail i { background: #e4e7f1; border-radius: 3px; }
+.skin-swatch--mingchuang .swatch-rail i:first-child { background: #4f46e5; border-radius: 2px; }
+.skin-swatch--mingchuang .swatch-rail i:nth-child(2) { background: #eef0fe; }
+.skin-swatch--mingchuang .swatch-title { background: #1b2238; border-radius: 3px; }
+.skin-swatch--mingchuang .swatch-card { background: #fff; border-radius: 7px 7px 0 0; box-shadow: 0 0 0 1px #e4e7f1, 0 4px 12px rgba(27, 34, 56, 0.06); }
+.skin-swatch--mingchuang .swatch-card i { background: #475069; }
+.skin-swatch--mingchuang .swatch-card em { background: #4f46e5; border-radius: 4px; }
 
 .skin-copy {
   min-width: 0;

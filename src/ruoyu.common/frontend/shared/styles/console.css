@@ -957,3 +957,16 @@
   font-weight: 600;
   letter-spacing: 0.04em;
 }
+
+/* 明窗 (mingchuang) skin: the eyebrow is a small indigo label over a bold sans title. */
+:root[data-skin="mingchuang"] .cx-eyebrow {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-brand);
+}
+
+:root[data-skin="mingchuang"] .cx-page-head h1 {
+  font-weight: 700;
+  letter-spacing: 0;
+}
