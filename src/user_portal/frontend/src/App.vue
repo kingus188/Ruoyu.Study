@@ -80,6 +80,8 @@
         </template>
       </MistakeBook>
 
+      <PracticeTask v-if="practiceLink && selectedStudent?.id===practiceLink.studentId" :id="practiceLink.id"
+        :student-id="practiceLink.studentId" :fetcher="apiFetch" @close="practiceLink=null" />
       <div v-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline">
           <span class="cn">作业与批阅</span>
@@ -172,6 +174,9 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
+import { request as practiceRequest } from '@shared/components/practice/practice'
+import { providePractice } from '@shared/components/practice/feed'
 import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from 'vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
@@ -272,6 +277,7 @@ const desktop = useMediaQuery(DESKTOP_QUERY)
 
 // 作业 badge: tasks waiting for the student to submit. The mounted homework page publishes it
 // from its list response, so only login/student changes away from that page need a count query.
+const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.value?.id : undefined, apiFetch, false)
 const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
@@ -298,7 +304,7 @@ const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
   badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
-  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
 })))
 const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => isLoggedIn.value && studentLanding.value === 'ready' && selectedStudent.value && userInfo.value
@@ -333,8 +339,36 @@ const linkedHomeworkId = useLinkedHomework()
 
 // A restored session signs in from saved data first and re-reads the account with /me, which picks
 // the default student again; the link waits for that so its student choice is not overwritten.
+const practiceLink = ref<{id:string;studentId:string}|null>(null)
+const practiceUrl = new URLSearchParams(window.location.search)
+let locator = practiceUrl.get('practice')
+if (locator) {
+  practiceUrl.delete('practice')
+  window.history.replaceState(window.history.state,'',window.location.pathname+(practiceUrl.size?'?'+practiceUrl:'')+window.location.hash)
+}
+watch(() => [isLoggedIn.value, selectedStudent.value?.id], () => { practiceLink.value = null }, {flush:'sync'})
+async function resolvePractice(token:string) {
+  const owner = userInfo.value?.userId
+  for (const student of students.value) {
+    try {
+      const task = await practiceRequest<{id:string}>({studentId:student.id,fetcher:apiFetch},'resolve',{token})
+      if (!isLoggedIn.value || owner!==userInfo.value?.userId) return
+      selectStudent(student)
+      activeTab.value='homework'
+      practiceLink.value={id:task.id,studentId:student.id}
+      return
+    } catch { /* A locator only resolves for the student who owns the paper. */ }
+  }
+  window.alert('无法打开此试卷，请检查登录账号或重新扫码。')
+}
 let restoringForLink = true
 const applyStudentLink = (): boolean => {
+  if (locator && isLoggedIn.value && studentLanding.value==='ready' && !restoringForLink) {
+    const token=locator
+    locator=null
+    void resolvePractice(token)
+    return true
+  }
   const link = pendingLink.value
   if (!link || !isLoggedIn.value || studentLanding.value !== 'ready' || restoringForLink) return false
   pendingLink.value = null

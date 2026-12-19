@@ -91,6 +91,11 @@ function harness({ readMistakeCount } = {}) {
     const code = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', '"/teacher/"'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
       if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
+      if (name === '@shared/components/practice/feed') return {
+        providePractice: () => vue.ref(0),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+      }
+      if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { shouldLoad: vue.ref(true), loading: vue.ref(false) }, onLoad: () => {}, onError: () => {} }) }

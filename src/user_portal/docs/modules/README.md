@@ -1,5 +1,7 @@
 # 功能索引
 
+- [Paper-based mistake re-practice](../../../../docs/integrations/mistake-repractice/spec.md) covers learner selection, self-assignment, photo return and confirmation. See the [cross-portal design](../../../../docs/integrations/mistake-repractice/design.md).
+
 - [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers read-only reports, revisions and material access.
 
 - [Exam Archive](./ExamArchive.md) covers the student collection navigation, original pages, score, analysis integration and rollout.

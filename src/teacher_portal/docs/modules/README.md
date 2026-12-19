@@ -1,5 +1,7 @@
 # 功能索引
 
+- [Paper-based mistake re-practice](../../../../docs/integrations/mistake-repractice/spec.md) covers teacher selection, assignment, shared review and correction. See the [cross-portal design](../../../../docs/integrations/mistake-repractice/design.md).
+
 - [Learning analysis archive](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) covers report revisions, material access and exercise publication.
 
 > **共享库文档引用**

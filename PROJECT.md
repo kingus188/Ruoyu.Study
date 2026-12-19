@@ -2,6 +2,10 @@
 
 > 本文件是仓库级项目事实索引，供 agent 快速建立全局认知。结构变化时必须同步更新本文件。
 
+## Paper-based mistake re-practice
+
+[Implementation and service configuration](docs/integrations/mistake-repractice/design.md) connect both portal BFFs to Exercita. The Homework service reads Emenda and Quaestura, stores returned pages through Studia and coordinates private AI Tutor assessment. No new standalone service or public port is required.
+
 ## 仓库概览
 
 仓库内包含 0 个后端微服务和 2 个 BFF 门户服务。

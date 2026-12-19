@@ -5,6 +5,12 @@
 
 [Vocabulary roster API benchmark](overview/vocabulary-roster-benchmark.md)
 
+## Paper-based mistake re-practice
+
+- [Agreed product specification](integrations/mistake-repractice/spec.md)
+- [Cross-repository implementation and verification](integrations/mistake-repractice/design.md)
+- [ADR-0045 · Ownership and integration boundaries](adr/0045-mistake-repractice.md)
+
 ## Directory Structure
 
 ```
