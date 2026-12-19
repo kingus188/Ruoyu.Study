@@ -654,7 +654,7 @@ const icons: Record<string, string> = {
   padding: 0 5px;
   border-radius: var(--radius-full);
   background: var(--seal);
-  color: #fffdf8;
+  color: var(--color-on-accent);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -728,11 +728,14 @@ const icons: Record<string, string> = {
     flex: none;
     height: 100dvh;
     padding: 25px 18px 18px;
+    /* The rail tokens: dark ink under 纸墨, white under 晴空. Inside it, "paper" is the rail's own ink. */
+    --paper: var(--rail-paper);
+    --paper-high: var(--rail-paper-high);
     color: var(--paper);
     background:
-      radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand) 22%, transparent), transparent 55%),
-      linear-gradient(168deg, #1d2a24 0%, #17211c 72%);
-    border-right: 1px solid rgba(0, 0, 0, 0.16);
+      radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand-deep) 22%, transparent), transparent 55%),
+      linear-gradient(168deg, var(--rail-bg-from) 0%, var(--rail-bg-to) 72%);
+    border-right: 1px solid var(--rail-edge);
     position: relative;
     overflow: hidden;
   }
@@ -743,7 +746,7 @@ const icons: Record<string, string> = {
     inset: 0;
     pointer-events: none;
     opacity: 0.32;
-    background-image: linear-gradient(rgba(243, 239, 230, 0.035) 1px, transparent 1px);
+    background-image: linear-gradient(rgb(var(--rail-ink-rgb) / 0.035) 1px, transparent 1px);
     background-size: 100% 34px;
     mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 72%, transparent);
   }
@@ -783,10 +786,10 @@ const icons: Record<string, string> = {
     place-items: center;
     border-radius: 9px;
     background: color-mix(in srgb, var(--paper) 13%, transparent);
-    border: 1px solid rgba(243, 239, 230, 0.17);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.17);
     font-family: var(--font-display);
     font-size: 17px;
-    color: #fbf8f0;
+    color: var(--rail-paper-high);
   }
 
   .rail-brand-copy {
@@ -808,7 +811,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 8.5px;
     letter-spacing: 0.2em;
-    color: rgba(243, 239, 230, 0.46);
+    color: rgb(var(--rail-ink-rgb) / 0.46);
   }
 
   /* The current site reads as a label over the navigation, not as a field. */
@@ -817,7 +820,7 @@ const icons: Record<string, string> = {
     align-items: center;
     gap: 12px;
     margin: 34px 12px 12px;
-    color: rgba(243, 239, 230, 0.62);
+    color: rgb(var(--rail-ink-rgb) / 0.62);
   }
 
   .rail-role-dot {
@@ -837,7 +840,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 9px;
     letter-spacing: 0.16em;
-    color: rgba(243, 239, 230, 0.36);
+    color: rgb(var(--rail-ink-rgb) / 0.36);
   }
 
   .rail-nav { display: flex; flex-direction: column; gap: 4px; }
@@ -873,8 +876,8 @@ const icons: Record<string, string> = {
   }
 
   .rail-nav-item:hover {
-    color: rgba(243, 239, 230, 0.84);
-    background: rgba(255, 255, 255, 0.035);
+    color: rgb(var(--rail-ink-rgb) / 0.84);
+    background: rgb(var(--rail-wash-rgb) / 0.035);
   }
 
   .rail-nav-item.active {
@@ -907,7 +910,7 @@ const icons: Record<string, string> = {
   .rail-foot {
     margin-top: auto;
     padding-top: 16px;
-    border-top: 1px solid rgba(243, 239, 230, 0.1);
+    border-top: 1px solid rgb(var(--rail-ink-rgb) / 0.1);
   }
 
   .rail-account {
@@ -916,15 +919,15 @@ const icons: Record<string, string> = {
     gap: 10px;
     width: 100%;
     padding: 8px 10px 8px 8px;
-    border: 1px solid rgba(243, 239, 230, 0.11);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.11);
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.035);
-    color: rgba(243, 239, 230, 0.8);
+    background: rgb(var(--rail-wash-rgb) / 0.035);
+    color: rgb(var(--rail-ink-rgb) / 0.8);
     text-align: left;
     cursor: pointer;
   }
 
-  .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+  .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
   .rail-avatar {
     width: 32px;
@@ -933,8 +936,8 @@ const icons: Record<string, string> = {
     border-radius: 8px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--color-brand) 75%, #183126);
-    color: #fbf8f0;
+    background: color-mix(in srgb, var(--color-brand-deep) 75%, #183126);
+    color: var(--rail-paper-high);
     font-family: var(--font-display);
     font-size: 14px;
   }
@@ -953,7 +956,7 @@ const icons: Record<string, string> = {
     white-space: nowrap;
     font-size: 13px;
     font-weight: 500;
-    color: rgba(243, 239, 230, 0.9);
+    color: rgb(var(--rail-ink-rgb) / 0.9);
   }
 
   .rail-account-copy small {
@@ -962,7 +965,7 @@ const icons: Record<string, string> = {
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 11px;
-    color: rgba(243, 239, 230, 0.5);
+    color: rgb(var(--rail-ink-rgb) / 0.5);
   }
 
   .rail-signature {
@@ -970,7 +973,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 8.5px;
     letter-spacing: 0.18em;
-    color: rgba(243, 239, 230, 0.26);
+    color: rgb(var(--rail-ink-rgb) / 0.26);
   }
 
   .rail-toggle {
@@ -983,14 +986,14 @@ const icons: Record<string, string> = {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: rgba(243, 239, 230, 0.46);
+    color: rgb(var(--rail-ink-rgb) / 0.46);
     cursor: pointer;
     transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
   }
 
   .rail-toggle:hover {
-    color: rgba(243, 239, 230, 0.9);
-    background: rgba(255, 255, 255, 0.06);
+    color: rgb(var(--rail-ink-rgb) / 0.9);
+    background: rgb(var(--rail-wash-rgb) / 0.06);
   }
 
   .rail-toggle:focus-visible,
@@ -1046,7 +1049,7 @@ const icons: Record<string, string> = {
     height: 16px;
     padding: 0 4px;
     font-size: 9.5px;
-    box-shadow: 0 0 0 2px #1a251f;
+    box-shadow: 0 0 0 2px var(--rail-bg-to);
   }
 
   .rail-tip {
@@ -1055,9 +1058,9 @@ const icons: Record<string, string> = {
     top: 50%;
     padding: 6px 11px;
     border-radius: 8px;
-    background: #1d2a24;
-    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(243, 239, 230, 0.08);
-    color: #fbf8f0;
+    background: var(--rail-tip-bg);
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgb(var(--rail-ink-rgb) / 0.08);
+    color: var(--rail-paper-high);
     font-size: 12.5px;
     font-weight: 500;
     white-space: nowrap;
@@ -1085,7 +1088,7 @@ const icons: Record<string, string> = {
     background: transparent;
   }
 
-  .is-collapsed .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+  .is-collapsed .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
   .portal-topbar { min-height: 69px; padding: 0 34px; }
 
@@ -1147,6 +1150,96 @@ const icons: Record<string, string> = {
 
 @media (max-height: 400px) {
   .portal-topbar--bare { min-height: 60px; }
+}
+
+/* ---------- 晴空 (sky) skin ----------
+   A white top bar and tab bar, and a light rail whose current item is a role-colour pill.
+   The rest of the rail follows the rail tokens in ink-paper.css. */
+:root[data-skin="sky"] .portal-topbar {
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--paper-high) 82%, transparent);
+  box-shadow: 0 1px 0 var(--color-border-subtle);
+}
+
+:root[data-skin="sky"] .topbar-seal {
+  border-radius: 9px;
+  outline: 0;
+  background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
+  color: var(--color-on-brand);
+  font-weight: 700;
+}
+
+:root[data-skin="sky"] .portal-tabbar {
+  border-top-color: var(--color-border-subtle);
+  background: color-mix(in srgb, var(--paper-high) 94%, transparent);
+  box-shadow: 0 -8px 24px -18px rgba(30, 34, 53, 0.2);
+}
+
+@media (min-width: 1024px) {
+  :root[data-skin="sky"] .portal-topbar { box-shadow: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root[data-skin="sky"] .portal-topbar::after { display: none; }
+
+  :root[data-skin="sky"] .portal-rail {
+    background: var(--rail-bg-from);
+    box-shadow: 6px 0 28px -22px rgba(30, 34, 53, 0.35);
+  }
+
+  :root[data-skin="sky"] .portal-rail::before { display: none; }
+
+  :root[data-skin="sky"] .rail-seal,
+  :root[data-skin="sky"] .rail-avatar {
+    border: 0;
+    border-radius: 11px;
+    background: linear-gradient(140deg, var(--color-brand-light), var(--color-brand-deep));
+    color: var(--color-on-brand);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--color-brand) 70%, transparent);
+  }
+
+  :root[data-skin="sky"] .rail-brand-copy b { font-weight: 700; letter-spacing: 0.04em; }
+
+  :root[data-skin="sky"] .rail-brand-copy small,
+  :root[data-skin="sky"] .rail-role-en,
+  :root[data-skin="sky"] .rail-signature { display: none; }
+
+  :root[data-skin="sky"] .rail-role { color: var(--color-text-muted); }
+  :root[data-skin="sky"] .rail-role-dot { background: var(--color-brand); }
+
+  :root[data-skin="sky"] .rail-nav { gap: 6px; }
+
+  :root[data-skin="sky"] .rail-nav-item {
+    height: 46px;
+    border-radius: 14px;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  :root[data-skin="sky"] .rail-nav-item::before { display: none; }
+
+  :root[data-skin="sky"] .rail-nav-item:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-subtle);
+  }
+
+  :root[data-skin="sky"] .rail-nav-item.active {
+    color: var(--color-brand);
+    font-weight: 700;
+    background: color-mix(in srgb, var(--color-brand) 10%, var(--rail-bg-from));
+    box-shadow: none;
+  }
+
+  :root[data-skin="sky"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+
+  :root[data-skin="sky"] .rail-foot { border-top: 0; }
+
+  :root[data-skin="sky"] .rail-account {
+    border-color: transparent;
+    border-radius: 16px;
+    background: var(--color-surface-subtle);
+  }
+
+  :root[data-skin="sky"] .rail-account:hover { background: var(--paper-deep); }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {

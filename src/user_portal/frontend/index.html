@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#f3efe6">
+    <!-- Apply the stored skin before the first paint: @shared/utils/portalSkin.ts (skinBootScript). -->
+    <script>(function(){try{if(localStorage.getItem('portalSkin')==='sky'){document.documentElement.setAttribute('data-skin','sky');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f4f6fb')}}catch(e){}})()</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>若愚智库</title>
   </head>

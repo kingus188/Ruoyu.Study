@@ -943,3 +943,13 @@
     animation: none;
   }
 }
+
+/* 晴空 (sky) skin: the page title stands alone, without the English eyebrow. */
+:root[data-skin="sky"] .cx-eyebrow {
+  display: none;
+}
+
+:root[data-skin="sky"] .cx-page-head h1 {
+  font-weight: 700;
+  letter-spacing: 0;
+}

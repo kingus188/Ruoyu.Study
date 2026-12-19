@@ -41,7 +41,7 @@ onUnmounted(() => cancelAnimationFrame(frame))
 .tutor-answer :deep(.tutor-answer-block:last-child > :last-child) { margin-bottom: 0; }
 .tutor-answer :deep(ul), .tutor-answer :deep(ol) { padding-inline-start: 1.6em; }
 .tutor-answer :deep(li + li) { margin-top: .3em; }
-.tutor-answer :deep(blockquote) { padding: .55em 1em; border-inline-start: 3px solid var(--color-brand-lighter); border-radius: 0 12px 12px 0; background: #e7efe9; color: var(--color-text-secondary); }
+.tutor-answer :deep(blockquote) { padding: .55em 1em; border-inline-start: 3px solid var(--color-brand-lighter); border-radius: 0 12px 12px 0; background: var(--tint-brand); color: var(--color-text-secondary); }
 .tutor-answer :deep(blockquote > :first-child) { margin-top: 0; }
 .tutor-answer :deep(blockquote > :last-child) { margin-bottom: 0; }
 .tutor-answer :deep(code) { font-size: .9em; padding: .1em .3em; border-radius: 4px; background: var(--color-surface-subtle); }

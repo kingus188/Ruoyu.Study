@@ -4,6 +4,10 @@
 
 当前裁图回归：`node --test tests/frontend/conversation-images.test.cjs`。覆盖带会话的当前裁图读取与 URL 回收。
 
+## Skins
+
+Run `node --test tests/frontend/portal-skin.test.cjs` after changing `ink-paper.css`, `console.css`, a portal `global.css`, a shell, an HTML entry or the skin picker. It needs only the student frontend's `npm ci` (for TypeScript). It covers the browser-local choice, the inline boot script in all four HTML entries, what makes 晴空 a scheme of its own (type, radii, shadows, the light rail), rail tokens and scoped skin selectors. See [Skins](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
+
 ## Homework creation and editing
 
 After building the Teacher frontend, run `node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs` and `node tests/frontend/homework-forms.browser.cjs`.

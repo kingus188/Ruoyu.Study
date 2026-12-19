@@ -6,12 +6,27 @@
   --color-brand: #2f6350;
   --color-brand-light: #3d7561;
   --color-brand-lighter: #739787;
+  --color-brand-deep: #2f6350;
+
+  --page-glow: rgba(47, 99, 80, 0.09);
+  --page-glow-warm: rgba(177, 74, 51, 0.045);
+}
+
+/* 晴空 skin: a clear indigo for the student portal. */
+:root[data-skin="sky"] {
+  --role-accent: #5a55e6;
+  --role-accent-soft: #eeedfd;
+
+  --color-brand: #5a55e6;
+  --color-brand-light: #716cf0;
+  --color-brand-lighter: #a9a6f7;
+  --color-brand-deep: #4640c9;
 }
 
 body {
   background-image:
-    radial-gradient(820px 520px at 94% -12%, rgba(47, 99, 80, 0.09), transparent 62%),
-    radial-gradient(680px 500px at -8% 104%, rgba(177, 74, 51, 0.045), transparent 58%);
+    radial-gradient(820px 520px at 94% -12%, var(--page-glow), transparent 62%),
+    radial-gradient(680px 500px at -8% 104%, var(--page-glow-warm), transparent 58%);
 }
 
 #app {

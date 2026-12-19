@@ -58,7 +58,7 @@ const moment = computed(() => {
 .sheet-row small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); }
 .status { flex: none; font-size: 14px; font-weight: 600; padding: 5px 10px; border-radius: 8px; }
 .saved { color: var(--color-text-tertiary); font-weight: 500; }
-.pending { color: white; background: var(--seal); }
+.pending { color: var(--color-on-accent); background: var(--seal); }
 .available { color: var(--color-brand); }
 .complete { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
 .chevron { flex: none; color: var(--color-text-muted); transition: transform 0.2s var(--ease-out-quart), color 0.2s; }

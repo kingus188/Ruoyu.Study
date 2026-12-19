@@ -51,6 +51,11 @@
           </template>
         </nav>
 
+        <div class="menu-skin">
+          <p class="menu-label" aria-hidden="true">外观 <span>APPEARANCE</span></p>
+          <SkinPicker compact legend="外观" name="portal-skin-menu" />
+        </div>
+
         <div class="menu-actions">
           <button type="button" @click="perform('profile')">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>
@@ -69,6 +74,7 @@
 
 <script setup lang="ts">
 import CloseButton from '../common/CloseButton.vue'
+import SkinPicker from '../common/SkinPicker.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
@@ -244,6 +250,9 @@ button.menu-site:hover, a.menu-site:hover, .menu-actions button:hover { backgrou
 .site-copy small { font-size: 11px; color: var(--color-text-secondary); }
 .current-site { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--color-brand); font-size: 11px; }
 .site-arrow { flex: none; color: var(--color-text-secondary); }
+.menu-skin { padding: 14px 0 16px; border-top: 1px solid var(--color-border); }
+.menu-skin .menu-label { padding-bottom: 10px; }
+.menu-skin .skin-picker { margin: 0 4px; }
 .menu-actions { border-top: 1px solid var(--color-border); padding-top: 8px; }
 .menu-actions button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); text-align: left; font-size: 14px; cursor: pointer; }
 .menu-actions button span { flex: 1; }

@@ -114,6 +114,7 @@
             <svg class="account-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
           </a>
         </div>
+        <SkinPicker class="profile-skin" legend="外观" />
         <button type="button" class="profile-logout" @click="$emit('logout')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
           <span><b>退出登录</b></span>
@@ -125,6 +126,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import SkinPicker from '../common/SkinPicker.vue'
 
 interface ProfileStudent {
   id: string
@@ -719,6 +721,12 @@ const visibleStudents = computed(() => {
 .account-row:hover .account-chevron {
   color: var(--color-brand);
   transform: translateX(2px);
+}
+
+.profile-skin {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .profile-logout {

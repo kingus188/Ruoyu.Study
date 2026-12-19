@@ -396,6 +396,13 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 - **User Portal**：暖色调 Stone 色系，营造亲和、学习感的视觉氛围。
 - **Teacher Portal**：冷色调 Slate 色系，营造专业、审慎的视觉氛围。
 
+### Skins
+
+Signed-in pages, the signed-out landing and the administration console can use the default **纸墨** skin or the **晴空** skin, a separate bright and modern visual scheme (sans-serif type, rounder floating cards, a white rail with pill navigation). Neither is a dark mode; light and dark are left to the browser. Readers choose on the 我的 page (外观) or in the account menu. In the console, the palette button beside sign-out switches skins. In 晴空 the student brand is indigo `#5a55e6`. The choice is stored only in this browser's `localStorage` (`portalSkin`), which is shared with the Teacher Portal on the same origin. No backend or database stores it. The rules, tokens and pre-paint script are in [Skins](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
+
+- A colour that must read in both skins is a token. Text on a filled brand surface uses `--color-on-brand` or `--paper-high`, never `#fff`. Text on a seal or red fill uses `--color-on-accent`.
+- A role-colour token added to `:root` in `global.css` also needs its 晴空 value in the `:root[data-skin="sky"]` block. A skin rule in a scoped `<style>` is written `:root[data-skin="sky"] .x`, never wrapped in `:global()`.
+
 ### CSS 自定义属性
 
 | Token | 取值 | 说明 |

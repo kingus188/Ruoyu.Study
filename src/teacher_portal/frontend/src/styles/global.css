@@ -6,12 +6,27 @@
   --color-brand: #3f5b79;
   --color-brand-light: #526f8e;
   --color-brand-lighter: #8097b0;
+  --color-brand-deep: #3f5b79;
+
+  --page-glow: rgba(63, 91, 121, 0.09);
+  --page-glow-warm: rgba(176, 139, 87, 0.05);
+}
+
+/* 晴空 skin: a clear teal for the teacher portal. */
+:root[data-skin="sky"] {
+  --role-accent: #0d8277;
+  --role-accent-soft: #e4f4f2;
+
+  --color-brand: #0d8277;
+  --color-brand-light: #14998c;
+  --color-brand-lighter: #7cc9c0;
+  --color-brand-deep: #0b6b62;
 }
 
 body {
   background-image:
-    radial-gradient(820px 520px at 94% -12%, rgba(63, 91, 121, 0.09), transparent 62%),
-    radial-gradient(680px 500px at -8% 104%, rgba(176, 139, 87, 0.05), transparent 58%);
+    radial-gradient(820px 520px at 94% -12%, var(--page-glow), transparent 62%),
+    radial-gradient(680px 500px at -8% 104%, var(--page-glow-warm), transparent 58%);
 }
 
 #app {
