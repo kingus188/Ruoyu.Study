@@ -1,114 +1,123 @@
 <template>
-  <section class="rp" v-if="book">
-    <div class="rp-row">
-      <strong>错题本 · {{ filtered.length }} 道</strong>
-      <button @click="openFilter">筛选{{ count ? ' · ' + count : '' }}</button>
-      <button
-        :disabled="busy"
-        @click="
-          () => {
-            batch = !batch
-            pending = []
-          }
-        "
+  <section v-if="book" class="rp rp-book rp-stack" ref="bookTop">
+    <div class="rp-row rp-toolbar" :class="{ 'is-batch': batch }">
+      <span class="rp-grow rp-muted" v-if="!batch"
+        >共 <b>{{ filtered.length }}</b> 道</span
       >
-        {{ batch ? '退出选择' : '批量选择' }}
+      <button :class="{ 'rp-soft': count }" @click="openFilter">
+        <PracticeIcon name="filter" />筛选{{ count ? ' · ' + count : '' }}
       </button>
-    </div>
-    <p role="alert" v-if="error" class="rp-alert">{{ error }} <button @click="reload">刷新</button></p>
-    <p v-if="!filtered.length">暂无符合条件的错题。</p>
-    <article class="rp-card" v-for="r in visible" :key="r.id">
-      <div class="rp-row">
-        <input
-          v-if="batch"
-          type="checkbox"
-          :aria-label="'选择 ' + (r.statement || r.id)"
-          :disabled="busy || !r.linked || r.added"
-          :value="r.questionId"
-          v-model="pending"
-        />
-        <strong>{{ subjects[r.subject] }} · {{ grade(r.grade) }}</strong
-        ><small>{{ day(r.collectedAt) }}</small>
-      </div>
-      <button class="rp-link" @click="emit('original', r.id)">
-        <p class="clamp">{{ r.statement || questions[r.questionId]?.content || '查看原始错题与图片' }}</p>
-        <img
-          v-for="src in questions[r.questionId]?.picturePaths"
-          loading="lazy"
-          class="thumb"
-          :key="src"
-          :src="src"
-          alt="题目插图"
-        />
+      <button :disabled="busy || !initial" :aria-pressed="batch" @click="toggleBatch">
+        <PracticeIcon name="select" />{{ batch ? '退出选择' : '批量选择' }}
       </button>
-      <p v-if="r.stats" class="muted">{{ statsText(r.stats) }}</p>
-      <p v-if="r.stats?.open" class="warning">已有未完成的重练作业</p>
-      <div class="rp-row">
-        <button @click="emit('original', r.id)">错题详情</button>
-        <button v-if="r.stats?.latest" @click="history(r)">重练记录</button>
-        <button
-          v-if="!batch || r.added || !r.linked"
-          :disabled="busy || !r.linked || batch"
-          :aria-pressed="r.added"
-          @click="toggle(r)"
-        >
-          {{ label(r) }}
+      <template v-if="initial">
+        <button v-if="batch" class="rp-primary" :disabled="busy || !pending.length" @click="add(pending)">
+          <PracticeIcon name="check" />加入待组卷 · {{ pending.length }}
         </button>
-      </div>
-    </article>
-    <div v-if="pages > 1" class="rp-row">
-      <button :disabled="page === 1" @click="page--">上一页</button>{{ page }} / {{ pages
-      }}<button :disabled="page === pages" @click="page++">下一页</button>
+        <button v-else class="rp-primary" :disabled="busy" @click="draft = true">
+          <PracticeIcon name="paper" />待组卷 · {{ total }}<PracticeIcon name="next" />
+        </button>
+      </template>
     </div>
-    <div v-if="batch" class="rp-foot">
-      <button class="primary" :disabled="busy || !pending.length" @click="add(pending)">
-        加入待组卷 · {{ pending.length }}
-      </button>
+    <p role="alert" v-if="error" class="ip-alert">{{ error }} <button @click="reload">刷新</button></p>
+    <div v-if="!filtered.length && !error" class="rp-empty">
+      {{ count ? '没有符合筛选条件的错题' : '暂无错题' }}
+      <button v-if="count" @click="apply(blankFilters())">清空条件</button>
     </div>
-    <button class="basket primary" :disabled="busy || !initial" @click="draft = true">
-      待组卷 · {{ total }}
-    </button>
-    <PracticeDialog panel v-if="filtering" title="筛选错题" @close="filtering = false">
-      <h3>学科</h3>
-      <label v-for="s in subjectChoices" :key="s"
-        ><input type="checkbox" :value="s" v-model="form.subjects" />{{ subjects[s] }}</label
+    <div class="rp-records">
+      <article
+        class="ip-panel rp-card rp-stack"
+        v-for="r in visible"
+        :key="r.id"
+        :class="{ 'rp-picked': batch && pending.includes(r.questionId) }"
       >
-      <h3>年级</h3>
-      <label v-for="g in grades" :key="g"
-        ><input type="checkbox" :value="g" v-model="form.grades" />{{ grade(g) }}</label
-      >
-      <h3>收录时间</h3>
-      <div class="rp-row">
-        <label v-for="n in [7, 30]" :key="n"
-          ><input type="checkbox" v-model="form.periods" :value="n" />近 {{ n }} 天</label
+        <div class="rp-row rp-muted">
+          <label v-if="batch" class="rp-pick">
+            <input
+              type="checkbox"
+              :aria-label="'选择 ' + (r.statement || r.id)"
+              :disabled="busy || !r.linked || r.added"
+              :value="r.questionId"
+              v-model="pending"
+            />
+            {{ pending.includes(r.questionId) ? '已选' : '选择' }}
+          </label>
+          <span class="rp-tag">{{ subjects[r.subject] }}</span>{{ grade(r.grade) }}
+          <time class="rp-end" :title="exactLabel(r.collectedAt)">{{ dayLabel(r.collectedAt) }}收录</time>
+        </div>
+        <button class="rp-plain rp-stem" @click="emit('original', r.id)">
+          <span class="rp-clamp">{{
+            r.statement || questions[r.questionId]?.content || '查看原始错题与图片'
+          }}</span>
+          <span v-for="src in questions[r.questionId]?.picturePaths" class="rp-figure" :key="src">
+            <img v-image-state loading="lazy" :src="src" alt="题目插图" referrerpolicy="no-referrer" />
+          </span>
+        </button>
+        <PracticeActions :row="r" :batch="batch" :busy="busy" @history="history" @toggle="toggle">
+          <button class="rp-flat" @click="emit('original', r.id)">错题详情</button>
+        </PracticeActions>
+      </article>
+    </div>
+    <nav v-if="pages > 1" class="rp-row rp-pager" aria-label="错题分页">
+      <button :disabled="page === 1" @click="turnPage(-1)">上一页</button>{{ page }} / {{ pages }}
+      <button :disabled="page === pages" @click="turnPage(1)">下一页</button>
+    </nav>
+    <ConfirmDialog
+      managed-focus
+      confirm-btn-class="primary"
+      :visible="!!addingIds"
+      title="仍要加入组卷吗？"
+      description="所选题目中有未完成的重练作业，继续加入可能会重复练习。"
+      confirm-text="继续加入"
+      @cancel="addingIds = null"
+      @confirm="add(addingIds!, true)"
+    />
+    <PracticeDialog ref="filterPanel" panel v-if="filtering" title="筛选错题" @close="filtering = false">
+      <div class="rp-options">
+        <h3>学科</h3>
+        <label v-for="s in subjectChoices" :key="s"
+          ><input type="checkbox" :value="s" v-model="form.subjects" />{{ subjects[s] }}</label
+        >
+        <h3>年级</h3>
+        <label v-for="g in grades" :key="g"
+          ><input type="checkbox" :value="g" v-model="form.grades" />{{ grade(g) }}</label
+        >
+        <h3>收录时间</h3>
+        <div class="rp-row">
+          <label v-for="n in [7, 30]" :key="n"
+            ><input type="checkbox" v-model="form.periods" :value="n" />近 {{ n }} 天</label
+          >
+        </div>
+        <div class="rp-dates">
+          <input aria-label="开始日期" type="date" v-model="form.start" />至<input
+            aria-label="结束日期"
+            type="date"
+            v-model="form.end"
+          />
+        </div>
+        <h3>重练状态</h3>
+        <label v-for="s in ['new', 'correct', 'wrong', 'blank']" :key="s"
+          ><input type="checkbox" :value="s" v-model="form.states" />{{ s === 'new' ? '' : '上次'
+          }}{{ outcomes[s] }}</label
+        >
+        <h3>题库关联</h3>
+        <label v-for="s in ['已关联', '未关联']" :key="s"
+          ><input type="checkbox" :value="s" v-model="form.links" />{{ s }}</label
         >
       </div>
-      <div class="rp-row">
-        <input aria-label="开始日期" type="date" v-model="form.start" />至<input
-          aria-label="结束日期"
-          type="date"
-          v-model="form.end"
-        />
-      </div>
-      <h3>重练状态</h3>
-      <label v-for="s in ['new', 'correct', 'wrong', 'blank']" :key="s"
-        ><input type="checkbox" :value="s" v-model="form.states" />{{ s === 'new' ? '' : '上次'
-        }}{{ outcomes[s] }}</label
-      >
-      <h3>题库关联</h3>
-      <label v-for="s in ['已关联', '未关联']" :key="s"
-        ><input type="checkbox" :value="s" v-model="form.links" />{{ s }}</label
-      >
-      <div class="rp-row rp-foot">
+      <p v-if="form.start && form.end && form.start > form.end" class="rp-warning">
+        结束日期不能早于开始日期
+      </p>
+      <template #footer>
         <button @click="apply(blankFilters())">清空条件</button>
         <button
-          class="primary"
+          class="rp-primary rp-grow"
           :disabled="Boolean(form.start && form.end && form.start > form.end)"
           @click="apply(form)"
         >
           应用筛选
         </button>
-      </div>
+      </template>
     </PracticeDialog>
     <PracticeDraft
       v-if="draft"
@@ -140,25 +149,46 @@
         }
       "
     />
-    <PracticeDialog v-if="row" title="重练记录" @close="row = null">
-      <p>{{ row.statement || questions[row.questionId]?.content }}</p>
-      <p v-if="row.stats">{{ statsText(row.stats) }}</p>
-      <p v-if="historyError" class="warning">{{ historyError }}</p>
-      <article class="rp-card" v-for="a in attempts" :key="a.id">
-        <button class="rp-link" @click="expanded = expanded === a.id ? '' : a.id">
-          {{ momentLabel(a.submittedAt) }} · {{ a.title }} · 第 {{ a.item.number }} 题　{{
+
+    <PracticeDialog :landscape="teacher ? 'dai' : 'qing'" v-if="row" title="重练记录" @close="row = null">
+      <div class="rp-card ip-panel rp-stack">
+        <p class="rp-stem">{{ row.statement || questions[row.questionId]?.content }}</p>
+        <PracticeStats v-if="row.stats" :stats="row.stats" />
+      </div>
+      <p v-if="historyError" class="ip-alert" role="alert">
+        {{ historyError }} <button @click="history(row)">重试</button>
+      </p>
+      <p v-else-if="loadingHistory" role="status">正在读取重练记录…</p>
+      <p v-else-if="!attempts.length" class="rp-empty">暂无已确认的重练记录</p>
+      <article class="ip-panel rp-card rp-stack" v-for="a in attempts" :key="a.id">
+        <button
+          class="rp-plain rp-row"
+          :aria-expanded="expanded === a.id"
+          @click="expanded = expanded === a.id ? '' : a.id"
+        >
+          <span class="rp-grow"
+            ><strong>{{ a.title }}</strong> <br /><time class="rp-muted" :title="exactLabel(a.submittedAt)"
+              >{{ momentLabel(a.submittedAt) }} 提交 · 第 {{ a.item.number }} 题</time
+            >
+          </span>
+          <span class="rp-tag" :data-state="a.item.result?.outcome">{{
             outcomes[a.item.result?.outcome || '']
-          }}
-          ▾
+          }}</span>
+          <PracticeIcon :name="expanded === a.id ? 'up' : 'down'" />
         </button>
         <PracticeEvidence v-if="expanded === a.id" v-bind="context" :id="a.id" :item="a.item" />
       </article>
     </PracticeDialog>
   </section>
-  <p v-else-if="error" class="rp" role="alert">{{ error }} <button @click="reload">重试</button></p>
+  <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button @click="reload">重试</button></p>
 </template>
 <script setup lang="ts">
-import { momentLabel } from '@shared/utils/dateTime'
+import PracticeIcon from './PracticeIcon.vue'
+import PracticeActions from './PracticeActions.vue'
+import PracticeStats from './PracticeStats.vue'
+import ConfirmDialog from '../common/ConfirmDialog.vue'
+import { vImageState } from '@shared/utils/imageState'
+import { dayLabel, exactLabel, momentLabel } from '@shared/utils/dateTime'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import PracticeDialog from './PracticeDialog.vue'
 import PracticeDraft from './PracticeDraft.vue'
@@ -166,10 +196,8 @@ import PracticeTask from './PracticeTask.vue'
 import PracticeEvidence from './PracticeEvidence.vue'
 import {
   subjects,
-  statsText,
   request,
   message,
-  day,
   matches,
   filters,
   blankFilters,
@@ -217,24 +245,48 @@ function grade(g: number) {
   return g ? g + ' 年级' : '年级未设置'
 }
 const total = computed(() => book.value?.lists.reduce((n, l) => n + l.draft.items.length, 0) || 0)
+const lastAdded = ref<number>()
 const initial = computed(
   () =>
+    book.value?.lists.find((x) => x.subject === lastAdded.value && x.draft.items.length)?.subject ||
+    (applied.value.subjects.length === 1 && filtered.value.find((x) => x.linked)?.subject) ||
     book.value?.lists.find((x) => x.draft.items.length)?.subject ||
     filtered.value.find((x) => x.linked)?.subject ||
     records.value.find((x) => x.linked)?.subject ||
     0,
 )
+const bookTop = ref<HTMLElement>()
+const filterPanel = ref<InstanceType<typeof PracticeDialog>>()
+const addingIds = ref<string[] | null>(null)
+function turnPage(step: number) {
+  page.value += step
+  bookTop.value?.scrollIntoView({ block: 'start' })
+}
+function toggleBatch() {
+  batch.value = !batch.value
+  pending.value = []
+}
 function openFilter() {
   form.value = JSON.parse(JSON.stringify(applied.value))
   filtering.value = true
 }
-function apply(next: ReturnType<typeof blankFilters>) {
+async function apply(next: ReturnType<typeof blankFilters>) {
   if (JSON.stringify(next) !== JSON.stringify(applied.value)) {
-    if (pending.value.length && !confirm('变更筛选会清空尚未加入的勾选，继续？')) return
+    if (
+      pending.value.length &&
+      !(await filterPanel.value?.confirmAction(
+        '更改筛选条件？',
+        '尚未加入待组卷的勾选会被清空。',
+        '继续筛选',
+      ))
+    )
+      return
     pending.value = []
     applied.value = next
     filters.set(key, next)
     page.value = 1
+    bookTop.value?.scrollIntoView({ block: 'start' })
+    lastAdded.value = undefined
   }
   filtering.value = false
 }
@@ -263,7 +315,7 @@ async function reload() {
     page.value = Math.min(page.value, pages.value || 1)
     emit('ready', true)
   } catch (e) {
-    error.value = message(e)
+    error.value = book.value ? '错题本未刷新，' + message(e) : message(e)
   }
 }
 onMounted(reload)
@@ -271,19 +323,18 @@ onBeforeUnmount(() => {
   disposed = true
   emit('ready', false)
 })
-function label(r: Source) {
-  return !r.linked ? '未关联题库' : r.added ? '已加入' : '＋ 加入组卷'
-}
-async function add(ids: string[]) {
-  if (
-    records.value.some((r) => ids.includes(r.questionId) && r.stats?.open) &&
-    !confirm('所选题目已有未完成的重练作业，仍要加入？')
-  )
+async function add(ids: string[], confirmed = false) {
+  if (!confirmed && records.value.some((r) => ids.includes(r.questionId) && r.stats?.open)) {
+    addingIds.value = ids
     return
+  }
+  addingIds.value = null
   busy.value = true
   try {
     await request(context, 'add', { ids })
+    lastAdded.value = records.value.find((r) => r.questionId === ids[0])?.subject
     pending.value = pending.value.filter((x) => !ids.includes(x))
+    if (!pending.value.length) batch.value = false
     await reload()
   } catch (e) {
     error.value = message(e)
@@ -311,12 +362,14 @@ async function toggle(r: Source) {
     busy.value = false
   }
 }
+const loadingHistory = ref(false)
 const row = ref<Source | null>(null),
   expanded = ref(''),
   historyError = ref('')
 const attempts = ref<{ id: string; title: string; submittedAt: string; item: Item }[]>([])
 async function history(r: Source) {
   row.value = r
+  loadingHistory.value = true
   expanded.value = ''
   historyError.value = ''
   attempts.value = []
@@ -327,11 +380,13 @@ async function history(r: Source) {
       expanded.value = data[0]?.id || ''
     }
   } catch (e) {
-    historyError.value = message(e)
+    if (row.value?.id === r.id) historyError.value = message(e)
+  } finally {
+    if (row.value?.id === r.id) loadingHistory.value = false
   }
 }
 function find(id: string) {
   return records.value.find((r) => r.id === id)
 }
-defineExpose({ reload, find, toggle, history, label, busy, error })
+defineExpose({ reload, find, toggle, history, busy, error })
 </script>

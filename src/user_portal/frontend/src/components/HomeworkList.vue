@@ -14,7 +14,7 @@
         <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
         <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
       </div>
-      <div class="rp rp-row">
+      <div class="rp rp-type">
         <label>作业类型
           <select class="ip-select" v-model="practiceType">
             <option value="all">全部作业</option>
@@ -63,7 +63,7 @@
             <span v-else class="group-count is-partial">本页 {{ group.items.length + group.practice.length }}<i>·</i>共 {{ group.total }}</span>
           </div>
           <div class="group-items">
-            <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
+            <PracticeCard class="homework-card" v-for="task in group.practice" :key="task.id" :task="task" :fetcher="apiFetch"
                 :student-id="studentId" />
             <HomeworkCard
               v-for="item in group.items"
@@ -202,8 +202,9 @@ const openLinkedHomework = () => {
 watch(linkedHomeworkId, openLinkedHomework)
 onMounted(openLinkedHomework)
 
-// Expose refresh for parent components
+// The page heading follows the same date and type filters as the pending tab.
 defineExpose({
+  pendingCount: computed(() => countFor(1)),
   refresh: loadList,
   refreshPage,
 })

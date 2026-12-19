@@ -108,7 +108,7 @@ test('every entry starts the shared skin listener (other tabs)', () => {
     'src/teacher_portal/frontend/src/main.ts', 'src/teacher_portal/frontend/src/console/main.ts']) {
     const source = read(file)
     assert.match(source, /import \{ usePortalSkin \} from '@shared\/composables\/usePortalSkin'/, file)
-    assert.match(source, /\nusePortalSkin\(\)\n/, file)
+    assert.match(source, /\nusePortalSkin\(\)\r?\n/, file)
   }
 })
 

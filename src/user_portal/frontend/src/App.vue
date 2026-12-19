@@ -84,7 +84,7 @@
         :student-id="practiceLink.studentId" :fetcher="apiFetch" @close="practiceLink=null" />
       <div v-if="activeTab === 'homework'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="作业与批阅" eyebrow-en="HOMEWORK" title="作业"
-          :sub="homeworkBadge ? `当前范围内 ${homeworkBadge} 项待提交` : '布置、提交与批阅'" />
+          :sub="homeworkHint" />
         <div v-else class="page-overline">
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
@@ -330,9 +330,13 @@ const tabHints: Record<string, string> = {
   daily: '背单词、每日知识点与听课文',
   me: '账号、关联学生与外观',
 }
+const homeworkHint = computed(() => {
+  const pending = homework.value?.pendingHomework
+  return pending ? `当前范围内 ${pending} 项待提交` : tabHints.homework
+})
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
-  hint: tab.id === 'homework' && homeworkBadge.value ? `当前范围内 ${homeworkBadge.value} 项待提交` : tabHints[tab.id],
+  hint: tab.id === 'homework' ? homeworkHint.value : tabHints[tab.id],
   badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
   badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
 })))

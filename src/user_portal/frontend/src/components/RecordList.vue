@@ -138,12 +138,9 @@
       @open-preview="handleOpenPreview"
     >
       <template #practice>
-        <div class="rp" v-if="practiceBook && practiceRow">
-          <p v-if="practiceRow.stats">{{statsText(practiceRow.stats)}}</p>
-          <button :disabled="!practiceRow.linked || practiceBook.busy" @click="practiceBook.toggle(practiceRow)">{{practiceBook.label(practiceRow)}}</button>
-          <button v-if="practiceRow.stats?.latest" @click="practiceBook.history(practiceRow)">重练记录</button>
-          <p v-if="practiceBook.error" role="alert">{{practiceBook.error}}</p>
-        </div>
+        <PracticeActions v-if="practiceBook && practiceRow" detail :row="practiceRow"
+          :busy="practiceBook.busy" :error="practiceBook.error"
+          @toggle="practiceBook?.toggle($event)" @history="practiceBook?.history($event)" />
       </template>
     </RecordDetail>
 
@@ -204,7 +201,7 @@ import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import PracticeBook from '@shared/components/practice/PracticeBook.vue'
-import { statsText } from '@shared/components/practice/practice'
+import PracticeActions from '@shared/components/practice/PracticeActions.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
 import HomeworkList from './HomeworkList.vue'
@@ -517,6 +514,7 @@ async function refreshPage() {
 }
 
 defineExpose({
+  pendingHomework: computed(() => homeworkListRef.value?.pendingCount),
   refreshPage,
   refresh: loadRecords,
   totalCount,

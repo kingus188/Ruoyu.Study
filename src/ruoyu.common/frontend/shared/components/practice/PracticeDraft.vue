@@ -1,137 +1,180 @@
 <template>
-  <PracticeDialog title="待组卷" @close="close">
-    <div class="rp-row">
+  <PracticeDialog
+    :landscape="teacher ? 'dai' : 'qing'"
+    ref="editor"
+    title="待组卷"
+    back="返回错题本"
+    @close="close"
+  >
+    <template #actions
+      ><span class="rp-muted" role="status">{{ saving ? '保存中…' : saved ? '已保存' : '' }}</span></template
+    >
+    <div v-if="available.length > 1" v-glide class="rp-row rp-switch" role="group" aria-label="各科待组卷">
       <button
         v-for="s in available"
         :key="s"
-        :disabled="busy"
+        :disabled="busy || dirty"
         :aria-pressed="s === subject"
-        @click="switchTo(s)"
+        @click="s !== subject && switchTo(s)"
       >
         {{ subjects[s] }} · {{ lists.find((l) => l.subject === s)?.draft.items.length || 0 }}
       </button>
     </div>
-    <p v-if="error" class="rp-alert" role="alert">{{ error }} <button @click="reload">重新读取</button></p>
-    <template v-if="current">
-      <div class="rp-row">
-        <input
-          class="rp-grow"
-          aria-label="试卷名称"
-          maxlength="100"
-          v-model="current.draft.title"
-          @input="save"
-        />
-        <button
-          @click="
-            () => {
-              recommend = true
-              restart()
-            }
-          "
-          :disabled="busy"
-        >
-          系统推荐
-        </button>
-      </div>
-      <div class="rp-row">
-        <strong>已选 {{ checked }} / 20　共 {{ items.length }} 道</strong
-        ><small>{{ saving ? '保存中…' : saved ? '已保存' : '' }}</small>
-        <button :disabled="items.length < 2" @click="shuffle">打乱顺序</button>
-        <button :disabled="!items.length" @click="clear">清空列表</button>
-      </div>
-      <article
-        class="rp-card"
-        v-for="(item, i) in items"
-        :key="item.id"
-        draggable="true"
-        @dragstart="dragged = i"
-        @dragover.prevent
-        @drop.prevent="move(dragged, i)"
-      >
-        <div class="rp-row">
-          <label class="rp-grow"
-            ><input type="checkbox" :checked="item.selected" @change="toggle(item, $event)" /> {{ i + 1 }}.
-            {{ questions[item.id]?.content || '图片题目' }}</label
-          >
-          <button aria-label="上移" :disabled="i === 0" @click="move(i, i - 1)">↑</button>
-          <button aria-label="下移" :disabled="i === items.length - 1" @click="move(i, i + 1)">↓</button>
-          <button
-            @click="
-              () => {
-                items.splice(i, 1)
-                save()
-              }
-            "
-          >
-            移除
-          </button>
-        </div>
-        <p v-for="(option, n) in questions[item.id]?.options" :key="n">
-          {{ String.fromCharCode(65 + n) }}. {{ option }}
-        </p>
-        <img
-          class="thumb"
-          v-for="url in questions[item.id]?.picturePaths"
-          :src="url"
-          :key="url"
-          alt="题目插图"
-          referrerpolicy="no-referrer"
-        />
-        <p v-if="rows[item.id]?.stats" class="muted">{{ statsText(rows[item.id]!.stats!) }}</p>
-        <div class="rp-row">
-          作答留白 <button @click="space(item, mm(item) - 5)">−</button
-          ><input
-            aria-label="作答留白毫米"
-            style="width: 86px"
-            type="number"
-            min="0"
-            step="any"
-            :value="mm(item)"
-            @change="space(item, Number(($event.target as HTMLInputElement).value))"
-          />mm <button @click="space(item, mm(item) + 5)">＋</button
-          ><button
-            @click="
-              () => {
-                item.spaceMm = null
-                save()
-              }
-            "
-          >
-            恢复默认
-          </button>
-          <label><input type="checkbox" v-model="item.breakBefore" @change="save" />从新的一页开始</label>
-        </div>
-      </article>
-      <p v-if="!items.length">暂无题目，可使用系统推荐或返回错题本添加。</p>
-      <footer class="rp-foot rp-row">
-        <button v-if="live" class="rp-row" :disabled="busy" @click="previewPaper">
-          <img class="thumb" :src="live.image" alt="排版缩略图" />共 {{ live.count }} 页
-        </button>
-        <strong>已选 {{ checked }} 道</strong>
-        <label v-if="teacher">截止日期（可选）<input type="date" v-model="deadline" /></label>
-        <button
-          class="primary"
-          :disabled="busy || !checked || !current.draft.title.trim()"
-          @click="previewPaper"
-        >
-          {{ busy ? '准备中…' : '预览试卷' }}
-        </button>
-      </footer>
-    </template>
-    <PracticeDialog v-if="recommend" title="系统推荐" panel @close="recommend = false">
-      <div class="rp-row">
-        <button v-for="n in [5, 10, 15, 20]" :key="n" :aria-pressed="size === n" @click="size = n">
-          {{ n }} 道
-        </button>
-        <label
-          >自定义 <input type="number" min="1" max="20" style="width: 76px" v-model.number="size"
+    <p v-if="error && !preview" class="ip-alert" role="alert">
+      {{ error }}
+      <button v-if="dirty" @click="save">重试保存</button>
+      <button @click="refreshList">重新读取</button>
+    </p>
+    <div v-if="current" class="rp-composer" :inert="adding">
+      <aside class="ip-panel rp-card rp-stack rp-settings">
+        <label class="rp-field"
+          >试卷名称
+          <input maxlength="100" v-model="current.draft.title" @input="save" placeholder="填写试卷名称" />
+        </label>
+        <label v-if="teacher" class="rp-field"
+          >截止日期（可选）<input type="date" v-model="deadline"
         /></label>
-      </div>
-      <div class="rp-row">
-        <label v-for="g in ['wrong', 'blank', 'new']" :key="g"
-          ><input type="checkbox" :value="g" v-model="groups" />{{ g === 'new' ? '' : '上次'
-          }}{{ outcomes[g] }}</label
+        <div class="rp-row rp-muted">
+          <strong class="rp-grow">A4 · 单栏</strong>
+          {{ live ? '共 ' + live.count + ' 页' : '自动排版' }}
+        </div>
+        <button v-if="live" class="rp-plain rp-mini" :disabled="busy" @click="previewPaper">
+          <span><img v-image-state :src="live.image" alt="排版缩略图" /></span>
+        </button>
+        <p class="rp-muted rp-desktop">拖动题目调整顺序。未选题目会保留在清单中。</p>
+      </aside>
+      <div class="rp-stack rp-questions">
+        <div class="rp-row">
+          <h3 class="rp-grow">
+            {{ subjects[subject] }}题目 <span class="rp-muted">共 {{ items.length }} 道</span>
+          </h3>
+          <button class="rp-soft" @click="openRecommendations" :disabled="busy || dirty">
+            <PracticeIcon name="stars" />系统推荐
+          </button>
+        </div>
+        <div v-if="items.length" class="rp-row rp-tools">
+          <button class="rp-flat" :aria-pressed="layout" @click="layout = !layout">
+            <PracticeIcon name="paper" />{{ layout ? '收起排版' : '调整排版' }}
+          </button>
+          <span class="rp-grow"></span>
+          <button class="rp-flat" :disabled="items.length < 2" @click="shuffle">
+            <PracticeIcon name="shuffle" />打乱顺序
+          </button>
+          <button class="rp-flat rp-danger" @click="clear">清空列表</button>
+        </div>
+        <article
+          class="ip-panel rp-card rp-stack rp-item"
+          :class="{ 'rp-skipped': !item.selected }"
+          v-for="(item, i) in items"
+          :key="item.id"
+          draggable="true"
+          @dragstart="dragged = i"
+          @dragend="dragged = -1"
+          @dragover.prevent
+          @drop.prevent="move(dragged, i)"
         >
+          <div class="rp-row">
+            <label class="rp-pick rp-grow">
+              <PracticeIcon name="drag" /><input
+                type="checkbox"
+                :checked="item.selected"
+                @change="toggle(item, $event)"
+                :aria-label="'选择第 ' + (i + 1) + ' 项'"
+              />
+              {{ item.selected ? '第 ' + numbers.get(item.id) + ' 题' : '暂不入卷' }}
+            </label>
+            <button class="rp-flat" aria-label="上移" :disabled="i === 0" @click="move(i, i - 1)">
+              <PracticeIcon name="up" />
+            </button>
+            <button
+              class="rp-flat"
+              aria-label="下移"
+              :disabled="i === items.length - 1"
+              @click="move(i, i + 1)"
+            >
+              <PracticeIcon name="down" />
+            </button>
+            <button class="rp-flat rp-danger" @click="remove(i)">移除</button>
+          </div>
+          <PracticeQuestion :question="questions[item.id]" />
+          <div v-if="!layout && (item.spaceMm != null || item.breakBefore)" class="rp-row rp-muted">
+            <span v-if="item.spaceMm != null">留白 {{ mm(item) }} mm</span>
+            <span v-if="item.breakBefore">从新的一页开始</span>
+          </div>
+          <div v-if="layout" class="rp-row rp-spacing">
+            <span>作答留白</span>
+            <div class="rp-stepper">
+              <button
+                class="rp-flat"
+                aria-label="减少 5 毫米"
+                :disabled="mm(item) <= 0"
+                @click="space(item, mm(item) - 5)"
+              >
+                −
+              </button>
+              <input
+                aria-label="作答留白毫米"
+                type="number"
+                min="0"
+                step="any"
+                :value="mm(item)"
+                @change="space(item, Number(($event.target as HTMLInputElement).value))"
+              />mm
+              <button class="rp-flat" aria-label="增加 5 毫米" @click="space(item, mm(item) + 5)">＋</button>
+            </div>
+            <button v-if="item.spaceMm != null" class="rp-flat" @click="space(item, null)">恢复默认</button>
+            <label class="rp-end"
+              ><input type="checkbox" v-model="item.breakBefore" @change="save" />从新的一页开始</label
+            >
+          </div>
+        </article>
+        <div v-if="!items.length" class="rp-empty">
+          <PracticeIcon name="paper" />
+          <h3>还没有{{ subjects[subject] }}题目</h3>
+          <p>试试系统推荐，或回到错题本手动选题。</p>
+          <button @click="close">返回选题</button>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <div class="rp-grow">
+        <strong>已选 {{ checked }} / 20 道</strong>
+        <div class="rp-muted">
+          {{
+            !current?.draft.title.trim()
+              ? '请填写试卷名称'
+              : !checked
+                ? '请勾选入卷题目'
+                : live
+                  ? '共 ' + live.count + ' 页'
+                  : '未勾选的题目将保留'
+          }}
+        </div>
+      </div>
+      <button
+        class="rp-primary"
+        :disabled="busy || !checked || !current?.draft.title.trim()"
+        @click="previewPaper"
+      >
+        {{ adding ? '准备中…' : '预览试卷' }}<PracticeIcon name="next" />
+      </button>
+    </template>
+    <PracticeDialog v-if="recommend" title="系统推荐" panel @close="!busy && (recommend = false)">
+      <div class="rp-options">
+        <h3>{{ subjects[subject] }} · 推荐题数</h3>
+        <div class="rp-row">
+          <div v-glide class="rp-row rp-switch" role="group" aria-label="推荐题数">
+            <button v-for="n in [5, 10, 15, 20]" :key="n" :aria-pressed="size === n" @click="size = n">
+              {{ n }} 道
+            </button>
+          </div>
+          <label>自定义 <input class="rp-size" type="number" min="1" max="20" v-model.number="size" /></label>
+        </div>
+        <h3>优先推荐</h3>
+        <label v-for="g in ['wrong', 'blank', 'new']" :key="g">
+          <input type="checkbox" :value="g" v-model="groups" />{{ g === 'new' ? '' : '上次'
+          }}{{ outcomes[g] }}
+        </label>
       </div>
       <div class="rp-row">
         <select class="ip-select" v-model="order" aria-label="推荐顺序">
@@ -139,58 +182,83 @@
           <option value="newest">最近优先</option>
           <option value="random">随机抽取</option>
         </select>
-        <button :disabled="busy || !groups.length" @click="suggest()">重新推荐</button
-        ><button :disabled="busy" @click="restart">重新开始</button>
+        <button class="rp-soft" :disabled="busy || !groups.length" @click="suggest()">重新推荐</button>
+        <button class="rp-flat" :disabled="busy || !groups.length" @click="restart">重新开始</button>
       </div>
-      <p v-if="notice" class="warning">{{ notice }}</p>
-      <article class="rp-card" v-for="(r, i) in suggestions" :key="r.id">
+      <p v-if="busy" role="status">处理中…</p>
+      <p v-else-if="notice" class="rp-warning" role="status">{{ notice }}</p>
+      <article class="ip-panel rp-card rp-stack" v-for="(r, i) in suggestions" :key="r.id">
         <div class="rp-row">
-          <label class="rp-grow"
-            ><input type="checkbox" v-model="r.keep" />{{
+          <label class="rp-grow">
+            <input type="checkbox" v-model="r.keep" :disabled="busy" />
+            <span class="rp-tag" :data-state="r.reason">{{
               r.reason === 'new' ? '未重练' : '上次' + outcomes[r.reason]
-            }}</label
-          >
-          <button :disabled="busy" @click="suggest(i)">换一题</button>
+            }}</span>
+          </label>
+          <button class="rp-flat" :disabled="busy || !groups.length" @click="suggest(i)">换一题</button>
         </div>
-        <p>{{ questions[r.id]?.content || '图片题目' }}</p>
-        <p v-for="(option, n) in questions[r.id]?.options" :key="n">
-          {{ String.fromCharCode(65 + n) }}. {{ option }}
-        </p>
-        <img
-          v-for="url in questions[r.id]?.picturePaths"
-          :key="url"
-          class="thumb"
-          :src="url"
-          alt="题目插图"
-        />
+        <PracticeQuestion :question="questions[r.id]" />
       </article>
-      <footer class="rp-foot">
-        <button class="primary" :disabled="busy || !suggestions.some((r) => r.keep)" @click="accept">
+      <template #footer>
+        <button
+          class="rp-primary rp-grow"
+          :disabled="busy || !suggestions.some((r) => r.keep)"
+          @click="accept"
+        >
           加入待组卷 {{ suggestions.filter((r) => r.keep).length }} 道
         </button>
-      </footer>
+      </template>
     </PracticeDialog>
-    <PracticeDialog v-if="preview" title="试卷预览" @close="preview = null">
-      <p v-if="error" class="rp-alert">{{ error }}</p>
-      <div class="rp-row">
-        <button :disabled="page <= 1 || busy" @click="showPage(page - 1)">上一页</button>
-        <strong>{{ page }} / {{ preview.count }}</strong
-        ><button :disabled="page >= preview.count || busy" @click="showPage(page + 1)">下一页</button>
-        <button class="primary" :disabled="busy || !image" @click="publish()">确认布置作业</button>
+    <PracticeDialog
+      ref="viewer"
+      v-if="preview"
+      title="试卷预览"
+      back="编辑"
+      @close="!busy && (preview = null)"
+    >
+      <div class="rp-row rp-preview-head">
+        <strong class="rp-grow">{{ current?.draft.title }}</strong>
+        <span class="rp-muted">{{ checked }} 道题 · A4 单栏</span>
       </div>
-      <div class="rp-card" v-if="conflict">
-        <p>第 {{ duplicateNumbers }} 题已有未完成的重练作业。</p>
-        <button :disabled="busy" @click="removeDuplicates">从本卷移除并重新预览</button>
-        <button :disabled="busy" @click="publish(conflict.challenge)">继续布置</button>
+      <p v-if="error" class="ip-alert" role="alert">
+        {{ error }} <button v-if="!image" @click="showPage(requestedPage)">重试</button>
+      </p>
+      <div v-if="conflict" class="ip-panel rp-card rp-stack" role="alert">
+        <strong class="rp-warning">第 {{ duplicateNumbers }} 题已有未完成的重练作业。</strong>
+        <div class="rp-row">
+          <button :disabled="busy" @click="removeDuplicates">从本卷移除并重新预览</button>
+          <button class="rp-primary" :disabled="busy" @click="publish(conflict.challenge)">继续布置</button>
+        </div>
       </div>
-      <img v-if="image" class="sheet" :src="image" alt="试卷预览" />
-      <p v-else>正在加载页面…</p>
+      <div v-if="image" class="rp-sheet">
+        <img v-image-state :src="image" alt="试卷预览" @error="previewFailed" />
+      </div>
+      <p v-else-if="busy" role="status">正在加载页面…</p>
+      <template #footer>
+        <div class="rp-row rp-page-controls">
+          <button aria-label="上一页" :disabled="page <= 1 || busy" @click="showPage(page - 1)">
+            <PracticeIcon name="back" />
+          </button>
+          {{ page }} / {{ preview.count }}
+          <button aria-label="下一页" :disabled="page >= preview.count || busy" @click="showPage(page + 1)">
+            <PracticeIcon name="next" />
+          </button>
+        </div>
+        <span class="rp-muted rp-desktop">布置后即可下载带二维码的正式试卷</span>
+        <button class="rp-primary rp-end" :disabled="busy || !image || !!conflict" @click="publish()">
+          确认布置作业
+        </button>
+      </template>
     </PracticeDialog>
   </PracticeDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue'
+import PracticeIcon from './PracticeIcon.vue'
+import PracticeQuestion from './PracticeQuestion.vue'
+import { vGlide } from '@shared/utils/glide'
+import { vImageState } from '@shared/utils/imageState'
 import PracticeDialog from './PracticeDialog.vue'
 import {
   changed,
@@ -198,7 +266,6 @@ import {
   message,
   outcomes,
   request,
-  statsText,
   subjects,
   type Book,
   type Choice,
@@ -207,6 +274,9 @@ import {
 } from './practice'
 const props = defineProps<Context & { book: Book; initial: number }>()
 const emit = defineEmits<{ close: []; published: [string] }>()
+const editor = ref<InstanceType<typeof PracticeDialog>>()
+const viewer = ref<InstanceType<typeof PracticeDialog>>()
+const requestedPage = ref(1)
 const lists = ref<List[]>(structuredClone(JSON.parse(JSON.stringify(props.book.lists))))
 const subject = ref(props.initial)
 const available = computed(() =>
@@ -218,7 +288,7 @@ const available = computed(() =>
   ].sort(),
 )
 const questions = computed(() => Object.fromEntries(props.book.questions.map((x) => [x.id, x])))
-const rows = computed(() => Object.fromEntries(props.book.records.map((x) => [x.questionId, x])))
+const layout = ref(false)
 const adding = ref(false),
   saving = ref(false),
   saved = ref(false),
@@ -227,7 +297,8 @@ const adding = ref(false),
 const busy = computed(() => adding.value || saving.value)
 const current = computed(() => lists.value.find((x) => x.subject === subject.value))
 const items = computed(() => current.value?.draft.items || [])
-const checked = computed(() => items.value.filter((x) => x.selected).length)
+const numbers = computed(() => new Map(items.value.filter((x) => x.selected).map((x, i) => [x.id, i + 1])))
+const checked = computed(() => numbers.value.size)
 const preview = ref<{ id: string; count: number } | null>(null),
   image = ref(''),
   page = ref(1)
@@ -263,21 +334,23 @@ function schedulePreview() {
     }
   }, 850)
 }
-let dragged = -1,
-  dirty = false
+let dragged = -1
+const dirty = ref(false)
 function switchTo(s: number) {
   invalidate()
   saved.value = false
+  if (subject.value !== s) deadline.value = ''
   subject.value = s
-  deadline.value = ''
+  error.value = ''
   if (!current.value) lists.value.push({ subject: s, version: 0, draft: { title: '', items: [] } })
+  if (current.value?.draft.title && current.value.version) schedulePreview()
   if (current.value && !current.value.draft.title)
     current.value.draft.title = subjects[s] + '错题重练 ' + day(new Date().toISOString())
 }
 switchTo(props.initial)
 async function save() {
   invalidate()
-  dirty = true
+  dirty.value = true
   if (saving.value) return
   const list = current.value
   if (!list) return
@@ -285,8 +358,8 @@ async function save() {
   saved.value = false
   error.value = ''
   try {
-    while (dirty) {
-      dirty = false
+    while (dirty.value) {
+      dirty.value = false
       const r = await request<{ version: number }>(props, 'save', {
         subject: list.subject,
         version: list.version,
@@ -297,19 +370,39 @@ async function save() {
     saved.value = true
     schedulePreview()
   } catch (e) {
+    editor.value?.top()
     error.value = message(e)
-    dirty = true
+    dirty.value = true
   } finally {
     saving.value = false
   }
 }
-function close() {
-  if (!busy.value && (!dirty || confirm('更改未保存，确认离开？'))) emit('close')
+async function close() {
+  if (
+    !busy.value &&
+    (!dirty.value ||
+      (await editor.value?.confirmAction(
+        '放弃未保存的更改？',
+        '离开后本次未保存的编辑会丢失。',
+        '放弃并离开',
+      )))
+  )
+    emit('close')
+}
+async function refreshList() {
+  if (
+    dirty.value &&
+    !(await editor.value?.confirmAction('重新读取列表？', '本次未保存的编辑将丢失。', '重新读取'))
+  )
+    return
+  adding.value = true
+  await reload()
+  adding.value = false
 }
 async function reload() {
   try {
     lists.value = (await request<Book>(props, 'book')).lists
-    dirty = false
+    dirty.value = false
     switchTo(subject.value)
     error.value = ''
   } catch (e) {
@@ -331,8 +424,14 @@ function shuffle() {
   }
   void save()
 }
-function clear() {
-  if (confirm('清空该学科的待组卷列表？')) {
+async function clear() {
+  if (
+    await editor.value?.confirmAction(
+      '清空' + subjects[subject.value] + '列表？',
+      '将移除这个学科的全部待组卷题目，错题本中的记录会保留。',
+      '清空列表',
+    )
+  ) {
     items.value.splice(0)
     void save()
   }
@@ -340,6 +439,7 @@ function clear() {
 function toggle(i: Choice, event: Event) {
   if (!i.selected && checked.value >= 20) {
     ;(event.target as HTMLInputElement).checked = false
+    editor.value?.top()
     error.value = '每份试卷最多 20 道题，请先取消勾选其他题目'
     return
   }
@@ -349,8 +449,16 @@ function toggle(i: Choice, event: Event) {
 function mm(i: Choice) {
   return i.spaceMm ?? questions.value[i.id]?.answerSpaceMm ?? 0
 }
-function space(i: Choice, n: number) {
-  i.spaceMm = Math.max(0, n || 0)
+function remove(index: number) {
+  items.value.splice(index, 1)
+  void save()
+}
+function previewFailed() {
+  image.value = ''
+  error.value = '试卷预览加载失败'
+}
+function space(i: Choice, n: number | null) {
+  i.spaceMm = n === null ? null : Math.max(0, n || 0)
   void save()
 }
 
@@ -362,12 +470,20 @@ const recommend = ref(false),
 type Suggestion = { id: string; reason: string; keep: boolean }
 const suggestions = ref<Suggestion[]>([])
 const seen = new Set<string>()
+function openRecommendations() {
+  recommend.value = true
+  restart()
+}
 function restart() {
   seen.clear()
   suggestions.value = []
   void suggest()
 }
 async function suggest(index?: number) {
+  if (!groups.value.length) {
+    notice.value = '请至少选择一种重练状态'
+    return
+  }
   if (!Number.isInteger(size.value) || size.value < 1 || size.value > 20) {
     notice.value = '请选择 1 至 20 道题'
     return
@@ -408,10 +524,11 @@ async function accept() {
       token: 'recommend',
       ids: suggestions.value.filter((x) => x.keep).map((x) => x.id),
     })
+    recommend.value = false
     await reload()
+    if (error.value) return
     if (current.value && title) current.value.draft.title = title
     await save()
-    recommend.value = false
   } catch (e) {
     notice.value = message(e)
   } finally {
@@ -421,6 +538,9 @@ async function accept() {
 async function showPage(n: number) {
   adding.value = true
   image.value = ''
+  requestedPage.value = n
+  viewer.value?.top()
+  error.value = ''
   try {
     image.value = (
       await request<{ image: string }>(props, 'preview-page', { id: preview.value?.id, page: n })
@@ -433,16 +553,18 @@ async function showPage(n: number) {
   }
 }
 async function previewPaper() {
-  if (!current.value) return
-  if (live.value && !dirty) {
+  if (!current.value || busy.value) return
+  error.value = ''
+  requestedPage.value = page.value = 1
+  if (live.value && !dirty.value) {
     conflict.value = null
     preview.value = { id: live.value.id, count: live.value.count }
     page.value = 1
     image.value = live.value.image
     return
   }
-  if (!saved.value || dirty) await save()
-  if (dirty) return
+  if (!saved.value || dirty.value) await save()
+  if (dirty.value) return
   invalidate()
   adding.value = true
   conflict.value = null
@@ -453,6 +575,7 @@ async function previewPaper() {
     })
     await showPage(1)
   } catch (e) {
+    editor.value?.top()
     error.value = message(e)
   } finally {
     adding.value = false
@@ -464,10 +587,11 @@ async function removeDuplicates() {
   })
   preview.value = null
   await save()
-  if (checked.value && !dirty) await previewPaper()
+  if (checked.value && !dirty.value) await previewPaper()
 }
 async function publish(override?: string) {
   adding.value = true
+  error.value = ''
   try {
     const result = await request<{ id: string; duplicates: string[]; challenge: string }>(props, 'publish', {
       subject: subject.value,
@@ -477,6 +601,7 @@ async function publish(override?: string) {
       deadline: deadline.value ? new Date(deadline.value + 'T23:59:59.999').toISOString() : null,
     })
     if (result.challenge) {
+      viewer.value?.top()
       conflict.value = result
       return
     }

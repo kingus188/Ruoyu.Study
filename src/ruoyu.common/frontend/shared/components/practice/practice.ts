@@ -1,4 +1,3 @@
-import { momentLabel } from '@shared/utils/dateTime'
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
 export interface Context {
   studentId: string
@@ -121,20 +120,6 @@ export function day(iso: string) {
     String(d.getMonth() + 1).padStart(2, '0'),
     String(d.getDate()).padStart(2, '0'),
   ].join('-')
-}
-export function statsText(s: Stats) {
-  return (
-    '原始做错 ' +
-    s.original +
-    ' 次 · 重练 ' +
-    s.attempts +
-    ' 次 · 重练做错 ' +
-    s.wrong +
-    ' 次 · 未作答 ' +
-    s.blank +
-    ' 次' +
-    (s.latest ? '　上次重练 ' + momentLabel(s.latest) + ' · ' + outcomes[s.outcome || 'new'] : '　未重练')
-  )
 }
 export async function send(ctx: Context, op: string, body: object = {}) {
   const response = await ctx.fetcher(

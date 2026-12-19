@@ -1,34 +1,48 @@
 <template>
-  <div v-if="item.result" class="rp">
+  <div v-if="item.result" class="rp-stack rp-evidence">
     <div v-if="item.result.crops.length" class="rp-grid">
-      <button v-for="(crop, i) in item.result.crops" :key="i" @click="view(crop.page)">
-        <img v-if="snips[i]" :src="snips[i]" alt="手写作答截图" /><span v-else
-          >查看第 {{ crop.page }} 页</span
-        >
+      <button class="rp-photo" v-for="(crop, i) in item.result.crops" :key="i" @click="view(crop.page)">
+        <span v-if="snips[i]"><img v-image-state :src="snips[i]" alt="手写作答截图" /></span>
+        <span v-else>查看第 {{ crop.page }} 页</span>
       </button>
     </div>
-    <button v-for="p in pages" :key="p" @click="view(p)">查看第 {{ p }} 页原图</button>
-    <div v-for="(part, i) in item.result.parts" :key="i">
-      <p>
-        <b>{{ part.label || '作答' }} · {{ outcomes[part.verdict] }}</b
-        >　{{ part.response }}
-      </p>
+    <div class="rp-row">
+      <button class="rp-flat" v-for="p in pages" :key="p" @click="view(p)">
+        查看第 {{ p }} 页原图<PracticeIcon name="next" />
+      </button>
+    </div>
+    <div class="rp-row" v-for="(part, i) in item.result.parts" :key="i">
+      <strong>{{ part.label || '作答' }}</strong>
+      <span class="rp-tag" :data-state="part.verdict">{{ outcomes[part.verdict] }}</span>
+      <p class="rp-grow">{{ part.response || '—' }}</p>
     </div>
     <details>
       <summary>参考答案、解析与错因</summary>
-      <p>参考答案　{{ item.result.answer }}</p>
-      <p>解析　{{ item.result.solution }}</p>
-      <p v-if="item.result.cause">错因　{{ item.result.cause }}</p>
-      <p v-if="item.result.trend">重练分析　{{ item.result.trend }}</p>
+      <dl>
+        <dt>参考答案</dt>
+        <dd>{{ item.result.answer || '—' }}</dd>
+        <dt>解析</dt>
+        <dd>{{ item.result.solution || '—' }}</dd>
+        <template v-if="item.result.cause"
+          ><dt>错因</dt>
+          <dd>{{ item.result.cause }}</dd></template
+        >
+        <template v-if="item.result.trend"
+          ><dt>重练分析</dt>
+          <dd>{{ item.result.trend }}</dd></template
+        >
+      </dl>
     </details>
-    <p class="warning" v-if="error">{{ error }}</p>
-    <PracticeDialog v-if="full" title="答卷原图" @close="closeFull"
-      ><img style="max-width: 100%" :src="full" alt="答卷原图"
-    /></PracticeDialog>
+    <p class="rp-warning" role="alert" v-if="error">{{ error }}</p>
+    <PracticeDialog v-if="full" title="答卷原图" @close="closeFull">
+      <div class="rp-sheet"><img v-image-state :src="full" alt="答卷原图" /></div>
+    </PracticeDialog>
   </div>
 </template>
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
+import PracticeIcon from './PracticeIcon.vue'
+import { vImageState } from '@shared/utils/imageState'
 import PracticeDialog from './PracticeDialog.vue'
 import { message, send, outcomes, type Item, type Context } from './practice'
 const props = defineProps<Context & { id: string; item: Item }>()
@@ -83,11 +97,3 @@ onBeforeUnmount(() => {
   if (full.value) URL.revokeObjectURL(full.value)
 })
 </script>
-
-<style scoped>
-summary { display: flex; align-items: center; gap: 6px; padding-block: 10px; cursor: pointer; list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
-summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-</style>

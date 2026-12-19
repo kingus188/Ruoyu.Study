@@ -81,11 +81,11 @@
           </button>
           <MistakeRecap :record="displayRecord">
             <template #metadata>
-                <slot name="practice" />
               <span>{{ [displayRecord.subject, displayRecord.grade || displayRecord.gradeName].filter(Boolean).join(' · ') }}</span>
               <time :datetime="displayRecord.createdAt" :title="exactLabel(displayRecord.createdAt)">{{ momentLabel(displayRecord.createdAt) }}</time>
             </template>
           </MistakeRecap>
+          <slot name="practice" />
 
           <p v-if="displayRecord.status === 'returned' && displayRecord.returnReason" class="detail-comments">{{ displayRecord.returnReason }}</p>
           <p v-else-if="displayRecord.comments" class="detail-comments">{{ displayRecord.comments }}</p>

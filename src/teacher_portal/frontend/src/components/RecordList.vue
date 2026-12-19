@@ -52,7 +52,7 @@
       :key="selectedStudent.id" ref="practiceBook" teacher
       :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
-    <div v-if="isHomeworkBoard" class="rp rp-row">
+    <div v-if="isHomeworkBoard" class="rp rp-type">
       <label>作业类型
         <select class="ip-select" v-model="practiceType">
           <option value="all">全部作业</option><option value="ordinary">普通作业</option>
@@ -187,12 +187,9 @@
       @open-preview="openDetailPreview"
     >
       <template #practice>
-        <div class="rp" v-if="practiceBook && practiceRow">
-          <p v-if="practiceRow.stats">{{statsText(practiceRow.stats)}}</p>
-          <button :disabled="!practiceRow.linked || practiceBook.busy" @click="practiceBook.toggle(practiceRow)">{{practiceBook.label(practiceRow)}}</button>
-          <button v-if="practiceRow.stats?.latest" @click="practiceBook.history(practiceRow)">重练记录</button>
-          <p v-if="practiceBook.error" role="alert">{{practiceBook.error}}</p>
-        </div>
+        <PracticeActions v-if="practiceBook && practiceRow" detail :row="practiceRow"
+          :busy="practiceBook.busy" :error="practiceBook.error"
+          @toggle="practiceBook?.toggle($event)" @history="practiceBook?.history($event)" />
       </template>
     </RecordDetail>
 
@@ -244,7 +241,7 @@ import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import PracticeBook from '@shared/components/practice/PracticeBook.vue'
-import { statsText } from '@shared/components/practice/practice'
+import PracticeActions from '@shared/components/practice/PracticeActions.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
