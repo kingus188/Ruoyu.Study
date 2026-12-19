@@ -197,7 +197,11 @@ The shared full-screen image preview fits each picture between the controls at 1
 - 附件 shows a count and uncropped previews. The number and expand icon sit below each image. Three images fit across a phone. Four use two rows in narrow drawers and one row in wide drawers. Activate a tile by pointer or keyboard to open that image in the full-screen gallery.
 - 相关链接 groups safe HTTP(S) destinations. Named links show the host below the name. Unnamed links show the host above the path, query and fragment. The title attribute retains the full URL. Links open in a new tab with `noopener noreferrer`. Empty groups and invalid entries are omitted.
 
-#### Worksheet print preparation
+#### Paper-based re-practice
+
+Both portals mount the shared practice components in the mistake archive and homework list. See [workflow and service contracts](../../../../docs/integrations/mistake-repractice/design.md). The saved list is the composition draft. The legacy component below has no active portal entry point.
+
+#### Legacy worksheet print preparation
 
 `MistakeWorksheetPrint.vue` uses the Portal `fetcher` for missing question text and to POST each source crop index to `/api/mistake/{id}/images/{index}/print-figures?studentId=...&size=medium`. The BFF rechecks access before locating complete figures and cropping their original pixels. A `200 application/json` response contains `{ "figures": ["<base64 PNG>", ...] }`: 1–8 independent PNGs in reading order, with at most 16 MiB of decoded PNG bytes in total per response. Only an explicit `204` means no figure; `422` means uncertain or incomplete extraction, and `502` means invalid model output. Legacy single-PNG responses and malformed or oversized collections are rejected rather than silently accepted. At most two requests run concurrently. Every PNG must decode and contain visible content; preparation also waits for rendered image decoding and fonts. Missing or unreadable text, a missing explicitly referenced figure (even after `204`), a blank PNG, or any preparation failure blocks the entire worksheet with the affected question number. Preparation can be cancelled. All object URLs are revoked on failure, cancellation, context change, after printing or unmount; stale work cannot print into a newer context.
 

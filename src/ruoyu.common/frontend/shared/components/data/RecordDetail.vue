@@ -21,6 +21,7 @@
           <div class="detail-meta-list">
             <MistakeRecap :record="displayRecord" reviewer>
               <template #metadata>
+                <slot name="practice" />
                 <span>{{ [displayRecord.subjectName || displayRecord.subject, displayRecord.gradeName || displayRecord.grade].filter(Boolean).join(' · ') }}</span>
                 <time :datetime="displayRecord.createdAt" :title="exactLabel(displayRecord.createdAt)">{{ momentLabel(displayRecord.createdAt) }}</time>
               </template>

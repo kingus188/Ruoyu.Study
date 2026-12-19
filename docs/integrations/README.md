@@ -1,5 +1,8 @@
 # Cross-Service Integration Contracts
 
-No cross-service contract documents live here at the moment. StorageReferences v1, the reference observation contract between Student, Mistake, Homework and the retired Ruoyu.Admin Storage Audit, was removed by [ADR-0030](../adr/0030-portal-hosted-administration.md) step 4; git history keeps it.
+- Paper-based mistake re-practice · [Product specification](mistake-repractice/spec.md) · [Provider contracts and implementation](mistake-repractice/design.md) · [ADR-0046](../adr/0046-mistake-repractice.md)
 
-Mistake itself moved out to the external repository Emenda ([ADR-0031](../adr/0031-retire-mistake-to-emenda.md)): its wire contracts are owned by Emenda, with consumer-snapshot copies of the `mistake-http-v1/v2/v3` machine contract vendored in `src/ruoyu.common`, and the Portals' mistake BFF libraries calling it via `MistakeService:Url` + `MistakeService:ApiKey`.
+## Historical references
+
+- [ADR-0030, step 4](../adr/0030-portal-hosted-administration.md) covers retirement of StorageReferences v1 and Storage Audit.
+- [ADR-0031](../adr/0031-retire-mistake-to-emenda.md) and [MistakeBff.HttpClients](../../src/ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md) cover the move to Emenda and the current consumer contract snapshots.

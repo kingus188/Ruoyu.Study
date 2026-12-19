@@ -152,7 +152,7 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
   assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
-  assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
+  assert.match(sfc, /\]\.filter\(group => group\.items\.length \+ group\.practice\.length > 0\)/, 'empty status groups draw no surface')
   assert.doesNotMatch(sfc, /status-progress/, 'the counts carry the distribution; no extra bar sits inside the 全部 tab')
   assert.match(sfc, /\.status-tabs \{\s*display: flex;/, 'desktop tabs take their content width, like the Daily section tabs')
   assert.match(sfc, /@media \(max-width: 767px\)[\s\S]*?\.status-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'phones split the width into four equal tabs')

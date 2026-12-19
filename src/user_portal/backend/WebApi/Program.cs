@@ -91,6 +91,7 @@ builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 // Homework BFF forwarding to port 5009.
 // The BFF is the authorization boundary and does not forward user JWTs to Homework.
 builder.Services.AddHttpContextAccessor();
+Ruoyu.Study.MistakeBff.HttpClients.PracticeProxy.Register(builder.Services);
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["HomeworkService:Url"] ?? "http://localhost:5009");

@@ -15,7 +15,12 @@ function harness({realEnums=false,realLogin=false}={}){
  function load(source){const exports={};const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInContext('(function(require,exports){'+code+'\n})',context)(resolve,exports);return exports}
  function resolve(name){
   if(name==='vue')return runtime
-  if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
+  if (name === '@shared/components/practice/feed') return {
+        providePractice: () => vue.ref(0),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+      }
+      if (name === '@shared/components/practice/practice') return {}
+      if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
   if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')}}
   if(name==='@shared/utils/portalSwitch'||name==='@shared/utils/sessionRefresh'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/'+name.slice(8)+'.ts','utf8')));return cache.get(name)}
   if(name==='@shared/composables/useStudentContext')return {STUDENT_CONTEXT_KEY:'fixture'}

@@ -91,6 +91,11 @@ function harness({ readMistakeCount } = {}) {
     const code = ts.transpileModule(source.replaceAll('import.meta.env.BASE_URL', '"/teacher/"'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const resolve = name => {
       if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
+      if (name === '@shared/components/practice/feed') return {
+        providePractice: () => vue.ref(0),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+      }
+      if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === '@shared/composables/useLazyImage') return { useLazyImage: () => ({ state: { shouldLoad: vue.ref(true), loading: vue.ref(false) }, onLoad: () => {}, onError: () => {} }) }
@@ -668,7 +673,7 @@ test('homework rows stack by their own width, not by the viewport', () => {
 // one width so scores and actions line up down the list.
 test('homework rows wrap the meta line before its last fact and keep the submission column one width', () => {
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
-  const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\n\s*<\/span>/g) ?? []
+  const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\r?\n\s*<\/span>/g) ?? []
   assert.equal(tails.length, 2, 'both row kinds group their last fact with the date')
   for (const tail of tails) assert.match(tail, /hw-time/)
   assert.match(sfc, /\.hw-meta-tail \{[^}]*flex-wrap: wrap;/, 'a tail wider than the line still breaks rather than overflowing')

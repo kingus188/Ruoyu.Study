@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { providePractice } from '@shared/components/practice/feed'
 import { ref, watch, computed, onMounted } from 'vue'
 import { apiUrl } from '@shared/utils/url'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
@@ -169,6 +170,7 @@ const {
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
+const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.value?.id : undefined, apiFetch, true)
 const { homeworkBadge, refreshBadges } = useNavBadges()
 
 const activeTab = ref<TabId>('mistakes')
@@ -180,7 +182,7 @@ const tabs = computed(() => baseTabs
   .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
   .map(tab => ({
     ...tab,
-    badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
+    badge: tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
   })))
 watch(canViewDaily, allowed => {
   if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'

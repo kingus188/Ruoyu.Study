@@ -19,7 +19,7 @@
     </div>
 
     <!-- Subject filter (mistake category only; hidden when student has only 1 subject) -->
-    <div v-if="activeCategory === 'mistake' && openSubjects.length > 1" class="subject-selector">
+    <div v-if="activeCategory === 'mistake' && !practiceReady && openSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
           v-for="opt in openSubjects"
@@ -39,20 +39,13 @@
 
     <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
+    <PracticeBook v-if="activeCategory === 'mistake' && selectedStudent && isLoggedIn"
+      :key="selectedStudent.id" ref="practiceBook" :exam-id="props.examId"
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
+    <template v-if="activeCategory !== 'mistake' || !practiceReady">
     <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong>{{ countsUnknown ? '—' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
-      <!-- The print tool closes the count row; its settings panel wraps onto a full-width line below. -->
-      <MistakeWorksheetPrint
-        v-if="activeCategory === 'mistake' && recordList.length"
-        :key="`${selectedStudent?.id}:${selectedSubject}`"
-        ref="worksheetPrinter"
-        :fetcher="apiFetch"
-        :student-id="selectedStudent?.id || ''"
-        :records="recordList"
-        :student-name="selectedStudent?.name"
-        :load-all="loadAllMistakeRecordsForPrint"
-      />
     </div>
 
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="refreshPage">重试</button></p>
@@ -113,6 +106,7 @@
     />
 
     </template>
+    </template>
 
     <ConfirmDialog
       :visible="showDeleteConfirm"
@@ -142,7 +136,16 @@
       @delete-record="handleDetailDelete"
       @mark-complete="markTaskComplete"
       @open-preview="handleOpenPreview"
-    />
+    >
+      <template #practice>
+        <div class="rp" v-if="practiceBook && practiceRow">
+          <p v-if="practiceRow.stats">{{statsText(practiceRow.stats)}}</p>
+          <button :disabled="!practiceRow.linked || practiceBook.busy" @click="practiceBook.toggle(practiceRow)">{{practiceBook.label(practiceRow)}}</button>
+          <button v-if="practiceRow.stats?.latest" @click="practiceBook.history(practiceRow)">重练记录</button>
+          <p v-if="practiceBook.error" role="alert">{{practiceBook.error}}</p>
+        </div>
+      </template>
+    </RecordDetail>
 
     <UploadRecordDetail
       :visible="showUploadDetail"
@@ -200,7 +203,8 @@ import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
-import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
+import PracticeBook from '@shared/components/practice/PracticeBook.vue'
+import { statsText } from '@shared/components/practice/practice'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
 import HomeworkList from './HomeworkList.vue'
@@ -299,7 +303,10 @@ const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
-const worksheetPrinter = ref<InstanceType<typeof MistakeWorksheetPrint> | null>(null)
+const practiceReady = ref(false)
+const practiceBook = ref<InstanceType<typeof PracticeBook> | null>(null)
+const practiceRow = computed(() => selectedRecord.value?.type === 'mistake' ? practiceBook.value?.find(selectedRecord.value.id) : undefined)
+const openOriginal = (id: string) => openDetail({id, type: 'mistake', status: '', imageCount: 0} as RecordItem)
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 
@@ -504,6 +511,7 @@ async function loadArchive() {
 }
 
 async function refreshPage() {
+  if (activeCategory.value === 'mistake' && practiceReady.value) return practiceBook.value?.reload()
   if (activeCategory.value === 'homework') await homeworkListRef.value?.refreshPage()
   else await loadRecords(false, true)
 }
@@ -642,29 +650,6 @@ const loadMistakeRecords = async (current: () => boolean) => {
   } else throw new Error('Mistake records unavailable')
 }
 
-const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
-  const studentId = selectedStudent.value?.id
-  if (!studentId) return []
-
-  const records: RecordItem[] = []
-  let page = 1
-  let totalPagesForPrint = 1
-  do {
-    const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
-    if (props.examId) params.set('examId', props.examId)
-    if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
-    const response = await apiFetch(`/api/mistake/list?${params}`)
-    if (!response.ok) throw new Error('Mistake list request failed.')
-    const result = await response.json()
-    if (!result.success) throw new Error('Mistake list request failed.')
-    records.push(...(result.data || []).map(mapMistakeRecord))
-    totalPagesForPrint = Number(result.totalPages) || 1
-    page++
-  } while (page <= totalPagesForPrint)
-
-  if (selectedStudent.value?.id !== studentId) throw new Error('Student changed while loading mistakes.')
-  return records
-}
 
 const confirmDelete = (item: RecordItem) => {
   deleteTarget.value = item
