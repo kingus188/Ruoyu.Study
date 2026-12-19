@@ -383,6 +383,7 @@ onUnmounted(() => {
   --tutor-tint: var(--tint-brand);
   --tutor-tint-strong: var(--tint-brand-strong);
   --tutor-ring: color-mix(in srgb, var(--color-brand) 14%, transparent);
+  --tutor-mark-end: #24503f;
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top);
   background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart);
 }
@@ -442,7 +443,7 @@ onUnmounted(() => {
 .tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 18px 28px; }
 .tutor-intro { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: auto 0; padding-bottom: 6vh; text-align: center; animation: tutor-rise .5s var(--ease-out-expo) both; }
 .tutor-intro h2 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 500; letter-spacing: .05em; line-height: 1.4; }
-.tutor-mark { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand) 62%, var(--color-brand-deep)); color: var(--paper-high); box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--color-brand) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.tutor-mark { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand) 62%, var(--tutor-mark-end)); color: var(--paper-high); box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--color-brand) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); }
 .tutor-mark::before { content: ''; position: absolute; inset: -14px; z-index: -1; border-radius: 30px; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 16%, transparent), transparent); }
 .tutor-message { display: flex; flex-direction: column; margin-bottom: 30px; font-size: 15px; line-height: 1.9; }
 /* A follow-up re-renders the saved turns; only the newest question and reply animate in, so the thread does not flash. */
@@ -581,4 +582,6 @@ button:disabled { cursor: default; }
   .tutor-reasoning summary strong.is-live { animation: none; background: none; color: var(--color-brand); }
   .tutor-spinner { animation-duration: 2.4s; }
 }
+/* 晴空: the mark ends on the role's deep colour instead of paper's dark green. */
+:root[data-skin="sky"] .ai-tutor { --tutor-mark-end: var(--color-brand-deep); }
 </style>

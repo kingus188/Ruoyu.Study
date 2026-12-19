@@ -174,7 +174,36 @@ test('subject pills, filled buttons and brand tints come from tokens', () => {
   const picker = read('src/teacher_portal/frontend/src/components/WorksheetPicker.vue')
   assert.doesNotMatch(picker, /background: var\(--color-brand\);\s*color: #fff;/, 'text on the brand fill is --color-on-brand')
   const vocabulary = read('src/user_portal/frontend/src/components/VocabularyLearning.vue')
-  assert.match(vocabulary, /button\.practice-entry \{[^}]*var\(--tint-brand\);[^}]*var\(--tint-brand-border\);/, 'the unit sprint card is tinted with the role colour')
+  assert.match(vocabulary, /button\.practice-entry \{[^}]*var\(--vocab-tint, var\(--color-accent-green-bg\)\);[^}]*var\(--tint-brand-border\);/, 'the unit sprint card keeps the accent green in paper')
+  assert.match(vocabulary, /:root\[data-skin="sky"\] \.learning, :root\[data-skin="sky"\] \.study \{ --vocab-tint: var\(--tint-brand\); \}/, 'sky tints the card, including the teleported study layer, with the role colour')
+})
+
+test('paper looks the same as before: new tokens default to the literals they replaced', () => {
+  const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
+  const paper = css.slice(css.indexOf(':root {'), css.indexOf(':root[data-skin="sky"]'))
+  const token = name => paper.match(new RegExp(`\\n  ${name}: ([^;]+);`))?.[1]
+  assert.equal(token('--color-on-brand'), '#ffffff', 'filled brand buttons kept white text')
+  assert.equal(token('--color-on-accent'), '#fffdf8')
+  assert.equal(token('--rail-badge-ring'), '#1a251f')
+  assert.equal(token('--tint-brand'), '#e7efe9', 'the AI tutor tint')
+  assert.equal(token('--tint-brand-border'), token('--color-accent-green-border'))
+  assert.equal(token('--color-accent-violet-border'), '#ddd6fe')
+
+  // The update notice keeps its fixed ink green in paper and only follows the role colour in sky.
+  const notice = read('src/ruoyu.common/frontend/shared/components/layout/PortalUpdateNotice.vue')
+  assert.match(notice, /\.release-update \{[^}]*color: #fff;\s*background: #244b3a;/)
+  assert.match(notice, /\.release-update:hover \{ background: #1d3f31; \}/)
+  assert.match(notice, /:root\[data-skin="sky"\] \.release-update \{[^}]*background: var\(--color-brand\);/)
+  const tutor = read('src/user_portal/frontend/src/components/AiTutor.vue')
+  assert.match(tutor, /--tutor-mark-end: #24503f;/)
+  assert.match(tutor, /:root\[data-skin="sky"\] \.ai-tutor \{ --tutor-mark-end: var\(--color-brand-deep\); \}/)
+  const recordCard = read('src/user_portal/frontend/src/components/RecordCard.vue')
+  assert.match(recordCard, /linear-gradient\(135deg, #faf5ff 0%, #f3e8ff 100%\);\s*border: 1px solid #e9d5ff;/)
+  assert.match(read('src/ruoyu.common/frontend/shared/components/layout/PortalShell.vue'), /box-shadow: 0 0 0 2px var\(--rail-badge-ring\);/)
+  for (const file of ['src/user_portal/frontend/src/main.ts', 'src/teacher_portal/frontend/src/main.ts',
+    'src/user_portal/frontend/src/console/main.ts', 'src/teacher_portal/frontend/src/console/main.ts']) {
+    assert.doesNotMatch(read(file), /dark mode/i, `${file} does not claim to follow dark mode`)
+  }
 })
 
 test('the skin is chosen on 我的, in the account menu and in the console', () => {

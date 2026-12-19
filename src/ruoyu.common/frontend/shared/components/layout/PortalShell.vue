@@ -1049,7 +1049,7 @@ const icons: Record<string, string> = {
     height: 16px;
     padding: 0 4px;
     font-size: 9.5px;
-    box-shadow: 0 0 0 2px var(--rail-bg-to);
+    box-shadow: 0 0 0 2px var(--rail-badge-ring);
   }
 
   .rail-tip {

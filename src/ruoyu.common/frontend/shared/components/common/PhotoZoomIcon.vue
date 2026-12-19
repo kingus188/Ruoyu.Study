@@ -20,7 +20,7 @@ defineProps<{ badge?: boolean; fit?: boolean }>()
   height: 22px;
   padding: 4px;
   border-radius: 50%;
-  color: var(--paper-high);
+  color: white;
   background: var(--ink-soft);
 }
 </style>

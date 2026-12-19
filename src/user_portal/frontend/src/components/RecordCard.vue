@@ -318,8 +318,8 @@ const handleDelete = () => {
 }
 
 .card-task-icon.default {
-  background: linear-gradient(135deg, var(--color-accent-violet-bg) 0%, color-mix(in srgb, var(--color-accent-violet) 8%, var(--color-accent-violet-bg)) 100%);
-  border: 1px solid var(--color-accent-violet-border);
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  border: 1px solid #e9d5ff;
 }
 
 .task-emoji {

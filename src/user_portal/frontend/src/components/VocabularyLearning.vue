@@ -628,7 +628,7 @@ onUnmounted(() => {
 .daily-tasks .meter .hint { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary); }
 .daily-tasks .meter .hint::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--color-brand-lighter); }
 .free-review .due-count { padding: 12px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent); }
-button.practice-entry { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 18px; text-align: left; color: var(--color-brand); background: radial-gradient(130% 120% at 100% 100%, color-mix(in srgb, var(--color-brand) 14%, transparent), transparent 55%), var(--tint-brand); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-xl); overflow: hidden; isolation: isolate; transition: border-color .2s var(--ease-out-quart), box-shadow .25s var(--ease-out-quart), transform .25s var(--ease-out-quart); }
+button.practice-entry { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 18px; text-align: left; color: var(--color-brand); background: radial-gradient(130% 120% at 100% 100%, color-mix(in srgb, var(--color-brand) 14%, transparent), transparent 55%), var(--vocab-tint, var(--color-accent-green-bg)); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-xl); overflow: hidden; isolation: isolate; transition: border-color .2s var(--ease-out-quart), box-shadow .25s var(--ease-out-quart), transform .25s var(--ease-out-quart); }
 button.practice-entry::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-radial-gradient(circle at 115% 120%, transparent 0 17px, color-mix(in srgb, var(--color-brand) 13%, transparent) 18px, transparent 19px 26px); mask-image: linear-gradient(115deg, transparent 45%, black 95%); }
 button.practice-entry:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-brand) 45%, transparent); box-shadow: var(--shadow-hover); transform: translateY(-1px); }
 .practice-book { position: relative; flex: none; width: 32px; height: 40px; border-radius: 3px 5px 5px 3px; background: var(--color-brand); border-left: 4px double var(--color-surface-elevated); box-shadow: inset 0 -3px var(--tint-brand-border), 6px 8px 14px -8px rgba(32, 43, 38, .5); transform: rotate(-7deg); transition: transform .35s var(--ease-spring); }
@@ -718,10 +718,10 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 .study-main.fill .study-prompt { margin-block: 0; }
 /* Choice questions sit on a word card: a framed paper flashcard filling the space above the options. */
 .study-main.choice .study-prompt { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-block: 0; padding: 44px 18px 20px; }
-.study-main.choice .study-prompt, .study.is-inline .study-main.fill:not(.practice-spelling) .study-prompt { position: relative; background: linear-gradient(175deg, var(--paper-high) 30%, color-mix(in srgb, var(--tint-brand) 70%, var(--paper-high))); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: 0 1px 0 var(--paper-high) inset, 0 16px 34px -28px rgba(32, 43, 38, .45); isolation: isolate; }
+.study-main.choice .study-prompt, .study.is-inline .study-main.fill:not(.practice-spelling) .study-prompt { position: relative; background: linear-gradient(175deg, var(--paper-high) 30%, color-mix(in srgb, var(--vocab-tint, var(--color-accent-green-bg)) 70%, var(--paper-high))); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: 0 1px 0 var(--paper-high) inset, 0 16px 34px -28px rgba(32, 43, 38, .45); isolation: isolate; }
 .study-main.choice .study-prompt::before, .study.is-inline .study-main.fill:not(.practice-spelling) .study-prompt::before { content: ''; position: absolute; inset: 6px; z-index: -1; border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); border-radius: calc(var(--radius-xl) - 5px); pointer-events: none; }
 .study-main.choice .study-prompt > .study-kind { position: absolute; top: 16px; left: 16px; margin: 0; }
-.study-kind { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 3px 10px 3px 8px; font: 600 11px/1.5 var(--font-sans); letter-spacing: .14em; color: var(--color-brand); background: var(--tint-brand); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-full); }
+.study-kind { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 3px 10px 3px 8px; font: 600 11px/1.5 var(--font-sans); letter-spacing: .14em; color: var(--color-brand); background: var(--vocab-tint, var(--color-accent-green-bg)); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-full); }
 .study-kind::before { content: ''; width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
 .study-kind[data-kind='Review'] { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-color: var(--color-accent-blue-border); }
 .study-kind[data-kind='Extra'] { color: var(--color-accent-yellow); background: var(--color-accent-yellow-bg); border-color: var(--color-accent-yellow-border); }
@@ -734,7 +734,7 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 .link-edge { display: flex; flex-direction: column; align-items: center; color: var(--color-border-hover); }
 .link-edge::before { content: ''; width: 2px; height: 12px; margin-top: 6px; background: currentColor; border-radius: 1px; }
 .link-edge svg { margin-bottom: 4px; }
-.link-tag { display: inline-flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: 100%; margin-block: 3px; padding: 4px 14px; font: 600 15px/1.35 var(--font-latin); color: var(--color-brand); background: var(--tint-brand); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-full); }
+.link-tag { display: inline-flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: 100%; margin-block: 3px; padding: 4px 14px; font: 600 15px/1.35 var(--font-latin); color: var(--color-brand); background: var(--vocab-tint, var(--color-accent-green-bg)); border: 1px solid var(--tint-brand-border); border-radius: var(--radius-full); }
 .link-tag small { font: 500 13px/1.35 var(--font-sans); color: var(--color-text-secondary); animation: pop 0.26s var(--ease-spring); }
 .link-tag.unknown { min-width: 64px; justify-content: center; color: var(--color-text-tertiary); background: transparent; border: 1.5px dashed var(--color-border-hover); }
 .link-meaning { margin-bottom: 8px; font-size: clamp(20px, 6vw, 24px); font-weight: 600; letter-spacing: 0.04em; line-height: 1.35; color: var(--color-text-primary); overflow-wrap: anywhere; }
@@ -948,4 +948,6 @@ button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
 .practice-input.correct { background:var(--color-accent-green-bg); border-color:var(--color-accent-green); }
 .practice-scored { text-align:center; overflow-wrap:anywhere; }
 .practice-scored b { color:var(--color-brand); font:600 21px var(--font-latin); }
+/* 晴空: brand tints use the role colour; paper keeps the accent green. */
+:root[data-skin="sky"] .learning, :root[data-skin="sky"] .study { --vocab-tint: var(--tint-brand); }
 </style>

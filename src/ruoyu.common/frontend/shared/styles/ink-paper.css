@@ -75,7 +75,7 @@
   --color-accent-violet-border: #ddd6fe;
 
   /* text on a filled brand / seal / red surface (buttons, badges, current steps) */
-  --color-on-brand: #fffdf8;
+  --color-on-brand: #ffffff;
   --color-on-accent: #fffdf8;
 
   /* the navigation rail and console sidebar: dark ink under 纸墨 */
@@ -86,6 +86,7 @@
   --rail-edge: rgba(0, 0, 0, 0.16);
   --rail-bg-from: #1d2a24;
   --rail-bg-to: #17211c;
+  --rail-badge-ring: #1a251f;
   --rail-tip-bg: #1d2a24;
 
   /* a featured dark panel (the textbook audio deck) and the ink on it */
@@ -183,6 +184,7 @@
   --rail-edge: #e4e7f0;
   --rail-bg-from: #ffffff;
   --rail-bg-to: #ffffff;
+  --rail-badge-ring: #ffffff;
   --rail-tip-bg: #1e2235;
 
   --color-feature-surface: #262a6b;

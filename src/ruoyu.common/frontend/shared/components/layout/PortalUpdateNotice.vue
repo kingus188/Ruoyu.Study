@@ -101,7 +101,7 @@ watch([pending, () => props.blocked, () => props.scrollArea], ([release, paused]
   border-radius: 16px;
   color: var(--ink, #202b26);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-accent-green-bg, #e8f0e9) 90%, transparent), color-mix(in srgb, var(--paper-high, #fbf8f0) 96%, transparent) 62%),
+    linear-gradient(135deg, rgba(232, 240, 233, 0.9), rgba(251, 248, 240, 0.96) 62%),
     var(--paper-high, #fbf8f0);
   box-shadow: 0 1px 2px rgba(32, 43, 38, 0.04), 0 14px 30px -22px rgba(36, 75, 58, 0.45);
   font: 15px/1.35 var(--font-sans, sans-serif);
@@ -113,8 +113,8 @@ watch([pending, () => props.blocked, () => props.scrollArea], ([release, paused]
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  color: var(--color-on-feature, #fbf8f0);
-  background: linear-gradient(150deg, var(--color-brand-deep, #3d7561), #244b3a);
+  color: #fff;
+  background: linear-gradient(150deg, var(--color-brand-light, #3d7561), #244b3a);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 14px -8px rgba(36, 75, 58, 0.8);
 }
 .release-copy {
@@ -159,15 +159,15 @@ button {
 }
 button:focus-visible { outline: 2px solid var(--color-brand-lighter, #6a9382); outline-offset: 2px; }
 .release-later { color: var(--color-text-secondary, #48534c); }
-.release-later:hover { background: color-mix(in srgb, var(--color-brand, #244b3a) 9%, transparent); }
+.release-later:hover { background: rgba(36, 75, 58, 0.07); }
 .release-update {
   padding-inline: 13px 15px;
   font-weight: 600;
-  color: var(--color-on-brand, #fff);
-  background: var(--color-brand, #244b3a);
-  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand, #244b3a) 90%, transparent);
+  color: #fff;
+  background: #244b3a;
+  box-shadow: 0 6px 14px -8px rgba(36, 75, 58, 0.9);
 }
-.release-update:hover { background: var(--color-brand-light, #1d3f31); }
+.release-update:hover { background: #1d3f31; }
 button:active { transform: scale(0.96); }
 .spinning { animation: release-spin 0.8s linear infinite; }
 
@@ -175,6 +175,24 @@ button:active { transform: scale(0.96); }
 .release-leave-active { transition: opacity 0.16s ease, transform 0.16s ease; }
 .release-enter-from { opacity: 0; transform: translateY(-6px) scale(0.98); }
 .release-leave-to { opacity: 0; transform: scale(0.98); }
+
+/* 晴空: the notice follows the role colour. Paper keeps the fixed ink green above. */
+:root[data-skin="sky"] .release-notice {
+  border-color: var(--tint-brand-border);
+  background: linear-gradient(135deg, var(--tint-brand), var(--paper-high) 62%);
+  box-shadow: var(--shadow-hover);
+}
+:root[data-skin="sky"] .release-mark {
+  background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand-deep));
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 80%, transparent);
+}
+:root[data-skin="sky"] .release-later:hover { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+:root[data-skin="sky"] .release-update {
+  background: var(--color-brand);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 90%, transparent);
+}
+:root[data-skin="sky"] .release-update:hover { background: var(--color-brand-deep); }
+:root[data-skin="sky"] button:focus-visible { outline-color: var(--color-brand-lighter); }
 
 @keyframes release-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
