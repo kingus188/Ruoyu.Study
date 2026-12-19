@@ -852,4 +852,24 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .duplicates { margin: 12px 0; padding: 12px; background: var(--color-brand-light); border-radius: 12px; font-size: 14px; line-height: 1.7; }
 .duplicates button { color: var(--color-brand); border: 0; background: transparent; padding: 8px; cursor: pointer; font-weight: 600; }
 .duplicates > button { background: var(--paper-high); border-radius: 8px; margin-top: 6px; }
+
+/* 明窗: the drop zone is a quiet white-to-indigo card with the gradient tile; on the 收录 page, once
+   there is room, it becomes the K3 hero — tile, line and button centred in one column. */
+:root[data-skin="mingchuang"] .upload-zone {
+  border: 1px solid var(--color-border);
+  background: linear-gradient(180deg, var(--color-surface-elevated), var(--tint-brand));
+  box-shadow: var(--shadow-rest);
+}
+:root[data-skin="mingchuang"] .upload-zone-icon { border-radius: 16px; background: var(--mingchuang-gradient); }
+:root[data-skin="mingchuang"] .upload-zone-cta { border-radius: 11px; }
+:root[data-skin="mingchuang"] .compact-drop .upload-zone-copy strong { font-weight: 700; }
+@container (min-width: 581px) {
+  :root[data-skin="mingchuang"] .compact-drop .upload-zone { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; min-height: 0; padding: 26px 24px 24px; text-align: center; }
+  :root[data-skin="mingchuang"] .compact-drop:has(.capture-guide) .upload-zone { padding-right: 24px; }
+  :root[data-skin="mingchuang"] .compact-drop .upload-zone-icon { width: 58px; height: 58px; border-radius: 17px; }
+  :root[data-skin="mingchuang"] .compact-drop .upload-zone-copy { justify-items: center; }
+  :root[data-skin="mingchuang"] .compact-drop .upload-zone-copy strong { font-size: 18px; }
+  :root[data-skin="mingchuang"] .compact-drop .upload-zone-cta { grid-column: 1; justify-self: center; margin-top: 4px; }
+  :root[data-skin="mingchuang"] .compact-drop .capture-guide { top: 16px; transform: none; }
+}
 </style>

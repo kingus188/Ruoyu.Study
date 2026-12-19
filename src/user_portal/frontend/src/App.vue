@@ -322,8 +322,17 @@ const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
   () => userInfo.value?.userId, workspaceMounted, apiFetch,
 )
 
+// The hint is the line under the page title in the 明窗 top bar.
+const tabHints: Record<string, string> = {
+  tutor: '拍题或打字，老师一步步讲解',
+  mistakes: '错题本、考试档案与学情分析',
+  homework: '布置、提交与批阅',
+  daily: '背单词、每日知识点与听课文',
+  me: '账号、关联学生与外观',
+}
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
+  hint: tab.id === 'homework' && homeworkBadge.value ? `当前范围内 ${homeworkBadge.value} 项待提交` : tabHints[tab.id],
   badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
   badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
 })))

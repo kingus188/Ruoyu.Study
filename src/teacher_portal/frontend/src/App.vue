@@ -185,10 +185,18 @@ const rizhi = computed(() => skin.value === 'rizhi')
 const canViewDaily = computed(() =>
   isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
 )
+// The hint is the line under the page title in the 明窗 top bar.
+const tabHints: Record<string, string> = {
+  mistakes: '错题本、考试档案与学情分析',
+  homework: '布置任务、批阅与批注',
+  vocabulary: '全班每日学习：昨天谁完成了，谁需要提醒',
+  me: '账号、学生与外观',
+}
 const tabs = computed(() => baseTabs
   .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
   .map(tab => ({
     ...tab,
+    hint: tabHints[tab.id],
     badge: tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
   })))
 watch(canViewDaily, allowed => {

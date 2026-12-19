@@ -988,4 +988,16 @@ button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
   :root[data-skin="rizhi"] .daily-tasks .card-percent { position: absolute; top: 50%; right: 0; width: 168px; height: 168px; margin-top: -84px; font-size: 44px; background: radial-gradient(closest-side, rgba(255, 255, 255, .9) 80%, transparent 81% 100%), conic-gradient(var(--color-brand) calc(var(--pct, 0) * 1%), rgba(255, 255, 255, .6) 0); box-shadow: 0 16px 36px -20px rgba(31, 42, 46, .5); }
   :root[data-skin="rizhi"] .daily-tasks .card-percent small { font-size: 14px; }
 }
+
+/* 明窗: today's bars fill with the indigo gradient, and 单元突击 becomes a filled indigo-to-violet card. */
+:root[data-skin="mingchuang"] .daily-tasks .bar i { background: linear-gradient(90deg, var(--color-brand-light), var(--color-brand)); }
+:root[data-skin="mingchuang"] .modes-row button { border-radius: 12px; }
+:root[data-skin="mingchuang"] button.practice-entry { color: #fff; border: 0; background: var(--mingchuang-gradient); box-shadow: 0 14px 30px -18px color-mix(in srgb, var(--color-brand) 80%, transparent); }
+:root[data-skin="mingchuang"] button.practice-entry::after { background: repeating-radial-gradient(circle at 115% 120%, transparent 0 17px, rgba(255, 255, 255, .12) 18px, transparent 19px 26px); }
+:root[data-skin="mingchuang"] button.practice-entry:hover:not(:disabled) { border-color: transparent; box-shadow: 0 20px 36px -18px color-mix(in srgb, var(--color-brand) 90%, transparent); }
+:root[data-skin="mingchuang"] .practice-book { background: #fff; border-left-color: color-mix(in srgb, var(--color-brand) 30%, #fff); box-shadow: 6px 8px 14px -8px rgba(15, 21, 38, .5); }
+:root[data-skin="mingchuang"] .practice-book::before { border-block-color: var(--color-brand-lighter); }
+:root[data-skin="mingchuang"] .entry-kicker { color: rgba(255, 255, 255, .7); }
+:root[data-skin="mingchuang"] .entry-copy small { color: rgba(255, 255, 255, .82); }
+:root[data-skin="mingchuang"] .entry-arrow { color: #fff; background: rgba(255, 255, 255, .2); }
 </style>

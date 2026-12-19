@@ -1,4 +1,4 @@
-// Portal skins: the browser-local choice, the pre-paint boot script and what makes 日知 a scheme of its own.
+// Portal skins: the browser-local choice, the pre-paint boot script and what makes 日知 and 明窗 schemes of their own.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
@@ -27,12 +27,12 @@ function fakeDocument() {
   }
 }
 
-test('a skin is paper or rizhi; anything else, including the retired sky, night and system values, means paper', () => {
-  for (const value of ['paper', 'rizhi']) assert.equal(skin.normalizeSkin(value), value)
+test('a skin is paper, rizhi or mingchuang; anything else, including the retired sky, night and system values, means paper', () => {
+  for (const value of ['paper', 'rizhi', 'mingchuang']) assert.equal(skin.normalizeSkin(value), value)
   assert.equal(skin.normalizeSkin('sky'), 'paper', 'the retired 晴空 choice falls back to paper')
-  for (const value of [null, undefined, '', 'night', 'system', 'SKY', 1, {}]) assert.equal(skin.normalizeSkin(value), 'paper')
-  assert.deepEqual([...skin.SKIN_OPTIONS].map(o => o.value), ['paper', 'rizhi'])
-  assert.deepEqual([...skin.SKIN_OPTIONS].map(o => o.label), ['纸墨', '日知'])
+  for (const value of [null, undefined, '', 'night', 'system', 'SKY', 'Mingchuang', 'constructor', 'toString', 1, {}]) assert.equal(skin.normalizeSkin(value), 'paper')
+  assert.deepEqual([...skin.SKIN_OPTIONS].map(o => o.value), ['paper', 'rizhi', 'mingchuang'])
+  assert.deepEqual([...skin.SKIN_OPTIONS].map(o => o.label), ['纸墨', '日知', '明窗'])
   assert.equal(skin.DEFAULT_SKIN, 'paper')
 })
 
@@ -42,6 +42,9 @@ test('the choice lives in this browser only: the default is no entry, blocked st
   assert.equal(skin.writeSkin(storage, 'rizhi'), true)
   assert.equal(storage.values.get('portalSkin'), 'rizhi')
   assert.equal(skin.readSkin(storage), 'rizhi')
+  assert.equal(skin.writeSkin(storage, 'mingchuang'), true)
+  assert.equal(storage.values.get('portalSkin'), 'mingchuang')
+  assert.equal(skin.readSkin(storage), 'mingchuang')
   assert.equal(skin.writeSkin(storage, 'paper'), true)
   assert.equal(storage.values.has('portalSkin'), false)
   assert.equal(skin.readSkin(memoryStorage({ portalSkin: 'night' })), 'paper')
@@ -56,6 +59,9 @@ test('applying a skin sets the root attribute and the browser chrome colour, and
   skin.applySkin(doc, 'rizhi')
   assert.equal(doc.attributes.get('data-skin'), 'rizhi')
   assert.equal(doc.meta.content, skin.SKIN_THEME_COLORS.rizhi)
+  skin.applySkin(doc, 'mingchuang')
+  assert.equal(doc.attributes.get('data-skin'), 'mingchuang')
+  assert.equal(doc.meta.content, skin.SKIN_THEME_COLORS.mingchuang)
   skin.applySkin(doc, 'paper')
   assert.equal(doc.attributes.has('data-skin'), false)
   assert.equal(doc.meta.content, skin.SKIN_THEME_COLORS.paper)
@@ -84,7 +90,7 @@ test('every portal and console entry applies the stored skin in <head>, before i
 })
 
 test('the boot script agrees with the module on every stored value and survives blocked storage', () => {
-  for (const stored of ['rizhi', 'sky', 'paper', null, 'night', 'system', 'sepia']) {
+  for (const stored of ['rizhi', 'mingchuang', 'sky', 'paper', null, 'night', 'system', 'sepia', 'constructor', 'toString', '__proto__']) {
     const doc = fakeDocument()
     const storage = memoryStorage(stored === null ? {} : { portalSkin: stored })
     vm.runInNewContext(skin.skinBootScript, { localStorage: storage, document: doc })
@@ -149,8 +155,8 @@ test('日知 changes the layout: a narrow icon rail, journal headings and contex
   const shell = read('src/ruoyu.common/frontend/shared/components/layout/PortalShell.vue')
   assert.match(shell, /:root\[data-skin="rizhi"\] \.portal-rail,\s*:root\[data-skin="rizhi"\] \.portal-rail\.is-collapsed \{\s*width: 84px;/, 'one 84px rail, never collapsed')
   assert.match(shell, /<p v-if="rizhi" class="rail-verse" aria-hidden="true">日知其所亡<\/p>/)
-  assert.match(shell, /v-if="!rizhi"\s+class="rail-toggle"/, 'no collapse toggle under 日知')
-  assert.match(shell, /:class="\{ 'rail-tip': railCollapsed && !rizhi \}"/, 'labels stay under their icons')
+  assert.match(shell, /v-if="paper"\s+class="rail-toggle"/, 'only paper collapses its rail: no toggle under 日知 or 明窗')
+  assert.match(shell, /:class="\{ 'rail-tip': railCollapsed && paper \}"/, 'labels stay under their icons')
 
   const student = read('src/user_portal/frontend/src/App.vue')
   for (const page of ['学习手记', '作业与批阅', '学生账号']) assert.match(student, new RegExp(`<RizhiPageHead v-if="rizhi" eyebrow="${page}"`), page)
@@ -177,6 +183,54 @@ test('日知 changes the layout: a narrow icon rail, journal headings and contex
   assert.match(landscape, /aria-hidden="true" focusable="false"/, 'the landscape is decoration only')
 })
 
+test('明窗 is a visual scheme of its own: white surfaces, indigo, sans type, no paper texture', () => {
+  const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
+  const paper = tokens(css, ':root'), mingchuang = tokens(css, ':root[data-skin="mingchuang"]')
+  assert.deepEqual([...mingchuang.keys()].filter(name => !paper.has(name) && !name.startsWith('--mingchuang-')), [],
+    'every 明窗 token overrides a paper token, apart from its own --mingchuang-* details')
+  assert.equal(mingchuang.get('--font-display'), 'var(--font-sans)', 'headings are set in the sans face, not the serif')
+  for (const name of ['--radius-sm', '--radius-md', '--radius-lg']) {
+    assert.ok(parseFloat(mingchuang.get(name)) > parseFloat(paper.get(name)), `${name} is rounder`)
+  }
+  for (const name of ['--paper', '--paper-high', '--ink', '--line', '--seal', '--shadow-rest', '--rail-bg-from', '--rail-ink-rgb']) {
+    assert.notEqual(mingchuang.get(name), paper.get(name), `${name} differs`)
+  }
+  assert.equal(mingchuang.get('--paper'), '#f3f4f9', 'a cool grey canvas')
+  assert.equal(mingchuang.get('--rail-bg-from'), '#ffffff', 'a white sidebar')
+  assert.match(mingchuang.get('--mingchuang-gradient'), /var\(--color-brand\)/, 'the gradient follows the role colour')
+  assert.equal(skin.SKIN_THEME_COLORS.mingchuang, mingchuang.get('--paper'), 'the browser chrome matches the canvas')
+
+  for (const file of ['src/user_portal/frontend/src/styles/global.css', 'src/teacher_portal/frontend/src/styles/global.css']) {
+    const portal = read(file)
+    const base = tokens(portal, ':root'), tint = tokens(portal, ':root[data-skin="mingchuang"]')
+    for (const name of ['--role-accent', '--role-accent-soft', '--color-brand', '--color-brand-light', '--color-brand-lighter', '--color-brand-deep']) {
+      assert.ok(tint.has(name), `${file}: 明窗 sets ${name}`)
+      assert.notEqual(tint.get(name), base.get(name), `${file}: 明窗 ${name} is its own colour`)
+    }
+    assert.equal(tint.get('--color-brand'), '#4f46e5', `${file}: indigo`)
+  }
+})
+
+test('明窗 changes the layout: a wide white sidebar, the page title in the top bar and card grids', () => {
+  const shell = read('src/ruoyu.common/frontend/shared/components/layout/PortalShell.vue')
+  assert.match(shell, /<div v-if="mingchuang && isAuthenticated && currentTab" class="topbar-title">\s*<h1>\{\{ currentTab\.label \}\}<\/h1>/, 'the page title moves into the top bar')
+  assert.match(shell, /<aside v-if="isAuthenticated" class="portal-rail" :class="\{ 'is-collapsed': railCollapsed && paper \}"/, 'only paper collapses the rail')
+  assert.match(shell, /:root\[data-skin="mingchuang"\] \.portal-rail \{\s*width: 236px;/, 'one wide white rail')
+  // Phones: 我的 leaves the five-tab bar and is reached from the avatar, which also keeps the portal switch.
+  assert.match(shell, /const compactTabbar = computed\(\(\) => mingchuang\.value && props\.tabs\.length > 4 && props\.tabs\.some\(tab => tab\.id === 'me'\)\)/)
+  assert.match(shell, /const tabbarTabs = computed\(\(\) => compactTabbar\.value \? props\.tabs\.filter\(tab => tab\.id !== 'me'\) : props\.tabs\)/)
+  assert.match(shell, /v-for="tab in tabbarTabs"/)
+  for (const file of ['src/user_portal/frontend/src/App.vue', 'src/teacher_portal/frontend/src/App.vue']) {
+    assert.match(read(file), /const tabHints: Record<string, string> = \{/, `${file} gives every tab a one-line hint for the top bar`)
+  }
+  const list = read('src/user_portal/frontend/src/components/HomeworkList.vue')
+  assert.match(list, /:root\[data-skin="mingchuang"\] \.group-items \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/, 'homework in two columns of cards')
+  const board = read('src/teacher_portal/frontend/src/components/DailyBoard.vue')
+  assert.match(board, /:root\[data-skin="mingchuang"\] \.dz-hero-main \{[^}]*background: var\(--mingchuang-gradient\);/, 'the class summary is an indigo banner')
+  const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
+  assert.match(css, /:root\[data-skin="mingchuang"\] \[data-glide\] \{/, 'tab rows become segmented controls')
+})
+
 test('the rail and console sidebar take every colour from the rail tokens, so 日知 can turn them light', () => {
   const shell = read('src/ruoyu.common/frontend/shared/components/layout/PortalShell.vue')
   const rail = shell.match(/  \.portal-rail \{[^}]*\}/)[0]
@@ -187,7 +241,7 @@ test('the rail and console sidebar take every colour from the rail tokens, so �
   for (const [file, source] of [['PortalShell', shell], ['ConsoleShell', console]]) {
     assert.doesNotMatch(source, /#1d2a24|#17211c|#fbf8f0|#fffdf8/, `${file} takes its dark ink and light text from tokens`)
     assert.doesNotMatch(source, /rgba\(243, 239, 230|rgba\(255, 255, 255/, `${file} draws rail ink and washes from --rail-ink-rgb / --rail-wash-rgb`)
-    assert.match(source, /:root\[data-skin="rizhi"\] \.(rail-nav-item|cx-tab)/, `${file} has its 日知 navigation rules`)
+    assert.match(source, /:root(\[data-skin="rizhi"\]|:is\(\[data-skin="rizhi"\], \[data-skin="mingchuang"\]\)) \.(rail-nav-item|cx-tab)/, `${file} has its 日知 navigation rules`)
   }
 })
 
@@ -200,7 +254,10 @@ test('skin rules in scoped styles never use :global(), which would turn the whol
     'src/ruoyu.common/frontend/shared/components/layout/RizhiPageHead.vue',
     'src/user_portal/frontend/src/App.vue', 'src/user_portal/frontend/src/components/VocabularyLearning.vue',
     'src/user_portal/frontend/src/components/RizhiDailyAside.vue',
-    'src/teacher_portal/frontend/src/App.vue', 'src/teacher_portal/frontend/src/components/DailyBoard.vue']) {
+    'src/teacher_portal/frontend/src/App.vue', 'src/teacher_portal/frontend/src/components/DailyBoard.vue',
+    'src/ruoyu.common/frontend/shared/components/data/MistakeBook.vue',
+    'src/user_portal/frontend/src/components/HomeworkList.vue', 'src/user_portal/frontend/src/components/HomeworkCard.vue',
+    'src/user_portal/frontend/src/components/WorksheetPhotoUpload.vue', 'src/user_portal/frontend/src/components/AiTutor.vue']) {
     assert.doesNotMatch(read(file), /:global\(\s*:root/, file)
   }
 })
@@ -230,14 +287,14 @@ test('paper looks the same as before: new tokens default to the literals they re
   assert.equal(token('--tint-brand-border'), token('--color-accent-green-border'))
   assert.equal(token('--color-accent-violet-border'), '#ddd6fe')
 
-  // The update notice keeps its fixed ink green in paper and only follows the role colour in 日知.
+  // The update notice keeps its fixed ink green in paper and only follows the role colour in 日知 and 明窗.
   const notice = read('src/ruoyu.common/frontend/shared/components/layout/PortalUpdateNotice.vue')
   assert.match(notice, /\.release-update \{[^}]*color: #fff;\s*background: #244b3a;/)
   assert.match(notice, /\.release-update:hover \{ background: #1d3f31; \}/)
-  assert.match(notice, /:root\[data-skin="rizhi"\] \.release-update \{[^}]*background: var\(--color-brand\);/)
+  assert.match(notice, /:root:is\(\[data-skin="rizhi"\], \[data-skin="mingchuang"\]\) \.release-update \{[^}]*background: var\(--color-brand\);/)
   const tutor = read('src/user_portal/frontend/src/components/AiTutor.vue')
   assert.match(tutor, /--tutor-mark-end: #24503f;/)
-  assert.match(tutor, /:root\[data-skin="rizhi"\] \.ai-tutor \{ --tutor-mark-end: var\(--color-brand-deep\); \}/)
+  assert.match(tutor, /:root:is\(\[data-skin="rizhi"\], \[data-skin="mingchuang"\]\) \.ai-tutor \{ --tutor-mark-end: var\(--color-brand-deep\); \}/)
   const recordCard = read('src/user_portal/frontend/src/components/RecordCard.vue')
   assert.match(recordCard, /linear-gradient\(135deg, #faf5ff 0%, #f3e8ff 100%\);\s*border: 1px solid #e9d5ff;/)
   assert.match(read('src/ruoyu.common/frontend/shared/components/layout/PortalShell.vue'), /box-shadow: 0 0 0 2px var\(--rail-badge-ring\);/)
@@ -258,7 +315,11 @@ test('the skin is chosen on 我的, in the account menu and in the console', () 
   assert.match(picker, /@change="setSkin\(option\.value\)"/)
   assert.match(picker, /\.skin-swatch--paper/)
   assert.match(picker, /\.skin-swatch--rizhi/)
+  assert.match(picker, /\.skin-swatch--mingchuang/)
+  assert.match(picker, /grid-template-columns: repeat\(3, /, 'one column per skin')
   const console = read('src/ruoyu.common/frontend/shared/components/layout/ConsoleShell.vue')
   assert.equal((console.match(/@click="toggleSkin"/g) || []).length, 2, 'the narrow top bar and the wide sidebar')
-  assert.match(console, /skin\.value === 'rizhi' \? '切换到纸墨皮肤' : '切换到日知皮肤'/)
+  // The console button steps through the skins in picker order: 纸墨 → 日知 → 明窗 → 纸墨.
+  assert.match(console, /const nextSkin = computed\(\(\) => SKIN_OPTIONS\[\(SKIN_OPTIONS\.findIndex\(option => option\.value === skin\.value\) \+ 1\) % SKIN_OPTIONS\.length\]\)/)
+  assert.match(console, /const skinToggleLabel = computed\(\(\) => `切换到\$\{nextSkin\.value\.label\}皮肤`\)/)
 })

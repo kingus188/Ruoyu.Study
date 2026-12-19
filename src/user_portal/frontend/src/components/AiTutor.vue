@@ -582,6 +582,6 @@ button:disabled { cursor: default; }
   .tutor-reasoning summary strong.is-live { animation: none; background: none; color: var(--color-brand); }
   .tutor-spinner { animation-duration: 2.4s; }
 }
-/* 日知: the mark ends on the role's deep colour instead of paper's dark green. */
-:root[data-skin="rizhi"] .ai-tutor { --tutor-mark-end: var(--color-brand-deep); }
+/* 日知 and 明窗: the mark ends on the role's deep colour instead of paper's dark green. */
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .ai-tutor { --tutor-mark-end: var(--color-brand-deep); }
 </style>

@@ -451,6 +451,24 @@ const handleClick = () => {
 .checkin-foot .meta { font-size: 11.5px; color: var(--color-text-tertiary); white-space: nowrap; }
 .checkin-foot .meta b { font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); }
 
+/* 明窗 from 900px: the homework list is a grid of cards (HomeworkList), so each card stacks its next
+   step under the title, on a hairline at the card's foot. */
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .homework-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "mark main" "trail trail";
+    align-items: start;
+    row-gap: 14px;
+    padding: 18px 18px 14px;
+  }
+  :root[data-skin="mingchuang"] .hw-trail {
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  :root[data-skin="mingchuang"] .kind-checkin .hw-trail { justify-content: space-between; }
+  :root[data-skin="mingchuang"] .hw-cta { border-radius: 10px; padding: 0 12px 0 14px; }
+}
+
 /* Phones: the mark shrinks, check-in days drop to their own line and the detail link keeps only its arrow. */
 @media (max-width: 767px) {
   .homework-card {

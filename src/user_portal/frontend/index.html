@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#f3efe6">
     <!-- Apply the stored skin before the first paint: @shared/utils/portalSkin.ts (skinBootScript). -->
-    <script>(function(){try{if(localStorage.getItem('portalSkin')==='rizhi'){document.documentElement.setAttribute('data-skin','rizhi');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f6f4ee')}}catch(e){}})()</script>
+    <script>(function(){try{var s=localStorage.getItem('portalSkin'),c=s==='rizhi'?'#f6f4ee':s==='mingchuang'?'#f3f4f9':'';if(c){document.documentElement.setAttribute('data-skin',s);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',c)}}catch(e){}})()</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>若愚智库</title>
   </head>

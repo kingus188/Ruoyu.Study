@@ -6,7 +6,7 @@
 
 ## Skins
 
-Run `node --test tests/frontend/portal-skin.test.cjs` after changing `ink-paper.css`, `console.css`, a portal `global.css`, a shell, an HTML entry, the skin picker or a page's 日知 layout. It needs only the student frontend's `npm ci` (for TypeScript). It covers the browser-local choice, the inline boot script in all four HTML entries, what makes 日知 a scheme of its own (palette, radii, shadows, the narrow rail and its page layouts), rail tokens and scoped skin selectors. See [Skins](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
+Run `node --test tests/frontend/portal-skin.test.cjs` after changing `ink-paper.css`, `console.css`, a portal `global.css`, a shell, an HTML entry, the skin picker or a page's 日知 or 明窗 layout. It needs only the student frontend's `npm ci` (for TypeScript). It covers the browser-local choice, the inline boot script in all four HTML entries, what makes 日知 and 明窗 schemes of their own (palette, radii, shadows, the rail and their page layouts), rail tokens and scoped skin selectors. See [Skins](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
 
 ## Homework creation and editing
 

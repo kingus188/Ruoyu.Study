@@ -442,6 +442,35 @@ defineExpose({
 .group-items > :deep(.homework-card:last-child) { border-radius: 0 0 15px 15px; }
 .group-items > :deep(.homework-card:only-child) { border-radius: 15px; }
 
+/* 明窗: each homework is its own white card, one column on a phone and two from 900px. */
+:root[data-skin="mingchuang"] .group-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+:root[data-skin="mingchuang"] .group-items > :deep(.homework-card) {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+  transition: box-shadow 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+@media (hover: hover) {
+  :root[data-skin="mingchuang"] .group-items > :deep(.homework-card:hover) {
+    background: var(--color-surface-elevated);
+    border-color: color-mix(in srgb, var(--color-brand) 28%, var(--color-border));
+    box-shadow: var(--shadow-hover);
+  }
+}
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+
 .content-fade-enter-active,
 .content-fade-leave-active {
   transition: opacity 0.2s var(--ease-out-quart);
