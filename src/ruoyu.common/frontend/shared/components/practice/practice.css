@@ -14,8 +14,7 @@
 .rp .rp-grow {flex:1; min-width:0}
 .rp .rp-end {margin-inline-start:auto}
 .rp svg {flex:none}
-.rp h2,.rp h3 {color:var(--ink);font-weight:650;line-height:1.4}
-.rp h2 {font-size:20px}
+.rp h3 {color:var(--ink);font-weight:650;line-height:1.4}
 .rp h3 {font-size:17px}
 .rp p,.rp dd {white-space:pre-wrap}
 .rp-muted,.rp-stats {color:var(--color-text-secondary);font-size:13px;font-weight:400}
@@ -29,15 +28,16 @@
 .rp :is(.rp-tag, .rp-index button):is([data-state="correct"],[data-state="completed"]) {color:var(--color-accent-green);background:var(--color-accent-green-bg)}
 .rp :is(.rp-tag, .rp-index button):is([data-state="wrong"],[data-state="failed"]) {color:var(--color-accent-red);background:var(--color-accent-red-bg)}
 .rp :is(.rp-tag, .rp-index button):is([data-state="uncertain"],[data-state="review"]) {color:var(--color-accent-yellow);background:var(--color-accent-yellow-bg)}
-.rp :is(input:not([type=checkbox],[type=file]),select,textarea,button:not(.rp-plain)),.rp-picker {
+/* Shared components placed inside (ListPagination) keep their own controls: :where() adds no specificity. */
+.rp :is(input:not([type=checkbox],[type=file]),select,textarea,button:not(.rp-plain)):not(:where(.list-pagination *)),.rp-picker {
   border:1px solid var(--line);background-color:var(--paper-high);border-radius:var(--radius-md);
   font:inherit;color:inherit;min-height:40px;max-width:100%;min-width:0;padding:7px 12px;
 }
-.rp :is(button,.rp-picker) {
+.rp :is(button,.rp-picker):not(:where(.list-pagination *)) {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   cursor:pointer;transition:background-color .2s var(--ease-out-quart),border-color .2s var(--ease-out-quart);
 }
-.rp button:not(.rp-plain),.rp .rp-picker {font-weight:600}
+.rp button:not(.rp-plain):not(:where(.list-pagination *)),.rp .rp-picker {font-weight:600}
 .rp button.rp-plain {border:0;background:none;color:inherit;text-align:left;font:inherit;justify-content:flex-start}
 .rp button.rp-flat {background:transparent;border-color:transparent;color:var(--color-brand-deep);padding:5px 7px}
 .rp button.rp-danger {color:var(--color-accent-red)}
@@ -47,12 +47,12 @@
   border-color:transparent;background:var(--color-brand);color:var(--color-on-brand);
   min-height:44px;padding-inline:18px;
 }
-.rp :is(button:disabled,.is-busy) {opacity:.5;cursor:default}
-.rp :is(button,select,input,textarea,summary):focus-visible,.rp-picker:focus-within {
+.rp :is(button:disabled,.is-busy):not(:where(.list-pagination *)) {opacity:.5;cursor:default}
+.rp :is(button,select,input,textarea,summary):focus-visible:not(:where(.list-pagination *)),.rp-picker:focus-within {
   outline:2px solid var(--color-brand);outline-offset:3px;
 }
 @media (hover:hover) {
-  .rp button:enabled:not(.rp-plain):hover {border-color:var(--color-brand-lighter)}
+  .rp button:enabled:not(.rp-plain):hover:not(:where(.list-pagination *)) {border-color:var(--color-brand-lighter)}
   .rp button.rp-flat:enabled:hover,.rp .rp-homework:hover {background-color:var(--color-surface-subtle)}
   .rp button.rp-primary:enabled:hover,.rp .rp-picker:not(.is-busy):hover {background-color:var(--color-brand-light)}
   .rp button.rp-stem:hover {color:var(--color-brand)}
@@ -84,6 +84,7 @@
 .rp-dialog main > .rp-wrap {padding-block:22px max(32px,env(safe-area-inset-bottom));gap:18px}
 .rp-dialog > :is(header,footer) {flex:none;background:var(--paper-high)}
 .rp-dialog > header {border-bottom:1px solid var(--line);padding-block:max(12px,env(safe-area-inset-top)) 12px}
+/* The window title is the shared .dialog-title; it only gains a two-line clamp here. */
 .rp-dialog > header h2 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rp-dialog button.rp-back {padding-left:0;gap:3px;margin-right:6px}
 .rp-dialog > footer {border-top:1px solid var(--line);padding-block:12px max(12px,env(safe-area-inset-bottom));box-shadow:var(--shadow-active)}
@@ -94,6 +95,8 @@
 .rp-options label:has(input[type=checkbox]) {border-radius:var(--radius-sm);background:var(--paper-high);padding:5px 10px;border:1px solid var(--line)}
 .rp-options label:has(:checked) {color:var(--color-brand-deep);background:var(--role-accent-soft);border-color:var(--color-brand-lighter)}
 .rp-dates {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+/* Pill rows end 8px above the next heading; a margin here would collapse into the heading's. */
+.rp-options .rp-dates {padding-bottom:8px}
 .rp .rp-dates input {padding:6px}
 .rp .rp-size {width:74px}
 
@@ -118,12 +121,14 @@
 .rp-actions {border-top:1px solid var(--color-border-subtle);padding-top:10px;gap:6px}
 .rp-actions button:first-child.rp-flat {padding-left:0}
 .rp-detail {width:100%;padding:12px 0}
-.rp-pager {justify-content:center;gap:18px}
 .rp-toolbar {
-  position:sticky;top:0;z-index:2;align-self:stretch;padding-block:8px;gap:8px;
-  background:var(--paper);box-shadow:0 6px 10px -10px var(--ink-muted);
+  position:sticky;top:calc(-1 * var(--stick-gap, 0px));z-index:2;align-self:stretch;padding-block:8px;gap:8px;
+  background:var(--paper);transition:box-shadow .2s var(--ease-out-quart);
 }
-.rp-book > .ip-alert {top:58px}
+.rp-toolbar.is-stuck {box-shadow:0 6px 10px -10px var(--ink-muted)}
+.rp-book > .ip-alert {top:calc(58px - var(--stick-gap, 0px))}
+/* Same text metrics as the body, so the pager matches the one under the plain mistake archive. */
+.rp-book > .rp-pages {margin-top:4px;font-size:15px;line-height:1.55}
 .rp-toolbar.is-batch {justify-content:flex-end}
 .rp-toolbar button.rp-primary {min-height:40px;box-shadow:var(--shadow-active)}
 .rp-records article {scroll-margin-block:74px}
@@ -210,11 +215,10 @@
 }
 @media(max-width:600px) {
   .rp-dialog > header {padding-block:max(6px,env(safe-area-inset-top)) 6px}
-  .rp-dialog > header h2 {font-size:17px}
   .rp-dialog main > .rp-wrap {gap:14px;padding-top:14px}
   .rp-dialog > footer {padding-block:9px max(9px,env(safe-area-inset-bottom))}
   .rp-dialog > footer .rp-row {gap:6px}
-  .rp button:not(.rp-plain),.rp .rp-picker {padding-inline:10px}
+  .rp button:not(.rp-plain):not(:where(.list-pagination *)),.rp .rp-picker {padding-inline:10px}
   .rp .rp-flat:not(.rp-plain) {padding-inline:5px}
   .rp button.rp-primary {padding-inline:14px}
   .rp .rp-field :is(input,textarea),.rp textarea {font-size:16px}

@@ -21,7 +21,7 @@ function harness({realEnums=false,realLogin=false}={}){
       }
       if (name === '@shared/components/practice/practice') return {}
       if(name==='@shared/utils/url')return {apiUrl:u=>u,resolveImageUrl:u=>u}
-  if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')}}
+  if(name==='@shared/utils/login')return realLogin?load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/utils/login.ts','utf8')):{requestLogin:async()=>{throw new Error('Unused login')},endBrowserSession:()=>undefined}
   if(name==='@shared/utils/portalSwitch'||name==='@shared/utils/sessionRefresh'){if(!cache.has(name))cache.set(name,load(fs.readFileSync(root+'/src/ruoyu.common/frontend/shared/'+name.slice(8)+'.ts','utf8')));return cache.get(name)}
   if(name==='@shared/composables/useStudentContext')return {STUDENT_CONTEXT_KEY:'fixture'}
   if(name==='@shared/composables/useToast')return {useToast:()=>({showToast:(...args)=>toasts.push(args)})}
@@ -81,6 +81,8 @@ for(const category of ['mistake'])test(`cold login directly into ${category} loa
 for(const category of ['mistake'])test(`real cold ${category} login initializes token before authenticated loading`,async()=>{
  const h=harness({realEnums:true,realLogin:true});h.auth.logout();const state=h.component('RecordList');state.activeCategory.value=category;const basic=h.basic(),errors=[],listener=error=>errors.push(error);process.on('unhandledRejection',listener)
  h.setHandler((url,init)=>url.includes('password-login')?new Response(JSON.stringify({success:true,accessToken:'e30.'+Buffer.from(JSON.stringify({exp:4102444800})).toString('base64')+'.fixture',isTeacher:true,userInfo:{userId:'fixture-teacher',subjects:[3,1]},students:[{id:student,name:'Alice',grade:8,isDefault:true}],hasStudent:true})):url.includes('enum-options')?new Response(JSON.stringify({subjects:[{value:3,displayName:'英语'},{value:1,displayName:'语文'}],grades:[],uploadStatuses:[],reviewStatuses:[]})):basic(url,init))
- try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes('mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle();assert.equal(h.requests.length,before)}finally{process.off('unhandledRejection',listener);h.dispose()}
+ try{await h.auth.login({method:'password',username:'fixture',password:'fixture'});await settle();assert.equal(h.auth.isLoggedIn.value,true);assert.equal(h.requests.filter(r=>r.url.includes('enum-options')).length,1);assert.equal(state.filteredSubjectOptions.value.length,2);assert.ok(h.requests.some(r=>r.url.includes('mistake/list')));assert.deepEqual(errors,[]);const before=h.requests.length;h.auth.logout();await settle()
+ // Logout only drops the agent-question grant for the old token; no archive request follows it.
+ assert.deepEqual(h.requests.slice(before).map(r=>r.url+' '+r.init?.method),['api/agent-questions/forget POST'])}finally{process.off('unhandledRejection',listener);h.dispose()}
 })
 

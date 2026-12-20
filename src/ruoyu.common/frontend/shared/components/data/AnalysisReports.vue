@@ -205,6 +205,7 @@ import type { EmendaFetcher } from '../../types/emenda'
 import { dayLabel, weekdayLabel } from '../../utils/dateTime'
 import { subjectName, subjects } from '../../utils/examArchive'
 import { vScrollFade } from '../../utils/scrollFade'
+import { useStickyBar } from '../../composables/useStickyBar'
 
 interface Report {
   id: string
@@ -284,22 +285,8 @@ let retryRead: (() => Promise<void>) | undefined
 let listScroll = 0
 let lastRow = ''
 function view() { return root.value?.closest('.portal-view') }
-// The portal view pads its top, so a bar stuck at top: 0 would leave that band open above it.
-// The bar sticks that much higher, flush with the view's edge, and casts a soft edge while stuck.
-const stuck = ref(false)
-const stickGap = ref(0)
-let scroller: Element | null | undefined
-function trackStick() {
-  const bar = root.value?.querySelector<HTMLElement>('.topline')
-  if (!bar || !scroller) { stuck.value = false; return }
-  stickGap.value = parseFloat(getComputedStyle(scroller).paddingTop) || 0
-  stuck.value = scroller.scrollTop > 0 && bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top <= 0.5
-}
-let stickFrame = 0
-function scheduleStick() {
-  cancelAnimationFrame(stickFrame)
-  stickFrame = requestAnimationFrame(trackStick)
-}
+// The bar sticks flush with the view's top edge and casts a soft edge while stuck.
+const { stuck, gap: stickGap, schedule: scheduleStick } = useStickyBar(() => root.value?.querySelector('.topline'))
 watch(detail, () => nextTick(scheduleStick))
 function retry() {
   return retryRead ? retryRead() : refresh()
@@ -429,14 +416,10 @@ function refresh() {
   return list(1)
 }
 onMounted(() => {
-  scroller = view()
-  scroller?.addEventListener('scroll', scheduleStick, { passive: true })
   void refresh()
 })
 onBeforeUnmount(() => {
   current?.abort()
-  cancelAnimationFrame(stickFrame)
-  scroller?.removeEventListener('scroll', scheduleStick)
 })
 defineExpose({ refresh })
 </script>
