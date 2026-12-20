@@ -130,3 +130,11 @@ The script stops the business stack before building, uses some floating image de
 The repository does not currently provide a platform-wide automated production promotion controller. Production execution must follow the recorded artifacts and procedures above; this policy does not claim that every rule is enforced by CI or Docker. Existing product publication triggers remain owned by each repository. Any workflow that can publish a prerelease to a stable alias must be corrected before that release is published.
 
 See the [test deployment guide](deploy-test/DEPLOY-AND-TEST.md) and [deployment boundary tests](../tests/deployment/README.md).
+
+## Managed portal sessions
+
+Optional for same-origin HTTPS portals. Defaults to disabled. Back up the databases, launch configuration, edge routes and prior images. Apply [schema.sql](../src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/Sessions/schema.sql) once. Both portal APIs need the same PostgreSQL store with schema usage and table DML only. Supply the same ConnectionStrings__PortalSession and PortalSession__Key (32 random bytes in Base64) from protected storage. Set PortalSession__Enabled=true in both APIs. Existing identity issuer, app credentials and context settings are reused. Keep the key stable across replicas and restarts. Never log cookies, bearer tokens, connection strings or request bodies.
+
+Preserve Origin, Sec-Fetch-Site, X-Portal-Session and Set-Cookie. Forward __Host-ruoyu-session only to each portal's password-login, sms-login, refresh, sso, session/logout and agent-questions selection/forget endpoints. Strip it before forwarding to other services including Chat. Keep the existing browser handoff and context cookies separate. Deploy APIs before web bundles. Previously signed-in clients retain their legacy flow until a new login.
+
+Verify a login without a browser refresh token, one rotation for concurrent portal and Chat requests, closed-tab use, multi-portal switching, logout during renewal and a drained revocation queue. On rollback fence active grants and drain revocations before reverting the portals and cookie rules. Managed clients must sign in again. Preserve the schema and encryption key until all grants and pending revocations have expired.

@@ -73,7 +73,7 @@ async function renew(portal: PortalRole, unusable: string | null, url: string,
   const keys = portalStorageKeys[portal]
   const adopt = (): SessionRenewal => {
     const access = storage.getItem(keys.access)
-    if (!storage.getItem(keys.refresh)) return { status: 'rejected' }
+    if (!storage.getItem(keys.refresh) && !storage.getItem(keys.session)) return { status: 'rejected' }
     return access && access !== unusable && !needsRenewal(access) && sameAccount(unusable, access)
       ? { status: 'renewed', accessToken: access } : { status: 'unavailable' }
   }
@@ -81,25 +81,27 @@ async function renew(portal: PortalRole, unusable: string | null, url: string,
   if (stored && stored !== unusable && !needsRenewal(stored))
     return sameAccount(unusable, stored) ? { status: 'renewed', accessToken: stored } : { status: 'unavailable' }
   const refreshToken = storage.getItem(keys.refresh)
-  if (!refreshToken) return { status: 'rejected' }
+  const managed = storage.getItem(keys.session)
+  if (!refreshToken && !managed) return { status: 'rejected' }
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), RENEW_REQUEST_TIMEOUT_MS)
   try {
     const response = await request(url, {
-      method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      method: 'POST', credentials: managed ? 'same-origin' : 'omit', cache: 'no-store', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', ...(managed ? { 'X-Portal-Session': managed } : {}) },
+      body: JSON.stringify(managed ? {} : { refreshToken }),
     })
     const data = response.ok ? await response.json().catch(() => null) : null
     // Logout, a new sign-in or another tab may have replaced the pair while this request ran;
     // a refused token that is no longer stored does not end the current session.
-    if (storage.getItem(keys.refresh) !== refreshToken) return adopt()
+    if (storage.getItem(keys.refresh) !== refreshToken || storage.getItem(keys.session) !== managed) return adopt()
     if (response.status === 401) return { status: 'rejected' }
     if (data?.success !== true || typeof data.accessToken !== 'string' || !data.accessToken.trim()
-      || typeof data.refreshToken !== 'string' || !data.refreshToken.trim()) return { status: 'unavailable' }
+      || (managed ? data.refreshToken || response.headers?.get('X-Portal-Session') !== managed : typeof data.refreshToken !== 'string' || !data.refreshToken.trim())) return { status: 'unavailable' }
     // SignaCore has consumed the old token: store the replacement pair, refresh token first.
-    storage.setItem(keys.refresh, data.refreshToken)
+    if (!sameAccount(unusable, data.accessToken)) return { status: 'unavailable' }
+    if (!managed) storage.setItem(keys.refresh, data.refreshToken)
     storage.setItem(keys.access, data.accessToken)
     return sameAccount(unusable, data.accessToken)
       ? { status: 'renewed', accessToken: data.accessToken } : { status: 'unavailable' }

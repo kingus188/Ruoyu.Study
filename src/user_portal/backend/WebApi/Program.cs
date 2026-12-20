@@ -1,4 +1,5 @@
 using Ruoyu.Study.PortalAuthBff.Shared.OpenAgent;
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared;
@@ -192,6 +193,7 @@ builder.Services.AddIdentitySmsActions();
 // Shared MistakeUploadBff controllers are discovered from the project reference; in User
 // Portal their per-request studentId must belong to the authenticated account.
 builder.Services.AddPortalAgent();
+builder.Services.AddPortalSessions(builder.Configuration);
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<StudentOwnershipFilter>();
@@ -291,6 +293,7 @@ app.UseEmendaNoStore();
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
+app.UsePortalSessions();
 app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();

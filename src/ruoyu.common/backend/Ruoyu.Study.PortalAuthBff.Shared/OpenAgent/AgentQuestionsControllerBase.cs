@@ -1,3 +1,5 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -39,9 +41,11 @@ public abstract partial class AgentQuestionsControllerBase(AgentGateway gateway)
     }
 
     [HttpPost("forget")]
-    public IActionResult Forget()
+    public async Task<IActionResult> ForgetAsync(CancellationToken ct)
     {
         gateway.Forget(Account, Source());
+        if (HttpContext.RequestServices.GetService<PortalSessionManager>() is { } manager)
+            await manager.ForgetAsync(Request,Account,ct);
         if (AgentContextStore.BrowserKey(Request, Account) is { } key) Contexts.Forget(key);
         return NoContent();
     }
@@ -117,7 +121,7 @@ public abstract partial class AgentQuestionsControllerBase(AgentGateway gateway)
                 Response.ContentType = "text/event-stream";
                 Response.Headers["X-Accel-Buffering"] = "no";
                 await AgentStream.CopyAsync(stream, Response, async () =>
-                    ContextValid() && (await ResolveAsync(studentId, subject, deadline.Token))?.ScopeId == selection.ScopeId, deadline.Token);
+                    await ContextValidAsync(deadline.Token) && (await ResolveAsync(studentId, subject, deadline.Token))?.ScopeId == selection.ScopeId, deadline.Token);
                 return new EmptyResult();
             }
             if (download)

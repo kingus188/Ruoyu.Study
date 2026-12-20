@@ -188,10 +188,15 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('authToken', data.accessToken)
     }
-    if (data.refreshToken) {
+    if (data.portalSession) {
+      localStorage.setItem('userPortalSession', data.portalSession)
+      localStorage.removeItem('userRefreshToken')
+    } else if (data.refreshToken) {
+      localStorage.removeItem('userPortalSession')
       localStorage.setItem('userRefreshToken', data.refreshToken)
     } else {
       localStorage.removeItem('userRefreshToken')
+      localStorage.removeItem('userPortalSession')
     }
     saveUserData()
 
@@ -201,7 +206,7 @@ export function useAuth() {
   }
 
   const logout = () => {
-    endBrowserSession()
+    endBrowserSession(localStorage.getItem('userPortalSession'), '/')
     if (authToken.value) void fetch('/api/agent-questions/forget', {
       method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
     }).catch(() => undefined)
@@ -218,6 +223,7 @@ export function useAuth() {
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
     localStorage.removeItem('userRefreshToken')
+    localStorage.removeItem('userPortalSession')
     localStorage.removeItem(USER_DATA_KEY)
   }
 
@@ -257,6 +263,7 @@ export function useAuth() {
       authToken.value = null
       localStorage.removeItem('authToken')
       localStorage.removeItem('userRefreshToken')
+      localStorage.removeItem('userPortalSession')
       localStorage.removeItem(USER_DATA_KEY)
     },
     signal: options.signal ?? undefined,
@@ -318,7 +325,7 @@ export function useAuth() {
 
   const restoreSession = async () => {
     const stored = localStorage.getItem('authToken')
-    if (!stored && !localStorage.getItem('userRefreshToken')) return
+    if (!stored && !localStorage.getItem('userRefreshToken') && !localStorage.getItem('userPortalSession')) return
 
     const session = {
       portal: 'student' as const,
@@ -328,6 +335,7 @@ export function useAuth() {
       expired: () => {
         localStorage.removeItem('authToken')
         localStorage.removeItem('userRefreshToken')
+        localStorage.removeItem('userPortalSession')
         localStorage.removeItem(USER_DATA_KEY)
         authToken.value = null
         isLoggedIn.value = false

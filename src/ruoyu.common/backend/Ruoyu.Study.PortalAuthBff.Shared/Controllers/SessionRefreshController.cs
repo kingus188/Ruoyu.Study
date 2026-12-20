@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -26,6 +28,19 @@ public sealed class SessionRefreshController(
         cancellationToken.ThrowIfCancellationRequested();
         if (Request.Headers["Sec-Fetch-Site"] == "cross-site")
             return Failure(StatusCodes.Status403Forbidden, "SESSION_REFRESH_FORBIDDEN", "请在本站页面中继续操作");
+        if (Request.Headers.ContainsKey(PortalSessionManager.Header))
+        {
+            var manager = HttpContext.RequestServices.GetService<PortalSessionManager>();
+            if (manager == null || !manager.SameOrigin(Request) || !string.IsNullOrEmpty(request.RefreshToken))
+                return StatusCode(403);
+            var id = PortalSessionManager.Session(Request);
+            var browser = PortalSessionManager.Browser(Request);
+            if (id == Guid.Empty || browser == "") return Unauthorized();
+            var row = await manager.GetAsync(id, browser, "", cancellationToken);
+            if (row == null) return Unauthorized();
+            Response.Headers[PortalSessionManager.Header] = row.Id.ToString("N");
+            return Ok(new { success = true, accessToken = manager.Access(row), expiresAt = new DateTimeOffset(row.Expires).ToUnixTimeSeconds() });
+        }
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
             return Failure(StatusCodes.Status400BadRequest, "REFRESH_TOKEN_REQUIRED", "登录已过期，请重新登录");
         try

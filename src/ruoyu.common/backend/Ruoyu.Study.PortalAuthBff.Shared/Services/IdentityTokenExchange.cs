@@ -83,7 +83,8 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
             ct.ThrowIfCancellationRequested();
             // Never retain upstream exception text or parser/body data.
             _logger.LogError("Identity token exchange operation failed.");
-            throw new HttpRequestException("Identity token endpoint request failed.");
+            throw new HttpRequestException(ex is HttpRequestException http ? http.HttpRequestError : HttpRequestError.Unknown,
+                "Identity token endpoint request failed.");
         }
     }
 

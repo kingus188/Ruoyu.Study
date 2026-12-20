@@ -493,3 +493,5 @@ Each Portal web build embeds its own build ID in the portal and console bundles 
 The four entries check on entry, when the page becomes visible, after a Vite preload error and every five minutes while visible. A failed check is silent. A changed ID enables an in-flow notice at the top of the content area once the page is idle at the top. Editing, modal operations, tutor and vocabulary sessions, worksheet drafts and submissions, audio playback and annotation suppress presentation. The notice fades in as a compact card with the title 发现新版本 and a short hint, which is hidden below 340px. The 更新 action spins its icon and reloads the current URL. 稍后 dismisses that release for the entry in the current tab.
 
 After building both frontends, run `node --test tests/frontend/portal-update.browser.cjs` with the repository's external Playwright runtime.
+
+Managed sessions use a per-portal handle and same-origin credentials. A successful server renewal must echo the same handle. Discard late results after logout or an account change. See [the contract](PortalAuthBff.md#managed-renewal-contract).

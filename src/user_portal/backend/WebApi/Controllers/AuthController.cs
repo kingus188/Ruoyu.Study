@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
@@ -139,6 +140,8 @@ public class AuthController : ControllerBase
             loginResult.Students = [];
             if (!loginResult.IsTeacher || membership.StudentPortalEnabled) await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
 
+            if (await PortalSessions.SaveAsync(HttpContext,response,false,cancellationToken))
+                loginResult.RefreshToken = null;
             BrowserSession.Complete(HttpContext, request, response);
             return Ok(loginResult);
         }
@@ -170,12 +173,12 @@ public class AuthController : ControllerBase
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Sso([FromBody] SsoRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.RefreshToken)) return BadRequest();
+        if (string.IsNullOrWhiteSpace(request.RefreshToken) && !Request.Headers.ContainsKey("X-Portal-Session")) return BadRequest();
         if (Request.Headers["Sec-Fetch-Site"] == "cross-site") return Forbid();
         try
         {
-            var response = await PortalSwitchGrant.ExchangeAsync(
-                _tokenExchange, User, request.RefreshToken, "user", cancellationToken);
+            var response = await PortalSessions.SwitchAsync(HttpContext,
+                _tokenExchange, request.RefreshToken, "user", cancellationToken);
             if (response == null) return Unauthorized();
             var membership = HttpContext.Items[typeof(TeacherMembership)] as TeacherMembership;
             var result = new LoginResponse
@@ -192,6 +195,11 @@ public class AuthController : ControllerBase
             await LoadStudentAccessAsync(result, response.UserInfo.UserId, cancellationToken);
             if (!result.StudentLookupConfirmed) return StatusCode(StatusCodes.Status503ServiceUnavailable);
             if (!result.Students!.Any(student => !string.IsNullOrWhiteSpace(student.Id))) return Forbid();
+            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            {
+                if (!await PortalSessions.SaveAsync(HttpContext,response,true,cancellationToken)) return Unauthorized();
+                result.RefreshToken = null;
+            }
             return Ok(result);
         }
         catch (HttpRequestException)

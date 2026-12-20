@@ -1,3 +1,5 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -86,6 +88,20 @@ public sealed class AgentContextStore(IConfiguration config) : IDisposable
             return;
         }
         var key = subject + ":" + browser;
+        if (ctx.RequestServices.GetService<PortalSessionManager>() is { } manager
+            && await manager.GetAsync(Guid.Empty, "", key, ctx.RequestAborted) is { } row)
+        {
+            if (row.ContextKey != key || row.Account != subject)
+            {
+                ctx.Response.StatusCode = 410;
+                return;
+            }
+            ctx.Items[typeof(PortalSessionStore.Row)] = row;
+            ctx.Items[typeof(Grant)] = key;
+            headers.Authorization = "Bearer " + manager.Access(row);
+            await next(ctx);
+            return;
+        }
         if (Read(key) is not { } grant)
         {
             ctx.Response.StatusCode = ctx.Request.RouteValues.ContainsKey("contextId") ? 410 : 204;
