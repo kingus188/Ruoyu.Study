@@ -67,3 +67,12 @@ export function pageWindow(current: number, count: number): number[] {
   const sorted = [...pages].filter(p => p >= 1 && p <= count).sort((a, b) => a - b)
   return sorted.flatMap((p, i) => (i > 0 && p - sorted[i - 1] > 1 ? [0, p] : [p]))
 }
+
+/**
+ * Subject values in the options' order, so a saved list reads like the grid. Values the options
+ * do not list (Student may report one) stay at the end instead of being dropped.
+ */
+export function orderSubjects(values: number[], options: ConsoleOption[]): number[] {
+  const known = options.map(o => o.value)
+  return [...known.filter(v => values.includes(v)), ...[...new Set(values)].filter(v => !known.includes(v))]
+}

@@ -1,9 +1,9 @@
 <template>
   <div class="subject-picker">
     <div class="picker-bar">
-      <span class="picker-count">已选 <b>{{ modelValue.length }}</b> / {{ options.length }}</span>
+      <span class="picker-count">已选 <b>{{ options.filter(o => modelValue.includes(o.value)).length }}</b> / {{ options.length }}</span>
       <span class="picker-tools">
-        <button type="button" class="cx-link" :disabled="disabled || modelValue.length === options.length" @click="emit('update:modelValue', options.map(o => o.value))">全选</button>
+        <button type="button" class="cx-link" :disabled="disabled || options.every(o => modelValue.includes(o.value))" @click="emit('update:modelValue', ordered([...modelValue, ...options.map(o => o.value)]))">全选</button>
         <button type="button" class="cx-link" :disabled="disabled || modelValue.length === 0" @click="emit('update:modelValue', [])">清空</button>
       </span>
     </div>
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { subjectGlyph, type ConsoleOption } from './students'
+import { orderSubjects, subjectGlyph, type ConsoleOption } from './students'
 
 const props = defineProps<{
   modelValue: number[]
@@ -40,16 +40,18 @@ const props = defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: number[]] }>()
 
-const names = (values: number[]) => props.options.filter(o => values.includes(o.value)).map(o => o.label)
-const opened = computed(() => props.baseline ? names(props.modelValue.filter(v => !props.baseline!.includes(v))) : [])
-const closed = computed(() => props.baseline ? names(props.baseline.filter(v => !props.modelValue.includes(v))) : [])
+// A subject Student reports but the options do not list keeps its value and reads as #value.
+const names = (values: number[]) => values.map(v => props.options.find(o => o.value === v)?.label ?? `#${v}`)
+const opened = computed(() => props.baseline ? names(ordered(props.modelValue.filter(v => !props.baseline!.includes(v)))) : [])
+const closed = computed(() => props.baseline ? names(ordered(props.baseline.filter(v => !props.modelValue.includes(v)))) : [])
+
+const ordered = (values: number[]) => orderSubjects(values, props.options)
 
 function toggle(value: number) {
   const next = props.modelValue.includes(value)
     ? props.modelValue.filter(v => v !== value)
     : [...props.modelValue, value]
-  // Keep the options' order, so the saved list reads the same way as the grid.
-  emit('update:modelValue', props.options.map(o => o.value).filter(v => next.includes(v)))
+  emit('update:modelValue', ordered(next))
 }
 </script>
 

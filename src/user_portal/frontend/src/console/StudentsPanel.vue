@@ -11,6 +11,11 @@
       </button>
     </div>
 
+    <div v-if="warning" class="cx-alert cx-alert-warn load-error" role="alert">
+      <span>{{ warning }}</span>
+      <button type="button" class="cx-link" @click="warning = ''">知道了</button>
+    </div>
+
     <div v-if="error" class="cx-alert load-error" role="alert">
       <span>{{ error }}</span>
       <button type="button" class="cx-link" :disabled="loading" @click="retry">重试</button>
@@ -301,6 +306,8 @@ const page = ref<ConsoleStudentPage | null>(null)
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
+// A change that only partly succeeded; it stays on the page until dismissed.
+const warning = ref('')
 const filters = reactive({ name: '', grade: 0 })
 // The filters of the last search; paging and reloads use these, not text typed since.
 const applied = reactive({ name: '', grade: 0 })
@@ -426,13 +433,22 @@ async function run(action: () => Promise<string>) {
   saving.value = true
   formError.value = ''
   try {
-    notice.value = await action()
+    const message = await action()
+    if (message) {
+      notice.value = message
+      warning.value = ''
+    }
     await load(page.value?.page ?? 1)
   } catch (e) {
     formError.value = consoleErrorMessage(e)
   } finally {
     saving.value = false
   }
+}
+
+/** Keeps the count beside the title right while a filter hides the unfiltered total. */
+function countChange(delta: number) {
+  if (totalAll.value !== null && (applied.name || applied.grade)) totalAll.value = Math.max(0, totalAll.value + delta)
 }
 
 function saveForm() {
@@ -455,9 +471,11 @@ function saveForm() {
       openSubjects: current.subjects,
     })
     form.value = null
-    return created.subjectsSaved
-      ? `已新建「${current.name.trim()}」`
-      : `已新建「${current.name.trim()}」，但开放学科没有保存成功，请在“开放学科”里重新设置`
+    countChange(1)
+    if (created.subjectsSaved) return `已新建「${current.name.trim()}」`
+    notice.value = ''
+    warning.value = `已新建「${current.name.trim()}」，但开放学科没有保存成功，请点击这名学生的开放学科重新设置`
+    return ''
   })
 }
 
@@ -477,6 +495,7 @@ function remove() {
   void run(async () => {
     await props.api.del(`/api/console/students/${current.id}`)
     deleting.value = null
+    countChange(-1)
     return `已删除「${current.name}」`
   })
 }

@@ -49,6 +49,14 @@ test('the pager lists every page when there are few, and keeps the ends and neig
   assert.deepEqual(pages(12, 12), [1, 0, 9, 10, 11, 12])
 })
 
+test('picked subjects follow the options order and keep subjects the options do not list', () => {
+  const { orderSubjects } = load()
+  const options = [{ value: 1, label: '语文' }, { value: 2, label: '数学' }, { value: 3, label: '英语' }]
+  assert.deepEqual([...orderSubjects([3, 1], options)], [1, 3])
+  assert.deepEqual([...orderSubjects([9, 2, 9], options)], [2, 9])
+  assert.deepEqual([...orderSubjects([], options)], [])
+})
+
 test('the students page searches as the administrator types and lists subject changes before saving', () => {
   const panel = read('StudentsPanel.vue')
   assert.match(panel, /watch\(\(\) => filters\.name,[\s\S]*?setTimeout\(search, SEARCH_DELAY\)/)
@@ -58,6 +66,9 @@ test('the students page searches as the administrator types and lists subject ch
   for (const label of ['`编辑 ${row.name}`', '`${row.name} 的登录账户`', '`删除 ${row.name}`', '`修改 ${row.name} 的开放学科（${subjectSummary(row.openSubjects)}）`']) {
     assert.ok(panel.includes(`:aria-label="${label}"`), label)
   }
+  // A create whose subjects failed stays on the page as a warning instead of a passing toast.
+  assert.match(panel, /if \(created\.subjectsSaved\) return[\s\S]*?warning\.value = `已新建/)
+  assert.match(panel, /<div v-if="warning" class="cx-alert cx-alert-warn/)
   const picker = read('SubjectPicker.vue')
   assert.match(picker, /新开放 \{\{ opened\.join\('、'\) \}\}/)
   assert.match(picker, /将关闭 \{\{ closed\.join\('、'\) \}\}/)
