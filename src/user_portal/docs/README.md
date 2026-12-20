@@ -13,3 +13,5 @@ User Portal 是面向学生用户的 BFF 服务，负责聚合前端访问入口
 | [development/](./development/README.md) | 开发执行支持 |
 | [api.md](./api.md) | 补充接口文档 |
 | [development/Deployment.md](./development/Deployment.md) | 部署说明 |
+
+- [Scoped agent questions](../../../docs/adr/0047-scoped-agent-questions.md)

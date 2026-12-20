@@ -739,3 +739,7 @@ From the 单元突击 card on 今日, students can choose a single textbook unit
 ## Mobile pull to refresh
 
 Homework and the mistake book support the gesture. The mistake book refreshes upload history (including the loaded pages), recognition progress and the confirmed archive while preserving selected photos. Start a single-finger downward drag at the top of the main scroll area and release after the prompt changes to 松手刷新. The page continues to follow the finger with increasing resistance past the release threshold. Moving back below it cancels the refresh. On release the page settles to the loading indicator or returns to rest. Reduced-motion mode skips the settling animation. A refresh keeps the current filters and selection. A second pull during the same refresh, scrolling back to the top, and gestures inside a dialog or drawer do not trigger another read.
+
+## Agent questions
+
+The eligible learner's 收录 page exposes 学习问答. The dialog uses the portal session, current learner and, for teachers, an assigned subject. It supports history, scoped search, attachments, cancellation and explicit recovery. A change of selection invalidates pending responses. See [ADR 0047](../../../../docs/adr/0047-scoped-agent-questions.md).

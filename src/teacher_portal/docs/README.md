@@ -11,3 +11,5 @@ Teacher Portal 是面向教师侧的门户服务，承接认证、错题审核�
 | [Integration/](./Integration/README.md) | 外部系统交互 |
 | [database/](./database/README.md) | 数据结构与数据主责 |
 | [development/](./development/README.md) | 开发执行支持 |
+
+- [Scoped agent questions](../../../docs/adr/0047-scoped-agent-questions.md)

@@ -200,6 +200,9 @@ export function useAuth() {
   }
 
   const logout = () => {
+    if (authToken.value) void fetch('/api/agent-questions/forget', {
+      method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
+    }).catch(() => undefined)
     sessionGeneration++
     dualPortalAccess.value = false
     studentLanding.value = 'ready'

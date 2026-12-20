@@ -182,6 +182,9 @@ export function useAuth() {
   }
 
   const logout = () => {
+    if (authToken.value) void fetch(apiUrl('api/agent-questions/forget'), {
+      method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
+    }).catch(() => undefined)
     sessionGeneration++
     isLoggedIn.value = false
     userInfo.value = null
