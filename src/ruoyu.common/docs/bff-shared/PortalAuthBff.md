@@ -487,3 +487,9 @@ assistant_portal 删除：`Callback_*`（3）/ `Sso_*`（5）/ `CheckAssistant_*
 | assistant_portal | 94 通过 / 0 失败 |
 
 三端 UT 全部通过，删除/瘦身未引入回归。
+
+### Optional browser single sign-on
+
+For same-origin HTTPS deployments, the BFF negotiates browser session support with the identity provider using the optional X-Browser-Session header on login options. The JSON schema stays unchanged. A Secure HttpOnly host cookie binds the browser to a fresh password or SMS grant. The login action sets a second short-lived HttpOnly cookie only after successful portal checks. Sign-in completes with POST /oauth2/session/bootstrap. Forward this route and its /logout subpath to the issuer, preserving the browser Origin. Restrict proof and ticket cookies to their consumers at the edge. Do not log cookie values.
+
+The portal receives no additional OAuth scopes. Refresh and portal switch operations never issue tickets. A failed handoff leaves the portal usable and requires interactive sign-in at the destination. Explicit logout ends the linked browser session and notifies same-origin tabs. Existing sign-ins must sign in again once. No new portal environment settings are needed.

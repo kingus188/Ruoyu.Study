@@ -1,5 +1,5 @@
 import { ref, provide, computed } from 'vue'
-import { requestLogin } from '@shared/utils/login'
+import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -182,6 +182,7 @@ export function useAuth() {
   }
 
   const logout = () => {
+    endBrowserSession()
     if (authToken.value) void fetch(apiUrl('api/agent-questions/forget'), {
       method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
     }).catch(() => undefined)

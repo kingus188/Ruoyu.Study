@@ -95,6 +95,7 @@ public sealed record IdentityTokenRequest(
     string? RefreshToken,
     string ClientType)
 {
+    public string? BrowserChallenge { get; init; }
     public IdentityTokenGrant Grant { get; init; } = !string.IsNullOrWhiteSpace(SmsCode)
         ? IdentityTokenGrant.Sms
         : IdentityTokenGrant.RefreshToken;
@@ -128,6 +129,9 @@ public sealed record IdentityTokenRequest(
 /// </summary>
 public sealed record IdentityTokenResponse
 {
+    [JsonIgnore] public string? BrowserSessionTicket { get; init; }
+    public override string ToString() => $"IdentityTokenResponse {{ Success = {Success} }}";
+
     [JsonIgnore]
     public IdentitySmsFailureReason? Reason { get; init; }
     public bool Success { get; init; }

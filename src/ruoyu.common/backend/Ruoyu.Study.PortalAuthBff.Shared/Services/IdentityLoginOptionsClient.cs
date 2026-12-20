@@ -32,6 +32,7 @@ public sealed class IdentityLoginOptionsClient(
 
             using var client = httpClientFactory.CreateClient(HttpClientName);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            if (uri.Scheme == "https") request.Headers.Add("X-Browser-Session", "1");
             request.Headers.Add("X-Admin-AppId", settings.AppId);
             request.Headers.Add("X-Admin-AppSecret", settings.AppSecret);
             deadline.Token.ThrowIfCancellationRequested();
@@ -73,7 +74,11 @@ public sealed class IdentityLoginOptionsClient(
             }
             CheckCancellation();
             return password.HasValue && sms.HasValue
-                ? new IdentityLoginOptions(password.Value, sms.Value) : Unavailable(cancellationToken);
+                ? new IdentityLoginOptions(password.Value, sms.Value)
+                {
+                    BrowserSessionSupported = uri.Scheme == "https" &&
+                        response.Headers.TryGetValues("X-Browser-Session", out var values) && values.SequenceEqual(["1"])
+                } : Unavailable(cancellationToken);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {

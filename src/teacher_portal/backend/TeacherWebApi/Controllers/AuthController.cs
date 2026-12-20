@@ -102,6 +102,7 @@ public class AuthController : PortalSsoControllerBase
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            request = BrowserSession.Bind(HttpContext, request);
             response = await TokenExchange.ExchangeAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (request.Grant == IdentityTokenGrant.Sms && !response.Success && response.Reason == IdentitySmsFailureReason.Disabled)
@@ -127,7 +128,10 @@ public class AuthController : PortalSsoControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
 
-        return await CompleteLoginAsync(response, userInfo, verifiedPhone, cancellationToken);
+        var result = await CompleteLoginAsync(response, userInfo, verifiedPhone, cancellationToken);
+        if (result is OkObjectResult { Value: TeacherLoginResponse { Success: true } })
+            BrowserSession.Complete(HttpContext, request, response);
+        return result;
     }
 
     protected override Task<IActionResult> CompleteSsoAsync(
