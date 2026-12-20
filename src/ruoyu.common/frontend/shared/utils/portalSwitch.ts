@@ -82,6 +82,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
       }
       throw new Error('无法保存登录状态，本次切换已取消')
     }
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', target)
     navigate(to.path)
     return true
   } finally {

@@ -48,7 +48,7 @@
     <template v-else>
       <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
         :key="[userInfo?.userId, selectedStudent.id, authToken].join(':')"
-        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" />
+        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" :launch="agentLaunch" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
       <template v-if="activeTab === 'mistakes' && collection === 'reports'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
@@ -196,6 +196,7 @@ import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import WorksheetArchive from './components/WorksheetArchive.vue'
 import ExamArchive from './components/ExamArchive.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import { useAgentContext } from '@shared/composables/useAgentContext'
 import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
@@ -251,6 +252,10 @@ const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector, showStudentSelector,
   showLogin, isRestoringSession, restoreSession, studentLanding, dualPortalAccess, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
+
+const agentLaunch = useAgentContext('student', () => [
+  authToken.value, userInfo.value?.userId, selectedStudent.value?.id, null, isRestoringSession.value,
+])
 const landingMessage = computed(() => ({
   ready: '', checking: '',
   noAccess: '当前账号暂无可用站点',

@@ -144,6 +144,7 @@ export function useAuth() {
       throw new Error('该账号暂无教师权限')
     }
 
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'teacher')
     sessionGeneration++
     isLoggedIn.value = true
     authToken.value = data.accessToken

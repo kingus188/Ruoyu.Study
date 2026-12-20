@@ -175,6 +175,7 @@ export function useAuth() {
     const data = await requestLogin<LoginResponse>(credentials, path => `/${path}`, signal)
     signal?.throwIfAborted()
 
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'student')
     sessionGeneration++
     studentLanding.value = 'checking'
     isLoggedIn.value = true
