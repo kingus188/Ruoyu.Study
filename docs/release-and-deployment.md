@@ -21,6 +21,10 @@ For Ruoyu.Study images deployed to `192.168.55.10`, use the release date in `Asi
 
 Pin the tagged image in the service startup script. In the deployment record, pair the exact image reference with the full Gitee `master` commit SHA used to build it and the image ID verified on the running container.
 
+### Portal API runtime
+
+Keep both API Dockerfiles on the same ASP.NET Core patch, Ubuntu release and OCI index digest. A cached `aspnet:10.0` may resolve to an earlier patch. Run `python3 tests/deployment/test-portal-api-runtime.py` after updating the pins. Before promotion, compare `dotnet --list-runtimes` in each candidate with the running API, including builds that override `ASPNET_IMAGE`. Stop on an unexpected downgrade and record the resolved digest and runtime versions.
+
 ### Portal web runtime
 
 Keep both frontend Dockerfiles on the same Nginx version, Alpine release and OCI index digest. Use that exact base when packaging existing portal assets offline. Run `python3 tests/deployment/test-console-nginx.py` and `python3 tests/deployment/test-console-nginx-runtime.py -v` with Docker before promotion. Compare `nginx -v` in each candidate with the running portal before cutover. Stop on an unexpected downgrade. Record the base digest and observed versions together with the portal source and image IDs.

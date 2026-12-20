@@ -211,6 +211,10 @@ dotnet test --configuration Release --verbosity normal
 
 ## 阶段3：Docker 镜像构建
 
+### Portal API runtime
+
+The Docker stage runs `python3 tests/deployment/test-portal-api-runtime.py` before building the portal images. It checks that the two final stages use the same digest-pinned ASP.NET Core runtime and meet the tested patch floor. This check can also run without Docker.
+
 ### Staff console HTTP regression
 
 Before image builds, this stage runs `python3 tests/deployment/test-console-nginx.py`
