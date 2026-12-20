@@ -22,10 +22,14 @@ Teachers managing a learner and assigned the paper subject can annotate any arch
 
 Both portals read the [page document and summary](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive). The student portal checks account mapping and exposes only GET for these resources. Marks are visible by default in inline and zoom views and can be hidden for comparison. A page without annotations still opens normally.
 
+Exam text scales with the paper in the editor and both viewers. **本页批注** repeats the visible page's text at reading size beneath the gallery. Hiding marks also hides this section. Switching pages clears the previous text while the next document loads.
+
 ## Linked mistakes
 
 The exam detail opens the confirmed mistake list with its exam ID. `GET /api/mistake/list?studentId=...&examId=...` uses the same filter for rows and total. `GET /api/mistake/{id}` includes an optional `sourceExam` with the ID and current title. Selecting it opens the original paper, including after task deletion. Untitled exams show 未命名试卷. Ordinary uploads and ambiguous historical sources have no exam link. A closed task reports completed review only when its archive state is known.
 
 ## Deployment
+
+For offline grading, see [manually reviewed exam images](../../../../docs/release-and-deployment.md#manually-reviewed-exam-images) for preflight checks and verification of the review links.
 
 Deploy Emenda with schema 43, mistake-http-v15 and emenda-extraction-v26 first. Upgrade both portal APIs before their web clients. Existing papers require no re-upload or annotation backfill. Follow the [staged rollout](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md#exact-page-checks). Back up the database and private bucket together. Audit and recover historical worksheets with Emenda before switching to this portal API and web app. Keep the configured service URL, API key, caller and student assertion signer. Each public page upload uses ordinary API ingress and has a 15 MiB cap.

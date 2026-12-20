@@ -14,6 +14,8 @@ Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platfo
 
 Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) supports a shared, editable annotation layer for linked students and assigned subjects. Emenda owns exam annotations, exam and worksheet records, original pages, display variants and optional analysis. Saving either kind of record completes the family upload.
 
+For manually graded papers, follow the [image reference checks](docs/release-and-deployment.md#manually-reviewed-exam-images) before importing results. Verify the review links through Emenda after the import.
+
 ## 子项目清单
 
 ### BFF 门户服务

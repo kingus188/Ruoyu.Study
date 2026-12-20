@@ -97,6 +97,18 @@ Apply only rows affected by the change. Deploy compatible additive contracts fir
 - Before rollback, check whether the previous application can read the current schema and configuration. If it cannot, stop affected writes and use the approved restore/forward-fix procedure; swapping the image alone is not a rollback.
 - Stop downstream rollout on failed readiness, authentication/ownership regressions, persistence failures or failed required business checks. Report the failing service, current state and recovery result; never report partial rollout as complete.
 
+## Manually reviewed exam images
+
+Keep the ordered page receipts and original bytes from the signed [exam archive](../src/user_portal/docs/modules/ExamArchive.md). Use the teacher portal's **在线批改** or its authorized [page annotation endpoint](../src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) for all grading marks. Read the current document and edit token before saving. Reload on conflict. Never flatten marks onto the paper, upload a graded replacement or change the archive page list during grading. Use original coordinates for every question crop.
+
+For an authorized offline import targeting Emenda schema 43 and extraction v26, use [the offline image checks](../script/ops/emenda_exam_images.py) before writing any files or rows. Recheck the generators against the deployed Emenda revision on upgrade. The helper supports one composed PNG per question with regions stacked in reading order.
+
+1. Capture the ordered page IDs and digests before grading. Verify page IDs and paths with `exam_page`. Use `question_image` for the picture handle and `picture_target` for its storage target. Preserve source IDs across page and region records.
+2. Pass the original ID and digest pairs as `archived_pages` to `validate_review` alongside the final sources, questions, item records and staged crops. Include the retained-file manifest used for full-size images. Recheck the original page list under the archive lock. Stop on any mismatch. Keep student records and image bytes out of this repository.
+3. After publication, read the exam analysis and the bound job through the authorized service. Match item IDs, pending states and counts. Read each original page and each item's thumbnail, detail, fullscreen and original links. Compare original byte counts and SHA-256 digests with the staged files. A successful object read alone leaves service ownership and path checks untested. Do not confirm or remove questions as a smoke test.
+
+Run `python3 tests/contracts/test_emenda_exam_images.py` for synthetic regression coverage. These checks only cover writers using the helper. They do not intercept arbitrary SQL.
+
 ## Existing tooling and enforcement limits
 
 `docs/deploy-test/scripts/rebuild-and-test.sh --environment test` is a **test-only full rebuild**. The environment argument is required before any Docker/configuration/database action; `production`, missing values and unknown arguments are rejected. It is an operator declaration, not host attestation: verify the actual target independently.

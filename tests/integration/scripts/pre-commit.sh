@@ -154,7 +154,8 @@ if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then
     CONTRACT_OPTIONS+=(--allow-additive)
 fi
 if ! python3 tests/contracts/check_mistake_http.py "${CONTRACT_OPTIONS[@]}" ||
-   ! python3 tests/contracts/test_mistake_http.py; then
+   ! python3 tests/contracts/test_mistake_http.py ||
+   ! python3 tests/contracts/test_emenda_exam_images.py; then
     FAILED_STAGE="阶段 0: Mistake HTTP contract"
     FAILED_ERROR="版本化契约或兼容差异门禁失败"
     FAILED_SUGGESTIONS+=("核对实际 origin/master 版本、provider/consumer fixtures 与明确兼容判断；破坏性变更须新版本并保留旧路径")

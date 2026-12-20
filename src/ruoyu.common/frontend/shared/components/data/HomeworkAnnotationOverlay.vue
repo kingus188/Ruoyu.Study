@@ -14,6 +14,7 @@ import { drawAnnotationMark, parseAnnotationDocument } from '@shared/utils/homew
 const props = withDefaults(defineProps<{
   documentJson?: string | null
   scale?: number
+  scaleText?: boolean
 }>(), {
   documentJson: null,
   scale: 1,
@@ -41,7 +42,7 @@ const redraw = () => {
   ctx.clearRect(0, 0, width, height)
   parseAnnotationDocument(props.documentJson).marks.forEach(mark => drawAnnotationMark(ctx, mark, width, height, {
     minimumLineWidth: 2,
-    minimumFontSize: 14,
+    minimumFontSize: props.scaleText ? 0 : 14,
   }))
 }
 

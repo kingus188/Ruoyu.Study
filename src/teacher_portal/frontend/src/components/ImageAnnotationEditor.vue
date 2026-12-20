@@ -149,6 +149,7 @@ interface SelectionTransform {
 const props = defineProps<{
   visible: boolean
   pageKey: string
+  scaleText?: boolean
   thumbnailUrl?: string
   loadPage: () => Promise<{ image: Blob; documentJson?: string; editToken?: string }>
   savePage: (documentJson: string, baseEditToken?: string) => Promise<string>
@@ -303,7 +304,7 @@ const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: nu
   const pixelRatio = width / Math.max(1, surfaceWidth.value)
   drawAnnotationMark(ctx, mark, width, height, {
     minimumLineWidth: 2 * pixelRatio,
-    minimumFontSize: 14 * pixelRatio,
+    minimumFontSize: props.scaleText ? 0 : 14 * pixelRatio,
   })
   if (!selected) return
 

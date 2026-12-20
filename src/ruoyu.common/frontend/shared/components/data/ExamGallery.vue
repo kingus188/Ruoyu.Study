@@ -10,7 +10,7 @@
     <RecordPhotoGallery v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
       @thumbnail-visible="loadThumbnail" @preview="zoom = true">
       <template #overlay>
-        <HomeworkAnnotationOverlay v-if="showMarks && currentDocument" :document-json="currentDocument" />
+        <HomeworkAnnotationOverlay v-if="showMarks && currentDocument" :document-json="currentDocument" scale-text />
       </template>
       <template #badge="{ index: i }">
         <span v-if="marked.has(i + 1)" class="mark-dot" :aria-label="`第 ${i + 1} 页有批注`" />
@@ -22,10 +22,14 @@
         </div>
       </template>
     </RecordPhotoGallery>
+    <section v-if="showMarks && notes.length" class="exam-notes" aria-label="本页批注">
+      <h4>本页批注</h4>
+      <p v-for="note in notes" :key="note.id">{{ note.text }}</p>
+    </section>
     <ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures :initial-index="index"
       :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-original="loadOriginal">
       <template #overlay="{ index: i, scale }">
-        <HomeworkAnnotationOverlay v-if="i === index && showMarks && currentDocument" :document-json="currentDocument" :scale="scale" />
+        <HomeworkAnnotationOverlay v-if="i === index && showMarks && currentDocument" :document-json="currentDocument" :scale="scale" scale-text />
       </template>
     </ImagePreview>
     <slot v-if="editing" name="editor" :page="pagePath(index)" :fetcher="fetcher" :thumbnail="pages[index] || thumbs[index]"
@@ -34,7 +38,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { parseAnnotationDocument } from '../../utils/homeworkAnnotation'
 import HomeworkAnnotationOverlay from './HomeworkAnnotationOverlay.vue'
 import { readExamAnnotation } from '../../utils/examAnnotation'
 import ImagePreview from './ImagePreview.vue'
@@ -55,6 +60,8 @@ const showMarks = ref(true)
 const editing = ref(false)
 const marked = ref(new Set<number>())
 const currentDocument = ref('')
+const notes = computed(() => parseAnnotationDocument(currentDocument.value).marks
+  .filter(mark => mark.type === 'text' && mark.text?.trim()))
 const annotationError = ref(false)
 const summaryError = ref(false)
 const pagePath = (i: number) => props.path + '/pages/' + (i + 1)
@@ -148,6 +155,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .exam-pages { min-width: 0; }
+.exam-notes { margin-top: 14px; padding: 12px 16px; background: var(--paper-high); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.exam-notes h4 { margin: 0; font-size: 14px; color: var(--ink-muted); }
+.exam-notes p { margin: 6px 0 0; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
 .annotation-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .annotation-actions button { margin-bottom: 10px; border: 1px solid var(--line); background: var(--paper-high); color: var(--ink-soft); font-size: 14px; padding: 8px 14px; border-radius: var(--radius-full); cursor: pointer; }
 .annotation-actions .edit-page { background: var(--color-brand); color: white; border-color: var(--color-brand); }
