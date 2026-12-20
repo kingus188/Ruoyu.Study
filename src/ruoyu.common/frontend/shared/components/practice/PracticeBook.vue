@@ -1,6 +1,6 @@
 <template>
-  <section v-if="book" class="rp rp-book rp-stack" ref="bookTop">
-    <div class="rp-row rp-toolbar" :class="{ 'is-batch': batch }">
+  <section v-if="book" class="rp rp-book rp-stack" ref="bookTop" :style="{ '--stick-gap': stickGap + 'px' }">
+    <div class="rp-row rp-toolbar" :class="{ 'is-batch': batch, 'is-stuck': stuck }">
       <span class="rp-grow rp-muted" v-if="!batch"
         >共 <b>{{ filtered.length }}</b> 道</span
       >
@@ -58,10 +58,16 @@
         </PracticeActions>
       </article>
     </div>
-    <nav v-if="pages > 1" class="rp-row rp-pager" aria-label="错题分页">
-      <button :disabled="page === 1" @click="turnPage(-1)">上一页</button>{{ page }} / {{ pages }}
-      <button :disabled="page === pages" @click="turnPage(1)">下一页</button>
-    </nav>
+    <ListPagination
+      v-if="pages > 1"
+      class="rp-pages"
+      :current-page="page"
+      :total-pages="pages"
+      :total-count="filtered.length"
+      count-unit="道"
+      label="错题分页"
+      @change="turnPage"
+    />
     <ConfirmDialog
       managed-focus
       confirm-btn-class="primary"
@@ -83,11 +89,9 @@
           ><input type="checkbox" :value="g" v-model="form.grades" />{{ grade(g) }}</label
         >
         <h3>收录时间</h3>
-        <div class="rp-row">
-          <label v-for="n in [7, 30]" :key="n"
-            ><input type="checkbox" v-model="form.periods" :value="n" />近 {{ n }} 天</label
-          >
-        </div>
+        <label v-for="n in [7, 30]" :key="n"
+          ><input type="checkbox" v-model="form.periods" :value="n" />近 {{ n }} 天</label
+        >
         <div class="rp-dates">
           <input aria-label="开始日期" type="date" v-model="form.start" />至<input
             aria-label="结束日期"
@@ -187,6 +191,8 @@ import PracticeIcon from './PracticeIcon.vue'
 import PracticeActions from './PracticeActions.vue'
 import PracticeStats from './PracticeStats.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import ListPagination from '../common/ListPagination.vue'
+import { useStickyBar } from '../../composables/useStickyBar'
 import { vImageState } from '@shared/utils/imageState'
 import { dayLabel, exactLabel, momentLabel } from '@shared/utils/dateTime'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -258,8 +264,10 @@ const initial = computed(
 const bookTop = ref<HTMLElement>()
 const filterPanel = ref<InstanceType<typeof PracticeDialog>>()
 const addingIds = ref<string[] | null>(null)
-function turnPage(step: number) {
-  page.value += step
+// The toolbar sticks flush with the portal view's top edge; its shadow shows only while stuck.
+const { stuck, gap: stickGap } = useStickyBar(() => bookTop.value?.querySelector('.rp-toolbar'))
+function turnPage(next: number) {
+  page.value = next
   bookTop.value?.scrollIntoView({ block: 'start' })
 }
 function toggleBatch() {
