@@ -9,10 +9,15 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
   let request: AbortController | undefined
   let lastSelection = ''
   let signedIn = false
+  // A watcher or bootstrap notification can supersede the first selection
+  // before its response arrives. Transfer its intent only within this login.
+  let initialToken: string | null = null
   const key = portalStorageKeys[portal]
 
   async function sync(prefer: boolean, login: boolean) {
     const [token, account, studentId, subject] = current()
+    if (login || initialToken !== token) initialToken = login ? token : null
+    const initial = !!token && initialToken === token
     request?.abort()
     launch.value = ''
     if (!token || !account || token !== localStorage.getItem(key.access)
@@ -30,18 +35,19 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
     }
     try {
       const selected = portal === 'teacher' && subject == null ? undefined : studentId
-      const response = await publish(key.path, token, { studentId: selected, subject, prefer })
+      const response = await publish(key.path, token, { studentId: selected, subject, prefer: initial || prefer })
       if (!response.ok) return
       const data = await response.json()
       signal.throwIfAborted()
       if (/^[a-f0-9]{64}$/.test(data.contextId)) launch.value = '/chat/#context=' + data.contextId
       // A fresh login rotates the browser generation. Rebind only a still-signed-in
       // sibling belonging to this account, without setting a new preference.
-      if (login) {
+      if (initial) {
         const sibling = portalStorageKeys[portal === 'teacher' ? 'student' : 'teacher']
         const other = localStorage.getItem(sibling.access)
         if (other && JSON.parse(localStorage.getItem(sibling.data) || 'null')?.userInfo?.userId === account)
           await publish(sibling.path, other, { prefer: false })
+        if (!signal.aborted && launch.value) initialToken = null
       }
     } catch {
       // Chat availability must never block the portal.
