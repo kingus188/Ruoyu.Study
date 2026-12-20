@@ -2,7 +2,7 @@ import type { EmendaRequestInit } from '@shared/types/emenda'
 import { hasDualPortalAccess } from '@shared/utils/portalAccess'
 import { switchPortal } from '@shared/utils/portalSwitch'
 import { ref, provide, computed } from 'vue'
-import { requestLogin } from '@shared/utils/login'
+import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { Student, UserInfo, LoginCredentials, LoginResponse, JwtPayload, PendingAction } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -200,6 +200,7 @@ export function useAuth() {
   }
 
   const logout = () => {
+    endBrowserSession()
     if (authToken.value) void fetch('/api/agent-questions/forget', {
       method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
     }).catch(() => undefined)

@@ -91,6 +91,7 @@ public class AuthController : ControllerBase
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            request = BrowserSession.Bind(HttpContext, request);
             var response = await _tokenExchange.ExchangeAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (request.Grant == IdentityTokenGrant.Sms && !response.Success && response.Reason == IdentitySmsFailureReason.Disabled)
@@ -138,6 +139,7 @@ public class AuthController : ControllerBase
             loginResult.Students = [];
             if (!loginResult.IsTeacher || membership.StudentPortalEnabled) await LoadStudentAccessAsync(loginResult, userId, cancellationToken);
 
+            BrowserSession.Complete(HttpContext, request, response);
             return Ok(loginResult);
         }
         catch (HttpRequestException)

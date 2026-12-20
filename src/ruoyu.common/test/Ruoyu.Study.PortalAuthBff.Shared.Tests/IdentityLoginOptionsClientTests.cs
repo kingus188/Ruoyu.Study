@@ -37,7 +37,7 @@ public sealed class IdentityLoginOptionsClientTests
             request.Method.Should().Be(HttpMethod.Get);
             request.RequestUri!.AbsoluteUri.Should().Be("https://identity.invalid/api/gateway/auth-capabilities");
             request.Content.Should().BeNull();
-            request.Headers.Select(x => x.Key).Should().BeEquivalentTo("X-Admin-AppId", "X-Admin-AppSecret");
+            request.Headers.Select(x => x.Key).Should().BeEquivalentTo("X-Admin-AppId", "X-Admin-AppSecret", "X-Browser-Session");
             request.Headers.GetValues("X-Admin-AppId").Single().Should().Be("app-canary");
             request.Headers.GetValues("X-Admin-AppSecret").Single().Should().Be("secret-canary");
             return Task.FromResult(Reply(200, Valid));
