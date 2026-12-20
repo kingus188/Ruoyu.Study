@@ -88,6 +88,8 @@ Start with an editable generated subject/date title. Use one title for the PDF a
 
 The catalog owns the per-question default, including initialization of historical records. In this paper alone, support direct numeric input, 5 mm decrement/increment, minimum 0 mm and reset to the catalog default. A literal zero is valid. Do not change the catalog.
 
+Each catalog picture has its own print width in millimeters. In the draft, students and teachers can enter a value from 1 to 182 mm, adjust in 5 mm steps or restore the catalog width independently for each image. Preserve proportions, image order and the placement of referenced option pictures. Fit oversized images within the printable bounds. Changes apply only to that draft and its resulting paper.
+
 - Fixed A4 portrait, single column. Number questions consecutively in selected order. Keep each question, its figures and answer space together. If the block fits a fresh page but not the remaining space, move it. Split only an oversized block. Provide `从新的一页开始` per question, off by default.
 - The header contains only the title and the unique page QR code. The footer contains paper number and current/total page numbers. Reserve the same header space in preview. Provide no answer PDF.
 - On `确认布置作业`, recheck the selected items against all other open assignments. Identify overlaps and allow either explicit continuation or removal from this paper and a fresh preview. This covers another author publishing after selection.

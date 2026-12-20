@@ -320,6 +320,7 @@ public class HomeworkStudentVisibilityTests
         _proxy.Paths.Should().Equal("api/homework/worksheets/previews");
         var data = JsonNode.Parse(_proxy.ForwardedBodies.Single())!;
         data["questions"]!.AsArray().Select(q => q!["id"]!.GetValue<Guid>()).Should().Equal(ids);
+        data["questions"]![0]!["pictures"]![0]!["printWidthMm"]!.GetValue<decimal>().Should().Be(67.5m);
         data.ToJsonString().Should().NotContain("PRIVATE");
     }
 
@@ -330,7 +331,9 @@ public class HomeworkStudentVisibilityTests
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
             body["ids"]!.AsArray().Select(i => i!.GetValue<Guid>()).Should().Equal(ids);
             return new(System.Net.HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(new {
-                data = ids.Select(id => new { id, question = new { id, subject = 2, content = "Stem", correctAnswer = "PRIVATE", analysis = "PRIVATE" } }) }) };
+                data = ids.Select(id => new { id, question = new { id, subject = 2, content = "Stem",
+                    pictures = new[] { new { key = "a", path = "test.png", printWidthMm = 67.5m } },
+                    correctAnswer = "PRIVATE", analysis = "PRIVATE" } }) }) };
         }
     }
 

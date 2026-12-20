@@ -83,6 +83,8 @@ For a single student's normal homework, enter the assignment title and open the 
 
 The picker runs in three steps: 浏览题库, 已选题单 and 预览 A4. The dialog is headed by the assignment title. Filters sit under the search field as compact pills, and 清除筛选 resets type, level, tag and text but keeps the grade. Each question card shows its type, level and grade. Short options sit side by side. Pressing 加入题单 again on an added card (已加入) removes it. The selected list keeps the keyboard on the moved question after 上移 / 下移, or on the next question after 移除. In the homework form, the 题库题单 section shows the question count and whether the A4 PDF has been previewed. Until it has, it states that the sheet must be previewed before the homework can be assigned.
 
+The teacher gateway forwards the ordered catalog pictures and their millimeter widths to the worksheet renderer. A picture keeps its aspect ratio within the available page or option width. Older catalogs without width metadata use 80 mm per picture.
+
 Preview the A4 PDF before publication. Changing the title, selection or order requires reviewing a new PDF. The receipt expires after 24 hours. Assignment details offer a download of the reviewed file. The teacher BFF requires `WorksheetCatalog:Url` (Quaestura's base URL) and the matching `WorksheetCatalog:ReaderKey`. It checks the managed student and teaching subject, resolves all selected IDs again and projects only printable fields. See [ADR-0039](../../../../../docs/adr/0039-question-bank-homework-worksheets.md).
 
 ## Attachments and assignment management

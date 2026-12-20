@@ -101,6 +101,27 @@
             <span v-if="item.spaceMm != null">留白 {{ mm(item) }} mm</span>
             <span v-if="item.breakBefore">从新的一页开始</span>
           </div>
+          <template v-if="layout">
+            <div v-for="(picture, index) in questions[item.id]?.pictures" :key="picture.key" class="rp-row rp-spacing">
+              <span>图 {{ index + 1 }} 打印宽度</span>
+              <div class="rp-stepper">
+                <button class="rp-flat" :aria-label="'图 ' + (index + 1) + ' 减少 5 毫米'"
+                  :disabled="widthMm(item, picture) <= 1"
+                  @click="setWidth(item, picture, Math.max(1, widthMm(item, picture) - 5))">−</button>
+                <input
+                  :aria-label="'图 ' + (index + 1) + ' 打印宽度毫米'"
+                  type="number" min="1" max="182" step="any"
+                  :value="widthMm(item, picture)"
+                  @change="editWidth(item, picture, $event)"
+                />mm
+                <button class="rp-flat" :aria-label="'图 ' + (index + 1) + ' 增加 5 毫米'"
+                  :disabled="widthMm(item, picture) >= 182"
+                  @click="setWidth(item, picture, Math.min(182, widthMm(item, picture) + 5))">＋</button>
+              </div>
+              <button v-if="item.pictureWidthsMm?.[picture.key] != null" class="rp-flat"
+                :aria-label="'图 ' + (index + 1) + ' 恢复默认'" @click="setWidth(item, picture, null)">恢复默认</button>
+            </div>
+          </template>
           <div v-if="layout" class="rp-row rp-spacing">
             <span>作答留白</span>
             <div class="rp-stepper">
@@ -269,6 +290,7 @@ import {
   subjects,
   type Book,
   type Choice,
+  type Picture,
   type Context,
   type List,
 } from './practice'
@@ -444,6 +466,26 @@ function toggle(i: Choice, event: Event) {
     return
   }
   i.selected = !i.selected
+  void save()
+}
+function widthMm(item: Choice, picture: Picture) {
+  return item.pictureWidthsMm?.[picture.key] ?? picture.printWidthMm
+}
+function editWidth(item: Choice, picture: Picture, event: Event) {
+  const input = event.target as HTMLInputElement
+  const width = input.valueAsNumber
+  if (!Number.isFinite(width) || width < 1 || width > 182) {
+    input.value = String(widthMm(item, picture))
+    error.value = '配图打印宽度应为 1 至 182 毫米'
+    return
+  }
+  setWidth(item, picture, width)
+}
+function setWidth(item: Choice, picture: Picture, width: number | null) {
+  const widths = { ...item.pictureWidthsMm }
+  if (width === null || width === picture.printWidthMm) delete widths[picture.key]
+  else widths[picture.key] = width
+  item.pictureWidthsMm = Object.keys(widths).length ? widths : null
   void save()
 }
 function mm(i: Choice) {

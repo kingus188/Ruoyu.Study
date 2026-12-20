@@ -26,12 +26,18 @@ export interface Source {
   collectedAt: string
   stats?: Stats
 }
+export interface Picture {
+  key: string
+  path: string
+  printWidthMm: number
+}
 export interface Question {
   id: string
   subject: number
   content: string
   options: string[]
   picturePaths: string[]
+  pictures?: Picture[]
   answerSpaceMm: number
 }
 export interface Choice {
@@ -39,6 +45,7 @@ export interface Choice {
   selected: boolean
   spaceMm: number | null
   breakBefore: boolean
+  pictureWidthsMm?: Record<string, number> | null
 }
 export interface List {
   subject: number

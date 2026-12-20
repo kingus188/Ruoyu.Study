@@ -79,7 +79,7 @@ public partial class HomeworkController
     private static JsonObject ProjectQuestion(JsonNode? question)
     {
         var dto = new JsonObject();
-        foreach (var field in new[] { "id", "subject", "grade", "type", "level", "content", "contentFormat", "options", "picturePaths" })
+        foreach (var field in new[] { "id", "subject", "grade", "type", "level", "content", "contentFormat", "options", "picturePaths", "pictures" })
             dto[field] = question?[field]?.DeepClone();
         return dto;
     }
