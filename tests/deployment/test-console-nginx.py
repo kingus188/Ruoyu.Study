@@ -5,6 +5,7 @@ Deployment mounts src/<portal>/conf/nginx.conf over the image's frontend/nginx.c
 carry the console locations.
 """
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -23,6 +24,17 @@ def block(text, header):
 class ConsoleNginx(unittest.TestCase):
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_portals_share_a_pinned_nginx_runtime(self):
+        runtimes = []
+        for portal in ("user", "teacher"):
+            text = self.read(f"src/{portal}_portal/frontend/Dockerfile")
+            runtime = re.findall(r"^FROM (\S+)", text, re.M)[-1]
+            match = re.fullmatch(r"nginx:(\d+\.\d+\.\d+)-alpine\d+\.\d+@sha256:[0-9a-f]{64}", runtime)
+            self.assertIsNotNone(match, runtime)
+            self.assertGreaterEqual(tuple(map(int, match[1].split("."))), (1, 31, 10), portal)
+            runtimes.append(runtime)
+        self.assertEqual(*runtimes)
 
     def test_staff_web_configs_forward_console_routes_unstripped(self):
         for portal in ["teacher"]:
