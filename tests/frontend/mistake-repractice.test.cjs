@@ -147,7 +147,13 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
     if (op === 'book')
       json = {
         records: records.map((r) => ({ ...r, added: draft.items.some((item) => item.id === r.questionId) })),
-        questions: records.map((r) => ({ id: r.questionId, content: r.statement, answerSpaceMm: 40 })),
+        questions: records.map((r) => ({
+          id: r.questionId, content: r.statement, answerSpaceMm: 40,
+          pictures: r.questionId === 'q0' ? [
+            { key: 'A'.repeat(64), printWidthMm: 80 },
+            { key: 'B'.repeat(64), printWidthMm: 35 },
+          ] : [],
+        })),
         lists: version ? [{ subject: 2, version, draft }] : [],
       }
     if (op === 'recommend') {
@@ -301,6 +307,17 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
   await panel.waitFor({ state: 'hidden' })
   assert.equal(draft.items.length, 3)
   await button('调整排版').click()
+  const width = page.getByLabel('图 2 打印宽度毫米')
+  assert.equal(await width.inputValue(), '35')
+  await width.fill('48.5')
+  await width.blur()
+  await page.getByText('已保存', { exact: true }).waitFor()
+  assert.equal(draft.items.find(item => item.id === 'q0').pictureWidthsMm['B'.repeat(64)], 48.5)
+  assert.equal(await page.getByLabel('图 1 打印宽度毫米').inputValue(), '80')
+  await page.getByLabel('图 2 恢复默认').click()
+  await page.getByText('已保存', { exact: true }).waitFor()
+  assert.equal(await width.inputValue(), '35')
+  assert.equal(draft.items.find(item => item.id === 'q0').pictureWidthsMm, null)
   const mm = page.getByLabel('作答留白毫米').first()
   await mm.fill('0')
   await mm.blur()

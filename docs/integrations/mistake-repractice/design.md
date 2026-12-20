@@ -8,11 +8,11 @@ The repository plan is in [mistake-repractice.md](../../../.agent/plans/mistake-
 
 | Order | Repository | Dependency and deliverable |
 |---|---|---|
-| 1 | Quaestura | Add the question spacing migration and administration, then expose the private batch reader. Explicit zero survives creation, editing and projection. |
+| 1 | Quaestura | Maintain question spacing and per-picture print widths. Expose ordered pictures with key, path and printWidthMm alongside picturePaths in the private batch reader. Explicit zero survives creation, editing and projection. |
 | 2 | Emenda | Use the existing catalog UUID link. Expose confirmed, caller-scoped sources, timestamps, statement previews and optional history. Preserve the v15 public contract. |
 | 3 | Studia | Reuse homework image staging and promotion. Restrict worker reads to a validated homework, student and part. |
 | 4 | AI Tutor | Validate trusted grading requests, solve using clean and handwritten pages, compare historical causes separately and support frozen reanalysis. No dependency on catalog answers. |
-| 5 | Exercita | Integrate 1–4. Own the list, PDF and page map, homework, durable grading queue, current result, to-do state and history. |
+| 5 | Exercita | Integrate 1–4. Own the list including optional pictureWidthsMm overrides keyed by the catalog picture key, PDF and page map, homework, durable grading queue, current result, to-do state and history. |
 | 6 | Ruoyu.Study | Authorize each command in the selected portal and replace standalone mistake printing. Merge published cards and to-dos into both portals. |
 | 7 | Verification | Run provider contracts, real database and rendering tests and both portal suites. Perform the environment acceptance checks below before rollout. |
 
