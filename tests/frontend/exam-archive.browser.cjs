@@ -38,7 +38,10 @@ async function run() {
       if (parts[1] === 'annotations') return ok({ positions: [1] })
       if (parts[3] === 'annotation') {
         assert.equal(req.method(), 'GET')
-        const marks = parts[2] === '1' ? [{ type: 'check', x: .5, y: .5, width: .01, color: '#dc2626' }] : []
+        const marks = parts[2] === '1' ? [
+          { type: 'check', x: .5, y: .5, width: .01, color: '#dc2626' },
+          { id: 'note', type: 'text', text: '先找出并联支路。', x: .2, y: .3, width: 0, fontSize: .018, color: '#dc2626' },
+        ] : []
         return ok({ document: { version: 1, marks }, editToken: 'saved' })
       }
       if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
@@ -101,9 +104,13 @@ async function run() {
     const viewer = page.locator('.exams .detail-image-wrapper')
     await viewer.locator('canvas').waitFor()
     assert.equal(await button('在线批改').count(), 0)
+    const notes = page.getByRole('region', { name: '本页批注' })
+    await notes.getByText('先找出并联支路。').waitFor()
     await button('隐藏批注').click()
+    await notes.waitFor({ state: 'detached' })
     assert.equal(await viewer.locator('canvas').count(), 0)
     await button('显示批注').click()
+    await notes.waitFor()
     await button('放大原卷').click()
     await page.locator('.preview-image-overlay canvas').waitFor()
     await button('关闭大图').click()
@@ -112,6 +119,7 @@ async function run() {
     await viewer.dispatchEvent('pointerdown', { ...touch, clientX: 270 })
     await viewer.dispatchEvent('pointerup', { ...touch, clientX: 110 })
     await page.locator('.record-photos').getByText('2 / 2', {exact:true}).waitFor()
+    await notes.waitFor({ state: 'detached' })
     await button('放大原卷').dispatchEvent('click')
     assert.equal(await button('关闭大图').isVisible(), false)
     await button('显示第 1 页').click()

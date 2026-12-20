@@ -1,5 +1,5 @@
 <template>
-  <ImageAnnotationEditor visible :page-key="page" :thumbnail-url="thumbnail" :image-index="index" :image-count="count"
+  <ImageAnnotationEditor visible scale-text :page-key="page" :thumbnail-url="thumbnail" :image-index="index" :image-count="count"
     :load-page="loadPage" :save-page="savePage" @navigate="navigate" @close="close" />
 </template>
 
