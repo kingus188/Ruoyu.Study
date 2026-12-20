@@ -155,30 +155,16 @@
           </tbody>
         </table>
       </div>
-      <nav v-if="page && page.total > 0" class="cx-pager" aria-label="分页">
-        <span class="cx-num">第 {{ rangeStart }}–{{ rangeEnd }} 名，共 {{ page.total }} 名</span>
-        <span v-if="pageCount > 1" class="cx-pager-nav">
-          <button type="button" class="cx-btn pager-step" :disabled="loading || page.page <= 1" aria-label="上一页" @click="load(page.page - 1)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-          </button>
-          <template v-for="(n, i) in pageWindow(page.page, pageCount)" :key="n || `gap-${i}`">
-            <span v-if="n === 0" class="pager-gap" aria-hidden="true">…</span>
-            <button
-              v-else
-              type="button"
-              class="pager-num cx-num"
-              :class="{ 'is-current': n === page.page }"
-              :aria-current="n === page.page ? 'page' : undefined"
-              :aria-label="`第 ${n} 页`"
-              :disabled="loading"
-              @click="n !== page.page && load(n)"
-            >{{ n }}</button>
-          </template>
-          <button type="button" class="cx-btn pager-step" :disabled="loading || page.page >= pageCount" aria-label="下一页" @click="load(page.page + 1)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-          </button>
-        </span>
-      </nav>
+      <ConsolePager
+        v-if="page"
+        :page="page.page"
+        :page-size="PAGE_SIZE"
+        :shown="page.items.length"
+        :total="page.total"
+        unit="名"
+        :disabled="loading"
+        @go="load"
+      />
     </div>
 
     <!-- Create and edit share the profile fields; only creation links accounts and opens subjects. -->
@@ -269,17 +255,7 @@
 
     <StudentAccountsDialog :api="api" :student="accountsFor" @close="accountsFor = null" @changed="load(page?.page ?? 1)" />
 
-    <Teleport to="body">
-      <Transition name="students-toast">
-        <div v-if="notice" class="students-toast" role="status">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/></svg>
-          <span>{{ notice }}</span>
-          <button type="button" class="toast-close" aria-label="关闭提示" @click="notice = ''">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-          </button>
-        </div>
-      </Transition>
-    </Teleport>
+    <ConsoleToast v-model="notice" />
   </section>
 </template>
 
@@ -288,11 +264,13 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import AccountSearch from '@shared/components/console/AccountSearch.vue'
+import ConsolePager from './ConsolePager.vue'
+import ConsoleToast from './ConsoleToast.vue'
 import { avatarTone, useConsoleCopy } from '@shared/composables/useConsoleCopy'
 import StudentAccountsDialog from './StudentAccountsDialog.vue'
 import SubjectPicker from './SubjectPicker.vue'
 import {
-  accountLabel, formatDate, gradeParts, optionLabel, pageWindow, relativeDay, subjectGlyph,
+  accountLabel, formatDate, gradeParts, optionLabel, relativeDay, subjectGlyph,
   type ConsoleAccount, type ConsoleOption, type ConsoleStudentPage, type ConsoleStudentRow,
 } from './students'
 
@@ -300,7 +278,6 @@ const props = defineProps<{ api: ConsoleApi }>()
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY = 300
-const NOTICE_TIME = 4500
 const options = ref<{ grades: ConsoleOption[], subjects: ConsoleOption[] } | null>(null)
 const page = ref<ConsoleStudentPage | null>(null)
 const loading = ref(false)
@@ -324,12 +301,8 @@ const saving = ref(false)
 const formError = ref('')
 let loadSequence = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 const { copied, failed, copy } = useConsoleCopy()
-const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / PAGE_SIZE)))
-const rangeStart = computed(() => page.value ? (page.value.page - 1) * PAGE_SIZE + 1 : 0)
-const rangeEnd = computed(() => page.value ? rangeStart.value + page.value.items.length - 1 : 0)
 const gradeLabel = (value: number) => optionLabel(options.value?.grades ?? [], value)
 const gradeOf = (value: number) => gradeParts(gradeLabel(value))
 const subjectLabel = (value: number) => optionLabel(options.value?.subjects ?? [], value)
@@ -349,11 +322,6 @@ watch(() => filters.name, (value) => {
   clearTimeout(searchTimer)
   if (value.trim() === applied.name) return
   searchTimer = setTimeout(search, SEARCH_DELAY)
-})
-
-watch(notice, (value) => {
-  clearTimeout(noticeTimer)
-  if (value) noticeTimer = setTimeout(() => { notice.value = '' }, NOTICE_TIME)
 })
 
 async function loadOptions() {
@@ -520,7 +488,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   clearTimeout(searchTimer)
-  clearTimeout(noticeTimer)
 })
 </script>
 
@@ -925,55 +892,6 @@ onBeforeUnmount(() => {
   outline-offset: -2px;
 }
 
-/* ---------- Pager ---------- */
-
-.cx-pager-nav {
-  gap: 4px;
-}
-
-.pager-step {
-  width: 30px;
-  padding: 0;
-}
-
-.pager-num {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.pager-num:hover:not(:disabled):not(.is-current) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--color-text-primary);
-}
-
-.pager-num.is-current {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper-high);
-  font-weight: 600;
-  cursor: default;
-}
-
-.pager-num:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
-
-.pager-gap {
-  min-width: 18px;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
 /* ---------- Dialogs ---------- */
 
 .form-row {
@@ -1020,69 +938,6 @@ onBeforeUnmount(() => {
 
 .dialog-gap {
   margin-top: 14px;
-}
-
-/* ---------- Toast ---------- */
-
-.students-toast {
-  position: fixed;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  left: 50%;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(520px, calc(100vw - 32px));
-  padding: 10px 10px 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--paper-high) 14%, transparent);
-  border-radius: 12px;
-  background: var(--ink);
-  box-shadow: var(--shadow-elevated);
-  color: var(--paper-high);
-  font-size: 13.5px;
-  line-height: 1.5;
-  transform: translateX(-50%);
-}
-
-.students-toast > svg {
-  flex: none;
-  color: color-mix(in srgb, var(--color-accent-green) 55%, var(--paper-high));
-}
-
-.toast-close {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  margin-left: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: color-mix(in srgb, var(--paper-high) 70%, transparent);
-  cursor: pointer;
-}
-
-.toast-close:hover {
-  background: color-mix(in srgb, var(--paper-high) 12%, transparent);
-  color: var(--paper-high);
-}
-
-.toast-close:focus-visible {
-  outline: 2px solid var(--paper-high);
-  outline-offset: 1px;
-}
-
-.students-toast-enter-active,
-.students-toast-leave-active {
-  transition: opacity 0.22s ease, transform 0.3s var(--ease-out-quart, ease);
-}
-
-.students-toast-enter-from,
-.students-toast-leave-to {
-  opacity: 0;
-  transform: translate(-50%, 12px);
 }
 
 /* ---------- Narrow screens ---------- */
@@ -1230,10 +1085,6 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
-  .cx-pager {
-    flex-direction: column;
-    gap: 8px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1244,8 +1095,6 @@ onBeforeUnmount(() => {
     opacity: 0.5;
   }
 
-  .students-toast-enter-active,
-  .students-toast-leave-active,
   .filter-strip {
     transition: none;
     animation: none;

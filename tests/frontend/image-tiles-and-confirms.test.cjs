@@ -89,7 +89,7 @@ const serverTiles = {
   'src/ruoyu.common/frontend/shared/components/data/UploadRecordDetail.vue': 2,
   'src/teacher_portal/frontend/src/console/MistakesPanel.vue': 1,
   'src/teacher_portal/frontend/src/components/AssignmentAttachmentEditor.vue': 1,
-  'src/user_portal/frontend/src/console/UploadDetailDialog.vue': 1,
+  'src/user_portal/frontend/src/console/UploadDetailDialog.vue': 2,
 }
 for (const [file, count] of Object.entries(serverTiles)) {
   test(`${path.basename(file)} marks its server images for the shared tile states`, () => {

@@ -87,3 +87,57 @@ export function formatDateTime(iso: string | null): string {
   if (Number.isNaN(time)) return iso
   return new Date(time + 8 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')
 }
+
+const STATUS_TONES: Record<number, string> = { 1: 'cx-status--warn', 2: 'cx-status--info', 3: 'cx-status--info', 4: 'cx-status--danger', 5: 'cx-status--muted' }
+
+export function uploadStatusTone(status: number): string {
+  return STATUS_TONES[status] ?? 'cx-status--muted'
+}
+
+/** A student id typed or pasted into the filter. */
+export const STUDENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** 今天 16:15, 昨天 09:20, 12-03 08:15 this year, 2025-12-03 before; Beijing time. */
+export function shortDateTime(iso: string | null, nowMs = Date.now()): string {
+  if (!iso) return '—'
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return iso
+  const local = new Date(time + 8 * 3600_000).toISOString()
+  const today = new Date(nowMs + 8 * 3600_000).toISOString()
+  const dayOf = (value: string) => Math.floor(Date.parse(value.slice(0, 10)) / 86400_000)
+  const clock = local.slice(11, 16)
+  const days = dayOf(today) - dayOf(local)
+  if (days === 0) return `今天 ${clock}`
+  if (days === 1) return `昨天 ${clock}`
+  if (local.slice(0, 4) === today.slice(0, 4)) return `${local.slice(5, 10)} ${clock}`
+  return local.slice(0, 10)
+}
+
+/** Each pending or created group gets one of these colors, in order. */
+export const GROUP_TONES = 6
+
+/** Which group (1-based) holds each image position; an image belongs to one group at most. */
+export function groupOfImages(groups: ReadonlyArray<Pick<AssignGroup, 'imageIndices'>>): Map<number, number> {
+  const owners = new Map<number, number>()
+  groups.forEach((group, i) => group.imageIndices.forEach(index => { if (!owners.has(index)) owners.set(index, i + 1) }))
+  return owners
+}
+
+/** Positions between two clicks (both included), for shift-click selection. */
+export function positionsBetween(from: number, to: number): number[] {
+  const [low, high] = from <= to ? [from, to] : [to, from]
+  return Array.from({ length: high - low + 1 }, (_, i) => low + i)
+}
+
+/** 1、2、3、5 → 1–3、5 */
+export function positionRuns(positions: number[]): string {
+  const sorted = [...new Set(positions)].sort((a, b) => a - b)
+  const runs: string[] = []
+  for (let i = 0; i < sorted.length;) {
+    let j = i
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++
+    runs.push(j - i >= 2 ? `${sorted[i]}–${sorted[j]}` : sorted.slice(i, j + 1).join('、'))
+    i = j + 1
+  }
+  return runs.join('、')
+}
