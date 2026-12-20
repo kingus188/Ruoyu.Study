@@ -22,7 +22,7 @@ public class TestBase : IClassFixture<CustomWebApplicationFactory>, IDisposable
         });
     }
 
-    protected string GenerateJwtToken(string userId = "test-user-id", string username = "test-user")
+    protected string GenerateJwtToken(string userId = "test-user-id", string username = "test-user", string clientId = "test")
     {
         var claims = new[]
         {
@@ -30,6 +30,7 @@ public class TestBase : IClassFixture<CustomWebApplicationFactory>, IDisposable
             new Claim(ClaimTypes.Name, username),
             new Claim("sub", userId),
             new Claim("unique_name", username),
+            new Claim("client_id", clientId),
             new Claim("auth_method", "Test")
         };
 

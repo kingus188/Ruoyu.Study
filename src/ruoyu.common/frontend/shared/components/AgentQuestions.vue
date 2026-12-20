@@ -3,6 +3,7 @@
   <dialog ref="dialog" aria-label="学习问答" @close="reset">
     <header>
       <strong>{{ name }} · 学习问答</strong>
+      <a v-if="launch" :href="launch" target="_blank" rel="noopener noreferrer">打开 Chat</a>
       <select v-if="subjects" class="ip-select" v-model="subject" aria-label="任教学科" @change="changeSubject">
         <option v-for="id in allowedSubjects" :key="id" :value="id">{{ labels?.[id] }}</option>
       </select>
@@ -44,17 +45,20 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 interface Message { role: string; content: string; fileIds?: string[] }
 interface Conversation { conversationId: string; title?: string; messages?: Message[] }
 const props = defineProps<{
+  launch?: string
+  activeSubject?: number | null
   studentId: string
   name?: string
   subjects?: number[]
   labels?: Record<number, string>
   fetcher: (url: string, options?: RequestInit) => Promise<Response>
 }>()
+const emit = defineEmits<{ subject: [number] }>()
 const root = '/api/agent-questions/'
 const enabled = ref(false)
 const dialog = ref<HTMLDialogElement>()
@@ -83,7 +87,7 @@ async function refreshAccess() {
     signal.throwIfAborted()
     if (props.subjects) {
       allowedSubjects.value = props.subjects.filter(id => data.subjects?.includes(id))
-      if (!allowedSubjects.value.includes(subject.value || 0)) subject.value = allowedSubjects.value[0]
+      subject.value = allowedSubjects.value.find(id => id === props.activeSubject) ?? allowedSubjects.value[0]
     }
     enabled.value = data.enabled === true && (!props.subjects || !!subject.value)
     if (!enabled.value) dialog.value?.close()
@@ -91,7 +95,10 @@ async function refreshAccess() {
 }
 onMounted(refreshAccess)
 onBeforeUnmount(stop)
-function open() { dialog.value?.showModal() }
+function open() {
+  if (subject.value != null && props.activeSubject !== subject.value) emit('subject', subject.value)
+  dialog.value?.showModal()
+}
 function stop() {
   operation.abort()
   if (running) void props.fetcher(running, { method: 'POST' }).catch(() => undefined)
@@ -106,7 +113,16 @@ function reset() {
   messages.value = []
   records.value = []
 }
-function changeSubject() { reset() }
+function changeSubject() {
+  reset()
+  if (subject.value != null) emit('subject', subject.value)
+}
+watch(() => props.activeSubject, id => {
+  if (id != null && id !== subject.value && allowedSubjects.value.includes(id)) {
+    reset()
+    subject.value = id
+  }
+})
 async function run(task: (signal: AbortSignal) => Promise<void>) {
   stop()
   operation = new AbortController()

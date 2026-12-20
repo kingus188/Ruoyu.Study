@@ -13,7 +13,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.OpenAgent;
 [ApiController]
 [Authorize]
 [Route("api/agent-questions")]
-public abstract class AgentQuestionsControllerBase(AgentGateway gateway) : ControllerBase
+public abstract partial class AgentQuestionsControllerBase(AgentGateway gateway) : ControllerBase
 {
     public sealed record Callback([property: JsonPropertyName("user_id")] string UserId);
     protected string Account => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
@@ -42,6 +42,7 @@ public abstract class AgentQuestionsControllerBase(AgentGateway gateway) : Contr
     public IActionResult Forget()
     {
         gateway.Forget(Account, Source());
+        if (AgentContextStore.BrowserKey(Request, Account) is { } key) Contexts.Forget(key);
         return NoContent();
     }
 
@@ -64,6 +65,11 @@ public abstract class AgentQuestionsControllerBase(AgentGateway gateway) : Contr
         var route = ControllerContext.ActionDescriptor.AttributeRouteInfo!.Template!;
         string path = route.Split("agent-questions/", StringSplitOptions.None)[^1]
             .Replace("{id}", id, StringComparison.Ordinal);
+        return await ExecuteAsync(path, studentId, subject, ct);
+    }
+
+    private async Task<IActionResult> ExecuteAsync(string path, string studentId, int? subject, CancellationToken ct)
+    {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromMinutes(5));
         try
@@ -111,7 +117,7 @@ public abstract class AgentQuestionsControllerBase(AgentGateway gateway) : Contr
                 Response.ContentType = "text/event-stream";
                 Response.Headers["X-Accel-Buffering"] = "no";
                 await AgentStream.CopyAsync(stream, Response, async () =>
-                    (await ResolveAsync(studentId, subject, deadline.Token))?.ScopeId == selection.ScopeId, deadline.Token);
+                    ContextValid() && (await ResolveAsync(studentId, subject, deadline.Token))?.ScopeId == selection.ScopeId, deadline.Token);
                 return new EmptyResult();
             }
             if (download)

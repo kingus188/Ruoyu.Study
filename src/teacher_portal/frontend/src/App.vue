@@ -32,8 +32,8 @@
     <template v-else>
       <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
         :key="[userInfo?.userId, selectedStudent.id, authToken, teacherSubjects.join()].join(':')"
-        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch"
-        :subjects="teacherSubjects" :labels="SUBJECT_NAMES" />
+        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" :launch="agentLaunch"
+        :subjects="teacherSubjects" :labels="SUBJECT_NAMES" :active-subject="selectedSubject" @subject="setSelectedSubject" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
       <template v-if="activeTab === 'mistakes' && collection === 'reports'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
@@ -148,6 +148,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import { useAgentContext } from '@shared/composables/useAgentContext'
 import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import ExerciseAssignment from './components/ExerciseAssignment.vue'
@@ -182,6 +183,10 @@ const {
   showLogin, isRestoringSession, logout, selectStudent, restoreSession, teacherSubjects, selectedSubject, setSelectedSubject, apiFetch,
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
+
+const agentLaunch = useAgentContext('teacher', () => [
+  authToken.value, userInfo.value?.userId, selectedStudent.value?.id, selectedSubject.value, isRestoringSession.value,
+])
 
 const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.value?.id : undefined, apiFetch, true)
 const { homeworkBadge, refreshBadges } = useNavBadges()

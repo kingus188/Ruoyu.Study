@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -111,9 +113,15 @@ public sealed class AgentGateway(IConfiguration config, IHttpClientFactory clien
 
 public static class AgentGatewayRegistration
 {
+    public static IApplicationBuilder UseAgentContext(this IApplicationBuilder app)
+        => app.Use((HttpContext ctx, RequestDelegate next) =>
+            ctx.GetEndpoint()?.Metadata.GetMetadata<AgentProviderAttribute>() == null ? next(ctx)
+                : ctx.RequestServices.GetRequiredService<AgentContextStore>().RestoreAsync(ctx, next));
+
     public static IServiceCollection AddPortalAgent(this IServiceCollection services)
     {
         services.AddSingleton<AgentGateway>();
+        services.AddSingleton<AgentContextStore>();
         services.AddHttpClient("AgentToken", client => client.Timeout = TimeSpan.FromSeconds(12))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddHttpClient("AgentRouter", client => client.Timeout = TimeSpan.FromSeconds(60))

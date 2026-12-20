@@ -291,6 +291,7 @@ app.UseEmendaNoStore();
 app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
+app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();
 

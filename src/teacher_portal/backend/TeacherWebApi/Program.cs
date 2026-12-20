@@ -297,6 +297,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseAdminConsole();
+app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();
 
