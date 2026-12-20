@@ -1,8 +1,8 @@
 import type { PortalRole } from './portalAccess'
 
 export const portalStorageKeys = {
-  student: { path: '/', access: 'authToken', refresh: 'userRefreshToken', data: 'userData' },
-  teacher: { path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
+  student: { session: 'userPortalSession', path: '/', access: 'authToken', refresh: 'userRefreshToken', data: 'userData' },
+  teacher: { session: 'teacherPortalSession', path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
 } as const
 const pending = new Map<PortalRole, string>()
 // A portal handoff that does not answer within this budget is aborted and retried by the caller.
@@ -29,19 +29,20 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
   const from = portalStorageKeys[source], to = portalStorageKeys[target]
   if (!from || !to || pending.get(source) === accessToken) return true
   const refreshToken = storage.getItem(from.refresh)
-  if (!accountId || !accessToken || !refreshToken) return false
+  const session = storage.getItem(from.session)
+  if (!accountId || !accessToken || (!refreshToken && !session)) return false
   if (storage.getItem(from.access) !== accessToken) throw new Error('账号已变化，请重新登录')
   const targetAccess = storage.getItem(to.access), targetRefresh = storage.getItem(to.refresh)
-  const current = () => storage.getItem(from.access) === accessToken && storage.getItem(from.refresh) === refreshToken
+  const current = () => storage.getItem(from.session) === session && storage.getItem(from.access) === accessToken && storage.getItem(from.refresh) === refreshToken
     && storage.getItem(to.access) === targetAccess && storage.getItem(to.refresh) === targetRefresh
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), SWITCH_REQUEST_TIMEOUT_MS)
   pending.set(source, accessToken)
   try {
     const response = await request(`${to.path}api/auth/sso`, {
-      method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      method: 'POST', credentials: session ? 'same-origin' : 'omit', cache: 'no-store', signal: controller.signal,
+      headers: { ...(session ? { 'X-Portal-Session': session } : {}), Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: session ? '' : refreshToken }),
     }).catch(() => { throw new Error('切换暂时不可用，请稍后重试') })
     if (!current()) throw new Error('账号已变化，本次切换已取消')
     if (response.status === 401) return false
@@ -51,16 +52,17 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     if (!response.ok) throw new Error('切换暂时不可用，请稍后重试')
     const data = await response.json().catch(() => { throw new Error('切换结果校验失败，请重试') })
     if (!current()) throw new Error('账号已变化，本次切换已取消')
+    const nextSession = response.headers?.get('X-Portal-Session')
     if (data?.success !== true || data.userInfo?.userId !== accountId
       || typeof data.accessToken !== 'string' || !data.accessToken.trim()
-      || typeof data.refreshToken !== 'string' || !data.refreshToken.trim()
+      || (session ? !nextSession || !/^[a-f0-9]{32}$/.test(nextSession) : typeof data.refreshToken !== 'string' || !data.refreshToken.trim())
       || data.isTeacher !== true
       || (target === 'student' && (data.studentPortalEnabled !== true || data.studentLookupConfirmed !== true
         || !Array.isArray(data.students) || !data.students.some((student: { id?: string }) => typeof student?.id === 'string' && student.id.trim()))))
       throw new Error('切换结果校验失败，请重新登录')
     const writes = new Map<string, string | null>([
       [to.data, JSON.stringify({ userInfo: data.userInfo, students: data.students || [], hasStudent: data.hasStudent !== false, isTeacher: data.isTeacher })],
-      [to.refresh, data.refreshToken],
+      [to.refresh, session ? null : data.refreshToken], [to.session, nextSession || null],
     ])
     if (target === 'teacher') {
       writes.set('teacherSubjects', JSON.stringify(data.userInfo.subjects || []))
@@ -72,7 +74,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
     writes.set(to.access, data.accessToken)
     if (remember) writes.set(preferenceKey(accountId), target)
     // A completed handoff must not silently sign the teacher back in after teacher-site logout.
-    for (const key of [from.access, from.refresh, from.data, 'lastSelectedStudentId']) writes.set(key, null)
+    for (const key of [from.access, from.refresh, from.session, from.data, 'lastSelectedStudentId']) writes.set(key, null)
     const previous = new Map([...writes.keys()].map(key => [key, storage.getItem(key)]))
     try {
       for (const [key, value] of writes) value === null ? storage.removeItem(key) : storage.setItem(key, value)

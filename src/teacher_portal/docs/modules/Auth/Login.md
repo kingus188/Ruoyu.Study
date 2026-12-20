@@ -58,3 +58,7 @@ dotnet test Tests/TeacherWebApi.Tests.csproj --configuration Release
 ```
 
 文档修改后在仓库根运行 `python3 tests/documentation/check_docs.py`。真实 SignaCore 账户配置和部署联测属于运维配置，不由本能力测试代办。
+
+## Managed browser sessions
+
+When [managed sessions](../../../../../docs/adr/0048-managed-portal-sessions.md) are enabled a new same-origin browser login stores a portal handle instead of a refresh token. Chat can renew the published grant after the portal tab closes. Explicit portal logout ends the linked browser session for both portals. A rejected refresh ends the affected portal grant. Existing sign-ins retain their previous renewal path.

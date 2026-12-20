@@ -1,4 +1,5 @@
 using Ruoyu.Study.PortalAuthBff.Shared.OpenAgent;
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using Ruoyu.Study.AdminConsole;
 using Ruoyu.Study.LoginQuotes;
 using Ruoyu.Study.PortalAuthBff.Shared.Emenda;
@@ -191,6 +192,7 @@ builder.Services.AddSingleton<IRoleStore, TeacherRoleStore>();
 // Shared mistake review/upload controllers only require an authenticated user by default and all
 // portals accept the same audience; require a verified staff member of this portal for them (IKMFVO).
 builder.Services.AddPortalAgent();
+builder.Services.AddPortalSessions(builder.Configuration);
 builder.Services.AddControllers(options => options.AddStaffPortalAuthorization(
     typeof(MistakeReviewController).Assembly,
     typeof(UploadRecordController).Assembly));
@@ -297,6 +299,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseAdminConsole();
+app.UsePortalSessions();
 app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();

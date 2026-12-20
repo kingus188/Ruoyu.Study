@@ -419,3 +419,32 @@ test('LoginLanding disables sign-in and says the session is being restored while
   assert.match(button(busy), />正在恢复登录…</)
   assert.match(busy, /aria-live="polite"[^>]*>检测到上次的登录，正在自动恢复</)
 })
+
+for (const [portal, handle] of [['teacher', 'teacherPortalSession'], ['student', 'userPortalSession']]) {
+  test(portal + ' managed renewal uses a browser binding and never persists a refresh credential', async () => {
+    const old = jwt(-10), fresh = jwt(7200), id = 'a'.repeat(32)
+    const f = fixture(portal, { [keys[portal][0]]: old, [handle]: id })
+    const { renewSession } = loadModule()
+    const renew = () => renewSession(portal, old, './api/auth/refresh', f.request, f.storage)
+    f.respond(() => {
+      const response = json(200, { success: true, accessToken: fresh })
+      response.headers.set('X-Portal-Session', id)
+      return response
+    })
+    await Promise.all([renew(), renew(), renew()])
+    assert.equal(f.calls.length, 1)
+    const { init } = f.calls[0]
+    assert.equal(init.credentials, 'same-origin')
+    assert.equal(init.headers['X-Portal-Session'], id)
+    assert.equal(init.body, '{}')
+    assert.equal(f.map.get(f.access), fresh)
+    assert.equal(f.map.has(f.refresh), false)
+    f.map.set(f.access, old)
+    f.respond(() => {
+      f.map.clear()
+      return json(200, { success: true, accessToken: fresh })
+    })
+    assert.equal((await renew()).status, 'rejected')
+    assert.equal(f.map.size, 0)
+  })
+}

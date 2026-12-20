@@ -21,8 +21,23 @@ async function updateBrowserSession(logout: boolean): Promise<void> {
   }
 }
 
-export function endBrowserSession(): void {
-  if (localStorage.getItem(capability) === '1') pendingLogout = updateBrowserSession(true)
+export function endBrowserSession(session?: string | null, prefix = '/'): void {
+  if (session) {
+    // Start the server-side fence before discarding the browser's local handles.
+    const revoke = fetch(prefix + 'api/auth/session/logout', {
+      method: 'POST', credentials: 'same-origin', keepalive: true, redirect: 'error',
+      headers: { 'X-Portal-Session': session }, signal: AbortSignal.timeout(10000),
+    })
+    for (const key of ['authToken', 'teacherAuthToken', 'teacherRefreshToken', 'userRefreshToken',
+      'userData', 'teacherData', 'userPortalSession', 'teacherPortalSession', 'teacherSubjects',
+      'lastSelectedStudentId', 'teacherSelectedSubject', 'teacherLastSelectedStudentId']) localStorage.removeItem(key)
+    localStorage.setItem('portal-session-ended', String(Date.now()))
+    pendingLogout = revoke.then(response => {
+      if (!response.ok) throw new Error('Sign-out failed')
+    }).catch(() => {
+      window.alert('服务器退出未确认，请检查网络并重新登录后退出。')
+    }).then(() => updateBrowserSession(true))
+  } else if (localStorage.getItem(capability) === '1') pendingLogout = updateBrowserSession(true)
 }
 
 const invalidResponse = '服务器响应异常，请稍后重试'
@@ -119,7 +134,7 @@ export async function requestLogin<T>(
   try {
     response = await fetch(resolveUrl(`api/auth/${passwordMode ? 'password' : 'sms'}-login`), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
+      headers: { 'Content-Type': 'application/json', ...headers, 'X-Portal-Session': 'managed' },
       body: JSON.stringify(body),
       signal,
     })
@@ -166,6 +181,18 @@ export async function requestLogin<T>(
   const subjects = (info as { subjects?: unknown }).subjects
   if (subjects != null && (!Array.isArray(subjects) || subjects.some(subject => typeof subject !== 'number'))) {
     throw new Error(invalidResponse)
+  }
+  const managed = response.headers?.get('X-Portal-Session')
+  if (managed && /^[a-f0-9]{32}$/.test(managed)) {
+    result.portalSession = managed
+    const previous = localStorage.getItem('portal-session-account')
+    if (previous && previous !== info.userId) {
+      for (const key of ['authToken', 'teacherAuthToken', 'teacherRefreshToken', 'userRefreshToken',
+        'userData', 'teacherData', 'userPortalSession', 'teacherPortalSession', 'teacherSubjects',
+        'lastSelectedStudentId', 'teacherSelectedSubject', 'teacherLastSelectedStudentId']) localStorage.removeItem(key)
+      localStorage.setItem('portal-session-ended', String(Date.now()))
+    }
+    localStorage.setItem('portal-session-account', info.userId)
   }
   const handoff = response.headers?.get('X-Browser-Session')
   if (handoff === '1' || handoff === 'unavailable') {

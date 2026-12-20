@@ -61,3 +61,7 @@ dotnet test Tests/WebApi.Tests.csproj --configuration Release
 ## Teacher accounts
 
 Password and SMS sign-in, restored sessions, student operation admission, and the teacher handoff follow the [portal access contract](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md#同域连续切换契约). Only teachers with an explicit student portal grant and a linked learner can choose either site. The account menu lists the available sites and marks the current one. Selecting the other site opens a confirmation for a one-time switch or a remembered default. The teacher entry in the student profile uses the same confirmation.
+
+## Managed browser sessions
+
+When [managed sessions](../../../../../docs/adr/0048-managed-portal-sessions.md) are enabled a new same-origin browser login stores a portal handle instead of a refresh token. Chat can renew the published grant after the portal tab closes. Explicit portal logout ends the linked browser session for both portals. A rejected refresh ends the affected portal grant. Existing sign-ins retain their previous renewal path.

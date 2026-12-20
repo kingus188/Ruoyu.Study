@@ -20,9 +20,11 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
     request = new AbortController()
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
     async function publish(path: string, access: string, body: object) {
+      const session = localStorage.getItem(path === key.path ? key.session :
+        portalStorageKeys[portal === 'teacher' ? 'student' : 'teacher'].session)
       return fetch(path + 'api/agent-questions/selection', {
         method: 'POST', redirect: 'error', signal, cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+        headers: { ...(session ? { 'X-Portal-Session': session } : {}), Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
     }
@@ -68,7 +70,12 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
     // issued under the old generation even when the student did not change.
     void sync(false, false)
   }
+  function invalidate(event: StorageEvent) {
+    if (event.key === 'portal-session-ended' && current()[0]) window.location.reload()
+  }
+  window.addEventListener('storage', invalidate)
   onBeforeUnmount(() => {
+    window.removeEventListener('storage', invalidate)
     request?.abort()
     channel?.close()
   })
