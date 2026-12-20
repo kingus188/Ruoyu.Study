@@ -37,7 +37,7 @@
             <option v-for="(name, i) in subjects.slice(1)" :key="name" :value="i + 1">{{ name }}</option>
           </select>
         </label>
-        <span>设置后，关联的任课教师可查看原卷。</span>
+        <span>设置后，关联的任课教师可查看原卷、批注和评分。</span>
       </div>
       <p v-if="error" class="ip-alert" role="alert">{{ error }}</p>
       <section v-if="analysisCounts" class="analysis" aria-labelledby="analysis-heading">
@@ -69,7 +69,7 @@
     </button>
     <header class="form-head">
       <h2>编辑考试资料</h2>
-      <p class="hint">各项均可留空。设置学科后，关联的任课教师可查看原卷。</p>
+      <p class="hint">各项均可留空。设置学科后，关联的任课教师可查看原卷、批注和评分。</p>
     </header>
     <form class="sheet ip-panel" @submit.prevent="saveDetails">
       <fieldset :disabled="busy">
@@ -82,10 +82,7 @@
             </select></label>
             <label>考试日期<input v-model="date" type="date" :data-empty="!date || undefined" /></label>
           </div>
-          <div class="pair">
-            <label>实得分<input v-model="score" type="number" step="any" min="0" placeholder="选填" /></label>
-            <label>满分<input v-model="maxScore" type="number" step="any" min="0" placeholder="选填" /></label>
-          </div>
+          <ExamScoreFields v-if="editing" v-model="scores" />
         </div>
         <p v-if="error" class="ip-alert" role="alert">{{ error }}</p>
         <button class="primary">{{ busy ? '正在保存…' : '保存资料' }}</button>
@@ -106,9 +103,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { ArchiveDraft, worksheetPageUploader } from '@shared/composables/worksheetPages'
+import ExamScoreFields from '@shared/components/data/ExamScoreFields.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
-import { subjects, type Exam, type AnalysisCounts } from '@shared/utils/examArchive'
+import { subjects, copyScores, scoreError, type ExamScore, type Exam, type AnalysisCounts } from '@shared/utils/examArchive'
 import RecordList from './RecordList.vue'
 import WorksheetPhotoUpload from './WorksheetPhotoUpload.vue'
 
@@ -145,9 +143,8 @@ const showMistakes = ref(false)
 let generation = 0
 const title = ref(''),
   examSubject = ref<number | null>(null),
-  date = ref(''),
-  score = ref<number | string>(''),
-  maxScore = ref<number | string>('')
+  date = ref('')
+const scores = ref<ExamScore>({ score: null, maxScore: null })
 const uploadPages = worksheetPageUploader()
 const draft = ref(new ArchiveDraft())
 const uploadStatus = ref('')
@@ -188,6 +185,7 @@ async function json<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await request(url, options)
   if (response.status === 409 && options?.method === 'PUT' && url === base + '/' + admissionId.value)
     draft.value.conflict(await response.json().catch(() => null))
+  if (response.status === 409 && url.endsWith('/details')) throw new Error('成绩已更新，请返回列表重新打开试卷。')
   if (!response.ok)
     throw new Error(
       response.status === 403
@@ -206,18 +204,8 @@ function formDetails() {
     title: title.value.trim() || null,
     subject: examSubject.value,
     examDate: date.value || null,
-    score: score.value === '' ? null : Number(score.value),
-    maxScore: maxScore.value === '' ? null : Number(maxScore.value),
+    ...scores.value,
   }
-}
-function scoresValid() {
-  const { score, maxScore } = formDetails()
-  if ((score != null && score < 0) || (maxScore != null && maxScore <= 0) ||
-      (score != null && maxScore != null && score > maxScore)) {
-    error.value = '实得分不能为负，满分须大于零。两项都填写时，实得分不能超过满分。'
-    return false
-  }
-  return true
 }
 async function save() {
   if (busy.value || !photos.value.length) return
@@ -288,8 +276,7 @@ function editDetails() {
   title.value = exam.title ?? ''
   examSubject.value = exam.subject
   date.value = exam.examDate ?? ''
-  score.value = exam.score ?? ''
-  maxScore.value = exam.maxScore ?? ''
+  scores.value = copyScores(exam)
   editing.value = true
   error.value = ''
   showTop()
@@ -303,12 +290,13 @@ function assignSubject(event: Event) {
   const input = event.target as HTMLSelectElement
   const exam = selected.value
   if (!exam || !input.value) return
-  const { title, examDate, score, maxScore } = exam
-  void updateDetails({ title, examDate, score, maxScore, subject: Number(input.value) })
+  const { title, examDate } = exam
+  void updateDetails({ title, examDate, ...copyScores(exam), subject: Number(input.value) })
   input.value = ''
 }
 async function saveDetails() {
-  if (scoresValid()) await updateDetails(formDetails())
+  error.value = scoreError(scores.value)
+  if (!error.value) await updateDetails(formDetails())
 }
 async function updateDetails(details: ReturnType<typeof formDetails>) {
   const exam = selected.value
@@ -316,10 +304,10 @@ async function updateDetails(details: ReturnType<typeof formDetails>) {
   busy.value = true
   error.value = ''
   try {
-    await json(base + '/' + exam.id + '/details', {
+    const savedScores = await json<ExamScore>(base + '/' + exam.id + '/details', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
     })
-    Object.assign(exam, details)
+    Object.assign(exam, details, savedScores)
     browser.value?.markChanged()
     if (editing.value) finishEdit()
   } catch (e) {

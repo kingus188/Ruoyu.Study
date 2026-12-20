@@ -97,11 +97,15 @@ Apply only rows affected by the change. Deploy compatible additive contracts fir
 - Before rollback, check whether the previous application can read the current schema and configuration. If it cannot, stop affected writes and use the approved restore/forward-fix procedure; swapping the image alone is not a rollback.
 - Stop downstream rollout on failed readiness, authentication/ownership regressions, persistence failures or failed required business checks. Report the failing service, current state and recovery result; never report partial rollout as complete.
 
+## Exam scoring and PDF acceptance
+
+Promote Emenda schema 44 and extraction v27 before the Portal APIs and frontends for section scoring. Check an overall-only paper, an incomplete split, zero and fractional marks, stale update rejection, and teacher subject enforcement. Verify the two browser tests in tests/frontend for exam archives against built portals. Open a downloaded PDF and check page order, marks and scores. Compare the original page hashes before and after export. Keep exports private and out of source control.
+
 ## Manually reviewed exam images
 
 Keep the ordered page receipts and original bytes from the signed [exam archive](../src/user_portal/docs/modules/ExamArchive.md). Use the teacher portal's **在线批改** or its authorized [page annotation endpoint](../src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) for all grading marks. Read the current document and edit token before saving. Reload on conflict. Never flatten marks onto the paper, upload a graded replacement or change the archive page list during grading. Use original coordinates for every question crop.
 
-For an authorized offline import targeting Emenda schema 43 and extraction v26, use [the offline image checks](../script/ops/emenda_exam_images.py) before writing any files or rows. Recheck the generators against the deployed Emenda revision on upgrade. The helper supports one composed PNG per question with regions stacked in reading order.
+For an authorized offline import targeting Emenda schema 43–44 and extraction v26–v27, use [the offline image checks](../script/ops/emenda_exam_images.py) before writing any files or rows. Recheck the generators against the deployed Emenda revision on upgrade. The helper supports one composed PNG per question with regions stacked in reading order.
 
 1. Capture the ordered page IDs and digests before grading. Verify page IDs and paths with `exam_page`. Use `question_image` for the picture handle and `picture_target` for its storage target. Preserve source IDs across page and region records.
 2. Pass the original ID and digest pairs as `archived_pages` to `validate_review` alongside the final sources, questions, item records and staged crops. Include the retained-file manifest used for full-size images. Recheck the original page list under the archive lock. Stop on any mismatch. Keep student records and image bytes out of this repository.

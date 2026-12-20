@@ -14,6 +14,8 @@ Student-visible exercises can be [assigned as ordinary homework](../../../ruoyu.
 
 收录 opens 错题本 and offers 考试档案 alongside it. Teachers can read confirmed mistakes and subject-assigned exams for linked students within their assigned subjects. The mistake list omits the explanatory deletion notice. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
+Within an authorized exam, 填写成绩 updates an overall score or separate A and B sections. 导出带批注 PDF downloads the saved pages and marks. See [exam scores and PDF export](../../../user_portal/docs/modules/ExamArchive.md#overall-and-section-scores).
+
 ## Continuous daily vocabulary (current)
 
 [ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings need at least one book ([ADR-0026](../../../../docs/adr/0026-vocabulary-plan-requires-book.md)) plus an even daily total split equally between learning and assigned review; there is no review-only option, and an empty catalog shows that no plan can be set yet. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (the row's “管理” button), never the homework type selector.

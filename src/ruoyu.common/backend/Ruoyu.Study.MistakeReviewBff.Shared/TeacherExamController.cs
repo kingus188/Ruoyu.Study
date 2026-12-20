@@ -17,7 +17,8 @@ public sealed class TeacherExamController(
 {
     // Deliberately omit extraction job identifiers, counts and unassigned subjects.
     private sealed record Paper(Guid Id, int? Subject, string? Title, DateOnly? ExamDate,
-        decimal? Score, decimal? MaxScore, int PageCount);
+        decimal? Score, decimal? MaxScore, int PageCount, decimal? ScoreA, decimal? MaxScoreA,
+        decimal? ScoreB, decimal? MaxScoreB, Guid? ScoreToken);
     private sealed record ExamPage(Paper[] Items, bool HasMore);
     private sealed record Envelope<T>(T Data);
 
@@ -52,6 +53,21 @@ public sealed class TeacherExamController(
             var path = $"exams/{id:D}/pages/{position}" + (display == EmendaImageSize.Full ? "" : $"?size={display}");
             var image = await emenda.CollectionAsync(student, HttpMethod.Get, path, null, true, ct);
             return File(image.Bytes, image.ContentType);
+        }, ct);
+
+    public sealed record ScoreEdit(decimal? Score, decimal? MaxScore, decimal? ScoreA, decimal? MaxScoreA,
+        decimal? ScoreB, decimal? MaxScoreB, Guid ScoreToken);
+
+    [HttpPut("{id:guid}/score"), Consumes("application/json"), RequestSizeLimit(1024)]
+    public Task<IActionResult> SaveScoreAsync(Guid student, Guid id, ScoreEdit edit, CancellationToken ct) =>
+        WithScopeAsync(student, async allowed =>
+        {
+            var paper = await AuthorizedPaperAsync(student, id, allowed, ct);
+            if (edit.ScoreToken == Guid.Empty || paper.ScoreToken != edit.ScoreToken) return Conflict();
+            using var body = JsonContent.Create(edit);
+            var result = await emenda.CollectionAsync(student, HttpMethod.Put,
+                $"exams/{id:D}/score?subject={paper.Subject}", body, false, ct);
+            return File(result.Bytes, "application/json");
         }, ct);
 
     public sealed record AnnotationEdit(Guid? BaseEditToken, JsonElement Document);

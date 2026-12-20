@@ -39,6 +39,7 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("GET", Exams),
         ("GET", $"{Exams}/{ItemId}"),
         ("GET", $"{Exams}/{ItemId}/pages/1"),
+        ("PUT", $"{Exams}/{ItemId}/score"),
         ("GET", $"{Exams}/{ItemId}/pages/1/annotation"),
         ("PUT", $"{Exams}/{ItemId}/pages/1/annotation"),
         ("GET", $"{Exams}/{ItemId}/annotations/summary"),
@@ -353,6 +354,45 @@ public sealed class SharedMistakeStaffAuthorizationTests
             Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path, edit)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task ScoreWriteForwardsOnlyScoresWithCurrentSubjectAndMatchingTokenAsync()
+    {
+        using var factory = new StaffFactory();
+        var actor = Guid.NewGuid().ToString();
+        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(actor, [2]);
+        using var client = factory.CreateClient(Token(actor, "teacher"));
+        var student = Guid.Parse(Exams.Split('/')[3]);
+        var mapping = new StudentsByAccountResult();
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(actor, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(mapping);
+        var path = $"{Exams}/{ItemId}/score";
+        var scoreToken = Guid.NewGuid();
+        var edit = new { scoreToken, scoreA = 50.5, scoreB = 0, subject = 1, title = "ignore" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(path, edit)).StatusCode);
+        mapping.Students.Add(new() { Id = student.ToString() });
+        int? subject = 2;
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{ItemId}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(new
+                { success = true, data = new { id = ItemId, subject, pageCount = 1, scoreToken } }), "application/json"));
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Put, $"exams/{ItemId}/score?subject=2",
+            It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .Returns(async (Guid _, HttpMethod _, string _, HttpContent content, bool _, CancellationToken ct) =>
+            {
+                var body = await content.ReadFromJsonAsync<JsonElement>(ct);
+                Assert.False(body.TryGetProperty("title", out _));
+                Assert.False(body.TryGetProperty("subject", out _));
+                Assert.Equal(50.5m, body.GetProperty("scoreA").GetDecimal());
+                Assert.Equal(0, body.GetProperty("scoreB").GetInt32());
+                Assert.Equal(scoreToken, body.GetProperty("scoreToken").GetGuid());
+                return new EmendaCollectionResponse("{}"u8.ToArray(), "application/json");
+            });
+        (await client.PutAsJsonAsync(path, edit)).EnsureSuccessStatusCode();
+        scoreToken = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, edit)).StatusCode);
+        subject = 1;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path, edit)).StatusCode);
     }
 
     private static HttpRequestMessage Request(string method, string path)
