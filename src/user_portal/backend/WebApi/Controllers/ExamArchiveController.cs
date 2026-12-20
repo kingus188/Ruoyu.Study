@@ -24,6 +24,14 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
         ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/pages/{position}" +
             (size == null ? "" : "?size=" + Uri.EscapeDataString(size)), ct, image: true);
 
+    [HttpGet("{id:guid}/annotations/summary")]
+    public Task<IActionResult> SummaryAsync(Guid student, Guid id, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/annotations/summary", ct);
+
+    [HttpGet("{id:guid}/pages/{position:int}/annotation")]
+    public Task<IActionResult> AnnotationAsync(Guid student, Guid id, int position, CancellationToken ct) =>
+        ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/pages/{position}/annotation", ct);
+
     private const int MaxPageBytes = 15 * 1024 * 1024;
     private sealed record PagePolicy(int MaxUploadBytes, int MaxInputEdge, int MaxInputPixels, int TargetEdge, int TargetPixels);
 

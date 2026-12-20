@@ -20,6 +20,10 @@
         <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose" />
       </header>
 
+      <div v-if="conflict" class="conflict" role="alert">
+        此页已在别处修改，本地修改未保存。
+        <button type="button" @click="reloadLatest">放弃本地修改并重新加载</button>
+      </div>
       <div class="toolbar" role="toolbar" aria-label="批改工具">
         <div class="tool-group mode-tools">
           <button class="icon-button" :class="{ active: tool === 'pan' }" :aria-pressed="tool === 'pan'" title="拖动" aria-label="拖动" @click="activateTool('pan')">
@@ -55,7 +59,7 @@
         <div v-if="loadError" class="editor-load-error" role="alert">
           <span class="editor-load-error-mark">!</span>
           <h2>原图加载失败</h2>
-          <p>暂时无法读取这张作业原图，请重试或关闭批改界面。</p>
+          <p>暂时无法读取原图或批注，请重试或关闭批改界面。</p>
           <div class="editor-load-error-actions">
             <button type="button" @click="load">重试</button>
             <button type="button" class="secondary" @click="requestClose">关闭</button>
@@ -72,7 +76,7 @@
           @pointercancel="pointerUp"
         >
           <div v-if="loading" class="loading-preview">
-            <img v-if="thumbnailUrl" :src="thumbnailUrl" alt="学生作业缩略图" />
+            <img v-if="thumbnailUrl" :src="thumbnailUrl" alt="页面缩略图" />
             <div class="loading-mask">
               <span class="loading-spinner" />
               <span>正在加载原图…</span>
@@ -89,7 +93,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V5h5M5 7a8 8 0 1 1-1 8" /></svg>
             </button>
           </div>
-          <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换作业图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
+          <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
             <button class="navigation-button" :disabled="loading || saving" title="上一张" aria-label="上一张" @click="navigateBy(-1)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             </button>
@@ -105,7 +109,7 @@
             :class="{ panning: tool === 'pan', dragging: panning || pinching, selecting: tool === 'select', transforming: !!selectionTransform }"
             :style="surfaceStyle"
           >
-            <img v-if="imageObjectUrl" :src="imageObjectUrl" alt="学生作业原图" draggable="false" />
+            <img v-if="imageObjectUrl" :src="imageObjectUrl" alt="页面原图" draggable="false" />
             <canvas ref="canvasRef" />
           </div>
         </div>
@@ -117,11 +121,6 @@
 <script setup lang="ts">
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useAuth } from '@/composables/useAuth'
-import {
-  useHomework,
-  type HomeworkAnnotation,
-} from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 import {
@@ -149,20 +148,18 @@ interface SelectionTransform {
 
 const props = defineProps<{
   visible: boolean
-  homeworkId: string
-  sourceImagePath: string
+  pageKey: string
   thumbnailUrl?: string
-  annotation?: HomeworkAnnotation | null
+  loadPage: () => Promise<{ image: Blob; documentJson?: string; editToken?: string }>
+  savePage: (documentJson: string, baseEditToken?: string) => Promise<string>
   imageIndex: number
   imageCount: number
 }>()
 const emit = defineEmits<{
   close: []
   navigate: [index: number]
-  saved: [value: HomeworkAnnotation]
 }>()
-const { apiFetch } = useAuth()
-const { saveHomeworkAnnotation } = useHomework()
+const conflict = ref(false)
 const { showToast } = useToast()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
@@ -234,12 +231,18 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
   ...mark,
   points: mark.points?.map(point => ({ ...point })),
 }))
-const parseDocument = (): AnnotationMark[] => {
-  return parseAnnotationDocument(props.annotation?.documentJson).marks
+let generation = 0
+const reloadLatest = () => {
+  if (window.confirm('放弃本页未保存的修改，读取最新批注？')) void load()
 }
-
 const load = async () => {
-  if (!props.visible || !props.homeworkId || !props.sourceImagePath) return
+  const ticket = ++generation
+  if (!props.visible || !props.pageKey) return
+  conflict.value = false
+  hasUnsavedChanges.value = false
+  historyIndex.value = 0
+  hasSavedOnce.value = false
+  drawingMark.value = null
   loading.value = true
   loadError.value = false
   try {
@@ -248,28 +251,28 @@ const load = async () => {
     selectionTransform.value = null
     batchId.value = newAnnotationId()
     resetViewport()
-    marks.value = parseDocument()
+    const page = await props.loadPage()
+    if (ticket !== generation) return
+    marks.value = parseAnnotationDocument(page.documentJson).marks
     savedDocumentJson.value = serializeDocument()
-    hasUnsavedChanges.value = false
-    hasSavedOnce.value = false
-    baseEditToken.value = props.annotation?.editToken
+    baseEditToken.value = page.editToken
     history.value = [cloneMarks(marks.value)]
     historyIndex.value = 0
-    const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(props.sourceImagePath)}`)
-    if (!response.ok) throw new Error('load failed')
-    const blob = await response.blob()
+    const blob = page.image
     if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value)
     imageObjectUrl.value = URL.createObjectURL(blob)
     const loaded = new Image()
     loaded.src = imageObjectUrl.value
     await loaded.decode()
+    if (ticket !== generation) return
     image.value = loaded
     await nextTick()
     resizeCanvas()
   } catch {
+    if (ticket !== generation) return
     loadError.value = true
-    showToast('原图加载失败，暂时无法批注', 'warning')
-  } finally { loading.value = false }
+    showToast('原图或批注加载失败，请重试', 'warning')
+  } finally { if (ticket === generation) loading.value = false }
 }
 
 const resizeCanvas = () => {
@@ -433,7 +436,10 @@ const pointerMove = (event: PointerEvent) => {
     return
   }
   if (!drawingMark.value?.points) return
-  drawingMark.value.points.push(normalizedPoint(event)); redraw()
+  // Pointer capture keeps reporting moves beyond the paper. Persist only page coordinates.
+  const { x, y } = normalizedPoint(event)
+  drawingMark.value.points.push({ x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) })
+  redraw()
 }
 const pointerUp = (event: PointerEvent) => {
   if (tool.value === 'pan') {
@@ -484,7 +490,8 @@ const undo = () => {
   if (historyIndex.value <= 0) return
   historyIndex.value--
   marks.value = cloneMarks(history.value[historyIndex.value])
-  hasUnsavedChanges.value = serializeDocument() !== savedDocumentJson.value
+  // An in-flight save can still overwrite the state we just restored.
+  hasUnsavedChanges.value = saving.value || serializeDocument() !== savedDocumentJson.value
   selectedMarkId.value = null
   redraw()
   if (hasUnsavedChanges.value) void save()
@@ -603,25 +610,21 @@ const resizeMark = (transform: SelectionTransform, point: Point): AnnotationMark
 
 let pendingSave = false
 const save = async () => {
-  if (!hasUnsavedChanges.value) return
+  if (!hasUnsavedChanges.value || conflict.value) return
   if (saving.value) { pendingSave = true; return }
   saving.value = true
   try {
     await nextTick()
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     const documentJson = serializeDocument()
-    const result = await saveHomeworkAnnotation(
-      props.homeworkId, props.sourceImagePath, documentJson,
-      baseEditToken.value)
-    if (!result.success || !result.data) throw new Error(result.message)
-    baseEditToken.value = result.data.editToken
+    baseEditToken.value = await props.savePage(documentJson, baseEditToken.value)
     savedDocumentJson.value = documentJson
     // A mark may have been added while the request was in flight; only report a
     // clean state when the canvas still matches the acknowledged document.
     hasUnsavedChanges.value = serializeDocument() !== documentJson
     hasSavedOnce.value = true
-    emit('saved', result.data)
   } catch (error) {
+    if (error instanceof Error && error.name === 'AnnotationConflict') conflict.value = true
     showToast(error instanceof Error ? error.message : '保存批注失败', 'warning')
   } finally {
     saving.value = false
@@ -645,12 +648,14 @@ const requestClose = async () => {
   if (saving.value || !(await flushUnsavedChanges())) return
   emit('close')
 }
-watch(() => [props.visible, props.sourceImagePath], load, { immediate: true })
+watch(() => [props.visible, props.pageKey], load, { immediate: true })
 window.addEventListener('resize', resizeCanvas)
-onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value) })
+onBeforeUnmount(() => { generation++; window.removeEventListener('resize', resizeCanvas); if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value) })
 </script>
 
 <style scoped>
+.conflict { padding: 8px 12px; color: #fef3c7; background: #78350f; font-size: 14px; }
+.conflict button { color: inherit; text-decoration: underline; border: none; background: transparent; cursor: pointer; }
 .editor-overlay { --editor-inline-padding: 16px; --viewport-controls-padding: 6px; position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; background: #0f172a; color: white; }
 .editor-header, .toolbar { display: flex; align-items: center; padding: 10px var(--editor-inline-padding); background: #111827; border-bottom: 1px solid rgba(255,255,255,.12); }
 .editor-header { justify-content: space-between; }

@@ -2,7 +2,7 @@
 // action. The header reports saving through a passive status instead of a manual
 // save button, and closing or switching pictures no longer asks whether to
 // discard unsaved edits — a failed automatic save is retried before leaving and
-// only proceeds once it succeeds. Executes the real HomeworkAnnotationEditor.vue
+// only proceeds once it succeeds. Executes the real ImageAnnotationEditor.vue
 // with real Vue refs; only network, storage, lifecycle registration, the toast
 // channel, canvas and image APIs are replaced.
 const { test } = require('node:test')
@@ -88,7 +88,15 @@ function harness() {
   const auth = authModule.useAuth()
   authModule.useAuth = () => auth
   function editor(props) {
-    const filename = path.join(frontend, 'src/components/HomeworkAnnotationEditor.vue')
+    const { saveHomeworkAnnotation } = load(path.join(frontend, 'src/composables/useHomework.ts')).useHomework()
+    props.pageKey = props.sourceImagePath
+    props.loadPage = async () => ({ image: new Blob() })
+    props.savePage = async (documentJson, token) => {
+      const result = await saveHomeworkAnnotation(props.homeworkId, props.sourceImagePath, documentJson, token)
+      if (!result.success) throw new Error(result.message)
+      return result.data.editToken
+    }
+    const filename = path.join(frontend, 'src/components/ImageAnnotationEditor.vue')
     const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
     const script = compileScript(descriptor, { id: 'annotation-editor' })
     const template = compileTemplate({ source: descriptor.template.content, filename, id: 'annotation-editor', compilerOptions: { bindingMetadata: script.bindings } })
@@ -161,8 +169,42 @@ test('each grading action saves automatically without a manual save', async () =
     assert.equal(ed.ui.hasUnsavedChanges.value, false)
     assert.equal(ed.ui.baseEditToken.value, 'token-1')
     assert.match(textOf(ed.render().classed('save-status')[0]), /已自动保存/)
-    assert.equal(h.emitted.filter(([name]) => name === 'saved').length, 1, 'the merged annotation is still emitted')
     assert.equal(h.toasts.length, 0, 'successful automatic saves stay silent')
+  } finally { h.stop() }
+})
+
+test('a captured pen stroke stays on the page when dragged outside the image', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    const point = (clientX, clientY) => ({ target: h.canvas, pointerId: 1, clientX, clientY })
+    ed.ui.activateTool('pen')
+    ed.ui.pointerDown(point(200, 100))
+    ed.ui.pointerMove(point(-60, 300))
+    ed.ui.pointerUp(point(-60, 300))
+    await settle()
+    const mark = JSON.parse(h.posts[0].documentJson).marks[0]
+    assert.deepEqual(mark.points, [{ x: .5, y: .5 }, { x: 0, y: 1 }])
+  } finally { h.stop() }
+})
+
+test('undo during a pending write persists the restored empty document', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    h.hold()
+    h.drawCheck(ed, 1, 80, 60)
+    await settle()
+    ed.ui.undo()
+    h.release()
+    await settle()
+    assert.equal(h.posts.length, 2)
+    assert.equal(h.posts[1].baseEditToken, 'token-1')
+    assert.deepEqual(JSON.parse(h.posts[1].documentJson).marks, [])
   } finally { h.stop() }
 })
 

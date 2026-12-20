@@ -35,6 +35,12 @@ async function run() {
         listReads++
         return ok({ items: exam && (!url.searchParams.has('subject') || url.searchParams.get('subject') === String(exam.subject)) ? [exam] : [], subjects: [2,3], hasMore: false })
       }
+      if (parts[1] === 'annotations') return ok({ positions: [1] })
+      if (parts[3] === 'annotation') {
+        assert.equal(req.method(), 'GET')
+        const marks = parts[2] === '1' ? [{ type: 'check', x: .5, y: .5, width: .01, color: '#dc2626' }] : []
+        return ok({ document: { version: 1, marks }, editToken: 'saved' })
+      }
       if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
       if (parts[1] === 'details') { Object.assign(exam, req.postDataJSON()); return ok({}) }
       if (parts[1] === 'analysis') {
@@ -93,6 +99,15 @@ async function run() {
     assert.equal(exam.score, null)
     assert.equal(exam.title, null)
     const viewer = page.locator('.exams .detail-image-wrapper')
+    await viewer.locator('canvas').waitFor()
+    assert.equal(await button('在线批改').count(), 0)
+    await button('隐藏批注').click()
+    assert.equal(await viewer.locator('canvas').count(), 0)
+    await button('显示批注').click()
+    await button('放大原卷').click()
+    await page.locator('.preview-image-overlay canvas').waitFor()
+    await button('关闭大图').click()
+    await page.locator('.image-preview-overlay').waitFor({ state: 'detached' })
     const touch = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientY: 250 }
     await viewer.dispatchEvent('pointerdown', { ...touch, clientX: 270 })
     await viewer.dispatchEvent('pointerup', { ...touch, clientX: 110 })

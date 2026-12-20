@@ -11,6 +11,26 @@ namespace WebApi.Tests;
 public sealed class ExamArchiveTests
 {
     [Fact]
+    public async Task AnnotationsAreReadOnlyAndRequireStudentMapping()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        foreach (var suffix in new[] { "pages/1/annotation", "annotations/summary" })
+        {
+            var resource = $"exams/{Guid.NewGuid()}/{suffix}";
+            var path = $"/api/students/{student}/{resource}";
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{Guid.NewGuid()}/{resource}")).StatusCode);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PutAsJsonAsync(path, new { })).StatusCode);
+            factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, resource, null, false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
+            (await client.GetAsync(path)).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
     public async Task WorksheetArchiveSignsOnlyMappedRequestsAndCannotStartAnalysis()
     {
         using var factory = new AiTutorFactory();

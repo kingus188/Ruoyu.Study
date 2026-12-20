@@ -11,6 +11,7 @@
 - The Normal review form follows the current grading scheme visible to the student. The choices are 正确率, 分数制 (default 100, maximum 0.01–10000) and 不计分 (`CommentOnly`). Numeric values allow up to two decimal places. Unscored work still supports optional comments and image annotations.
 - `Submitted` 和 `Reviewed` 都允许提交批阅；再次批阅覆盖当前结果、评语、批阅教师和时间，保持 `Reviewed` 状态，并追加记录修改教师和数值变化的流程日志。
 - PeriodicCheckIn 进度和日历同样按当前选中学生授权和返回，不因任务由另一位教师指派而拒绝，也不返回同一批次中当前教师未管辖的其他学生数据。
+- The teacher portal uses the same `ImageAnnotationEditor` for homework and [exam pages](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive). The homework detail supplies original image access and persists marks through Exercita. Exam annotations remain in Emenda.
 - 每张原图提供“在线批改”。编辑器默认进入拖动模式，选择、拖动、画笔、打勾、文字、颜色、粗细、撤销和删除均使用紧凑图标工具；颜色与粗细组成可伸缩的样式设置区，画笔、打勾与文字在其右侧组成固定宽度的批注工具组，并与画布右上角的缩小、放大、还原按钮逐列对齐；顶栏只保留撤销、删除与关闭操作，保存位置改为只读的自动保存状态（“自动保存 / 保存中 / 已自动保存 / 未保存”），不再提供保存按钮，不显示标题和当前版本说明，拖动模式与批注模式明确分离。
 - 编辑器加载原图期间先显示缩略图和加载遮罩，原图完整解码后再切换到可批注画布。
 - 图片右上角提供缩小、放大和回到初始位置按钮，桌面端支持滚轮缩放和拖动，移动端拖动模式支持单指拖动与双指缩放，不显示缩放百分比。

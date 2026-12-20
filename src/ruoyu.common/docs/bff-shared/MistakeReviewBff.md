@@ -77,16 +77,20 @@ public interface ISubjectResolver
 
 ## Teacher exam archive
 
-`TeacherExamController` is in the staff-guarded assembly. Each GET requires current staff membership, the current account-to-student mapping and a subject assignment. The teacher web client uses its own portal base. Routes below are relative to that base.
+`TeacherExamController` is in the staff-guarded assembly. Each request requires current staff membership, the current account-to-student mapping and a subject assignment. The teacher web client uses its own portal base. Routes below are relative to that base.
 
 | GET path | Scope and response |
 |---|---|
 | `/api/students/{student}/exams?page=1&subject=3` | The requested assigned subject, or the first assigned subject when omitted. Emenda filters before pagination. The BFF checks every returned row and returns the teacher’s subjects, paper fields and `hasMore`. |
 | `/api/students/{student}/exams/{id}` | Current paper ID, title, subject, exam date, scores and page count. An unclassified or out-of-scope paper returns 404. |
 | `/api/students/{student}/exams/{id}/pages/{position}` | Recheck current paper metadata and one-based page bounds before reading any bytes. Use `size=thumbnail` for covers and the page strip, `size=medium` for display, and omit size for the stored original. |
+| `/api/students/{student}/exams/{id}/annotations/summary` | One-based page positions with nonempty marks. |
+| `/api/students/{student}/exams/{id}/pages/{position}/annotation` | The current version 1 document and edit token. The initial document has no marks and a null token. |
 
-The collection responses use no-store. The teacher routes omit job IDs and analysis results and expose no write operations. Switching subjects or clearing the subject in the student archive changes access on subsequent requests.
+The last route also accepts PUT with `document` and the last acknowledged `baseEditToken`. The BFF supplies the teacher account ID and current authorized subject. Emenda checks that subject against the paper under a lock and rejects stale tokens with HTTP 409. The request budget is 2 MiB. Only page annotation responses have a 4 MiB JSON read limit. The API never accepts image paths for annotations.
 
-Configure the Teacher Portal’s own enabled [Emenda client and trusted assertion signer](EmendaExtraction.md) for these reads. `src/teacher_portal/start-api.sh` takes `TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE`, `TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER`, `TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE` and `TEACHER_EMENDA_CALLER_NAME`. The caller must match its Emenda API key and public-key registration. Missing signing configuration leaves exam reads unavailable. Existing mistake reads can still run independently.
+The collection responses use no-store. Teacher routes omit job IDs and analysis results and leave metadata, scores and originals read-only. Switching subjects or clearing the subject in the student archive changes access on subsequent requests.
+
+Configure the Teacher Portal’s own enabled [Emenda client and trusted assertion signer](EmendaExtraction.md) for exam reads and annotation writes. `src/teacher_portal/start-api.sh` takes `TEACHER_EMENDA_STUDENT_ASSERTION_PRIVATE_KEY_FILE`, `TEACHER_EMENDA_STUDENT_ASSERTION_ISSUER`, `TEACHER_EMENDA_STUDENT_ASSERTION_AUDIENCE` and `TEACHER_EMENDA_CALLER_NAME`. The caller must match its Emenda API key and public-key registration. Missing signing configuration leaves exam reads unavailable. Existing mistake reads can still run independently.
 
 Run the Teacher Portal solution tests and, with both portals built, `node tests/frontend/exam-archive.browser.cjs` and `node --test tests/frontend/teacher-exam-archive.browser.cjs`. The browser fixtures use synthetic data. Check the caller-bound signer against the paired service when deploying.

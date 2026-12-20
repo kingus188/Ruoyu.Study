@@ -127,18 +127,17 @@
       :initial-index="currentImageIndex"
     />
 
-    <HomeworkAnnotationEditor
+    <ImageAnnotationEditor
       v-if="annotationSourcePath && canManage"
       :visible="showAnnotationEditor"
-      :homework-id="homeworkId ?? ''"
-      :source-image-path="annotationSourcePath"
+      :page-key="annotationSourcePath"
+      :load-page="loadAnnotationPage"
+      :save-page="saveAnnotationPage"
       :thumbnail-url="buildImageUrl(annotationSourcePath, 'medium')"
-      :annotation="annotationFor(annotationSourcePath)"
       :image-index="annotationImageIndex"
       :image-count="homework?.detail?.imagePaths?.length ?? 0"
       @close="showAnnotationEditor = false"
       @navigate="navigateAnnotation"
-      @saved="handleAnnotationSaved"
     />
   </BaseDrawer>
 </template>
@@ -162,7 +161,7 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
-import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
+import ImageAnnotationEditor from './ImageAnnotationEditor.vue'
 import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
@@ -173,7 +172,7 @@ const assignmentActive = ref(false)
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null; studentId?: string | null; studentName?: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
-const { fetchHomeworkDetail, reviewHomework } = useHomework()
+const { fetchHomeworkDetail, reviewHomework, saveHomeworkAnnotation } = useHomework()
 const { showToast } = useToast()
 const { getSubjectName } = useEnumOptions()
 const homework = ref<HomeworkListItem | null>(null)
@@ -320,6 +319,21 @@ const handleAssignmentSaved = async () => {
   emit('reviewed')
 }
 const handleAssignmentDeleted = () => { emit('reviewed'); emit('close') }
+
+async function loadAnnotationPage() {
+  const path = annotationSourcePath.value!
+  const annotation = annotationFor(path)
+  const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(path)}`)
+  if (!response.ok) throw new Error('Image unavailable')
+  return { image: await response.blob(), documentJson: annotation?.documentJson, editToken: annotation?.editToken }
+}
+
+async function saveAnnotationPage(documentJson: string, baseEditToken?: string) {
+  const result = await saveHomeworkAnnotation(props.homeworkId!, annotationSourcePath.value!, documentJson, baseEditToken)
+  if (!result.success || !result.data) throw new Error(result.message)
+  handleAnnotationSaved(result.data)
+  return result.data.editToken
+}
 
 const handleAnnotationSaved = (saved: HomeworkAnnotation) => {
   const detail = homework.value?.detail

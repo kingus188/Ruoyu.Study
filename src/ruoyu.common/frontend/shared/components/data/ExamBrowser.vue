@@ -66,7 +66,9 @@
         </strong>
       </header>
       <div class="detail-body" :class="{ split: !!$slots.side }">
-        <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" />
+        <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
+          <template v-if="$slots.editor" #editor="editor"><slot name="editor" v-bind="editor" /></template>
+        </ExamGallery>
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
       </div>
       <slot name="below" />

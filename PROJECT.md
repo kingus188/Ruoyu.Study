@@ -12,7 +12,7 @@
 
 Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platform integration. Studia owns the learner service, its database and its releases. See the external service catalog below.
 
-Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) is read-only and scoped to linked students and assigned subjects. Emenda owns exam and worksheet records, original pages, display variants and optional analysis. Saving either kind of record completes the family upload.
+Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) supports a shared, editable annotation layer for linked students and assigned subjects. Emenda owns exam annotations, exam and worksheet records, original pages, display variants and optional analysis. Saving either kind of record completes the family upload.
 
 ## 子项目清单
 
@@ -170,7 +170,7 @@ Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索、自助改密（POST /api/profile/password） |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl；词汇学习计划 /api/vocabulary/*（教师指派/修改/结束/释放、计划查询、词库转发；adopt 端点保留但 Teacher Portal 不再调用）；学生词汇量/记忆阶段/全部到期概览 GET /api/vocabulary/students/{id}/overview；易错词义分页与真实历史覆盖 GET .../error-prone；已掌握词与待复习词列表 GET .../words；计划进度/打卡 POST /api/vocabulary/plans/stats（先batch-get归属校验）；学生打卡日历 GET .../check-ins；学生听课文日历与逐遍明细（ADR-0025）；optional vocabulary class summary via `POST /api/vocabulary/roster/summary` (100 managed students per batch), with individual reads by default and on batch failure；学生生词本查看/加词/移除（actor=teacher，ADR-0027） |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
-| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, signed exam list, detail and pages |
+| Teacher Portal API | Emenda（外部仓库） | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, signed exam list, detail, pages and per-page annotations |
 | User Portal API / Teacher Portal API | Exercita | HTTP | 5009 | 作业 BFF 透传（通用作业/打卡任务）；历史背单词引用保留但排除查询，创建端点已退役（ADR-0024） |
 | Student | Lexarbor | HTTP | 5008 | Forwards learner-bound vocabulary requests with the learning key. Book and unit browsing use the catalog key. Notebook search uses the integration key. |
 | Student | Doctheca（外部仓库） | HTTP | 5012 | 教材录音（ADR-0021）：`/internal/v1/documents?hasAudio=true`、`/documents/{id}/structure`、`/structure-nodes/{nodeId}/audio` 及其限时代理字节 `/content?token=`；内网匿名调用，`Doctheca:BaseUrl` |

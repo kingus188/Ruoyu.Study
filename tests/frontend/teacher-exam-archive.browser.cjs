@@ -3,7 +3,7 @@ const { test } = require('node:test')
 const { chromium } = require('playwright')
 const { createFixture } = require('./emenda-fixture.cjs')
 
-test('teachers browse only the selected student and subject, with read-only archive controls', async t => {
+test('teachers browse only the selected student and subject, with editable annotations and read-only metadata', async t => {
   const { server } = createFixture()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.after(() => server.close())
@@ -13,9 +13,13 @@ test('teachers browse only the selected student and subject, with read-only arch
   page.setDefaultTimeout(8000)
   const reads = []
   let denied = false
+  let stored = { document: { version: 1, marks: [] }, editToken: null }
+  let conflict = false
+  let renewOnSave = true
   const image = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1273"><rect width="900" height="1273" fill="white"/></svg>'
   await page.route(/\/api\/auth\/(password-login|me|refresh)$/, async route => {
     const data = await (await route.fetch()).json()
+    if (route.request().url().endsWith('/refresh')) data.accessToken += '-renewed'
     Object.assign(data.userInfo, { subjects: [2, 3], subjectsName: '数学、英语' })
     await route.fulfill({ json: data })
   })
@@ -25,6 +29,22 @@ test('teachers browse only the selected student and subject, with read-only arch
     const url = new URL(request.url())
     const ok = data => route.fulfill({ json: { success: true, data } })
     reads.push({ method: request.method(), path: url.pathname + url.search })
+    if (url.pathname.endsWith('/annotations/summary')) return ok({ positions: stored.document.marks.length ? [1] : [] })
+    if (url.pathname.endsWith('/annotation')) {
+      if (request.method() === 'PUT') {
+        assert(url.pathname.endsWith('/321/pages/1/annotation'))
+        if (renewOnSave) {
+          renewOnSave = false
+          return route.fulfill({ status: 401 })
+        }
+        assert(request.headers().authorization.endsWith('-renewed'))
+        const body = request.postDataJSON()
+        assert.equal(body.baseEditToken ?? null, stored.editToken)
+        if (conflict) return route.fulfill({ status: 409 })
+        stored = { document: body.document, editToken: require('node:crypto').randomUUID() }
+      }
+      return ok(stored)
+    }
     if (url.pathname.endsWith('/302/pages/1')) return route.fulfill({ status: 404 })
     if (denied && url.pathname.endsWith('/pages/2') && url.searchParams.get('size') === 'medium')
       return route.fulfill({ status: 404 })
@@ -65,6 +85,38 @@ test('teachers browse only the selected student and subject, with read-only arch
   assert.equal(await button('考试档案').isVisible(), false)
   assert.equal(await page.locator('.exams input, .exams select, .analysis').count(), 0)
   assert.equal(await button('编辑考试资料').count(), 0)
+  await button('在线批改').click()
+  const editor = page.locator('.editor-overlay')
+  const canvas = editor.locator('canvas')
+  await button('打勾').click()
+  await canvas.click()
+  await editor.getByText('已自动保存').waitFor()
+  assert.equal(stored.document.marks[0].type, 'check')
+  await editor.getByRole('button', { name: '关闭' }).click()
+  const overlay = page.locator('.paper-frame canvas')
+  await overlay.waitFor()
+  const frame = await overlay.boundingBox()
+  assert(Math.abs(frame.width / frame.height - 900 / 1273) < .01)
+  await button('隐藏批注').click()
+  await overlay.waitFor({ state: 'detached' })
+  await button('显示批注').click()
+  await button('在线批改').click()
+  await canvas.waitFor()
+  await button('选择批注').click()
+  await canvas.click()
+  await button('删除所选批注').click()
+  await editor.getByText('已自动保存').waitFor()
+  assert.deepEqual(stored.document.marks, [])
+  conflict = true
+  await button('打勾').click()
+  await canvas.click()
+  await editor.getByText(/此页已在别处修改/).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await button('放弃本地修改并重新加载').click()
+  await canvas.waitFor()
+  await editor.getByRole('button', { name: '下一张' }).click()
+  await editor.getByText('2 / 3').waitFor()
+  await editor.getByRole('button', { name: '关闭' }).click()
   await button('显示第 2 页').click()
   await button('放大原卷').click()
   await button('下一张').click()
@@ -106,7 +158,7 @@ test('teachers browse only the selected student and subject, with read-only arch
   await picker.getByRole('button', { name: '确认选择' }).click()
   await page.getByText('暂无英语考试档案。').waitFor()
   assert.equal(await button('放大原卷').count(), 0)
-  assert(reads.every(r => r.method === 'GET' && r.path.startsWith('/teacher/api/students/')))
+  assert(reads.every(r => r.path.startsWith('/teacher/api/students/') && (r.method === 'GET' || (r.method === 'PUT' && r.path.endsWith('/annotation')))))
   assert(reads.some(r => r.path.endsWith('/321/pages/3')))
   assert(reads.some(r => r.path.includes('22222222-') && r.path.endsWith('subject=3')))
 })
