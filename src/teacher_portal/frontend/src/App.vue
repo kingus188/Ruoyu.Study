@@ -52,7 +52,9 @@
         <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
         <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch" :teacher-subjects="teacherSubjects"
-          :initial-subject="selectedSubject" @subject="setSelectedSubject" />
+          :initial-subject="selectedSubject" @subject="setSelectedSubject">
+          <template #editor="editor"><ExamAnnotationEditor v-bind="editor" /></template>
+        </ExamBrowser>
       </template>
       <MistakeBook v-else-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer hide-overline
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
@@ -148,6 +150,7 @@ import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
 import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import ExerciseAssignment from './components/ExerciseAssignment.vue'
+import ExamAnnotationEditor from './components/ExamAnnotationEditor.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'

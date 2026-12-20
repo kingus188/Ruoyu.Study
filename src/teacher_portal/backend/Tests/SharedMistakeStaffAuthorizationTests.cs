@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
@@ -38,6 +39,9 @@ public sealed class SharedMistakeStaffAuthorizationTests
         ("GET", Exams),
         ("GET", $"{Exams}/{ItemId}"),
         ("GET", $"{Exams}/{ItemId}/pages/1"),
+        ("GET", $"{Exams}/{ItemId}/pages/1/annotation"),
+        ("PUT", $"{Exams}/{ItemId}/pages/1/annotation"),
+        ("GET", $"{Exams}/{ItemId}/annotations/summary"),
         // MistakeReviewBff.Shared MistakeReviewController
         ("GET", "/api/mistake/list?studentId=student-1"),
         ("GET", $"/api/mistake/{ItemId}"),
@@ -313,10 +317,48 @@ public sealed class SharedMistakeStaffAuthorizationTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(detail + "/analysis", null)).StatusCode);
     }
 
+    [Fact]
+    public async Task AnnotationWritesRequireCurrentScopeAndUseAuthenticatedTeacherAsync()
+    {
+        using var factory = new StaffFactory();
+        var actor = Guid.NewGuid().ToString();
+        factory.Services.GetRequiredService<TeacherDbService>().AddTeacherByUserId(actor, [2]);
+        using var client = factory.CreateClient(Token(actor, "teacher"));
+        var student = Guid.Parse(Exams.Split('/')[3]);
+        var mapping = new StudentsByAccountResult();
+        factory.Student.Setup(c => c.GetStudentsByIdentityAccountIdStrictAsync(actor, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(mapping);
+        var path = $"{Exams}/{ItemId}/pages/1/annotation";
+        var edit = new { teacherId = Guid.NewGuid(), subject = 1, document = new { version = 1, marks = new object[0] } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(path, edit)).StatusCode);
+        mapping.Students.Add(new() { Id = student.ToString() });
+        int? subject = 2;
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, $"exams/{ItemId}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(new
+                { success = true, data = new { id = ItemId, subject, pageCount = 1 } }), "application/json"));
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Put, $"exams/{ItemId}/pages/1/annotation",
+            It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .Returns(async (Guid _, HttpMethod _, string _, HttpContent content, bool _, CancellationToken ct) =>
+            {
+                var body = await content.ReadFromJsonAsync<JsonElement>(ct);
+                Assert.Equal(actor, body.GetProperty("teacherId").GetString());
+                Assert.Equal(2, body.GetProperty("subject").GetInt32());
+                return new EmendaCollectionResponse("{}"u8.ToArray(), "application/json");
+            });
+        (await client.PutAsJsonAsync(path, edit)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path.Replace("pages/1", "pages/2"), edit)).StatusCode);
+        foreach (var changed in new int?[] { 1, null })
+        {
+            subject = changed;
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(path, edit)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
+        }
+    }
+
     private static HttpRequestMessage Request(string method, string path)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (method == "POST")
+        if (method is "POST" or "PUT")
         {
             if (path == "/api/image/upload-part")
             {

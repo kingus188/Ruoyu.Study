@@ -158,7 +158,7 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 2.1 作业批改入口（2026-10 UI 调整）
 
-作业详情弹窗底部固定「完成批阅 / 更新批阅」，正文滚动时仍可见；不再提供独立的「在线批改」按钮——有管理权（`canManage`）且存在提交图片时，点击任一提交缩略图即进入该图片的 `HomeworkAnnotationEditor`（缩略图为原生按钮，aria-label 为“在线批改第 N 张”）。进入 `HomeworkAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
+作业详情弹窗底部固定「完成批阅 / 更新批阅」，正文滚动时仍可见；不再提供独立的「在线批改」按钮——有管理权（`canManage`）且存在提交图片时，点击任一提交缩略图即进入该图片的 `ImageAnnotationEditor`（缩略图为原生按钮，aria-label 为“在线批改第 N 张”）。进入 `ImageAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
 
 编辑器内每个批改动作（新增、移动、缩放、删除、撤销）完成后立即自动保存批注；顶栏以只读状态显示「自动保存 / 保存中 / 已自动保存 / 未保存」，没有保存按钮，切换图片或关闭编辑器也不再弹出未保存确认（仅在自动保存失败后的切换/关闭前重试一次保存，成功才继续）。
 
@@ -166,7 +166,7 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 3. Exam archive
 
-The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. A denied request or unavailable open paper clears the cached list and preview before offering a retry. A missing cover removes only the affected row. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. No upload, analysis or editing controls appear here. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
+The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. A denied request or unavailable open paper clears the cached list and preview before offering a retry. A missing cover removes only the affected row. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. 在线批改 opens the same `ImageAnnotationEditor` as homework. Each page loads the stored original and the latest shared document. Each action saves automatically. Failed writes block navigation until saved. A conflict offers an explicit, confirmed discard and reload. Upload, analysis and exam metadata controls remain unavailable. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
 
 ### 4. 错题本
 

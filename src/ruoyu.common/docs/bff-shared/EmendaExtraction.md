@@ -105,7 +105,7 @@ Each participating BFF has the same independent section:
 | `EmendaService__BaseUrl` | Yes | Explicit operator-owned Emenda origin/base URL, not the old Mistake URL |
 | `EmendaService__ApiKey` | Yes | Backend-only `X-Emenda-Api-Key`; inject through deployment secrets |
 | `EmendaService__TaskReanalysisEnabled` | Ignored for family accounts | User Portal always disables whole-task reanalysis. |
-| `EmendaService__StudentAssertionPrivateKeyPath` | For learner uploads and exam collection reads in both portals | Readable, backend-only RSA private PEM file (2048 bits or stronger), mounted read-only; never send it or a signed assertion to the browser. Staff clients that only read mistake items can omit signing configuration. |
+| `EmendaService__StudentAssertionPrivateKeyPath` | For learner uploads, exam collection reads in both portals and teacher annotation writes | Readable, backend-only RSA private PEM file (2048 bits or stronger), mounted read-only; never send it or a signed assertion to the browser. Staff clients that only read mistake items can omit signing configuration. |
 | `EmendaService__StudentAssertionIssuer`, `EmendaService__StudentAssertionAudience` | With a signing key | Exact values registered in Emenda's caller-bound public-key trust configuration. |
 | `EmendaService__CallerName` | With a signing key | The stable caller name resolved by the existing Emenda API key; not a browser-supplied student or account claim. |
 
@@ -115,7 +115,7 @@ Use a stable authenticated Emenda caller name for the learner portal. Caller nam
 
 The mistake book admits 1–30 ordered pages as one archive. The browser reads GET `/api/students/{student}/worksheet-pages/policy` once per batch. The BFF returns the Emenda v21 limits capped at its 15 MiB request ceiling. The packaged ingress allows 50 MiB. For a smaller external proxy limit, set `WorksheetUpload:IngressMaxBytes` to its effective byte ceiling on the User Portal API. The uploader sends compliant pages unchanged, attempts oriented resizing when needed, uses the raw-page fallback within input limits, keeps successful receipts for a manual retry, then posts the ordered page IDs. Exam archives accept up to 60 pages. Emenda can read the authorized originals independently for analysis.
 
-Deploy schema 42 and emenda-extraction-v25 first. Drain older writers. For a staged switch, set `Emenda__DuplicatePages__ObserveOnly=true` until the resumable startup backfill is complete and both portal components support duplicate responses. Remove the override to enforce. See [ADR-0045](../../../../docs/adr/0045-exact-page-deduplication.md). Back up the database and private bucket together, then audit and recover eligible historical jobs with Emenda’s `recover-worksheets` command before switching the User Portal API and web app together.
+Deploy schema 43 and emenda-extraction-v26 first for [exam annotations](MistakeReviewBff.md#teacher-exam-archive). Drain older writers. For a staged switch, set `Emenda__DuplicatePages__ObserveOnly=true` until the resumable startup backfill is complete and both portal components support duplicate responses. Remove the override to enforce. See [ADR-0045](../../../../docs/adr/0045-exact-page-deduplication.md). Back up the database and private bucket together, then audit and recover eligible historical jobs with Emenda’s `recover-worksheets` command before switching the User Portal API and web app together.
 
 ### Exact page checks
 

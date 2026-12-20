@@ -5,7 +5,10 @@
       <button v-if="images[index]" type="button" class="preview-photo" :aria-label="paper ? '放大原卷' : `放大第 ${index + 1} 张图片`"
         title="查看大图" @click="emit('preview', index)">
         <template v-if="paper">
-          <img v-image-state :src="images[index]" :alt="`原卷第 ${index + 1} 页`" />
+          <span class="paper-frame" :style="{ '--ratio': ratio }">
+            <img :key="images[index]" v-image-state :src="images[index]" :alt="`原卷第 ${index + 1} 页`" @load="fitPaper" />
+            <slot name="overlay" :index="index" />
+          </span>
           <PhotoZoomIcon badge />
         </template>
         <MistakeImage v-else :src="images[index]" :alt="`第 ${index + 1} 张题图`" />
@@ -22,6 +25,7 @@
             <MistakeImage v-else-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
             <span v-else>{{ i + 1 }}</span>
           </button>
+          <slot name="badge" :index="i" />
           <button v-if="canDelete" type="button" class="delete-thumb" :aria-label="`删除第 ${i + 1} 张图片`"
             @click="emit('delete', i)">×</button>
         </div>
@@ -49,6 +53,11 @@ import MistakeImage from '../common/MistakeImage.vue'
 const props = defineProps<{ paper?: boolean; images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
 const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number]; thumbnailVisible: [index: number] }>()
 const index = defineModel<number>('index', { default: 0 })
+const ratio = ref(1)
+function fitPaper(event: Event) {
+  const image = event.target as HTMLImageElement
+  if (image.naturalHeight) ratio.value = image.naturalWidth / image.naturalHeight
+}
 const strip = ref<HTMLElement | null>(null)
 
 const observers = new WeakMap<HTMLElement, () => void>()
@@ -167,6 +176,8 @@ watch(index, () => {
   background: transparent;
   cursor: zoom-in;
 }
+.paper .preview-photo { container-type: size; display: grid; place-items: center; }
+.paper-frame { display: block; position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
 .preview-photo:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
 .preview-photo img {
   display: block;

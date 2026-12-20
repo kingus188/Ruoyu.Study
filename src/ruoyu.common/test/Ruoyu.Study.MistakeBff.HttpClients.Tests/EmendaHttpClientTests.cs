@@ -19,6 +19,22 @@ public sealed class EmendaHttpClientTests
     private const string Canary = "private-body-token-url-student-canary";
 
     [Fact]
+    public async Task OnlyAnnotationDocumentsReceiveTheLargerCollectionBudget()
+    {
+        using var signing = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        using var http = new HttpClient(new Handler(_ => Response(new { document = new string('x', 180000) })));
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        var student = Guid.NewGuid();
+        var paper = $"exams/{Guid.NewGuid()}";
+        var response = await client.CollectionAsync(student, HttpMethod.Get,
+            paper + "/pages/2/annotation?subject=2", null, false, default);
+        Assert.True(response.Bytes.Length > 128 * 1024);
+        await Assert.ThrowsAsync<EmendaFailureException>(() =>
+            client.CollectionAsync(student, HttpMethod.Get, paper, null, false, default));
+    }
+
+    [Fact]
     public async Task BatchPageCheckSignsStudentAndRouteAndProjectsOnlyPublicMatchFields()
     {
         using var signing = new EmendaSigningFixture();

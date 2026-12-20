@@ -49,7 +49,7 @@ remain separate checks.
 ## 教师在线批改自动保存
 
 教师端 `npm ci` 后，仓库根运行 `node --test tests/frontend/teacher-annotation-editor.test.cjs`（无需先构建）。专项编译真实
-`HomeworkAnnotationEditor.vue` 并执行其 setup 与模板：顶栏只有只读的自动保存状态而没有保存按钮；每个批改动作（打勾、撤销）后立即自动提交批注，成功静默、失败提示并显示“未保存”；保存进行中再绘制会合并为一次后续保存并沿用最新 `baseEditToken`；全部保存后切换图片立即发出导航、关闭直接生效，均不再出现放弃确认；自动保存失败时关闭会先重试保存，成功才关闭。画布、图片、toast 与网络均被受控替身替换，不连接真实后端。契约见[一次性作业批阅](../../src/teacher_portal/docs/modules/H/NormalHomeworkReview.md)。
+`ImageAnnotationEditor.vue` 并执行其 setup 与模板：顶栏只有只读的自动保存状态而没有保存按钮；每个批改动作（打勾、撤销）后立即自动提交批注，成功静默、失败提示并显示“未保存”；保存进行中再绘制会合并为一次后续保存并沿用最新 `baseEditToken`；全部保存后切换图片立即发出导航、关闭直接生效，均不再出现放弃确认；自动保存失败时关闭会先重试保存，成功才关闭。画布、图片、toast 与网络均被受控替身替换，不连接真实后端。契约见[一次性作业批阅](../../src/teacher_portal/docs/modules/H/NormalHomeworkReview.md)。
 
 ## 学生作业筛选
 
