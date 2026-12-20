@@ -111,6 +111,29 @@ for (const portal of ['user', 'teacher']) {
     assert.equal(calls, 0)
   })
 
+  test(portal + ' managed logout fences once and clears both portals before bootstrap logout', async () => {
+    const calls = []
+    const h = harness(portal, async (url, init) => {
+      calls.push({ url, init })
+      const res = response(reply({ isTeacher: portal === 'teacher', refreshToken: null }))
+      if (url.includes('password-login')) res.headers.set('X-Portal-Session', 'a'.repeat(32))
+      return res
+    })
+    await h.auth.login(password)
+    assert.equal(h.storage.get(portal + 'PortalSession'), 'a'.repeat(32))
+    assert.equal(h.storage.has(portal + 'RefreshToken'), false)
+    h.storage.set((portal === 'user' ? 'teacher' : 'user') + 'PortalSession', 'b'.repeat(32))
+    calls.length = 0
+    h.auth.logout()
+    await settle()
+    assert.equal(h.storage.has('userPortalSession'), false)
+    assert.equal(h.storage.has('teacherPortalSession'), false)
+    assert.equal(calls.length, 2)
+    assert.ok(calls[0].url.endsWith('api/auth/session/logout'))
+    assert.equal(calls[0].init.headers['X-Portal-Session'], 'a'.repeat(32))
+    assert.equal(calls[1].url, '/oauth2/session/bootstrap/logout')
+  })
+
   test(`${portal}: refresh restore, logout and 401 retain existing storage isolation`, async () => {
     let unauthorized = false
     const h = harness(portal, async url => unauthorized ? new Response('', { status: 401 }) : response(reply({ isTeacher: portal === 'teacher' })))

@@ -206,8 +206,10 @@ export function useAuth() {
   }
 
   const logout = () => {
-    endBrowserSession(localStorage.getItem('userPortalSession'), '/')
-    if (authToken.value) void fetch('/api/agent-questions/forget', {
+    const session = localStorage.getItem('userPortalSession')
+    endBrowserSession(session, '/')
+    // Managed logout already removes both bindings. A second call could race the revoked bearer.
+    if (!session && authToken.value) void fetch('/api/agent-questions/forget', {
       method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
     }).catch(() => undefined)
     sessionGeneration++
