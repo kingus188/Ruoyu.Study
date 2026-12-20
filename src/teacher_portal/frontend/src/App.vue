@@ -30,6 +30,10 @@
     />
 
     <template v-else>
+      <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
+        :key="[userInfo?.userId, selectedStudent.id, authToken, teacherSubjects.join()].join(':')"
+        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch"
+        :subjects="teacherSubjects" :labels="SUBJECT_NAMES" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
       <template v-if="activeTab === 'mistakes' && collection === 'reports'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
@@ -141,6 +145,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import ExerciseAssignment from './components/ExerciseAssignment.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
