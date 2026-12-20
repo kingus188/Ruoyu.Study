@@ -23,12 +23,23 @@ test('teachers browse only the selected student and subject, with editable annot
     Object.assign(data.userInfo, { subjects: [2, 3], subjectsName: '数学、英语' })
     await route.fulfill({ json: data })
   })
-  const paper = (id, subject) => ({ id, title: '练习卷 ' + id, pageCount: 3, subject, examDate: null })
+  let scores = { scoreToken: 'initial' }
+  const paper = (id, subject) => ({ id, ...scores, title: '练习卷 ' + id, pageCount: 3, subject, examDate: null })
   await page.route('**/api/students/*/exams**', route => {
     const request = route.request()
     const url = new URL(request.url())
     const ok = data => route.fulfill({ json: { success: true, data } })
     reads.push({ method: request.method(), path: url.pathname + url.search })
+    if (url.pathname.endsWith('/321/score')) {
+      assert.equal(request.method(), 'PUT')
+      const body = request.postDataJSON()
+      assert.equal(body.scoreToken, 'initial')
+      assert.equal(body.score, 20.5)
+      assert.equal(body.scoreA, 0)
+      assert.equal(body.scoreB, 20.5)
+      scores = { ...body, scoreToken: 'saved' }
+      return ok({ id: '321', ...scores })
+    }
     if (url.pathname.endsWith('/annotations/summary')) return ok({ positions: stored.document.marks.length ? [1] : [] })
     if (url.pathname.endsWith('/annotation')) {
       if (request.method() === 'PUT') {
@@ -85,6 +96,12 @@ test('teachers browse only the selected student and subject, with editable annot
   assert.equal(await button('考试档案').isVisible(), false)
   assert.equal(await page.locator('.exams input, .exams select, .analysis').count(), 0)
   assert.equal(await button('编辑考试资料').count(), 0)
+  await button('填写成绩').click()
+  await button('A、B 卷分别计分').click()
+  await page.getByLabel('A 卷实得分').fill('0')
+  await page.getByLabel('B 卷实得分').fill('20.5')
+  await button('保存成绩').click()
+  await page.locator('.heading').getByText(/A 卷 0 分 · B 卷 20.5 分/).waitFor()
   await button('在线批改').click()
   const editor = page.locator('.editor-overlay')
   const canvas = editor.locator('canvas')
@@ -158,7 +175,7 @@ test('teachers browse only the selected student and subject, with editable annot
   await picker.getByRole('button', { name: '确认选择' }).click()
   await page.getByText('暂无英语考试档案。').waitFor()
   assert.equal(await button('放大原卷').count(), 0)
-  assert(reads.every(r => r.path.startsWith('/teacher/api/students/') && (r.method === 'GET' || (r.method === 'PUT' && r.path.endsWith('/annotation')))))
+  assert(reads.every(r => r.path.startsWith('/teacher/api/students/') && (r.method === 'GET' || (r.method === 'PUT' && (r.path.endsWith('/annotation') || r.path.endsWith('/321/score'))))))
   assert(reads.some(r => r.path.endsWith('/321/pages/3')))
   assert(reads.some(r => r.path.includes('22222222-') && r.path.endsWith('subject=3')))
 })

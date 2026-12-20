@@ -1,4 +1,4 @@
-"""Offline checks for manually reviewed exam images (Emenda schema 43, extraction v26).
+"""Offline checks for manually reviewed exam images (Emenda schemas 43–44, extraction v26–v27).
 
 No database or storage access. Normal uploads use the service's own page receipts.
 """

@@ -11,6 +11,7 @@ async function run() {
     page.setDefaultTimeout(6000)
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
     const photo = { name: 'paper.png', mimeType: 'image/png', buffer: png }
+    let failExport = false
     let exam, listReads = 0, created = 0, starts = 0, started = false, finished = false, closed = false
     const archiveId = require('node:crypto').randomUUID()
     const receipts = [require('node:crypto').randomUUID()]
@@ -38,13 +39,15 @@ async function run() {
       if (parts[1] === 'annotations') return ok({ positions: [1] })
       if (parts[3] === 'annotation') {
         assert.equal(req.method(), 'GET')
+        if (failExport && parts[2] === '2') return route.fulfill({ status: 503 })
         const marks = parts[2] === '1' ? [
           { type: 'check', x: .5, y: .5, width: .01, color: '#dc2626' },
           { id: 'note', type: 'text', text: '先找出并联支路。', x: .2, y: .3, width: 0, fontSize: .018, color: '#dc2626' },
         ] : []
         return ok({ document: { version: 1, marks }, editToken: 'saved' })
       }
-      if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/png', body: png })
+      if (parts[1] === 'pages') return route.fulfill({ contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1130"><rect width="800" height="1130" fill="white"/></svg>' })
       if (parts[1] === 'details') { Object.assign(exam, req.postDataJSON()); return ok({}) }
       if (parts[1] === 'analysis') {
         // Count any attempts to create a job from the portal.
@@ -60,7 +63,7 @@ async function run() {
         assert.equal(receipts.length, 2)
         assert.deepEqual(manifest.pages, receipts)
         assert.deepEqual(manifest.reuse, [{ archiveId, imageId: receipts[0] }])
-        exam = { id:parts[0], ...manifest, pageCount:2, score:null, maxScore:null, analysisJob:null }
+        exam = { id:parts[0], ...manifest, pageCount:2, scoreToken:"fixture-token", score:null, maxScore:null, analysisJob:null }
       }
       return ok(exam)
     })
@@ -109,6 +112,45 @@ async function run() {
     await button('隐藏批注').click()
     await notes.waitFor({ state: 'detached' })
     assert.equal(await viewer.locator('canvas').count(), 0)
+    // Export all saved marks even while hidden. A broken second page must not produce a partial PDF.
+    failExport = true
+    let downloads = 0
+    page.on('download', () => downloads++)
+    await button('导出带批注 PDF').click()
+    await page.getByText(/第 2 页导出失败/).waitFor()
+    assert.equal(downloads, 0)
+    failExport = false
+    const downloading = page.waitForEvent('download')
+    await button('导出带批注 PDF').click()
+    const download = await downloading
+    assert.match(download.suggestedFilename(), /带批注[.]pdf$/)
+    const pdf = require('node:fs').readFileSync(await download.path()).toString('latin1')
+    assert(pdf.startsWith('%PDF-1.4'))
+    assert(pdf.includes('/Count 2 '))
+    assert.equal(pdf.split('/Subtype /Image').length, 3)
+    const pages = pdf.split('/DCTDecode').slice(1)
+    const redPixels = await page.evaluate(async images => {
+      const counts = []
+      for (const base64 of images) {
+        const image = new Image()
+        image.src = 'data:image/jpeg;base64,' + base64
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = 595
+        canvas.height = 842
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(image, 0, 0, 595, 842)
+        const data = ctx.getImageData(260, 380, 80, 100).data
+        let red = 0
+        for (let i = 0; i < data.length; i += 4) if (data[i] > data[i+1] + 70) red++
+        counts.push(red)
+      }
+      return counts
+    }, pages.map(p => Buffer.from(p.slice(p.indexOf('stream\n') + 7, p.indexOf('\nendstream')), 'latin1').toString('base64')))
+    assert(redPixels[0] > 10)
+    assert.equal(redPixels[1], 0)
+    const start = Number(pdf.split('startxref')[1].trim().split('\n')[0])
+    assert.equal(pdf.slice(start, start + 4), 'xref')
     await button('显示批注').click()
     await notes.waitFor()
     await button('放大原卷').click()
@@ -158,6 +200,23 @@ async function run() {
     await button('保存资料').click()
     await page.locator('.heading').getByText('92.5 / 100 分', {exact:true}).waitFor()
     assert.equal(await page.locator('.score-figure b').innerText(), '92.5')
+    await button('编辑考试资料').click()
+    await button('A、B 卷分别计分').click()
+    await page.getByLabel('A 卷实得分').fill('65.5')
+    await page.getByLabel('A 卷满分').fill('60')
+    await button('保存资料').click()
+    await page.getByRole('alert').filter({hasText:'A 卷实得分不能超过满分。'}).waitFor()
+    await page.getByLabel('A 卷满分').fill('70')
+    await page.getByLabel('B 卷满分').fill('30')
+    await button('保存资料').click()
+    await page.locator('.heading').getByText(/A 卷 65.5/).waitFor()
+    assert.equal(exam.score, null)
+    await button('编辑考试资料').click()
+    assert.equal(await page.getByLabel('A 卷实得分').inputValue(), '65.5')
+    await page.getByLabel('B 卷实得分').fill('27')
+    await button('保存资料').click()
+    await page.locator('.heading').getByText('92.5 / 100 分', { exact: true }).waitFor()
+    assert.equal(exam.scoreB, 27)
     assert.equal(await page.getByRole('button', { name: /分析|前往上传记录/ }).count(), 0)
     assert.equal(created + starts, 0)
     await button('返回试卷列表').click()

@@ -25,6 +25,7 @@ export interface AnnotationRenderOptions {
   offsetY?: number
   minimumLineWidth?: number
   minimumFontSize?: number
+  textHalo?: boolean
 }
 
 
@@ -102,11 +103,14 @@ export const drawAnnotationMark = (
     const fontSize = Math.max(options.minimumFontSize ?? 14, (mark.fontSize ?? .035) * imageWidth)
     ctx.font = `600 ${fontSize}px sans-serif`
     ctx.textBaseline = 'top'
-    ctx.fillText(
-      mark.text ?? '',
-      offsetX + (mark.x ?? 0) * imageWidth,
-      offsetY + (mark.y ?? 0) * imageHeight,
-    )
+    const x = offsetX + (mark.x ?? 0) * imageWidth
+    const y = offsetY + (mark.y ?? 0) * imageHeight
+    if (options.textHalo) {
+      ctx.lineWidth = fontSize * .16
+      ctx.strokeStyle = '#fff'
+      ctx.strokeText(mark.text ?? '', x, y)
+    }
+    ctx.fillText(mark.text ?? '', x, y)
   }
   ctx.restore()
 }

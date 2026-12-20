@@ -1,12 +1,17 @@
 <template>
   <div class="exam-pages">
     <div v-if="annotations" class="annotation-actions">
-      <button v-if="$slots.editor" type="button" class="edit-page" @click="editing = true">在线批改</button>
+      <button v-if="$slots.editor" type="button" class="edit-page" :disabled="exporting > 0" @click="editing = true">在线批改</button>
+      <button v-if="exam" type="button" :disabled="editing || exporting > 0" @click="download">
+        {{ exporting ? `正在导出 ${exporting}/${count} 页` : '导出带批注 PDF' }}
+      </button>
+      <button v-if="exporting" type="button" @click="exportTask?.abort()">取消导出</button>
       <button v-if="annotationError || summaryError" type="button" @click="refreshAnnotations">批注读取失败，重试</button>
       <button v-if="marked.size" type="button" :aria-pressed="showMarks" @click="showMarks = !showMarks">
         {{ showMarks ? '隐藏批注' : '显示批注' }}
       </button>
     </div>
+    <p v-if="exportError" role="alert" class="ip-alert">{{ exportError }}</p>
     <RecordPhotoGallery v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
       @thumbnail-visible="loadThumbnail" @preview="zoom = true">
       <template #overlay>
@@ -41,12 +46,14 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { parseAnnotationDocument } from '../../utils/homeworkAnnotation'
 import HomeworkAnnotationOverlay from './HomeworkAnnotationOverlay.vue'
+import type { Exam } from '../../utils/examArchive'
+import { exportExamPdf } from '../../utils/examPdf'
 import { readExamAnnotation } from '../../utils/examAnnotation'
 import ImagePreview from './ImagePreview.vue'
 import RecordPhotoGallery from './RecordPhotoGallery.vue'
 import type { EmendaFetcher } from '../../types/emenda'
 
-const props = defineProps<{ path: string; count: number; fetcher: EmendaFetcher; annotations?: boolean }>()
+const props = defineProps<{ path: string; count: number; fetcher: EmendaFetcher; annotations?: boolean; exam?: Exam }>()
 const index = ref(0)
 const zoom = ref(false)
 const failed = ref(false)
@@ -58,6 +65,22 @@ const pending = new Map<string, Promise<void>>()
 
 const showMarks = ref(true)
 const editing = ref(false)
+const exporting = ref(0)
+const exportError = ref('')
+let exportTask: AbortController | undefined
+async function download() {
+  if (!props.exam || exporting.value || editing.value) return
+  exportError.value = ''
+  const task = exportTask = new AbortController()
+  try {
+    await exportExamPdf({ ...props.exam }, props.path, props.fetcher, task.signal, i => { exporting.value = i })
+  } catch {
+    if (!task.signal.aborted) exportError.value = `第 ${exporting.value} 页导出失败，请检查原图和批注后重新导出。`
+  } finally {
+    exporting.value = 0
+    exportTask = undefined
+  }
+}
 const marked = ref(new Set<number>())
 const currentDocument = ref('')
 const notes = computed(() => parseAnnotationDocument(currentDocument.value).marks
@@ -148,6 +171,7 @@ watch([index, zoom], ([i, open]) => {
   if (open) for (const n of [i - 1, i + 1]) void load(pages.value, n, '?size=medium').catch(() => {})
 })
 onBeforeUnmount(() => {
+  exportTask?.abort()
   life.abort()
   for (const url of [...pages.value, ...thumbs.value, ...originals.value]) if (url) URL.revokeObjectURL(url)
 })

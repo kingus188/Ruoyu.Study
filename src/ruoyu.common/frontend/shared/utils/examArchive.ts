@@ -1,10 +1,8 @@
-export interface Exam {
+export interface Exam extends ExamScore {
   id: string
   title: string | null
   subject: number | null
   examDate: string | null
-  score: number | null
-  maxScore: number | null
   pageCount: number
   analysisJob: string | null
   resultTotal?: number | null
@@ -14,7 +12,36 @@ export interface Exam {
 export const subjects = ['全部', '语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
 export const subjectName = (id: number) => subjects[id] || '未知学科'
 
-export interface ExamScore { score: number | null; maxScore: number | null }
+export interface ExamScore {
+  score: number | null
+  maxScore: number | null
+  scoreA?: number | null
+  maxScoreA?: number | null
+  scoreB?: number | null
+  maxScoreB?: number | null
+  scoreToken?: string
+}
+
+export function copyScores({ score, maxScore, scoreA, maxScoreA, scoreB, maxScoreB, scoreToken }: ExamScore): ExamScore {
+  return { score, maxScore, scoreA, maxScoreA, scoreB, maxScoreB, scoreToken }
+}
+
+export function sectionText(s: ExamScore) {
+  if ([s.scoreA, s.maxScoreA, s.scoreB, s.maxScoreB].every(value => value == null)) return ''
+  const a = scoreText({ score: s.scoreA ?? null, maxScore: s.maxScoreA ?? null })
+  const b = scoreText({ score: s.scoreB ?? null, maxScore: s.maxScoreB ?? null })
+  return `A 卷 ${a} · B 卷 ${b}`
+}
+
+export function scoreError(s: ExamScore) {
+  for (const [name, score, max] of [['总分', s.score, s.maxScore], ['A 卷', s.scoreA, s.maxScoreA],
+    ['B 卷', s.scoreB, s.maxScoreB]] as const) {
+    if (score != null && (!Number.isFinite(score) || score < 0)) return name + '实得分不能为负。'
+    if (max != null && (!Number.isFinite(max) || max <= 0)) return name + '满分须大于零。'
+    if (score != null && max != null && score > max) return name + '实得分不能超过满分。'
+  }
+  return ''
+}
 export interface AnalysisCounts { total: number; incorrect: number; uncertain: number }
 export type AnalysisState = '' | 'waiting' | 'processing' | 'ready' | 'failed' | 'closed'
 

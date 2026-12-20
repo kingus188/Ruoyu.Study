@@ -16,6 +16,16 @@ Emenda stores exams, page IDs and private image bytes. The portal verifies the c
 
 When an analysis exists, the detail can show its result counts. Families can view saved originals regardless of job state. Only trusted integrations can request analysis. There are no learner start, retry or whole-paper reanalysis actions. Confirmed questions use the existing mistake review workflow.
 
+## Overall and section scores
+
+Use 编辑考试资料 for the overall earned score and maximum, or choose A、B 卷分别计分. An assigned teacher can use 填写成绩 on the same paper. Each section has an optional earned score and maximum. A recorded zero counts. Each combined value appears only after both corresponding fields have been filled in. The service computes the totals. Returning to overall scoring and saving removes the section breakdown. Existing overall-only papers keep their marks. No split is inferred from handwriting or annotations.
+
+Scores and metadata use the latest scoreToken. Reopen the paper after a conflict. A subject-only change preserves all four section values. Scores do not approve or alter mistakes.
+
+## Annotated PDF
+
+Both portals provide 导出带批注 PDF on the exam page viewer. Finish editing and save marks before exporting. The download uses the displayed exam metadata, including available section scores, and reads each authorized original and its saved annotation document in order. Hiding the overlay does not suppress marks in the PDF. Each page becomes an A4 photo page in the matching orientation. Chinese text and pen strokes are rendered in the browser. The PDF is a printable snapshot without editable layers or searchable text. A failed page stops the download. Cancel or close the viewer to abandon the export. The workflow stores no new paper image or PDF on the server.
+
 ## Page annotations
 
 Teachers managing a learner and assigned the paper subject can annotate any archived page, including earlier uploads. Their shared layer supports pen, check and text marks. Teachers can reopen a saved page, select, move, resize or remove individual marks and add new ones. Undo applies to the current page session. Only the latest document persists. Changes are immediately visible on the next read. Scores, original bytes and extraction inputs remain independent.
