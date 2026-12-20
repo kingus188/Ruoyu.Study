@@ -436,7 +436,10 @@ const pointerMove = (event: PointerEvent) => {
     return
   }
   if (!drawingMark.value?.points) return
-  drawingMark.value.points.push(normalizedPoint(event)); redraw()
+  // Pointer capture keeps reporting moves beyond the paper. Persist only page coordinates.
+  const { x, y } = normalizedPoint(event)
+  drawingMark.value.points.push({ x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) })
+  redraw()
 }
 const pointerUp = (event: PointerEvent) => {
   if (tool.value === 'pan') {

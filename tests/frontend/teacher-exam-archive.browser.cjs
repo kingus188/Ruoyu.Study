@@ -15,9 +15,11 @@ test('teachers browse only the selected student and subject, with editable annot
   let denied = false
   let stored = { document: { version: 1, marks: [] }, editToken: null }
   let conflict = false
+  let renewOnSave = true
   const image = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1273"><rect width="900" height="1273" fill="white"/></svg>'
   await page.route(/\/api\/auth\/(password-login|me|refresh)$/, async route => {
     const data = await (await route.fetch()).json()
+    if (route.request().url().endsWith('/refresh')) data.accessToken += '-renewed'
     Object.assign(data.userInfo, { subjects: [2, 3], subjectsName: '数学、英语' })
     await route.fulfill({ json: data })
   })
@@ -31,6 +33,11 @@ test('teachers browse only the selected student and subject, with editable annot
     if (url.pathname.endsWith('/annotation')) {
       if (request.method() === 'PUT') {
         assert(url.pathname.endsWith('/321/pages/1/annotation'))
+        if (renewOnSave) {
+          renewOnSave = false
+          return route.fulfill({ status: 401 })
+        }
+        assert(request.headers().authorization.endsWith('-renewed'))
         const body = request.postDataJSON()
         assert.equal(body.baseEditToken ?? null, stored.editToken)
         if (conflict) return route.fulfill({ status: 409 })

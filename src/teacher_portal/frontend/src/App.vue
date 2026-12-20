@@ -50,7 +50,8 @@
       <template v-else-if="activeTab === 'mistakes' && collection === 'exams'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
         <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
-        <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
+        <!-- A same-account token renewal during autosave must keep the editor mounted. -->
+        <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join()].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch" :teacher-subjects="teacherSubjects"
           :initial-subject="selectedSubject" @subject="setSelectedSubject">
           <template #editor="editor"><ExamAnnotationEditor v-bind="editor" /></template>

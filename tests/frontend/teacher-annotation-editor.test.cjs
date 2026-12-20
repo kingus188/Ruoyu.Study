@@ -173,6 +173,23 @@ test('each grading action saves automatically without a manual save', async () =
   } finally { h.stop() }
 })
 
+test('a captured pen stroke stays on the page when dragged outside the image', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    const point = (clientX, clientY) => ({ target: h.canvas, pointerId: 1, clientX, clientY })
+    ed.ui.activateTool('pen')
+    ed.ui.pointerDown(point(200, 100))
+    ed.ui.pointerMove(point(-60, 300))
+    ed.ui.pointerUp(point(-60, 300))
+    await settle()
+    const mark = JSON.parse(h.posts[0].documentJson).marks[0]
+    assert.deepEqual(mark.points, [{ x: .5, y: .5 }, { x: 0, y: 1 }])
+  } finally { h.stop() }
+})
+
 test('undo during a pending write persists the restored empty document', async () => {
   const h = harness()
   try {
