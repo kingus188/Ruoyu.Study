@@ -1,4 +1,4 @@
-ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0
+ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0.16-noble@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
 FROM ${SDK_IMAGE} AS backend-build
 WORKDIR /src
