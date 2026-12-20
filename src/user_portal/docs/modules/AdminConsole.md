@@ -6,7 +6,7 @@ User Portal hosts the administration console for the student side of the platfor
 
 The console has three areas: **学生** (students) and **上传记录** (Upload Records), which replace the retired Ruoyu.Admin screens, and **激励语** (the sign-in page's rotation pool). The side navigation lists them and the URL hash (`#students`, `#uploads`, `#quotes`) keeps the open one.
 
-On the Students page a student's short id copies the full id, which the Upload Records student filter takes. Upload Records filters by status with chips that apply at once; clicking a row opens the record. On the 激励语 page each line has an on/off switch, deleting asks for confirmation in a dialog, and typing a line shows it in a sign-in page preview.
+On the Students page a student's short id copies the full id, which the Upload Records student filter takes. The name search runs as the administrator types (Enter searches at once, `/` focuses it, Esc clears it), and applied filters show as removable chips. Each row shows every subject in a fixed position, so open subjects compare across rows. Clicking the subjects opens the editor, which lists what saving will open or close and keeps 保存 disabled until something changes. Between 641px and 1180px the date column is hidden and the row actions show as icons. Confirmations appear briefly at the bottom of the page. Upload Records filters by status with chips that apply at once; clicking a row opens the record. On the 激励语 page each line has an on/off switch, deleting asks for confirmation in a dialog, and typing a line shows it in a sign-in page preview.
 
 ### Students
 
