@@ -337,12 +337,14 @@ for (const p of portals) {
 
   test(`${p.dir}: a logout while /me is in flight is not undone by its late answer`, async () => {
     let answer
-    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
-      : new Promise(resolve => { answer = () => resolve(me(p)) }))
+    // Only /me is held; logout's own request (dropping the agent-question grant) answers at once.
+    const h = authHarness(p, url => url.includes('auth/me') ? new Promise(resolve => { answer = () => resolve(me(p)) })
+      : url.includes('check-teacher') ? json(200, { isTeacher: false }) : json(200, {}))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
     const restoring = h.auth.restoreSession()
     await vue.nextTick()
     h.auth.logout()
+    assert.equal(h.requests.filter(r => r.url.includes('agent-questions/forget') && r.init.method === 'POST').length, 1)
     answer()
     await restoring
     assert.equal(h.auth.isLoggedIn.value, false)
@@ -360,7 +362,7 @@ for (const p of portals) {
     const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
       : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
         userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: p.role === 'teacher', studentLookupConfirmed: true, students: [], hasStudent: false })
-      : new Promise(resolve => { answer = () => resolve(me(p)) }))
+      : url.includes('auth/me') ? new Promise(resolve => { answer = () => resolve(me(p)) }) : json(200, {}))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
     const restoring = h.auth.restoreSession()
     await vue.nextTick()

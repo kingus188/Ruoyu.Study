@@ -3,9 +3,15 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs'), path = require('node:path')
 
 const root = path.resolve(__dirname, '../..')
+// Re-practice components keep no style block of their own: PracticeDialog loads practice.css unscoped
+// for everything rendered in its `.rp` surface, so their rules live there.
+const sharedSheets = [['src/ruoyu.common/frontend/shared/components/practice/', 'src/ruoyu.common/frontend/shared/components/practice/practice.css']]
 const style = file => {
+  file = file.split(path.sep).join('/')
   const source = fs.readFileSync(path.join(root, file), 'utf8')
-  return source.slice(source.indexOf('<style'))
+  const own = source.includes('<style') ? source.slice(source.indexOf('<style')) : ''
+  const sheet = sharedSheets.find(([dir]) => file.startsWith(dir))?.[1]
+  return own + (sheet ? '\n' + fs.readFileSync(path.join(root, sheet), 'utf8') : '')
 }
 const sources = ['src/user_portal/frontend/src', 'src/teacher_portal/frontend/src', 'src/ruoyu.common/frontend/shared']
 const vueFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

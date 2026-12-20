@@ -20,7 +20,7 @@
           <button class="rp-flat rp-back" @click="emit('close')" :aria-label="back">
             <PracticeIcon name="back" />{{ back }}
           </button>
-          <h2 class="ip-serif rp-grow">{{ title }}</h2>
+          <h2 class="dialog-title rp-grow">{{ title }}</h2>
           <slot name="actions" />
         </div>
       </header>

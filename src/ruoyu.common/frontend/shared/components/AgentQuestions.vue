@@ -3,7 +3,7 @@
   <dialog ref="dialog" aria-label="学习问答" @close="reset">
     <header>
       <strong>{{ name }} · 学习问答</strong>
-      <select v-if="subjects" v-model="subject" aria-label="任教学科" @change="changeSubject">
+      <select v-if="subjects" class="ip-select" v-model="subject" aria-label="任教学科" @change="changeSubject">
         <option v-for="id in allowedSubjects" :key="id" :value="id">{{ labels?.[id] }}</option>
       </select>
       <button class="close" type="button" aria-label="关闭问答" @click="dialog?.close()">×</button>

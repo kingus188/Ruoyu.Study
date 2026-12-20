@@ -171,6 +171,7 @@ const selects = [
   'src/user_portal/frontend/src/components/BookScreening.vue',
   'src/ruoyu.common/frontend/shared/components/data/NotebookPartOfSpeech.vue',
   'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue',
+  'src/ruoyu.common/frontend/shared/components/AgentQuestions.vue',
 ]
 // These draw their own chevron already (an inline icon, a styled pseudo-element or a background image).
 const ownChevron = {
