@@ -8,44 +8,21 @@
       </div>
     </template>
 
-    <div class="progress-title-section">
-      <span class="task-pill">打卡任务</span>
-      <h2 class="progress-title">{{ homework?.title || taskTitle || '打卡任务' }}</h2>
-      <p class="progress-subtitle">{{ subtitleText }}</p>
-    </div>
-
-    <template v-if="homework">
-      <p v-if="homework.assignmentInstructions" class="assignment-instructions">{{ homework.assignmentInstructions }}</p>
-      <HomeworkAttachments :attachments="homework.attachments" />
-    </template>
     <SkeletonCard v-if="loading" variant="detail" :count="3" />
 
-    <!-- Error -->
-    <div v-else-if="errorMessage" class="progress-error">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <circle cx="12" cy="12" r="10"/>
-        <line x1="12" y1="8" x2="12" y2="12"/>
-        <line x1="12" y1="16" x2="12.01" y2="16"/>
-      </svg>
-      <span>{{ errorMessage }}</span>
-      <button type="button" class="task-button task-button--secondary" @click="loadProgress">重试</button>
-    </div>
+    <p v-else-if="errorMessage" class="ip-alert" role="alert">{{ errorMessage }} <button type="button" @click="loadProgress">重试</button></p>
 
-    <!-- Empty -->
-    <div v-else-if="resolvedProgressList.length === 0" class="progress-empty">
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-        <circle cx="9" cy="7" r="4"/>
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
-      <span>暂无学生进度数据</span>
-    </div>
+    <div v-else class="content">
+      <header class="detail-heading">
+        <h2>{{ homework?.title || taskTitle || '打卡任务' }}</h2>
+        <HomeworkContextTags v-if="homework" :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" />
+        <p v-if="windowText" class="heading-sub">{{ windowText }}</p>
+      </header>
 
-    <template v-else>
-      <section class="progress-section">
+      <!-- Historical batches may hold several students; a current task has one, so it goes straight to the calendar. -->
+      <section v-if="resolvedProgressList.length > 1" class="student-section">
         <div class="section-head">
-          <h3>学生进度</h3>
+          <h3>学生</h3>
           <span class="section-count">{{ resolvedProgressList.length }} 人</span>
         </div>
         <div class="student-rows" role="tablist" aria-label="选择学生">
@@ -60,36 +37,39 @@
             @click="selectedStudentId = item.studentId"
           >
             <span class="row-name">{{ item.studentName || '未知' }}</span>
-            <span class="row-meter"><i :style="{ width: `${percentOf(item)}%` }"></i></span>
-            <span class="row-days">{{ item.actualDays }} / {{ item.requiredDays }} 天</span>
-            <span class="row-rate" :class="getRateClass(item.completionRate)">{{ percentOf(item) }}%</span>
+            <span class="row-meter" aria-hidden="true"><i :style="{ width: `${percentOf(item)}%` }"></i></span>
+            <span class="row-days">已打卡 <b>{{ item.actualDays }}</b> / {{ item.requiredDays }} 天</span>
           </button>
         </div>
       </section>
 
-      <section class="progress-section">
+      <section v-if="selectedStudentId" class="calendar-section">
         <div class="section-head">
-          <h3>{{ selectedStudent?.studentName || '学生' }}的打卡日历</h3>
-          <span v-if="selectedStudent" class="section-count">{{ selectedStudent.actualDays }} / {{ selectedStudent.requiredDays }} 天</span>
-          <NudgeButton v-if="nudgeRequest" class="section-nudge" :request="nudgeRequest" />
+          <h3>打卡日历</h3>
+          <span v-if="resolvedProgressList.length > 1 && selectedStudent" class="section-count">{{ selectedStudent.studentName }}</span>
         </div>
         <StudentCheckInCalendar
           :homework-id="homeworkId"
           :student-id="selectedStudentId"
           @today-state="calendarToday = $event"
-        />
+        >
+          <template v-if="nudgeRequest" #action><NudgeButton class="section-nudge" :request="nudgeRequest" /></template>
+        </StudentCheckInCalendar>
       </section>
+      <p v-else class="progress-empty">还没有学生的打卡记录</p>
 
-      <p class="progress-note">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-        <span>打卡任务只能当天提交，教师在此只读查看日历与当天照片。点击已打卡日期查看照片。</span>
-      </p>
-    </template>
+      <section v-if="homework?.assignmentInstructions" class="assignment-section">
+        <h3>打卡要求</h3>
+        <p class="text">{{ homework.assignmentInstructions }}</p>
+      </section>
+      <HomeworkAttachments v-if="homework" :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
+    </div>
   </BaseDrawer>
 </template>
 
 <script setup lang="ts">
 import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
+import HomeworkContextTags from './HomeworkContextTags.vue'
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
@@ -117,7 +97,7 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-const { students } = useAuth()
+const { students, apiFetch } = useAuth()
 const { getSubjectName } = useEnumOptions()
 const { getStudentsProgress, fetchHomeworkDetail } = useHomework()
 const homework = ref<HomeworkListItem | null>(null)
@@ -167,11 +147,13 @@ const nudgeRequest = computed<NudgeRequest | null>(() => {
   return { key: nudgeKey('homework', student.studentId, props.homeworkId), studentName: name, text }
 })
 
-const subtitleText = computed(() => {
-  const count = resolvedProgressList.value.length
-  if (count === 0) return '打卡记录'
-  if (count === 1) return `${resolvedProgressList.value[0].studentName || '学生'} 的打卡记录`
-  return `共 ${count} 名学生 · 当前查看 ${selectedStudent.value?.studentName || '学生'}`
+/** The task window, read from the assignment: "12月12日 – 12月25日 · 共 14 天". */
+const windowText = computed(() => {
+  const start = homework.value?.startDate?.slice(0, 10), days = homework.value?.periodDays
+  const [y, m, d] = (start ?? '').split('-').map(Number)
+  if (!y || !m || !d || !days) return ''
+  const end = new Date(y, m - 1, d + days - 1)
+  return `${m}月${d}日 – ${end.getMonth() + 1}月${end.getDate()}日 · 共 ${days} 天`
 })
 
 const loadProgress = async () => {
@@ -214,169 +196,70 @@ const handleClose = () => {
 const percentOf = (item: StudentProgress): number =>
   item.requiredDays ? Math.min(100, Math.round(item.actualDays / item.requiredDays * 100)) : 0
 
-const getRateClass = (rate: number): string => {
-  const pct = rate * 100
-  if (pct >= 80) return 'rate-high'
-  if (pct >= 50) return 'rate-mid'
-  return 'rate-low'
-}
 </script>
 
 <style scoped>
-.assignment-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
-.progress-title-section {
-  margin-bottom: 16px;
-}
+.content { display: flex; flex-direction: column; gap: 20px; }
+.detail-heading { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.detail-heading h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.45; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.heading-sub { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
-.progress-title {
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 9px 0 4px 0;
-}
+.section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.section-head h3, .assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+.section-count { font-size: 12px; color: var(--color-text-tertiary); }
 
-.progress-subtitle {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin: 0;
-}
+.assignment-section .text { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.progress-error,
-.progress-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  text-align: center;
-}
+.progress-empty { margin: 0; padding: 32px 0; text-align: center; font-size: 13px; color: var(--color-text-muted); }
 
-.task-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.progress-section {
-  margin-top: 16px;
-}
-
-.section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.section-nudge { margin-left: auto; align-self: center; }
-
-.section-head h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.section-count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
+/* Historical batches: one row per student, the shown one marked. */
 .student-rows {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
 }
-
 .student-row {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(48px, 5.5em) minmax(0, 1fr) auto 40px;
+  grid-template-columns: minmax(48px, 6em) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 9px 8px;
+  min-height: 44px;
+  padding: 8px 14px;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background 0.2s var(--ease-out-quart);
 }
-
-.student-row:hover {
-  background: var(--color-surface-subtle);
+.student-row + .student-row { border-top: 1px solid var(--color-border-subtle); }
+.student-row.active { background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated)); }
+.student-row.active::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--color-brand); }
+.student-row:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+@media (hover: hover) {
+  .student-row:not(.active):hover { background: var(--color-surface-subtle); }
 }
+.row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+.row-meter { height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
+.row-meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-green); }
+.row-days { font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row-days b { font-weight: 600; color: var(--color-text-primary); }
 
-.student-row.active {
-  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface-elevated));
+@media (max-width: 767px) {
+  .content { gap: 18px; }
+  .detail-heading h2 { font-size: 19px; }
+  .student-row { gap: 10px; padding: 8px 12px; }
 }
+</style>
 
-.row-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.row-meter {
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-}
-
-.row-meter i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-brand);
-}
-
-.row-days {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-}
-
-.row-rate {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-align: right;
-}
-
-.row-rate.rate-high { color: var(--color-accent-green); }
-.row-rate.rate-mid { color: var(--color-accent-orange, #f59e0b); }
-.row-rate.rate-low { color: var(--color-accent-red); }
-
-.progress-note {
-  display: flex;
-  gap: 8px;
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--color-text-tertiary);
-}
-
-.progress-note svg {
-  flex: none;
-  margin-top: 3px;
+<style>
+/* The calendar sizes to its container, so the drawer keeps its full width instead of shrinking to fit. */
+@media (min-width: 768px) {
+  .drawer-overlay > .drawer-container.task-progress-drawer { width: min(560px, calc(100vw - 48px)); }
 }
 </style>

@@ -518,35 +518,36 @@ test('homework tags show the student and compact grading scheme without inventin
   } finally { h.stop() }
 })
 
-test('the check-in calendar shows whole months, fading days outside the window and marking the future', async () => {
+test('the teacher check-in calendar reads one student, reports today for 催一下 and opens a day\'s photos', async () => {
   const h = harness()
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
   try {
     await h.login()
-    h.setCalendar({ requiredDays: 5, windowStart: '2026-09-28', windowEnd: '2026-10-02', submissions: [
-      { date: '2026-09-28', status: 'submitted', imageCount: 2, imagePaths: ['a.jpg', 'b.jpg'] },
-      { date: '2026-09-29', status: 'absent', imageCount: 0, imagePaths: [] },
-      { date: '2026-09-30', status: 'submitted', imageCount: 0, imagePaths: [] }] })
+    h.setCalendar({ requiredDays: 5, windowStart: day(-2), windowEnd: day(2), submissions: [
+      { date: day(-2), status: 'submitted', imageCount: 2, imagePaths: ['a.jpg', 'b.jpg'] },
+      { date: day(-1), status: 'absent', imageCount: 0, imagePaths: [] }] })
     let cal = h.calendar({ homeworkId: 'hw-checkin', studentId: 'student-a' })
     await cal.ui.loadCalendar(); await settle()
-    const months = cal.ui.months.value
-    assert.deepEqual([...months.map(month => month.title)], ['2026 年 9 月', '2026 年 10 月'], 'a window across months shows each month')
-    const cell = date => months.flatMap(month => month.cells).find(day => day?.date === date)
-    assert.equal(months[0].cells.filter(day => day === null).length, 1, 'September 2026 starts on a Tuesday')
-    assert.equal(cell('2026-09-01').state, 'out')
-    assert.equal(cell('2026-09-28').state, 'submitted'); assert.equal(cell('2026-09-28').isClickable, true)
-    assert.equal(cell('2026-09-29').state, 'absent'); assert.equal(cell('2026-09-29').isClickable, false)
-    assert.equal(cell('2026-09-30').isClickable, false, 'a check-in without pictures has nothing to open')
-    assert.equal(cell('2026-10-02').state, 'absent', 'a past day with no record is absent')
-    assert.equal(cell('2026-10-03').state, 'out')
+    assert(h.requests.some(url => url.includes('/api/admin/homework/hw-checkin/student-calendar?studentId=student-a')))
+    assert.equal(cal.ui.todayState.value, 'absent', 'a day the read leaves out is not checked in, so 催一下 can show')
+    assert.equal(cal.ui.today.value, day(0))
+    cal.ui.onDayClick({ date: day(-2), status: 'submitted', imageCount: 2, imagePaths: ['a.jpg', 'b.jpg'] })
+    assert.equal(cal.ui.showImagePreview.value, true)
+    assert.match(cal.ui.previewImageUrls.value[1], /\/api\/image\?path=b\.jpg&size=full$/)
+    assert.match(cal.ui.previewThumbUrls.value[0], /\/api\/image\?path=a\.jpg&size=medium$/)
 
-    const today = new Date(), tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-    h.setCalendar({ requiredDays: 2, windowStart: iso(today), windowEnd: iso(tomorrow), submissions: [] })
-    cal = h.calendar({ homeworkId: 'hw-checkin', studentId: 'student-a' })
+    h.setCalendar({ requiredDays: 2, windowStart: day(-1), windowEnd: day(0), submissions: [{ date: day(0), status: 'submitted', imageCount: 1, imagePaths: ['t.jpg'] }] })
     await cal.ui.loadCalendar(); await settle()
-    const days = cal.ui.months.value.flatMap(month => month.cells)
-    assert.equal(days.find(day => day?.date === iso(today)).isToday, true)
-    assert.equal(days.find(day => day?.date === iso(tomorrow)).state, 'future')
+    assert.equal(cal.ui.todayState.value, 'submitted')
+    h.setCalendar({ requiredDays: 2, windowStart: day(1), windowEnd: day(2), submissions: [] })
+    await cal.ui.loadCalendar(); await settle()
+    assert.equal(cal.ui.todayState.value, 'future')
+    h.setCalendar({ requiredDays: 2, windowStart: day(-3), windowEnd: day(-2), submissions: [] })
+    await cal.ui.loadCalendar(); await settle()
+    assert.equal(cal.ui.todayState.value, 'out')
+    cal = h.calendar({ homeworkId: 'hw-checkin', studentId: 'student-b' })
+    assert.equal(cal.ui.todayState.value, null, 'no 催一下 while the calendar is unread')
   } finally { h.stop() }
 })
 
