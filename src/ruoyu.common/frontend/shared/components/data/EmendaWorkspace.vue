@@ -229,6 +229,7 @@ const displayedQuestions = computed(() => {
   })
 })
 const pendingCount = computed(() => {
+  if (worksheet.value?.reviewJob && !selected.value) return null
   let count = 0
   for (const view of reviewQuestions.value) {
     if (!view.itemId && !worksheetReview.value) continue
@@ -317,10 +318,12 @@ async function focusSavedQuestion(id: string) {
   }
 }
 let listScrollTop = 0
-function showDetail(record: string | WorksheetUpload) {
+let listOpener: HTMLElement | undefined
+function showDetail(record: string | WorksheetUpload, opener?: HTMLElement) {
   const job = typeof record === 'string' && jobs.value.find(row => row.id === record)
   if (job && active(job)) return
   const detail = container.value
+  listOpener = opener
   listScrollTop = detail?.closest('.portal-view')?.scrollTop ?? 0
   function reveal() {
     void nextTick(() => {
@@ -339,6 +342,11 @@ function onDialogClose() {
   // A delayed close from the previous dialog must not abort that read.
   if (container.value?.open || (detailLoading.value && !selected.value)) return
   container.value?.closest('.portal-view')?.scrollTo(0, listScrollTop)
+  // Non-modal worksheet details hide the list, so the browser can lose its return target.
+  if (listOpener?.isConnected && (document.activeElement === document.body || container.value?.contains(document.activeElement))) {
+    listOpener.focus({ preventScroll: true })
+  }
+  listOpener = undefined
   close()
   void loadJobs()
 }

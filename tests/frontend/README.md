@@ -185,7 +185,10 @@ node --test tests/frontend/portal-session-refresh.test.cjs
 
 ```bash
 node tests/frontend/portal-login.browser.cjs
+node tests/frontend/portal-agent-resilience.browser.cjs
 ```
+
+The resilience runner uses the same local login fixture. It checks both portals when storage or cross-tab messages fail and Chat selection cannot be published. It verifies login, navigation, reload and logout without a live Chat service.
 
 Runner 自启/停止数字 loopback 动态端口 fixture，使用独立 Chromium contexts，检查真实生产构建的 `/`、`/teacher/`，在360×800、390×844和1440×900验证密码回退/启用短信/停用403、发送失败/确认计时、键盘Enter/标签/焦点、关闭按钮/Esc/遮罩/移动抽屉拖拽、成功后清空和无横向溢出。可设 `PORTAL_LOGIN_RESULT` 保存仅路径/字段名/凭据存在布尔值的JSON，`PORTAL_LOGIN_SCREENSHOT_DIR` 保存无已输入凭据的截图。真实抽屉触摸处理使用受控事件；这不是物理手机/键盘验收。
 

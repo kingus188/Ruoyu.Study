@@ -22,6 +22,7 @@ Ruoyu.Study contains multiple bounded contexts. Contexts are divided by domain l
 
 - **Teaching Staff → Identity and Access**: Teaching Staff provides the facts of Teacher business identity; Identity and Access combines authentication results with business identity claims.
 - **Learner → Identity and Access**: Learner links authentication accounts to Students through Account Mapping.
+- **User Portal → Mistake Learning**: The [Ruoyu MCP server](./docs/adr/0049-portal-mcp.md) owns device consent, student grants, tool discovery and revocation. Emenda verifies the portal caller and signed learner before reading confirmed mistakes and images.
 - **Learner → Mistake Learning**: Learner provides Students, Source Uploads and classified learning images; Mistake Learning independently owns the analysis and review lifecycle. Mistake Learning has moved out to the separate repository Emenda (ADR-0031), so this relationship now crosses repository boundaries: Emenda calls Studia to hold, read and release shared originals under its service identity.
 - **Learner → Homework**: Learner provides Students and learning image capture results; Homework independently owns the assignment, submission and grading lifecycle.
 - **Learner → Vocabulary Learning**: Learner provides Students; Vocabulary Learning independently owns the lifecycle of plans, memory cards, review scheduling and statistics ([ADR-0019](./docs/adr/0019-vocabulary-learning-context.md)).

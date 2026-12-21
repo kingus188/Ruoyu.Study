@@ -936,6 +936,12 @@ button.audio:hover:not(:disabled) .audio-icon { color: var(--color-brand); }
   .practice-spelling .practice-input { grid-column: 2; grid-row: 2; justify-self: center; max-width: 100%; }
   .practice-spelling .practice-scored { grid-column: 2; grid-row: 3; align-self: start; }
 }
+@media (min-width: 1024px) and (max-height: 740px) {
+  .today { gap: 12px; }
+  .daily-tasks { padding-block: 14px; gap: 12px; }
+  .daily-tasks > .card { gap: 9px; }
+}
+.letter-word:has(.letter-group:nth-child(5)) .letter-group { padding-block: 2px; }
 @media (min-width: 1024px) and (hover: hover) { .study-keys { display: flex; } }
 @keyframes study-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes study-q { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }

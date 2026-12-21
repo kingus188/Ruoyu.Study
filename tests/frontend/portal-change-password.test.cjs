@@ -29,6 +29,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
 // Execute actual useAuth, App and dialog script/render output. Replace only network,
 // storage, lifecycle registration and unrelated child components, using real Vue refs.
 function harness(portal = 'user', { realTimers = false } = {}) {
+  const session = new Map()
   const storage = new Map(), requests = [], logs = [], toasts = [], cache = new Map(), timers = new Map(), raf = new Map()
   let clockId = 0, handler = () => json(changed), restored = 'Password'
   const scope = vue.effectScope()
@@ -37,6 +38,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
     setTimeout: realTimers ? setTimeout : fn => { timers.set(++clockId, fn); return clockId }, clearTimeout: realTimers ? clearTimeout : id => timers.delete(id),
     requestAnimationFrame: fn => { raf.set(++clockId, fn); return clockId }, cancelAnimationFrame: id => raf.delete(id),
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { querySelector: () => null, addEventListener: () => {}, removeEventListener: () => {} },
+    sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async (url, init = {}) => {
       if (url.includes('change-password')) { requests.push({ url, init }); return handler(url, init) }

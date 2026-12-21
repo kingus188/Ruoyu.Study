@@ -124,6 +124,17 @@ async function run() {
       const row = inline.last()
       const decisions = []
       const remove = width === 390
+      // A single result spans subjects. Only the incorrect and uncertain items need review.
+      await page.route('**/extractions/sample-job?*', async route => {
+        const result = await (await route.fetch()).json()
+        const [math, correct, english] = result.data.questions
+        Object.assign(math.question, { subject: 2, grade: 7, questionNumber: '12', statement: '解方程：3(x − 2) = 12。',
+          studentAnswer: 'x = 14/3', referenceAnswer: 'x = 6', evidence: '常数项漏乘了 3。' })
+        Object.assign(english.question, { subject: 3, grade: 7, questionNumber: '15', statement: 'Yesterday, Amy ____ (go) to school.' })
+        Object.assign(result.data, { questions: [math, correct, english],
+          summary: { total: 3, incorrect: 1, uncertain: 1, collected: 2, requested: 0 } })
+        return route.fulfill({ json: result })
+      })
       let firstStatus = 1
       await page.route('**/sample-job/reviews?*', route => route.fulfill({ json: { success: true, data: {
         q1: { id: 'item-q1', reviewStatus: firstStatus }, q3: { id: 'item-q3', reviewStatus: 1 },
@@ -154,10 +165,14 @@ async function run() {
       assert.deepEqual(jobs, [])
       await row.click()
       assert.equal(await checkDetail('待审核 2 题'), uploadHeader)
+      const subjects = () => review.locator('.question .subject-chip').allTextContents()
+      assert.deepEqual(await subjects(), ['数学', '英语'])
+      assert.deepEqual(await review.locator('.question').evaluateAll(cards => cards.map(c => c.dataset.questionId)), ['q1', 'q3'])
+      await review.getByText('作答结果待核实', { exact: true }).waitFor()
       const jump = review.getByRole('button', { name: '查看原卷' })
       if (width < 960) {
         await jump.click()
-        assert(await gallery.evaluate(el => el.parentElement === document.activeElement))
+        assert(await gallery.evaluate(el => el.closest('.sheet-pages') === document.activeElement))
       } else {
         assert.equal(await jump.count(), 0)
         assert((await gallery.boundingBox()).x < (await review.locator('.question').first().boundingBox()).x)
@@ -167,6 +182,7 @@ async function run() {
       await review.locator('[data-question-id=q1]').getByRole('button', { name: '确认', exact: true }).click()
       await button('确定收录').click()
       await review.getByRole('heading', { name: '待审核 1 题' }).waitFor()
+      assert.deepEqual(await subjects(), ['英语'])
       await review.locator('[data-question-id=q3]:focus').waitFor()
       await gallery.getByText('2 / 2', { exact: true }).waitFor()
       assert(await review.locator('[data-question-id=q3]').evaluate(el => el.getBoundingClientRect().top < innerHeight))
@@ -174,6 +190,8 @@ async function run() {
       await review.locator('[data-question-id=q3]').getByRole('button', { name: '确认', exact: true }).waitFor()
       await button('显示已确认').click()
       await review.locator('[data-question-id=q1]').getByText('已确认').waitFor()
+      assert.deepEqual(await subjects(), ['数学', '英语'])
+      assert.equal(await review.locator('[data-question-id=q1] .decision').count(), 0)
       assert.equal(await review.getByText('重新分析', { exact: true }).count(), 0)
       await review.getByRole('button', { name: '← 返回上传记录' }).click()
       await row.click()
@@ -205,6 +223,7 @@ async function run() {
       await button('关闭大图').click()
       await button('← 返回上传记录').click()
       await allClear()
+      await page.locator('.history-link:focus').waitFor()
       assert.equal(jobs.length, jobReads)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       Object.assign(sheet, { resultTotal: 0, resultIncorrect: 0, resultUncertain: 0 })

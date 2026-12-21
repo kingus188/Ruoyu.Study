@@ -209,7 +209,7 @@ test('the practice styles leave the shared pagination its own controls and pin t
     assert.ok(css.includes(rule + excluded), rule)
     assert.ok(!css.includes(rule + ' {') && !css.includes(rule + ','), rule + ' has no unexcluded copy')
   }
-  assert.match(css, /\.rp-toolbar \{\n\s*position:sticky;top:calc\(-1 \* var\(--stick-gap, 0px\)\)/)
+  assert.match(css, /\.rp-toolbar \{\r?\n\s*position:sticky;top:calc\(-1 \* var\(--stick-gap, 0px\)\)/)
   assert.match(css, /\.rp-toolbar\.is-stuck \{box-shadow:/)
   assert.match(css, /\.rp-book > \.ip-alert \{top:calc\(58px - var\(--stick-gap, 0px\)\)\}/)
 })

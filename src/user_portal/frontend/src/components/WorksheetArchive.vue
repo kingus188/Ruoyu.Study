@@ -3,7 +3,7 @@
     <!-- Only uploads that still need the learner stay on the page; finished ones move to the full history. -->
     <ul v-if="current.length" class="sheets ip-panel">
       <li v-for="row in current" :key="row.id">
-        <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="emit('open', row)" />
+        <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="emit('open', row, $event)" />
       </li>
     </ul>
     <p v-else-if="!rows.length && !error" class="compact-empty">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
@@ -13,7 +13,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
         目前没有待处理的上传
       </span>
-      <button type="button" class="history-link" @click="historyOpen = true">
+      <button type="button" ref="historyLink" class="history-link" @click="historyOpen = true">
         全部上传记录
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
       </button>
@@ -53,7 +53,7 @@ interface Sheet {
   analysisJob: string | null
 }
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; revision: number }>()
-const emit = defineEmits<{ open: [row: WorksheetUpload] }>()
+const emit = defineEmits<{ open: [row: WorksheetUpload, opener?: HTMLElement] }>()
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/worksheets'
 type UploadRow = Sheet & WorksheetUpload
 const rows = ref<UploadRow[]>([])
@@ -62,13 +62,14 @@ const more = ref(false)
 const page = ref(1)
 const error = ref('')
 const historyOpen = ref(false)
+const historyLink = ref<HTMLButtonElement>()
 // A group saved without a result stays on the page for a few days, so a fresh upload is visibly kept.
 const RECENT_SAVE_MS = 3 * 86400000
 const current = computed(() => rows.value.filter(row => row.status === 'pending' || row.status === 'available'
   || (row.status === 'saved' && Date.now() - new Date(row.createdAt).getTime() < RECENT_SAVE_MS)))
 function openFromHistory(row: UploadRow) {
   historyOpen.value = false
-  emit('open', row)
+  emit('open', row, historyLink.value)
 }
 let request: AbortController | undefined
 function uploadRow(sheet: Sheet): UploadRow {

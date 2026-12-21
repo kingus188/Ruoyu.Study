@@ -1,8 +1,21 @@
 import type { LoginCredentials, LoginOptions, LoginSuccess } from '@shared/types/auth'
+import { notifyBrowserChannel } from '@shared/utils/browserChannel'
 
 const capability = 'browser-session-enabled'
 const headers = { 'X-Browser-Session': '1' }
 let pendingLogout: Promise<void> | undefined
+
+// Browser handoff is optional. Keep logout working in this tab if caching its flag fails.
+let browserSessionEnabled = false
+function rememberBrowserSession() {
+  browserSessionEnabled = true
+  try { localStorage.setItem(capability, '1') } catch { /* Optional capability hint. */ }
+}
+
+function hasBrowserSession() {
+  if (browserSessionEnabled) return true
+  try { return localStorage.getItem(capability) === '1' } catch { return false }
+}
 
 async function updateBrowserSession(logout: boolean): Promise<void> {
   try {
@@ -13,11 +26,7 @@ async function updateBrowserSession(logout: boolean): Promise<void> {
   } catch {
     // A failed handoff leaves the browser in the pending state. Never repeat a grant.
   } finally {
-    if ('BroadcastChannel' in window) {
-      const channel = new BroadcastChannel('browser-session')
-      channel.postMessage('changed')
-      channel.close()
-    }
+    notifyBrowserChannel('browser-session')
   }
 }
 
@@ -37,7 +46,7 @@ export function endBrowserSession(session?: string | null, prefix = '/'): void {
     }).catch(() => {
       window.alert('服务器退出未确认，请检查网络并重新登录后退出。')
     }).then(() => updateBrowserSession(true))
-  } else if (localStorage.getItem(capability) === '1') pendingLogout = updateBrowserSession(true)
+  } else if (hasBrowserSession()) pendingLogout = updateBrowserSession(true)
 }
 
 const invalidResponse = '服务器响应异常，请稍后重试'
@@ -78,7 +87,7 @@ export async function requestLoginOptions(
   signal.throwIfAborted()
   if (pendingLogout) await pendingLogout
   const response = await fetch(resolveUrl('api/auth/login-options'), { cache: 'no-store', headers, signal })
-  if (response.headers?.get('X-Browser-Session') === '1') localStorage.setItem(capability, '1')
+  if (response.headers?.get('X-Browser-Session') === '1') rememberBrowserSession()
   signal.throwIfAborted()
   if (response.status !== 200) throw new Error(invalidResponse)
   const data = await readJson(response, signal)
@@ -196,7 +205,7 @@ export async function requestLogin<T>(
   }
   const handoff = response.headers?.get('X-Browser-Session')
   if (handoff === '1' || handoff === 'unavailable') {
-    localStorage.setItem(capability, '1')
+    rememberBrowserSession()
     await updateBrowserSession(handoff === 'unavailable')
     signal?.throwIfAborted()
   }

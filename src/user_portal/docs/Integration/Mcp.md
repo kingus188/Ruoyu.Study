@@ -1,0 +1,33 @@
+# Ruoyu MCP
+
+Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to install Ruoyu MCP. The HTML contains the complete pairing protocol without JavaScript or sign-in. The user approves in the signed-in portal.
+
+Configure one native Streamable HTTP server named **ruoyu** at `https://<user-portal-host>/mcp`. Sign in to the student portal, open **我的 → 智能助手授权 · MCP** and send the displayed instructions to a trusted agent. Enter only a code from a pairing you initiated. Choose one linked student and the tools to allow. Revoke an approval from the same panel, including before redemption.
+
+## Device protocol
+
+1. The agent sends an empty POST to /api/mcp/device. Display the 12-character code and keep the device secret private. Pending requests expire after five minutes.
+2. The signed-in browser posts code, studentId and tools to /api/mcp/approve. The portal checks current student access. The account can list its approvals with GET /api/mcp/grants and revoke by DELETE /api/mcp/grants/{id}.
+3. Every five seconds POST a JSON object containing code and device to /api/mcp/token. Continue on 202. On 200 store the single-use redemption result's token securely as the MCP Bearer credential. Stop on any other response. Keep the endpoint on the original HTTPS origin. Never log credentials or message bodies.
+4. Initialize /mcp and list tools. The server enforces the same permissions on invocation. Expired or revoked grants return 401. Browser Origin headers are rejected on the native client routes. MCP requests are limited to 64 KiB.
+
+| Emenda tool | Input | Result |
+| --- | --- | --- |
+| mistake_summary | none | Confirmed counts by subject and grade |
+| list_mistakes | page (default 1), optional subject and grade | One page of confirmed mistakes |
+| get_mistake | id (GUID) | Detail and image count |
+| get_mistake_image | id (GUID), index (default 0) | Original image content block |
+
+When managed portal sessions are enabled, the gateway checks the original issued bearer against its approved session on every MCP request. Closing the session invalidates the corresponding device grant on its next request.
+
+The portal ingress rate-limits new device requests to 12 per minute per source IP with a burst of six. The profile identifies approvals by learner and the last four characters of the pairing code.
+
+## Activation
+
+Use a single User Portal instance with the [existing EmendaService configuration](../../../ruoyu.common/docs/bff-shared/EmendaExtraction.md), including Enabled, trusted internal BaseUrl, caller API key and student assertion signing settings. Grants live in memory for up to two hours, capped at login token expiry. Restart or expiry requires new consent. The portal stores token digests and retains the login bearer in memory for membership checks. No refresh credential is collected.
+
+Enable EMENDA_MCP_GATEWAY_ONLY=true on the matching Emenda build with the corresponding assertion trust. Clear standalone pairing settings. The startup script binds all Emenda HTTP traffic to loopback by default. Set EMENDA_MCP_PRIVATE_BIND to a reachable private host address for container clients. Keep Emenda behind a trusted network or internal TLS. Remove any direct public proxy to Emenda. The portal sends the product key and a 60-second assertion for purpose mcp-read on POST /api/mcp. Existing standalone MCP users must pair again.
+
+Run `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj -c Release --filter FullyQualifiedName~McpGatewayTests`. Verify with two synthetic student accounts, disjoint tools, image access, ownership removal and revocation. Confirm direct Emenda setup and MCP requests fail and existing private consumers remain reachable.
+
+[ADR-0049](../../../../docs/adr/0049-portal-mcp.md)

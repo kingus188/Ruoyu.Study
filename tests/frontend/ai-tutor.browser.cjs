@@ -345,6 +345,11 @@ async function screenshot(page, name) {
       const row = el.getBoundingClientRect(), text = el.firstElementChild.getBoundingClientRect()
       return { start: text.left - row.left, end: text.right - row.right, height: row.height, lines: text.height / row.height }
     }
+    // Measure both chunks after the message entrance animation and font swap.
+    await excerpt.evaluate(async el => {
+      await document.fonts.ready
+      await Promise.all(el.closest('.tutor-message').getAnimations().map(animation => animation.finished))
+    })
     const before = await excerpt.evaluate(excerptBounds)
     if (width === 390) await screenshot(page, 'folded-reasoning-before')
     gates.shift()()
@@ -562,7 +567,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     } else {
       await page.keyboard.press('Escape')
       check(await page.locator('.tutor-message').count() === 2 && await page.locator('[data-tutor-leave]').count() === 0, 'desktop Escape keeps the in-page conversation')
-      await page.locator('.rail-nav-item').filter({ hasText: '错题' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
+      await page.locator('.rail-nav-item').filter({ hasText: '收录' }).click(); await page.locator('[data-ai-tutor]').waitFor({ state: 'detached' })
       check(await page.getByRole('button', { name: '收录', exact: true }).first().isVisible(), 'the navigation rail stays usable beside the desktop tutor')
       await verifyReturn(page, () => page.locator('.rail-nav-item').filter({ hasText: '答疑' }).click())
     }

@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="sheet-row" @click="emit('open')">
+  <button type="button" class="sheet-row" @click="emit('open', $event.currentTarget as HTMLButtonElement)">
     <ExamCover :path="path" :fetcher="fetcher" />
     <span class="sheet-copy">
       <strong><time :datetime="row.createdAt" :title="label">{{ moment }}</time></strong>
@@ -16,7 +16,7 @@ import ExamCover from '@shared/components/data/ExamCover.vue'
 import type { EmendaFetcher, WorksheetUpload } from '@shared/types/emenda'
 
 const props = defineProps<{ row: WorksheetUpload; path: string; fetcher: EmendaFetcher }>()
-const emit = defineEmits<{ open: [] }>()
+const emit = defineEmits<{ open: [button: HTMLButtonElement] }>()
 const statusLabel = { saved: '已保存', pending: '待审核', complete: '已完成', available: '查看结果' }
 const dates = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const times = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

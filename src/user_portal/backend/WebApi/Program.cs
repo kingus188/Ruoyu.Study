@@ -12,6 +12,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
 using WebApi.Models;
+using WebApi.Mcp;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -80,6 +81,7 @@ builder.Services.AddMistakeHttpClient(
     builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007",
     builder.Configuration["MistakeService:ApiKey"]);
 builder.Services.AddEmendaHttpClient(builder.Configuration);
+builder.Services.AddRuoyuMcp();
 builder.Services.AddHttpClient<WorksheetPrintImageClient>(client => client.Timeout = TimeSpan.FromSeconds(180))
     .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
@@ -294,6 +296,7 @@ app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
 app.UsePortalSessions();
+app.UseMiddleware<McpAccessMiddleware>();
 app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -332,6 +335,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapControllers();
+app.MapMcp("/mcp").AllowAnonymous().WithMetadata(new McpAccessMiddleware.Required()).ExcludeFromDescription();
 app.MapAdminConsoleAuth();
 
 app.MapGet("/", () => "User WebApi is running.").AllowAnonymous();

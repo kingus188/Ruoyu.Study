@@ -32,7 +32,9 @@ function page(handler, extra = {}) {
     // The native lightbox and zoom gestures run in emenda-gallery.browser.cjs.
     if (name === '../common/MistakeImage.vue') return { __esModule:true, default:{ inheritAttrs:false, setup:(_, {attrs}) => () => vue.h('img', attrs) } }
     if (name === './ImagePreview.vue') return { __esModule: true, default: { render: () => null } }
-    const childFile = path.resolve(path.dirname(filename), name)
+    const childFile = name.startsWith('@shared/')
+      ? path.resolve(root, 'src/ruoyu.common/frontend/shared', name.slice('@shared/'.length))
+      : path.resolve(path.dirname(filename), name)
     if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
     const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
@@ -477,6 +479,33 @@ test('an unreadable worksheet review stays visible for retry and cannot imply co
   assert.doesNotMatch(html, /已完成|data-question-id="q1"/)
   await p.ui.loadItem(p.ui.displayedQuestions.value[0])
   assert.equal(p.ui.pendingCount.value, 1)
+  p.dispose()
+})
+
+test('a worksheet conflict preserves the paper and a failed refresh cannot imply completion', async () => {
+  const refresh = deferred()
+  let conflict = false
+  const p = page((url, options) => {
+    if (url.endsWith('/options')) return ok({ enabled:true, worksheetArchives:true, canReview:true })
+    if (url.includes('/review?')) { conflict = true; return fail(409, 'EMENDA_CONFLICT') }
+    if (conflict && url.includes('/extractions/job1?')) return refresh.promise
+    return routes(url, options)
+  })
+  await flush()
+  const sheet = { id:'paper', reviewJob:'job1', status:'pending', pageCount:2, createdAt:job().createdAt }
+  p.ui.openWorksheet(sheet, () => {})
+  await flush()
+  assert.equal(p.ui.pendingCount.value, 1)
+  const write = p.ui.review(p.ui.displayedQuestions.value[0])
+  await flush()
+  assert.equal(p.ui.worksheet.value.id, sheet.id)
+  assert.equal(p.ui.reviewStatus.value, '正在读取审核状态…')
+  refresh.resolve(fail(503))
+  await write
+  assert.equal(p.ui.worksheet.value.id, sheet.id)
+  assert.equal(p.ui.reviewStatus.value, '审核状态暂未完整加载')
+  assert.equal(p.ui.displayedQuestions.value.length, 0)
+  assert.ok(p.ui.error.value)
   p.dispose()
 })
 

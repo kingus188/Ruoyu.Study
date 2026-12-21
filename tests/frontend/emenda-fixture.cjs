@@ -96,19 +96,30 @@ if (require.main === module) {
   process.on('SIGTERM', () => server.close(() => process.exit(0)))
 }
 // Enter the image galleries through a worksheet with published analysis results.
-async function mockAnalyzedWorksheet(page, options = {}) {
+async function mockAnalyzedWorksheet(page, options = {}, photos = []) {
+  const sheet = { id: 'sheet', pageCount: 2, createdAt: new Date().toISOString(), analysisJob: 'sample-job',
+    resultTotal: 3, resultIncorrect: 1, resultUncertain: 1 }
   await page.route('**/api/emenda/options', async route => {
     const result = await (await route.fetch()).json()
     Object.assign(result.data, { worksheetArchives: true }, options)
     await route.fulfill({ json: result })
   })
   await page.route('**/api/students/*/worksheets**', route => {
-    if (route.request().url().includes('/pages/')) {
-      return route.fulfill({ contentType: 'image/svg+xml', body: image(false) })
+    const request = route.request()
+    const parts = new URL(request.url()).pathname.split('/').slice(5)
+    if (parts[1] === 'pages') {
+      const png = photos[Number(parts[2]) - 1]
+      return png ? route.fulfill({ contentType: 'image/png', body: png })
+        : route.fulfill({ contentType: 'image/svg+xml', body: image(false) })
     }
-    const sheet = { id: 'sheet', pageCount: 2, createdAt: '2026-11-17T08:00:00Z', analysisJob: 'sample-job', resultTotal: 3, resultIncorrect: 2 }
+    if (request.method() === 'PUT') {
+      Object.assign(sheet, { id: parts[0], createdAt: new Date().toISOString(), analysisJob: null,
+        resultTotal: null, resultIncorrect: null, resultUncertain: null })
+    }
+    if (parts[0] === sheet.id) return route.fulfill({ json: { success: true, data: sheet } })
     return route.fulfill({ json: { success: true, data: { items: [sheet], hasMore: false } } })
   })
+  return sheet
 }
 
 module.exports = { withImageLinks, createFixture, mockAnalyzedWorksheet }

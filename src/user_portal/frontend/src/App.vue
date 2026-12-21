@@ -162,6 +162,8 @@
           @change-password="showChangePassword = true"
           @logout="handleLogout"
         />
+        <McpGrants :key="userInfo?.userId" :students="students" :fetcher="apiFetch"
+          :current="selectedStudent?.id || ''" />
       </div>
     </template>
 
@@ -202,6 +204,7 @@ import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
+import McpGrants from './components/McpGrants.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'

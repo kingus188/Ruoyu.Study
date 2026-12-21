@@ -115,3 +115,19 @@ test('malformed JSON never exposes an upstream credential fragment in the UI err
   await assert.rejects(f.run(), error => !error.message.includes('SECRET_CANARY'))
   assert.equal(f.navigation.length, 0)
 })
+
+test('a denied or full tab store does not interrupt a completed portal exchange', async () => {
+  for (const mode of ['blocked', 'quota']) {
+    Object.defineProperty(ctx, 'sessionStorage', { configurable: true, get() {
+      if (mode === 'blocked') throw new Error('blocked')
+      return { setItem() { throw new Error('quota') } }
+    } })
+    try {
+      const f = fixture()
+      assert.equal(await f.run(), true)
+      assert.equal(f.storage.getItem(keys.teacher.access), 'teacher-new-access')
+      assert.equal(f.storage.getItem(keys.student.access), null)
+      assert.deepEqual(f.navigation, [keys.teacher.path])
+    } finally { delete ctx.sessionStorage }
+  }
+})

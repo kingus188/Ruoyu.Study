@@ -23,6 +23,14 @@ public static class PortalSessions
         return services;
     }
 
+    public static async Task<bool> IsGrantActiveAsync(HttpContext context, Guid session, string authorization)
+    {
+        var store = context.RequestServices.GetService<PortalSessionStore>();
+        if (store == null || !AuthenticationHeaderValue.TryParse(authorization, out var header)
+            || header.Parameter is not { } token) return false;
+        return await store.IdentifyAsync(token, context.RequestAborted) == session;
+    }
+
     public static IApplicationBuilder UsePortalSessions(this IApplicationBuilder app)
     {
         var store = app.ApplicationServices.GetService<PortalSessionStore>();

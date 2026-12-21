@@ -54,6 +54,8 @@ public sealed class EmendaStudentAssertionSigner : IDisposable
         }
     }
 
+    public string SignMcp(string studentId) => Sign(studentId, "mcp-read", "/api/mcp");
+
     public string Sign(string studentId) => Sign(studentId, "worksheet-images-upload", "/api/intake/extractions/images");
 
     internal string Sign(string studentId, string purpose, string route)

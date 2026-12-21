@@ -16,6 +16,8 @@ Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive
 
 For manually graded papers, follow the [image reference checks](docs/release-and-deployment.md#manually-reviewed-exam-images) before importing results. Verify the review links through Emenda after the import.
 
+The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. Its first provider is Emenda.
+
 ## 子项目清单
 
 ### BFF 门户服务

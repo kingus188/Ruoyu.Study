@@ -14,6 +14,8 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 Confirming or removing the last pending question closes the result and refreshes the mistake book. The saved photo group remains visible.
 
+The public /mcp/setup.html page provides static agent instructions and a copyable prompt. The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The account chooses one linked learner and individual read-only tools. Summary is selected initially. The panel lists outstanding and redeemed approvals, their expiry and a revoke action. Device secrets and issued MCP tokens stay with the agent.
+
 ## Student collection
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Emenda. See [Exam Archive](../../docs/modules/ExamArchive.md).
