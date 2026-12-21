@@ -149,7 +149,7 @@ test('real SFC exposes labeled native controls; 听课文 is a live 日常 modul
   assert.equal(app.includes(`{ id: 'records'`), false); assert.equal(app.includes('教材录音'), false); assert.equal(app.includes(`vocabularySection === 'audio'`), false)
   assert.match(app, /<section v-if="dailyModule === 'listening'" class="listening-area" aria-label="听课文">\s*<ListeningCalendar[^>]+\/>\s*<TextbookAudio \/>/)
   const modules = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/DailyModules.vue'), 'utf8')
-  assert.match(modules, /id: 'listening', name: '听课文', sub: '[^']+', soon: false/); assert.match(modules, /id: 'knowledge', name: '每日知识点', sub: '', soon: true/)
+  assert.match(modules, /id: 'listening', name: '听课文', sub: \['[^']+'(, '[^']+')*\], soon: false/); assert.match(modules, /id: 'knowledge', name: '每日知识点', sub: \[\], soon: true/)
   h.dispose()
 })
 test('with continuous playback off, pause, seek, speed, loop, resume and ended preserve intent without advancing', async () => {
