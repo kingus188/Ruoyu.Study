@@ -686,8 +686,8 @@ and compact grading badge; Normal grading has no separate content section. The b
 opens with a key-dates row: “布置” (assignedAt, else createdAt, as “12月10日 周三”),
 “截止” (the deadline, or “不限”) and, once handed in, “提交” with the submission time.
 Desktop shows the dates as columns; phones show label-value rows. The teacher review
-(reviewed work only), “作业要求”, teacher material, “我的提交” or the check-in calendar
-follow. The review leads so a phone shows the result without scrolling. It is a grade
+(reviewed work only), “作业要求”, teacher material and “我的提交” follow; a check-in task
+puts its calendar before “作业要求”. The review leads so a phone shows the result without scrolling. It is a grade
 slip: a numeric result shows the number large beside the comment, while its text still
 reads “得分：92 / 100 分” or “正确率：80%”. The deadline cell adds a countdown for
 pending work (“还剩 N 天”, “明天截止”, “今天截止”) and “已过截止” for overdue
@@ -699,6 +699,22 @@ CommentOnly reviews show the comment directly; missing numeric results stay empt
 and an actual zero is retained. No review panel appears without a comment or
 numeric result. Existing image limits and check-in rules apply; the seven calendar
 columns fit narrow screens without widening the drawer.
+
+The check-in calendar (`CalendarGrid`) opens with a progress ring (“6/14” days with
+photos) beside today's state: “今天还没打卡”, “今天已打卡”, “打卡已结束”, “全部打卡完成”
+or “12月25日开始打卡”. Chips follow: the current run (“连续 N 天”, counted up to
+today or, while today is open, up to yesterday), “漏打 N 天” for past days without
+photos, and “还剩 N 天” or “今天是最后一天”. A finished window shows “完成率 N%”
+instead. Days are Monday-first cells: a day with photos is tinted and shows
+“N 张”, and consecutive ones in a week row join into one band. A past day without
+photos shows a short red dash. Days still to come are outlined, and the 1st of a
+new month carries a small month tag. Today reads “今” inside a brand ring and pulses
+while it is still open. Only days with photos and today are buttons: a day with
+photos opens its photos, and today opens the check-in panel. Each day's label
+gives the date, the weekday and its state. The calendar loads as a placeholder
+ring and grid; a failed read shows an inline alert with “重试” and no empty grid.
+A legend (已打卡 / 漏打 / 今天 / 未开始) closes the calendar, with
+“点已打卡的日子查看照片” on wider screens.
 
 Submitting never opens a second drawer. “提交作业”, “继续上传”, “今日签到” and a
 click on today in the calendar expand a panel inside the detail drawer, under

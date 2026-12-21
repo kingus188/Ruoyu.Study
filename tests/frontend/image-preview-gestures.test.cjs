@@ -28,11 +28,16 @@ function harness() {
   const frames = new Map()
   let nextFrame = 1
   const scope = vue.effectScope()
+  // Window keydown listeners, by capture flag, so a test can press a key the way the browser delivers it.
+  const keyListeners = []
+  const win = { innerWidth: 390,
+    addEventListener: (type, fn, capture) => keyListeners.push({ type, fn, capture: !!capture }),
+    removeEventListener: (type, fn, capture) => { const i = keyListeners.findIndex(l => l.type === type && l.fn === fn && l.capture === !!capture); if (i >= 0) keyListeners.splice(i, 1) } }
   const context = vm.createContext({ console, Math, JSON, Promise, Map, Set, setTimeout, clearTimeout,
     requestAnimationFrame: fn => { const id = nextFrame++; frames.set(id, fn); return id },
     cancelAnimationFrame: id => frames.delete(id),
     navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' },
-    window: { innerWidth: 390 },
+    window: win,
   })
   const module = base => fs.existsSync(base + '.ts') ? base + '.ts' : path.join(base, 'index.ts')
   function load(filename, source = fs.readFileSync(filename, 'utf8')) {
@@ -64,7 +69,7 @@ function harness() {
     return { ui, emitted, view: () => rendered(draw), renders: () => renders }
   }
   const runFrames = () => { const due = [...frames.values()]; frames.clear(); due.forEach(fn => fn()) }
-  return { preview, pendingFrames: () => frames.size, runFrames, stop: () => scope.stop() }
+  return { preview, pendingFrames: () => frames.size, runFrames, keyListeners, stop: () => scope.stop() }
 }
 function collect(node, out = []) {
   if (node == null || node?.type === vue.Comment) return out
@@ -355,5 +360,29 @@ test('a mouse click outside the picture closes the preview, a mouse drag release
     p.ui.handlePointerUp(mouse(10, 100, 2000))
     p.ui.handleContainerClick(click(10, 100))
     assert.ok(closed(p), 'a click on the dark area closes it, however long the button was held')
+  } finally { h.stop() }
+})
+
+test('Esc closes only the picture: the key never reaches the drawer or dialog underneath', async () => {
+  const h = harness()
+  try {
+    const p = await open(h)
+    const listeners = () => h.keyListeners.filter(l => l.type === 'keydown')
+    assert.equal(listeners().length, 1)
+    assert.equal(listeners()[0].capture, true, 'caught on window in the capture phase, before document listeners such as BaseDrawer')
+    const key = (name) => { const e = { key: name, prevented: false, stopped: false, preventDefault() { this.prevented = true }, stopImmediatePropagation() { this.stopped = true } }; listeners().forEach(l => l.fn(e)); return e }
+    const other = key('ArrowRight')
+    assert.equal(other.stopped, false, 'other keys pass through')
+    assert.deepEqual(p.emitted.filter(([name]) => name === 'update:visible'), [])
+    const esc = key('Escape')
+    assert.equal(esc.stopped, true)
+    assert.equal(esc.prevented, true, 'a modal dialog underneath does not cancel either')
+    assert.deepEqual(p.emitted.filter(([name]) => name === 'update:visible'), [['update:visible', false]])
+    p.props.visible = false
+    await flush()
+    assert.equal(listeners().length, 0, 'a closed preview stops listening, so Esc reaches the drawer again')
+    const inline = await open(h, { inline: true })
+    assert.equal(listeners().length, 0, 'an inline preview leaves Esc to its page')
+    inline.props.visible = false
   } finally { h.stop() }
 })

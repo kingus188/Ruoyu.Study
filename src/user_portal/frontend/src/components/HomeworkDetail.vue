@@ -58,6 +58,17 @@
         <p v-if="homework.detail?.reviewComments" class="review-comments">{{ homework.detail.reviewComments }}</p>
       </div>
 
+      <!-- A check-in task is mostly its calendar, so it comes before the requirements. -->
+      <div v-if="homework.homeworkType === 'PeriodicCheckIn'" class="detail-section">
+        <h3 class="section-heading">打卡日历</h3>
+        <CalendarGrid
+          ref="calendarRef"
+          :homework-id="homework.id"
+          @day-click="onDayClick"
+          @loaded="calendarView = $event"
+        />
+      </div>
+
       <div v-if="assignmentInstructions" class="detail-section">
         <h3 class="section-heading">作业要求</h3>
         <p class="requirements-text">{{ assignmentInstructions }}</p>
@@ -85,18 +96,6 @@
           <span class="submitted-note-label">我的留言</span>
           <p class="submitted-comments">{{ homework.detail.submissionComments || homework.detail.comments }}</p>
         </div>
-      </div>
-
-      <!-- Calendar (PeriodicCheckIn only) -->
-      <div v-if="homework.homeworkType === 'PeriodicCheckIn'" class="detail-section">
-        <h3 class="section-heading">打卡日历</h3>
-        <CalendarGrid
-          ref="calendarRef"
-          :homework-id="homework.id"
-          @day-click="onDayClick"
-          @loaded="calendarView = $event"
-        />
-        <p class="calendar-tip">点击已打卡的日期可查看当天提交的照片</p>
       </div>
 
     </div>
@@ -369,6 +368,8 @@ const loadDetail = async () => {
   todayDateStr.value = localDateStr(new Date())
   // 切换作业时先清空，避免用上一个作业的日历判断今天是否已打卡
   calendarView.value = null
+  // A picture left open from an earlier visit never reappears over the reopened detail.
+  showImagePreview.value = false
   try {
     const result = await fetchHomeworkDetail(props.homeworkId)
     if (result.success && result.data) {
@@ -1024,11 +1025,6 @@ watch(() => props.homeworkId, (val) => {
   }
 }
 
-.calendar-tip {
-  margin: 4px 0 0 0;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
 </style>
 
 <style>
