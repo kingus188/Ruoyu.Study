@@ -119,8 +119,9 @@
             >
               <div class="rr-who">
                 <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
-                <!-- Each " · " part stays whole, so a narrow table column wraps between parts instead of cutting the line. -->
-                <span class="rr-name"><b>{{ entry.name }}</b><small :title="entry.sub"><span v-for="(part, index) in entry.sub.split(' · ')" :key="index" class="rr-sub-part">{{ index ? `· ${part}` : part }}</span></small></span>
+                <!-- Each " · " part stays whole, so a narrow table column wraps between parts instead of cutting the line.
+                     The dot sits in the gap before its part, so a part that starts a new line drops it. -->
+                <span class="rr-name"><b>{{ entry.name }}</b><small :title="entry.sub"><span v-for="(part, index) in entry.sub.split(' · ')" :key="index" class="rr-sub-part"><span v-if="index" class="rr-sub-dot">·</span>{{ part }}</span></small></span>
               </div>
               <div class="rr-flagcol">
                 <span v-if="entry.flags.length" class="rr-flags">
@@ -625,11 +626,13 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-who { display: flex; align-items: center; gap: 10px; }
 .rr-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rr-name b { font-size: 15px; font-weight: 600; }
-/* A plan line too long for the card wraps between its parts (每日 30 词 / · 教师安排), never cutting off
-   who set the plan; only a single part wider than the whole column ends in an ellipsis. */
-.rr-name small { display: flex; flex-wrap: wrap; min-width: 0; font-size: 11.5px; line-height: 1.35; color: var(--color-text-tertiary); }
-.rr-sub-part { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rr-sub-part + .rr-sub-part { padding-left: 0.3em; }
+/* A plan line too long for the card wraps between its parts (每日 30 词 / 教师安排), never cutting off
+   who set the plan; only a single part wider than the whole column ends in an ellipsis. Every part opens
+   with a 1em lead that holds its dot; the line starts 1em left of the column and that strip is clipped,
+   so whichever part starts a line, the first or a wrapped one, sits flush without a dot or an indent. */
+.rr-name small { display: flex; flex-wrap: wrap; min-width: 0; margin-left: -1em; clip-path: inset(-2px -2px -2px 1em); font-size: 11.5px; line-height: 1.35; color: var(--color-text-tertiary); }
+.rr-sub-part { position: relative; max-width: 100%; padding-left: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-sub-dot { position: absolute; left: 0; width: 1em; text-align: center; }
 .rr-flagcol { margin-top: -4px; }
 .rr-flagcol:not(:has(.rr-flags)) { display: none; }
 .rr-flags { display: flex; flex-wrap: wrap; gap: 4px; }

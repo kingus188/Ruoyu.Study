@@ -9,7 +9,8 @@
       <button v-else type="button" class="daily-module" :class="{ active: item.id === active }" :aria-current="item.id === active ? 'true' : undefined" @click="emit('select', item.id as DailyModuleId)">
         <span class="daily-module-icon" aria-hidden="true" v-html="item.icon"></span>
         <span class="daily-module-name">{{ item.name }}</span>
-        <span class="daily-module-sub">{{ item.sub }}</span>
+        <!-- Each phrase stays whole, so a narrow phone card wraps 每日新词 / 与复习 instead of cutting the line. -->
+        <span class="daily-module-sub"><span v-for="phrase in item.sub" :key="phrase">{{ phrase }}</span></span>
       </button>
     </li>
   </ul>
@@ -24,9 +25,9 @@ const emit = defineEmits<{ select: [id: DailyModuleId] }>()
 const svg = (paths: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
 
 const modules = [
-  { id: 'vocabulary', name: '背单词', sub: '每日新词与复习', soon: false, icon: svg('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5"/>') },
-  { id: 'knowledge', name: '每日知识点', sub: '', soon: true, icon: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>') },
-  { id: 'listening', name: '听课文', sub: '自选课文录音', soon: false, icon: svg('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/>') },
+  { id: 'vocabulary', name: '背单词', sub: ['每日新词', '与复习'], soon: false, icon: svg('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h5"/>') },
+  { id: 'knowledge', name: '每日知识点', sub: [], soon: true, icon: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>') },
+  { id: 'listening', name: '听课文', sub: ['自选课文', '录音'], soon: false, icon: svg('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/>') },
 ]
 </script>
 
@@ -152,11 +153,18 @@ button.daily-module.active:hover {
 }
 
 .daily-module-sub {
-  overflow: hidden;
   font-size: 12px;
+  line-height: 1.45;
   color: var(--color-text-tertiary);
+}
+
+.daily-module-sub > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  vertical-align: top;
 }
 
 .daily-module.active .daily-module-sub {
@@ -178,8 +186,10 @@ button.daily-module.active:hover {
     gap: 8px;
   }
 
+  /* Content sits at the top, so the icons and names stay level when one subtitle wraps to two lines. */
   .daily-module {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     row-gap: 4px;
     padding: 12px;
   }
