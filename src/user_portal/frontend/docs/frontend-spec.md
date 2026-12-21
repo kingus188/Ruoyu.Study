@@ -702,8 +702,9 @@ and an actual zero is retained. No review panel appears without a comment or
 numeric result. Existing image limits and check-in rules apply; the seven calendar
 columns fit narrow screens without widening the drawer.
 
-The check-in calendar (`CalendarGrid`) opens with a progress ring (“6/14” days with
-photos) beside today's state: “今天还没打卡”, “今天已打卡”, “打卡已结束”, “全部打卡完成”
+The check-in calendar (`CalendarGrid`, which reads the calendar and draws it with the
+shared `CheckInCalendar` that the Teacher check-in drawer also uses) opens with a
+progress ring (“6/14” days checked in) beside today's state: “今天还没打卡”, “今天已打卡”, “打卡已结束”, “全部打卡完成”
 or “12月25日开始打卡”. Chips follow: the current run (“连续 N 天”, counted up to
 today or, while today is open, up to yesterday), “漏打 N 天” for past days without
 photos, and “还剩 N 天” or “今天是最后一天”. A finished window shows “完成率 N%”
@@ -711,12 +712,14 @@ instead. Days are Monday-first cells: a day with photos is tinted and shows
 “N 张”, and consecutive ones in a week row join into one band. A past day without
 photos shows a short red dash. Days still to come are outlined, and the 1st of a
 new month carries a small month tag. Today reads “今” inside a brand ring and pulses
-while it is still open. Only days with photos and today are buttons: a day with
+while it is still open. Days of the window that the read leaves out count as not
+checked in. Only days with photos and today are buttons: a day with
 photos opens its photos, and today opens the check-in panel. Each day's label
 gives the date, the weekday and its state. The calendar loads as a placeholder
-ring and grid; a failed read shows an inline alert with “重试” and no empty grid.
+ring and grid; a failed read shows an inline alert with “重试” and no empty grid, and
+an answer for a task shown earlier never replaces the current one.
 A legend (已打卡 / 漏打 / 今天 / 未开始) closes the calendar, with
-“点已打卡的日子查看照片” on wider screens.
+“点已打卡的日子查看照片” on wider screens once there are photos.
 
 Submitting never opens a second drawer. “提交作业”, “继续上传”, “今日签到” and a
 click on today in the calendar expand a panel inside the detail drawer, under

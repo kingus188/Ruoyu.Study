@@ -144,11 +144,20 @@ rows without a batch ID remain readable using the existing compatibility rules.
 Progress and calendar routes require a managed `studentId`. A representative homework ID is
 resolved to that student's row inside the batch, preserving historical photos.
 
-Clicking a check-in card opens `TaskProgressModal` with progress and
-`StudentCheckInCalendar` in the same dialog. Progress shows completed/required
-days and completion rate. The calendar covers full months, starts on Monday,
-dims dates outside the task window and marks future days and today. Submitted
-days with photos open `ImagePreview`; teachers cannot submit a daily check-in.
+Clicking a check-in card opens `TaskProgressModal` (打卡详情). It leads with the
+title, the student, subject and 打卡任务 tags and the task window
+(“12月12日 – 12月25日 · 共 14 天”), then the calendar, then the requirements and
+teacher materials. A historical batch with several students first lists them,
+each with a progress bar and “已打卡 N / M 天”; choosing one shows that student's
+calendar. A current task has one student and goes straight to the calendar.
+`StudentCheckInCalendar` reads the calendar and draws it with the shared
+`CheckInCalendar`, the same one the student portal uses: a summary with a
+progress ring, today's state and chips for the current run, missed days and days
+left, then one Monday-first row per week of the task window. Past days without a
+check-in read as missed, and days still to come as not started. 催一下 sits beside
+the summary while today is inside the window and not checked in. Days with photos
+open `ImagePreview`; today is not a button, because teachers cannot submit a daily
+check-in. The drawer keeps its 560px width on desktop.
 Images use `/api/image?path=...&size=full` with medium thumbnails as placeholders.
 Normal image annotations and review completion are separate operations.
 
@@ -157,11 +166,13 @@ Normal image annotations and review completion are separate operations.
 From the repository root, run the existing [Node/Vue checks](../../../../../tests/frontend/README.md):
 
 ```bash
-node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/teacher-daily-roster.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs
+node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/checkin-calendar.test.cjs tests/frontend/teacher-daily-roster.test.cjs tests/frontend/teacher-vocabulary-progress.test.cjs
 ```
 
 The form tests cover single selection, one request per assignment type, failed
 retry, duplicate-submit prevention and separation from Daily vocabulary settings.
+The calendar tests cover the shared check-in calendar, the teacher's read-only
+today and the today state that decides 催一下.
 Run `npm run build` in the teacher frontend. In `backend`, run
 `dotnet build TeacherPortal.sln --configuration Release` and
 `dotnet test TeacherPortal.sln --configuration Release`.

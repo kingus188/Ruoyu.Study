@@ -12,7 +12,7 @@ account; WeChat sign-in is not involved.
 | 日常 → 背单词, each student row | The student has a plan and today's check-in is still `pending` | 日常 → 背单词 |
 | 日常 → 听课文, each student row | Tracking has started and today has not passed (more than the row's `goalMs`, currently ten minutes) | 日常 → 听课文 |
 | 作业 → a normal homework card, and the 作业详情 footer | Status is 1 (waiting for the student) | That homework's detail |
-| 作业 → 打卡详情, beside the selected student's calendar title | Today is inside the task window and not checked in | The student's 作业 page |
+| 作业 → 打卡详情, beside the selected student's calendar summary | Today is inside the task window and not checked in | The student's 作业 page |
 
 Students without a plan, already finished today, or outside a check-in window get no button. A check-in
 link carries no homework id: the teacher side only knows the batch's representative id, not the
