@@ -766,7 +766,6 @@ async function previewPaper() {
       stale.value = undefined
       liveState.value = 'idle'
     } else if (turn === revision) liveState.value = 'failed'
-
   } catch (e) {
     editor.value?.top()
     error.value = message(e)
