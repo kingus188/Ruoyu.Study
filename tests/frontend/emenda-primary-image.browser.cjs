@@ -34,7 +34,7 @@ async function run() {
           return route.fulfill({ json: { success: true, data: { success: true, jobArchived: true } } })
         })
         await page.route('**/api/mistake/list?*', route => {
-          const data = confirmed ? [{ ...record, imageUrl: links.detailUrl, thumbnailUrl: links.thumbnailUrl }] : []
+          const data = confirmed ? [{ ...record, questionText: '', imageUrl: links.detailUrl, thumbnailUrl: links.thumbnailUrl }] : []
           return route.fulfill({ json: { success: true, total: data.length, totalPages: 1, data } })
         })
         await page.route('**/api/mistake/item-q1?*', route => route.fulfill({ json: { success: true, data: {
@@ -78,7 +78,9 @@ async function run() {
         await page.keyboard.press('Escape')
         await card.getByRole('button', { name: '确认', exact: true }).click()
         await card.getByRole('button', { name: '确定收录', exact: true }).click()
-        const archived = page.locator('.record-card.type-mistake').filter({ hasText: record.questionText })
+        // A text-only card does not request a crop. Use the image fallback to check the thumbnail.
+        const archived = page.locator('.record-card.type-mistake')
+        await archived.locator('.mistake-slice img').evaluate(img => img.decode())
         await archived.locator('.mistake-body').click()
         const drawer = page.locator('.detail-drawer')
         const savedPicture = drawer.getByRole('button', { name: '放大第 1 张图片' })

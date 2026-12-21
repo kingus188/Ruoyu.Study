@@ -59,7 +59,7 @@ async function main() {
       return route.fulfill({ json: { success: true, data } })
     })
     await page.goto(base + '/console/index.html')
-    await page.getByRole('button', { name: '新建学生' }).click()
+    await page.locator('.cx-page-head').getByRole('button', { name: '新建学生', exact: true }).click()
     await checkHeader(page.locator('.cx-dialog-head'), width, 'console')
     await page.close()
     console.log('Student, teacher and console dialog headers passed at ' + width + 'px')

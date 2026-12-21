@@ -343,7 +343,8 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
     mimeType: 'image/png',
     buffer: await page.screenshot(),
   })
-  await button('第 1 页').click()
+  const pagePicker = page.getByRole('dialog', { name: '选择答卷页码' })
+  await pagePicker.getByRole('button', { name: '第 1 页', exact: true }).click()
   await button('提交答卷').click()
   await button('开始批改').waitFor()
   assert.equal(state, 'submitted')

@@ -157,7 +157,7 @@ async function run() {
       const jump = review.getByRole('button', { name: '查看原卷' })
       if (width < 960) {
         await jump.click()
-        assert(await gallery.evaluate(el => el.parentElement === document.activeElement))
+        assert(await gallery.evaluate(el => el.closest('.sheet-pages') === document.activeElement))
       } else {
         assert.equal(await jump.count(), 0)
         assert((await gallery.boundingBox()).x < (await review.locator('.question').first().boundingBox()).x)

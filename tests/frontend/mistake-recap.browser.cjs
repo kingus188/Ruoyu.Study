@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
-const { createFixture } = require('./emenda-fixture.cjs')
+const { createFixture, mockAnalyzedWorksheet } = require('./emenda-fixture.cjs')
 
 const questionText = '解方程：3(x − 2) = 12。'
 const studentAnswer = 'x = 14/3'
@@ -64,6 +64,7 @@ async function run() {
         await page.route(/\/api\/mistake\/item-q1(?:\?|$)/, route => route.fulfill({json:{success:true,data:{...record,
           studentAnswer,referenceAnswer,evidence,explanation,worksheetOutcome:'incorrect',...(teacher?{rootCause}:{description:rootCause})}}}))
         await page.route('**/worksheet.png*', route => route.fulfill({contentType:'image/png',body:crop}))
+        if (!teacher) await mockAnalyzedWorksheet(page)
         await page.goto('http://127.0.0.1:'+server.address().port+(teacher?'/teacher/':'/'))
         await page.locator('.login-landing-btn').click()
         await page.getByLabel('账号',{exact:true}).fill('fixture-account')
@@ -75,8 +76,8 @@ async function run() {
           if (folder) await page.screenshot({animations:'disabled',path:path.join(folder,role+'-'+device+'-'+stage+'.png')})
         }
         if (!teacher) {
-          const dialog = page.locator('.extraction-dialog')
-          await page.locator('.upload-card.status-recognized').first().click()
+          const dialog = page.locator('.sheet-detail[open]')
+          await page.locator('.sheet-row').filter({ hasText: '待审核' }).click()
           const card = dialog.locator('[data-question-id=q1]')
           await card.locator('.analysis-details summary').click()
           await card.getByText(answerLabel,{exact:true}).waitFor()
