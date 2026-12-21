@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { pageWindow } from './students'
+import { pageWindow } from '@shared/utils/consoleLists'
 
 /** Numbered pages under a console list: "第 21–40 名，共 57 名" and the page buttons. */
 const props = defineProps<{ page: number, pageSize: number, shown: number, total: number, unit: string, disabled?: boolean }>()

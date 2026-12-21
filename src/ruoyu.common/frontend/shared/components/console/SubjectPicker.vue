@@ -18,8 +18,8 @@
     <p v-if="baseline" class="picker-diff" :class="{ 'is-idle': !opened.length && !closed.length }" aria-live="polite">
       <template v-if="!opened.length && !closed.length">还没有改动</template>
       <template v-else>
-        <span v-if="opened.length" class="diff-open">新开放 {{ opened.join('、') }}</span>
-        <span v-if="closed.length" class="diff-close">将关闭 {{ closed.join('、') }}</span>
+        <span v-if="opened.length" class="diff-open">{{ addedLabel }} {{ opened.join('、') }}</span>
+        <span v-if="closed.length" class="diff-close">{{ removedLabel }} {{ closed.join('、') }}</span>
       </template>
     </p>
   </div>
@@ -27,16 +27,19 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { orderSubjects, subjectGlyph, type ConsoleOption } from './students'
+import { orderSubjects, subjectGlyph, type ConsoleOption } from '@shared/utils/consoleLists'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: number[]
   options: ConsoleOption[]
   label: string
-  /** The subjects open before this edit; when given, the picker lists what saving will change. */
+  /** The subjects chosen before this edit; when given, the picker lists what saving will change. */
   baseline?: number[] | null
   disabled?: boolean
-}>()
+  /** How the change line names subjects that saving adds and removes. */
+  addedLabel?: string
+  removedLabel?: string
+}>(), { baseline: null, disabled: false, addedLabel: '新开放', removedLabel: '将关闭' })
 
 const emit = defineEmits<{ 'update:modelValue': [value: number[]] }>()
 

@@ -372,6 +372,8 @@ From the repository root run `node --test tests/frontend/admin-console-session.t
 
 `node --test tests/frontend/admin-console-api.test.cjs` executes the shared `utils/consoleApi.ts` the console pages use for their JSON calls: the success envelope, server messages and error codes, a 401 marking the session expired, and the fixed messages for unreadable answers and network failures.
 
+`node --test tests/frontend/admin-console-students.test.cjs tests/frontend/admin-console-teachers.test.cjs` executes the shared `utils/consoleLists.ts` (subject glyphs, relative days, the page window, subject order and phone grouping) and checks the student and teacher pages: search as you type, the subject chips and grid, the change list before saving subjects, the student access switch that confirms first, and the row actions' accessible names.
+
 `node --test tests/frontend/admin-console-uploads.test.cjs` executes the User Portal console's `console/uploads.ts`: thumbnail and original image links, which images can be assigned, the per-group outcome messages and Beijing-time display.
 
 `node --test tests/frontend/login-quote.test.cjs` executes the shared `utils/loginQuote.ts`: the anonymous no-store read of one random line, the default kept on any failure, and the line break after the first full-width comma.

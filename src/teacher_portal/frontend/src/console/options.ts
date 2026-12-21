@@ -1,7 +1,6 @@
-export interface ConsoleOption {
-  value: number
-  label: string
-}
+import type { ConsoleOption } from '@shared/utils/consoleLists'
+
+export type { ConsoleOption }
 
 export const SUBJECTS: ConsoleOption[] = [
   { value: 1, label: '语文' }, { value: 2, label: '数学' }, { value: 3, label: '英语' },
