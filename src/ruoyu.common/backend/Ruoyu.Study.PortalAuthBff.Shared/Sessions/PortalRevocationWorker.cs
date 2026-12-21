@@ -30,11 +30,12 @@ internal sealed class PortalRevocationWorker(PortalSessionStore store, IHttpClie
     {
         await using var db = await store.ConnectAsync(ct);
         await PortalSessionStore.ExecuteAsync(db, """
-            WITH expired AS (
+            WITH abandoned AS (
               UPDATE portal_auth.sessions SET revoked=true,context_key=NULL,version=version+1
-              WHERE NOT revoked AND (absolute_until<=now() OR refreshing_at < now()-interval '30 seconds') RETURNING issuer,client,id,refresh_cipher
+              WHERE NOT revoked AND refreshing_at < now()-interval '30 seconds'
+              RETURNING issuer,client,id,refresh_cipher
             ) INSERT INTO portal_auth.revocations(id,issuer,client,session_id,refresh_cipher)
-              SELECT gen_random_uuid(),issuer,client,id,refresh_cipher FROM expired;
+              SELECT gen_random_uuid(),issuer,client,id,refresh_cipher FROM abandoned;
             DELETE FROM portal_auth.issued WHERE expires < now()-interval '10 minutes';
             DELETE FROM portal_auth.sessions s WHERE revoked AND NOT EXISTS
               (SELECT FROM portal_auth.issued WHERE session_id=s.id);

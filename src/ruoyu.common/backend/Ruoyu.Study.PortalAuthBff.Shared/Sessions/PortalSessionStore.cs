@@ -77,7 +77,7 @@ public sealed class PortalSessionStore : IAsyncDisposable
         await using var cmd = Command(connection, """
             SELECT id,client,account,browser,revision,preferred,selected_at,access_cipher,refresh_cipher,
                    expires,renew_at,version,refreshing_at,context_key
-            FROM portal_auth.sessions WHERE issuer=$1 AND NOT revoked AND absolute_until>now()
+            FROM portal_auth.sessions WHERE issuer=$1 AND NOT revoked
               AND ((id=$2 AND browser=$3) OR (context_key=$4 AND client=$5))
             """, Issuer, id, browser, context, Client);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -91,7 +91,7 @@ public sealed class PortalSessionStore : IAsyncDisposable
     {
         await using var connection = await ConnectAsync(ct);
         await using var cmd = Command(connection, """
-            SELECT CASE WHEN NOT s.revoked AND s.absolute_until>now() AND i.expires>now()
+            SELECT CASE WHEN NOT s.revoked AND i.expires>now()
                         THEN s.id ELSE '00000000-0000-0000-0000-000000000000'::uuid END
             FROM portal_auth.issued i JOIN portal_auth.sessions s ON s.id=i.session_id
             WHERE i.digest=$1
@@ -105,7 +105,7 @@ public sealed class PortalSessionStore : IAsyncDisposable
         await using var connection = await ConnectAsync(ct);
         await using var cmd = Command(connection, """
             SELECT 1 FROM portal_auth.sessions WHERE id=$1 AND revision=$2 AND NOT revoked
-              AND absolute_until>now() AND context_key=$3
+              AND context_key=$3
             """, id, revision, context);
         return await cmd.ExecuteScalarAsync(ct) != null;
     }
