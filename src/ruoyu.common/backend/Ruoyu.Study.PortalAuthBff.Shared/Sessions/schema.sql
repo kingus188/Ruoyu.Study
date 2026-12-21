@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS portal_auth.sessions (
  refresh_cipher bytea NOT NULL,
  expires timestamptz NOT NULL,
  renew_at timestamptz NOT NULL,
- absolute_until timestamptz NOT NULL,
  version bigint NOT NULL DEFAULT 1,
  refreshing_at timestamptz,
  revoked boolean NOT NULL DEFAULT false,

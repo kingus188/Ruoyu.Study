@@ -60,7 +60,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
             {
                 await using var verify = Command(db, """
                     SELECT 1 FROM portal_auth.sessions WHERE id=$1 AND browser=$2 AND account=$3
-                    AND NOT revoked AND absolute_until>now() AND issuer=$4 AND client<>$5 FOR UPDATE
+                    AND NOT revoked AND issuer=$4 AND client<>$5 FOR UPDATE
                     """,Session(req),previous,account,store.Issuer,store.Client);
                 if (await verify.ExecuteScalarAsync(ct) == null)
                     throw new InvalidDataException("Source session ended.");
@@ -74,8 +74,8 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
         }
         await ExecuteAsync(db, """
             INSERT INTO portal_auth.sessions
-            (id,issuer,client,account,browser,revision,access_cipher,refresh_cipher,expires,renew_at,absolute_until)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '7 days')
+            (id,issuer,client,account,browser,revision,access_cipher,refresh_cipher,expires,renew_at)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
             """,ct,id,store.Issuer,store.Client,account,browser,RandomId(),tokens.Access,tokens.Refresh,tokens.Expires,tokens.RenewAt);
         await RememberAsync(db,id,tokens,ct);
         await tx.CommitAsync(ct);
@@ -113,8 +113,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
             await using var tx = await db.BeginTransactionAsync(wait.Token);
             await using var cmd = Command(db, """
                 SELECT client,refresh_cipher,refreshing_at FROM portal_auth.sessions
-                WHERE id=$1 AND browser=$2 AND account=$3 AND issuer=$4 AND client<>$5 AND NOT revoked
-                  AND absolute_until>now() FOR UPDATE
+                WHERE id=$1 AND browser=$2 AND account=$3 AND issuer=$4 AND client<>$5 AND NOT revoked FOR UPDATE
                 """, id,browser,account,store.Issuer,store.Client);
             string refresh;
             await using (var reader = await cmd.ExecuteReaderAsync(ct))
@@ -165,7 +164,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
         return await ExecuteAsync(db, """
             UPDATE portal_auth.sessions SET refreshing_at=now()
             WHERE id=$1 AND version=$2 AND browser=$3 AND NOT revoked
-              AND absolute_until>now() AND refreshing_at IS NULL
+              AND refreshing_at IS NULL
             """,ct,row.Id,row.Version,row.Browser) == 1;
     }
 
@@ -198,7 +197,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
         int changed = await ExecuteAsync(connection, """
             UPDATE portal_auth.sessions SET access_cipher=$1,refresh_cipher=$2,expires=$3,renew_at=$4,
                 version=version+1,refreshing_at=NULL,last_active=now()
-            WHERE id=$5 AND version=$6 AND NOT revoked AND absolute_until>now()
+            WHERE id=$5 AND version=$6 AND NOT revoked
             """,ct,pair.Access,pair.Refresh,pair.Expires,pair.RenewAt,row.Id,row.Version);
         if (changed == 0)
         {
@@ -231,7 +230,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
             UPDATE portal_auth.sessions SET context_key=$1,
               preferred=CASE WHEN $2<>'' AND selected_at<$3 THEN $2 ELSE preferred END,
               selected_at=CASE WHEN $2<>'' THEN greatest(selected_at,$3) ELSE selected_at END
-            WHERE id=$4 AND browser=$5 AND NOT revoked AND absolute_until>now()
+            WHERE id=$4 AND browser=$5 AND NOT revoked
             """,ct,key,preferred,at,id,browser)!=1) return null;
         await tx.CommitAsync(ct);
         return grant;
@@ -242,7 +241,7 @@ public sealed class PortalSessionManager(PortalSessionStore store, IIdentityToke
         await using var db = await store.ConnectAsync(ct);
         return await ExecuteAsync(db, """
             UPDATE portal_auth.sessions SET preferred=$1,selected_at=$2 WHERE id=$3 AND revision=$4
-            AND selected_at<=$2 AND context_key=$5 AND NOT revoked AND absolute_until>now()
+            AND selected_at<=$2 AND context_key=$5 AND NOT revoked
             """,ct,id,at,row.Id,row.Revision,row.ContextKey!)==1;
     }
 
