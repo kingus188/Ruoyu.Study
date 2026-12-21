@@ -263,7 +263,6 @@ app.Use(async (context, next) =>
         });
     await next(context);
 });
-app.UseMiddleware<McpAccessMiddleware>();
 app.UseCors();
 
 if (app.Environment.IsDevelopment())
@@ -297,6 +296,7 @@ app.UsePasswordChangeNoStore();
 app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
 app.UsePortalSessions();
+app.UseMiddleware<McpAccessMiddleware>();
 app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();

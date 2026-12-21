@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using WebApi.Services;
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 
 namespace WebApi.Mcp;
 
@@ -38,7 +39,7 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
         var expires = DateTimeOffset.FromUnixTimeSeconds(Math.Min(exp, clock.GetUtcNow().AddHours(2).ToUnixTimeSeconds()));
         var phone = User.FindFirst("phone")?.Value ?? User.FindFirst("phone_number")?.Value;
         var grant = new McpGrants.Grant(Guid.NewGuid(), Owner, student, Request.Headers.Authorization.ToString(),
-            phone, request.Tools, expires, request.Code[^4..]);
+            phone, request.Tools, expires, request.Code[^4..], HttpContext.Items[typeof(PortalSessionManager)] as Guid?);
         return grants.Approve(request.Code, grant) ? Ok(new { grant.Id, grant.Expires }) : Conflict();
     }
 

@@ -6,7 +6,7 @@ namespace WebApi.Mcp;
 public sealed class McpGrants(TimeProvider clock) : BackgroundService
 {
     internal sealed record Grant(Guid Id, string Owner, string StudentId, string Authorization, string? Phone,
-        string[] Tools, DateTimeOffset Expires, string DeviceSuffix)
+        string[] Tools, DateTimeOffset Expires, string DeviceSuffix, Guid? SessionId)
     {
         public override string ToString() => Id.ToString();
     }

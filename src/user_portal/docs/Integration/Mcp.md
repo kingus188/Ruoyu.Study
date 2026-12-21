@@ -16,6 +16,8 @@ Configure one native Streamable HTTP server named **ruoyu** at `https://<user-po
 | get_mistake | id (GUID) | Detail and image count |
 | get_mistake_image | id (GUID), index (default 0) | Original image content block |
 
+When managed portal sessions are enabled, the gateway checks the original issued bearer against its approved session on every MCP request. Closing the session invalidates the corresponding device grant on its next request.
+
 The portal ingress rate-limits new device requests to 12 per minute per source IP with a burst of six. The profile identifies approvals by learner and the last four characters of the pairing code.
 
 ## Activation

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 
 namespace WebApi.Mcp;
 
@@ -42,6 +43,12 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             limit.MaxRequestBodySize = Math.Min(limit.MaxRequestBodySize ?? long.MaxValue, 65536);
 
         var ct = context.RequestAborted;
+        if (grant.SessionId is { } session && !await PortalSessions.IsGrantActiveAsync(context, session, grant.Authorization))
+        {
+            grants.Revoke(grant.Owner, grant.Id);
+            Challenge(context.Response);
+            return;
+        }
         var membership = await TeacherMembership.ReadAsync(clients, grant.Owner, grant.Phone, grant.Authorization, ct);
         if (!emenda.Enabled || !emenda.CanUpload || membership == null)
         {

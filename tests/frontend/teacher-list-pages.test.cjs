@@ -34,6 +34,7 @@ const homework = [
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
 function harness({ readMistakeCount } = {}) {
+  const session = new Map()
   const storage = new Map(), cache = new Map(), requests = [], held = []
   let holdExtras = false, manage = true, calendar = null, failList = false
   const scope = vue.effectScope()
@@ -44,6 +45,7 @@ function harness({ readMistakeCount } = {}) {
     window: { innerHeight: 844, location: { search: '', href: 'http://fixture/teacher/' }, addEventListener: () => {}, removeEventListener: () => {} },
     document: { addEventListener: () => {}, removeEventListener: () => {} }, navigator: {},
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
+    sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) },
     fetch: async url => {
       url = String(url); requests.push(url)
       if (/\/api\/homework\?/.test(url)) {
