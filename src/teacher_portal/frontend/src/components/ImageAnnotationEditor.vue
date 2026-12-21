@@ -1,63 +1,114 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="editor-overlay">
+    <div
+      v-if="visible"
+      ref="overlayRef"
+      class="editor-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="在线批改"
+      tabindex="-1"
+      @pointerdown.capture="handleOverlayPointerDown"
+    >
       <header class="editor-header">
         <div class="tool-group header-actions" role="group" aria-label="批改操作">
-          <div class="tool-group history-tools">
-            <button class="icon-button" :disabled="historyIndex <= 0" title="撤销" aria-label="撤销" @click="undo">
+          <div class="tool-group history-tools segment">
+            <button class="icon-button" :disabled="!ready || historyIndex <= 0" title="撤销（⌘/Ctrl Z）" aria-label="撤销" @click="undo">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M5 12h8a6 6 0 0 1 6 6" /></svg>
             </button>
-            <button class="icon-button" :disabled="!selectedMarkId" title="删除所选批注" aria-label="删除所选批注" @click="removeSelected">
+            <button class="icon-button" :disabled="!ready || !selectedMarkId" title="删除所选批注（Delete）" aria-label="删除所选批注" @click="removeSelected">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
             </button>
           </div>
-          <span class="toolbar-divider" />
           <span class="save-status" :class="saveStatus" role="status" aria-live="polite">
             <span v-if="saving" class="button-spinner" aria-hidden="true" />
+            <span v-else class="save-dot" aria-hidden="true" />
             {{ saveStatusLabel }}
           </span>
+          <button v-if="saveStatus === 'failed' && !conflict" type="button" class="save-retry" @click="save">重试</button>
         </div>
-        <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose" />
+        <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭（Esc）" aria-label="关闭" @click="requestClose" />
       </header>
 
       <div v-if="conflict" class="conflict" role="alert">
-        此页已在别处修改，本地修改未保存。
-        <button type="button" @click="reloadLatest">放弃本地修改并重新加载</button>
+        <template v-if="confirmReload">
+          重新加载会丢失本页未保存的批注。
+          <button type="button" @click="confirmReload = false">取消</button>
+          <button type="button" @click="load">确认放弃并重新加载</button>
+        </template>
+        <template v-else>
+          此页已在别处修改，本地修改未保存。
+          <button type="button" @click="confirmReload = true">放弃本地修改并重新加载</button>
+        </template>
       </div>
+      <div v-else-if="saveError && saveStatus === 'failed'" role="alert" class="save-error">{{ saveError }}</div>
       <div class="toolbar" role="toolbar" aria-label="批改工具">
-        <div class="tool-group mode-tools">
-          <button class="icon-button" :class="{ active: tool === 'pan' }" :aria-pressed="tool === 'pan'" title="拖动" aria-label="拖动" @click="activateTool('pan')">
+        <div class="tool-group mode-tools segment">
+          <button class="icon-button" :class="{ active: tool === 'pan' }" :aria-pressed="tool === 'pan'" :disabled="!ready" title="拖动（H）" aria-label="拖动" @click="activateTool('pan')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11m0 0V5.5a1.5 1.5 0 0 1 3 0V11m0 0V7a1.5 1.5 0 0 1 3 0v6m0-2a1.5 1.5 0 0 1 3 0v3.5c0 4.1-2.8 6.5-6.5 6.5H12c-2.2 0-3.6-.8-5-2.4l-3-3.5a1.6 1.6 0 0 1 2.3-2.2L8 14.5V11Z" /></svg>
           </button>
-          <button class="icon-button" :class="{ active: tool === 'select' }" :aria-pressed="tool === 'select'" title="选择批注" aria-label="选择批注" @click="activateTool('select')">
+          <button class="icon-button" :class="{ active: tool === 'select' }" :aria-pressed="tool === 'select'" :disabled="!ready" title="选择批注（V）" aria-label="选择批注" @click="activateTool('select')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-6.2 1.2L10 19 5 3Z" /></svg>
           </button>
         </div>
-        <span class="toolbar-divider" />
-        <div class="tool-group annotation-tools">
-          <div class="tool-group brush-tools" role="group" aria-label="批注样式">
-            <label class="color-control" title="批注颜色">
-              <input v-model="color" type="color" aria-label="批注颜色" />
-            </label>
-            <label class="width-control" title="画笔粗细">
-              <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
-            </label>
+        <div ref="styleRef" class="style-control">
+          <button
+            type="button"
+            class="style-button segment"
+            :aria-expanded="styleOpen"
+            aria-haspopup="true"
+            aria-controls="annotation-style-panel"
+            :disabled="!ready"
+            title="批注颜色与粗细"
+            :aria-label="`批注样式：${colorName}，粗细 ${lineWidth}`"
+            @click="styleOpen = !styleOpen"
+          >
+            <span class="style-swatch" :style="{ '--swatch': color, '--dot': `${styleDotSize}px` }" aria-hidden="true" />
+            <svg class="style-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+          </button>
+          <div v-if="styleOpen" id="annotation-style-panel" class="style-panel" role="group" aria-label="批注样式">
+            <p class="style-label">颜色</p>
+            <div class="swatches" role="radiogroup" aria-label="批注颜色">
+              <button
+                v-for="option in colorOptions"
+                :key="option.value"
+                type="button"
+                class="swatch"
+                role="radio"
+                :aria-checked="color === option.value"
+                :aria-label="option.label"
+                :title="option.label"
+                :style="{ '--swatch': option.value }"
+                @click="color = option.value"
+              />
+              <label class="swatch custom" :class="{ checked: isCustomColor }" title="自定义颜色" :style="isCustomColor ? { '--swatch': color } : undefined">
+                <input v-model="color" type="color" aria-label="自定义批注颜色" />
+              </label>
+            </div>
+            <label class="style-label" for="annotation-line-width">粗细<span>{{ lineWidth }}</span></label>
+            <input id="annotation-line-width" v-model.number="lineWidth" class="width-range" type="range" min="2" max="16" aria-label="画笔粗细" :style="{ '--swatch': color }" />
+            <svg class="width-preview" viewBox="0 0 200 36" aria-hidden="true">
+              <path d="M10 24c30-20 50-20 80-4s50 14 100-10" :stroke="color" :stroke-width="lineWidth" />
+            </svg>
           </div>
-          <div class="tool-group mark-tools" role="group" aria-label="批注工具">
-            <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
-            </button>
-            <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" title="打勾" aria-label="打勾" @click="activateTool('check')">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
-            </button>
-            <button class="icon-button text-tool" :class="{ active: tool === 'text' }" :aria-pressed="tool === 'text'" title="文字" aria-label="文字" @click="activateTool('text')">T</button>
-          </div>
+        </div>
+        <p class="tool-hint" aria-live="polite">{{ toolHint }}</p>
+        <div class="tool-group mark-tools segment" role="group" aria-label="批注工具">
+          <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" :disabled="!ready" title="画笔（P）" aria-label="画笔" @click="activateTool('pen')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
+          </button>
+          <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" :disabled="!ready" title="打勾（C）" aria-label="打勾" @click="activateTool('check')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
+          </button>
+          <button class="icon-button text-tool" :class="{ active: tool === 'text' }" :aria-pressed="tool === 'text'" :disabled="!ready" title="文字（T）" aria-label="文字" @click="activateTool('text')">T</button>
         </div>
       </div>
 
       <main class="editor-main">
         <div v-if="loadError" class="editor-load-error" role="alert">
-          <span class="editor-load-error-mark">!</span>
+          <span class="editor-load-error-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5" /><path d="m3 3 18 18" /></svg>
+          </span>
           <h2>原图加载失败</h2>
           <p>暂时无法读取原图或批注，请重试或关闭批改界面。</p>
           <div class="editor-load-error-actions">
@@ -69,6 +120,8 @@
           v-else
           ref="shellRef"
           class="canvas-shell"
+          :class="{ 'has-pager': imageCount > 1 }"
+          :style="{ paddingTop: `${shellPaddingTop}px` }"
           @wheel.prevent="handleWheel"
           @pointerdown="pointerDown"
           @pointermove="pointerMove"
@@ -77,41 +130,74 @@
         >
           <div v-if="loading" class="loading-preview">
             <img v-if="thumbnailUrl" :src="thumbnailUrl" alt="页面缩略图" />
-            <div class="loading-mask">
-              <span class="loading-spinner" />
+            <div class="loading-mask" role="status">
+              <span class="loading-spinner" aria-hidden="true" />
               <span>正在加载原图…</span>
             </div>
           </div>
+          <p v-if="!loading && toolHint" class="canvas-hint" aria-hidden="true">{{ toolHint }}</p>
           <div v-if="!loading" class="viewport-controls" role="group" aria-label="图片缩放" @pointerdown.stop @pointermove.stop @pointerup.stop>
-            <button class="viewport-button" :disabled="zoom <= minZoom" title="缩小" aria-label="缩小" @click="zoomOut">
+            <button class="viewport-button" :disabled="zoom <= minZoom" title="缩小（-）" aria-label="缩小" @click="zoomOut">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M7.5 10.5h6" /></svg>
             </button>
-            <button class="viewport-button" :disabled="zoom >= maxZoom" title="放大" aria-label="放大" @click="zoomIn">
+            <button class="viewport-button" :disabled="zoom >= maxZoom" title="放大（+）" aria-label="放大" @click="zoomIn">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M7.5 10.5h6m-3-3v6" /></svg>
             </button>
-            <button class="viewport-button" title="回到初始大小" aria-label="回到初始大小" @click="resetViewport">
+            <button class="viewport-button" :title="`回到初始大小（0）· 当前 ${Math.round(zoom * 100)}%`" aria-label="回到初始大小" @click="resetViewport">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V5h5M5 7a8 8 0 1 1-1 8" /></svg>
-            </button>
-          </div>
-          <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
-            <button class="navigation-button" :disabled="loading || saving" title="上一张" aria-label="上一张" @click="navigateBy(-1)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-            </button>
-            <span class="navigation-counter">{{ imageIndex + 1 }} / {{ imageCount }}</span>
-            <button class="navigation-button" :disabled="loading || saving" title="下一张" aria-label="下一张" @click="navigateBy(1)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </button>
           </div>
           <div
             v-show="!loading"
             ref="surfaceRef"
             class="image-surface"
-            :class="{ panning: tool === 'pan', dragging: panning || pinching, selecting: tool === 'select', transforming: !!selectionTransform }"
+            :class="[`tool-${tool}`, { dragging: panning || pinching, transforming: !!selectionTransform }]"
             :style="surfaceStyle"
           >
             <img v-if="imageObjectUrl" :src="imageObjectUrl" alt="页面原图" draggable="false" />
             <canvas ref="canvasRef" />
+            <div
+              v-if="textDraft"
+              :key="textDraft.id"
+              class="text-draft"
+              :style="textDraftStyle"
+              @pointerdown.stop
+              @pointermove.stop
+              @pointerup.stop
+              @wheel.stop
+            >
+              <input
+                ref="textInputRef"
+                v-model="textDraft.value"
+                class="text-draft-input"
+                :style="{ width: `${textDraftWidth}em` }"
+                maxlength="200"
+                placeholder="输入批注"
+                aria-label="批注文字"
+                enterkeyhint="done"
+                autocomplete="off"
+                @keydown.enter="handleTextEnter"
+              />
+              <div class="text-draft-actions" :class="{ above: textDraft.above }">
+                <button type="button" class="draft-button" title="取消（Esc）" aria-label="取消文字批注" @click="cancelText">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                </button>
+                <button type="button" class="draft-button confirm" title="添加（Enter）" aria-label="添加文字批注" :disabled="!textDraft.value.trim()" @click="commitText">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                </button>
+              </div>
+            </div>
           </div>
+        </div>
+        <!-- Outside the canvas so a picture that fails to load can still be left for the next one. -->
+        <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
+          <button class="navigation-button" :disabled="loading || saving" title="上一张（←）" aria-label="上一张" @click="navigateBy(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <span class="navigation-counter">第 {{ imageIndex + 1 }} / {{ imageCount }} 张</span>
+          <button class="navigation-button" :disabled="loading || saving" title="下一张（→）" aria-label="下一张" @click="navigateBy(1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
         </div>
       </main>
     </div>
@@ -121,7 +207,6 @@
 <script setup lang="ts">
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useToast } from '@shared/composables/useToast'
 import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 import {
   drawAnnotationMark,
@@ -133,6 +218,7 @@ import {
 } from '@shared/utils/homeworkAnnotation'
 
 type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
+interface TextDraft extends Point { id: string; value: string; above: boolean }
 type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw'
 type MarkBounds = { x: number; y: number; w: number; h: number }
 interface SelectionTransform {
@@ -161,7 +247,11 @@ const emit = defineEmits<{
   navigate: [index: number]
 }>()
 const conflict = ref(false)
-const { showToast } = useToast()
+const confirmReload = ref(false)
+const saveError = ref('')
+const overlayRef = ref<HTMLElement | null>(null)
+const styleRef = ref<HTMLElement | null>(null)
+const textInputRef = ref<HTMLInputElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
 const surfaceRef = ref<HTMLElement | null>(null)
@@ -215,8 +305,96 @@ const serializeDocument = () => JSON.stringify({ version: 1, marks: marks.value 
 const hasSavedOnce = ref(false)
 const saveStatus = computed(() => saving.value ? 'saving' : hasUnsavedChanges.value ? 'failed' : hasSavedOnce.value ? 'saved' : 'idle')
 const saveStatusLabel = computed(() => saving.value ? '保存中' : hasUnsavedChanges.value ? '未保存' : hasSavedOnce.value ? '已自动保存' : '自动保存')
+// Tools act only on a decoded picture; while it loads or after it fails they stay disabled.
+const ready = computed(() => !loading.value && !loadError.value && !conflict.value && !!image.value)
+
+// Mark colours are stored in the annotation document and shown to students, so they stay
+// literal values readable on paper rather than portal theme tokens.
+const colorOptions = [
+  { value: '#dc2626', label: '红色' },
+  { value: '#15803d', label: '绿色' },
+  { value: '#1d4ed8', label: '蓝色' },
+  { value: '#1f2937', label: '黑色' },
+] as const
+const styleOpen = ref(false)
+const isCustomColor = computed(() => !colorOptions.some(option => option.value === color.value))
+const colorName = computed(() => colorOptions.find(option => option.value === color.value)?.label ?? '自定义颜色')
+const styleDotSize = computed(() => 8 + Math.round((lineWidth.value - 2) * 10 / 14))
+const toolHint = computed(() => {
+  if (!ready.value) return ''
+  if (tool.value === 'pan') return '拖动查看，双指或滚轮缩放'
+  if (tool.value === 'select') return selectedMarkId.value ? '拖动移动，拖角点缩放，Delete 删除' : '点击批注将其选中'
+  if (tool.value === 'pen') return '按住拖动书写'
+  if (tool.value === 'check') return '在答案旁点一下打勾'
+  return textDraft.value ? '输入后按回车或点 ✓ 添加' : '点击要写字的位置'
+})
+
+// Text marks are typed in place on the picture instead of a browser prompt. The draft lives
+// inside the zoomed surface so it is drawn at the size the saved mark will have.
+const textFontSize = .035
+const textDraft = ref<TextDraft | null>(null)
+const draftFontSize = computed(() => Math.max(props.scaleText ? 0 : 14, textFontSize * surfaceWidth.value))
+const textDraftStyle = computed(() => {
+  const draft = textDraft.value
+  if (!draft) return {}
+  return {
+    left: `${draft.x * 100}%`,
+    top: `${draft.y * 100}%`,
+    maxWidth: `${(1 - draft.x) * 100}%`,
+    color: color.value,
+    fontSize: `${draftFontSize.value}px`,
+    '--zoom': String(zoom.value),
+  }
+})
+// Width in em: CJK characters take a full em, Latin text roughly half.
+const textDraftWidth = computed(() => {
+  const value = textDraft.value?.value ?? ''
+  const width = [...value].reduce((sum, char) => sum + (/[⺀-￯]/.test(char) ? 1 : .6), 0)
+  return Math.max(5, width + 1)
+})
+const beginText = (point: Point) => {
+  commitText()
+  // Keep the input and both actions in the visible part of the page, even when zoomed.
+  const rect = canvasRef.value!.getBoundingClientRect()
+  const shell = shellRef.value?.getBoundingClientRect()
+  const right = Math.min(rect.width, shell ? shell.left + shell.width - rect.left : rect.width)
+  const pagerHeight = props.imageCount > 1 ? 70 : 0
+  const bottom = Math.min(rect.height, shell ? shell.top + shell.height - rect.top - pagerHeight : rect.height)
+  const font = draftFontSize.value * zoom.value
+  const fieldWidth = Math.max(76, 5 * font + 8)
+  const fieldHeight = 1.2 * font + 6
+  const x = Math.max(0, Math.min(point.x, (right - fieldWidth) / rect.width))
+  const y = Math.max(0, Math.min(point.y, (bottom - fieldHeight) / rect.height))
+  const above = y * rect.height + fieldHeight + 42 > bottom
+  textDraft.value = { id: newAnnotationId(), x, y, value: '', above }
+  // Focus as soon as the field renders, and once more after the pointer sequence in case the
+  // press itself moved focus. Not tied to animation frames, which stop in background tabs.
+  const focusDraft = () => { if (textInputRef.value && document.activeElement !== textInputRef.value) textInputRef.value.focus() }
+  void nextTick(focusDraft)
+  setTimeout(focusDraft)
+}
+const commitText = () => {
+  const draft = textDraft.value
+  if (!draft) return
+  textDraft.value = null
+  const value = draft.value.trim().slice(0, 200)
+  if (!value) return
+  marks.value.push({ id: draft.id, batchId: batchId.value, type: 'text', color: color.value, width: 0, x: draft.x, y: draft.y, text: value, fontSize: textFontSize, createdAt: new Date().toISOString() })
+  const saved = commit()
+  redraw()
+  return saved
+}
+const cancelText = () => { textDraft.value = null }
+const handleTextEnter = (event: KeyboardEvent) => {
+  // Enter also confirms a Chinese IME candidate; only a plain Enter adds the mark.
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  commitText()
+}
 
 const activateTool = (value: Tool) => {
+  commitText()
+  styleOpen.value = false
   tool.value = value
   activePointers.clear()
   const wasGesturing = panning.value || pinching.value
@@ -233,13 +411,14 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
   points: mark.points?.map(point => ({ ...point })),
 }))
 let generation = 0
-const reloadLatest = () => {
-  if (window.confirm('放弃本页未保存的修改，读取最新批注？')) void load()
-}
 const load = async () => {
   const ticket = ++generation
   if (!props.visible || !props.pageKey) return
   conflict.value = false
+  confirmReload.value = false
+  saveError.value = ''
+  saving.value = false
+  pendingSave = false
   hasUnsavedChanges.value = false
   historyIndex.value = 0
   hasSavedOnce.value = false
@@ -248,6 +427,9 @@ const load = async () => {
   loadError.value = false
   try {
     tool.value = 'pan'
+    textDraft.value = null
+    styleOpen.value = false
+    image.value = null
     selectedMarkId.value = null
     selectionTransform.value = null
     batchId.value = newAnnotationId()
@@ -267,23 +449,40 @@ const load = async () => {
     await loaded.decode()
     if (ticket !== generation) return
     image.value = loaded
+    // Fit once the zoom controls are back, since a wide picture is fitted below them.
+    loading.value = false
     await nextTick()
-    resizeCanvas()
+    if (ticket === generation) resizeCanvas()
   } catch {
     if (ticket !== generation) return
     loadError.value = true
-    showToast('原图或批注加载失败，请重试', 'warning')
   } finally { if (ticket === generation) loading.value = false }
 }
 
+// Room above the picture: the shell inset, or the zoom controls' strip when the picture is wide.
+const shellInset = 12
+const shellPaddingTop = ref(shellInset)
 const resizeCanvas = () => {
   const canvas = canvasRef.value
   const source = image.value
   const shell = shellRef.value
   if (!canvas || !source || !shell) return
-  const maxWidth = Math.max(1, shell.clientWidth - 24)
-  const maxHeight = Math.max(1, shell.clientHeight - 24)
-  const fitScale = Math.min(maxWidth / source.naturalWidth, maxHeight / source.naturalHeight, 1)
+  // The shell's bottom padding keeps the picture clear of the picture pager. A picture wide
+  // enough to reach under the zoom controls is also fitted below them.
+  const style = getComputedStyle(shell)
+  const maxWidth = Math.max(1, shell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+  const heightBelow = (top: number) => Math.max(1, shell.clientHeight - top - parseFloat(style.paddingBottom))
+  let fitScale = Math.min(maxWidth / source.naturalWidth, heightBelow(shellInset) / source.naturalHeight, 1)
+  let top = shellInset
+  const controls = shell.querySelector<HTMLElement>('.viewport-controls')
+  if (controls) {
+    const clearWidth = shell.clientWidth - 2 * (shell.clientWidth - controls.offsetLeft + 8)
+    if (source.naturalWidth * fitScale > clearWidth) {
+      top = controls.offsetTop + controls.offsetHeight + 8
+      fitScale = Math.min(maxWidth / source.naturalWidth, heightBelow(top) / source.naturalHeight, 1)
+    }
+  }
+  shellPaddingTop.value = top
   surfaceWidth.value = Math.max(1, Math.round(source.naturalWidth * fitScale))
   surfaceHeight.value = Math.max(1, Math.round(source.naturalHeight * fitScale))
   const pixelRatio = Math.min(2, window.devicePixelRatio || 1)
@@ -300,6 +499,9 @@ const render = (canvas: HTMLCanvasElement, source?: HTMLImageElement) => {
   if (drawingMark.value) drawMark(ctx, drawingMark.value, canvas.width, canvas.height, false)
 }
 
+// Selection chrome is drawn on the canvas, so it takes the Teacher brand and paper values directly.
+const selectionColor = '#3f5b79'
+const selectionHandleFill = '#fbf8f0'
 const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: number, height: number, selected: boolean) => {
   const pixelRatio = width / Math.max(1, surfaceWidth.value)
   drawAnnotationMark(ctx, mark, width, height, {
@@ -310,12 +512,12 @@ const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: nu
 
   ctx.save()
   const box = selectionBounds(mark)
-  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
+  ctx.strokeStyle = selectionColor; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
   ctx.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height)
   ctx.setLineDash([])
   const handleSize = 9 * pixelRatio
-  ctx.fillStyle = '#f8fafc'
-  ctx.strokeStyle = '#2563eb'
+  ctx.fillStyle = selectionHandleFill
+  ctx.strokeStyle = selectionColor
   for (const corner of Object.values(handlePoints(box))) {
     ctx.fillRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
     ctx.strokeRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
@@ -327,6 +529,15 @@ const normalizedPoint = (event: PointerEvent): Point => {
   const rect = canvasRef.value!.getBoundingClientRect()
   return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
 }
+// Zoom scales the picture around its own untransformed centre. The shell pads the top and
+// bottom unequally (zoom controls, pager), so that is not the shell's centre.
+const pictureCenter = (shell: HTMLElement) => {
+  const rect = shell.getBoundingClientRect()
+  const surface = surfaceRef.value
+  return surface?.offsetWidth
+    ? { x: rect.left + surface.offsetLeft + surface.offsetWidth / 2, y: rect.top + surface.offsetTop + surface.offsetHeight / 2 }
+    : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
 const pointerPair = () => [...activePointers.values()].slice(0, 2)
 const pairDistance = ([first, second]: Point[]) => Math.hypot(second.x - first.x, second.y - first.y)
 const pairCenter = ([first, second]: Point[]) => ({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 })
@@ -334,8 +545,7 @@ const beginPinch = () => {
   const shell = shellRef.value
   const pair = pointerPair()
   if (!shell || pair.length < 2) return
-  const rect = shell.getBoundingClientRect()
-  shellCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  shellCenter = pictureCenter(shell)
   const center = pairCenter(pair)
   pinchStart.value = {
     distance: Math.max(1, pairDistance(pair)),
@@ -349,7 +559,9 @@ const beginPinch = () => {
   pinching.value = true
 }
 const pointerDown = (event: PointerEvent) => {
-  if (loading.value) return
+  // A tap outside the open style panel only closes it.
+  if (styleOpen.value || dismissedBy === event) { styleOpen.value = false; dismissedBy = undefined; return }
+  if (!ready.value) return
   if (event.pointerType === 'mouse' && event.button !== 0) return
   if (tool.value !== 'pan' && event.target !== canvasRef.value) return
   shellRef.value?.setPointerCapture(event.pointerId)
@@ -394,8 +606,8 @@ const pointerDown = (event: PointerEvent) => {
   } else if (tool.value === 'check') {
     marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'check', color: color.value, width: lineWidth.value / Math.max(1, surfaceWidth.value), x: point.x, y: point.y, size: .07, createdAt: new Date().toISOString() }); commit()
   } else {
-    const value = window.prompt('请输入批注文字')?.trim()
-    if (value) { marks.value.push({ id: newAnnotationId(), batchId: batchId.value, type: 'text', color: color.value, width: 0, x: point.x, y: point.y, text: value.slice(0, 200), fontSize: .035, createdAt: new Date().toISOString() }); commit() }
+    event.preventDefault?.()
+    beginText(point)
   }
   redraw()
 }
@@ -479,16 +691,18 @@ const pointerUp = (event: PointerEvent) => {
   const shell = shellRef.value
   if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
 }
+// An inline failure notice changes the available height without a window resize.
+watch(() => conflict.value || !!saveError.value && saveStatus.value === 'failed', resizeCanvas, { flush: 'post' })
 const redraw = () => { if (canvasRef.value) render(canvasRef.value) }
 const commit = (preserveSelection = false) => {
   history.value = history.value.slice(0, historyIndex.value + 1)
   history.value.push(cloneMarks(marks.value)); historyIndex.value++
   hasUnsavedChanges.value = true
   if (!preserveSelection) selectedMarkId.value = null
-  void save()
+  return save()
 }
 const undo = () => {
-  if (historyIndex.value <= 0) return
+  if (!ready.value || historyIndex.value <= 0) return
   historyIndex.value--
   marks.value = cloneMarks(history.value[historyIndex.value])
   // An in-flight save can still overwrite the state we just restored.
@@ -527,9 +741,9 @@ const resetViewport = () => {
 const handleWheel = (event: WheelEvent) => {
   const shell = shellRef.value
   if (!shell || loading.value) return
-  const rect = shell.getBoundingClientRect()
-  const anchorX = event.clientX - rect.left - rect.width / 2
-  const anchorY = event.clientY - rect.top - rect.height / 2
+  const center = pictureCenter(shell)
+  const anchorX = event.clientX - center.x
+  const anchorY = event.clientY - center.y
   setZoom(view.scale + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
 }
 
@@ -613,112 +827,362 @@ let pendingSave = false
 const save = async () => {
   if (!hasUnsavedChanges.value || conflict.value) return
   if (saving.value) { pendingSave = true; return }
+  const ticket = generation
   saving.value = true
   try {
     await nextTick()
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    if (ticket !== generation) return
     const documentJson = serializeDocument()
-    baseEditToken.value = await props.savePage(documentJson, baseEditToken.value)
+    const token = await props.savePage(documentJson, baseEditToken.value)
+    if (ticket !== generation) return
+    baseEditToken.value = token
     savedDocumentJson.value = documentJson
     // A mark may have been added while the request was in flight; only report a
     // clean state when the canvas still matches the acknowledged document.
     hasUnsavedChanges.value = serializeDocument() !== documentJson
+    saveError.value = ''
     hasSavedOnce.value = true
   } catch (error) {
-    if (error instanceof Error && error.name === 'AnnotationConflict') conflict.value = true
-    showToast(error instanceof Error ? error.message : '保存批注失败', 'warning')
+    if (ticket !== generation) return
+    if (error instanceof Error && error.name === 'AnnotationConflict') {
+      styleOpen.value = false
+      conflict.value = true
+    }
+    else saveError.value = (error instanceof Error && error.message) || '保存批注失败'
   } finally {
-    saving.value = false
-    const retryPending = pendingSave && hasUnsavedChanges.value
-    pendingSave = false
-    if (retryPending) void save()
+    if (ticket === generation) {
+      saving.value = false
+      const retryPending = pendingSave && hasUnsavedChanges.value
+      pendingSave = false
+      if (retryPending) void save()
+    }
   }
 }
-// Leaving (or switching pictures) no longer asks whether to discard edits: if the
-// last automatic save failed, it is retried once here and only proceeds on success.
-const flushUnsavedChanges = async () => {
-  if (!hasUnsavedChanges.value) return true
-  await save()
-  return !hasUnsavedChanges.value
+// Commit an open draft or retry a previously failed write once. New edits while waiting
+// must not be discarded by the original navigation request.
+const leaveAfterDraft = async () => {
+  if (saving.value || conflict.value || drawingMark.value || selectionTransform.value?.changed) return false
+  const ticket = generation
+  await (commitText() ?? save())
+  return ticket === generation && !hasUnsavedChanges.value && !saving.value && !textDraft.value
 }
 const navigateBy = async (offset: number) => {
-  if (loading.value || saving.value || props.imageCount <= 1 || !(await flushUnsavedChanges())) return
+  if (loading.value || props.imageCount <= 1 || !(await leaveAfterDraft())) return
   emit('navigate', (props.imageIndex + offset + props.imageCount) % props.imageCount)
 }
 const requestClose = async () => {
-  if (saving.value || !(await flushUnsavedChanges())) return
+  if (!(await leaveAfterDraft())) return
   emit('close')
 }
+
+// Runs in the capture phase, so presses on controls that stop propagation still close the panel.
+let dismissedBy: PointerEvent | undefined
+const handleOverlayPointerDown = (event: PointerEvent) => {
+  if (!styleOpen.value || styleRef.value?.contains(event.target as Node)) return
+  styleOpen.value = false
+  // Only this press is swallowed: the canvas handler runs within the same dispatch.
+  dismissedBy = event
+}
+
+// Keyboard shortcuts for desktop grading. Letters pick tools, as listed in each tool's tooltip.
+const shortcutTools: Record<string, Tool> = { h: 'pan', v: 'select', p: 'pen', c: 'check', t: 'text' }
+const isTypingTarget = (target: EventTarget | null) => {
+  const element = target as HTMLElement | null
+  return !!element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable)
+}
+// Tab stays inside the editor while it covers the page.
+const trapFocus = (event: KeyboardEvent) => {
+  const root = overlayRef.value
+  if (!root) return
+  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:enabled, input:enabled'))
+    .filter(element => element.getClientRects().length)
+  if (!controls.length) return
+  const index = controls.indexOf(document.activeElement as HTMLElement)
+  if (index < 0 || (event.shiftKey ? index === 0 : index === controls.length - 1)) {
+    event.preventDefault()
+    controls[event.shiftKey ? controls.length - 1 : 0].focus()
+  }
+}
+// Listens in the capture phase: the review drawer underneath closes on Escape and traps Tab
+// from `document`, so the editor handles those keys first and keeps them from the drawer.
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!props.visible) return
+  if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation()
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Tab') { trapFocus(event); return }
+  if (styleOpen.value && event.target && styleRef.value?.contains(event.target as Node) &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    if (confirmReload.value) confirmReload.value = false
+    else if (styleOpen.value) styleOpen.value = false
+    else if (textDraft.value) cancelText()
+    else if (selectedMarkId.value) { selectedMarkId.value = null; redraw() }
+    else void requestClose()
+    return
+  }
+  if (isTypingTarget(event.target) || drawingMark.value || selectionTransform.value?.changed) return
+  const key = event.key.toLowerCase()
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && key === 'z') {
+    event.preventDefault()
+    event.stopPropagation()
+    undo()
+    return
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  // Arrows also leave a picture that failed to load; the other keys need a loaded picture.
+  if ((key === 'arrowleft' || key === 'arrowright') && props.imageCount > 1 && !loading.value) void navigateBy(key === 'arrowleft' ? -1 : 1)
+  else if (!ready.value) return
+  else if (shortcutTools[key]) activateTool(shortcutTools[key])
+  else if ((key === 'delete' || key === 'backspace') && selectedMarkId.value) removeSelected()
+  else if (key === '+' || key === '=') zoomIn()
+  else if (key === '-') zoomOut()
+  else if (key === '0') resetViewport()
+  else return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+// Move focus into the editor while it is open so shortcuts and screen readers start there,
+// and hand it back to the thumbnail that opened it afterwards.
+let returnFocus: HTMLElement | null = null
+const restoreFocus = () => {
+  returnFocus?.focus?.({ preventScroll: true })
+  returnFocus = null
+}
+watch(() => props.visible, async visible => {
+  if (visible) {
+    returnFocus = (globalThis.document?.activeElement as HTMLElement | null) ?? null
+    await nextTick()
+    overlayRef.value?.focus({ preventScroll: true })
+  } else {
+    textDraft.value = null
+    styleOpen.value = false
+    restoreFocus()
+  }
+}, { immediate: true })
+
 watch(() => [props.visible, props.pageKey], load, { immediate: true })
 window.addEventListener('resize', resizeCanvas)
-onBeforeUnmount(() => { generation++; window.removeEventListener('resize', resizeCanvas); if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value) })
+window.addEventListener('keydown', handleKeydown, true)
+onBeforeUnmount(() => {
+  generation++
+  restoreFocus()
+  window.removeEventListener('resize', resizeCanvas)
+  window.removeEventListener('keydown', handleKeydown, true)
+  if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value)
+})
 </script>
 
 <style scoped>
-.conflict { padding: 8px 12px; color: #fef3c7; background: #78350f; font-size: 14px; }
+.save-error, .conflict { padding: 8px 12px; color: #fef3c7; background: #78350f; font-size: 14px; }
 .conflict button { color: inherit; text-decoration: underline; border: none; background: transparent; cursor: pointer; }
-.editor-overlay { --editor-inline-padding: 16px; --viewport-controls-padding: 6px; position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; background: #0f172a; color: white; }
-.editor-header, .toolbar { display: flex; align-items: center; padding: 10px var(--editor-inline-padding); background: #111827; border-bottom: 1px solid rgba(255,255,255,.12); }
-.editor-header { justify-content: space-between; }
-.toolbar { gap: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-.tool-group { display: flex; align-items: center; gap: 6px; flex: none; }
-.header-actions { gap: 10px; }
-.annotation-tools { min-width: 0; flex: 1 1 auto; }
-.brush-tools { min-width: 0; flex: 1 1 auto; }
-.mark-tools { flex: none; }
-.toolbar-divider { width: 1px; height: 26px; flex: none; background: rgba(255,255,255,.14); }
-.icon-button, .viewport-button { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: white; cursor: pointer; transition: background 0.2s var(--ease-out-quart), opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
-.icon-button:hover:not(:disabled), .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button.active { border-color: #93c5fd; background: #2563eb; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,.38); }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
-.icon-button svg, .viewport-button svg, .navigation-button svg, .width-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.text-tool { font: 600 19px/1 Inter, sans-serif; }.close { --dialog-close-color: white; }
-.color-control { position: relative; width: 38px; height: 38px; flex: none; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); overflow: hidden; cursor: pointer; }
-.color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
-.color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }
-.width-control { height: 38px; min-width: 80px; max-width: 320px; flex: 1 1 140px; display: flex; align-items: center; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control input { min-width: 0; width: 100%; accent-color: #ef4444; cursor: pointer; }
-.save-status { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 38px; padding: 0 11px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #94a3b8; font-size: 12px; white-space: nowrap; }
-.save-status.saving { color: #e2e8f0; }
-.save-status.saved { color: #86efac; }
-.save-status.failed { border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.12); color: #fca5a5; }
-.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
-.save-status .button-spinner { width: 13px; height: 13px; }
-.editor-main { flex: 1; min-height: 0; display: flex; }
-.editor-load-error { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: radial-gradient(70% 70% at 50% 30%, rgba(255,255,255,.06), transparent 70%); }
-.editor-load-error-mark { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 4px; border: 1px solid rgba(248,113,113,.55); border-radius: 50%; color: #fca5a5; font-family: var(--font-mono); font-size: 20px; }
-.editor-load-error h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 500; letter-spacing: .04em; color: #f8fafc; }
-.editor-load-error p { max-width: 360px; margin: 0; color: #94a3b8; font-size: 12px; line-height: 1.7; }
-.editor-load-error-actions { display: flex; gap: 8px; margin-top: 8px; }
-.editor-load-error-actions button { padding: 9px 15px; border: 1px solid #2563eb; border-radius: var(--radius-sm); background: #2563eb; color: #fff; font-size: 12px; cursor: pointer; }
-.editor-load-error-actions button.secondary { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #e2e8f0; }
-.editor-load-error-actions button:hover { filter: brightness(1.08); }
-.canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
-.viewport-controls { position: absolute; top: 12px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding) - 1px); z-index: 3; display: flex; gap: 6px; padding: var(--viewport-controls-padding); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); }
-.viewport-button { width: 38px; height: 38px; border-color: transparent; background: rgba(255,255,255,.08); }
-.image-navigation { position: absolute; bottom: 16px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-full); background: rgba(15,23,42,.72); box-shadow: var(--shadow-elevated); transform: translateX(-50%); }
-.navigation-button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: white; cursor: pointer; }.navigation-button:hover:not(:disabled) { background: rgba(255,255,255,.22); }.navigation-button:disabled { opacity: .35; cursor: not-allowed; }.navigation-counter { min-width: 44px; color: #e2e8f0; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
-.image-surface { position: relative; flex: none; transform-origin: center; box-shadow: 0 12px 40px rgba(0,0,0,.45); will-change: transform; }
+/* A dark lightbox shared in tone with ImagePreview, so a picture looks the same whether it is
+   viewed or graded. Active tools take the Teacher brand. */
+.editor-overlay {
+  --editor-inline-padding: 16px;
+  --viewport-controls-padding: 3px;
+  --editor-bg: #121313;
+  --bar: #1a1b1b;
+  --control: rgb(39 40 40 / 96%);
+  --control-hover: #353636;
+  --rim: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  --text: #f4f2ed;
+  --text-muted: #a4a7a4;
+  --tool-size: 36px;
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  background: var(--editor-bg);
+  color: var(--text);
+  outline: none;
+}
+.editor-header,
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px var(--editor-inline-padding);
+  background: var(--bar);
+  border-bottom: 1px solid rgb(255 255 255 / 7%);
+}
+.editor-header { justify-content: space-between; padding-block: 6px; }
+.tool-group { display: flex; align-items: center; gap: 2px; flex: none; }
+.header-actions { gap: 12px; min-width: 0; }
+.segment { padding: 3px; border-radius: 12px; background: var(--control); box-shadow: var(--rim); }
+
+.icon-button,
+.viewport-button,
+.navigation-button,
+.draft-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color .16s var(--ease-out-quart), color .16s var(--ease-out-quart), opacity .16s var(--ease-out-quart), transform .16s var(--ease-out-quart);
+}
+.icon-button,
+.viewport-button { width: var(--tool-size); height: var(--tool-size); border-radius: 9px; }
+.icon-button svg,
+.viewport-button svg,
+.navigation-button svg,
+.draft-button svg,
+.style-caret,
+.editor-load-error-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.text-tool { font: 600 18px/1 var(--font-display); }
+.icon-button.active {
+  color: #fff;
+  background: var(--color-brand-light);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 6px 16px -8px color-mix(in srgb, var(--color-brand-lighter) 80%, transparent);
+}
+.icon-button:active:not(:disabled),
+.viewport-button:active:not(:disabled),
+.navigation-button:active:not(:disabled) { transform: scale(.94); }
+.icon-button:disabled,
+.viewport-button:disabled,
+.navigation-button:disabled,
+.style-button:disabled { opacity: .32; cursor: not-allowed; }
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled):not(.active),
+  .viewport-button:hover:not(:disabled),
+  .navigation-button:hover:not(:disabled),
+  .style-button:hover:not(:disabled) { background: var(--control-hover); }
+}
+.editor-overlay button:focus-visible,
+.swatch.custom:focus-within { outline: 2px solid var(--text); outline-offset: 1px; }
+.close { --dialog-close-color: var(--text); }
+
+.save-status { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-muted); font-size: 12.5px; white-space: nowrap; }
+.save-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; opacity: .55; }
+.save-status.saved { color: #a9cdb6; }
+.save-status.saved .save-dot { opacity: 1; background: #6fb08a; }
+.save-status.saving { color: var(--text); }
+.save-status.failed { color: #f0b3a3; }
+.save-status.failed .save-dot { opacity: 1; background: #e07a62; }
+.save-retry { height: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-full); color: var(--text); background: var(--control); box-shadow: var(--rim); font: inherit; font-size: 12.5px; cursor: pointer; }
+.button-spinner { width: 12px; height: 12px; flex: none; border: 2px solid rgb(255 255 255 / 25%); border-top-color: var(--text); border-radius: 50%; animation: annotationSpin .7s linear infinite; }
+
+.toolbar { position: relative; z-index: 4; }
+.style-control { position: relative; flex: none; }
+.style-button { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--tool-size) + 6px); padding: 0 6px 0 3px; border: 0; color: var(--text-muted); cursor: pointer; transition: background-color .16s var(--ease-out-quart); }
+.style-swatch { width: var(--tool-size); height: var(--tool-size); display: grid; place-items: center; }
+.style-swatch::before { content: ''; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 2px var(--bar), 0 0 0 3px rgb(255 255 255 / 30%); }
+.style-caret { width: 16px; height: 16px; transition: transform .2s var(--ease-out-quart); }
+.style-button[aria-expanded='true'] .style-caret { transform: rotate(180deg); }
+.style-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 236px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: #232424;
+  box-shadow: var(--rim), 0 24px 48px -16px rgb(0 0 0 / 60%);
+  animation: stylePanelIn .18s var(--ease-out-quart);
+}
+.style-label { display: flex; justify-content: space-between; margin: 0; color: var(--text-muted); font-size: 12px; }
+.style-label span { color: var(--text); font-variant-numeric: tabular-nums; }
+.swatches { display: flex; gap: 8px; margin-bottom: 4px; }
+.swatch { position: relative; width: 34px; height: 34px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%); cursor: pointer; transition: transform .16s var(--ease-out-quart); }
+.swatch[aria-checked='true'],
+.swatch.custom.checked { box-shadow: 0 0 0 2px #232424, 0 0 0 4px var(--text); }
+.swatch:active { transform: scale(.92); }
+.swatch.custom { overflow: hidden; background: conic-gradient(#e0533d, #e0b13d, #5bb36a, #3d8be0, #9b5de0, #e0533d); }
+.swatch.custom.checked { background: var(--swatch); }
+.swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.width-range { width: 100%; margin: 0; accent-color: var(--swatch); cursor: pointer; }
+.width-preview { width: 100%; height: 36px; fill: none; stroke-linecap: round; border-radius: var(--radius-sm); background: var(--paper-high); }
+.tool-hint { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--text-muted); font-size: 12.5px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+.editor-main { position: relative; flex: 1; min-height: 0; display: flex; }
+.editor-load-error { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 24px 70px; text-align: center; }
+.editor-load-error-mark { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 6px; border-radius: 50%; color: #f0b3a3; background: rgb(224 122 98 / 12%); box-shadow: inset 0 0 0 1px rgb(224 122 98 / 35%); }
+.editor-load-error-mark svg { width: 24px; height: 24px; }
+.editor-load-error h2 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 500; letter-spacing: .04em; color: var(--text); }
+.editor-load-error p { max-width: 320px; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.7; }
+.editor-load-error-actions { display: flex; gap: 8px; margin-top: 10px; }
+.editor-load-error-actions button { min-width: 88px; height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-full); color: #fff; background: var(--color-brand-light); font: inherit; font-size: 13px; cursor: pointer; transition: filter .16s var(--ease-out-quart); }
+.editor-load-error-actions button.secondary { color: var(--text); background: var(--control); box-shadow: var(--rim); }
+.editor-load-error-actions button:hover { filter: brightness(1.12); }
+
+/* Top padding clears the zoom controls, bottom padding the picture pager. */
+.canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px 12px 16px; touch-action: none; }
+.canvas-shell.has-pager { padding-bottom: 70px; }
+.viewport-controls { position: absolute; top: 10px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding)); z-index: 3; display: flex; gap: 2px; padding: var(--viewport-controls-padding); border-radius: 12px; background: var(--control); box-shadow: var(--rim); }
+.canvas-hint { position: absolute; top: 10px; left: var(--editor-inline-padding); z-index: 3; display: none; max-width: calc(100% - 2 * var(--editor-inline-padding) - 3 * var(--tool-size) - 20px); margin: 0; padding: 0 12px; border-radius: var(--radius-full); color: var(--text); background: var(--control); box-shadow: var(--rim); font-size: 12px; line-height: calc(var(--tool-size) + 6px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.image-navigation { position: absolute; bottom: 14px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--radius-full); background: var(--control); box-shadow: var(--rim), 0 12px 32px -12px rgb(0 0 0 / 60%); transform: translateX(-50%); }
+.navigation-button { width: 40px; height: 40px; border-radius: 50%; }
+.navigation-counter { min-width: 76px; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+
+.image-surface { position: relative; flex: none; transform-origin: center; box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 24px 60px -18px rgb(0 0 0 / 70%); will-change: transform; }
 .image-surface img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
 .image-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.image-surface.panning canvas { cursor: grab; }.image-surface.dragging canvas { cursor: grabbing; }
-.image-surface.selecting canvas { cursor: default; }.image-surface.transforming canvas { cursor: move; }
+.image-surface.tool-pan canvas { cursor: grab; }
+.image-surface.dragging canvas { cursor: grabbing; }
+.image-surface.tool-select canvas { cursor: default; }
+.image-surface.tool-text canvas { cursor: text; }
+.image-surface.transforming canvas { cursor: move; }
+
+/* In-place text entry: typed at the size and colour the saved mark will have. */
+.text-draft { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; }
+.text-draft-input {
+  min-width: 0;
+  max-width: 100%;
+  margin: -3px 0 0 -5px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  outline: 1.5px dashed currentColor;
+  outline-offset: 0;
+  color: inherit;
+  background: rgb(255 255 255 / 82%);
+  font: 600 1em/1.15 sans-serif;
+}
+.text-draft-input::placeholder { color: inherit; opacity: .45; }
+.text-draft-actions { display: flex; gap: 4px; margin: 6px 0 0 -5px; transform: scale(calc(1 / var(--zoom))); transform-origin: left top; }
+.text-draft-actions.above { position: absolute; bottom: calc(100% + 6px); transform-origin: left bottom; }
+.draft-button { width: 32px; height: 32px; border-radius: 50%; color: var(--text); background: var(--control); box-shadow: var(--rim), 0 6px 16px -6px rgb(0 0 0 / 50%); }
+.draft-button svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.draft-button.confirm { color: #fff; background: var(--color-brand-light); }
+.draft-button:disabled { opacity: .45; cursor: not-allowed; }
+
 .loading-preview { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.loading-preview img { max-width: 100%; max-height: 100%; object-fit: contain; filter: blur(3px) brightness(.68); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
-.loading-mask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #e2e8f0; font-size: 13px; background: rgba(15,23,42,.18); pointer-events: none; }
-.loading-spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,.2); border-top-color: rgba(255,255,255,.9); border-radius: 50%; animation: annotationSpin .8s var(--ease-in-out-quart) infinite; }
+.loading-preview img { max-width: 100%; max-height: 100%; object-fit: contain; filter: blur(4px) brightness(.62); }
+.loading-mask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text); font-size: 13px; pointer-events: none; }
+.loading-spinner { width: 32px; height: 32px; border: 2.5px solid rgb(255 255 255 / 20%); border-top-color: var(--text); border-radius: 50%; animation: annotationSpin .8s var(--ease-in-out-quart) infinite; }
 @keyframes annotationSpin { to { transform: rotate(360deg); } }
+@keyframes stylePanelIn { from { opacity: 0; transform: translateY(-4px); } }
+
 @media (max-width: 760px) {
-  .editor-overlay { --editor-inline-padding: 10px; --viewport-controls-padding: 4px; }
-  .editor-header { padding-block: 8px; }.toolbar { padding-block: 8px; gap: 7px; }.tool-group { gap: 4px; }.header-actions { gap: 7px; }.toolbar-divider { height: 24px; }
-  .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; min-width: 72px; max-width: none; padding: 0 6px; }.color-control { width: 36px; height: 36px; }
-  .save-status { height: 36px; padding: 0 9px; }
-  .viewport-controls { top: 8px; gap: 4px; }.viewport-button { width: 36px; height: 36px; }
+  .editor-overlay { --editor-inline-padding: 10px; --tool-size: 34px; }
+  .editor-header, .toolbar { gap: 8px; padding-block: 6px; }
+  .header-actions { gap: 10px; }
+  /* The toolbar copy keeps its room and stays readable to screen readers; the canvas copy shows. */
+  .tool-hint { color: transparent; }
+  .canvas-hint { display: block; }
+  .canvas-shell { padding-inline: 8px; }
 }
 @media (max-width: 380px) {
-  .editor-overlay { --editor-inline-padding: 4px; }
-  .toolbar { gap: 5px; overflow-x: hidden; }
-  .toolbar .tool-group, .history-tools { gap: 3px; }
-  .header-actions { gap: 5px; }
-  .toolbar .icon-button, .toolbar .color-control, .editor-header .icon-button { width: 34px; height: 34px; }
-  .save-status { height: 34px; padding: 0 8px; font-size: 11px; }
-  .toolbar .width-control { height: 34px; min-width: 64px; padding: 0 5px; }
+  .editor-overlay { --editor-inline-padding: 6px; --tool-size: 32px; }
+  .editor-header, .toolbar { gap: 6px; }
+  .header-actions { gap: 8px; }
+  .save-status { font-size: 12px; }
+  .style-panel { width: 214px; padding: 12px; }
+  .swatches { gap: 6px; }
+  .swatch { width: 31px; height: 31px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .style-panel { animation: none; }
+  .style-caret, .icon-button, .viewport-button, .navigation-button, .swatch { transition: none; }
 }
 </style>

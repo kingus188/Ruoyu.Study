@@ -275,7 +275,9 @@ test('a failed automatic save is retried before closing instead of asking to dis
     await settle()
     assert.equal(ed.ui.hasUnsavedChanges.value, true, 'the failed save keeps the mark pending')
     assert.match(textOf(ed.render().classed('save-status')[0]), /未保存/)
-    assert.equal(h.toasts.length, 1, 'the failure is reported once')
+    assert.equal(h.toasts.length, 0, 'a toast must not obscure the toolbar')
+    assert.match(textOf(ed.render().classed('save-error')[0]), /保存批注失败/)
+    assert.equal(ed.render().classed('save-retry').length, 1)
 
     ed.ui.requestClose()
     await settle()
@@ -323,5 +325,164 @@ test('pan and pinch draw the surface once per frame and report the zoom when the
     ed.ui.resetViewport()
     assert.equal(ed.ui.zoom.value, 1)
     assert.equal(surface.style.transform, 'translate3d(0px, 0px, 0) scale(1)', 'reset recentres at once')
+  } finally { h.stop() }
+})
+
+const key = (value, extra = {}) => {
+  const event = { key: value, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, keyCode: 0, target: null, defaultPrevented: false, stopped: false, ...extra }
+  event.preventDefault = () => { event.defaultPrevented = true }
+  event.stopPropagation = () => { event.stopped = true }
+  return event
+}
+
+test('text is typed in place on the picture instead of a browser prompt', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.activateTool('text')
+    // The harness window has no prompt(), so the old prompt-based tool would throw here.
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    assert.deepEqual({ x: ed.ui.textDraft.value.x, y: ed.ui.textDraft.value.y }, { x: .25, y: .25 }, 'the draft sits where the teacher clicked')
+    assert.equal(ed.render().classed('text-draft-input').length, 1, 'an in-place field takes the text')
+
+    ed.ui.textDraft.value.value = '注意时态'
+    ed.ui.handleTextEnter(key('Enter', { isComposing: true }))
+    assert.ok(ed.ui.textDraft.value, 'Enter that confirms an IME candidate does not add the mark')
+    ed.ui.handleTextEnter(key('Enter'))
+    await settle()
+    assert.equal(ed.ui.textDraft.value, null)
+    assert.equal(h.posts.length, 1, 'adding the text saves automatically')
+    const [mark] = JSON.parse(h.posts[0].documentJson).marks
+    assert.deepEqual({ type: mark.type, text: mark.text, x: mark.x, y: mark.y, fontSize: mark.fontSize }, { type: 'text', text: '注意时态', x: .25, y: .25, fontSize: .035 })
+
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 2, clientX: 200, clientY: 100 })
+    ed.ui.textDraft.value.value = '   '
+    ed.ui.commitText()
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 3, clientX: 300, clientY: 100 })
+    ed.ui.textDraft.value.value = '订正'
+    const escape = key('Escape')
+    ed.ui.handleKeydown(escape)
+    await settle()
+    assert.equal(ed.ui.textDraft.value, null, 'Escape discards the open draft')
+    assert.ok(escape.stopped, 'Escape stays inside the editor so the review drawer below stays open')
+    assert.equal(h.posts.length, 1, 'blank and cancelled drafts add nothing')
+    assert.equal(h.emitted.filter(([name]) => name === 'close').length, 0, 'the first Escape only cancels the draft')
+  } finally { h.stop() }
+})
+
+test('keyboard shortcuts pick tools, delete the selection, undo, switch pictures and close', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    for (const [letter, tool] of [['p', 'pen'], ['c', 'check'], ['t', 'text'], ['v', 'select'], ['h', 'pan']]) {
+      ed.ui.handleKeydown(key(letter))
+      assert.equal(ed.ui.tool.value, tool, `${letter} picks ${tool}`)
+    }
+    ed.ui.handleKeydown(key('p', { target: { tagName: 'INPUT' } }))
+    assert.equal(ed.ui.tool.value, 'pan', 'letters typed into a field are not shortcuts')
+
+    h.drawCheck(ed, 1, 80, 60)
+    await settle()
+    ed.ui.handleKeydown(key('v'))
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 2, clientX: 80, clientY: 60 })
+    assert.ok(ed.ui.selectedMarkId.value, 'the check is selected')
+    ed.ui.handleKeydown(key('Escape'))
+    assert.equal(ed.ui.selectedMarkId.value, null, 'Escape first clears the selection')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 3, clientX: 80, clientY: 60 })
+    ed.ui.pointerUp({ pointerType: 'mouse', pointerId: 3, type: 'pointerup' })
+    ed.ui.handleKeydown(key('Delete'))
+    await settle()
+    assert.equal(ed.ui.marks.value.length, 0, 'Delete removes the selected mark')
+    assert.equal(JSON.parse(h.posts.at(-1).documentJson).marks.length, 0)
+    ed.ui.handleKeydown(key('z', { metaKey: true }))
+    await settle()
+    assert.equal(ed.ui.marks.value.length, 1, '⌘Z undoes the deletion')
+
+    ed.ui.handleKeydown(key('ArrowRight'))
+    await settle()
+    assert.deepEqual(h.emitted.find(([name]) => name === 'navigate'), ['navigate', 1], '→ opens the next picture')
+    ed.ui.handleKeydown(key('Escape'))
+    await settle()
+    assert.deepEqual(h.emitted.find(([name]) => name === 'close'), ['close'], 'Escape with nothing open closes the editor')
+  } finally { h.stop() }
+})
+
+test('grading tools wait until the picture has loaded', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    assert.equal(ed.ui.ready.value, false, 'nothing is ready while the picture loads')
+    ed.ui.activateTool('check')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 80, clientY: 60 })
+    assert.equal(ed.ui.marks.value.length, 0, 'a tap before the picture loads adds no mark')
+    await settle()
+    assert.equal(ed.ui.ready.value, true)
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 2, clientX: 80, clientY: 60 })
+    assert.equal(ed.ui.marks.value.length, 1)
+  } finally { h.stop() }
+})
+
+test('the style panel closes on a canvas tap without drawing', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.activateTool('check')
+    ed.ui.styleOpen.value = true
+    ed.ui.color.value = '#1d4ed8'
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 80, clientY: 60 })
+    assert.equal(ed.ui.styleOpen.value, false)
+    assert.equal(ed.ui.marks.value.length, 0, 'the tap that closes the panel adds no mark')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 2, clientX: 80, clientY: 60 })
+    assert.equal(ed.ui.marks.value[0].color, '#1d4ed8', 'the next tap marks in the picked colour')
+  } finally { h.stop() }
+})
+
+test('closing with an open text draft adds it, waits for its save and then closes', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.activateTool('text')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '订正'
+    h.hold()
+    ed.ui.requestClose()
+    await settle()
+    assert.equal(h.posts.length, 1, 'the draft is added and saved')
+    assert.equal(h.emitted.filter(([name]) => name === 'close').length, 0, 'closing waits for that save')
+    h.release()
+    await settle()
+    assert.deepEqual(h.emitted.find(([name]) => name === 'close'), ['close'], 'one close request is enough')
+    assert.equal(JSON.parse(h.posts[0].documentJson).marks[0].text, '订正')
+  } finally { h.stop() }
+})
+
+test('a failed draft save blocks paging and retries only on a new request', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    h.setAnnotationFailure(true)
+    ed.ui.activateTool('text')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '检查单位'
+    await ed.ui.navigateBy(1)
+    assert.equal(h.posts.length, 1)
+    assert.equal(ed.ui.saveStatus.value, 'failed')
+    assert.equal(h.emitted.length, 0)
+    h.setAnnotationFailure(false)
+    await ed.ui.navigateBy(1)
+    assert.equal(h.posts.length, 2)
+    assert.equal(h.posts[1].documentJson, h.posts[0].documentJson)
+    assert.deepEqual(h.emitted, [['navigate', 1]])
   } finally { h.stop() }
 })
