@@ -574,6 +574,42 @@ textarea::placeholder {
   letter-spacing: 0.03em;
 }
 
+/* Section heading inside a page (上传记录, 错题本, 已存试卷, a subject's mistakes): a short brand tick,
+   the title in the serif and a hairline under the row. A count, filters or a picker may share the row. */
+.ip-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  min-height: 34px;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ip-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  color: var(--color-text-primary);
+}
+
+.ip-section-title::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--color-brand);
+  opacity: 0.85;
+}
+
 /* existing global helpers */
 
 /* Fixed, not absolute: with no positioned ancestor an absolute region sits at its static spot
@@ -1091,6 +1127,11 @@ textarea::placeholder {
   letter-spacing: 0.08em;
   color: var(--color-brand);
 }
+
+/* Section titles are plain bold sans, without the brand tick or the hairline under them. */
+:root[data-skin="mingchuang"] .ip-section-head { padding-bottom: 2px; border-bottom: 0; }
+:root[data-skin="mingchuang"] .ip-section-title { font-size: 16px; font-weight: 700; letter-spacing: 0; }
+:root[data-skin="mingchuang"] .ip-section-title::before { display: none; }
 
 /* Cards: white on the grey canvas, a cool hairline and a short soft shadow. */
 :root[data-skin="mingchuang"] .ip-panel {

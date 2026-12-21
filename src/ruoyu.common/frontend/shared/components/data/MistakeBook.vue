@@ -7,8 +7,8 @@
       <template #upload="upload"><slot name="upload" v-bind="upload" /></template>
       <template #records="records">
         <section class="workspace-section workspace-section--records" aria-labelledby="processing-heading">
-          <div class="workspace-section-head">
-            <h2 id="processing-heading">上传记录</h2>
+          <div class="workspace-section-head ip-section-head">
+            <h2 id="processing-heading" class="ip-section-title">上传记录</h2>
           </div>
           <p v-if="records.listError" class="compact-empty" role="alert">
             {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
@@ -32,7 +32,7 @@
     </EmendaWorkspace>
     <section class="workspace-section" aria-labelledby="confirmed-heading">
       <!-- The teacher page holds only this archive, so the page eyebrow already names it; the heading stays for assistive technology. -->
-      <div class="workspace-section-head" :class="{ 'visually-hidden': reviewer }"><div><h2 id="confirmed-heading">错题本</h2></div></div>
+      <div class="workspace-section-head ip-section-head" :class="{ 'visually-hidden': reviewer }"><h2 id="confirmed-heading" class="ip-section-title">错题本</h2></div>
       <slot name="archive" :revision="archiveRevision" />
     </section>
   </div>
@@ -73,42 +73,11 @@ defineExpose({ refreshUploads: () => workspace.value?.refreshUploads(), openUplo
   scroll-margin-top: 16px;
 }
 
-.workspace-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 2px 2px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.workspace-section-head h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-/* Both sections share one heading treatment: a short brand tick, the title and a hairline rule. */
-.workspace-section-head h2::before {
-  content: "";
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--color-brand);
-  opacity: 0.85;
-}
+/* Both sections use the shared section heading (`.ip-section-head`, ink-paper.css). */
+.workspace-section-head { justify-content: space-between; }
 
 .workspace-section--records {
   gap: 14px;
 }
 
-
-/* 明窗: section titles are plain bold sans, without the brand bar or the hairline under them. */
-:root[data-skin="mingchuang"] .workspace-section-head { padding-bottom: 2px; border-bottom: 0; }
-:root[data-skin="mingchuang"] .workspace-section-head h2 { font-size: 16px; font-weight: 700; letter-spacing: 0; }
-:root[data-skin="mingchuang"] .workspace-section-head h2::before { display: none; }
 </style>

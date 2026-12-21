@@ -39,9 +39,22 @@ test('the top bar mirrors the measured scrollbar lane, so the account button end
   assert.match(shell, /new ResizeObserver\(measureScrollbarLane\)/)
   assert.match(shell, /laneObserver\?\.disconnect\(\)/)
   assert.match(rule(shell, '.topbar-account'), /margin-right: var\(--portal-scrollbar-lane, 0px\);/)
-  // The underline under the desktop top bar ends at the same edge at both desktop paddings.
-  assert.match(shell, /right: calc\(34px \+ var\(--portal-scrollbar-lane, 0px\)\);/)
-  assert.match(shell, /\.portal-topbar::after \{ left: 44px; right: calc\(44px \+ var\(--portal-scrollbar-lane, 0px\)\); \}/)
+  // The underline under the desktop top bar ends at the same edge at both desktop gutters.
+  assert.match(shell, /left: var\(--portal-gutter\);\s*right: calc\(var\(--portal-gutter\) \+ var\(--portal-scrollbar-lane, 0px\)\);/)
   // Clipping the bar would cut off that underline, which sits on the bar's bottom border.
   assert.doesNotMatch(rule(shell, '.portal-topbar'), /overflow:/)
+})
+
+test('the top bar and the page share one side margin, so the brand and the page start on one line', () => {
+  const shell = read('components/layout/PortalShell.vue')
+  assert.match(rule(shell, '.portal-shell'), /--portal-gutter: 16px;/)
+  assert.match(rule(shell, '.portal-topbar'), /padding: max\(8px, env\(safe-area-inset-top\)\) var\(--portal-gutter\) 8px;/)
+  assert.match(rule(shell, '.portal-view'), /padding: 18px var\(--portal-gutter\) 26px;/)
+  // Every breakpoint moves the shared variable, never one side alone.
+  for (const width of ['12px', '22px', '34px', '44px']) {
+    assert.match(shell, new RegExp(`\\.portal-shell \\{ --portal-gutter: ${width}; \\}`))
+  }
+  assert.doesNotMatch(shell, /\.portal-(?:topbar|view) \{[^}]*padding(?:-left|-right|-inline)?: [^;]*\d+px[^;]*\b(?:1[246]|22|34|44)px/)
+  // The 日知 phone band bleeds to the screen edges by the same gutter.
+  assert.match(read('components/layout/RizhiPageHead.vue'), /margin: -18px calc\(-1 \* var\(--portal-gutter, 14px\)\) 0;/)
 })
