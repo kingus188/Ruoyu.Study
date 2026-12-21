@@ -296,7 +296,9 @@ const navigateAnnotation = (index: number) => {
   }
 }
 
+const staleAnnotationPaths = new Set<string>()
 const loadDetail = async (id: string) => {
+  staleAnnotationPaths.clear()
   loading.value = true
   const result = await fetchHomeworkDetail(id)
   homework.value = result.success ? result.data ?? null : null
@@ -322,6 +324,18 @@ const handleAssignmentDeleted = () => { emit('reviewed'); emit('close') }
 
 async function loadAnnotationPage() {
   const path = annotationSourcePath.value!
+  const detail = homework.value?.detail
+  if (detail && staleAnnotationPaths.has(path)) {
+    // Refresh only the conflicting image. Reloading the drawer would reset the teacher's grade and comments.
+    const result = await fetchHomeworkDetail(props.homeworkId!)
+    if (!result.success || !result.data?.detail?.imagePaths?.includes(path) || detail !== homework.value?.detail) {
+      throw new Error(result.message || '无法刷新批注')
+    }
+    const latest = result.data.detail.annotations?.find(item => item.sourceImagePath === path)
+    if (latest) handleAnnotationSaved(latest)
+    else detail.annotations = detail.annotations?.filter(item => item.sourceImagePath !== path)
+    staleAnnotationPaths.delete(path)
+  }
   const annotation = annotationFor(path)
   const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(path)}`)
   if (!response.ok) throw new Error('Image unavailable')
@@ -329,8 +343,18 @@ async function loadAnnotationPage() {
 }
 
 async function saveAnnotationPage(documentJson: string, baseEditToken?: string) {
-  const result = await saveHomeworkAnnotation(props.homeworkId!, annotationSourcePath.value!, documentJson, baseEditToken)
-  if (!result.success || !result.data) throw new Error(result.message)
+  const path = annotationSourcePath.value!
+  const detail = homework.value?.detail
+  const result = await saveHomeworkAnnotation(props.homeworkId!, path, documentJson, baseEditToken)
+  if (detail !== homework.value?.detail) throw new Error('作业已切换')
+  if (!result.success || !result.data) {
+    const error = new Error(result.message)
+    if (result.errorCode === 'HOMEWORK_ANNOTATION_CONFLICT') {
+      staleAnnotationPaths.add(path)
+      error.name = 'AnnotationConflict'
+    }
+    throw error
+  }
   handleAnnotationSaved(result.data)
   return result.data.editToken
 }
