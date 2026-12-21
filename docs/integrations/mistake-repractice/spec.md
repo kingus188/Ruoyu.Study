@@ -79,6 +79,8 @@ Use the latest **submission** time among confirmed results. A new original error
 
 Start with an editable generated subject/date title. Use one title for the PDF and homework. Let the user edit the list, open a **separate** `预览试卷` page, return to edit and repeat. Recompute the layout as edits are made so the preview always reflects the latest values. Invalidate stale previews.
 
+While an edit is saved and the layout regenerated, keep the last page thumbnail dimmed and unopenable under an `正在更新预览…` notice (`正在生成预览…` before the first one), and say so in the always-visible footer, which otherwise shows the page count. A failed regeneration shows `预览更新失败` with a retry in place of the thumbnail status. An out-of-range picture width, or an empty or non-numeric answer space, is rejected beside its own field and the field returns to the last valid value; an empty answer space never means 0 mm. Focusing, scrolling over or leaving a millimetre field without a new value saves nothing and does not regenerate the layout. In the separate preview page, the current page stays in place while the next one loads, and pages already loaded are shown again without another request.
+
 | Catalog question type | Initial answer space below the question |
 |---|---:|
 | Choice, including single and multiple | 5 mm |
