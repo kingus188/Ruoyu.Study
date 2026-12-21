@@ -171,8 +171,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import { avatarTone, hasTextSelection } from '@shared/composables/useConsoleCopy'
-import ConsolePager from './ConsolePager.vue'
-import ConsoleToast from './ConsoleToast.vue'
+import ConsolePager from '@shared/components/console/ConsolePager.vue'
+import ConsoleToast from '@shared/components/console/ConsoleToast.vue'
 import UploadDetailDialog from './UploadDetailDialog.vue'
 import { optionLabel, type ConsoleOption, type ConsoleStudentPage, type ConsoleStudentRow } from './students'
 import {

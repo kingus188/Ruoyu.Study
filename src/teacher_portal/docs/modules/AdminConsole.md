@@ -17,6 +17,8 @@ Teacher Web is published under `/teacher/` (through User Web and the public entr
 
 Teaching Staff owns the teacher records in `ruoyu_teacher`.
 
+On the Teachers page the username or phone search runs as the administrator types (Enter searches at once, `/` focuses it, Esc clears it), and a row of subject chips filters by subject at once. Each row shows all nine subjects in a fixed position, so assignments compare across rows; clicking them opens the subject editor, which lists what saving adds or removes and keeps 保存 disabled until something changes. Student access is a switch that opens a confirmation first. A legacy record without a linked account is marked 未关联账户 and can only be removed. Pages are numbered, and confirmations appear briefly at the bottom of the page. Between 641px and 1180px the date column is hidden and the subject action shows as an icon; on phones each teacher is a card.
+
 | Console route | What it does |
 |---|---|
 | `GET /teacher/api/console/teachers?keyword&subject&page&pageSize` | One page of teachers (username or phone keyword, subject 1–9). A name or phone the record lacks is filled from SignaCore. |
@@ -24,7 +26,7 @@ Teaching Staff owns the teacher records in `ruoyu_teacher`.
 | `POST /teacher/api/console/teachers` | Makes an account a teacher with at least one subject. SignaCore must know the account (`502 identity_unavailable` when it cannot answer), the account must be active and have a phone, because teacher records are unique by phone. The stored id, phone and name are SignaCore's. A legacy teacher added by that phone without an account is linked and gets the chosen subjects; a phone already bound to another account answers `409 phone_in_use`, an existing teacher `409 already_teacher`. |
 | `PUT /teacher/api/console/teachers/{userId}/subjects` | Replaces the subjects (at least one). The id is used as the record stores it. |
 | `DELETE /teacher/api/console/teachers/{userId}` | Revokes the teacher role. `DELETE …/teachers/by-phone/{phone}` removes only a legacy teacher with no account linked (`409 linked_teacher` otherwise). |
-| `PUT /teacher/api/console/teachers/{userId}/student-access` | Accepts `{"enabled":true}` or `{"enabled":false}`. In Teacher Management, select the student access cell to grant or revoke learner-mode access for every profile linked to that account. New and existing teachers start with access off. |
+| `PUT /teacher/api/console/teachers/{userId}/student-access` | Accepts `{"enabled":true}` or `{"enabled":false}`. In Teacher Management, the student access switch grants or revokes learner-mode access for every profile linked to that account after a confirmation. New and existing teachers start with access off. |
 | `GET /teacher/api/console/subjects` | The nine subjects. |
 
 ## Mistake items

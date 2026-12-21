@@ -264,11 +264,11 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import ConsoleDialog from '@shared/components/layout/ConsoleDialog.vue'
 import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
 import AccountSearch from '@shared/components/console/AccountSearch.vue'
-import ConsolePager from './ConsolePager.vue'
-import ConsoleToast from './ConsoleToast.vue'
+import ConsolePager from '@shared/components/console/ConsolePager.vue'
+import ConsoleToast from '@shared/components/console/ConsoleToast.vue'
 import { avatarTone, useConsoleCopy } from '@shared/composables/useConsoleCopy'
 import StudentAccountsDialog from './StudentAccountsDialog.vue'
-import SubjectPicker from './SubjectPicker.vue'
+import SubjectPicker from '@shared/components/console/SubjectPicker.vue'
 import {
   accountLabel, formatDate, gradeParts, optionLabel, relativeDay, subjectGlyph,
   type ConsoleAccount, type ConsoleOption, type ConsoleStudentPage, type ConsoleStudentRow,

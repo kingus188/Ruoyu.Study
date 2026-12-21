@@ -5,14 +5,21 @@ const { createRequire } = require('node:module')
 const root = path.resolve(__dirname, '../..')
 const ts = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))('typescript')
 const consoleDir = path.join(root, 'src/user_portal/frontend/src/console')
+const sharedDir = path.join(root, 'src/ruoyu.common/frontend/shared')
 const read = name => fs.readFileSync(path.join(consoleDir, name), 'utf8')
+const readShared = name => fs.readFileSync(path.join(sharedDir, name), 'utf8')
 
-// Execute the actual helpers; the re-exported account helper is not needed here.
-function load() {
+function run(source, modules = {}) {
   const exports = {}
-  const code = ts.transpileModule(read('students.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInContext(`(function(exports, require){${code}\n})`, vm.createContext({ Date, Math }))(exports, () => ({}))
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  vm.runInContext(`(function(exports, require){${code}\n})`, vm.createContext({ Date, Math }))(exports, name => modules[name] ?? {})
   return exports
+}
+
+// Execute the actual helpers: students.ts re-exports the shared console list helpers.
+function load() {
+  const lists = run(readShared('utils/consoleLists.ts'))
+  return run(read('students.ts'), { '@shared/utils/consoleLists': lists })
 }
 
 test('the subject grid uses one glyph per subject, with the usual short names', () => {
@@ -69,7 +76,9 @@ test('the students page searches as the administrator types and lists subject ch
   // A create whose subjects failed stays on the page as a warning instead of a passing toast.
   assert.match(panel, /if \(created\.subjectsSaved\) return[\s\S]*?warning\.value = `已新建/)
   assert.match(panel, /<div v-if="warning" class="cx-alert cx-alert-warn/)
-  const picker = read('SubjectPicker.vue')
-  assert.match(picker, /新开放 \{\{ opened\.join\('、'\) \}\}/)
-  assert.match(picker, /将关闭 \{\{ closed\.join\('、'\) \}\}/)
+  const picker = readShared('components/console/SubjectPicker.vue')
+  assert.match(picker, /\{\{ addedLabel \}\} \{\{ opened\.join\('、'\) \}\}/)
+  assert.match(picker, /\{\{ removedLabel \}\} \{\{ closed\.join\('、'\) \}\}/)
+  // Students' subjects open and close unless a page names the change otherwise.
+  assert.match(picker, /addedLabel: '新开放', removedLabel: '将关闭'/)
 })
