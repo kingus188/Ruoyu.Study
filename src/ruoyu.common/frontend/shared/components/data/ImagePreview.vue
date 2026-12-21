@@ -244,6 +244,22 @@ const lockScroll = (lock: boolean) => {
   else closeModal()
 }
 
+// Esc closes the picture only. It is caught on window before the drawer or dialog underneath sees it
+// (BaseDrawer listens on document, a modal <dialog> cancels on the key's default action).
+const handleEscape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || !props.visible) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  close()
+}
+let listening = false
+const listenForEscape = (on: boolean) => {
+  if (on === listening) return
+  listening = on
+  if (on) window.addEventListener('keydown', handleEscape, true)
+  else window.removeEventListener('keydown', handleEscape, true)
+}
+
 watch(() => props.visible, (val) => {
   resetOriginal()
   if (val) {
@@ -252,10 +268,14 @@ watch(() => props.visible, (val) => {
     checkMobile()
   }
   lockScroll(val)
+  listenForEscape(val && !props.inline)
 })
 
 // 打开状态下被卸载时归还滚动锁
-onBeforeUnmount(() => lockScroll(false))
+onBeforeUnmount(() => {
+  lockScroll(false)
+  listenForEscape(false)
+})
 
 watch(() => props.initialIndex, (val) => {
   currentIndex.value = val
