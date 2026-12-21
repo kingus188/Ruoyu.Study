@@ -281,9 +281,6 @@
         <strong class="rp-grow">{{ current?.draft.title }}</strong>
         <span class="rp-muted">{{ checked }} 道题 · A4 单栏</span>
       </div>
-      <p v-if="preview.layoutChanges" class="rp-muted">
-        确认布置后，{{ preview.layoutChanges }} 道题调整过的配图打印宽度或作答留白将保存为题库默认值。原图和题干保持不变。
-      </p>
       <p v-if="error" class="ip-alert" role="alert">
         {{ error }} <button v-if="!image" :disabled="busy" @click="showPage(requestedPage)">重试</button>
       </p>
@@ -373,8 +370,7 @@ const items = computed(() => current.value?.draft.items || [])
 const numbers = computed(() => new Map(items.value.filter((x) => x.selected).map((x, i) => [x.id, i + 1])))
 const checked = computed(() => numbers.value.size)
 const ready = computed(() => !!checked.value && !!current.value?.draft.title.trim())
-type Preview = { id: string; count: number; layoutChanges?: number }
-const preview = ref<Preview | null>(null),
+const preview = ref<{ id: string; count: number } | null>(null),
   image = ref(''),
   page = ref(1)
 const conflict = ref<{ duplicates: string[]; challenge: string } | null>(null)
@@ -384,7 +380,7 @@ const duplicateNumbers = computed(() =>
     .flatMap((x, n) => (conflict.value?.duplicates.includes(x.id) ? [n + 1] : []))
     .join('、'),
 )
-type Live = Preview & { image: string }
+type Live = { id: string; count: number; image: string }
 const live = ref<Live>()
 /** The last good thumbnail, kept (dimmed) while an edit is saved and the layout regenerated. */
 const stale = ref<Live>()
@@ -427,7 +423,7 @@ function schedulePreview(delay = 850) {
   refreshTimer = window.setTimeout(async () => {
     if (turn === revision) liveState.value = 'loading'
     try {
-      const pdf = await request<Preview>(props, 'preview', { subject: s, version })
+      const pdf = await request<{ id: string; count: number }>(props, 'preview', { subject: s, version })
       if (turn !== revision) return
       const first = await request<{ image: string }>(props, 'preview-page', { id: pdf.id, page: 1 })
       if (turn !== revision) return
@@ -744,7 +740,7 @@ async function previewPaper() {
   requestedPage.value = page.value = 1
   if (live.value && !dirty.value) {
     conflict.value = null
-    preview.value = live.value
+    preview.value = { id: live.value.id, count: live.value.count }
     page.value = 1
     image.value = live.value.image
     pageCache().set(1, live.value.image)

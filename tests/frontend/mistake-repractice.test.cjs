@@ -187,11 +187,9 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
     }
     if (op === 'preview') {
       assert.equal(input.version, version)
-      json = {
-        id: 'paper',
-        count: 1,
-        layoutChanges: draft.items.filter(i => i.selected && (i.pictureWidthsMm || (i.spaceMm ?? 40) !== 40)).length,
-      }
+      json = { id: 'paper', count: 1 }
+      // Older services may still return a count when a picture width changes.
+      if (draft.items.some(i => i.selected && i.pictureWidthsMm)) json.layoutChanges = 1
     }
     if (op === 'preview-page') {
       const svg =
@@ -318,9 +316,10 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
   await page.getByText('已保存', { exact: true }).waitFor()
   assert.equal(draft.items.find(item => item.id === 'q0').pictureWidthsMm['B'.repeat(64)], 48.5)
   assert.equal(await page.getByLabel('图 1 打印宽度毫米').inputValue(), '80')
-  const layoutNotice = page.getByText('1 道题调整过的配图打印宽度或作答留白将保存为题库默认值')
+  const layoutNotice = page.getByText('保存为题库默认值')
   await button('预览试卷').click()
-  await layoutNotice.waitFor()
+  await button('确认布置作业').waitFor()
+  assert.equal(await layoutNotice.count(), 0)
   await button('编辑').click()
   await page.getByLabel('图 2 恢复默认').click()
   await page.getByText('已保存', { exact: true }).waitFor()
@@ -328,7 +327,7 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
   assert.equal(draft.items.find(item => item.id === 'q0').pictureWidthsMm, null)
   await button('预览试卷').click()
   await button('确认布置作业').waitFor()
-  assert.equal(await page.getByText('保存为题库默认值').count(), 0)
+  assert.equal(await layoutNotice.count(), 0)
   await button('编辑').click()
   const mm = page.getByLabel('作答留白毫米').first()
   await mm.fill('0')
@@ -341,7 +340,7 @@ test('selection, layout, publishing, photo return, correction and confirmed hist
   await inspect('draft-live', 390)
   await button('预览试卷').click()
   await button('确认布置作业').waitFor()
-  await layoutNotice.waitFor()
+  assert.equal(await layoutNotice.count(), 0)
   await inspect('preview', 320)
   await button('编辑').click()
   await button('预览试卷').click()
