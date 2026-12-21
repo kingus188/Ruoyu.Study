@@ -3,7 +3,7 @@
     <summary>智能助手授权 · MCP</summary>
     <p v-if="message" role="status">{{ message }}</p>
     <form v-if="enabled" @submit.prevent="approve">
-      <p>将下面的接入说明发给可信的智能助手，输入它返回的 12 位配对码。仅确认你刚发起的请求。</p>
+      <p><a href="/mcp/setup.html" target="_blank" rel="noopener">查看安装指南</a>。将下面的接入说明发给可信的智能助手，输入它返回的 12 位配对码。仅确认你刚发起的请求。</p>
       <textarea readonly aria-label="助手接入说明" :value="instructions" @focus="selectText" />
       <label>配对码<input v-model.trim="code" required maxlength="12" pattern="[a-fA-F0-9]{12}" autocomplete="off" /></label>
       <label>授权学生<select v-model="student" required>
@@ -36,7 +36,7 @@ const props = defineProps<{
 const labels = { mistake_summary: '错题统计', list_mistakes: '错题列表', get_mistake: '题目、作答和解析', get_mistake_image: '错题原图' }
 type Tool = keyof typeof labels
 interface Grant { id: string; studentId: string; tools: Tool[]; expires: string; deviceSuffix: string }
-const instructions = '请用 Streamable HTTP 接入 ' + window.location.origin + '/mcp，服务名 ruoyu。向同源 /api/mcp/device 发送空 POST，展示 code，保密 device。每 5 秒将 {code, device} 以 JSON POST 到同源 /api/mcp/token，202 继续，最多 5 分钟。200 时将 token 安全保存为 Bearer 凭据并验证工具列表，其他状态停止。不要输出密钥。'
+const instructions = '请阅读 ' + window.location.origin + '/mcp/setup.html，按页面说明在当前客户端安装并验证 Ruoyu MCP。把配对码和学生端链接发给我，等待我授权。请保密凭据，保留其他连接。'
 const code = ref('')
 const student = ref(props.current)
 const tools = ref<Tool[]>(['mistake_summary'])

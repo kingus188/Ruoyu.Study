@@ -1,5 +1,7 @@
 # Ruoyu MCP
 
+Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to install Ruoyu MCP. The HTML contains the complete pairing protocol without JavaScript or sign-in. The user approves in the signed-in portal.
+
 Configure one native Streamable HTTP server named **ruoyu** at `https://<user-portal-host>/mcp`. Sign in to the student portal, open **我的 → 智能助手授权 · MCP** and send the displayed instructions to a trusted agent. Enter only a code from a pairing you initiated. Choose one linked student and the tools to allow. Revoke an approval from the same panel, including before redemption.
 
 ## Device protocol

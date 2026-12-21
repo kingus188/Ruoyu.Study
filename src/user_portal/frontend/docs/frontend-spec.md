@@ -14,7 +14,7 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 Confirming or removing the last pending question closes the result and refreshes the mistake book. The saved photo group remains visible.
 
-The student profile exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The account chooses one linked learner and individual read-only tools. Summary is selected initially. The panel lists outstanding and redeemed approvals, their expiry and a revoke action. Device secrets and issued MCP tokens stay with the agent.
+The public /mcp/setup.html page provides static agent instructions and a copyable prompt. The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The account chooses one linked learner and individual read-only tools. Summary is selected initially. The panel lists outstanding and redeemed approvals, their expiry and a revoke action. Device secrets and issued MCP tokens stay with the agent.
 
 ## Student collection
 
