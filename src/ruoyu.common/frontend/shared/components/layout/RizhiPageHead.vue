@@ -149,8 +149,8 @@ const date = computed(() => {
   .rizhi-head {
     overflow: hidden;
     min-height: 150px;
-    margin: -18px -14px 0;
-    padding: 22px 18px 18px;
+    margin: -18px calc(-1 * var(--portal-gutter, 14px)) 0;
+    padding: 22px var(--portal-gutter, 18px) 18px;
     border-radius: 0 0 22px 22px;
   }
 

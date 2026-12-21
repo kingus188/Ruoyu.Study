@@ -82,8 +82,8 @@
       </div>
     </div>
 
-    <div v-if="isMistakeBook" class="section-head">
-      <h2 class="section-title">{{ sectionSubjectName }}</h2>
+    <div v-if="isMistakeBook" class="section-head ip-section-head">
+      <h2 class="section-title ip-section-title">{{ sectionSubjectName }}</h2>
       <span v-if="archiveGrade" class="section-count">共 {{ countsUnknown ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>

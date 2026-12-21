@@ -379,6 +379,8 @@ const icons: Record<string, string> = {
 .default-portal-choice input:focus-visible { outline: none; }
 
 .portal-shell {
+  /* One side margin for the top bar and the page, so the brand, the page eyebrow and every card start on one line. */
+  --portal-gutter: 16px;
   display: flex;
   width: 100%;
   height: 100dvh;
@@ -401,7 +403,7 @@ const icons: Record<string, string> = {
   align-items: center;
   gap: 8px;
   min-height: 60px;
-  padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+  padding: max(8px, env(safe-area-inset-top)) var(--portal-gutter) 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
   background: color-mix(in srgb, var(--color-surface) 84%, transparent);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -528,7 +530,8 @@ const icons: Record<string, string> = {
 }
 
 @media (max-width: 374px) {
-  .portal-topbar { gap: 4px; padding-inline: 12px; }
+  .portal-shell { --portal-gutter: 12px; }
+  .portal-topbar { gap: 4px; }
   .student-switch, .portal-topbar .topbar-account { gap: 4px; }
 }
 
@@ -616,7 +619,7 @@ const icons: Record<string, string> = {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 18px 14px 26px;
+  padding: 18px var(--portal-gutter) 26px;
   /* Keep the scrollbar's lane even on short pages, so switching between a short and a long page
      does not shift the whole column sideways where scrollbars take up space (Windows, Linux). */
   scrollbar-gutter: stable;
@@ -738,7 +741,7 @@ const icons: Record<string, string> = {
 .portal-rail { display: none; }
 
 @media (min-width: 480px) {
-  .portal-topbar { padding-left: 22px; padding-right: 22px; }
+  .portal-shell { --portal-gutter: 22px; }
   .student-copy small, .teacher-identity small { font-size: 12px; }
 }
 
@@ -1112,13 +1115,14 @@ const icons: Record<string, string> = {
 
   .is-collapsed .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
-  .portal-topbar { min-height: 69px; padding: 0 34px; }
+  .portal-shell { --portal-gutter: 34px; }
+  .portal-topbar { min-height: 69px; padding-block: 0; }
 
   .portal-topbar::after {
     content: "";
     position: absolute;
-    left: 34px;
-    right: calc(34px + var(--portal-scrollbar-lane, 0px));
+    left: var(--portal-gutter);
+    right: calc(var(--portal-gutter) + var(--portal-scrollbar-lane, 0px));
     bottom: -1px;
     height: 1px;
     background: linear-gradient(90deg, var(--color-border), transparent 72%);
@@ -1130,16 +1134,14 @@ const icons: Record<string, string> = {
   .student-switch, .topbar-account { gap: 10px; }
   .student-avatar, .account-avatar { width: 36px; height: 36px; font-size: 17px; }
   .student-copy b { font-size: 15px; }
-  .portal-view { padding: 28px 34px 54px; }
+  .portal-view { padding-block: 28px 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
 }
 
 @media (min-width: 1280px) {
   .portal-rail { width: 286px; padding-left: 22px; padding-right: 22px; }
-  .portal-topbar { padding-left: 44px; padding-right: 44px; }
-  .portal-topbar::after { left: 44px; right: calc(44px + var(--portal-scrollbar-lane, 0px)); }
-  .portal-view { padding-left: 44px; padding-right: 44px; }
+  .portal-shell { --portal-gutter: 44px; }
 }
 
 .portal-topbar--bare,
