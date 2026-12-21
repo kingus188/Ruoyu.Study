@@ -225,7 +225,8 @@ defineExpose({
 
 .homework-filters { display: flex; flex-direction: column; gap: 14px; }
 
-/* Date range: one quiet toolbar line (label · field · shortcuts · limit) above the status tiles. */
+/* Date range: one quiet toolbar line (label · field · shortcuts · limit) above the status tiles.
+   The limit follows the shortcuts, so it reads as part of the range rather than a stray note at the far edge. */
 .homework-range {
   display: grid;
   grid-template-columns: auto minmax(0, 320px) auto minmax(0, 1fr);
@@ -282,7 +283,7 @@ defineExpose({
 /* With the gliding thumb (ink-paper.css) the raised paper slides between the shortcuts. */
 .homework-shortcuts[data-glide] .shortcut-btn.active { background: transparent; box-shadow: none; }
 .shortcut-btn:focus-visible, .status-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.homework-range-help { grid-area: help; justify-self: end; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
+.homework-range-help { grid-area: help; justify-self: start; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
 .homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
 
 /* Status filters stay lighter than the work below: content-width underline tabs like the Daily section tabs. */

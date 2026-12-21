@@ -572,9 +572,10 @@ const icons: Record<string, string> = {
 
 .account-avatar { background: var(--color-brand); color: var(--paper-high); }
 .account-site-label { font: 500 13px var(--font-sans); white-space: nowrap; }
-.teacher-identity { display: flex; flex-direction: column; gap: 2px; text-align: left; max-width: min(26vw, 15em); line-height: 1.15; }
+/* The teacher's name and subjects read like the student switch beside them: one sans name over one small line. */
+.teacher-identity { display: flex; flex-direction: column; gap: 2px; text-align: left; max-width: min(26vw, 15em); line-height: 1.2; }
 .teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
+.teacher-identity strong { font: 600 14px/1.2 var(--font-sans); }
 .teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
 /* On a phone the avatar alone opens the account menu, in both portals: the current student's name gets the room
    that the account's name (教职) or the 学生 label beside the 学 avatar would take. */
@@ -1133,7 +1134,7 @@ const icons: Record<string, string> = {
   .student-switch { min-height: 56px; }
   .student-switch, .topbar-account { gap: 10px; }
   .student-avatar, .account-avatar { width: 36px; height: 36px; font-size: 17px; }
-  .student-copy b { font-size: 15px; }
+  .student-copy b, .teacher-identity strong { font-size: 15px; }
   .portal-view { padding-block: 28px 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
@@ -1407,7 +1408,8 @@ const icons: Record<string, string> = {
   font-weight: 700;
 }
 
-:root[data-skin="mingchuang"] .student-copy b { font-weight: 700; }
+:root[data-skin="mingchuang"] .student-copy b,
+:root[data-skin="mingchuang"] .teacher-identity strong { font-weight: 700; }
 
 :root[data-skin="mingchuang"] .topbar-account { border-radius: var(--radius-full); }
 :root[data-skin="mingchuang"] .topbar-account.is-current .account-avatar {
