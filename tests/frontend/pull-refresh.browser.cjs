@@ -4,7 +4,7 @@ const { test } = require('node:test')
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium } = require('playwright')
-const { createFixture } = require('./emenda-fixture.cjs')
+const { createFixture, mockAnalyzedWorksheet } = require('./emenda-fixture.cjs')
 const { server: teacher } = require('./teacher-daily-roster-fixture.cjs')
 
 test('mobile page refresh runs once on release and stays outside dialogs', async t => {
@@ -127,7 +127,10 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         } finally { gate.resolve(); gate = undefined }
         await status.waitFor({ state: 'detached' })
         assert.deepEqual(reads.toSorted(), ['emenda/extractions', 'mistake/list', 'pending/list'])
-        await page.locator('.upload-card.status-recognized').first().click()
+        // The current detail dialog opens from the worksheet archive.
+        await mockAnalyzedWorksheet(page)
+        await page.reload()
+        await page.locator('.sheet-row').filter({ hasText: '待审核' }).click()
         await page.locator('dialog[open]').waitFor()
         await idle()
         reads.length = 0
@@ -135,14 +138,15 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         await touch('touchEnd')
         assert.equal(await status.count(), 0)
         assert.deepEqual(reads, [])
-        await page.getByRole('button', { name: '关闭详情' }).click()
+        await page.getByRole('button', { name: '← 返回上传记录' }).click()
         const archive = page.getByRole('region', { name: '错题本', exact: true })
         failArchivePage = true
-        await archive.getByRole('button', { name: '2', exact: true }).click()
-        await archive.getByRole('alert').waitFor()
+        await archive.getByRole('button', { name: '第 2 页', exact: true }).click()
+        const listError = archive.getByRole('alert').filter({ hasText: '列表暂不可用' })
+        await listError.waitFor()
         await archive.locator('.record-card').waitFor({ state: 'detached' })
         failArchivePage = false
-        await archive.getByRole('button', { name: '重试', exact: true }).click()
+        await listError.getByRole('button', { name: '重试', exact: true }).click()
         await archive.getByText('比较级的用法').waitFor()
       }
       await nav.getByRole('button', { name: /作业/ }).click()
@@ -191,7 +195,10 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
       } else {
         fail = true
         await top()
+        // Let Chromium commit the scroll reset before dispatching the next touch.
+        await view.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         await drag()
+        await status.filter({ hasText: '松手刷新' }).waitFor()
         await touch('touchEnd')
         await page.getByText('获取作业列表失败', { exact: false }).waitFor()
         assert.ok(await page.getByText('阅读理解练习', { exact: true }).first().isVisible())

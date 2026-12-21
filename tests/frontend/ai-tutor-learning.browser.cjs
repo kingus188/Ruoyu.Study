@@ -118,6 +118,7 @@ if (serveOnly) {
   browser = await chromium.launch({ headless: true })
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
     const page = await browser.newPage({ viewport, timezoneId: 'Asia/Shanghai' })
+    await page.clock.setFixedTime(new Date('2026-12-01T00:00:00Z'))
     page.on('pageerror', error => errors.push(error.message))
     await page.addInitScript(({ student, userInfo }) => {
       localStorage.setItem('authToken', `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ sub: 'fixture-account', exp: 4102444800 }))}.fixture`)
@@ -130,16 +131,18 @@ if (serveOnly) {
     const list = page.getByRole('region', { name: '该学生的对话历史' })
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
     await toggle.click()
-    await list.getByRole('button', { name: new RegExp(history[0].title) }).click()
+    await list.locator('button.tutor-history-item').filter({ hasText: history[0].title }).click()
     await page.getByText(history[0].answer, { exact: true }).waitFor()
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
     const input = page.locator('#ai-tutor-input')
     await input.fill('那两边同时加上一个数也可以吗？')
     await toggle.click()
     await list.locator('time').first().waitFor()
-    assert.deepEqual(await list.locator('time').allTextContents(), ['2026/11/23 09:24:37', '2026/11/23 09:24:08'])
+    assert.deepEqual(await list.locator('time').allTextContents(), ['11月23日 09:24', '11月23日 09:24'])
+    assert.deepEqual(await list.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), history.map(item => item.updatedAt))
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
-    assert.equal(await page.getByRole('button', { name: /清除|清空|删除/ }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: /清除|清空/ }).count(), 0)
+    assert.equal(await list.getByRole('button', { name: /^删除对话：/ }).count(), history.length)
     for (const state of ['expanded', 'collapsed']) {
       if (state === 'collapsed') {
         await toggle.click()

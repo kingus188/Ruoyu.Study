@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { portalStorageKeys } from '@shared/utils/portalSwitch'
+import { notifyBrowserChannel, openBrowserChannel } from '@shared/utils/browserChannel'
+import { consumeAgentSource, portalStorageKeys } from '@shared/utils/portalSwitch'
 import type { PortalRole } from '@shared/utils/portalAccess'
 
 type Selection = readonly [token: string | null, account: string | undefined, studentId: string | undefined, subject: number | null, restoring: boolean]
@@ -20,20 +21,21 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
     const initial = !!token && initialToken === token
     request?.abort()
     launch.value = ''
-    if (!token || !account || token !== localStorage.getItem(key.access)
-      || localStorage.getItem('browser-session-enabled') !== '1') return
-    request = new AbortController()
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
-    async function publish(path: string, access: string, body: object) {
-      const session = localStorage.getItem(path === key.path ? key.session :
-        portalStorageKeys[portal === 'teacher' ? 'student' : 'teacher'].session)
-      return fetch(path + 'api/agent-questions/selection', {
-        method: 'POST', redirect: 'error', signal, cache: 'no-store',
-        headers: { ...(session ? { 'X-Portal-Session': session } : {}), Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    }
+    let signal: AbortSignal | undefined
     try {
+      if (!token || !account || token !== localStorage.getItem(key.access)
+        || localStorage.getItem('browser-session-enabled') !== '1') return
+      request = new AbortController()
+      signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+      async function publish(path: string, access: string, body: object) {
+        const session = localStorage.getItem(path === key.path ? key.session :
+          portalStorageKeys[portal === 'teacher' ? 'student' : 'teacher'].session)
+        return fetch(path + 'api/agent-questions/selection', {
+          method: 'POST', redirect: 'error', signal, cache: 'no-store',
+          headers: { ...(session ? { 'X-Portal-Session': session } : {}), Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      }
       const selected = portal === 'teacher' && subject == null ? undefined : studentId
       const response = await publish(key.path, token, { studentId: selected, subject, prefer: initial || prefer })
       if (!response.ok) return
@@ -52,25 +54,20 @@ export function useAgentContext(portal: PortalRole, current: () => Selection) {
     } catch {
       // Chat availability must never block the portal.
     } finally {
-      if (!signal.aborted && 'BroadcastChannel' in window) {
-        const channel = new BroadcastChannel('agent-context')
-        channel.postMessage('changed')
-        channel.close()
-      }
+      if (signal && !signal.aborted) notifyBrowserChannel('agent-context')
     }
   }
 
   watch(current, ([token, account, student, subject, restoring]) => {
     if (restoring) return
     const selection = JSON.stringify([account, student, subject])
-    const login = !!token && !signedIn && sessionStorage.getItem('agent-source') === portal
-    if (login) sessionStorage.removeItem('agent-source')
+    const login = !!token && !signedIn && consumeAgentSource(portal)
     const prefer = login || (signedIn && selection !== lastSelection && document.visibilityState === 'visible')
     signedIn = !!token && !!account
     lastSelection = selection
     void sync(prefer, login)
   }, { immediate: true })
-  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('browser-session') : null
+  const channel = openBrowserChannel('browser-session')
   if (channel) channel.onmessage = () => {
     // A login in another tab rotates the binding. Discard launch links
     // issued under the old generation even when the student did not change.

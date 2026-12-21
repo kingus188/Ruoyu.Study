@@ -6,7 +6,7 @@
       <p><a href="/mcp/setup.html" target="_blank" rel="noopener">查看安装指南</a>。将下面的接入说明发给可信的智能助手，输入它返回的 12 位配对码。仅确认你刚发起的请求。</p>
       <textarea readonly aria-label="助手接入说明" :value="instructions" @focus="selectText" />
       <label>配对码<input v-model.trim="code" required maxlength="12" pattern="[a-fA-F0-9]{12}" autocomplete="off" /></label>
-      <label>授权学生<select v-model="student" required>
+      <label>授权学生<select v-model="student" class="ip-select" required>
         <option v-for="s in students" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select></label>
       <fieldset>
@@ -19,7 +19,7 @@
     <section v-for="grant in grants" :key="grant.id">
       <strong>{{ students.find(s => s.id === grant.studentId)?.name || grant.studentId }} · 配对码尾号 {{ grant.deviceSuffix }}</strong>
       <p>{{ grant.tools.map(t => labels[t]).join('、') }}</p>
-      <small>{{ new Date(grant.expires).toLocaleString() }} 到期</small>
+      <small>{{ exactLabel(grant.expires) }} 到期</small>
       <button type="button" :disabled="busy" @click="revoke(grant.id)">撤销授权</button>
     </section>
   </details>
@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { exactLabel } from '@shared/utils/dateTime'
 
 const props = defineProps<{
   students: { id: string; name: string }[]
@@ -103,7 +104,10 @@ async function revoke(id: string) {
 
 <style scoped>
 .grants { margin-top: 16px; padding: 18px; font-size: 14px; line-height: 1.6; }
-summary { cursor: pointer; font-weight: 600; }
+summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 form, section { display: grid; gap: 12px; margin-top: 14px; border-top: 1px solid #ddd; padding-top: 14px; }
 p { margin: 0; }
 label { display: flex; align-items: center; gap: 10px; }
