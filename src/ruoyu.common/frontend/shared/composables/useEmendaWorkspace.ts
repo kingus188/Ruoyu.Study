@@ -260,7 +260,10 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
   }
   async function openJob(id: string, refresh = false, onReadable?: () => void) {
     if (!refresh) {
+      // A conflict reopens the same job with a fresh request generation. Keep its paper mounted.
+      const sheet = worksheet.value?.reviewJob === id ? worksheet.value : null
       close()
+      worksheet.value = sheet
       error.value = ''
       notice.value = ''
     }
@@ -594,6 +597,11 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       questionFeedback.value[id] = '这道题已修改，请核对最新题图后再确认。'
     } else {
       error.value = '上传结果已变化，请重新核对后再操作。'
+    }
+    // Confirmed cards are hidden by default in a worksheet. Keep the conflict outcome visible.
+    if (worksheet.value && item.reviewStatus === 2 && questionFeedback.value[id]) {
+      notice.value = questionFeedback.value[id]
+      questionFeedback.value[id] = ''
     }
     afterSave?.(id)
   }
