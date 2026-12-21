@@ -88,9 +88,15 @@ While an edit is saved and the layout regenerated, keep the last page thumbnail 
 | Calculation | 40 mm |
 | Worked response | 80 mm |
 
-The catalog owns the per-question default, including initialization of historical records. In this paper alone, support direct numeric input, 5 mm decrement/increment, minimum 0 mm and reset to the catalog default. A literal zero is valid. Do not change the catalog.
+The catalog owns the per-question default, including initialization of historical records. Support direct numeric input, 5 mm decrement/increment, minimum 0 mm and reset to the catalog default. A literal zero is valid.
 
-Each catalog picture has its own print width in millimeters. In the draft, students and teachers can enter a value from 1 to 182 mm, adjust in 5 mm steps or restore the catalog width independently for each image. Preserve proportions, image order and the placement of referenced option pictures. Fit oversized images within the printable bounds. Changes apply only to that draft and its resulting paper.
+Set re-practice stems and options in 10 pt Song type. Each catalog picture has its own print width in millimeters. New pictures default to 60 mm. Preserve existing catalog widths and draft overrides. In the draft, students and teachers can enter a value from 1 to 182 mm, adjust in 5 mm steps or restore the catalog width independently for each image. Preserve proportions, image order and the placement of referenced option pictures. Fit oversized images within the printable bounds.
+
+Arrange short choices side by side in reading order. For a four-option question, use one row if all four fit, two rows of two if they fit in pairs, and one option per row otherwise. Measure the labels, text, inline math and pictures at print size. Keep explicit line breaks and display equations in a single column.
+
+Prefer a standalone illustration on the right of the stem when the text fits comfortably beside it. Allow short choices alongside a tall figure if the complete option grid fits. Otherwise keep the choices below. Center wide illustrations on a separate line below the stem. Preserve inline references and the configured print dimensions. Automatic positioning changes neither the catalog nor the saved draft.
+
+Draft changes remain private through preview. When any checked question has different settings, the preview shows how many questions will update the shared catalog defaults. Once the student or teacher confirms publication and the official PDF and assignment are saved, update only the changed answer spaces and per-picture print widths. Preserve the original images, image order, stems, options and answers. Page breaks, title and question order remain specific to the paper. Unchecked items, abandoned previews, unresolved overlaps, failed publications and reprints never update the catalog.
 
 - Fixed A4 portrait, single column. Number questions consecutively in selected order. Keep each question, its figures and answer space together. If the block fits a fresh page but not the remaining space, move it. Split only an oversized block. Provide `从新的一页开始` per question, off by default.
 - The header contains only the title and the unique page QR code. The footer contains paper number and current/total page numbers. Reserve the same header space in preview. Provide no answer PDF.

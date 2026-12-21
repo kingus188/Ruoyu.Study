@@ -4,7 +4,7 @@
 
 ## Paper-based mistake re-practice
 
-[Implementation and service configuration](docs/integrations/mistake-repractice/design.md) connect both portal BFFs to Exercita. The Homework service reads Emenda and Quaestura, stores returned pages through Studia and coordinates private AI Tutor assessment. No new standalone service or public port is required.
+[Implementation and service configuration](docs/integrations/mistake-repractice/design.md) connect both portal BFFs to Exercita. The Homework service reads Emenda and Quaestura, sends changed print widths and answer spaces to Quaestura after publication, stores returned pages through Studia and coordinates private AI Tutor assessment. No new standalone service or public port is required.
 
 ## 仓库概览
 
