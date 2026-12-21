@@ -1,0 +1,141 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+using WebApi.Mcp;
+using Xunit;
+
+namespace WebApi.Tests;
+
+public sealed class McpGatewayTests
+{
+    private static void Login(HttpClient http, string owner)
+    {
+        var jwt = new JwtSecurityToken(claims: [new Claim("sub", owner)], expires: DateTime.UtcNow.AddHours(1));
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(jwt));
+    }
+
+    [Fact]
+    public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync()
+    {
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a" }] };
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var upstream = new EmendaHandler();
+        using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(signing.Options);
+            services.AddSingleton(_ => new EmendaStudentAssertionSigner(signing.Options));
+            services.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
+        }));
+        using var human = factory.CreateClient();
+        using var agent = factory.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        using var anonymous = await agent.PostAsJsonAsync("/mcp", new { }, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.True(anonymous.Headers.CacheControl?.NoStore);
+        using var started = await agent.PostAsync("/api/mcp/device", null, ct);
+        var pair = await started.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var code = pair.GetProperty("code").GetString();
+        var device = pair.GetProperty("device").GetString();
+        Task<HttpResponseMessage> RedeemAsync() => agent.PostAsJsonAsync("/api/mcp/token", new { code, device }, ct);
+        Assert.Equal(HttpStatusCode.Accepted, (await RedeemAsync()).StatusCode);
+        Login(human, "owner");
+        var tools = new[] { "mistake_summary", "get_mistake_image" };
+        Task<HttpResponseMessage> ApproveAsync(string studentId) => human.PostAsJsonAsync("/api/mcp/approve", new { code, studentId, tools }, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ApproveAsync("student-b")).StatusCode);
+        using var approval = await ApproveAsync("student-a");
+        var id = (await approval.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Conflict, (await ApproveAsync("student-a")).StatusCode);
+        using var issued = await RedeemAsync();
+        var token = (await issued.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RedeemAsync()).StatusCode);
+        agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        agent.DefaultRequestHeaders.Add("Origin", "https://browser.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+        agent.DefaultRequestHeaders.Remove("Origin");
+        var options = new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(agent.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp
+        };
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent), cancellationToken: ct);
+        Assert.Equal("ruoyu", client.ServerInfo.Name);
+        var listed = await client.ListToolsAsync(cancellationToken: ct);
+        Assert.Equal(tools.Order(), listed.Select(t => t.Name).Order());
+        Assert.All(listed, tool => Assert.DoesNotContain("studentId", tool.JsonSchema.ToString()));
+        Assert.True((await client.CallToolAsync("list_mistakes", cancellationToken: ct)).IsError);
+        Assert.Equal(0, upstream.Requests);
+        var summary = await client.CallToolAsync("mistake_summary", cancellationToken: ct);
+        Assert.Equal("first", Assert.IsType<TextContentBlock>(Assert.Single(summary.Content)).Text);
+        var item = Guid.NewGuid();
+        var image = await client.CallToolAsync("get_mistake_image", new Dictionary<string, object?> { ["id"] = item, ["index"] = 2 }, cancellationToken: ct);
+        Assert.IsType<ImageContentBlock>(Assert.Single(image.Content));
+        Assert.Equal(item, upstream.ImageId);
+        fixture.AllowedStudents = [];
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+        var path = "/api/mcp/grants/" + id;
+        Login(human, "other");
+        Assert.Equal(HttpStatusCode.NotFound, (await human.DeleteAsync(path, ct)).StatusCode);
+        Login(human, "owner");
+        var listing = await human.GetStringAsync("/api/mcp/grants", ct);
+        Assert.Contains(id.ToString(), listing);
+        Assert.DoesNotContain(token!, listing);
+        Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync(path, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+    }
+
+    private sealed class EmendaHandler : HttpMessageHandler
+    {
+        public int Requests;
+        public Guid ImageId { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Requests);
+            Assert.Equal("https://emenda.test/api/mcp", request.RequestUri?.AbsoluteUri);
+            Assert.Null(request.Headers.Authorization);
+            Assert.False(request.Headers.Contains("Cookie"));
+            Assert.True(request.Headers.Contains("X-Emenda-Api-Key"));
+            var assertion = new JwtSecurityTokenHandler().ReadJwtToken(request.Headers.GetValues("X-Emenda-Student-Assertion").Single());
+            Assert.Equal("student-a", assertion.Subject);
+            Assert.Equal("mcp-read", assertion.Payload["purpose"]);
+            Assert.Equal("/api/mcp", assertion.Payload["route"]);
+            if (request.Method != HttpMethod.Post) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
+            var rpc = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            if (!rpc.TryGetProperty("id", out var id)) return new HttpResponseMessage(HttpStatusCode.Accepted);
+            var parameters = rpc.GetProperty("params");
+            object result;
+            if (rpc.GetProperty("method").GetString() == "initialize")
+            {
+                result = new { protocolVersion = parameters.GetProperty("protocolVersion"), capabilities = new { tools = new { } },
+                    serverInfo = new { name = "test-emenda", version = "1" } };
+            }
+            else
+            {
+                Assert.Equal("tools/call", rpc.GetProperty("method").GetString());
+                var name = parameters.GetProperty("name").GetString();
+                if (name == "get_mistake_image")
+                {
+                    var args = parameters.GetProperty("arguments");
+                    ImageId = args.GetProperty("id").GetGuid();
+                    Assert.Equal(2, args.GetProperty("index").GetInt32());
+                    result = new { content = new[] { new { type = "image", data = "AQID", mimeType = "image/png" } } };
+                }
+                else
+                {
+                    Assert.Equal("mistake_summary", name);
+                    result = new { content = new[] { new { type = "text", text = "first" } } };
+                }
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { jsonrpc = "2.0", id, result }) };
+        }
+    }
+}

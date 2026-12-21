@@ -10,6 +10,8 @@ Ruoyu.Study owns the Teacher and User Portals, their shared libraries and platfo
 
 Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive.md) alongside the mistake book. The [teacher view](src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) is read-only and scoped to linked students and assigned subjects. Emenda owns exam and worksheet records, original pages, display variants and optional analysis. Saving either kind of record completes the family upload.
 
+The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. Its first provider is Emenda.
+
 ## 子项目清单
 
 ### BFF 门户服务
