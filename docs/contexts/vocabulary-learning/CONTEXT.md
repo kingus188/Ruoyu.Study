@@ -61,8 +61,11 @@ A learner-selected practice session covering one textbook unit in one question m
 One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-time calendar. It stores two task lists: today's learning prefers new words (first from the Vocabulary Notebook, then from the Plan Scope) and fills any shortfall with learned words, while today's review schedules learned words separately; each group is capped at the words per group, due words come first, old words never repeat between the groups, and the separate review group is filled first. An unavailable new-word slot can be filled by another eligible new word. A day with actual tasks is checked in once its Daily Word Count reaches its Daily Word Target; days without tasks are not checked in automatically.
 _Avoid_: Daily Submission, Periodic Check-In
 
+**Same-Day Practice**:
+Repeated questions for a meaning in today's learning or review group. The first answer schedules the memory card, and finishing all assigned meanings credits the word once.
+
 **Extra Review Batch**:
-A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor chooses distinct already-learned words in review order, including early reviews if needed, but never a card still unfinished in today's review group. Each answered word counts once in this batch, updates its memory card and adds to that day's Daily Word Count. Short batches show the actual available count. The daily assignment stays unchanged.
+A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor prioritizes today's difficult new words, then selects distinct learned words in review order, skipping unfinished daily cards. Each answer advances the batch and contributes to the Daily Word Count. Cards rated in today's assignment keep their schedule. Short batches show the actual available count. The daily assignment stays unchanged.
 
 **Extra Learning Batch** (legacy API):
 A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day, skipping today's unlearned new words; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds its learned words to that day's Daily Word Count.
