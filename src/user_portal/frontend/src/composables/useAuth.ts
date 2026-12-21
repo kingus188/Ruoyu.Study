@@ -1,6 +1,6 @@
 import type { EmendaRequestInit } from '@shared/types/emenda'
 import { hasDualPortalAccess } from '@shared/utils/portalAccess'
-import { switchPortal } from '@shared/utils/portalSwitch'
+import { rememberAgentSource, switchPortal } from '@shared/utils/portalSwitch'
 import { ref, provide, computed } from 'vue'
 import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
@@ -175,7 +175,7 @@ export function useAuth() {
     const data = await requestLogin<LoginResponse>(credentials, path => `/${path}`, signal)
     signal?.throwIfAborted()
 
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'student')
+    rememberAgentSource('student')
     sessionGeneration++
     studentLanding.value = 'checking'
     isLoggedIn.value = true

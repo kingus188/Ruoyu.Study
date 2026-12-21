@@ -1,5 +1,6 @@
 import { ref, provide, computed } from 'vue'
 import { endBrowserSession, requestLogin } from '@shared/utils/login'
+import { rememberAgentSource } from '@shared/utils/portalSwitch'
 import type { Ref } from 'vue'
 import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -144,7 +145,7 @@ export function useAuth() {
       throw new Error('该账号暂无教师权限')
     }
 
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'teacher')
+    rememberAgentSource('teacher')
     sessionGeneration++
     isLoggedIn.value = true
     authToken.value = data.accessToken

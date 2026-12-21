@@ -4,6 +4,26 @@ export const portalStorageKeys = {
   student: { session: 'userPortalSession', path: '/', access: 'authToken', refresh: 'userRefreshToken', data: 'userData' },
   teacher: { session: 'teacherPortalSession', path: '/teacher/', access: 'teacherAuthToken', refresh: 'teacherRefreshToken', data: 'teacherData' },
 } as const
+
+// This per-tab preference is optional, even after a successful portal handoff.
+export function rememberAgentSource(portal: PortalRole) {
+  try {
+    sessionStorage.setItem('agent-source', portal)
+  } catch {
+    // A missing, blocked or full store must not interrupt sign-in or navigation.
+  }
+}
+
+export function consumeAgentSource(portal: PortalRole): boolean {
+  try {
+    if (sessionStorage.getItem('agent-source') !== portal) return false
+    sessionStorage.removeItem('agent-source')
+    return true
+  } catch {
+    return false
+  }
+}
+
 const pending = new Map<PortalRole, string>()
 // A portal handoff that does not answer within this budget is aborted and retried by the caller.
 const SWITCH_REQUEST_TIMEOUT_MS = 10_000
@@ -84,7 +104,7 @@ export async function switchPortal(source: PortalRole, target: PortalRole, accou
       }
       throw new Error('无法保存登录状态，本次切换已取消')
     }
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', target)
+    rememberAgentSource(target)
     navigate(to.path)
     return true
   } finally {

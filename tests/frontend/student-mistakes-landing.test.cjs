@@ -22,11 +22,13 @@ const loginData = { success: true, accessToken: 'fixture-token', refreshToken: '
   isTeacher: false, studentLookupConfirmed: true, hasStudent: true, students: [{ id: 'fixture-student', name: 'Fixture', isDefault: true }] }
 
 function harness() {
+  const session = new Map()
   const storage = new Map(), cache = new Map(), toasts = [], requests = []
   const scope = vue.effectScope(), unlocks = []
   const context = vm.createContext({ Response, AbortController, AbortSignal, Error, URLSearchParams, URL, atob, FormData, console,
     setTimeout: () => 0, clearTimeout: () => {},
     window: { innerHeight: 844, location: { search: '' }, addEventListener: () => {}, removeEventListener: () => {} }, document: { addEventListener: () => {}, removeEventListener: () => {} },
+    sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: k => session.delete(k) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
     fetch: async url => {
       const target = String(url); requests.push(target)
