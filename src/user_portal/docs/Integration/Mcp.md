@@ -1,6 +1,10 @@
 # Ruoyu MCP
 
-Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to install Ruoyu MCP. The HTML contains the complete pairing protocol without JavaScript or sign-in. The user approves in the signed-in portal.
+Send a trusted agent the public HTTPS URL at /mcp/setup.html and ask it to install Ruoyu MCP. The HTML contains the complete pairing protocol without JavaScript or sign-in. Send the code and the absolute /mcp/authorize URL to the user, who signs in and approves there. Never put codes in URLs.
+
+For WorkBuddy, verify /mcp/install.py against the SHA-256 on the setup page, then run it with Python 3.9+ using the trusted HTTPS origin. Update the published hash whenever the script changes. The script stores a short-lived plaintext bearer in the private user profile ~/.workbuddy/mcp.json, preserves other servers, checks for concurrent edits and verifies tool discovery. Reload WorkBuddy and confirm the tools are visible in a fresh session. Other clients use their native credential stores.
+
+Filter Portal API logs by Ruoyu MCP for device, approve, token, initialize, tools/list and transport events. Only the allowlisted stage, HTTP status and presence of Origin are recorded. A transport status indicates HTTP delivery. The installer also checks JSON-RPC results.
 
 Configure one native Streamable HTTP server named **ruoyu** at `https://<user-portal-host>/mcp`. Sign in to the student portal, open **我的 → 智能助手授权 · MCP** and send the displayed instructions to a trusted agent. Enter only a code from a pairing you initiated. Choose one linked student and the tools to allow. Revoke an approval from the same panel, including before redemption.
 

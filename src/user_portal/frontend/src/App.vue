@@ -1,5 +1,11 @@
 <template>
-  <WorksheetUploadGuide v-if="guideVisible && guidePage === 'worksheet-upload'" />
+  <main v-if="mcpPage && isLoggedIn && studentLanding === 'ready'" class="ip-page ip-page--narrow mcp-authorization">
+    <h1>授权智能助手</h1>
+    <McpGrants :key="userInfo?.userId" dedicated :students="students" :fetcher="apiFetch"
+      :current="selectedStudent?.id || ''" />
+    <a href="/">返回学生端</a>
+  </main>
+  <WorksheetUploadGuide v-else-if="guideVisible && guidePage === 'worksheet-upload'" />
   <BookScreeningGuide v-else-if="guideVisible" />
   <PortalShell
     v-else
@@ -28,8 +34,8 @@
     <LoginLanding
       v-if="!isLoggedIn"
       overline="STUDENT PORTAL · 纸间"
-      :title="landingTitle"
-      :description="guidePage ? `登录后将打开《${guideTitle}》。` : '整理错题、完成作业，看见每天的进步。'"
+      :title="mcpPage ? '授权智能助手' : landingTitle"
+      :description="mcpPage ? '登录后输入助手提供的配对码，选择学生并确认只读权限。' : guidePage ? `登录后将打开《${guideTitle}》。` : '整理错题、完成作业，看见每天的进步。'"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -180,7 +186,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" :stay-on-site="!!guidePage || !!pendingLink" />
+    <LoginDialog role="student" :stay-on-site="mcpPage || !!guidePage || !!pendingLink" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector />
     <ToastDisplay />
@@ -365,6 +371,7 @@ watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
+const mcpPage = window.location.pathname === '/mcp/authorize'
 const guidePage = currentGuide()
 const guideTitle = guidePage === 'worksheet-upload' ? '上传错题并收录到错题本' : '用单词筛查整理生词本'
 const WorksheetUploadGuide = defineAsyncComponent(() => import('./components/WorksheetUploadGuide.vue'))
@@ -534,7 +541,7 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 // count query only serves login/student changes made away from that page. Sign-out always runs
 // so the badge resets instead of surviving into the next session.
 watch(() => [isLoggedIn.value, studentLanding.value, selectedStudent.value?.id] as const, () => {
-  if (!guidePage && (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework'))) void refreshHomeworkBadge()
+  if (!mcpPage && !guidePage && (!isLoggedIn.value || (studentLanding.value === 'ready' && activeTab.value !== 'homework'))) void refreshHomeworkBadge()
 }, { immediate: true })
 
 watch([isLoggedIn, studentLanding], ([newVal]) => {
@@ -719,4 +726,9 @@ const dismissTip = () => {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
+</style>
+
+<style scoped>
+.mcp-authorization { padding: clamp(16px, 5vw, 48px); }
+.mcp-authorization a { color: var(--color-text-primary); }
 </style>

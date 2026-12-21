@@ -263,6 +263,7 @@ app.Use(async (context, next) =>
         });
     await next(context);
 });
+app.UseMcpDiagnostics();
 app.UseCors();
 
 if (app.Environment.IsDevelopment())

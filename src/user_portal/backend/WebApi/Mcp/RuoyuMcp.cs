@@ -5,6 +5,33 @@ namespace WebApi.Mcp;
 
 internal static class RuoyuMcp
 {
+    internal static void UseMcpDiagnostics(this WebApplication app)
+    {
+        var logger = app.Services.GetRequiredService<ILogger<McpAccessMiddleware>>();
+        app.Use(async (context, next) =>
+        {
+            var stage = context.Request.Path.Value?.TrimEnd('/').ToLowerInvariant() switch
+            {
+                "/api/mcp/device" => "device",
+                "/api/mcp/approve" => "approve",
+                "/api/mcp/token" => "token",
+                "/mcp" => "transport",
+                _ => null
+            };
+            if (stage != null)
+            {
+                context.Response.OnCompleted(() =>
+                {
+                    logger.LogInformation("Ruoyu MCP {Stage} HTTP {Status} OriginPresent={OriginPresent}",
+                        context.Items[typeof(RuoyuMcp)] ?? stage, context.Response.StatusCode,
+                        context.Request.Headers.ContainsKey("Origin"));
+                    return Task.CompletedTask;
+                });
+            }
+            await next(context);
+        });
+    }
+
     internal static void AddRuoyuMcp(this IServiceCollection services)
     {
         services.AddSingleton<McpGrants>();
@@ -21,6 +48,15 @@ internal static class RuoyuMcp
             { Name = "ruoyu", Version = "1.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<EmendaTools>()
+            .WithMessageFilters(filters => filters.AddIncomingFilter(next => (context, ct) =>
+            {
+                if (context.JsonRpcMessage is JsonRpcRequest { Method: "initialize" or "tools/list" } request)
+                {
+                    var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
+                    if (http != null) http.Items[typeof(RuoyuMcp)] = request.Method;
+                }
+                return next(context, ct);
+            }))
             .WithRequestFilters(filters => filters.AddListToolsFilter(next => async (context, ct) =>
             {
                 var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;

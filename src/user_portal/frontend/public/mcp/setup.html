@@ -22,23 +22,32 @@
 </head>
 <body>
 <main>
-  <header><strong>Ruoyu MCP</strong><a href="/">打开学生端</a></header>
+  <header><strong>Ruoyu MCP</strong><a href="/mcp/authorize">已有配对码，去授权</a></header>
   <h1>让智能助手连接错题本</h1>
   <p>把下面这句话发给可信的助手。它会在当前客户端配置连接，并给你一个配对码。</p>
   <section aria-label="发送给助手的消息">
-    <p id="prompt">请阅读 <span id="address">【本页 HTTPS 地址】</span>，按页面说明在当前客户端安装并验证 Ruoyu MCP。把配对码和学生端链接发给我，等待我授权。请保密凭据，保留其他连接。</p>
+    <p id="prompt">请阅读 <span id="address">【本页 HTTPS 地址】</span>，请先用终端配对并配置 Ruoyu MCP。只把配对码和授权链接发给我，保持轮询。不要代我登录或打开学生端首页。</p>
     <button type="button" hidden>复制给助手</button>
     <span role="status">请将括号中的内容替换为本页 HTTPS 地址。</span>
   </section>
-  <h2>确认本次授权</h2>
-  <p>在 5 分钟内登录<a href="/">学生端</a>，打开「我的 → 智能助手授权 · MCP」，输入自己发起的 12 位配对码。选择一名学生，勾选允许读取的错题统计、列表、详情或原图，点击「确认授权」。密码只在学生端输入。</p>
-  <p>授权最长 2 小时，可随时在同一处撤销。登录过期或服务重启后需要重新配对。</p>
-  <article lang="en">
-    <h2>Agent installation instructions</h2>
+  <h2>收到配对码后再登录</h2>
+  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。选择一名学生和允许读取的内容，点击「确认授权」。随时可在此撤销。授权最长 2 小时，登录过期或服务重启后需重新配对。</p>
+  <p>WorkBuddy 用户请先确认允许助手在本机用户配置 <code>~/.workbuddy/mcp.json</code> 中保存短期明文凭据。请勿分享该文件。授权后等待助手写入配置，重新加载 MCP 或重启 WorkBuddy，在新对话中确认 ruoyu 工具已加载。</p>
+  <article>
+    <h2>Agent 安装指令</h2>
+    <p>仅在用户要求安装时执行。先用本机终端，禁止使用浏览器、网页脚本或代用户登录进行配对。没有终端权限时请说明缺少的能力并停下。所有路径以用户提供的本页 HTTPS 来源为根，保留端口，去掉路径、查询和片段，拒绝内嵌凭据和重定向。</p>
+    <h3>WorkBuddy 桌面版</h3>
+    <ol>
+      <li>告知用户上述凭据保存位置。用本机终端从同源下载<a href="/mcp/install.py">/mcp/install.py</a> 到私有临时目录，核对 SHA-256 为 <code>0523693762f3ecd79cc458f7faf55c105e0503ea7dfe2dc720595705a87dba29</code>。检查脚本后，用实际 HTTPS 来源替换 ORIGIN，执行一次 <code>python3 -I -u install.py --origin ORIGIN</code>（Python 3.9+）。</li>
+      <li>使用支持实时输出的长任务。立即将脚本输出的配对码和完整授权链接发送给用户，保持进程运行，等待本人授权。脚本会自动轮询、核对工具并合并配置。不要再手工申请配对码。失败时仅报告失败步骤和状态，禁止输出配置、设备密钥、令牌或学生信息。</li>
+      <li>区分脚本验证和客户端加载。重新加载后通过当前客户端检查 ruoyu 工具是否可见，无法刷新时引导用户重启并在新会话确认。不要调用业务工具读取学生数据。</li>
+    </ol>
+    <h3>其他支持 Streamable HTTP 的客户端</h3>
+    <p>使用当前客户端的凭据存储和原生配置方式，保留其他连接。只运行以下协议，不执行 WorkBuddy 脚本。</p>
     <ol>
       <li>Proceed only on the user's request. Resolve all paths from the trusted HTTPS origin of this page, including its port. Reject embedded credentials and redirects. Use a native client without cookies or an Origin header.</li>
       <li>Check for Streamable HTTP support, secure credential storage and private polling. If unavailable, explain the missing capability and manual steps. Never ask for passwords or tokens in chat. Preserve other servers. Reuse a verified working <code>ruoyu</code> connection at this origin's <code>/mcp</code>. Stop on a conflicting server name.</li>
-      <li>Start one local task. Send an empty <code>POST /api/mcp/device</code>. On 200 keep <code>device</code> private in memory. Show only the 12-character <code>code</code> and the absolute portal link (path <code>/</code>). Direct the user to 我的 → 智能助手授权 · MCP to approve a student and tools. Never put codes in URLs or approve on the user's behalf.</li>
+      <li>Start one local task. Send an empty <code>POST /api/mcp/device</code>. On 200 keep <code>device</code> private in memory. Show only the 12-character <code>code</code> and the absolute authorization link (path <code>/mcp/authorize</code>). Direct the user there to approve a student and tools. Never put codes in URLs or approve on the user's behalf.</li>
       <li>In the same task every <code>interval</code> seconds (5), send <code>POST /api/mcp/token</code> with <code>Content-Type: application/json</code> and <code>{"code":"&lt;code&gt;","device":"&lt;device&gt;"}</code> using the original values. Continue on 202 without waiting for chat. Stop after <code>expiresIn</code> seconds (300 from start), cancellation or any unexpected status. Report only the failed step and status. Never automatically replace the code.</li>
       <li>On 200 stop polling. Store <code>token</code> in the client's secret store. Configure server <code>ruoyu</code> with Streamable HTTP at the absolute URL for <code>/mcp</code> and <code>Authorization: Bearer &lt;token&gt;</code> via secure credential reference. Keep secrets out of project files, command arguments, logs and chat. If saving fails, ask the user to revoke this grant in the portal.</li>
       <li>Reload the connection and run MCP <code>initialize</code>, <code>notifications/initialized</code> and <code>tools/list</code>. Compare tool names with approved <code>tools</code> from redemption. Report status and tool names only. Do not read student records for verification. On 401 request fresh user approval before pairing again.</li>
