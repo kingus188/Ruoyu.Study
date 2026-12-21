@@ -30,6 +30,10 @@
     />
 
     <template v-else>
+      <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
+        :key="[userInfo?.userId, selectedStudent.id, authToken, teacherSubjects.join()].join(':')"
+        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" :launch="agentLaunch"
+        :subjects="teacherSubjects" :labels="SUBJECT_NAMES" :active-subject="selectedSubject" @subject="setSelectedSubject" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
       <template v-if="activeTab === 'mistakes' && collection === 'reports'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
@@ -46,9 +50,12 @@
       <template v-else-if="activeTab === 'mistakes' && collection === 'exams'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
         <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
-        <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
+        <!-- A same-account token renewal during autosave must keep the editor mounted. -->
+        <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join()].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch" :teacher-subjects="teacherSubjects"
-          :initial-subject="selectedSubject" @subject="setSelectedSubject" />
+          :initial-subject="selectedSubject" @subject="setSelectedSubject">
+          <template #editor="editor"><ExamAnnotationEditor v-bind="editor" /></template>
+        </ExamBrowser>
       </template>
       <MistakeBook v-else-if="activeTab === 'mistakes'" :key="userInfo?.userId" reviewer hide-overline
         :student-id="selectedStudent?.id || ''" :session-key="`${userInfo?.userId || ''}:${authToken || ''}`"
@@ -75,16 +82,18 @@
         <RecordList ref="homeworkList" category="homework" embedded @need-select-student="openStudentSelector" />
       </div>
 
-      <div v-else-if="activeTab === 'vocabulary'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'vocabulary'" class="ip-page" :class="{ 'rizhi-page rizhi-board': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="班级日常" eyebrow-en="CLASS JOURNAL" title="班级日常" sub="全班每日学习：昨天谁完成了，谁需要提醒。" tone="dai" />
+        <div v-else class="page-overline">
           <span class="cn">每日学习 · 全班</span>
           <span lang="en">DAILY</span>
         </div>
         <DailyBoard ref="daily" />
       </div>
 
-      <div v-else-if="activeTab === 'me'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="教师账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" tone="dai" />
+        <div v-else class="page-overline">
           <span class="cn">教师账号</span>
           <span lang="en">ACCOUNT</span>
         </div>
@@ -126,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { providePractice } from '@shared/components/practice/feed'
 import { ref, watch, computed, onMounted } from 'vue'
 import { apiUrl } from '@shared/utils/url'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
@@ -138,11 +148,16 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import RecordList from './components/RecordList.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import { useAgentContext } from '@shared/composables/useAgentContext'
+import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import ExerciseAssignment from './components/ExerciseAssignment.vue'
+import ExamAnnotationEditor from './components/ExamAnnotationEditor.vue'
 import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import DailyBoard from './components/DailyBoard.vue'
+import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
@@ -169,18 +184,34 @@ const {
   isTeacher, teacherProfileConfirmed,
 } = useAuth()
 
+const agentLaunch = useAgentContext('teacher', () => [
+  authToken.value, userInfo.value?.userId, selectedStudent.value?.id, selectedSubject.value, isRestoringSession.value,
+])
+
+const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.value?.id : undefined, apiFetch, true)
 const { homeworkBadge, refreshBadges } = useNavBadges()
 
 const activeTab = ref<TabId>('mistakes')
+// 日知 skin: journal headings on 日常 and 我的.
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 
 const canViewDaily = computed(() =>
   isLoggedIn.value && teacherProfileConfirmed.value && isTeacher.value && teacherSubjects.value.includes(3)
 )
+// The hint is the line under the page title in the 明窗 top bar.
+const tabHints: Record<string, string> = {
+  mistakes: '错题本、考试档案与学情分析',
+  homework: '布置任务、批阅与批注',
+  vocabulary: '全班每日学习：昨天谁完成了，谁需要提醒',
+  me: '账号、学生与外观',
+}
 const tabs = computed(() => baseTabs
   .filter(tab => tab.id !== 'vocabulary' || canViewDaily.value)
   .map(tab => ({
     ...tab,
-    badge: tab.id === 'homework' ? homeworkBadge.value : undefined,
+    hint: tabHints[tab.id],
+    badge: tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
   })))
 watch(canViewDaily, allowed => {
   if (!allowed && activeTab.value === 'vocabulary') activeTab.value = 'mistakes'
@@ -281,6 +312,8 @@ watch(isLoggedIn, (signedIn) => {
 </script>
 
 <style scoped>
+/* 日知 skin: the class board takes a context column on a wide desktop, so its page runs wider. */
+.ip-page.rizhi-board { max-width: 1320px; }
 
 .page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 

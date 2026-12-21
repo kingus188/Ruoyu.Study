@@ -79,7 +79,7 @@ async function run() {
         await card.getByRole('button', { name: '确认', exact: true }).click()
         await card.getByRole('button', { name: '确定收录', exact: true }).click()
         const archived = page.locator('.record-card.type-mistake').filter({ hasText: record.questionText })
-        await archived.locator('.card-info').click()
+        await archived.locator('.mistake-body').click()
         const drawer = page.locator('.detail-drawer')
         const savedPicture = drawer.getByRole('button', { name: '放大第 1 张图片' })
         await savedPicture.locator('img').evaluate(img => img.decode())

@@ -14,6 +14,8 @@ Student-visible exercises can be [assigned as ordinary homework](../../../ruoyu.
 
 收录 opens 错题本 and offers 考试档案 alongside it. Teachers can read confirmed mistakes and subject-assigned exams for linked students within their assigned subjects. The mistake list omits the explanatory deletion notice. The teacher portal exposes no worksheet upload, review, source-image or task detail routes. Learners and their linked family accounts manage recognition and confirmation in the User Portal.
 
+Within an authorized exam, 填写成绩 updates an overall score or separate A and B sections. 导出带批注 PDF downloads the saved pages and marks. See [exam scores and PDF export](../../../user_portal/docs/modules/ExamArchive.md#overall-and-section-scores).
+
 ## Continuous daily vocabulary (current)
 
 [ADR-0024](../../../../docs/adr/0024-vocabulary-continuous-daily-routine.md) supersedes earlier vocabulary plan lifecycle and Homework-card descriptions in this spec. Vocabulary is available through Daily (student) and Daily (teacher); both homework query screens exclude all historical vocabulary rows through server counts/pagination. Settings need at least one book ([ADR-0026](../../../../docs/adr/0026-vocabulary-plan-requires-book.md)) plus an even daily total split equally between learning and assigned review; there is no review-only option, and an empty catalog shows that no plan can be set yet. The long-term routine has no end action; historic learning/check-ins remain visible. Empty scope hides scope-progress percentages. Teacher creation starts from the Daily class roster (the row's “管理” button), never the homework type selector.
@@ -158,15 +160,21 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 ### 2.1 作业批改入口（2026-10 UI 调整）
 
-作业详情弹窗底部固定「完成批阅 / 更新批阅」，正文滚动时仍可见；不再提供独立的「在线批改」按钮——有管理权（`canManage`）且存在提交图片时，点击任一提交缩略图即进入该图片的 `HomeworkAnnotationEditor`（缩略图为原生按钮，aria-label 为“在线批改第 N 张”）。进入 `HomeworkAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
+作业详情弹窗底部固定「完成批阅 / 更新批阅」，正文滚动时仍可见；不再提供独立的「在线批改」按钮——有管理权（`canManage`）且存在提交图片时，点击任一提交缩略图即进入该图片的 `ImageAnnotationEditor`（缩略图为原生按钮，aria-label 为“在线批改第 N 张”）。进入 `ImageAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
 
-编辑器内每个批改动作（新增、移动、缩放、删除、撤销）完成后立即自动保存批注；顶栏以只读状态显示「自动保存 / 保存中 / 已自动保存 / 未保存」，没有保存按钮，切换图片或关闭编辑器也不再弹出未保存确认（仅在自动保存失败后的切换/关闭前重试一次保存，成功才继续）。
+作业和试卷共用批改工具栏。原图解码后才能操作批注，加载失败时仍可切换图片。样式面板提供预设色、自定义颜色、粗细与预览。首次点击面板外的画布只收起面板。作业文字保留最小字号，试卷文字随页面等比缩放。
+
+在图上直接输入文字，回车提交，中文输入法选词时不提交。切换工具、换页或点击关闭时提交非空草稿。Esc 依次取消当前确认、收起面板、取消草稿或取消选择，无待处理操作时关闭编辑器。Tab 在编辑器内循环，关闭时焦点返回入口。
+
+在输入框外可用 H/V/P/C/T 切换拖动、选择、画笔、打勾和文字。Ctrl/⌘+Z 撤销，Delete 或 Backspace 删除选中批注，左右方向键翻页，+、-、0 分别放大、缩小和还原。
+
+每次批改后自动保存，顶栏显示状态。普通失败可手动重试，换页或关闭时也会重试一次，成功后才离开。版本冲突时禁止用旧令牌重试，只有明确确认放弃本地修改后才重新加载该页。
 
 批注的批次/图形 ID 统一由 `newAnnotationId()` 生成；非 HTTPS/localhost 等没有 `crypto.randomUUID` 的测试环境会回退到 `crypto.getRandomValues`（再回退到时间随机数），避免进入批改界面时在 setup 阶段抛错。
 
 ### 3. Exam archive
 
-The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. A denied request or unavailable open paper clears the cached list and preview before offering a retry. A missing cover removes only the affected row. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. No upload, analysis or editing controls appear here. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
+The shared `ExamBrowser` shows papers for one assigned subject at a time. Switching students clears the open paper and its image URLs. A denied request or unavailable open paper clears the cached list and preview before offering a retry. A missing cover removes only the affected row. Use the same month groups, cover thumbnails, scores, page strip, zoom and explicit original-image action as the student archive. Opening a paper replaces the collection switch with a compact navigation row. The title and earned score sit above a fit-to-frame preview with a paper margin. The sticky 返回试卷列表 button returns to the current subject and list position. 在线批改 opens the same `ImageAnnotationEditor` as homework. Each page loads the stored original and the latest shared document. Each action saves automatically. Pen strokes stay within the page bounds. Renewing the same account’s access token keeps the editor open. Failed writes block navigation until saved. A conflict offers an explicit, confirmed discard and reload. Upload, analysis and exam metadata controls remain unavailable. See the [teacher exam contract](../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive).
 
 ### 4. 错题本
 
@@ -219,9 +227,9 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 | Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
 | 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives, or when the first read fails, the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
 | 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Each group is one surface of list rows separated by hairlines; the loading placeholder is the shared `homework-rows` skeleton. |
-| Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: status label, deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). The trail holds the score, submission facts and the action. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). Below 1024px the trail moves under the title. |
+| Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: status label, deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). When the meta line wraps, the last fact goes down together with the assignment date, so the date never stands alone on a line. The trail holds the score, submission facts and the action. The submission facts keep one minimum width, so scores and actions line up down the list. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). When the row itself is narrower than 640px (a phone), the trail moves under the title and the submission facts run on one line. |
 | 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
-| 通用作业 | Deadline with a clock icon (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red and the meta line adds “已过截止”. A waiting submission (status=2) quotes the student's note under the meta line, and its “去批阅” action is a filled button. Reviewed work drops the deadline. It shows the score (“N%” for percentage, “N / 满分” for points) in place of the grading method, and “已提交 N 张图片” over the review date. Comment-only work quotes “评语：…” instead of a score. Waiting submissions show “已提交 N 张图片 · {date time} 提交”. Work the student has not submitted shows no submission line, because its status label already says so. Actions read “去批阅 / 查看批阅 / 查看详情”. Below 480px the submission time is dropped, and so is the image count next to a score, so neither runs into the action. |
+| 通用作业 | Deadline with a clock icon (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red and the meta line adds “已过截止”. A waiting submission (status=2) quotes the student's note under the meta line, and its “去批阅” action is a filled button. Reviewed work drops the deadline. It shows the score (“N%” for percentage, “N / 满分” for points) in place of the grading method, and “已提交 N 张图片” over the review date. Comment-only work quotes “评语：…” instead of a score. Waiting submissions show “已提交 N 张图片” over “{date time} 提交”. Work the student has not submitted shows no submission line, because its status label already says so. Actions read “去批阅 / 查看批阅 / 查看详情”. Below 480px the submission time is dropped, and so is the image count next to a score, so neither runs into the action. |
 | Check-in task | The meta line holds the start date, duration, student count, daily frequency and latest assignment date. The trail shows the current student's completion ratio over a progress bar, then 查看进度. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
 
@@ -241,12 +249,29 @@ remain readable. Form and API rules are maintained in
 [Teacher homework](../../docs/modules/H/Homework.md).
 
 Creation and editing share `styles/homework-form.css`, scoped to
-`homework-form-drawer`. Both use a 620px desktop drawer, a full-width mobile sheet,
-fixed title/context and footer actions, and a separately scrolling form body.
-The title is followed by the deadline or check-in window, then instructions,
-images and links. Creation keeps grading options below the content. Fields use
-associated labels, visible keyboard focus and 16px mobile input text. Check-in
-dates stack on very narrow screens; controls must not overflow at 320px width.
+`homework-form-drawer`. Both use a full-width mobile sheet, fixed title/context and
+footer actions, and a separately scrolling form body. Editing is a 620px desktop
+drawer. Creation is 620px from 768px and 960px from 1024px, where a 300px preview column
+sits beside the form.
+
+The creation subtitle names the page student and grade (布置给 …). Two type cards
+(通用作业 / 打卡任务, each with a one-line description) replace the segmented switch.
+The form is numbered: 01 基本信息 (subject when needed, title with a 0/100 count, then
+the deadline or check-in window), 02 内容与材料 (instructions, question-bank worksheet,
+images and links) and, for normal homework, 03 批阅方式. The deadline input is followed
+by quick picks 明天, 本周日, 下周一, 一周后 and 不限. Picks that fall on the same day collapse
+into one. A note below spells out the chosen day, the 23:59 cutoff and the days left,
+and warns about a past date. Check-ins offer 今天, 明天 and 下周一 starts, a −/+ day stepper with
+7/14/21/30-day picks and the resulting date range. On phones the quick picks form one
+even row under the full-width input.
+
+The preview column shows a card for the task as it is being written: type, subject,
+title, timing, instructions, materials and grading. Below it, a readiness list names
+each requirement that still blocks 创建任务. Each item that belongs to a field moves
+focus to that field. From 768px the footer repeats the first missing item, or
+whom the task goes to, beside the actions. Fields use associated labels, visible
+keyboard focus and 16px mobile input text. Type cards drop their icons below 360px;
+controls must not overflow at 320px width.
 Editing uses `HomeworkContextTags` beneath its heading to identify the student,
 subject, submission status and grading scheme. The status tag reads
 `待学生提交`, `待批阅` or `已批阅`, the same words as the homework card. Normal badges use compact labels
@@ -390,6 +415,13 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 
 - **Teacher Portal**：冷色调 Slate 色系，营造专业、审慎的视觉氛围。
 - **User Portal**：暖色调 Stone 色系，营造亲和、学习感的视觉氛围。
+
+### Skins
+
+Signed-in pages, the signed-out landing and the administration console can use the default **纸墨** skin, the **日知** skin, a separate 青绿山水 scheme with its own layout (a narrow 84 px icon rail, journal headings, landscape heroes and, on wide screens, a context column), or the **明窗** skin, a clean indigo workspace (a 236 px white sidebar, the page title and a one-line hint in the top bar, segmented tab rows and card grids). None is a dark mode; light and dark are left to the browser. Readers choose on the 我的 page (外观) or in the account menu. In the console, the palette button beside sign-out steps to the next skin. In 日知 the teacher brand is 黛蓝 `#2e4a6b`. Under 日知, 日常 keeps student cards at every width (no table), marks cards that need attention with a coloured top bar and, from 1280 px, moves yesterday's summary into a right column; 日常 and 我的 use the journal heading. In 明窗 the brand is indigo `#4f46e5`, and 日常 sets yesterday's count and the week's bars on a full-width indigo banner with the three filtering numbers as separate cards below it. The choice is stored only in this browser's `localStorage` (`portalSkin`), which is shared with the User Portal on the same origin. No backend or database stores it. The rules, tokens and pre-paint script are in [Skins](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
+
+- A colour that must read in every skin is a token. Text on a filled brand surface uses `--color-on-brand` or `--paper-high`, never `#fff`. Text on a seal or red fill uses `--color-on-accent`. A token's paper value must equal the literal it replaces, so paper does not change; if no token fits, keep the literal (it must still read in 日知 and 明窗) or override it under `:root[data-skin="rizhi"]` and `:root[data-skin="mingchuang"]`.
+- A role-colour token added to `:root` in `global.css` also needs its 日知 and 明窗 values in the `:root[data-skin="rizhi"]` and `:root[data-skin="mingchuang"]` blocks. A skin rule in a scoped `<style>` is written `:root[data-skin="rizhi"] .x`, never wrapped in `:global()`.
 
 ### CSS 自定义属性
 
@@ -585,3 +617,7 @@ Teachers see crops for questions in their assigned subjects. The original worksh
 ## Mobile pull to refresh
 
 Homework, the confirmed mistake archive and the daily class board support the gesture. The board reloads only the selected vocabulary or listening module. Start a single-finger downward drag at the top of the main scroll area and release after the prompt changes to 松手刷新. The page continues to follow the finger with increasing resistance past the release threshold. Moving back below it cancels the refresh. On release the page settles to the loading indicator or returns to rest. Reduced-motion mode skips the settling animation. A refresh keeps the current filters and selection. A second pull during the same refresh, scrolling back to the top, and gestures inside a dialog or drawer do not trigger another read.
+
+## Agent questions
+
+The eligible learner's 收录 page exposes 学习问答. The dialog uses the portal session, current learner and, for teachers, an assigned subject. It supports history, scoped search, attachments, cancellation and explicit recovery. A change of selection invalidates pending responses. See [ADR 0047](../../../../docs/adr/0047-scoped-agent-questions.md).

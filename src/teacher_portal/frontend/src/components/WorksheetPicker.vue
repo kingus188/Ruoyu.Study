@@ -666,7 +666,7 @@ select:focus-visible {
   border: 1px solid var(--color-brand);
   border-radius: 10px;
   background: var(--color-brand);
-  color: #fff;
+  color: var(--color-on-brand);
   font-size: 14px;
   font-weight: 600;
   box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--color-brand) 80%, transparent);
@@ -791,7 +791,7 @@ header {
 .steps [aria-current='step'] .step-index {
   border-color: var(--color-brand);
   background: var(--color-brand);
-  color: #fff;
+  color: var(--color-on-brand);
 }
 .step-line {
   flex: 1 1 12px;
@@ -804,7 +804,7 @@ header {
   padding: 0 6px;
   border-radius: var(--radius-full);
   background: var(--color-brand);
-  color: #fff;
+  color: var(--color-on-brand);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
@@ -1035,7 +1035,7 @@ form input::-webkit-search-cancel-button {
 .pick[aria-pressed='true'] {
   border-color: var(--color-brand);
   background: var(--color-brand);
-  color: #fff;
+  color: var(--color-on-brand);
 }
 .pick-undo {
   display: none;
@@ -1267,8 +1267,8 @@ footer {
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }

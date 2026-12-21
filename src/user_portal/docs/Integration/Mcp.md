@@ -26,4 +26,4 @@ Enable EMENDA_MCP_GATEWAY_ONLY=true on the matching Emenda build with the corres
 
 Run `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj -c Release --filter FullyQualifiedName~McpGatewayTests`. Verify with two synthetic student accounts, disjoint tools, image access, ownership removal and revocation. Confirm direct Emenda setup and MCP requests fail and existing private consumers remain reachable.
 
-[ADR-0045](../../../../docs/adr/0045-portal-mcp.md)
+[ADR-0049](../../../../docs/adr/0049-portal-mcp.md)

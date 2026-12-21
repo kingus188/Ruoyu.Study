@@ -89,7 +89,7 @@ const serverTiles = {
   'src/ruoyu.common/frontend/shared/components/data/UploadRecordDetail.vue': 2,
   'src/teacher_portal/frontend/src/console/MistakesPanel.vue': 1,
   'src/teacher_portal/frontend/src/components/AssignmentAttachmentEditor.vue': 1,
-  'src/user_portal/frontend/src/console/UploadDetailDialog.vue': 1,
+  'src/user_portal/frontend/src/console/UploadDetailDialog.vue': 2,
 }
 for (const [file, count] of Object.entries(serverTiles)) {
   test(`${path.basename(file)} marks its server images for the shared tile states`, () => {
@@ -221,4 +221,22 @@ test('leaving an unsaved exam form for its source paper asks in the portal dialo
 test('an upload record with no recognised questions is never labelled all correct', () => {
   const source = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/WorksheetArchive.vue'), 'utf8')
   assert.doesNotMatch(source, /全部正确/)
+})
+
+// A swipe that starts on a chosen photo must scroll the page. A photo list with its own capped scroller (and
+// overscroll-behavior: contain) traps that swipe on a phone once a long set is chosen.
+test('chosen-photo lists grow with the page instead of scrolling on their own', () => {
+  const lists = [
+    ['src/user_portal/frontend/src/components/WorksheetPhotoUpload.vue', '.pages'],
+    ['src/user_portal/frontend/src/components/UploadThumbGrid.vue', '.upload-grid'],
+  ]
+  for (const [file, selector] of lists) {
+    const css = parse(read(file), { filename: file }).descriptor.styles.map(style => style.content).join('\n')
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const rules = [...css.matchAll(new RegExp(`(?:^|[},])\\s*${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map(match => match[1])
+    assert.ok(rules.length, `${file} keeps a ${selector} rule`)
+    for (const body of rules) {
+      assert.doesNotMatch(body, /overflow(-y)?\s*:\s*(auto|scroll)|max-height|overscroll-behavior/, `${file} ${selector} must not scroll on its own`)
+    }
+  }
 })

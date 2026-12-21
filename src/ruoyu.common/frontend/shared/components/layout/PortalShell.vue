@@ -1,15 +1,16 @@
 <template>
   <div v-portal-touch-focus class="portal-shell" :class="`role-${role}`" :style="{ '--portal-scrollbar-lane': `${scrollbarLane}px` }" :inert="menuOpen || !!switchTarget || immersive">
-    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed }" aria-label="主导航">
+    <aside v-if="isAuthenticated" class="portal-rail" :class="{ 'is-collapsed': railCollapsed && paper }" aria-label="主导航">
       <div class="rail-head">
-        <button class="rail-brand" type="button" :aria-label="railCollapsed ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
+        <button class="rail-brand" type="button" :aria-label="railCollapsed || rizhi ? '若愚智库' : undefined" @click="$emit('select', homeTab)">
           <span class="rail-seal">若</span>
           <span class="rail-brand-copy">
             <b>若愚智库</b>
-            <small>RUOYU STUDY</small>
+            <small>{{ mingchuang ? `${roleName}端` : 'RUOYU STUDY' }}</small>
           </span>
         </button>
         <button
+          v-if="paper"
           class="rail-toggle"
           type="button"
           :aria-label="railCollapsed ? '展开侧栏' : '收起侧栏'"
@@ -40,7 +41,7 @@
           @click="$emit('select', tab.id)"
         >
           <span class="rail-nav-icon" v-html="icons[tab.icon] || icons.records"></span>
-          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed }">{{ tab.label }}</span>
+          <span class="rail-nav-label" :class="{ 'rail-tip': railCollapsed && paper }">{{ tab.label }}</span>
           <span v-if="tab.badge" class="nav-badge rail-badge" :aria-label="`${tab.badge} 项待处理`">{{ badgeText(tab.badge) }}</span>
         </button>
       </nav>
@@ -54,7 +55,8 @@
           </span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <p class="rail-signature">INK &amp; PAPER · 2026</p>
+        <p v-if="rizhi" class="rail-verse" aria-hidden="true">日知其所亡</p>
+        <p v-else-if="paper" class="rail-signature">INK &amp; PAPER · 2026</p>
       </div>
     </aside>
 
@@ -83,6 +85,12 @@
           <svg v-if="canSwitch" class="menu-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
 
+        <!-- 明窗 names the current page in the top bar on a desktop; phones keep the in-page title. -->
+        <div v-if="mingchuang && isAuthenticated && currentTab" class="topbar-title">
+          <h1>{{ currentTab.label }}</h1>
+          <p v-if="currentTab.hint">{{ currentTab.hint }}</p>
+        </div>
+
         <div class="topbar-spacer"></div>
 
         <div v-if="!isAuthenticated" class="topbar-role">
@@ -99,6 +107,7 @@
           v-if="isAuthenticated"
           type="button"
           class="topbar-account"
+          :class="{ 'is-current': mingchuang && compactTabbar && activeTab === 'me' }"
           :aria-label="accountMenuLabel"
           aria-haspopup="dialog"
           :aria-expanded="menuOpen"
@@ -132,7 +141,7 @@
 
       <nav v-if="isAuthenticated" class="portal-tabbar" aria-label="底部导航">
         <button
-          v-for="tab in tabs"
+          v-for="tab in tabbarTabs"
           :key="tab.id"
           type="button"
           class="tabbar-item"
@@ -188,6 +197,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePullRefresh } from '../../composables/usePullRefresh'
 import { useRailCollapse } from '../../composables/useRailCollapse'
+import { usePortalSkin } from '../../composables/usePortalSkin'
 import { switchPortal } from '../../utils/portalSwitch'
 import { useToast } from '../../composables/useToast'
 import type { PortalRole } from '../../utils/portalAccess'
@@ -200,6 +210,8 @@ export interface PortalTab {
   id: string
   label: string
   icon: string
+  /** A short line under the page title in the 明窗 top bar. */
+  hint?: string
   /** Pending count shown on the navigation item; hidden when absent or zero. */
   badge?: number
   badgeDescription?: string
@@ -264,6 +276,16 @@ const emit = defineEmits<{
 }>()
 
 const { collapsed: railCollapsed, toggle: toggleRail } = useRailCollapse()
+// Only 纸墨 has the collapse toggle: 日知 always shows a narrow rail with each label under its
+// icon, and 明窗 always shows its white sidebar in full.
+const { skin } = usePortalSkin()
+const paper = computed(() => skin.value === 'paper')
+const rizhi = computed(() => skin.value === 'rizhi')
+const mingchuang = computed(() => skin.value === 'mingchuang')
+const currentTab = computed(() => props.tabs.find(tab => tab.id === props.activeTab))
+// 明窗 keeps four tabs on a phone: 我的 moves to the account button, whose menu opens it (个人中心).
+const compactTabbar = computed(() => mingchuang.value && props.tabs.length > 4 && props.tabs.some(tab => tab.id === 'me'))
+const tabbarTabs = computed(() => compactTabbar.value ? props.tabs.filter(tab => tab.id !== 'me') : props.tabs)
 
 function openStudents(event: MouseEvent) {
   // Safari does not focus clicked buttons. The selector uses focus for positioning and return.
@@ -357,6 +379,8 @@ const icons: Record<string, string> = {
 .default-portal-choice input:focus-visible { outline: none; }
 
 .portal-shell {
+  /* One side margin for the top bar and the page, so the brand, the page eyebrow and every card start on one line. */
+  --portal-gutter: 16px;
   display: flex;
   width: 100%;
   height: 100dvh;
@@ -379,7 +403,7 @@ const icons: Record<string, string> = {
   align-items: center;
   gap: 8px;
   min-height: 60px;
-  padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+  padding: max(8px, env(safe-area-inset-top)) var(--portal-gutter) 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
   background: color-mix(in srgb, var(--color-surface) 84%, transparent);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -506,7 +530,8 @@ const icons: Record<string, string> = {
 }
 
 @media (max-width: 374px) {
-  .portal-topbar { gap: 4px; padding-inline: 12px; }
+  .portal-shell { --portal-gutter: 12px; }
+  .portal-topbar { gap: 4px; }
   .student-switch, .portal-topbar .topbar-account { gap: 4px; }
 }
 
@@ -551,8 +576,10 @@ const icons: Record<string, string> = {
 .teacher-identity strong, .teacher-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-identity strong { font: 600 16px/1.15 var(--font-display); }
 .teacher-identity small { font: 11px/1.2 var(--font-sans); color: var(--color-text-secondary); }
+/* On a phone the avatar alone opens the account menu, in both portals: the current student's name gets the room
+   that the account's name (教职) or the 学生 label beside the 学 avatar would take. */
 @media (max-width: 600px) {
-  .portal-topbar:has(.student-switch) .teacher-identity { display: none; }
+  .portal-topbar:has(.student-switch) :is(.teacher-identity, .account-site-label) { display: none; }
   .topbar-account { min-width: 44px; justify-content: center; }
 }
 .portal-topbar button[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-brand); }
@@ -592,7 +619,7 @@ const icons: Record<string, string> = {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 18px 14px 26px;
+  padding: 18px var(--portal-gutter) 26px;
   /* Keep the scrollbar's lane even on short pages, so switching between a short and a long page
      does not shift the whole column sideways where scrollbars take up space (Windows, Linux). */
   scrollbar-gutter: stable;
@@ -652,7 +679,7 @@ const icons: Record<string, string> = {
   padding: 0 5px;
   border-radius: var(--radius-full);
   background: var(--seal);
-  color: #fffdf8;
+  color: var(--color-on-accent);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -714,7 +741,7 @@ const icons: Record<string, string> = {
 .portal-rail { display: none; }
 
 @media (min-width: 480px) {
-  .portal-topbar { padding-left: 22px; padding-right: 22px; }
+  .portal-shell { --portal-gutter: 22px; }
   .student-copy small, .teacher-identity small { font-size: 12px; }
 }
 
@@ -726,11 +753,14 @@ const icons: Record<string, string> = {
     flex: none;
     height: 100dvh;
     padding: 25px 18px 18px;
+    /* The rail tokens: dark ink under 纸墨, white under 日知. Inside it, "paper" is the rail's own ink. */
+    --paper: var(--rail-paper);
+    --paper-high: var(--rail-paper-high);
     color: var(--paper);
     background:
-      radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand) 22%, transparent), transparent 55%),
-      linear-gradient(168deg, #1d2a24 0%, #17211c 72%);
-    border-right: 1px solid rgba(0, 0, 0, 0.16);
+      radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand-deep) 22%, transparent), transparent 55%),
+      linear-gradient(168deg, var(--rail-bg-from) 0%, var(--rail-bg-to) 72%);
+    border-right: 1px solid var(--rail-edge);
     position: relative;
     overflow: hidden;
   }
@@ -741,7 +771,7 @@ const icons: Record<string, string> = {
     inset: 0;
     pointer-events: none;
     opacity: 0.32;
-    background-image: linear-gradient(rgba(243, 239, 230, 0.035) 1px, transparent 1px);
+    background-image: linear-gradient(rgb(var(--rail-ink-rgb) / 0.035) 1px, transparent 1px);
     background-size: 100% 34px;
     mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 72%, transparent);
   }
@@ -781,10 +811,10 @@ const icons: Record<string, string> = {
     place-items: center;
     border-radius: 9px;
     background: color-mix(in srgb, var(--paper) 13%, transparent);
-    border: 1px solid rgba(243, 239, 230, 0.17);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.17);
     font-family: var(--font-display);
     font-size: 17px;
-    color: #fbf8f0;
+    color: var(--rail-paper-high);
   }
 
   .rail-brand-copy {
@@ -806,7 +836,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 8.5px;
     letter-spacing: 0.2em;
-    color: rgba(243, 239, 230, 0.46);
+    color: rgb(var(--rail-ink-rgb) / 0.46);
   }
 
   /* The current site reads as a label over the navigation, not as a field. */
@@ -815,7 +845,7 @@ const icons: Record<string, string> = {
     align-items: center;
     gap: 12px;
     margin: 34px 12px 12px;
-    color: rgba(243, 239, 230, 0.62);
+    color: rgb(var(--rail-ink-rgb) / 0.62);
   }
 
   .rail-role-dot {
@@ -835,7 +865,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 9px;
     letter-spacing: 0.16em;
-    color: rgba(243, 239, 230, 0.36);
+    color: rgb(var(--rail-ink-rgb) / 0.36);
   }
 
   .rail-nav { display: flex; flex-direction: column; gap: 4px; }
@@ -871,8 +901,8 @@ const icons: Record<string, string> = {
   }
 
   .rail-nav-item:hover {
-    color: rgba(243, 239, 230, 0.84);
-    background: rgba(255, 255, 255, 0.035);
+    color: rgb(var(--rail-ink-rgb) / 0.84);
+    background: rgb(var(--rail-wash-rgb) / 0.035);
   }
 
   .rail-nav-item.active {
@@ -905,7 +935,7 @@ const icons: Record<string, string> = {
   .rail-foot {
     margin-top: auto;
     padding-top: 16px;
-    border-top: 1px solid rgba(243, 239, 230, 0.1);
+    border-top: 1px solid rgb(var(--rail-ink-rgb) / 0.1);
   }
 
   .rail-account {
@@ -914,15 +944,15 @@ const icons: Record<string, string> = {
     gap: 10px;
     width: 100%;
     padding: 8px 10px 8px 8px;
-    border: 1px solid rgba(243, 239, 230, 0.11);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.11);
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.035);
-    color: rgba(243, 239, 230, 0.8);
+    background: rgb(var(--rail-wash-rgb) / 0.035);
+    color: rgb(var(--rail-ink-rgb) / 0.8);
     text-align: left;
     cursor: pointer;
   }
 
-  .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+  .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
   .rail-avatar {
     width: 32px;
@@ -931,8 +961,8 @@ const icons: Record<string, string> = {
     border-radius: 8px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--color-brand) 75%, #183126);
-    color: #fbf8f0;
+    background: color-mix(in srgb, var(--color-brand-deep) 75%, #183126);
+    color: var(--rail-paper-high);
     font-family: var(--font-display);
     font-size: 14px;
   }
@@ -951,7 +981,7 @@ const icons: Record<string, string> = {
     white-space: nowrap;
     font-size: 13px;
     font-weight: 500;
-    color: rgba(243, 239, 230, 0.9);
+    color: rgb(var(--rail-ink-rgb) / 0.9);
   }
 
   .rail-account-copy small {
@@ -960,7 +990,7 @@ const icons: Record<string, string> = {
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 11px;
-    color: rgba(243, 239, 230, 0.5);
+    color: rgb(var(--rail-ink-rgb) / 0.5);
   }
 
   .rail-signature {
@@ -968,7 +998,7 @@ const icons: Record<string, string> = {
     font-family: var(--font-mono);
     font-size: 8.5px;
     letter-spacing: 0.18em;
-    color: rgba(243, 239, 230, 0.26);
+    color: rgb(var(--rail-ink-rgb) / 0.26);
   }
 
   .rail-toggle {
@@ -981,14 +1011,14 @@ const icons: Record<string, string> = {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: rgba(243, 239, 230, 0.46);
+    color: rgb(var(--rail-ink-rgb) / 0.46);
     cursor: pointer;
     transition: color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart);
   }
 
   .rail-toggle:hover {
-    color: rgba(243, 239, 230, 0.9);
-    background: rgba(255, 255, 255, 0.06);
+    color: rgb(var(--rail-ink-rgb) / 0.9);
+    background: rgb(var(--rail-wash-rgb) / 0.06);
   }
 
   .rail-toggle:focus-visible,
@@ -1044,7 +1074,7 @@ const icons: Record<string, string> = {
     height: 16px;
     padding: 0 4px;
     font-size: 9.5px;
-    box-shadow: 0 0 0 2px #1a251f;
+    box-shadow: 0 0 0 2px var(--rail-badge-ring);
   }
 
   .rail-tip {
@@ -1053,9 +1083,9 @@ const icons: Record<string, string> = {
     top: 50%;
     padding: 6px 11px;
     border-radius: 8px;
-    background: #1d2a24;
-    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(243, 239, 230, 0.08);
-    color: #fbf8f0;
+    background: var(--rail-tip-bg);
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgb(var(--rail-ink-rgb) / 0.08);
+    color: var(--rail-paper-high);
     font-size: 12.5px;
     font-weight: 500;
     white-space: nowrap;
@@ -1083,15 +1113,16 @@ const icons: Record<string, string> = {
     background: transparent;
   }
 
-  .is-collapsed .rail-account:hover { background: rgba(255, 255, 255, 0.06); }
+  .is-collapsed .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
-  .portal-topbar { min-height: 69px; padding: 0 34px; }
+  .portal-shell { --portal-gutter: 34px; }
+  .portal-topbar { min-height: 69px; padding-block: 0; }
 
   .portal-topbar::after {
     content: "";
     position: absolute;
-    left: 34px;
-    right: calc(34px + var(--portal-scrollbar-lane, 0px));
+    left: var(--portal-gutter);
+    right: calc(var(--portal-gutter) + var(--portal-scrollbar-lane, 0px));
     bottom: -1px;
     height: 1px;
     background: linear-gradient(90deg, var(--color-border), transparent 72%);
@@ -1103,16 +1134,14 @@ const icons: Record<string, string> = {
   .student-switch, .topbar-account { gap: 10px; }
   .student-avatar, .account-avatar { width: 36px; height: 36px; font-size: 17px; }
   .student-copy b { font-size: 15px; }
-  .portal-view { padding: 28px 34px 54px; }
+  .portal-view { padding-block: 28px 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
 }
 
 @media (min-width: 1280px) {
   .portal-rail { width: 286px; padding-left: 22px; padding-right: 22px; }
-  .portal-topbar { padding-left: 44px; padding-right: 44px; }
-  .portal-topbar::after { left: 44px; right: calc(44px + var(--portal-scrollbar-lane, 0px)); }
-  .portal-view { padding-left: 44px; padding-right: 44px; }
+  .portal-shell { --portal-gutter: 44px; }
 }
 
 .portal-topbar--bare,
@@ -1145,6 +1174,423 @@ const icons: Record<string, string> = {
 
 @media (max-height: 400px) {
   .portal-topbar--bare { min-height: 60px; }
+}
+
+/* ---------- 日知 (rizhi) skin ----------
+   青绿山水: a rice-paper top bar and tab bar with a cinnabar seal; on a desktop, a narrow 84px rail
+   of icons with their labels underneath, the current item on a mineral wash with a bar at its left,
+   and the line 「日知其所亡」 set vertically above the account. The rail never collapses. */
+:root[data-skin="rizhi"] .portal-topbar {
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  box-shadow: 0 1px 0 var(--color-border-subtle);
+}
+
+:root[data-skin="rizhi"] .topbar-seal,
+:root[data-skin="rizhi"] .portal-topbar--bare .topbar-seal {
+  border-radius: 4px;
+  outline: 0;
+  background: var(--seal);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px var(--rizhi-seal-rule);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+:root[data-skin="rizhi"] .student-avatar,
+:root[data-skin="rizhi"] .account-avatar {
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-display);
+}
+
+:root[data-skin="rizhi"] .portal-tabbar {
+  border-top-color: var(--color-border-subtle);
+  background: color-mix(in srgb, var(--paper-high) 94%, transparent);
+  box-shadow: 0 -8px 24px -18px rgba(31, 42, 46, 0.2);
+}
+
+:root[data-skin="rizhi"] .tabbar-item.active .tabbar-icon {
+  background: color-mix(in srgb, var(--color-brand) 13%, transparent);
+}
+
+@media (min-width: 1024px) {
+  :root[data-skin="rizhi"] .portal-topbar {
+    min-height: 64px;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root[data-skin="rizhi"] .portal-topbar::after { display: none; }
+
+  :root[data-skin="rizhi"] .portal-rail,
+  :root[data-skin="rizhi"] .portal-rail.is-collapsed {
+    width: 84px;
+    align-items: center;
+    padding: 18px 0 16px;
+    overflow: visible;
+    background: var(--rail-bg-from);
+    border-right: 1px solid var(--rail-edge);
+    box-shadow: none;
+  }
+
+  :root[data-skin="rizhi"] .portal-rail::before { display: none; }
+
+  :root[data-skin="rizhi"] .rail-head { flex-direction: column; gap: 0; }
+  :root[data-skin="rizhi"] .rail-brand { flex: none; padding: 0; }
+  :root[data-skin="rizhi"] .rail-brand-copy { display: none; }
+
+  /* The cinnabar seal: a square stamp with a thin white inner rule. */
+  :root[data-skin="rizhi"] .rail-seal {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--seal);
+    color: #fff;
+    box-shadow: inset 0 0 0 3px var(--seal), inset 0 0 0 4px var(--rizhi-seal-rule);
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 700;
+  }
+
+  :root[data-skin="rizhi"] .rail-role {
+    flex-direction: column;
+    gap: 0;
+    margin: 12px 0 18px;
+    color: var(--color-text-muted);
+  }
+
+  :root[data-skin="rizhi"] .rail-role-dot,
+  :root[data-skin="rizhi"] .rail-role-en { display: none; }
+
+  :root[data-skin="rizhi"] .rail-role-name {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em;
+  }
+
+  :root[data-skin="rizhi"] .rail-nav {
+    align-items: center;
+    gap: 6px;
+  }
+
+  :root[data-skin="rizhi"] .rail-nav-item {
+    width: 62px;
+    height: auto;
+    min-height: 58px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 0 7px;
+    border-radius: 14px;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    text-align: center;
+  }
+
+  :root[data-skin="rizhi"] .rail-nav-item::before {
+    left: -11px;
+    width: 4px;
+    height: 26px;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-brand);
+  }
+
+  :root[data-skin="rizhi"] .rail-nav-item:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-subtle);
+  }
+
+  :root[data-skin="rizhi"] .rail-nav-item.active {
+    color: var(--color-brand);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-brand) 11%, #fff);
+    box-shadow: none;
+  }
+
+  :root[data-skin="rizhi"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+  :root[data-skin="rizhi"] .rail-nav-icon,
+  :root[data-skin="rizhi"] .rail-nav-icon :deep(svg) { width: 22px; height: 22px; }
+  :root[data-skin="rizhi"] .rail-nav-label { letter-spacing: 0.08em; }
+
+  :root[data-skin="rizhi"] .rail-badge {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    margin: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    box-shadow: 0 0 0 2px var(--rail-badge-ring);
+  }
+
+  :root[data-skin="rizhi"] .rail-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-top: 12px;
+    border-top: 0;
+  }
+
+  /* 「日知其所亡」: the line from 论语·子张 that names the skin, read top to bottom. */
+  :root[data-skin="rizhi"] .rail-verse {
+    order: -1;
+    margin: 0;
+    writing-mode: vertical-rl;
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.42em;
+    color: color-mix(in srgb, var(--color-brand) 55%, var(--color-text-muted));
+  }
+
+  :root[data-skin="rizhi"] .rail-account {
+    width: auto;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  :root[data-skin="rizhi"] .rail-account:hover { background: var(--color-surface-subtle); }
+  :root[data-skin="rizhi"] .rail-account-copy,
+  :root[data-skin="rizhi"] .rail-account > svg { display: none; }
+
+  :root[data-skin="rizhi"] .rail-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--color-brand);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 16px;
+  }
+
+  :root[data-skin="rizhi"] .portal-view { padding-top: 8px; }
+}
+
+/* ---------- 明窗 (mingchuang) skin ----------
+   A white top bar and tab bar; on a desktop, a white 236px sidebar with a gradient
+   logo tile, labelled items on a soft indigo wash and the account as a card at the foot, and the
+   page title in the top bar with the current student as a pill on the right. On a phone the header
+   is the current student and the account button, over four bottom tabs with a bar on the current one. */
+.topbar-title { display: none; }
+
+:root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) {
+  border-bottom-color: var(--color-border);
+  background: color-mix(in srgb, #fff 88%, transparent);
+}
+
+:root[data-skin="mingchuang"] .topbar-seal,
+:root[data-skin="mingchuang"] .portal-topbar--bare .topbar-seal {
+  border-radius: 9px;
+  outline: 0;
+  background: var(--mingchuang-gradient);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--color-brand) 60%, transparent);
+}
+
+/* The student's name stands where the brand would: the brand gives way on a phone. */
+:root[data-skin="mingchuang"] .topbar-brand:has(+ .student-switch) { display: none; }
+
+:root[data-skin="mingchuang"] .student-avatar,
+:root[data-skin="mingchuang"] .account-avatar {
+  background: var(--color-brand);
+  color: #fff;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+:root[data-skin="mingchuang"] .student-copy b { font-weight: 700; }
+
+:root[data-skin="mingchuang"] .topbar-account { border-radius: var(--radius-full); }
+:root[data-skin="mingchuang"] .topbar-account.is-current .account-avatar {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-brand);
+}
+
+:root[data-skin="mingchuang"] .portal-tabbar {
+  border-top-color: var(--color-border);
+  background: color-mix(in srgb, #fff 96%, transparent);
+}
+
+:root[data-skin="mingchuang"] .tabbar-item { color: var(--color-text-muted); }
+:root[data-skin="mingchuang"] .tabbar-item.active { color: var(--color-brand); }
+:root[data-skin="mingchuang"] .tabbar-item.active .tabbar-icon { background: transparent; }
+:root[data-skin="mingchuang"] .tabbar-item.active .tabbar-label { font-weight: 700; }
+
+:root[data-skin="mingchuang"] .tabbar-item::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--color-brand);
+  transform: translateX(-50%) scaleX(0);
+  transition: transform 0.22s var(--ease-out-quart);
+}
+
+:root[data-skin="mingchuang"] .tabbar-item.active::before { transform: translateX(-50%) scaleX(1); }
+
+@media (min-width: 1024px) {
+  :root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) {
+    min-height: 68px;
+    gap: 16px;
+  }
+
+  :root[data-skin="mingchuang"] .portal-topbar::after { display: none; }
+
+  :root[data-skin="mingchuang"] .topbar-title {
+    order: -1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  :root[data-skin="mingchuang"] .topbar-title h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :root[data-skin="mingchuang"] .topbar-title p {
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: var(--color-text-tertiary);
+  }
+
+  /* The current student: a soft indigo pill at the right of the top bar. */
+  :root[data-skin="mingchuang"] .student-switch {
+    order: 1;
+    min-height: 38px;
+    gap: 8px;
+    padding: 3px 12px 3px 4px;
+    border-radius: var(--radius-full);
+    background: var(--role-accent-soft);
+    color: var(--color-brand-deep);
+  }
+
+  :root[data-skin="mingchuang"] .student-switch:hover { background: color-mix(in srgb, var(--color-brand) 14%, #fff); }
+  :root[data-skin="mingchuang"] .student-avatar { width: 30px; height: 30px; font-size: 13px; }
+  :root[data-skin="mingchuang"] .student-copy { flex-direction: row; align-items: baseline; gap: 6px; }
+  :root[data-skin="mingchuang"] .student-copy b { font-size: 13.5px; }
+  :root[data-skin="mingchuang"] .student-copy small { margin: 0; font-size: 12.5px; color: inherit; opacity: 0.72; }
+  :root[data-skin="mingchuang"] .student-switch .menu-chevron { color: inherit; }
+
+  /* The sidebar's account card opens the account menu on a desktop. */
+  :root[data-skin="mingchuang"] .portal-topbar:not(.portal-topbar--bare) .topbar-account { display: none; }
+
+  :root[data-skin="mingchuang"] .portal-rail {
+    width: 236px;
+    padding: 18px 14px 16px;
+    background: var(--rail-bg-from);
+    border-right: 1px solid var(--rail-edge);
+  }
+
+  :root[data-skin="mingchuang"] .portal-rail::before { display: none; }
+
+  :root[data-skin="mingchuang"] .rail-head {
+    padding: 2px 4px 18px;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand { gap: 11px; padding: 0; }
+
+  :root[data-skin="mingchuang"] .rail-seal {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--mingchuang-gradient);
+    color: #fff;
+    box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--color-brand) 45%, transparent);
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand-copy b {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  :root[data-skin="mingchuang"] .rail-brand-copy small {
+    margin-top: 2px;
+    font-size: 11.5px;
+    letter-spacing: 0;
+    color: var(--color-text-muted);
+  }
+
+  :root[data-skin="mingchuang"] .rail-role { display: none; }
+
+  :root[data-skin="mingchuang"] .rail-nav { gap: 3px; margin-top: 14px; }
+
+  :root[data-skin="mingchuang"] .rail-nav-item {
+    height: 42px;
+    gap: 11px;
+    border-radius: 11px;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item::before { display: none; }
+  :root[data-skin="mingchuang"] .rail-nav-icon { color: var(--color-text-muted); }
+  :root[data-skin="mingchuang"] .rail-nav-icon :deep(svg) { width: 19px; height: 19px; }
+
+  :root[data-skin="mingchuang"] .rail-nav-item:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-subtle);
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item.active {
+    color: var(--color-brand);
+    font-weight: 650;
+    background: var(--role-accent-soft);
+    box-shadow: none;
+  }
+
+  :root[data-skin="mingchuang"] .rail-nav-item.active .rail-nav-icon { color: var(--color-brand); }
+  :root[data-skin="mingchuang"] .rail-nav-item:focus-visible { outline-color: var(--color-brand); }
+  :root[data-skin="mingchuang"] .rail-badge { background: var(--color-brand); }
+
+  :root[data-skin="mingchuang"] .rail-foot { padding-top: 12px; border-top: 0; }
+
+  :root[data-skin="mingchuang"] .rail-account {
+    padding: 10px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 14px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-tertiary);
+  }
+
+  :root[data-skin="mingchuang"] .rail-account:hover { background: color-mix(in srgb, var(--color-brand) 6%, #fff); }
+
+  :root[data-skin="mingchuang"] .rail-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--color-brand);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  :root[data-skin="mingchuang"] .rail-account-copy b { font-size: 13.5px; font-weight: 650; color: var(--color-text-primary); }
+  :root[data-skin="mingchuang"] .rail-account-copy small { font-size: 11.5px; color: var(--color-text-muted); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="mingchuang"] .tabbar-item::before { transition: none; }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {

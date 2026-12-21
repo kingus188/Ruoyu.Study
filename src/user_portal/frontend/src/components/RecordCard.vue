@@ -8,7 +8,25 @@
     @keydown.space.self.prevent="record.type === 'mistake' && handleCardClick()"
     @click="handleCardClick"
   >
-    <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
+    <!-- A mistake reads as its question: the statement text, or the top of the crop for items saved without one.
+         The full crop, with the learner's own working, stays in the detail. -->
+    <div v-if="isMistake" class="mistake-body">
+      <p v-if="record.questionText" class="mistake-stem">{{ record.questionText }}</p>
+      <div v-else-if="hasImage" ref="imageContainerRef" class="mistake-slice">
+        <MistakeImage v-if="imgState.shouldLoad.value" :src="record.thumbnailUrl || placeholderImage" alt="题目原图" @load="onImgLoad" @error="handleImgError" />
+      </div>
+      <p v-if="record.description" class="mistake-cause">
+        <span v-if="record.questionText" class="mistake-cause-label">错因</span>{{ record.description }}
+      </p>
+      <p v-else-if="!record.questionText && !hasImage" class="mistake-cause">未记录题目内容</p>
+      <div class="mistake-foot">
+        <span v-if="!record.questionText && hasImage" class="mistake-tag">原图</span>
+        <span v-if="record.grade || record.gradeName" class="mistake-grade">{{ record.grade || record.gradeName }}</span>
+        <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
+        <svg class="record-open-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </div>
+    </div>
+    <div v-else-if="isTask" class="card-task-icon" :class="taskIconClass">
       <span class="task-emoji">{{ taskEmoji }}</span>
     </div>
     <div v-else-if="record.thumbnailUrl || record.imageUrl || record.imageCount > 0" ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
@@ -36,7 +54,7 @@
       </div>
     </div>
 
-    <div class="card-info">
+    <div v-if="!isMistake" class="card-info">
       <div class="info-header">
         <div v-if="getStatusLabel(record)" class="header-left">
           <div class="status-tag" :class="getStatusTagClass(record)">
@@ -142,6 +160,9 @@ const handleImgError = (e: Event) => {
 const isTask = computed(() => {
   return props.record.recordType === 'task' || props.record.type === 'task'
 })
+
+const isMistake = computed(() => props.record.type === 'mistake')
+const hasImage = computed(() => !!(props.record.thumbnailUrl || props.record.imageUrl))
 
 const canDelete = computed(() => {
   return props.record.status === 'returned'
@@ -407,7 +428,87 @@ const handleDelete = () => {
   white-space: nowrap;
 }
 
-.record-card.type-mistake .card-info { justify-content: center; gap: 6px; }
+/* ---------- Mistake: question first ---------- */
+.mistake-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mistake-stem {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--color-text-primary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Only the top of an older crop shows, which is usually the statement; the learner's answer below stays in the detail. */
+.mistake-slice {
+  height: 62px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+.mistake-slice :deep(img) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mistake-cause {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mistake-cause-label {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--seal) 10%, transparent);
+  color: var(--seal);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mistake-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--color-border-subtle);
+}
+
+.mistake-tag,
+.mistake-grade {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.mistake-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.mistake-foot .upload-time { line-height: 18px; }
 .record-open-icon { flex: none; color: var(--color-text-muted); transition: color 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
 .record-card:focus-visible .record-open-icon { color: var(--color-brand); transform: translateX(2px); }
 .record-card.type-mistake:active { transform: translateY(0); box-shadow: var(--shadow-active); }
@@ -571,10 +672,10 @@ const handleDelete = () => {
 .subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
 .subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
+.subject-pill.chemistry { background: var(--color-accent-plum-bg); color: var(--color-accent-plum); border-color: var(--color-accent-plum-border); }
 .subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
+.subject-pill.politics { background: var(--color-accent-violet-bg); color: var(--color-accent-violet); border-color: var(--color-accent-violet-border); }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 </style>

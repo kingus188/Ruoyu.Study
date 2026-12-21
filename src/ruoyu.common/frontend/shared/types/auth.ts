@@ -7,6 +7,7 @@ export type LoginCredentials =
 export type LoginSuccess<T> = T & {
   success: true
   accessToken: string
+  portalSession?: string
   userInfo: { userId: string }
 }
 

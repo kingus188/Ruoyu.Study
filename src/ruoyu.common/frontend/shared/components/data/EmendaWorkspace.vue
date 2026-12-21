@@ -5,14 +5,14 @@
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
   </div>
-  <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
+  <slot v-if="visible && options?.canUpload && !reviewer" name="upload" :duplicates="draft.matches" :confirm-reuse="() => draft.confirm()" :files="files" :busy="uploading" :percent="uploadPercent" :upload-status="uploadStatus" :admission="admission" :error="uploadError" :change="chooseFiles" :submit="upload" />
   <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :open-worksheet="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
   <dialog v-if="visible" ref="container" :class="worksheet ? 'ip-panel sheet-detail' : 'extraction-dialog'" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header v-if="worksheet" class="sheet-head">
       <button class="back" type="button" autofocus @click="dismiss">← 返回上传记录</button>
       <span><time :datetime="worksheet.createdAt">{{ uploadDate.format(new Date(worksheet.createdAt)) }}</time> · {{ worksheet.pageCount }} 张</span>
       <div class="sheet-status" tabindex="-1">
-        <h3 aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
+        <h3 class="dialog-title" aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
         <button v-if="hasConfirmed" type="button" :aria-expanded="showConfirmed"
           @click="showConfirmed = !showConfirmed">{{ showConfirmed ? '隐藏已确认' : '显示已确认' }}</button>
         <button v-if="displayedQuestions.length" type="button" class="jump-pages" @click="focusPages">查看原卷</button>
@@ -190,7 +190,7 @@ import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../c
 import type { EmendaFetcher, EmendaQuestionView, WorksheetUpload } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; sessionKey: string; reviewer?: boolean }>()
-const { worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
+const { draft, worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadPercent, uploadStatus, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError } = useEmendaWorkspace(props, (id, uploadClosed) => {
   emit('saved')
   if (uploadClosed) dismiss()
   else void focusSavedQuestion(id)
@@ -422,7 +422,12 @@ button:disabled { opacity: .54; cursor: not-allowed; }
   .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
-summary { cursor: pointer; padding-block: 10px; }
+/* Disclosures carry the same down/up arrow as 查看题干, not the browser's triangle. */
+summary { display: flex; align-items: center; gap: 6px; padding-block: 10px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
 .feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
 .error { color: var(--seal); }
 .feedback.error { border-color: var(--seal); }
@@ -490,7 +495,7 @@ summary { cursor: pointer; padding-block: 10px; }
 }
 .question-statement { max-width: 78ch; margin: 0 0 12px; padding: 8px 12px; border-inline-start: 2px solid var(--line); font: 400 1rem/1.75 var(--font-sans); }
 .analysis-details { margin-top: 4px; }
-.analysis-details summary { min-height: 44px; color: var(--color-brand); font-size: 14px; }
+.analysis-details summary { width: fit-content; min-height: 44px; color: var(--color-brand); font-size: 14px; }
 .analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 

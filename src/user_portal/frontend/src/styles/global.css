@@ -6,12 +6,38 @@
   --color-brand: #2f6350;
   --color-brand-light: #3d7561;
   --color-brand-lighter: #739787;
+  --color-brand-deep: #2f6350;
+
+  --page-glow: rgba(47, 99, 80, 0.09);
+  --page-glow-warm: rgba(177, 74, 51, 0.045);
+}
+
+/* 日知 skin: 石青 (mineral blue) for the student portal. */
+:root[data-skin="rizhi"] {
+  --role-accent: #2f6f87;
+  --role-accent-soft: #e4eff1;
+
+  --color-brand: #2f6f87;
+  --color-brand-light: #3d8099;
+  --color-brand-lighter: #8fbccb;
+  --color-brand-deep: #1f5468;
+}
+
+/* 明窗 skin: indigo for the student portal. */
+:root[data-skin="mingchuang"] {
+  --role-accent: #4f46e5;
+  --role-accent-soft: #eef0fe;
+
+  --color-brand: #4f46e5;
+  --color-brand-light: #6366f1;
+  --color-brand-lighter: #a5b4fc;
+  --color-brand-deep: #4338ca;
 }
 
 body {
   background-image:
-    radial-gradient(820px 520px at 94% -12%, rgba(47, 99, 80, 0.09), transparent 62%),
-    radial-gradient(680px 500px at -8% 104%, rgba(177, 74, 51, 0.045), transparent 58%);
+    radial-gradient(820px 520px at 94% -12%, var(--page-glow), transparent 62%),
+    radial-gradient(680px 500px at -8% 104%, var(--page-glow-warm), transparent 58%);
 }
 
 #app {

@@ -1,27 +1,46 @@
 <template>
   <div class="worksheet-archive">
-    <ul v-if="rows.length" class="sheets ip-panel">
-      <li v-for="row in rows" :key="row.id">
-        <button type="button" class="sheet-row" @click="emit('open', row)">
-          <ExamCover :path="base + '/' + row.id" :fetcher="fetcher" />
-          <span class="sheet-copy">
-            <strong><time :datetime="row.createdAt" :title="label(row)">{{ moment(row) }}</time></strong>
-            <small>{{ row.pageCount }} 张照片</small>
-          </span>
-          <span v-if="row.status !== 'saved'" class="status" :class="row.status">{{ statusLabel[row.status] }}</span>
-          <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
+    <!-- Only uploads that still need the learner stay on the page; finished ones move to the full history. -->
+    <ul v-if="current.length" class="sheets ip-panel">
+      <li v-for="row in current" :key="row.id">
+        <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="emit('open', row)" />
       </li>
     </ul>
-    <p v-else-if="!error" class="compact-empty">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
-    <button v-if="more && !error" type="button" class="more" :disabled="loading" @click="load(page + 1)">查看更多</button>
-    <p v-if="error" role="alert" class="ip-alert">{{ error }} <button @click="load(page)">重新加载</button></p>
+    <p v-else-if="!rows.length && !error" class="compact-empty">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
+    <p v-if="error && !historyOpen" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
+    <div v-if="rows.length" class="archive-foot" :class="{ 'is-clear': !current.length }">
+      <span v-if="!current.length" class="all-clear" role="status">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        目前没有待处理的上传
+      </span>
+      <button type="button" class="history-link" @click="historyOpen = true">
+        全部上传记录
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    </div>
+    <BaseDrawer :visible="historyOpen" max-width="560px" dialog-label="全部上传记录" @close="historyOpen = false">
+      <template #header>
+        <div class="dialog-heading-row">
+          <h2 class="dialog-title">全部上传记录</h2>
+          <CloseButton variant="quiet" aria-label="关闭全部上传记录" @click="historyOpen = false" />
+        </div>
+      </template>
+      <ul class="sheets history">
+        <li v-for="row in rows" :key="row.id">
+          <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="openFromHistory(row)" />
+        </li>
+      </ul>
+      <button v-if="more && !error" type="button" class="more" :disabled="loading" @click="load(page + 1)">{{ loading ? '正在读取…' : '查看更多' }}</button>
+      <p v-if="error" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
+    </BaseDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
-import ExamCover from '@shared/components/data/ExamCover.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
+import CloseButton from '@shared/components/common/CloseButton.vue'
+import WorksheetUploadRow from './WorksheetUploadRow.vue'
 import type { EmendaFetcher, WorksheetUpload } from '@shared/types/emenda'
 
 interface Sheet {
@@ -36,25 +55,20 @@ interface Sheet {
 const props = defineProps<{ studentId: string; fetcher: EmendaFetcher; revision: number }>()
 const emit = defineEmits<{ open: [row: WorksheetUpload] }>()
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/worksheets'
-const statusLabel = { saved: '', pending: '待审核', complete: '已完成', available: '查看结果' }
 type UploadRow = Sheet & WorksheetUpload
 const rows = ref<UploadRow[]>([])
 const loading = ref(false)
 const more = ref(false)
 const page = ref(1)
 const error = ref('')
-const dates = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-const label = (sheet: Sheet) => dates.format(new Date(sheet.createdAt))
-const times = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const days = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
-const fullDays = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
-// The list names recent uploads by day ("今天 09:15"); the full time stays in the tooltip and the opened record.
-function moment(sheet: Sheet) {
-  const at = new Date(sheet.createdAt), today = new Date()
-  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const ago = Math.round((startOf(today) - startOf(at)) / 86400000)
-  const day = ago === 0 ? '今天' : ago === 1 ? '昨天' : at.getFullYear() === today.getFullYear() ? days.format(at) : fullDays.format(at)
-  return day + ' ' + times.format(at)
+const historyOpen = ref(false)
+// A group saved without a result stays on the page for a few days, so a fresh upload is visibly kept.
+const RECENT_SAVE_MS = 3 * 86400000
+const current = computed(() => rows.value.filter(row => row.status === 'pending' || row.status === 'available'
+  || (row.status === 'saved' && Date.now() - new Date(row.createdAt).getTime() < RECENT_SAVE_MS)))
+function openFromHistory(row: UploadRow) {
+  historyOpen.value = false
+  emit('open', row)
 }
 let request: AbortController | undefined
 function uploadRow(sheet: Sheet): UploadRow {
@@ -114,42 +128,51 @@ async function checkCollections(uploads: UploadRow[], signal: AbortSignal) {
     if (row.status === 'available') await checkCollection(row, signal)
   }
 }
+let detail: AbortController | undefined
+async function openById(id: string) {
+  detail?.abort()
+  detail = new AbortController()
+  const { signal } = detail
+  try {
+    const response = await props.fetcher(base + '/' + encodeURIComponent(id), { signal })
+    if (!response.ok) throw new Error()
+    const result = await response.json()
+    if (!result.success || result.data?.id !== id) throw new Error()
+    const row = uploadRow(result.data)
+    await checkCollection(row, signal)
+    if (!signal.aborted) emit('open', row)
+  } catch {
+    if (!signal.aborted) error.value = '未能打开原上传记录，请稍后重试。'
+  }
+}
+defineExpose({ openById })
 watch(() => props.revision, () => void load(page.value), { immediate: true })
-onBeforeUnmount(() => request?.abort())
+onBeforeUnmount(() => { request?.abort(); detail?.abort() })
 </script>
 
 <style scoped>
+.worksheet-archive { display: grid; gap: 10px; }
 button { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 button:disabled { cursor: default; opacity: .6; }
 .sheets { padding: 4px 8px; margin: 0; list-style: none; }
 .sheets li + li { border-top: 1px solid var(--color-border-subtle); }
-.sheet-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  text-align: left;
-  color: var(--ink);
-  padding: 12px 10px;
-  width: 100%;
+.sheets.history { padding: 0; }
+.archive-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; }
+.archive-foot.is-clear {
+  justify-content: space-between;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--color-accent-green-border);
   border-radius: var(--radius-md);
-  transition: background 0.18s var(--ease-out-quart);
+  background: var(--color-accent-green-bg);
 }
-.sheet-row:hover { background: color-mix(in srgb, var(--color-brand) 5%, transparent); }
-.sheet-row :deep(.cover) { width: 46px; height: 60px; border-radius: 7px; box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08); transition: transform 0.25s var(--ease-out-quart), box-shadow 0.25s var(--ease-out-quart); }
-.sheet-row:hover :deep(.cover) { transform: rotate(-2deg) translateY(-1px); box-shadow: 0 8px 16px -10px rgba(32, 43, 38, 0.45); }
-.sheet-copy { flex: 1; min-width: 0; }
-.sheet-row strong { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sheet-row small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); }
-.status { flex: none; font-size: 14px; font-weight: 600; padding: 5px 10px; border-radius: 8px; }
-.pending { color: white; background: var(--seal); }
-.available { color: var(--color-brand); }
-.complete { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
-.chevron { flex: none; color: var(--color-text-muted); transition: transform 0.2s var(--ease-out-quart), color 0.2s; }
-.sheet-row:hover .chevron { color: var(--color-brand); transform: translateX(2px); }
-@media (max-width: 420px) {
-  .sheet-row { gap: 12px; padding-inline: 6px; }
-}
+.all-clear { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--color-accent-green); }
+.history-link { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--color-brand); }
+.history-link svg { transition: transform 0.2s var(--ease-out-quart); }
+.history-link:hover svg { transform: translateX(2px); }
 .more, .ip-alert button { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
-.more { display: block; margin: 6px auto; }
+.more { display: block; margin: 6px auto 0; }
+@media (prefers-reduced-motion: reduce) {
+  .history-link svg { transition: none; }
+}
 </style>

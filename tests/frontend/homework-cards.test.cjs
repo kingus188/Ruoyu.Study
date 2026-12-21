@@ -152,7 +152,7 @@ test('the list toolbar keeps one date range line above underline status tabs', (
   assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
   assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
-  assert.match(sfc, /\]\.filter\(group => group\.items\.length > 0\)/, 'empty status groups draw no surface')
+  assert.match(sfc, /\]\.filter\(group => group\.items\.length \+ group\.practice\.length > 0\)/, 'empty status groups draw no surface')
   assert.doesNotMatch(sfc, /status-progress/, 'the counts carry the distribution; no extra bar sits inside the 全部 tab')
   assert.match(sfc, /\.status-tabs \{\s*display: flex;/, 'desktop tabs take their content width, like the Daily section tabs')
   assert.match(sfc, /@media \(max-width: 767px\)[\s\S]*?\.status-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'phones split the width into four equal tabs')
@@ -169,13 +169,33 @@ async function renderList(state) {
     selectedStatus: vue.ref(state.selectedStatus ?? 0), allItems: vue.ref(state.items), statusCounts: vue.ref(state.statusCounts) }
   const component = loader(name => {
     if (name.endsWith('useHomeworkList')) return { useHomeworkList: () => list }
+    if (name.endsWith('practice/feed')) return { usePractice: () => ({
+      type: vue.ref(state.type ?? 'all'), only: vue.ref(state.type === 'practice'),
+      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []),
+    }) }
     if (name.endsWith('useLinkedHomework')) return { useLinkedHomework: () => vue.ref(null) }
     if (name.endsWith('.vue')) return { __esModule: true, default: stub(path.basename(name, '.vue')) }
   })(filename + '.script.ts', script.content).default
+  if (state.readHeading) {
+    const setup = component.setup
+    component.setup = (props, context) => setup(props, { ...context, expose: state.readHeading })
+  }
   return renderToString(vue.createSSRApp(component))
 }
 const page = (status, count, offset = 0) => Array.from({ length: count }, (_, i) => ({ id: `s${status}-${offset + i}`, homeworkType: 'Normal', status }))
 const headers = html => [...html.matchAll(/<section class="list-group" aria-label="([^"]+)"[\s\S]*?<\/div>/g)].map(([block, label]) => ({ label, text: text(block).trim() }))
+
+test('the page heading counts only pending items in the current date and type filters', async () => {
+  const practice = ['pending', 'review', 'pending'].map((state, i) => ({
+    id: 'practice-' + i, state, assignedAt: day(i === 2 ? -30 : -2) + 'T12:00:00',
+  }))
+  for (const [type, expected] of [['all', 3], ['practice', 1], ['ordinary', 2]]) {
+    let exposed
+    await renderList({ items: page(1, 2), statusCounts: { 0: 2, 1: 2 }, type, practice,
+      readHeading: bindings => { exposed = bindings } })
+    assert.equal(exposed.pendingCount.value, expected, type)
+  }
+})
 
 test('group headers say when a status group continues on another page', async () => {
   const items = [...page(1, 7), ...page(2, 6), ...page(3, 7)]
@@ -206,6 +226,19 @@ test('rows keep one meta line: deadlines only while pending, grading only until 
   assert.doesNotMatch(raw, /is-soon/, 'three days away is not flagged as due soon')
   const soon = await renderCard({ item: { ...item, status: 1, deadline: new Date(Date.now() + 3600e3).toISOString() } })
   assert.match(soon, /hw-deadline is-soon/)
+})
+
+test('a wrapped meta line keeps the assignment date with the fact before it', async () => {
+  const tailOf = raw => text(raw.slice(raw.indexOf('class="hw-meta-tail"'), raw.indexOf('</span></span>', raw.indexOf('class="hw-meta-tail"'))))
+  const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
+  const pending = await renderCard({ item: { ...base, id: 't', subject: 2, homeworkType: 'Normal', status: 1, deadline, detail: null } })
+  assert.match(tailOf(pending), /^[^>]*> 截止 .+ 今天 布置 ?$/, 'the deadline and the date wrap together')
+  assert.doesNotMatch(tailOf(pending), /待提交|分制/, 'status and grading stay on the first line')
+  const checkin = await renderCard({ item: { ...base, id: 'c', subject: 2, homeworkType: 'PeriodicCheckIn', status: 1, detail: null } })
+  assert.match(tailOf(checkin), /每天传一张照片 .*今天 布置/)
+  const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
+  assert.match(sfc, /<span v-if="checkedToday \|\| inWindowToday" class="hw-meta-item">每天传一张照片<\/span>/, 'a today pill takes the date with it, so the photo note stays on the first line')
+  assert.match(sfc, /\.hw-meta-tail \{[^}]*flex-wrap: wrap;/, 'a tail wider than the line still breaks rather than overflowing')
 })
 
 test('date helpers use local calendar days and individual offsets across DST', () => {

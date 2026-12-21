@@ -49,7 +49,7 @@ The selected student’s 收录 page has two sections.
 | Section | Purpose | Contract |
 |---------|---------|----------|
 | 错题本 | View confirmed mistakes | `/api/mistake/list` and `/api/mistake/{id}` |
-| 考试档案 | Read papers for the selected teaching subject | [Teacher exam archive](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) |
+| 考试档案 | Read and annotate papers for the selected teaching subject | [Teacher exam archive](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) |
 
 前端关键 composable：
 

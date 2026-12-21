@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
@@ -102,6 +103,7 @@ public class AuthController : PortalSsoControllerBase
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            request = BrowserSession.Bind(HttpContext, request);
             response = await TokenExchange.ExchangeAsync(request, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (request.Grant == IdentityTokenGrant.Sms && !response.Success && response.Reason == IdentitySmsFailureReason.Disabled)
@@ -127,12 +129,27 @@ public class AuthController : PortalSsoControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
 
-        return await CompleteLoginAsync(response, userInfo, verifiedPhone, cancellationToken);
+        var result = await CompleteLoginAsync(response, userInfo, verifiedPhone, cancellationToken);
+        if (result is OkObjectResult { Value: TeacherLoginResponse { Success: true } login })
+        {
+            if (await PortalSessions.SaveAsync(HttpContext,response,false,cancellationToken)) login.RefreshToken = null;
+            BrowserSession.Complete(HttpContext, request, response);
+        }
+        return result;
     }
 
-    protected override Task<IActionResult> CompleteSsoAsync(
-        IdentityTokenResponse response, CancellationToken cancellationToken) =>
-        CompleteLoginAsync(response, response.UserInfo!, null, cancellationToken);
+    protected override async Task<IActionResult> CompleteSsoAsync(
+        IdentityTokenResponse response, CancellationToken cancellationToken)
+    {
+        var result = await CompleteLoginAsync(response, response.UserInfo!, null, cancellationToken);
+        if (result is OkObjectResult { Value: TeacherLoginResponse { Success: true } login }
+            && Request.Headers.ContainsKey("X-Portal-Session"))
+        {
+            if (!await PortalSessions.SaveAsync(HttpContext,response,true,cancellationToken)) return Unauthorized();
+            login.RefreshToken = null;
+        }
+        return result;
+    }
 
     private async Task<IActionResult> CompleteLoginAsync(IdentityTokenResponse response,
         IdentityUserInfo userInfo, string? verifiedPhone, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -49,14 +50,14 @@ public abstract class PortalSsoControllerBase : ControllerBase
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Sso([FromBody] SsoRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        if (string.IsNullOrWhiteSpace(request.RefreshToken) && !Request.Headers.ContainsKey("X-Portal-Session"))
             return BadRequest(new { success = false, message = "Missing refresh token" });
         if (Request.Headers["Sec-Fetch-Site"] == "cross-site")
             return Forbid();
         try
         {
-            var response = await PortalSwitchGrant.ExchangeAsync(
-                TokenExchange, User, request.RefreshToken, Role, cancellationToken);
+            var response = await PortalSessions.SwitchAsync(HttpContext,
+                TokenExchange, request.RefreshToken, Role, cancellationToken);
             if (response == null) return Unauthorized();
             if (response.UserInfo!.Roles?.Contains(Role, StringComparer.OrdinalIgnoreCase) != true
                 || !await RoleStore.IsRoleByUserIdAsync(response.UserInfo.UserId, cancellationToken))

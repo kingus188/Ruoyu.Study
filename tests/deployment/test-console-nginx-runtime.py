@@ -80,6 +80,10 @@ def serve(portal, source, configured=False):
                    "--mount", f"type=bind,src={fixture},dst=/usr/share/nginx/html,readonly",
                    images[0])
             docker("exec", name, "nginx", "-t")
+            version = docker("exec", name, "sh", "-c", "nginx -v 2>&1")
+            expected = images[0].split(":", 1)[1].split("-", 1)[0]
+            if version != f"nginx version: nginx/{expected}":
+                raise AssertionError(f"{images[0]} reported {version}")
             port = int(docker("port", name, "80/tcp").rsplit(":", 1)[1])
             deadline = time.monotonic() + 10
             while True:

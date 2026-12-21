@@ -10,7 +10,7 @@
     <p class="login-subtitle">{{ loginSubtitle }}</p>
 
     <form @submit.prevent="handleLogin">
-      <div v-if="smsLoginEnabled" class="login-methods" role="group" aria-label="登录方式">
+      <div v-if="smsLoginEnabled" v-glide class="login-methods" role="group" aria-label="登录方式">
         <button type="button" :aria-pressed="method === 'password'" :disabled="isSubmitting" @click="switchMethod('password')">账号密码登录</button>
         <button type="button" :aria-pressed="method === 'sms'" :disabled="isSubmitting" @click="switchMethod('sms')">手机号登录</button>
       </div>
@@ -80,6 +80,7 @@ import { useAuth } from '@/composables/useAuth'
 import { hasDualPortalAccess, readDualPortalAccess } from '@shared/utils/portalAccess'
 import { preferredPortal, switchPortal } from '@shared/utils/portalSwitch'
 import { useToast } from '@shared/composables/useToast'
+import { vGlide } from '@shared/utils/glide'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import PasswordField from '@shared/components/common/PasswordField.vue'
@@ -391,6 +392,8 @@ const handleLogin = async () => {
   background: var(--color-surface-subtle);
   border-radius: var(--radius-md);
   margin-bottom: 18px;
+  --glide-radius: var(--radius-sm);
+  --glide-shadow: var(--shadow-rest);
 }
 
 .login-methods button {
@@ -411,6 +414,9 @@ const handleLogin = async () => {
   box-shadow: var(--shadow-rest);
   font-weight: 600;
 }
+
+/* The raised paper glides between the two methods (ink-paper.css). */
+.login-methods[data-glide] button[aria-pressed="true"] { background: transparent; box-shadow: none; }
 
 .login-methods button:disabled {
   cursor: not-allowed;

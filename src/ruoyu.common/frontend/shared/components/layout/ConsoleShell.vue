@@ -14,6 +14,9 @@
 
           <div class="cx-account cx-account--compact">
             <span class="cx-avatar" aria-hidden="true">{{ initial }}</span>
+            <button type="button" class="cx-skin cx-skin--compact" :aria-label="skinToggleLabel" :title="skinToggleLabel" @click="toggleSkin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8h2.1A4.3 4.3 0 0 0 21 10.7C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
+            </button>
             <button type="button" class="cx-signout" :disabled="busy" @click="logout">{{ busy ? '正在退出…' : '退出登录' }}</button>
           </div>
         </div>
@@ -43,6 +46,9 @@
               <b>{{ displayName || '管理员' }}</b>
               <small>平台管理员</small>
             </span>
+            <button type="button" class="cx-signout-icon cx-skin" :aria-label="skinToggleLabel" :title="skinToggleLabel" @click="toggleSkin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8h2.1A4.3 4.3 0 0 0 21 10.7C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
+            </button>
             <button type="button" class="cx-signout-icon" :disabled="busy" :aria-label="busy ? '正在退出…' : '退出登录'" :title="busy ? '正在退出…' : '退出登录'" @click="logout">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>
             </button>
@@ -125,6 +131,8 @@ export interface ConsoleSection {
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PortalUpdateNotice from './PortalUpdateNotice.vue'
 import { useConsoleSession } from '@shared/composables/useConsoleSession'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
+import { SKIN_OPTIONS } from '@shared/utils/portalSkin'
 
 const props = withDefaults(defineProps<{
   /** The Portal the console administers, for example 学生门户. */
@@ -136,6 +144,12 @@ const props = withDefaults(defineProps<{
   /** The console's areas, shown as the side navigation; the active one is kept in the URL hash. */
   sections?: ConsoleSection[]
 }>(), { sections: () => [] })
+
+// The console has room for one switch: it steps through the skins in picker order.
+const { skin, setSkin } = usePortalSkin()
+const nextSkin = computed(() => SKIN_OPTIONS[(SKIN_OPTIONS.findIndex(option => option.value === skin.value) + 1) % SKIN_OPTIONS.length])
+const skinToggleLabel = computed(() => `切换到${nextSkin.value.label}皮肤`)
+const toggleSkin = () => setSkin(nextSkin.value.value)
 
 const { state, displayName, notice, busy, refresh, signIn, logout, expire, fetch } =
   useConsoleSession({ landingPath: props.landingPath, apiBase: props.apiBase })
@@ -302,6 +316,25 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 
 .cx-signout:disabled { cursor: progress; opacity: 0.7; }
 
+.cx-skin--compact {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--paper-high);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.cx-skin--compact:hover {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+}
+
 .cx-side-portal,
 .cx-side-foot {
   display: none;
@@ -390,11 +423,14 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
     align-content: start;
     gap: 0;
     padding: 22px 14px 14px;
-    border-right: 1px solid rgba(0, 0, 0, 0.16);
+    border-right: 1px solid var(--rail-edge);
     border-bottom: 0;
+    /* The rail tokens: dark ink under 纸墨, white under 日知. Inside it, "paper" is the rail's own ink. */
+    --paper: var(--rail-paper);
+    --paper-high: var(--rail-paper-high);
     background:
-      radial-gradient(120% 60% at 110% 0%, color-mix(in srgb, var(--color-brand) 24%, transparent), transparent 55%),
-      linear-gradient(168deg, #1d2a24 0%, #17211c 72%);
+      radial-gradient(120% 60% at 110% 0%, color-mix(in srgb, var(--color-brand-deep) 24%, transparent), transparent 55%),
+      linear-gradient(168deg, var(--rail-bg-from) 0%, var(--rail-bg-to) 72%);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     color: var(--paper);
@@ -406,10 +442,10 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   .cx-seal {
     width: 34px;
     height: 34px;
-    border-color: rgba(243, 239, 230, 0.17);
+    border-color: rgb(var(--rail-ink-rgb) / 0.17);
     border-radius: 9px;
     background: color-mix(in srgb, var(--paper) 13%, transparent);
-    color: #fbf8f0;
+    color: var(--rail-paper-high);
     font-size: 17px;
   }
 
@@ -418,7 +454,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   .cx-brand-copy .cx-brand-en {
     display: block;
     margin-top: 3px;
-    color: rgba(243, 239, 230, 0.42);
+    color: rgb(var(--rail-ink-rgb) / 0.42);
     font-family: var(--font-mono);
     font-size: 8px;
     letter-spacing: 0.2em;
@@ -430,17 +466,17 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
     gap: 8px;
     margin: 26px 2px 14px;
     padding: 9px 10px;
-    border: 1px solid rgba(243, 239, 230, 0.11);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.11);
     border-radius: 9px;
-    background: rgba(255, 255, 255, 0.03);
-    color: rgba(243, 239, 230, 0.78);
+    background: rgb(var(--rail-wash-rgb) / 0.03);
+    color: rgb(var(--rail-ink-rgb) / 0.78);
     font-size: 12px;
     letter-spacing: 0.04em;
   }
 
   .cx-side-portal em {
     margin-left: auto;
-    color: rgba(243, 239, 230, 0.32);
+    color: rgb(var(--rail-ink-rgb) / 0.32);
     font-family: var(--font-mono);
     font-size: 8px;
     font-style: normal;
@@ -473,7 +509,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
     padding: 0 12px;
     border: 0;
     border-radius: 9px;
-    color: rgba(243, 239, 230, 0.6);
+    color: rgb(var(--rail-ink-rgb) / 0.6);
     font-size: 13.5px;
     letter-spacing: 0.02em;
   }
@@ -492,14 +528,14 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   }
 
   .cx-tab:hover {
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(243, 239, 230, 0.88);
+    background: rgb(var(--rail-wash-rgb) / 0.04);
+    color: rgb(var(--rail-ink-rgb) / 0.88);
   }
 
   .cx-tab[aria-current='page'] {
     border: 0;
-    background: rgba(255, 255, 255, 0.075);
-    color: #fbf8f0;
+    background: rgb(var(--rail-wash-rgb) / 0.075);
+    color: var(--rail-paper-high);
     font-weight: 500;
   }
 
@@ -509,19 +545,19 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   .cx-side-foot {
     display: block;
     padding-top: 14px;
-    border-top: 1px solid rgba(243, 239, 230, 0.1);
+    border-top: 1px solid rgb(var(--rail-ink-rgb) / 0.1);
   }
 
   .cx-side-foot .cx-account {
     padding: 7px 6px 7px 7px;
-    border: 1px solid rgba(243, 239, 230, 0.11);
+    border: 1px solid rgb(var(--rail-ink-rgb) / 0.11);
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.035);
+    background: rgb(var(--rail-wash-rgb) / 0.035);
   }
 
   .cx-side-foot .cx-avatar {
     background: color-mix(in srgb, var(--paper) 14%, transparent);
-    color: #fbf8f0;
+    color: var(--rail-paper-high);
   }
 
   .cx-account-copy {
@@ -534,7 +570,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 
   .cx-account-copy b {
     overflow: hidden;
-    color: rgba(243, 239, 230, 0.92);
+    color: rgb(var(--rail-ink-rgb) / 0.92);
     font-size: 13px;
     font-weight: 500;
     text-overflow: ellipsis;
@@ -542,7 +578,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   }
 
   .cx-account-copy small {
-    color: rgba(243, 239, 230, 0.45);
+    color: rgb(var(--rail-ink-rgb) / 0.45);
     font-size: 11px;
   }
 
@@ -555,13 +591,13 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: rgba(243, 239, 230, 0.6);
+    color: rgb(var(--rail-ink-rgb) / 0.6);
     cursor: pointer;
   }
 
   .cx-signout-icon:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
-    color: #fbf8f0;
+    background: rgb(var(--rail-wash-rgb) / 0.08);
+    color: var(--rail-paper-high);
   }
 
   .cx-signout-icon:disabled { cursor: progress; opacity: 0.6; }
@@ -629,9 +665,11 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   flex-direction: column;
   padding: 26px 26px 22px;
   overflow: hidden;
+  --paper: var(--rail-paper);
+  --paper-high: var(--rail-paper-high);
   background:
-    radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand) 30%, transparent), transparent 55%),
-    linear-gradient(168deg, #1d2a24 0%, #17211c 72%);
+    radial-gradient(120% 70% at 110% 0%, color-mix(in srgb, var(--color-brand-deep) 30%, transparent), transparent 55%),
+    linear-gradient(168deg, var(--rail-bg-from) 0%, var(--rail-bg-to) 72%);
   color: var(--paper);
 }
 
@@ -641,7 +679,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   inset: 0;
   pointer-events: none;
   opacity: 0.35;
-  background-image: linear-gradient(rgba(243, 239, 230, 0.04) 1px, transparent 1px);
+  background-image: linear-gradient(rgb(var(--rail-ink-rgb) / 0.04) 1px, transparent 1px);
   background-size: 100% 32px;
   mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 75%, transparent);
 }
@@ -653,7 +691,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   height: 42px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(243, 239, 230, 0.2);
+  border: 1px solid rgb(var(--rail-ink-rgb) / 0.2);
   border-radius: 11px;
   background: color-mix(in srgb, var(--paper) 12%, transparent);
   font-family: var(--font-display);
@@ -662,7 +700,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 
 .cx-gate-over {
   margin-top: 22px;
-  color: rgba(243, 239, 230, 0.45);
+  color: rgb(var(--rail-ink-rgb) / 0.45);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.2em;
@@ -687,7 +725,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   display: flex;
   gap: 12px;
   padding: 11px 0;
-  border-top: 1px solid rgba(243, 239, 230, 0.09);
+  border-top: 1px solid rgb(var(--rail-ink-rgb) / 0.09);
 }
 
 .cx-gate-icon {
@@ -697,8 +735,8 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(243, 239, 230, 0.85);
+  background: rgb(var(--rail-wash-rgb) / 0.06);
+  color: rgb(var(--rail-ink-rgb) / 0.85);
 }
 
 .cx-gate-list b {
@@ -710,7 +748,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 .cx-gate-list small {
   display: block;
   margin-top: 1px;
-  color: rgba(243, 239, 230, 0.55);
+  color: rgb(var(--rail-ink-rgb) / 0.55);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -719,7 +757,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
   display: none;
   margin-top: auto;
   padding-top: 22px;
-  color: rgba(243, 239, 230, 0.3);
+  color: rgb(var(--rail-ink-rgb) / 0.3);
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.18em;
@@ -816,5 +854,61 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 @media (prefers-reduced-motion: reduce) {
   .cx-gate-card { animation: none; }
   .cx-spinner { animation-duration: 2s; }
+}
+
+/* ---------- 日知 (rizhi) and 明窗 (mingchuang) skins ----------
+   The console keeps its side bar, set light (rice paper under 日知, white under 明窗) under the skin's
+   seal (cinnabar, or the indigo gradient tile); the current area sits on a soft wash of the role colour.
+   The rest follows the rail tokens. */
+@media (min-width: 1024px) {
+  :root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side {
+    background: var(--rail-bg-from);
+    box-shadow: none;
+  }
+
+  :root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-foot { border-top-color: var(--color-border-subtle); }
+}
+
+:root[data-skin="rizhi"] .cx-seal {
+  border: 0;
+  border-radius: 6px;
+  background: var(--seal);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px var(--rizhi-seal-rule);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+:root[data-skin="mingchuang"] .cx-seal {
+  border: 0;
+  border-radius: 10px;
+  background: var(--mingchuang-gradient);
+  color: #fff;
+  font-weight: 800;
+}
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-dot { background: var(--color-brand); }
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab { color: var(--color-text-secondary); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab:hover { background: var(--color-surface-subtle); color: var(--color-text-primary); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab::before { background: var(--color-brand); }
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-tab[aria-current='page'] {
+  background: color-mix(in srgb, var(--color-brand) 11%, #fff);
+  color: var(--color-brand);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-side-foot .cx-account {
+  border-color: transparent;
+  background: var(--color-surface-subtle);
+}
+
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .cx-avatar {
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-display);
 }
 </style>

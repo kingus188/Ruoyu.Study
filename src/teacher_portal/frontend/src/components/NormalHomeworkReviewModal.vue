@@ -127,18 +127,17 @@
       :initial-index="currentImageIndex"
     />
 
-    <HomeworkAnnotationEditor
+    <ImageAnnotationEditor
       v-if="annotationSourcePath && canManage"
       :visible="showAnnotationEditor"
-      :homework-id="homeworkId ?? ''"
-      :source-image-path="annotationSourcePath"
+      :page-key="annotationSourcePath"
+      :load-page="loadAnnotationPage"
+      :save-page="saveAnnotationPage"
       :thumbnail-url="buildImageUrl(annotationSourcePath, 'medium')"
-      :annotation="annotationFor(annotationSourcePath)"
       :image-index="annotationImageIndex"
       :image-count="homework?.detail?.imagePaths?.length ?? 0"
       @close="showAnnotationEditor = false"
       @navigate="navigateAnnotation"
-      @saved="handleAnnotationSaved"
     />
   </BaseDrawer>
 </template>
@@ -162,7 +161,7 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
-import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
+import ImageAnnotationEditor from './ImageAnnotationEditor.vue'
 import NudgeButton from './NudgeButton.vue'
 import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import { homeworkNudge, nudgeKey } from '@/utils/nudge'
@@ -173,7 +172,7 @@ const assignmentActive = ref(false)
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null; studentId?: string | null; studentName?: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
-const { fetchHomeworkDetail, reviewHomework } = useHomework()
+const { fetchHomeworkDetail, reviewHomework, saveHomeworkAnnotation } = useHomework()
 const { showToast } = useToast()
 const { getSubjectName } = useEnumOptions()
 const homework = ref<HomeworkListItem | null>(null)
@@ -297,7 +296,9 @@ const navigateAnnotation = (index: number) => {
   }
 }
 
+const staleAnnotationPaths = new Set<string>()
 const loadDetail = async (id: string) => {
+  staleAnnotationPaths.clear()
   loading.value = true
   const result = await fetchHomeworkDetail(id)
   homework.value = result.success ? result.data ?? null : null
@@ -320,6 +321,43 @@ const handleAssignmentSaved = async () => {
   emit('reviewed')
 }
 const handleAssignmentDeleted = () => { emit('reviewed'); emit('close') }
+
+async function loadAnnotationPage() {
+  const path = annotationSourcePath.value!
+  const detail = homework.value?.detail
+  if (detail && staleAnnotationPaths.has(path)) {
+    // Refresh only the conflicting image. Reloading the drawer would reset the teacher's grade and comments.
+    const result = await fetchHomeworkDetail(props.homeworkId!)
+    if (!result.success || !result.data?.detail?.imagePaths?.includes(path) || detail !== homework.value?.detail) {
+      throw new Error(result.message || '无法刷新批注')
+    }
+    const latest = result.data.detail.annotations?.find(item => item.sourceImagePath === path)
+    if (latest) handleAnnotationSaved(latest)
+    else detail.annotations = detail.annotations?.filter(item => item.sourceImagePath !== path)
+    staleAnnotationPaths.delete(path)
+  }
+  const annotation = annotationFor(path)
+  const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(path)}`)
+  if (!response.ok) throw new Error('Image unavailable')
+  return { image: await response.blob(), documentJson: annotation?.documentJson, editToken: annotation?.editToken }
+}
+
+async function saveAnnotationPage(documentJson: string, baseEditToken?: string) {
+  const path = annotationSourcePath.value!
+  const detail = homework.value?.detail
+  const result = await saveHomeworkAnnotation(props.homeworkId!, path, documentJson, baseEditToken)
+  if (detail !== homework.value?.detail) throw new Error('作业已切换')
+  if (!result.success || !result.data) {
+    const error = new Error(result.message)
+    if (result.errorCode === 'HOMEWORK_ANNOTATION_CONFLICT') {
+      staleAnnotationPaths.add(path)
+      error.name = 'AnnotationConflict'
+    }
+    throw error
+  }
+  handleAnnotationSaved(result.data)
+  return result.data.editToken
+}
 
 const handleAnnotationSaved = (saved: HomeworkAnnotation) => {
   const detail = homework.value?.detail
@@ -405,7 +443,7 @@ const submitReview = async () => {
 .thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-family: var(--font-mono); font-size: 10px; text-align: center; pointer-events: none; }
 .thumb-action { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
 .thumb-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: #fffdf8; }
+.thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: var(--color-on-accent); }
 .student-message { position: relative; margin: 14px 0 0; padding: 9px 14px 10px; border: 1px solid var(--color-accent-blue-border); border-radius: 3px var(--radius-md) var(--radius-md) var(--radius-md); background: var(--color-accent-blue-bg); }
 .student-message-label { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; color: var(--color-accent-blue); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
 .student-message-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

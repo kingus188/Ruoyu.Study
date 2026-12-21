@@ -380,9 +380,10 @@ onUnmounted(() => {
 <style scoped>
 :global(.drawer-overlay:has(> .tutor-source-drawer)) { z-index: 70; }
 .ai-tutor {
-  --tutor-tint: #e7efe9;
-  --tutor-tint-strong: #d6e4da;
-  --tutor-ring: rgba(47, 99, 80, .14);
+  --tutor-tint: var(--tint-brand);
+  --tutor-tint-strong: var(--tint-brand-strong);
+  --tutor-ring: color-mix(in srgb, var(--color-brand) 14%, transparent);
+  --tutor-mark-end: #24503f;
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-top: env(safe-area-inset-top);
   background: var(--color-surface); color: var(--color-text-primary); overscroll-behavior: contain; outline: none; animation: tutor-in .26s var(--ease-out-quart);
 }
@@ -442,8 +443,8 @@ onUnmounted(() => {
 .tutor-thread .tutor-column { display: flex; flex-direction: column; min-height: 100%; padding-block: 18px 28px; }
 .tutor-intro { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: auto 0; padding-bottom: 6vh; text-align: center; animation: tutor-rise .5s var(--ease-out-expo) both; }
 .tutor-intro h2 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 500; letter-spacing: .05em; line-height: 1.4; }
-.tutor-mark { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand) 62%, #24503f); color: var(--paper-high); box-shadow: 0 18px 34px -18px rgba(47, 99, 80, .7), inset 0 1px 0 rgba(255, 255, 255, .18); }
-.tutor-mark::before { content: ''; position: absolute; inset: -14px; z-index: -1; border-radius: 30px; background: radial-gradient(closest-side, rgba(47, 99, 80, .16), transparent); }
+.tutor-mark { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px; background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand) 62%, var(--tutor-mark-end)); color: var(--paper-high); box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--color-brand) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.tutor-mark::before { content: ''; position: absolute; inset: -14px; z-index: -1; border-radius: 30px; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-brand) 16%, transparent), transparent); }
 .tutor-message { display: flex; flex-direction: column; margin-bottom: 30px; font-size: 15px; line-height: 1.9; }
 /* A follow-up re-renders the saved turns; only the newest question and reply animate in, so the thread does not flash. */
 .tutor-message:nth-last-of-type(-n + 2) { animation: tutor-message-in .26s var(--ease-out-quart); }
@@ -501,7 +502,7 @@ onUnmounted(() => {
 .tutor-field textarea::placeholder { color: var(--color-text-muted); font-size: 15px; }
 .tutor-attach { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: background-color .16s ease, color .16s ease; }
 .tutor-attach:hover:not(:disabled) { background: var(--tutor-tint); color: var(--color-brand); }
-.tutor-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-brand); color: var(--paper-high); box-shadow: 0 8px 18px -10px rgba(47, 99, 80, .9); cursor: pointer; transition: background-color .18s ease, transform .18s var(--ease-out-quart), box-shadow .18s ease; }
+.tutor-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-brand); color: var(--paper-high); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--color-brand) 90%, transparent); cursor: pointer; transition: background-color .18s ease, transform .18s var(--ease-out-quart), box-shadow .18s ease; }
 .tutor-send:hover:not(:disabled) { background: var(--color-brand-light); transform: translateY(-1px); }
 .tutor-send:active:not(:disabled) { transform: scale(.94); }
 .tutor-send:disabled { background: var(--color-surface-subtle); color: var(--color-text-muted); box-shadow: none; cursor: default; }
@@ -519,7 +520,7 @@ onUnmounted(() => {
 .tutor-no-student { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; }
 .tutor-no-student h2 { margin-top: 8px; font-family: var(--font-display); font-size: 24px; font-weight: 500; }
 .tutor-no-student p { color: var(--color-text-tertiary); font-size: 14px; }
-.tutor-button { min-height: 44px; margin-top: 6px; padding: 9px 22px; border: 0; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font: inherit; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(47, 99, 80, .9); transition: background-color .18s ease; }
+.tutor-button { min-height: 44px; margin-top: 6px; padding: 9px 22px; border: 0; border-radius: var(--radius-full); background: var(--color-brand); color: var(--paper-high); font: inherit; cursor: pointer; box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--color-brand) 90%, transparent); transition: background-color .18s ease; }
 .tutor-button:hover { background: var(--color-brand-light); }
 
 /* Leave confirmation */
@@ -581,4 +582,6 @@ button:disabled { cursor: default; }
   .tutor-reasoning summary strong.is-live { animation: none; background: none; color: var(--color-brand); }
   .tutor-spinner { animation-duration: 2.4s; }
 }
+/* 日知 and 明窗: the mark ends on the role's deep colour instead of paper's dark green. */
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .ai-tutor { --tutor-mark-end: var(--color-brand-deep); }
 </style>

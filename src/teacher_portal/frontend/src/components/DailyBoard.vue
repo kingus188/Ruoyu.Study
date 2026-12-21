@@ -1,6 +1,6 @@
 <template>
   <section class="daily-board" aria-label="日常：全班学生">
-    <nav class="dz-tabs" role="tablist" aria-label="每日学习模块">
+    <nav v-glide="'line'" class="dz-tabs" role="tablist" aria-label="每日学习模块">
       <button
         v-for="tab in tabs"
         :key="tab.id"
@@ -33,6 +33,7 @@
         <!-- Summary: yesterday at a glance, the class trend and three filtering numbers. -->
         <section class="dz-hero" aria-label="昨日汇总">
           <div class="dz-hero-main">
+            <RizhiLandscape v-if="rizhi" class="rizhi-scene" tone="dai" :width="300" :height="124" :sun-x="246" :sun-y="34" />
             <div>
               <div class="dz-kicker">{{ hero.kicker }}</div>
               <div class="dz-big" :class="{ 'dz-big--ok': hero.total > 0 && hero.done === hero.total }">
@@ -85,7 +86,7 @@
         </section>
 
         <div class="dz-toolbar">
-          <div class="dz-filters" role="group" aria-label="筛选">
+          <div v-glide class="dz-filters" role="group" aria-label="筛选">
             <button v-for="item in filters" :key="item.id" type="button" class="dz-filter" :class="{ on: filter === item.id }" :aria-pressed="filter === item.id" @click="setFilter(item.id)">
               {{ item.label }}<span>{{ item.count }}</span>
             </button>
@@ -262,6 +263,7 @@ import { ref, computed, watch } from 'vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
+import { vGlide } from '@shared/utils/glide'
 import { useAuth } from '@/composables/useAuth'
 import { useDailyRoster } from '@/composables/useDailyRoster'
 import { planSegments } from '@/composables/useVocabulary'
@@ -278,6 +280,8 @@ import { studentLink, type NudgeRequest } from '@/composables/useNudge'
 import CreateTaskModal from './CreateTaskModal.vue'
 import NudgeButton from './NudgeButton.vue'
 import VocabularyCheckInMonth from './VocabularyCheckInMonth.vue'
+import RizhiLandscape from '@shared/components/layout/RizhiLandscape.vue'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
 
 type Module = 'vocabulary' | 'listening'
 interface WeekDay { date: string; state?: string | null; label: string; className?: string; height?: number }
@@ -299,6 +303,8 @@ interface Stat { label: string; value: number | string; of?: number; unit: strin
 
 const { students, selectStudent, apiFetch } = useAuth()
 const module = ref<Module>('vocabulary')
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
 // Read only the visible module; opening Daily must not fan out both full class rosters.
 const vocabulary = useDailyRoster<VocabularyRosterRow>('/api/admin/vocabulary/roster', computed(() => module.value === 'vocabulary'))
 const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', computed(() => module.value === 'listening'))
@@ -542,7 +548,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-tab:hover { color: var(--color-text-secondary); }
 .dz-tab.on { color: var(--color-text-primary); }
 .dz-tab.on small { color: var(--color-brand); }
-.dz-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-brand); }
+.dz-tabs:not([data-glide]) .dz-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-brand); }
 .dz-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .dz-asof { margin-left: auto; padding-bottom: 13px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
 
@@ -596,12 +602,15 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
 /* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
-.dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; }
-.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
+.dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; --glide-bg: var(--color-brand); }
+.dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color .2s var(--ease-out-quart); }
 .dz-filter span { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .dz-filter:hover { background: var(--color-surface-subtle); }
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
+/* The ink pill glides to the chosen filter (ink-paper.css); the label turns light in step with it. */
+.dz-filters[data-glide] .dz-filter.on { background: transparent; }
+.dz-filter span { transition: color var(--glide-duration, .2s) var(--ease-out-expo); }
 
 /* roster: cards on a narrow board, a table once the board itself is 884px wide */
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }
@@ -690,6 +699,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 @container daily-board (min-width: 620px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* A tablet in portrait: the summary spans the full width, so yesterday's result and the seven-day trend sit
+   side by side as on a wide screen instead of stacking into the left half and leaving the right half empty. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .dz-hero-main { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: end; column-gap: 28px; padding: 22px 26px 20px; }
+  .dz-trend { padding-left: 24px; border-left: 1px dashed var(--color-border); }
+  .dz-tb-track { height: 72px; }
+}
 @media (min-width: 900px) {
   .dz-hero { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); }
   .dz-hero-main { padding: 22px 26px 20px; }
@@ -766,6 +782,62 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-go :deep(.nudge-chip) { gap: 3px; padding: 0 9px; }
   .rr-edit { padding: 0 10px; }
 }
+/* ---------- 日知 skin ----------
+   The roster stays a wall of student cards at every width (no container table), each card that needs
+   attention topped with a cinnabar or amber bar. Yesterday's summary is a 黛蓝 landscape card; on a
+   wide desktop it moves into a context column on the right. */
+:root[data-skin="rizhi"] .daily-board { container: none; }
+:root[data-skin="rizhi"] .dz-hero { border-color: var(--color-border-subtle); border-radius: var(--radius-xl); }
+:root[data-skin="rizhi"] .dz-hero-main { position: relative; isolation: isolate; overflow: hidden; background: transparent; }
+:root[data-skin="rizhi"] .rizhi-scene { z-index: -2; top: auto; height: 132px; }
+/* In the bottom band the sun would sit on the last bar of the week chart. */
+@media (max-width: 1279px) { :root[data-skin="rizhi"] .rizhi-scene :deep(.rizhi-sun) { display: none; } }
+:root[data-skin="rizhi"] .dz-hero-main::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, .94) 0, rgba(255, 255, 255, .82) 45%, rgba(255, 255, 255, .35) 100%); }
+:root[data-skin="rizhi"] .dz-big b { color: var(--color-brand); }
+:root[data-skin="rizhi"] .dz-big--ok b { color: var(--color-accent-green); }
+:root[data-skin="rizhi"] .dz-avatar { background: var(--role-accent-soft); color: var(--color-brand); }
+:root[data-skin="rizhi"] .dz-tb-track { background: rgba(255, 255, 255, .7); }
+:root[data-skin="rizhi"] .dz-tb-track i { background: var(--color-brand-lighter); }
+:root[data-skin="rizhi"] .dz-stat.on { background: var(--role-accent-soft); }
+:root[data-skin="rizhi"] .dz-stat-value b { color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .dz-stat--warn b { color: var(--color-accent-yellow); }
+:root[data-skin="rizhi"] .dz-stat--bad b { color: var(--color-accent-red); }
+:root[data-skin="rizhi"] .roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+:root[data-skin="rizhi"] .rr { border-color: var(--color-border-subtle); border-radius: var(--radius-lg); padding: 16px 18px; }
+:root[data-skin="rizhi"] .rr:has(.rr-flag--bad) { box-shadow: inset 0 3px 0 var(--color-accent-red), var(--shadow-rest); }
+:root[data-skin="rizhi"] .rr:has(.rr-flag--warn):not(:has(.rr-flag--bad)) { box-shadow: inset 0 3px 0 var(--gold), var(--shadow-rest); }
+:root[data-skin="rizhi"] .rr-name b { font-family: var(--font-display); font-size: 16px; }
+:root[data-skin="rizhi"] .rr-nums { border-top-style: solid; border-top-color: var(--color-border-subtle); }
+:root[data-skin="rizhi"] .rr-num b { color: var(--color-text-primary); }
+:root[data-skin="rizhi"] .rr-num--ok b { color: var(--color-accent-green); }
+:root[data-skin="rizhi"] .rr-num--warn b { color: var(--color-accent-yellow); }
+:root[data-skin="rizhi"] .rr-num--bad b { color: var(--color-accent-red); }
+:root[data-skin="rizhi"] .rr-bar { height: 6px; border-radius: 3px; }
+:root[data-skin="rizhi"] .rr-edit { border-color: color-mix(in srgb, var(--color-brand) 28%, var(--color-border)); }
+:root[data-skin="rizhi"] .rr-edit:hover { border-color: var(--color-brand); background: var(--role-accent-soft); }
+@media (min-width: 560px) {
+  :root[data-skin="rizhi"] .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  :root[data-skin="rizhi"] .daily-board { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 26px; align-items: start; }
+  :root[data-skin="rizhi"] .daily-board > * { grid-column: 1; }
+  :root[data-skin="rizhi"] .daily-board > .dz-tabs { grid-column: 1 / -1; }
+  :root[data-skin="rizhi"] .daily-board > .dz-hero { grid-column: 2; grid-row: 2 / -1; position: sticky; top: 0; margin-bottom: 0; }
+  :root[data-skin="rizhi"] .dz-hero,
+  :root[data-skin="rizhi"] .dz-hero-main { grid-template-columns: minmax(0, 1fr); }
+  :root[data-skin="rizhi"] .dz-hero-main { padding: 22px 22px 20px; }
+  :root[data-skin="rizhi"] .dz-hero-main::after { background: linear-gradient(180deg, rgba(255, 255, 255, .45) 0, rgba(255, 255, 255, .25) 64px, rgba(255, 255, 255, .7) 100px, #fff 124px); }
+  :root[data-skin="rizhi"] .dz-hero-main .rizhi-scene { top: 0; height: 124px; bottom: auto; }
+  :root[data-skin="rizhi"] .dz-big b { font-size: 50px; }
+  :root[data-skin="rizhi"] .dz-trend { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px dashed var(--color-border); }
+  :root[data-skin="rizhi"] .dz-tb-track { height: 56px; background: var(--color-surface-subtle); }
+  :root[data-skin="rizhi"] .dz-hero-stats { border-left: 0; border-top: 1px solid var(--color-border-subtle); }
+  :root[data-skin="rizhi"] .dz-stat { padding: 12px 22px; }
+}
+@media (min-width: 1560px) {
+  :root[data-skin="rizhi"] .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
   .dz-asof { display: none; }
@@ -775,5 +847,57 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .dz-stat { padding: 12px; }
   .dz-stat-value b { font-size: 22px; }
   .dz-stat-sub { overflow: visible; margin-top: 2px; line-height: 1.45; white-space: normal; text-overflow: clip; text-wrap: pretty; }
+}
+
+/* ---------- 明窗 (mingchuang) ----------
+   The summary: yesterday's count and the week's bars on a full-width indigo banner, the three
+   filtering numbers as separate white cards below it, and the module tabs as pills on the canvas. */
+:root[data-skin="mingchuang"] .dz-tabs { width: 100%; align-items: center; padding: 0; background: transparent; }
+:root[data-skin="mingchuang"] .dz-tabs > .dz-tab { flex: none; min-height: 40px; padding: 0 16px; }
+:root[data-skin="mingchuang"] .dz-tab b { font-size: 15px; font-weight: 700; }
+:root[data-skin="mingchuang"] .dz-asof { padding-bottom: 0; }
+
+:root[data-skin="mingchuang"] .dz-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+:root[data-skin="mingchuang"] .dz-hero-main { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--radius-lg); color: #fff; background: var(--mingchuang-gradient); box-shadow: 0 18px 36px -22px color-mix(in srgb, var(--color-brand) 85%, transparent); }
+:root[data-skin="mingchuang"] .dz-hero-main::after { content: ""; position: absolute; z-index: -1; right: -60px; top: -90px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255, 255, 255, .07); pointer-events: none; }
+:root[data-skin="mingchuang"] .dz-hero-main .dz-kicker { color: rgba(255, 255, 255, .8); }
+:root[data-skin="mingchuang"] .dz-big b { font-weight: 800; color: #fff; }
+:root[data-skin="mingchuang"] .dz-big i,
+:root[data-skin="mingchuang"] .dz-big small { color: rgba(255, 255, 255, .75); }
+:root[data-skin="mingchuang"] .dz-hero-main .dz-avatar { background: rgba(255, 255, 255, .18); color: #fff; }
+:root[data-skin="mingchuang"] .dz-face i { box-shadow: 0 0 0 2px var(--color-brand); }
+:root[data-skin="mingchuang"] .dz-face.s-done i { background: #34d399; }
+:root[data-skin="mingchuang"] .dz-face.s-missed i { background: #fb7185; }
+:root[data-skin="mingchuang"] .dz-face.s-missed .dz-avatar { box-shadow: 0 0 0 2px var(--color-brand), 0 0 0 3.5px #fda4af; }
+:root[data-skin="mingchuang"] .dz-face em { color: rgba(255, 255, 255, .78); }
+:root[data-skin="mingchuang"] .dz-hero-note { color: rgba(255, 255, 255, .88); }
+:root[data-skin="mingchuang"] .dz-hero-note b { color: #fff; }
+:root[data-skin="mingchuang"] .dz-hero-note .text-link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+:root[data-skin="mingchuang"] .dz-tb b { color: #fff; }
+:root[data-skin="mingchuang"] .dz-tb em { color: rgba(255, 255, 255, .72); }
+:root[data-skin="mingchuang"] .dz-tb-track { background: rgba(255, 255, 255, .16); }
+:root[data-skin="mingchuang"] .dz-tb-track i { background: rgba(255, 255, 255, .88); }
+:root[data-skin="mingchuang"] .dz-tb.is-today b,
+:root[data-skin="mingchuang"] .dz-tb.is-today em { color: #fff; }
+:root[data-skin="mingchuang"] .dz-tb.is-today .dz-tb-track i { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .95) 0 3px, rgba(255, 255, 255, .45) 3px 6px); }
+:root[data-skin="mingchuang"] .dz-hero-main :focus-visible { outline-color: #fff; }
+
+:root[data-skin="mingchuang"] .dz-hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; border: 0; background: transparent; }
+:root[data-skin="mingchuang"] .dz-stat { padding: 16px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
+:root[data-skin="mingchuang"] .dz-stat + .dz-stat { border-left: 1px solid var(--color-border); }
+:root[data-skin="mingchuang"] .dz-stat:not(.dz-stat--static):hover { border-color: color-mix(in srgb, var(--color-brand) 30%, var(--color-border)); box-shadow: var(--shadow-hover); background: var(--color-surface-elevated); }
+:root[data-skin="mingchuang"] .dz-stat.on { border-color: var(--color-brand); background: var(--tint-brand); }
+:root[data-skin="mingchuang"] .dz-stat.on::after { display: none; }
+:root[data-skin="mingchuang"] .dz-stat-value b { font-weight: 800; }
+:root[data-skin="mingchuang"] .dz-filters { --glide-bg: var(--color-brand); }
+:root[data-skin="mingchuang"] .dz-avatar { background: var(--role-accent-soft); color: var(--color-brand); }
+
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .dz-hero-main { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: end; column-gap: 28px; padding: 24px 28px 22px; }
+}
+
+@media (max-width: 559px) {
+  :root[data-skin="mingchuang"] .dz-hero-stats { gap: 8px; }
+  :root[data-skin="mingchuang"] .dz-stat { padding: 12px; border-radius: var(--radius-md); }
 }
 </style>

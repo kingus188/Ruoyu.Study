@@ -362,11 +362,11 @@ const handleImageClick = () => {
 .subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
 .subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
+.subject-pill.chemistry { background: var(--color-accent-plum-bg); color: var(--color-accent-plum); border-color: var(--color-accent-plum-border); }
 .subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
+.subject-pill.politics { background: var(--color-accent-violet-bg); color: var(--color-accent-violet); border-color: var(--color-accent-violet-border); }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
 

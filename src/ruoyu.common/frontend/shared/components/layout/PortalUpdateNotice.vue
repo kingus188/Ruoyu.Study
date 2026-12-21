@@ -176,6 +176,24 @@ button:active { transform: scale(0.96); }
 .release-enter-from { opacity: 0; transform: translateY(-6px) scale(0.98); }
 .release-leave-to { opacity: 0; transform: scale(0.98); }
 
+/* 日知 and 明窗: the notice follows the role colour. Paper keeps the fixed ink green above. */
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .release-notice {
+  border-color: var(--tint-brand-border);
+  background: linear-gradient(135deg, var(--tint-brand), var(--paper-high) 62%);
+  box-shadow: var(--shadow-hover);
+}
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .release-mark {
+  background: linear-gradient(150deg, var(--color-brand-light), var(--color-brand-deep));
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 80%, transparent);
+}
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .release-later:hover { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .release-update {
+  background: var(--color-brand);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-brand) 90%, transparent);
+}
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) .release-update:hover { background: var(--color-brand-deep); }
+:root:is([data-skin="rizhi"], [data-skin="mingchuang"]) button:focus-visible { outline-color: var(--color-brand-lighter); }
+
 @keyframes release-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .release-enter-active, .release-leave-active, button { transition: none; }

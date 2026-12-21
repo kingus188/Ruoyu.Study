@@ -237,3 +237,77 @@ test('the viewer takes touch swipes for paging and leaves vertical scrolling and
   assert.match(component, /\.detail-image-wrapper\.paper \{[^}]*touch-action: pan-y pinch-zoom;/)
   assert.match(fs.readFileSync(uploadFile, 'utf8'), /\.photo-sending \{[^}]*position: absolute;/)
 })
+
+test('renamed identical files stop locally and history matches avoid page uploads', async () => {
+  const p = archive(async url => {
+    if (url.endsWith('/check')) return ok([{ kind: 'existing', position: 2, sourcePosition: 3, archiveId: 'original' }])
+    throw new Error('unexpected transfer')
+  })
+  try {
+    const a = new File(['first'], 'a.jpg', { type: 'image/jpeg' })
+    p.ui.changePhotos([a, new File(['first'], 'renamed.jpg', { type: 'image/jpeg' })])
+    await p.ui.draft.value.scanning
+    assert.match(await p.html(), /与本次第 1 页相同/)
+    await p.ui.save()
+    assert.equal(p.calls.length, 0)
+    p.ui.changePhotos([a, new File(['second'], 'b.jpg', { type: 'image/jpeg' })])
+    await p.ui.save()
+    assert.equal(p.calls.length, 1)
+    const check = JSON.parse(p.calls[0].options.body)
+    assert.equal(check.destination, 'exam')
+    assert.equal(check.hashes[0].length, 64)
+    assert.match(await p.html(), /第 3 页/)
+    assert.match(await p.html(), /查看原试卷/)
+    assert.equal(p.ui.photos.value.length, 2)
+  } finally { p.dispose() }
+})
+
+test('explicit reuse skips the known page and lost responses replay the same manifest and UUID', async () => {
+  const commits = []
+  const p = archive(async (url, init) => {
+    if (url.endsWith('/check')) return ok([{ kind: 'reuse', position: 1, sourcePosition: 1, archiveId: 'source', imageId: 'known' }])
+    if (url.endsWith('/policy')) return ok(policy)
+    if (url.endsWith('/worksheet-pages')) return ok({ imageId: 'fresh' })
+    if (init.method === 'PUT') {
+      commits.push({ url, body: JSON.parse(init.body) })
+      if (commits.length === 1) throw new Error('lost response')
+      return ok({})
+    }
+    return ok(exam(2))
+  })
+  try {
+    p.ui.changePhotos([photo('a.png', 32), photo('b.png', 42)])
+    await p.ui.save()
+    assert.match(await p.html(), /确认复用 1 张照片/)
+    assert.equal(commits.length, 0)
+    p.ui.draft.value.confirm()
+    await p.ui.save()
+    await p.ui.save()
+    assert.equal(p.calls.filter(c => c.url.endsWith('/check')).length, 1)
+    assert.equal(p.calls.filter(c => c.url.endsWith('/worksheet-pages')).length, 1)
+    assert.deepEqual(commits[0], commits[1])
+    assert.deepEqual(commits[0].body.pages, ['known', 'fresh'])
+    assert.deepEqual(commits[0].body.reuse, [{ imageId: 'known', archiveId: 'source' }])
+  } finally { p.dispose() }
+})
+
+test('a late duplicate after failed preflight keeps the draft and changing order clears conflicts', async () => {
+  const p = archive(async (url, init) => {
+    if (url.endsWith('/check')) throw new Error('offline')
+    if (url.endsWith('/policy')) return ok(policy)
+    if (url.endsWith('/worksheet-pages')) return ok({ imageId: init.body.name })
+    return new Response(JSON.stringify({ errorCode: 'DUPLICATE_PAGES', matches: [
+      { kind: 'existing', position: 2, sourcePosition: 4, archiveId: 'winner' },
+    ] }), { status: 409 })
+  })
+  try {
+    p.ui.changePhotos([photo('a.png', 32), photo('b.png', 42)])
+    const id = p.ui.admissionId.value
+    await p.ui.save()
+    assert.equal(p.ui.photos.value.length, 2)
+    assert.match(await p.html(), /第 4 页/)
+    p.ui.changePhotos([...p.ui.photos.value].reverse())
+    assert.notEqual(p.ui.admissionId.value, id)
+    assert.equal(p.ui.draft.value.matches.length, 0)
+  } finally { p.dispose() }
+})

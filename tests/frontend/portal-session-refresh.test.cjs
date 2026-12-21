@@ -337,12 +337,14 @@ for (const p of portals) {
 
   test(`${p.dir}: a logout while /me is in flight is not undone by its late answer`, async () => {
     let answer
-    const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
-      : new Promise(resolve => { answer = () => resolve(me(p)) }))
+    // Only /me is held; logout's own request (dropping the agent-question grant) answers at once.
+    const h = authHarness(p, url => url.includes('auth/me') ? new Promise(resolve => { answer = () => resolve(me(p)) })
+      : url.includes('check-teacher') ? json(200, { isTeacher: false }) : json(200, {}))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh')
     const restoring = h.auth.restoreSession()
     await vue.nextTick()
     h.auth.logout()
+    assert.equal(h.requests.filter(r => r.url.includes('agent-questions/forget') && r.init.method === 'POST').length, 1)
     answer()
     await restoring
     assert.equal(h.auth.isLoggedIn.value, false)
@@ -360,7 +362,7 @@ for (const p of portals) {
     const h = authHarness(p, url => url.includes('check-teacher') ? json(200, { isTeacher: false })
       : url.includes('password-login') ? json(200, { success: true, accessToken: second, refreshToken: 'account-2-refresh',
         userInfo: { userId: 'account-2', authMethod: 'Password', subjects: [2] }, isTeacher: p.role === 'teacher', studentLookupConfirmed: true, students: [], hasStudent: false })
-      : new Promise(resolve => { answer = () => resolve(me(p)) }))
+      : url.includes('auth/me') ? new Promise(resolve => { answer = () => resolve(me(p)) }) : json(200, {}))
     h.storage.set(p.access, jwt(3600)); h.storage.set(p.refresh, 'stored-refresh'); h.storage.set(p.data, cached('account-1'))
     const restoring = h.auth.restoreSession()
     await vue.nextTick()
@@ -417,3 +419,32 @@ test('LoginLanding disables sign-in and says the session is being restored while
   assert.match(button(busy), />正在恢复登录…</)
   assert.match(busy, /aria-live="polite"[^>]*>检测到上次的登录，正在自动恢复</)
 })
+
+for (const [portal, handle] of [['teacher', 'teacherPortalSession'], ['student', 'userPortalSession']]) {
+  test(portal + ' managed renewal uses a browser binding and never persists a refresh credential', async () => {
+    const old = jwt(-10), fresh = jwt(7200), id = 'a'.repeat(32)
+    const f = fixture(portal, { [keys[portal][0]]: old, [handle]: id })
+    const { renewSession } = loadModule()
+    const renew = () => renewSession(portal, old, './api/auth/refresh', f.request, f.storage)
+    f.respond(() => {
+      const response = json(200, { success: true, accessToken: fresh })
+      response.headers.set('X-Portal-Session', id)
+      return response
+    })
+    await Promise.all([renew(), renew(), renew()])
+    assert.equal(f.calls.length, 1)
+    const { init } = f.calls[0]
+    assert.equal(init.credentials, 'same-origin')
+    assert.equal(init.headers['X-Portal-Session'], id)
+    assert.equal(init.body, '{}')
+    assert.equal(f.map.get(f.access), fresh)
+    assert.equal(f.map.has(f.refresh), false)
+    f.map.set(f.access, old)
+    f.respond(() => {
+      f.map.clear()
+      return json(200, { success: true, accessToken: fresh })
+    })
+    assert.equal((await renew()).status, 'rejected')
+    assert.equal(f.map.size, 0)
+  })
+}

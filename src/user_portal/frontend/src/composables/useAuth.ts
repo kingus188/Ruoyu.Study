@@ -2,7 +2,7 @@ import type { EmendaRequestInit } from '@shared/types/emenda'
 import { hasDualPortalAccess } from '@shared/utils/portalAccess'
 import { switchPortal } from '@shared/utils/portalSwitch'
 import { ref, provide, computed } from 'vue'
-import { requestLogin } from '@shared/utils/login'
+import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { Student, UserInfo, LoginCredentials, LoginResponse, JwtPayload, PendingAction } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -175,6 +175,7 @@ export function useAuth() {
     const data = await requestLogin<LoginResponse>(credentials, path => `/${path}`, signal)
     signal?.throwIfAborted()
 
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'student')
     sessionGeneration++
     studentLanding.value = 'checking'
     isLoggedIn.value = true
@@ -187,10 +188,15 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('authToken', data.accessToken)
     }
-    if (data.refreshToken) {
+    if (data.portalSession) {
+      localStorage.setItem('userPortalSession', data.portalSession)
+      localStorage.removeItem('userRefreshToken')
+    } else if (data.refreshToken) {
+      localStorage.removeItem('userPortalSession')
       localStorage.setItem('userRefreshToken', data.refreshToken)
     } else {
       localStorage.removeItem('userRefreshToken')
+      localStorage.removeItem('userPortalSession')
     }
     saveUserData()
 
@@ -200,6 +206,12 @@ export function useAuth() {
   }
 
   const logout = () => {
+    const session = localStorage.getItem('userPortalSession')
+    endBrowserSession(session, '/')
+    // Managed logout already removes both bindings. A second call could race the revoked bearer.
+    if (!session && authToken.value) void fetch('/api/agent-questions/forget', {
+      method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
+    }).catch(() => undefined)
     sessionGeneration++
     dualPortalAccess.value = false
     studentLanding.value = 'ready'
@@ -213,6 +225,7 @@ export function useAuth() {
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
     localStorage.removeItem('userRefreshToken')
+    localStorage.removeItem('userPortalSession')
     localStorage.removeItem(USER_DATA_KEY)
   }
 
@@ -252,6 +265,7 @@ export function useAuth() {
       authToken.value = null
       localStorage.removeItem('authToken')
       localStorage.removeItem('userRefreshToken')
+      localStorage.removeItem('userPortalSession')
       localStorage.removeItem(USER_DATA_KEY)
     },
     signal: options.signal ?? undefined,
@@ -313,7 +327,7 @@ export function useAuth() {
 
   const restoreSession = async () => {
     const stored = localStorage.getItem('authToken')
-    if (!stored && !localStorage.getItem('userRefreshToken')) return
+    if (!stored && !localStorage.getItem('userRefreshToken') && !localStorage.getItem('userPortalSession')) return
 
     const session = {
       portal: 'student' as const,
@@ -323,6 +337,7 @@ export function useAuth() {
       expired: () => {
         localStorage.removeItem('authToken')
         localStorage.removeItem('userRefreshToken')
+        localStorage.removeItem('userPortalSession')
         localStorage.removeItem(USER_DATA_KEY)
         authToken.value = null
         isLoggedIn.value = false

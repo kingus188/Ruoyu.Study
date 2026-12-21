@@ -21,6 +21,14 @@ For Ruoyu.Study images deployed to `192.168.55.10`, use the release date in `Asi
 
 Pin the tagged image in the service startup script. In the deployment record, pair the exact image reference with the full Gitee `master` commit SHA used to build it and the image ID verified on the running container.
 
+### Portal API runtime
+
+Keep both API Dockerfiles on the same ASP.NET Core patch, Ubuntu release and OCI index digest. A cached `aspnet:10.0` may resolve to an earlier patch. Run `python3 tests/deployment/test-portal-api-runtime.py` after updating the pins. Before promotion, compare `dotnet --list-runtimes` in each candidate with the running API, including builds that override `ASPNET_IMAGE`. Stop on an unexpected downgrade and record the resolved digest and runtime versions.
+
+### Portal web runtime
+
+Keep both frontend Dockerfiles on the same Nginx version, Alpine release and OCI index digest. Use that exact base when packaging existing portal assets offline. Run `python3 tests/deployment/test-console-nginx.py` and `python3 tests/deployment/test-console-nginx-runtime.py -v` with Docker before promotion. Compare `nginx -v` in each candidate with the running portal before cutover. Stop on an unexpected downgrade. Record the base digest and observed versions together with the portal source and image IDs.
+
 ## Agreed test release and handoff workflow
 
 - **GitHub: publish RC versions for testing.** Use a new `vX.Y.Z-rc.N` tag for each changed candidate and the owning repository's image publication pipeline. Do not publish a stable release solely to deliver a test build. Never reuse an RC tag for different code or advance `latest` with an RC.
@@ -97,6 +105,22 @@ Apply only rows affected by the change. Deploy compatible additive contracts fir
 - Before rollback, check whether the previous application can read the current schema and configuration. If it cannot, stop affected writes and use the approved restore/forward-fix procedure; swapping the image alone is not a rollback.
 - Stop downstream rollout on failed readiness, authentication/ownership regressions, persistence failures or failed required business checks. Report the failing service, current state and recovery result; never report partial rollout as complete.
 
+## Exam scoring and PDF acceptance
+
+Promote Emenda schema 44 and extraction v27 before the Portal APIs and frontends for section scoring. Check an overall-only paper, an incomplete split, zero and fractional marks, stale update rejection, and teacher subject enforcement. Verify the two browser tests in tests/frontend for exam archives against built portals. Open a downloaded PDF and check page order, marks and scores. Compare the original page hashes before and after export. Keep exports private and out of source control.
+
+## Manually reviewed exam images
+
+Keep the ordered page receipts and original bytes from the signed [exam archive](../src/user_portal/docs/modules/ExamArchive.md). Use the teacher portal's **在线批改** or its authorized [page annotation endpoint](../src/ruoyu.common/docs/bff-shared/MistakeReviewBff.md#teacher-exam-archive) for all grading marks. Read the current document and edit token before saving. Reload on conflict. Never flatten marks onto the paper, upload a graded replacement or change the archive page list during grading. Use original coordinates for every question crop.
+
+For an authorized offline import targeting Emenda schema 43–44 and extraction v26–v27, use [the offline image checks](../script/ops/emenda_exam_images.py) before writing any files or rows. Recheck the generators against the deployed Emenda revision on upgrade. The helper supports one composed PNG per question with regions stacked in reading order.
+
+1. Capture the ordered page IDs and digests before grading. Verify page IDs and paths with `exam_page`. Use `question_image` for the picture handle and `picture_target` for its storage target. Preserve source IDs across page and region records.
+2. Pass the original ID and digest pairs as `archived_pages` to `validate_review` alongside the final sources, questions, item records and staged crops. Include the retained-file manifest used for full-size images. Recheck the original page list under the archive lock. Stop on any mismatch. Keep student records and image bytes out of this repository.
+3. After publication, read the exam analysis and the bound job through the authorized service. Match item IDs, pending states and counts. Read each original page and each item's thumbnail, detail, fullscreen and original links. Compare original byte counts and SHA-256 digests with the staged files. A successful object read alone leaves service ownership and path checks untested. Do not confirm or remove questions as a smoke test.
+
+Run `python3 tests/contracts/test_emenda_exam_images.py` for synthetic regression coverage. These checks only cover writers using the helper. They do not intercept arbitrary SQL.
+
 ## Existing tooling and enforcement limits
 
 `docs/deploy-test/scripts/rebuild-and-test.sh --environment test` is a **test-only full rebuild**. The environment argument is required before any Docker/configuration/database action; `production`, missing values and unknown arguments are rejected. It is an operator declaration, not host attestation: verify the actual target independently.
@@ -106,3 +130,13 @@ The script stops the business stack before building, uses some floating image de
 The repository does not currently provide a platform-wide automated production promotion controller. Production execution must follow the recorded artifacts and procedures above; this policy does not claim that every rule is enforced by CI or Docker. Existing product publication triggers remain owned by each repository. Any workflow that can publish a prerelease to a stable alias must be corrected before that release is published.
 
 See the [test deployment guide](deploy-test/DEPLOY-AND-TEST.md) and [deployment boundary tests](../tests/deployment/README.md).
+
+## Managed portal sessions
+
+Optional for same-origin HTTPS portals. Defaults to disabled. Back up the databases, launch configuration, edge routes and prior images. Apply [schema.sql](../src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/Sessions/schema.sql) once. Both portal APIs need the same PostgreSQL store with schema usage and table DML only. Supply the same ConnectionStrings__PortalSession and PortalSession__Key (32 random bytes in Base64) from protected storage. Set PortalSession__Enabled=true in both APIs. Existing identity issuer, app credentials and context settings are reused. Keep the key stable across replicas and restarts. Never log cookies, bearer tokens, connection strings or request bodies.
+
+Preserve Origin, Sec-Fetch-Site, X-Portal-Session and Set-Cookie. Forward __Host-ruoyu-session only to each portal's password-login, sms-login, refresh, sso, session/logout and agent-questions selection/forget endpoints. Strip it before forwarding to other services including Chat. Keep the existing browser handoff and context cookies separate. Deploy APIs before web bundles. Previously signed-in clients retain their legacy flow until a new login.
+
+For a database with the original absolute_until column, run [upgrade-issuer-lifetime.sql](../src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/Sessions/upgrade-issuer-lifetime.sql) as the schema owner before either API upgrade. It queues already expired grants for revocation, preserves live sessions and keeps a compatibility column with an infinite default for old binaries. Repeat after both APIs are upgraded to cover concurrent sign-ins from old binaries. Fresh installations use schema.sql alone. Before rolling back to binaries that require the old column, fence and drain managed grants, add the column if absent and restore the previous schema and APIs. Rolled-back users must sign in again.
+
+Verify rotation after the former seven-day boundary, rejection of expired or revoked issuer credentials, a login without a browser refresh token, one rotation for concurrent portal and Chat requests, closed-tab use, multi-portal switching, logout during renewal and a drained revocation queue. On rollback fence active grants and drain revocations before reverting the portals and cookie rules. Managed clients must sign in again. Preserve the schema and encryption key until all grants and pending revocations have expired.

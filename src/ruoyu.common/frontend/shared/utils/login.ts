@@ -1,5 +1,45 @@
 import type { LoginCredentials, LoginOptions, LoginSuccess } from '@shared/types/auth'
 
+const capability = 'browser-session-enabled'
+const headers = { 'X-Browser-Session': '1' }
+let pendingLogout: Promise<void> | undefined
+
+async function updateBrowserSession(logout: boolean): Promise<void> {
+  try {
+    await fetch('/oauth2/session/bootstrap' + (logout ? '/logout' : ''), {
+      method: 'POST', headers, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+      keepalive: logout, signal: AbortSignal.timeout(5000),
+    })
+  } catch {
+    // A failed handoff leaves the browser in the pending state. Never repeat a grant.
+  } finally {
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel('browser-session')
+      channel.postMessage('changed')
+      channel.close()
+    }
+  }
+}
+
+export function endBrowserSession(session?: string | null, prefix = '/'): void {
+  if (session) {
+    // Start the server-side fence before discarding the browser's local handles.
+    const revoke = fetch(prefix + 'api/auth/session/logout', {
+      method: 'POST', credentials: 'same-origin', keepalive: true, redirect: 'error',
+      headers: { 'X-Portal-Session': session }, signal: AbortSignal.timeout(10000),
+    })
+    for (const key of ['authToken', 'teacherAuthToken', 'teacherRefreshToken', 'userRefreshToken',
+      'userData', 'teacherData', 'userPortalSession', 'teacherPortalSession', 'teacherSubjects',
+      'lastSelectedStudentId', 'teacherSelectedSubject', 'teacherLastSelectedStudentId']) localStorage.removeItem(key)
+    localStorage.setItem('portal-session-ended', String(Date.now()))
+    pendingLogout = revoke.then(response => {
+      if (!response.ok) throw new Error('Sign-out failed')
+    }).catch(() => {
+      window.alert('服务器退出未确认，请检查网络并重新登录后退出。')
+    }).then(() => updateBrowserSession(true))
+  } else if (localStorage.getItem(capability) === '1') pendingLogout = updateBrowserSession(true)
+}
+
 const invalidResponse = '服务器响应异常，请稍后重试'
 
 export class SmsLoginDisabledError extends Error {
@@ -36,7 +76,9 @@ export async function requestLoginOptions(
   signal: AbortSignal,
 ): Promise<LoginOptions> {
   signal.throwIfAborted()
-  const response = await fetch(resolveUrl('api/auth/login-options'), { cache: 'no-store', signal })
+  if (pendingLogout) await pendingLogout
+  const response = await fetch(resolveUrl('api/auth/login-options'), { cache: 'no-store', headers, signal })
+  if (response.headers?.get('X-Browser-Session') === '1') localStorage.setItem(capability, '1')
   signal.throwIfAborted()
   if (response.status !== 200) throw new Error(invalidResponse)
   const data = await readJson(response, signal)
@@ -87,11 +129,12 @@ export async function requestLogin<T>(
     throw new Error(passwordMode ? '请输入账号和密码' : '请输入手机号和验证码')
   }
 
+  if (pendingLogout) await pendingLogout
   let response: Response
   try {
     response = await fetch(resolveUrl(`api/auth/${passwordMode ? 'password' : 'sms'}-login`), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers, 'X-Portal-Session': 'managed' },
       body: JSON.stringify(body),
       signal,
     })
@@ -138,6 +181,24 @@ export async function requestLogin<T>(
   const subjects = (info as { subjects?: unknown }).subjects
   if (subjects != null && (!Array.isArray(subjects) || subjects.some(subject => typeof subject !== 'number'))) {
     throw new Error(invalidResponse)
+  }
+  const managed = response.headers?.get('X-Portal-Session')
+  if (managed && /^[a-f0-9]{32}$/.test(managed)) {
+    result.portalSession = managed
+    const previous = localStorage.getItem('portal-session-account')
+    if (previous && previous !== info.userId) {
+      for (const key of ['authToken', 'teacherAuthToken', 'teacherRefreshToken', 'userRefreshToken',
+        'userData', 'teacherData', 'userPortalSession', 'teacherPortalSession', 'teacherSubjects',
+        'lastSelectedStudentId', 'teacherSelectedSubject', 'teacherLastSelectedStudentId']) localStorage.removeItem(key)
+      localStorage.setItem('portal-session-ended', String(Date.now()))
+    }
+    localStorage.setItem('portal-session-account', info.userId)
+  }
+  const handoff = response.headers?.get('X-Browser-Session')
+  if (handoff === '1' || handoff === 'unavailable') {
+    localStorage.setItem(capability, '1')
+    await updateBrowserSession(handoff === 'unavailable')
+    signal?.throwIfAborted()
   }
   return data as LoginSuccess<T>
 }

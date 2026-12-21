@@ -11,6 +11,26 @@ namespace WebApi.Tests;
 public sealed class ExamArchiveTests
 {
     [Fact]
+    public async Task AnnotationsAreReadOnlyAndRequireStudentMapping()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        foreach (var suffix in new[] { "pages/1/annotation", "annotations/summary" })
+        {
+            var resource = $"exams/{Guid.NewGuid()}/{suffix}";
+            var path = $"/api/students/{student}/{resource}";
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/students/{Guid.NewGuid()}/{resource}")).StatusCode);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PutAsJsonAsync(path, new { })).StatusCode);
+            factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Get, resource, null, false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
+            (await client.GetAsync(path)).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
     public async Task WorksheetArchiveSignsOnlyMappedRequestsAndCannotStartAnalysis()
     {
         using var factory = new AiTutorFactory();
@@ -30,6 +50,29 @@ public sealed class ExamArchiveTests
             .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
         (await client.PutAsJsonAsync(root + relative, manifest)).EnsureSuccessStatusCode();
         Assert.Single(factory.Emenda.Invocations);
+    }
+
+    [Fact]
+    public async Task PageCheckRequiresMappingAndSavePreservesConflict()
+    {
+        using var factory = new AiTutorFactory();
+        var student = Guid.NewGuid();
+        factory.Students.Add(new StudentInfo { Id = student.ToString() });
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", AiTutorFactory.Token());
+        var query = new { destination = "exam", hashes = new[] { new string('a', 64) } };
+        const string check = "worksheet-pages/check";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/students/{Guid.NewGuid()}/{check}", query)).StatusCode);
+        Assert.Empty(factory.Emenda.Invocations);
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Post, check, It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("{}"u8.ToArray(), "application/json"));
+        (await client.PostAsJsonAsync($"/api/students/{student}/{check}", query)).EnsureSuccessStatusCode();
+        var resource = $"exams/{Guid.NewGuid()}";
+        factory.Emenda.Setup(c => c.CollectionAsync(student, HttpMethod.Put, resource, It.IsAny<HttpContent>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmendaCollectionResponse("""{"errorCode":"DUPLICATE_PAGES"}"""u8.ToArray(), "application/json", 409));
+        var conflict = await client.PutAsJsonAsync($"/api/students/{student}/{resource}", new { pages = new[] { Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Contains("DUPLICATE_PAGES", await conflict.Content.ReadAsStringAsync());
     }
 
     [Fact]

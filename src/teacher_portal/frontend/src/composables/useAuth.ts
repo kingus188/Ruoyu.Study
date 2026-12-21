@@ -1,5 +1,5 @@
 import { ref, provide, computed } from 'vue'
-import { requestLogin } from '@shared/utils/login'
+import { endBrowserSession, requestLogin } from '@shared/utils/login'
 import type { Ref } from 'vue'
 import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
@@ -144,6 +144,7 @@ export function useAuth() {
       throw new Error('该账号暂无教师权限')
     }
 
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('agent-source', 'teacher')
     sessionGeneration++
     isLoggedIn.value = true
     authToken.value = data.accessToken
@@ -171,10 +172,15 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('teacherAuthToken', data.accessToken)
     }
-    if (data.refreshToken) {
+    if (data.portalSession) {
+      localStorage.setItem('teacherPortalSession', data.portalSession)
+      localStorage.removeItem('teacherRefreshToken')
+    } else if (data.refreshToken) {
+      localStorage.removeItem('teacherPortalSession')
       localStorage.setItem('teacherRefreshToken', data.refreshToken)
     } else {
       localStorage.removeItem('teacherRefreshToken')
+      localStorage.removeItem('teacherPortalSession')
     }
     saveTeacherData()
 
@@ -182,6 +188,12 @@ export function useAuth() {
   }
 
   const logout = () => {
+    const session = localStorage.getItem('teacherPortalSession')
+    endBrowserSession(session, '/teacher/')
+    // Managed logout already removes both bindings. A second call could race the revoked bearer.
+    if (!session && authToken.value) void fetch(apiUrl('api/agent-questions/forget'), {
+      method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + authToken.value },
+    }).catch(() => undefined)
     sessionGeneration++
     isLoggedIn.value = false
     userInfo.value = null
@@ -197,6 +209,7 @@ export function useAuth() {
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('teacherAuthToken')
     localStorage.removeItem('teacherRefreshToken')
+    localStorage.removeItem('teacherPortalSession')
     localStorage.removeItem(TEACHER_DATA_KEY)
     localStorage.removeItem(TEACHER_SUBJECTS_KEY)
     localStorage.removeItem(SELECTED_SUBJECT_KEY)
@@ -236,6 +249,7 @@ export function useAuth() {
       authToken.value = null
       localStorage.removeItem('teacherAuthToken')
       localStorage.removeItem('teacherRefreshToken')
+      localStorage.removeItem('teacherPortalSession')
       localStorage.removeItem(TEACHER_DATA_KEY)
     },
     signal: options.signal ?? undefined,
@@ -255,7 +269,7 @@ export function useAuth() {
   const restoreSession = async () => {
     teacherProfileConfirmed.value = false
     const stored = localStorage.getItem('teacherAuthToken')
-    if (!stored && !localStorage.getItem('teacherRefreshToken')) return
+    if (!stored && !localStorage.getItem('teacherRefreshToken') && !localStorage.getItem('teacherPortalSession')) return
 
     const session = {
       portal: 'teacher' as const,
@@ -265,6 +279,7 @@ export function useAuth() {
       expired: () => {
         localStorage.removeItem('teacherAuthToken')
         localStorage.removeItem('teacherRefreshToken')
+        localStorage.removeItem('teacherPortalSession')
         localStorage.removeItem(TEACHER_DATA_KEY)
         localStorage.removeItem(TEACHER_SUBJECTS_KEY)
         localStorage.removeItem(SELECTED_SUBJECT_KEY)

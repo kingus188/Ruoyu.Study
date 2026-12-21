@@ -46,6 +46,9 @@
     </div>
 
     <template v-else>
+      <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
+        :key="[userInfo?.userId, selectedStudent.id, authToken].join(':')"
+        :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" :launch="agentLaunch" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
       <template v-if="activeTab === 'mistakes' && collection === 'reports'">
         <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
@@ -63,12 +66,13 @@
         <template #select-student>
           <button v-if="!selectedStudent" class="ip-panel select-for-upload" @click="openStudentSelector">选择学生后上传错题</button>
         </template>
-        <template #upload="{ files, busy, percent, uploadStatus, admission, error, change, submit }">
+        <template #upload="{ files, busy, percent, uploadStatus, admission, error, change, submit, duplicates, confirmReuse }">
           <WorksheetPhotoUpload :key="selectedStudent?.id" ref="capture" v-model:draft="worksheetDraft" :files="files" :busy="busy" :percent="percent" :upload-status="uploadStatus"
+            :duplicates="duplicates" @confirm-reuse="confirmReuse" @open-existing="worksheetArchive?.openById($event)"
             :receipt="admission" :error="error" @change="change" @submit="submitWorksheet(submit)" />
         </template>
         <template #processing="{ openWorksheet, archiveRefresh, options }">
-          <WorksheetArchive v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
+          <WorksheetArchive ref="worksheetArchive" v-if="selectedStudent && options?.enabled && options.worksheetArchives" :key="selectedStudent.id"
             :student-id="selectedStudent.id" :fetcher="apiFetch" :revision="archiveRefresh" @open="openWorksheet" />
           <RecordList v-show="uploads?.totalCount" ref="uploads" category="pending" embedded compact-empty
             :extraction-jobs="[]" @upload-statuses="uploadStatuses = $event"
@@ -79,8 +83,12 @@
         </template>
       </MistakeBook>
 
-      <div v-if="activeTab === 'homework'" class="ip-page">
-        <div class="page-overline">
+      <PracticeTask v-if="practiceLink && selectedStudent?.id===practiceLink.studentId" :id="practiceLink.id"
+        :student-id="practiceLink.studentId" :fetcher="apiFetch" @close="practiceLink=null" />
+      <div v-if="activeTab === 'homework'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="作业与批阅" eyebrow-en="HOMEWORK" title="作业"
+          :sub="homeworkHint" />
+        <div v-else class="page-overline">
           <span class="cn">作业与批阅</span>
           <span lang="en">HOMEWORK</span>
         </div>
@@ -91,8 +99,11 @@
         />
       </div>
 
-      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession }">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'daily'" ref="vocabPageRef" class="ip-page" :class="{ 'is-session': desktop && dailyModule === 'vocabulary' && vocabularySession, 'rizhi-page': rizhi, 'rizhi-daily': rizhiAside }">
+        <RizhiPageHead v-if="rizhi" eyebrow="学习手记" eyebrow-en="DAILY JOURNAL" sub="学贵有恒，今天也积累一点。">
+          {{ greeting }}<template v-if="selectedStudent?.name">，<mark>{{ selectedStudent.name }}</mark></template>
+        </RizhiPageHead>
+        <div v-else class="page-overline">
           <span class="cn">每日学习</span>
           <span lang="en">DAILY</span>
         </div>
@@ -102,7 +113,7 @@
           <TextbookAudio />
         </section>
         <section v-else class="vocabulary-area" aria-label="背单词">
-          <nav class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
+          <nav v-glide="'line'" class="vocabulary-tabs" role="tablist" aria-label="词汇功能">
             <button type="button" role="tab" :aria-selected="vocabularySection === 'learning'" :class="{ active: vocabularySection === 'learning' }" @click="setVocabularySection('learning')">今日</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'plans'" :class="{ active: vocabularySection === 'plans' }" @click="setVocabularySection('plans')">学习计划</button>
             <button type="button" role="tab" :aria-selected="vocabularySection === 'statistics'" :class="{ active: vocabularySection === 'statistics' }" @click="setVocabularySection('statistics')">统计</button>
@@ -114,6 +125,9 @@
           </div>
           <VocabularyStats v-else embedded />
         </section>
+        <RizhiDailyAside v-if="rizhiAside" class="rizhi-daily-aside" :student-id="selectedStudent?.id || ''"
+          :student-name="selectedStudent?.name || ''" :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+          :can-switch="students.length > 1" @students="openStudentSelector" @homework="openHomeworkFromAside" />
       </div>
 
       <AiTutor
@@ -126,8 +140,9 @@
         @exit="activeTab = tabBeforeTutor"
       />
 
-      <div v-else-if="activeTab === 'me'" class="ip-page">
-        <div class="page-overline">
+      <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
+        <RizhiPageHead v-if="rizhi" eyebrow="学生账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" />
+        <div v-else class="page-overline">
           <span class="cn">学生账号</span>
           <span lang="en">ACCOUNT</span>
         </div>
@@ -173,6 +188,9 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
+import { request as practiceRequest } from '@shared/components/practice/practice'
+import { providePractice } from '@shared/components/practice/feed'
 import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from 'vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
 import StudentNotebook from './components/StudentNotebook.vue'
@@ -180,6 +198,8 @@ import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
 import WorksheetArchive from './components/WorksheetArchive.vue'
 import ExamArchive from './components/ExamArchive.vue'
 import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
+import { useAgentContext } from '@shared/composables/useAgentContext'
+import AgentQuestions from '@shared/components/AgentQuestions.vue'
 import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
 import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
@@ -204,9 +224,13 @@ import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
 import { parseStudentLink, stripStudentLink, type StudentLink } from '@shared/utils/studentLink'
+import { vGlide } from '@shared/utils/glide'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
+import { usePortalSkin } from '@shared/composables/usePortalSkin'
+import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
+import RizhiDailyAside from './components/RizhiDailyAside.vue'
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics'
@@ -231,6 +255,10 @@ const {
   apiFetch, isLoggedIn, userInfo, authToken, hasStudent, students, selectedStudent, openStudentSelector, showStudentSelector,
   showLogin, isRestoringSession, restoreSession, studentLanding, dualPortalAccess, retryStudentLanding, enterTeacherPortal, pendingAction, logout, selectStudent,
 } = useAuth()
+
+const agentLaunch = useAgentContext('student', () => [
+  authToken.value, userInfo.value?.userId, selectedStudent.value?.id, null, isRestoringSession.value,
+])
 const landingMessage = computed(() => ({
   ready: '', checking: '',
   noAccess: '当前账号暂无可用站点',
@@ -240,6 +268,7 @@ const landingMessage = computed(() => ({
 })[studentLanding.value])
 const { showToast } = useToast()
 const capture = ref<InstanceType<typeof WorksheetPhotoUpload> | null>(null)
+const worksheetArchive = ref<InstanceType<typeof WorksheetArchive> | null>(null)
 const worksheetDraft = shallowRef<File[]>([])
 const collection = ref<'book' | 'exams' | 'reports'>('book')
 const reports = ref<InstanceType<typeof AnalysisReports> | null>(null)
@@ -269,9 +298,19 @@ function startResubmission(status: string) {
   else showToast('错题分析服务暂不可用，请稍后再试。', 'warning')
 }
 const desktop = useMediaQuery(DESKTOP_QUERY)
+// 日知 skin: journal headings on the main pages and, on a wide desktop, a context column beside 日常.
+const { skin } = usePortalSkin()
+const rizhi = computed(() => skin.value === 'rizhi')
+const wideDesktop = useMediaQuery('(min-width: 1280px)')
+const rizhiAside = computed(() => rizhi.value && wideDesktop.value && !vocabularySession.value)
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  return hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
+})
 
 // 作业 badge: tasks waiting for the student to submit. The mounted homework page publishes it
 // from its list response, so only login/student changes away from that page need a count query.
+const practiceBadge = providePractice(() => isLoggedIn.value ? selectedStudent.value?.id : undefined, apiFetch, false)
 const { pendingCount: homeworkBadge, refreshHomeworkBadge } = useHomeworkBadge()
 
 const activeTab = ref<TabId>('mistakes')
@@ -288,16 +327,30 @@ async function refreshMistakes() {
 const refreshPage = computed(() => activeTab.value === 'mistakes' ? refreshMistakes
   : activeTab.value === 'homework' ? homework.value?.refreshPage : undefined)
 
-const workspaceMounted = computed(() => activeTab.value === 'mistakes' || !!worksheetSubmission.value)
+// Keep the admission UUID, duplicate confirmations and page receipts with an unsaved selection.
+const workspaceMounted = computed(() => activeTab.value === 'mistakes' || worksheetDraft.value.length > 0 || !!worksheetSubmission.value)
 const { count: mistakeBadge, uploadStatuses } = useMistakeBadge(
   () => isLoggedIn.value && studentLanding.value === 'ready' ? selectedStudent.value?.id : undefined,
   () => userInfo.value?.userId, workspaceMounted, apiFetch,
 )
 
+// The hint is the line under the page title in the 明窗 top bar.
+const tabHints: Record<string, string> = {
+  tutor: '拍题或打字，老师一步步讲解',
+  mistakes: '错题本、考试档案与学情分析',
+  homework: '布置、提交与批阅',
+  daily: '背单词、每日知识点与听课文',
+  me: '账号、关联学生与外观',
+}
+const homeworkHint = computed(() => {
+  const pending = homework.value?.pendingHomework
+  return pending ? `当前范围内 ${pending} 项待提交` : tabHints.homework
+})
 const tabs = computed(() => baseTabs.map(tab => ({
   ...tab,
+  hint: tab.id === 'homework' ? homeworkHint.value : tabHints[tab.id],
   badgeDescription: tab.id === 'mistakes' && mistakeBadge.value ? `${mistakeBadge.value} 条上传记录处理失败` : undefined,
-  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value : undefined,
+  badge: tab.id === 'mistakes' ? mistakeBadge.value : tab.id === 'homework' ? homeworkBadge.value + practiceBadge.value : undefined,
 })))
 const tabBeforeTutor = ref<TabId>('mistakes')
 const tutorSessionKey = computed(() => isLoggedIn.value && studentLanding.value === 'ready' && selectedStudent.value && userInfo.value
@@ -332,8 +385,36 @@ const linkedHomeworkId = useLinkedHomework()
 
 // A restored session signs in from saved data first and re-reads the account with /me, which picks
 // the default student again; the link waits for that so its student choice is not overwritten.
+const practiceLink = ref<{id:string;studentId:string}|null>(null)
+const practiceUrl = new URLSearchParams(window.location.search)
+let locator = practiceUrl.get('practice')
+if (locator) {
+  practiceUrl.delete('practice')
+  window.history.replaceState(window.history.state,'',window.location.pathname+(practiceUrl.size?'?'+practiceUrl:'')+window.location.hash)
+}
+watch(() => [isLoggedIn.value, selectedStudent.value?.id], () => { practiceLink.value = null }, {flush:'sync'})
+async function resolvePractice(token:string) {
+  const owner = userInfo.value?.userId
+  for (const student of students.value) {
+    try {
+      const task = await practiceRequest<{id:string}>({studentId:student.id,fetcher:apiFetch},'resolve',{token})
+      if (!isLoggedIn.value || owner!==userInfo.value?.userId) return
+      selectStudent(student)
+      activeTab.value='homework'
+      practiceLink.value={id:task.id,studentId:student.id}
+      return
+    } catch { /* A locator only resolves for the student who owns the paper. */ }
+  }
+  window.alert('无法打开此试卷，请检查登录账号或重新扫码。')
+}
 let restoringForLink = true
 const applyStudentLink = (): boolean => {
+  if (locator && isLoggedIn.value && studentLanding.value==='ready' && !restoringForLink) {
+    const token=locator
+    locator=null
+    void resolvePractice(token)
+    return true
+  }
   const link = pendingLink.value
   if (!link || !isLoggedIn.value || studentLanding.value !== 'ready' || restoringForLink) return false
   pendingLink.value = null
@@ -387,6 +468,12 @@ const setTab = (tab: string) => {
   // 听课文 resumes the remembered lesson on mount; unlock audio inside this tap so phones allow it.
   if (tab === 'daily' && dailyModule.value === 'listening') unlockTextbookAudio()
   activeTab.value = tab as TabId
+}
+
+// 日知 aside on 日常: 全部 opens the homework page, a task opens that task there.
+const openHomeworkFromAside = (id: string | null) => {
+  if (id) linkedHomeworkId.value = id
+  setTab('homework')
 }
 
 async function openSourceExam(id: string) {
@@ -519,6 +606,18 @@ const dismissTip = () => {
 .ip-page.is-session :deep(.screening),
 .ip-page.is-session :deep(.notebook-page) { padding: 0; margin: 0; border: 0; background: transparent; }
 
+/* 日知 skin, wide desktop: 日常 takes a context column on the right; the session view keeps its own layout. */
+.ip-page.rizhi-daily:not(.is-session) {
+  max-width: 1280px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: 28px;
+  align-items: start;
+}
+.ip-page.rizhi-daily:not(.is-session) > :not(.rizhi-daily-aside) { grid-column: 1; }
+.ip-page.rizhi-daily:not(.is-session) > .rizhi-daily-aside { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 0; }
+
 .vocabulary-tabs {
   display: flex;
   align-items: center;
@@ -553,7 +652,7 @@ const dismissTip = () => {
   font-weight: 600;
 }
 
-.vocabulary-tabs button.active::after {
+.vocabulary-tabs:not([data-glide]) button.active::after {
   content: "";
   position: absolute;
   left: 0;

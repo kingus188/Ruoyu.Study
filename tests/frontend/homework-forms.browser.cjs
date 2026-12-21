@@ -33,7 +33,10 @@ async function checkLayout(page, drawer, viewport) {
   await drawer.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(animation => animation.effect.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))))
   const box = await drawer.boundingBox()
   assert(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, 'drawer stays inside the viewport: ' + JSON.stringify(box))
-  if (viewport.width >= 768) assert.equal(Math.round(box.width), 620, 'creation and editing share a stable desktop width')
+  // Editing keeps a 620px form; creation adds a 300px preview column from 1024px.
+  const wide = viewport.width >= 1024 && await drawer.evaluate(el => el.classList.contains('homework-create-drawer'))
+  if (viewport.width >= 768) assert.equal(Math.round(box.width), wide ? Math.min(960, viewport.width - 48) : 620, 'stable desktop drawer width')
+  if (wide) assert(await drawer.locator('.task-compose-aside').isVisible(), 'creation shows its preview beside the form')
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow')
   assert(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth), 'no drawer overflow')
   for (const selector of ['.drawer-header', '.drawer-footer']) {

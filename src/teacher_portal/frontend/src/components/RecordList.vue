@@ -18,7 +18,7 @@
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="(isHomeworkBoard || isMistakeBook) && teacherSubjects.length > 1" class="subject-selector">
+    <div v-if="(isHomeworkBoard || (isMistakeBook && !practiceReady)) && teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
           v-for="(option, index) in filteredSubjectOptions"
@@ -48,13 +48,25 @@
     </div>
 
     <template v-else>
+    <PracticeBook v-if="activeCategory === 'mistake' && selectedStudent && isLoggedIn"
+      :key="selectedStudent.id" ref="practiceBook" teacher
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
+    <template v-if="activeCategory !== 'mistake' || !practiceReady">
+    <div v-if="isHomeworkBoard" class="rp rp-type">
+      <label>作业类型
+        <select class="ip-select" v-model="practiceType">
+          <option value="all">全部作业</option><option value="ordinary">普通作业</option>
+          <option value="practice">错题重练</option>
+        </select>
+      </label>
+    </div>
     <!-- Homework heading, a one-line to-do summary and the status filter; all read from the loaded page. -->
     <div v-if="isHomeworkBoard" class="board-head">
       <div class="board-title">
         <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
         <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
       </div>
-      <div class="status-filter" role="group" aria-label="按状态筛选">
+      <div v-glide class="status-filter" role="group" aria-label="按状态筛选">
         <button
           v-for="filter in homeworkFilters"
           :key="filter.value"
@@ -70,22 +82,11 @@
       </div>
     </div>
 
-    <div v-if="isMistakeBook" class="section-head">
-      <h2 class="section-title">{{ sectionSubjectName }}</h2>
+    <div v-if="isMistakeBook" class="section-head ip-section-head">
+      <h2 class="section-title ip-section-title">{{ sectionSubjectName }}</h2>
       <span v-if="archiveGrade" class="section-count">共 {{ countsUnknown ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
-    <MistakeWorksheetPrint
-      v-if="isMistakeBook && recordList.length"
-      :key="`${selectedStudent?.id}:${selectedSubject}`"
-      ref="worksheetPrinter"
-      :fetcher="apiFetch"
-      :student-id="selectedStudent?.id || ''"
-      :records="recordList"
-      :student-name="selectedStudent?.name"
-      :subject-name="sectionSubjectName"
-      :load-all="loadAllMistakeRecordsForPrint"
-    />
 
     <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
     <div class="record-list-container">
@@ -101,14 +102,14 @@
           description="选择年级后即可查看该学生的错题。"
         />
         <EmptyState
-          v-else-if="recordList.length === 0 && isHomeworkBoard && !listError"
+          v-else-if="homeworkGroups.length === 0 && isHomeworkBoard && !listError"
           key="empty-homework"
           icon="inbox"
           title="当前学生暂无作业"
           description="可以新建通用作业或打卡任务。"
         />
         <EmptyState
-          v-else-if="recordList.length === 0 && !listError"
+          v-else-if="isMistakeBook && recordList.length === 0 && !listError"
           key="empty"
           :icon="emptyStateIcon"
           :title="emptyStateTitle"
@@ -119,9 +120,11 @@
             <h3 class="group-header" :class="`group-${group.value}`">
               <i class="group-dot" aria-hidden="true"></i>
               <span>{{ group.label }}</span>
-              <span class="group-count">{{ group.items.length }}</span>
+              <span class="group-count">{{ group.items.length + group.practice.length }}</span>
             </h3>
             <div class="group-items">
+              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" teacher
+                @open="practiceId = task.id" />
               <HomeworkCard
                 v-for="item in group.items"
                 :key="item.id"
@@ -157,13 +160,14 @@
     </div>
 
     <ListPagination
-      v-if="totalPages > 1"
+      v-if="totalPages > 1 && (isMistakeBook || !practiceOnly)"
       :current-page="currentPage"
       :total-pages="totalPages"
       :label="isHomeworkBoard ? '作业分页' : '错题分页'"
       @change="goToPage"
     />
 
+    </template>
     </template>
 
     <ImagePreview
@@ -181,7 +185,16 @@
       :loading="detailLoading" :error="detailError" @retry="selectedRecord && openDetail(selectedRecord)"
       @close="showImagePreview ? showImagePreview = false : closeDetail()"
       @open-preview="openDetailPreview"
-    />
+    >
+      <template #practice>
+        <PracticeActions v-if="practiceBook && practiceRow" detail :row="practiceRow"
+          :busy="practiceBook.busy" :error="practiceBook.error"
+          @toggle="practiceBook?.toggle($event)" @history="practiceBook?.history($event)" />
+      </template>
+    </RecordDetail>
+
+    <PracticeTask v-if="practiceId && selectedStudent" :id="practiceId" teacher
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @close="closePractice" />
 
     <CreateTaskModal
       :visible="showCreateTask"
@@ -210,6 +223,10 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
+import PracticeCard from '@shared/components/practice/PracticeCard.vue'
+import { usePractice } from '@shared/components/practice/feed'
+
 import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
@@ -227,11 +244,13 @@ import TaskProgressModal from './TaskProgressModal.vue'
 import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
-import MistakeWorksheetPrint from '@shared/components/data/MistakeWorksheetPrint.vue'
+import PracticeBook from '@shared/components/practice/PracticeBook.vue'
+import PracticeActions from '@shared/components/practice/PracticeActions.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
 import { resolveImageUrl } from '@shared/utils/url'
+import { vGlide } from '@shared/utils/glide'
 
 interface CategoryFilter {
   value: string
@@ -298,20 +317,28 @@ const homeworkGroupOf = (item: RecordItem): HomeworkGroup => {
   if (item.taskType === 'PeriodicCheckIn') return 'ongoing'
   return item.status === '2' ? 'submitted' : item.status === '3' ? 'reviewed' : 'ongoing'
 }
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+  () => isHomeworkBoard.value && isLoggedIn.value ? selectedStudent.value?.id : undefined,
+)
+const regularRows = computed(() => practiceOnly.value ? [] : recordList.value)
+const practiceRows = computed(() => practiceFeed.value.filter(r => selectedSubject.value == null || r.subject === Number(selectedSubject.value)))
+const practiceGroup = (state:string): HomeworkGroup => state === 'pending' ? 'ongoing' :
+  ['completed','canceled'].includes(state) ? 'reviewed' : 'submitted'
 const homeworkFilters = computed(() => {
   const counts = { submitted: 0, ongoing: 0, reviewed: 0 }
-  recordList.value.forEach(item => { counts[homeworkGroupOf(item)]++ })
+  practiceRows.value.forEach(item => { counts[practiceGroup(item.state)]++ })
+  regularRows.value.forEach(item => { counts[homeworkGroupOf(item)]++ })
   return [
-    { value: 'all' as const, label: '全部', count: recordList.value.length },
+    { value: 'all' as const, label: '全部', count: regularRows.value.length + practiceRows.value.length },
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
 })
 /** Waiting submissions first, then overdue work the student has not handed in. */
 const homeworkSummary = computed(() => {
-  if (isLoading.value || recordList.value.length === 0) return ''
-  const waiting = recordList.value.filter(item => homeworkGroupOf(item) === 'submitted').length
+  if (isLoading.value || homeworkFilters.value[0]!.count === 0) return ''
+  const waiting = homeworkFilters.value[1]!.count
   const now = Date.now()
-  const overdue = recordList.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
+  const overdue = regularRows.value.filter(item => item.taskType !== 'PeriodicCheckIn' && item.status === '1'
     && typeof item.deadline === 'string' && !!item.deadline && new Date(item.deadline).getTime() < now).length
   const parts = [waiting ? `${waiting} 份待批阅` : '没有待批阅的作业']
   if (overdue) parts.push(`${overdue} 份已过截止未提交`)
@@ -319,8 +346,8 @@ const homeworkSummary = computed(() => {
 })
 const homeworkGroups = computed(() => (Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[])
   .filter(value => homeworkFilter.value === 'all' || homeworkFilter.value === value)
-  .map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], items: recordList.value.filter(item => homeworkGroupOf(item) === value) }))
-  .filter(group => group.items.length > 0))
+  .map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], practice: practiceRows.value.filter(r => (practiceOnly.value || currentPage.value === 1) && practiceGroup(r.state) === value), items: regularRows.value.filter(item => homeworkGroupOf(item) === value) }))
+  .filter(group => group.items.length + group.practice.length > 0))
 
 // Card extras the homework list does not carry, read in the background per card.
 const homeworkDetails = ref<Record<string, HomeworkListItem['detail']>>({})
@@ -336,7 +363,10 @@ const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
-const worksheetPrinter = ref<InstanceType<typeof MistakeWorksheetPrint> | null>(null)
+const practiceReady = ref(false)
+const practiceBook = ref<InstanceType<typeof PracticeBook> | null>(null)
+const practiceRow = computed(() => selectedRecord.value?.type === 'mistake' ? practiceBook.value?.find(selectedRecord.value.id) : undefined)
+const openOriginal = (id: string) => openDetail({id, type: 'mistake', status: '', imageCount: 0} as RecordItem)
 
 const showDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
@@ -473,6 +503,7 @@ const goToPage = (page: number) => {
 const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
+  if (isMistakeBook.value && practiceReady.value && practiceBook.value) return practiceBook.value.reload()
   invalidateList()
   if (!isLoggedIn.value || !selectedStudent.value || disposed) { clearStudentData(); return }
   if (isMistakeBook.value && !archiveGrade.value) return
@@ -564,28 +595,6 @@ const loadMistakeRecords = async (context: ListRequest) => {
   } else { throw new Error('List unavailable.') }
 }
 
-const loadAllMistakeRecordsForPrint = async (): Promise<RecordItem[]> => {
-  const studentId = selectedStudent.value?.id
-  if (!studentId) return []
-
-  const records: RecordItem[] = []
-  let page = 1
-  let totalPagesForPrint = 1
-  do {
-    const params = new URLSearchParams({ page: String(page), pageSize: '50', studentId })
-    if (selectedSubject.value != null) params.append('subject', String(selectedSubject.value))
-    const response = await apiFetch(`/api/mistake/list?${params}`)
-    if (!response.ok) throw new Error('Mistake list request failed.')
-    const result = await response.json()
-    if (!result.success) throw new Error('Mistake list request failed.')
-    records.push(...(result.data || []).map(mapMistakeRecord))
-    totalPagesForPrint = Number(result.totalPages) || 1
-    page++
-  } while (page <= totalPagesForPrint)
-
-  if (selectedStudent.value?.id !== studentId) throw new Error('Student changed while loading mistakes.')
-  return records
-}
 
 const loadHomeworkRecords = async (context: ListRequest) => {
   if (!context.student) {
@@ -963,6 +972,7 @@ const openImageViewer = (item: RecordItem) => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background: var(--color-surface-subtle);
+  --glide-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
 }
 .status-filter-btn {
   display: inline-flex;
@@ -989,6 +999,8 @@ const openImageViewer = (item: RecordItem) => {
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
 }
+/* The raised paper glides between filters (ink-paper.css). */
+.status-filter[data-glide] .status-filter-btn.active { background: transparent; box-shadow: none; }
 .status-filter-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 .status-filter-count {
   min-width: 18px;

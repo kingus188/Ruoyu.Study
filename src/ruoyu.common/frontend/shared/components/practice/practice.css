@@ -1,0 +1,352 @@
+/* Shared between the embedded book, homework rows and native dialog surfaces. */
+.rp {
+  color:var(--ink);
+  font: 14px/1.6 var(--font-sans);
+  text-align:left;
+  overflow-wrap:anywhere;
+  min-width:0;
+  font-variant-numeric:tabular-nums;
+}
+.rp-stack {display:flex;flex-direction:column;gap:14px;min-width:0}
+.rp-row,.rp .rp-pick,.rp label:not(.rp-field),.rp-counts {
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+}
+.rp .rp-grow {flex:1; min-width:0}
+.rp .rp-end {margin-inline-start:auto}
+.rp svg {flex:none}
+.rp h3 {color:var(--ink);font-weight:650;line-height:1.4}
+.rp h3 {font-size:17px}
+.rp p,.rp dd {white-space:pre-wrap}
+.rp-muted,.rp-stats {color:var(--color-text-secondary);font-size:13px;font-weight:400}
+.rp-warning,.rp .rp-danger {color:var(--color-accent-red)}
+.rp-tag {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  padding:3px 9px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;
+  color:var(--color-brand-deep);background:var(--role-accent-soft);
+}
+.rp :is(.rp-tag, .rp-index button):is([data-state="new"],[data-state="blank"],[data-state="canceled"]) {color:var(--color-text-secondary);background:var(--color-surface-subtle)}
+.rp :is(.rp-tag, .rp-index button):is([data-state="correct"],[data-state="completed"]) {color:var(--color-accent-green);background:var(--color-accent-green-bg)}
+.rp :is(.rp-tag, .rp-index button):is([data-state="wrong"],[data-state="failed"]) {color:var(--color-accent-red);background:var(--color-accent-red-bg)}
+.rp :is(.rp-tag, .rp-index button):is([data-state="uncertain"],[data-state="review"]) {color:var(--color-accent-yellow);background:var(--color-accent-yellow-bg)}
+/* Shared components placed inside (ListPagination) keep their own controls: :where() adds no specificity. */
+.rp :is(input:not([type=checkbox],[type=file]),select,textarea,button:not(.rp-plain)):not(:where(.list-pagination *)),.rp-picker {
+  border:1px solid var(--line);background-color:var(--paper-high);border-radius:var(--radius-md);
+  font:inherit;color:inherit;min-height:40px;max-width:100%;min-width:0;padding:7px 12px;
+}
+.rp :is(button,.rp-picker):not(:where(.list-pagination *)) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;transition:background-color .2s var(--ease-out-quart),border-color .2s var(--ease-out-quart);
+}
+.rp button:not(.rp-plain):not(:where(.list-pagination *)),.rp .rp-picker {font-weight:600}
+.rp button.rp-plain {border:0;background:none;color:inherit;text-align:left;font:inherit;justify-content:flex-start}
+.rp button.rp-flat {background:transparent;border-color:transparent;color:var(--color-brand-deep);padding:5px 7px}
+.rp button.rp-danger {color:var(--color-accent-red)}
+.rp button:is(.rp-soft,[aria-pressed=true]) {border-color:transparent;color:var(--color-brand-deep);background:var(--role-accent-soft)}
+.rp button[aria-pressed=true] {border-color:var(--color-brand-lighter)}
+.rp button.rp-primary,.rp .rp-picker {
+  border-color:transparent;background:var(--color-brand);color:var(--color-on-brand);
+  min-height:44px;padding-inline:18px;
+}
+.rp :is(button:disabled,.is-busy):not(:where(.list-pagination *)) {opacity:.5;cursor:default}
+.rp :is(button,select,input,textarea,summary):focus-visible:not(:where(.list-pagination *)),.rp-picker:focus-within {
+  outline:2px solid var(--color-brand);outline-offset:3px;
+}
+@media (hover:hover) {
+  .rp button:enabled:not(.rp-plain):hover:not(:where(.list-pagination *)) {border-color:var(--color-brand-lighter)}
+  .rp button.rp-flat:enabled:hover,.rp .rp-homework:hover {background-color:var(--color-surface-subtle)}
+  .rp button.rp-primary:enabled:hover,.rp .rp-picker:not(.is-busy):hover {background-color:var(--color-brand-light)}
+  .rp button.rp-stem:hover {color:var(--color-brand)}
+}
+.rp input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:var(--color-brand);cursor:pointer}
+.rp label:has(input[type=checkbox]) {cursor:pointer;min-height:36px}
+.rp .rp-field {display:grid;gap:7px;font-weight:600;min-width:0}
+.rp .rp-field :is(input,textarea),.rp textarea {width:100%;font-weight:400}
+.rp textarea {min-height:96px;resize:vertical}
+.rp-card {padding:clamp(14px,2.2vw,22px);min-width:0}
+.rp .ip-alert {position:sticky;top:0;z-index:3}
+.rp-empty {display:grid;justify-items:center;gap:12px;padding:36px 12px;text-align:center;color:var(--color-text-secondary)}
+.rp-empty svg {width:42px;height:42px;color:var(--color-brand-lighter)}
+
+/* Only the content scrolls. Footers stay reachable even on a short screen. */
+.rp-dialog {
+  --rp-gutter:clamp(14px,4vw,36px);
+  --rp-width:960px;
+  background:var(--paper);color:var(--ink);border:0;
+  width:100%;height:100dvh;max-height:100dvh;max-width:100%;
+  margin:0;padding:0;overflow:hidden;
+}
+.rp-dialog[open] {display:flex;flex-direction:column}
+.rp-dialog::backdrop {background:var(--color-overlay)}
+.rp-dialog.panel {width:min(520px,100%);margin-left:auto;--rp-gutter:clamp(14px,4vw,24px);box-shadow:var(--shadow-elevated)}
+.rp-dialog:has(.rp-composer) {--rp-width:1160px}
+.rp-dialog > main {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scroll-padding-block:18px}
+.rp-wrap {width:100%;max-width:var(--rp-width);margin:auto;padding-inline:var(--rp-gutter)}
+.rp-dialog main > .rp-wrap {padding-block:22px max(32px,env(safe-area-inset-bottom));gap:18px}
+.rp-dialog > :is(header,footer) {flex:none;background:var(--paper-high)}
+.rp-dialog > header {border-bottom:1px solid var(--line);padding-block:max(12px,env(safe-area-inset-top)) 12px}
+/* The window title is the shared .dialog-title; it only gains a two-line clamp here. */
+.rp-dialog > header h2 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rp-dialog button.rp-back {padding-left:0;gap:3px;margin-right:6px}
+.rp-dialog > footer {border-top:1px solid var(--line);padding-block:12px max(12px,env(safe-area-inset-bottom));box-shadow:var(--shadow-active)}
+.rp-dialog > footer .rp-row {justify-content:space-between}
+.rp-options h3 {margin:20px 0 10px;font-size:15px}
+.rp-options h3:first-child {margin-top:0}
+.rp .rp-options label {display:inline-flex;margin:0 8px 8px 0;gap:6px}
+.rp-options label:has(input[type=checkbox]) {border-radius:var(--radius-sm);background:var(--paper-high);padding:5px 10px;border:1px solid var(--line)}
+.rp-options label:has(:checked) {color:var(--color-brand-deep);background:var(--role-accent-soft);border-color:var(--color-brand-lighter)}
+.rp-dates {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+/* Pill rows end 8px above the next heading; a margin here would collapse into the heading's. */
+.rp-options .rp-dates {padding-bottom:8px}
+.rp .rp-dates input {padding:6px}
+.rp .rp-size {width:74px}
+
+/* Mistake book */
+.rp-book {container:practice-book / inline-size;scroll-margin-top:12px}
+.rp-toolbar b {color:var(--ink);font-size:17px}
+.rp-records {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@container practice-book (min-width:850px) {
+  .rp-records {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.rp-picked {border-color:var(--color-brand);box-shadow:inset 0 0 0 1px var(--color-brand)}
+.rp-pick {font-weight:600;color:var(--color-brand-deep)}
+.rp .rp-stem,.rp button.rp-stem {font-size:16px;font-weight:500;line-height:1.8;white-space:pre-wrap}
+.rp button.rp-stem {display:block;width:100%;flex:1;text-align:left}
+.rp-clamp {display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.rp-figure {display:inline-block;margin:8px 8px 0 0;max-width:100%;vertical-align:middle}
+.rp-figure img {display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:var(--radius-sm)}
+.rp-stem .rp-figure img {max-height:84px}
+.rp-stats {display:flex;flex-wrap:wrap;gap:5px 14px;align-items:baseline;font-size:12px}
+.rp-stats b {font-size:14px;color:var(--ink)}
+.rp-latest {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rp-actions {border-top:1px solid var(--color-border-subtle);padding-top:10px;gap:6px}
+.rp-actions button:first-child.rp-flat {padding-left:0}
+.rp-detail {width:100%;padding:12px 0}
+.rp-toolbar {
+  position:sticky;top:calc(-1 * var(--stick-gap, 0px));z-index:2;align-self:stretch;padding-block:8px;gap:8px;
+  background:var(--paper);transition:box-shadow .2s var(--ease-out-quart);
+}
+.rp-toolbar.is-stuck {box-shadow:0 6px 10px -10px var(--ink-muted)}
+.rp-book > .ip-alert {top:calc(58px - var(--stick-gap, 0px))}
+/* Same text metrics as the body, so the pager matches the one under the plain mistake archive. */
+.rp-book > .rp-pages {margin-top:4px;font-size:15px;line-height:1.55}
+.rp-toolbar.is-batch {justify-content:flex-end}
+.rp-toolbar button.rp-primary {min-height:40px;box-shadow:var(--shadow-active)}
+.rp-records article {scroll-margin-block:74px}
+.rp-stats .rp-latest,.rp-stats > .rp-tag {margin-left:auto}
+.rp .rp-detail {padding:14px;background:var(--paper);border-radius:var(--radius-md)}
+.group-items > .rp + * {box-shadow:inset 0 1px 0 var(--color-border-subtle)}
+
+/* Composition and print preview */
+.rp-composer {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:24px;align-items:start}
+.rp-settings {grid-column:2;grid-row:1;position:sticky;top:0}
+.rp-questions {grid-column:1;grid-row:1}
+.rp-tools {gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.rp-questions .rp-tools {margin-bottom:-8px}
+.rp-item {gap:10px;padding-block:10px 14px}
+.rp-item .rp-pick svg {cursor:grab;stroke-width:3}
+.rp-skipped {background-color:transparent;box-shadow:none;border-style:dashed}
+.rp-answers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:6px 18px;margin-top:8px;color:var(--ink-soft)}
+.rp-answers b {color:var(--color-brand)}
+.rp-spacing {border-top:1px solid var(--color-border-subtle);padding-top:12px;color:var(--color-text-secondary);font-size:13px}
+.rp-stepper {display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper-high)}
+.rp-stepper button.rp-flat {width:36px;font-size:18px;line-height:1;min-height:36px}
+.rp .rp-stepper input[type=number] {padding:0 2px;width:45px;min-height:32px;text-align:center;border:none;appearance:textfield;font-weight:600}
+.rp-stepper input::-webkit-inner-spin-button {appearance:none}
+.rp button.rp-mini {display:block;background:var(--paper-deep);padding:16px;border-radius:var(--radius-sm)}
+.rp-mini img {display:block;margin:auto;max-width:100%;height:clamp(150px,32dvh,320px);aspect-ratio:210/297;object-fit:contain;box-shadow:var(--shadow-hover)}
+.rp-sheet {width:min(100%,800px);margin:auto;box-shadow:var(--shadow-hover)}
+.rp-sheet img,.rp-original {display:block;width:100%;height:auto}
+.rp-page-controls {gap:8px}
+.rp .rp-page-controls button {padding:5px;min-width:36px}
+
+/* Homework, returns and corrections */
+.rp-type label {font-size:13px;color:var(--color-text-secondary);font-weight:600}
+.rp-type select.ip-select {min-height:36px;padding-block:5px;color:var(--ink)}
+.rp button.rp-homework {width:100%;padding:16px 18px;gap:14px}
+.rp-mark {display:grid;place-items:center;width:46px;height:46px;background:var(--role-accent-soft);color:var(--color-brand-deep);border-radius:var(--radius-md);font:600 15px var(--font-display)}
+.rp-homework strong {display:block;font-size:16px;margin-bottom:5px}
+.rp-homework .rp-muted {gap:5px 10px;font-size:12px}
+.rp-next {gap:3px}
+.rp-trail {color:var(--color-brand-deep);font-weight:600;gap:3px}
+.rp-homework .rp-counts {margin-top:5px;font-size:13px}
+.rp-overview {gap:10px}
+.rp-progress {display:flex;align-items:center;margin-top:6px;padding-top:16px;border-top:1px solid var(--color-border-subtle)}
+.rp-progress li {display:flex;align-items:center;gap:7px;flex:1;color:var(--color-text-secondary);font-size:13px}
+.rp-progress li:last-child {flex:none}
+.rp-progress li:not(:last-child)::after {content:'';flex:1;height:1px;background:var(--line);margin:0 12px}
+.rp-progress i {display:grid;place-items:center;width:24px;height:24px;font:600 12px var(--font-mono);border-radius:var(--radius-full);background:var(--color-surface-subtle)}
+.rp-progress :is(.is-done,[aria-current]) {font-weight:600;color:var(--color-brand-deep)}
+.rp-progress .is-done i {background:var(--role-accent-soft)}
+.rp-progress [aria-current] i {background:var(--color-brand);color:var(--color-on-brand)}
+.rp-progress .is-done::after {background:var(--color-brand-lighter)}
+.rp-info {color:var(--color-text-secondary)}
+.rp summary {display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:600;list-style:none;min-height:36px}
+.rp summary::-webkit-details-marker {display:none}
+.rp summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px auto}
+.rp details[open] > summary::after {transform:rotate(225deg);margin-bottom:0}
+.rp-gallery > summary {font-size:17px}
+.rp-gallery:not([open]) {padding-block:10px}
+.rp-upload {margin:12px 0 16px;padding:16px;border-radius:var(--radius-md);background:var(--role-accent-soft)}
+.rp-picker {position:relative;overflow:hidden}
+.rp-picker input {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.rp-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr));gap:12px;margin-top:12px}
+.rp button.rp-photo {flex-direction:column;min-height:132px;white-space:normal;gap:4px;padding:8px}
+.rp button.rp-photo:disabled {opacity:1;background:var(--paper);border-style:dashed;color:var(--color-text-secondary);font-weight:400}
+.rp-photo svg {width:30px;height:30px;color:var(--color-brand-lighter);margin-bottom:5px}
+.rp-photo img {max-width:100%;height:auto;max-height:180px;object-fit:contain;display:block;margin:auto}
+.rp .rp-index button {min-width:40px;border-color:transparent}
+.rp .rp-index button:enabled:hover {border-color:currentColor}
+.rp-result:focus {outline:2px solid var(--color-brand);outline-offset:2px}
+.rp-evidence {gap:8px}
+.rp-evidence .rp-grid {grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));margin-top:0}
+.rp-evidence .rp-photo img {max-height:310px}
+.rp-evidence details {margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
+.rp-evidence summary {color:var(--color-brand-deep)}
+.rp-evidence dl {display:grid;grid-template-columns:auto 1fr;gap:10px 16px;padding-top:10px}
+.rp-evidence dt {color:var(--color-text-secondary);font-weight:600}
+@media(max-width:850px) {
+  .rp-composer {grid-template-columns:minmax(0,1fr);gap:16px}
+  .rp-settings,.rp-questions {position:static;grid-area:auto}
+  .rp-settings {gap:10px}
+  .rp .rp-desktop {display:none}
+  .rp-settings:has(.rp-mini) {display:grid;grid-template-columns:minmax(0,1fr) 70px}
+  .rp-settings .rp-mini {grid-column:2;grid-row:1 / span 2;padding:5px}
+  .rp-mini img {height:78px}
+}
+@media(max-width:600px) {
+  .rp-dialog > header {padding-block:max(6px,env(safe-area-inset-top)) 6px}
+  .rp-dialog main > .rp-wrap {gap:14px;padding-top:14px}
+  .rp-dialog > footer {padding-block:9px max(9px,env(safe-area-inset-bottom))}
+  .rp-dialog > footer .rp-row {gap:6px}
+  .rp button:not(.rp-plain):not(:where(.list-pagination *)),.rp .rp-picker {padding-inline:10px}
+  .rp .rp-flat:not(.rp-plain) {padding-inline:5px}
+  .rp button.rp-primary {padding-inline:14px}
+  .rp .rp-field :is(input,textarea),.rp textarea {font-size:16px}
+  .rp-questions .rp-tools {font-size:13px}
+  .rp-questions .rp-tools .rp-grow {display:none}
+  .rp-questions .rp-tools {justify-content:space-between}
+  .rp-spacing {gap:5px 8px}
+  .rp-spacing .rp-end {margin-left:0}
+  .rp-overview .rp-end,.rp-upload .rp-picker {width:100%}
+  .rp-progress li {font-size:12px;flex-direction:column;gap:4px}
+  .rp-progress li:last-child {flex:1}
+  .rp-progress li:not(:last-child)::after {display:none}
+  .rp-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rp-gallery .rp-upload {padding:12px}
+  .rp-upload .rp-grow {flex-basis:100%}
+  .rp .rp-homework.rp-plain {padding:14px 10px;gap:8px}
+  .rp-mark {width:36px;height:36px;font-size:13px;align-self:flex-start}
+  .rp-next > span {display:none}
+  .rp-evidence dl {display:block}
+  .rp-evidence dd {margin-bottom:8px}
+}
+@container practice-book (max-width:510px) {
+  .rp-toolbar button svg:last-child {display:none}
+  .rp-toolbar button {padding-inline:7px;font-size:13px}
+  .rp-toolbar button.rp-primary {padding-inline:10px}
+}
+@container practice-book (max-width:400px) {
+  .rp-actions {gap:3px}
+  .rp-actions button {font-size:12px;gap:2px}
+  .rp-actions button.rp-flat svg {display:none}
+  .rp-toolbar {gap:5px}
+  .rp-toolbar button {padding-inline:7px;font-size:13px}
+  .rp-toolbar .rp-grow {font-size:12px}
+  .rp-toolbar button svg,.rp-actions button svg {display:none}
+  .rp-toolbar button.rp-primary {margin-left:auto}
+  .rp-stats {gap:4px 10px}
+  .rp-stats .rp-latest,.rp-stats > .rp-tag {margin-left:0}
+}
+@container practice-book (max-width:340px) {
+  .rp-toolbar .rp-grow {display:none}
+}
+
+/* Subject and recommendation presets use the portal's shared selection marker. */
+.rp .rp-switch {
+  --glide-bg: var(--role-accent-soft);
+  --glide-radius: var(--radius-md);
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 3px;
+  background: var(--paper-high);
+  border-radius: var(--radius-lg);
+}
+.rp .rp-switch[data-glide] > button {
+  background: transparent;
+  border-color: transparent;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.rp .rp-switch[data-glide] > button[aria-pressed="true"] { color: var(--color-brand-deep); }
+
+/* 日知 keeps the journal motif on work pages and leaves paper previews unobstructed. */
+:root[data-skin="rizhi"] .rp-dialog > header { position: relative; }
+.rp-dialog .rp-landscape {
+  inset: 0 0 0 auto;
+  width: min(55%, 360px);
+  opacity: .72;
+  mask-image: linear-gradient(to right, transparent, currentColor 80%);
+}
+.rp-landscape + .rp-wrap { position: relative; }
+.rp-landscape + .rp-wrap [role="status"]:not(:empty) {
+  background: var(--paper-high);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+}
+:root[data-skin="rizhi"] .rp h3 { font-family: var(--font-display); }
+:root[data-skin="rizhi"] .rp-progress [aria-current] > span {
+  text-decoration: underline .45em var(--rizhi-citrus);
+  text-underline-offset: -.25em;
+  text-decoration-skip-ink: none;
+}
+
+/* 明窗 uses the learner homework grid's white cards and a separate action row. */
+:root[data-skin="mingchuang"] .rp-dialog > main {
+  background-image: radial-gradient(780px 400px at 100% 0%, color-mix(in srgb, var(--color-brand) 6%, transparent), transparent 65%);
+}
+:root[data-skin="mingchuang"] .rp .rp-mark,
+:root[data-skin="mingchuang"] .rp .rp-progress [aria-current] i {
+  color: var(--color-on-brand);
+  background: var(--mingchuang-gradient);
+}
+:root[data-skin="mingchuang"] .rp.homework-card .rp-homework {
+  height: 100%;
+  border-radius: inherit;
+  background: transparent;
+}
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .rp.homework-card .rp-homework {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: start;
+    padding: 18px 18px 14px;
+  }
+  :root[data-skin="mingchuang"] .rp.homework-card .rp-mark {
+    width: 44px;
+    height: 44px;
+    font-size: 13px;
+  }
+  :root[data-skin="mingchuang"] .rp.homework-card strong {
+    font-size: 15.5px;
+    line-height: 1.4;
+  }
+  :root[data-skin="mingchuang"] .rp.homework-card .rp-next {
+    min-height: 32px;
+    font-size: 12.5px;
+    gap: 2px;
+  }
+  :root[data-skin="mingchuang"] .rp.homework-card .rp-submit {
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    padding: 0 12px 0 14px;
+    border-radius: 10px;
+  }
+  :root[data-skin="mingchuang"] .rp.homework-card .rp-trail {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+}

@@ -16,6 +16,7 @@ public sealed class LoginOptionsController(IIdentityLoginOptionsClient client) :
         cancellationToken.ThrowIfCancellationRequested();
         var result = await client.GetAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (result?.BrowserSessionSupported == true) BrowserSession.Prepare(HttpContext);
         return result is not null ? Ok(result) : StatusCode(StatusCodes.Status502BadGateway, new
         {
             success = false,

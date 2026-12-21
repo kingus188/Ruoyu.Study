@@ -345,11 +345,11 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 
 /* The record label turns with playback, while the grooves reflect a fixed light. */
 .audio-player {
-  --deck: color-mix(in srgb, var(--ink) 78%, var(--color-brand));
-  --bright: var(--paper-high);
+  --deck: color-mix(in srgb, var(--color-feature-surface) 78%, var(--color-brand-deep));
+  --bright: var(--color-on-feature);
   --soft: color-mix(in srgb, var(--bright) 76%, transparent);
   --hairline: color-mix(in srgb, var(--bright) 16%, transparent);
-  --highlight: color-mix(in srgb, var(--gold) 55%, var(--paper-high));
+  --highlight: color-mix(in srgb, var(--gold) 55%, var(--color-on-feature));
   color: var(--bright);
   background: radial-gradient(ellipse at 50% 0, var(--color-brand-light) -40%, transparent 70%), var(--deck);
   border-radius: var(--radius-xl);
@@ -363,7 +363,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .player-state .eq { color: var(--highlight); height: 15px; }
 .player-cover { grid-column: 1 / -1; justify-self: center; width: clamp(128px, 19vh, 182px); }
 .record {
-  --disc: color-mix(in srgb, var(--ink) 50%, black);
+  --disc: color-mix(in srgb, var(--color-feature-surface) 50%, black);
   display: grid;
   place-items: center;
   aspect-ratio: 1;

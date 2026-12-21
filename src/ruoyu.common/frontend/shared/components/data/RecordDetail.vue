@@ -25,6 +25,7 @@
                 <time :datetime="displayRecord.createdAt" :title="exactLabel(displayRecord.createdAt)">{{ momentLabel(displayRecord.createdAt) }}</time>
               </template>
             </MistakeRecap>
+            <slot name="practice" />
           </div>
         </div>
       </div>

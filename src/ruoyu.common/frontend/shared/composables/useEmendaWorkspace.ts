@@ -1,4 +1,4 @@
-import { WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
+import { ArchiveDraft, WorksheetUploadError, worksheetPageUploader } from './worksheetPages'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { EmendaRequestInit, EmendaFetcher, EmendaImagePurpose, EmendaImageState, EmendaItem as Item, EmendaJob, EmendaOptions, EmendaQuestionView, WorksheetUpload } from '../types/emenda'
 
@@ -108,6 +108,8 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     const response = await props.fetcher(url, { ...init, signal })
     let body: Envelope<T>
     try { body = await response.json() } catch { throw new RequestFailure(response.status) }
+    if (response.status === 409 && init.method === 'PUT' && url.includes('/worksheets/') && !signal.aborted)
+      draft.value.conflict(body)
     if (!response.ok || body.success !== true) {
       if ((body.errorCode === 'EMENDA_PROCESSING' || body.errorCode === 'EMENDA_NOT_STARTED') && signal === detailController.signal && !signal.aborted) returnToList()
       throw new RequestFailure(response.status, body.errorCode)
@@ -124,10 +126,16 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     removingId.value = ''; removalError.value = null; questionFeedback.value = {}
     detailLoading.value = false; writing.value = false
   }
+  const draft = ref(new ArchiveDraft())
+  function resetDraft() {
+    draft.value.cancelled = true
+    draft.value = new ArchiveDraft()
+  }
   let worksheetId = ''
   const archiveRefresh = ref(0)
   let uploadPages = worksheetPageUploader()
   function reset() {
+    resetDraft()
     worksheetId = ''
     uploadPages = worksheetPageUploader()
     listRead = undefined
@@ -365,9 +373,12 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     if (next.length > MAX_UPLOAD_FILES || next.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size === 0)) {
       uploadError.value = `请选择 1 至 ${MAX_UPLOAD_FILES} 张 JPEG / PNG 图片。`; return
     }
+    if (files.value.length === next.length && next.every((file, i) => files.value[i] === file)) return
+    resetDraft()
     admission.value = null
     worksheetId = ''
     files.value = [...next]
+    if (options.value?.worksheetArchives) draft.value.prepare(next)
   }
   async function upload() {
     if (!options.value?.canUpload || props.reviewer || uploading.value || !files.value.length) return
@@ -378,20 +389,27 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     notice.value = ''
     try {
       const signal = rootController.signal
-      const pages = await uploadPages(studentId, submitted,
-        (path, init) => props.fetcher(path, { ...init, signal }),
+      const send: EmendaFetcher = (path, init) => props.fetcher(path, { ...init, signal })
+      const archive = options.value.worksheetArchives ? draft.value : undefined
+      if (archive) {
+        uploadStatus.value = '正在检查重复照片…'
+        if (!await archive.check(studentId, submitted, 'worksheet', send) || !isCurrent(generation)) return
+        uploadStatus.value = ''
+      }
+      const pages = await uploadPages(studentId, submitted, send,
         percent => { if (isCurrent(generation)) uploadPercent.value = percent },
-        message => { if (isCurrent(generation)) uploadStatus.value = message })
+        message => { if (isCurrent(generation)) uploadStatus.value = message }, undefined, archive)
       if (!isCurrent(generation)) return
-      if (options.value?.worksheetArchives) {
+      if (archive) {
         worksheetId ||= requestKey()
         const result = await json<{ id: string }>(`/api/students/${encodeURIComponent(studentId)}/worksheets/${worksheetId}`, {
-          method: 'PUT', body: JSON.stringify({ pages }), headers: { 'Content-Type': 'application/json' },
+          method: 'PUT', body: JSON.stringify(archive.manifest(pages)), headers: { 'Content-Type': 'application/json' },
         }, signal)
         if (!isCurrent(generation)) return
         if (result.data.id !== worksheetId) throw new RequestFailure(502)
         admission.value = { id: worksheetId, count: submitted.length }
         files.value = []
+        resetDraft()
         worksheetId = ''
         archiveRefresh.value++
         return
@@ -407,12 +425,12 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
       void loadJobs()
     } catch (cause) {
       if (isCurrent(generation)) {
-        uploadError.value = cause instanceof WorksheetUploadError ? cause.message : cause instanceof RequestFailure && cause.status === 400
+        uploadError.value = draft.value.matches.length ? '' : cause instanceof WorksheetUploadError ? cause.message : cause instanceof RequestFailure && cause.status === 400
           ? '这组照片未保存。请核对图片格式和张数；已选照片仍保留。'
           : failureText(cause)
       }
     } finally {
-      if (isCurrent(generation)) uploading.value = false
+      if (isCurrent(generation)) { uploading.value = false; uploadStatus.value = '' }
     }
   }
   function replaceJob(job: EmendaJob) {
@@ -653,5 +671,5 @@ export function useEmendaWorkspace(props: WorkspaceProps, afterSave?: (questionI
     document.removeEventListener('visibilitychange', refreshVisibleJob)
     disposed = true; reset()
   })
-  return { worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
+  return { draft, worksheet, openWorksheet, archiveRefresh, options, visible, discoveryError, error, listError, notice, jobs, startingIds, startError, start, page, hasMore, listing, selected, questions, reviewQuestions, version, detailLoading, files, admission, uploadError, uploadStatus, uploadPercent, uploading, writing, items, itemErrors, images, active, discover, loadJobs, refreshUploads, openJob, close, chooseFiles, upload, retry, retryExhausted, cropKey, loadCrop, loadSource, loadItem, review, reanalyze, adjustQuestion, questionFeedback, canRemoveMistake, removeMistake, removingId, removalError }
 }

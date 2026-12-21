@@ -2,8 +2,8 @@
   <section ref="root" class="ip-page exams" aria-label="考试档案">
     <div v-show="!selected" class="paper-list">
       <slot name="upload" />
-      <div class="toolbar">
-        <h2>已存试卷</h2>
+      <div class="toolbar ip-section-head">
+        <h2 class="ip-section-title">已存试卷</h2>
         <div v-if="filters.length" class="filters" role="group" aria-label="按学科筛选">
           <button v-for="id in filters" :key="id" type="button" :aria-pressed="subject === id" @click="filterBy(id)">
             {{ subjectName(id) }}
@@ -24,6 +24,7 @@
                   <span v-if="exam.subject" class="subject-tag">{{ subjectName(exam.subject) }}</span>
                   <span v-if="exam.examDate">{{ dayLabel(exam.examDate + 'T00:00:00') }}</span>
                   <span>{{ exam.pageCount }} 页</span>
+                  <span v-if="sectionText(exam)" class="section-scores">{{ sectionText(exam) }}</span>
                   <span v-if="!teacherSubjects && exam.resultIncorrect != null">判错 {{ exam.resultIncorrect }} 题</span>
                 </span>
               </span>
@@ -58,6 +59,7 @@
             <span v-if="selected.examDate">{{ dayLabel(selected.examDate + 'T00:00:00') }} {{ weekday(selected.examDate) }}</span>
             <span class="page-total">{{ selected.pageCount }} 页原卷</span>
             <slot name="status" />
+            <span v-if="sectionText(selected)" class="section-scores">{{ sectionText(selected) }}</span>
           </div>
         </div>
         <strong v-if="selected.score != null || selected.maxScore != null" class="score-figure">
@@ -65,8 +67,12 @@
           <template v-else>{{ scoreText(selected) }}</template>
         </strong>
       </header>
+      <TeacherExamScore v-if="teacherSubjects && selected.scoreToken" :key="selected.id" :exam="selected"
+        :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
       <div class="detail-body" :class="{ split: !!$slots.side }">
-        <ExamGallery :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" />
+        <ExamGallery :exam="selected" :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
+          <template v-if="$slots.editor" #editor="editor"><slot name="editor" v-bind="editor" /></template>
+        </ExamGallery>
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
       </div>
       <slot name="below" />
@@ -78,9 +84,10 @@
 import { computed, nextTick, onBeforeMount, onBeforeUnmount, ref } from 'vue'
 import SkeletonCard from '../common/SkeletonCard.vue'
 import ExamCover from './ExamCover.vue'
+import TeacherExamScore from './TeacherExamScore.vue'
 import ExamGallery from './ExamGallery.vue'
 import { dayLabel } from '../../utils/dateTime'
-import { groupByMonth, scoreParts, scoreText, subjectName, weekday, type Exam } from '../../utils/examArchive'
+import { groupByMonth, sectionText, scoreParts, scoreText, subjectName, weekday, type Exam, type ExamScore } from '../../utils/examArchive'
 import type { EmendaFetcher } from '../../types/emenda'
 
 const props = defineProps<{
@@ -195,6 +202,12 @@ async function choose(exam: Exam) {
     if (token === generation) error.value = '无法打开试卷，请刷新列表。'
   } finally { opening.value = false }
 }
+function applyScores(id: string, values: ExamScore) {
+  if (selected.value?.id !== id) return
+  Object.assign(selected.value, values)
+  const row = rows.value.find(item => item.id === id)
+  if (row) Object.assign(row, values)
+}
 function back() {
   selected.value = null
   if (dirty) {
@@ -222,11 +235,12 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 </script>
 
 <style scoped>
+.section-scores { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .exams { overflow-anchor: none; container-type: inline-size; gap: 12px; }
 .paper-list { display: grid; gap: 16px; min-width: 0; }
 .toolbar, .topline, .heading, .record, .meta, .filters, .back { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }
-h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
+.heading h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
 h3 { margin: 0 0 7px 2px; font: 500 13px/1.5 var(--font-sans); color: var(--color-text-tertiary); }
 .filters, .meta { flex-wrap: wrap; gap: 6px 10px; }
 .filters button, .more { border-radius: var(--radius-full); padding: 7px 14px; background: var(--paper-high); border: 1px solid var(--line); color: var(--ink-soft); font-size: 13px; cursor: pointer; }

@@ -122,13 +122,19 @@
 .homework-form-drawer .grading-option { min-height: 44px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .homework-form-drawer .grading-option:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-form-drawer .max-score-field { grid-template-columns: auto 100px auto; justify-content: start; }
-.homework-form-drawer .hw-type-tabs { margin-bottom: 24px; }
-.homework-form-drawer .hw-type-tabs .segmented-btn { min-height: 42px; }
 .homework-form-drawer button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .homework-form-drawer button:disabled { cursor: not-allowed; }
 
 @media (min-width: 768px) {
   .drawer-overlay > .drawer-container.homework-form-drawer { width: min(620px, calc(100vw - 48px)); }
+}
+/* Creation adds a preview column on wide screens; the form column keeps the editing drawer's measure. */
+@media (min-width: 1024px) {
+  .drawer-overlay > .drawer-container.homework-form-drawer.homework-create-drawer {
+    width: min(960px, calc(100vw - 48px));
+    max-width: 960px;
+  }
+  .homework-create-drawer.homework-form-drawer > .drawer-body { padding: 0; }
 }
 @media (max-width: 767px) {
   .homework-form-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }

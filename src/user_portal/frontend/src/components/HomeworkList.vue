@@ -8,13 +8,22 @@
           <span aria-hidden="true">至</span>
           <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
         </div>
-        <div class="homework-shortcuts" role="group" aria-label="快捷日期范围">
+        <div v-glide class="homework-shortcuts" role="group" aria-label="快捷日期范围">
           <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="shortcut-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
         </div>
         <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
         <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
       </div>
-      <div class="status-tabs" role="group" aria-label="作业状态">
+      <div class="rp rp-type">
+        <label>作业类型
+          <select class="ip-select" v-model="practiceType">
+            <option value="all">全部作业</option>
+            <option value="ordinary">普通作业</option>
+            <option value="practice">错题重练</option>
+          </select>
+        </label>
+      </div>
+      <div v-glide="'line'" class="status-tabs" role="group" aria-label="作业状态">
         <button
           v-for="opt in statusFilters"
           :key="opt.value"
@@ -37,7 +46,7 @@
       <div v-if="isLoading && !allItems.length" key="loading">
         <SkeletonCard variant="homework-rows" :count="5" />
       </div>
-      <div v-else-if="allItems.length === 0 && !listError" key="empty">
+      <div v-else-if="!groupedItems.some(g=>g.items.length+g.practice.length) && !listError" key="empty">
         <EmptyState
           icon="inbox"
           title="当前条件下没有作业"
@@ -46,14 +55,16 @@
       </div>
       <div v-else key="list" class="list-groups" :class="{ 'is-refreshing': isLoading }">
         <!-- Group by status: each group is one surface with hairlines between rows. -->
-        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length} 份` : `${group.label} 本页 ${group.items.length} 份，共 ${group.total} 份`">
+        <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length + group.practice.length} 份` : `${group.label} 本页 ${group.items.length + group.practice.length} 份，共 ${group.total} 份`">
           <div class="group-header" :class="`status-${group.status}`">
             <span class="group-dot" aria-hidden="true"></span>
             <span class="group-label">{{ group.label }}</span>
-            <span v-if="group.total === null" class="group-count">{{ group.items.length }}</span>
-            <span v-else class="group-count is-partial">本页 {{ group.items.length }}<i>·</i>共 {{ group.total }}</span>
+            <span v-if="group.total === null" class="group-count">{{ group.items.length + group.practice.length }}</span>
+            <span v-else class="group-count is-partial">本页 {{ group.items.length + group.practice.length }}<i>·</i>共 {{ group.total }}</span>
           </div>
           <div class="group-items">
+            <PracticeCard class="homework-card" v-for="task in group.practice" :key="task.id" :task="task"
+                @open="practiceId = task.id" />
             <HomeworkCard
               v-for="item in group.items"
               :key="item.id"
@@ -68,7 +79,7 @@
     </Transition>
 
     <ListPagination
-      v-if="totalPages > 1"
+      v-if="totalPages > 1 && !practiceOnly"
       :current-page="currentPage"
       :total-pages="totalPages"
       :total-count="totalCount"
@@ -76,6 +87,9 @@
       label="作业分页"
       @change="goToPage"
     />
+
+    <PracticeTask v-if="practiceId && studentId" :id="practiceId"
+      :student-id="studentId" :fetcher="apiFetch" @close="closePractice" />
 
     <!-- Detail Drawer -->
     <HomeworkDetail
@@ -88,7 +102,14 @@
 </template>
 
 <script setup lang="ts">
+import PracticeTask from '@shared/components/practice/PracticeTask.vue'
+import PracticeCard from '@shared/components/practice/PracticeCard.vue'
+import { usePractice } from '@shared/components/practice/feed'
+import { useAuth } from '@/composables/useAuth'
+import { day } from '@shared/components/practice/practice'
+
 import { ref, computed, watch, onMounted } from 'vue'
+import { vGlide } from '@shared/utils/glide'
 import type { HomeworkView } from '@/composables/useHomework'
 import { useHomeworkList } from '@/composables/useHomeworkList'
 import { useLinkedHomework } from '@/composables/useLinkedHomework'
@@ -101,6 +122,18 @@ import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 
 const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, totalCount, loadList, refreshPage, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
+const { apiFetch } = useAuth()
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+  () => studentId.value,
+)
+const practiceRows = computed(() => practiceFeed.value.filter(r =>
+  day(r.assignedAt) >= appliedRange.value.start && day(r.assignedAt) <= appliedRange.value.end))
+const practiceFor = (status:number) => practiceRows.value.filter(r => !status ||
+  (r.state === 'pending' ? 1 : ['completed','canceled'].includes(r.state) ? 3 : 2) === status)
+const countFor = (status:number) => {
+  if (!statusCounts.value && !practiceOnly.value) return null
+  return (practiceOnly.value ? 0 : statusCounts.value?.[status] ?? 0) + practiceFor(status).length
+}
 const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]
 const isRecent = (days: number) => {
   const range = recentHomeworkRange(days)
@@ -112,10 +145,10 @@ const detailHomeworkId = ref<string | null>(null)
 
 const statusFilters = computed(() => {
   return [
-    { value: 0, label: '全部', count: statusCounts.value?.[0] ?? null },
-    { value: 1, label: '待提交', count: statusCounts.value ? statusCounts.value[1] ?? 0 : null },
-    { value: 2, label: '已提交', count: statusCounts.value ? statusCounts.value[2] ?? 0 : null },
-    { value: 3, label: '已批阅', count: statusCounts.value ? statusCounts.value[3] ?? 0 : null },
+    { value: 0, label: '全部', count: countFor(0) },
+    { value: 1, label: '待提交', count: countFor(1) },
+    { value: 2, label: '已提交', count: countFor(2) },
+    { value: 3, label: '已批阅', count: countFor(3) },
   ]
 })
 
@@ -123,14 +156,17 @@ interface ItemGroup {
   status: number
   label: string
   items: HomeworkView[]
+  practice: ReturnType<typeof practiceFor>
   /** The group's size across all pages, set only when this page shows part of it. */
   total: number | null
 }
 
 /** Group counts cover this page; once a group continues on another page, its header also names the full count. */
 const withTotal = (status: number, label: string, items: HomeworkView[]): ItemGroup => {
-  const all = statusCounts.value?.[status]
-  return { status, label, items, total: typeof all === 'number' && all > items.length ? all : null }
+  const all = countFor(status)
+  if (practiceOnly.value) items=[]
+  const practice = practiceOnly.value || currentPage.value === 1 ? practiceFor(status) : []
+  return { status, label, items, practice, total: typeof all === 'number' && all > items.length + practice.length ? all : null }
 }
 
 const groupedItems = computed<ItemGroup[]>(() => {
@@ -144,7 +180,7 @@ const groupedItems = computed<ItemGroup[]>(() => {
     withTotal(1, '待提交', allItems.value.filter(i => i.status === 1)),
     withTotal(2, '已提交', allItems.value.filter(i => i.status === 2)),
     withTotal(3, '已批阅', allItems.value.filter(i => i.status === 3)),
-  ].filter(group => group.items.length > 0)
+  ].filter(group => group.items.length + group.practice.length > 0)
 })
 
 const openDetail = (item: HomeworkView) => {
@@ -172,8 +208,9 @@ const openLinkedHomework = () => {
 watch(linkedHomeworkId, openLinkedHomework)
 onMounted(openLinkedHomework)
 
-// Expose refresh for parent components
+// The page heading follows the same date and type filters as the pending tab.
 defineExpose({
+  pendingCount: computed(() => countFor(1)),
   refresh: loadList,
   refreshPage,
 })
@@ -226,6 +263,7 @@ defineExpose({
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
   box-shadow: inset 0 0 0 1px var(--color-border-subtle, var(--color-border));
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
 }
 .shortcut-btn {
   min-height: 30px;
@@ -241,6 +279,8 @@ defineExpose({
   transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
 .shortcut-btn.active { background: var(--color-surface-elevated); color: var(--color-brand); font-weight: 600; box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+/* With the gliding thumb (ink-paper.css) the raised paper slides between the shortcuts. */
+.homework-shortcuts[data-glide] .shortcut-btn.active { background: transparent; box-shadow: none; }
 .shortcut-btn:focus-visible, .status-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-range-help { grid-area: help; justify-self: end; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
 .homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
@@ -306,6 +346,8 @@ defineExpose({
 .status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 .status-tab.active .status-tab-label { color: var(--color-text-primary); font-weight: 600; }
 .status-tab.active::after { opacity: 1; transform: scaleX(1); }
+/* One underline slides along the rule (ink-paper.css) instead of each tab drawing its own. */
+.status-tabs[data-glide] .status-tab::after { display: none; }
 .status-tab.active .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-green-bg); color: var(--color-brand); }
 .status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 @media (hover: hover) {
@@ -406,6 +448,35 @@ defineExpose({
 .group-items > :deep(.homework-card:first-child) { border-radius: 15px 15px 0 0; }
 .group-items > :deep(.homework-card:last-child) { border-radius: 0 0 15px 15px; }
 .group-items > :deep(.homework-card:only-child) { border-radius: 15px; }
+
+/* 明窗: each homework is its own white card, one column on a phone and two from 900px. */
+:root[data-skin="mingchuang"] .group-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+:root[data-skin="mingchuang"] .group-items > :deep(.homework-card) {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-rest);
+  transition: box-shadow 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart);
+}
+@media (hover: hover) {
+  :root[data-skin="mingchuang"] .group-items > :deep(.homework-card:hover) {
+    background: var(--color-surface-elevated);
+    border-color: color-mix(in srgb, var(--color-brand) 28%, var(--color-border));
+    box-shadow: var(--shadow-hover);
+  }
+}
+@media (min-width: 900px) {
+  :root[data-skin="mingchuang"] .group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
 
 .content-fade-enter-active,
 .content-fade-leave-active {

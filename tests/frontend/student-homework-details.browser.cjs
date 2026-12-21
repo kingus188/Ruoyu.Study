@@ -62,12 +62,23 @@ async function scenario(browser, base, engine, viewport) {
   // Opening a reference link is intercepted before any external network access.
   await context.route('https://example.org/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Fixture reference</title>' }))
   const page = await context.newPage()
+  const practice = { id: 'paper', title: '分数错题重练', state: 'review', assignedAt: now, subject: 2, pageCount: 1, total: 1, todo: true }
   let sheetRequests = 0
   await page.clock.setFixedTime(new Date(now))
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (!request.url().startsWith(base) && !/^(blob:|data:)/.test(request.url())) unexpected.push(request.url()) })
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url()), json = value => route.fulfill({ json: value })
+    if (url.pathname.startsWith('/api/homework/repractice/fixture-student/')) {
+      switch (url.pathname.split('/').pop()) {
+        case 'tasks': return json([practice])
+        case 'detail': return json({ summary: practice, pages: [], items: [] })
+        case 'confirm':
+          assert.equal(route.request().postDataJSON().id, practice.id)
+          Object.assign(practice, { state: 'completed', correct: 1, wrong: 0, blank: 0, todo: false, confirmedAt: now })
+          return json({})
+      }
+    }
     if (url.pathname === '/api/image') return route.fulfill({ contentType: 'image/svg+xml', body: image })
     if (url.pathname === '/api/homework/fixture-sheet/worksheet') {
       assert.equal(url.searchParams.get('studentId'), 'fixture-student')
@@ -232,7 +243,17 @@ async function scenario(browser, base, engine, viewport) {
       }
       await drawer.getByRole('button', {name:'关闭作业详情',exact:true}).click(); await drawer.waitFor({state:'hidden'})
     }
-    console.log(`PASS ${engine} ${viewport.width}x${viewport.height}: compact grading, image/link sections, previews, fixed actions, legacy data, review results and check-ins`)
+    // Confirming moves the card from submitted to completed. The result must stay open.
+    const card = page.locator('.rp-homework').filter({ hasText: practice.title })
+    await card.click()
+    const dialog = page.getByRole('dialog', { name: practice.title })
+    await dialog.getByRole('button', { name: '确认整卷' }).click()
+    await page.getByRole('button', { name: '确认结果' }).click()
+    await card.locator('[data-state="completed"]').waitFor({ state: 'attached' })
+    await dialog.getByText('正确 1', { exact: true }).waitFor({ timeout: 5000 })
+    await dialog.locator('.rp-back').click()
+    await dialog.waitFor({ state: 'detached' })
+    console.log(`PASS ${engine} ${viewport.width}x${viewport.height}: compact grading, image/link sections, previews, fixed actions, legacy data, review results, check-ins and re-practice regrouping`)
   } finally { await context.close() }
 }
 

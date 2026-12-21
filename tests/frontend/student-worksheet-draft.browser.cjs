@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { createHash, randomUUID } = require('node:crypto')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -22,13 +23,41 @@ async function run() {
     const upload = page.locator('.mistake-capture')
     const photos = upload.locator('.photo-preview img')
     const submit = button('提交 2 张')
-    let submissions = 0
+    const limit = 10 * 1024 * 1024
+    const puts = [], saves = [], checks = []
+    const release = Promise.withResolvers()
     await page.route('**/api/homework?*', route => route.fulfill({ json: { success: true, data: { items: [], pageMeta: { totalCount: 0, totalPages: 0 } } } }))
-    await page.route('**/api/emenda/extractions?*', route => route.fulfill({ json: { success: true, data: [], hasMore: false } }))
-    const endpoint = '**/api/emenda/extractions'
-    page.on('request', request => {
-      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/emenda/extractions') submissions++
+    await page.route('**/api/emenda/options', route => route.fulfill({ json: { success: true, data: {
+      enabled: true, canUpload: true, canReview: true, worksheetArchives: true,
+    } } }))
+    await page.route('**/api/students/*/worksheet-pages/policy', async route => {
+      const result = await (await route.fetch()).json()
+      result.data.maxUploadBytes = limit
+      await route.fulfill({ json: result })
     })
+    await page.route('**/api/students/*/worksheet-pages/check', route => {
+      checks.push(route.request().postDataJSON())
+      return route.fulfill({ json: { success: true, data: [] } })
+    })
+    await page.route('**/api/students/*/worksheet-pages', route => {
+      const imageId = randomUUID()
+      puts.push({ imageId, bytes: route.request().postDataBuffer(), type: route.request().headers()['content-type'] })
+      return route.fulfill({ json: { success: true, data: { imageId } } })
+    })
+    await page.route('**/api/students/*/worksheets**', async route => {
+      const req = route.request()
+      if (req.method() === 'GET') return route.fulfill({ json: { success: true, data: { items: [], hasMore: false } } })
+      const id = req.url().split('/').pop()
+      saves.push({ id, ...req.postDataJSON() })
+      // The first response was lost after admission. A retry must reuse the same UUID and receipts.
+      if (saves.length === 1) return route.fulfill({ status: 503, json: { success: false } })
+      await release.promise
+      await route.fulfill({ json: { success: true, data: { id } } })
+    })
+    async function clearPhotos() {
+      await button('清空').click()
+      await page.getByRole('dialog').getByRole('button', { name: '清空', exact: true }).click()
+    }
     async function signIn() {
       await page.locator('.login-landing-btn').click()
       await page.getByLabel('账号', { exact: true }).fill('fixture-account')
@@ -38,7 +67,7 @@ async function run() {
     }
     async function pickAndSort() {
       const picker = page.waitForEvent('filechooser')
-      await upload.getByRole('button', { name: /点击上传/ }).click()
+      await upload.getByRole('button', { name: /上传错题/ }).click()
       await (await picker).setFiles([second, first])
       await button('第 2 页前移').click()
       await checkDraft()
@@ -50,7 +79,7 @@ async function run() {
       assert.deepEqual(await photos.evaluateAll(images => images.map(image => image.alt)), ['第 1 页，一元一次方程.png', '第 2 页，解答续页.png'])
     }
     async function checkEmpty() {
-      await upload.getByRole('button', { name: /点击上传/ }).waitFor()
+      await upload.getByRole('button', { name: /上传错题/ }).waitFor()
       assert.equal(await photos.count(), 0)
       assert.equal(await submit.count(), 0)
     }
@@ -71,71 +100,67 @@ async function run() {
     await signIn()
     // A whole, valid PNG remains decodable with trailing bytes. Compare the uploaded
     // blobs directly to exercise both sides of the per-file threshold.
-    const limit = 10 * 1024 * 1024
     const exact = Buffer.concat([first.buffer, Buffer.alloc(limit - first.buffer.length)])
     const over = Buffer.concat([exact, Buffer.alloc(1)])
     const fileInput = upload.locator('input[type=file]')
     await fileInput.setInputFiles([{...first,buffer:exact}, {...second,buffer:over}])
     await submit.waitFor()
-    const files = await photos.evaluateAll(async images => Promise.all(images.map(async image => {
-      const blob = await (await fetch(image.src)).blob()
-      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
-      return {size:blob.size, type:blob.type, hash:Array.from(new Uint8Array(digest), v=>v.toString(16).padStart(2,'0')).join('')}
-    })))
-    assert.equal(files[0].hash, require('node:crypto').createHash('sha256').update(exact).digest('hex'))
-    assert.equal(files[1].type,'image/jpeg')
-    assert.ok(files[1].size > 0 && files[1].size <= limit)
+    // The preview keeps the original. Compression happens at PUT, after fetching policy.
     await fileInput.setInputFiles({name:'bad.png', mimeType:'image/png',buffer:Buffer.alloc(limit+1)})
+    await button('提交 3 张').click()
     await upload.getByRole('alert').waitFor()
-    assert.equal(await photos.count(),2)
-    page.once('dialog', dialog => dialog.accept())
-    await button('清空').click()
+    assert.equal(await photos.count(), 3)
+    assert.equal(puts.length, 2)
+    assert(puts[0].bytes.equals(exact))
+    assert.equal(puts[1].type, 'image/jpeg')
+    assert.ok(puts[1].bytes.length > 0 && puts[1].bytes.length <= limit)
+    assert.equal(saves.length, 0)
+    await clearPhotos()
     await checkEmpty()
     await pickAndSort()
     await screenshot('1-selected')
     await button('作业').click()
     await page.getByText('当前条件下没有作业', { exact: true }).waitFor()
     await screenshot('2-homework')
-    await button('错题').click()
+    await button('收录').click()
     await checkDraft()
     await screenshot('3-returned')
-    assert.equal(submissions, 0)
-
-    await page.route(endpoint, route => route.fulfill({ status: 400, json: { success: false } }), { times: 1 })
+    assert.equal(saves.length, 0)
     await submit.click()
     await upload.getByRole('alert').waitFor()
     await button('作业').click()
-    await button('错题').click()
+    await button('收录').click()
     await checkDraft()
 
-    const release = Promise.withResolvers()
-    await page.route(endpoint, async route => {
-      const data = route.request().postDataBuffer()
-      assert(data.indexOf(first.buffer) >= 0 && data.indexOf(second.buffer) > data.indexOf(first.buffer))
-      await release.promise
-      await route.continue()
-    }, { times: 1 })
+    assert.equal(puts.length, 4)
+    assert(puts[2].bytes.equals(first.buffer) && puts[3].bytes.equals(second.buffer))
+    assert.deepEqual(saves[0].pages, puts.slice(2).map(p => p.imageId))
+    const accepted = page.waitForResponse(response => response.status() === 200 && response.url().endsWith('/worksheets/' + saves[0].id))
     await submit.click()
     await upload.getByRole('progressbar').waitFor()
     await button('作业').click()
-    const accepted = page.waitForResponse(response => response.status() === 202 && response.url().endsWith('/api/emenda/extractions'))
     release.resolve()
     await accepted
     await upload.waitFor({ state: 'detached' })
-    await button('错题').click()
+    await button('收录').click()
     await checkEmpty()
-    assert.equal(submissions, 2)
+    assert.deepEqual(saves, [saves[0], saves[0]])
+    assert.equal(puts.length, 4)
+    assert.equal(checks.length, 2)
+    assert.deepEqual(checks[1], {
+      destination: 'worksheet',
+      hashes: [first, second].map(file => createHash('sha256').update(file.buffer).digest('hex')),
+    })
 
     await pickAndSort()
-    page.once('dialog', dialog => dialog.accept())
-    await button('清空').click()
+    await clearPhotos()
     await button('作业').click()
-    await button('错题').click()
+    await button('收录').click()
     await checkEmpty()
     await pickAndSort()
     await button('作业').click()
     await switchStudent('切换验收学生')
-    await button('错题').click()
+    await button('收录').click()
     await checkEmpty()
     await switchStudent('识题验收学生')
     await checkEmpty()
@@ -147,7 +172,7 @@ async function run() {
     await pickAndSort()
     await page.reload()
     await checkEmpty()
-    assert.equal(submissions, 2)
+    assert.equal(saves.length, 2)
     const turns = []
     const conversation = '22222222-2222-4222-8222-222222222222'
     await page.route('**/api/ai-tutor/tutoring/chat?*', async route => {

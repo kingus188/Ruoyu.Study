@@ -18,8 +18,11 @@
         <span class="hw-pill status-checkin"><i aria-hidden="true"></i>打卡任务</span>
         <span v-if="item.startDate" class="hw-meta-item">{{ item.startDate }} 开始</span>
         <span v-if="item.periodDays" class="hw-meta-item">连续 {{ item.periodDays }} 天</span>
-        <span class="hw-meta-item">{{ item.studentCount ? `${item.studentCount} 名学生 · 每人每天一次` : '每人每天一次' }}</span>
-        <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        <!-- The last fact and the 布置 time wrap as one unit, so a wrapped line never holds the date alone. -->
+        <span class="hw-meta-tail">
+          <span class="hw-meta-item">{{ item.studentCount ? `${item.studentCount} 名学生 · 每人每天一次` : '每人每天一次' }}</span>
+          <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        </span>
       </span>
 
       <!-- 普通作业 -->
@@ -28,8 +31,10 @@
         <span v-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}</span>
         <span v-if="overdue" class="hw-pill warn">已过截止</span>
         <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
-        <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
-        <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        <span class="hw-meta-tail">
+          <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
+          <span class="hw-meta-item hw-time">{{ headTime }}</span>
+        </span>
       </span>
 
       <span v-if="noteText" class="hw-note" :title="noteText"><NoteIcon /><span>{{ noteText }}</span></span>
@@ -53,8 +58,10 @@
           <small>{{ scoreUnit }}</small>
         </span>
         <span v-if="status > 1" class="hw-submission">
-          <span class="meta"><PhotoIcon />{{ submissionText }}<span v-if="submittedText && !reviewedText" class="meta-time">{{ submittedText }}</span></span>
+          <!-- What was handed in, then when: the submission or review time sits on its own line, like the review date. -->
+          <span class="meta"><PhotoIcon />{{ submissionText }}</span>
           <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
+          <span v-else-if="submittedText" class="hw-score-note meta-time">{{ submittedText }}</span>
         </span>
         <span v-if="nudge" class="hw-nudge-slot" aria-hidden="true"></span>
         <span class="hw-link" :class="{ 'is-primary': status === 2 }">{{ actionText }} <ChevronIcon /></span>
@@ -165,8 +172,9 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 </script>
 
 <style scoped>
-/* A list row: the group surface draws the card and the hairlines between rows. */
-.homework-card-shell { position: relative; min-width: 0; }
+/* A list row: the group surface draws the card and the hairlines between rows. The row lays itself out
+   by its own width, so a tablet in portrait keeps the one-line desktop row like the student list does. */
+.homework-card-shell { position: relative; min-width: 0; container: homework-row / inline-size; }
 
 .homework-card {
   display: grid;
@@ -271,6 +279,22 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 .hw-meta > .subject-pill + .hw-pill::before { display: none; }
 .hw-meta > .hw-pill + .hw-pill,
 .hw-meta > .subject-pill + .hw-pill { margin-left: 6px; }
+/* The tail moves to the next line as one unit; it breaks inside only when it alone is wider than a line.
+   Its items carry the spacing and dots themselves, so a line it starts hides the dot like any other line. */
+.hw-meta > .hw-meta-tail { flex-wrap: wrap; row-gap: 4px; margin-left: 0; }
+.hw-meta > .hw-meta-tail::before { display: none; }
+.hw-meta-tail > * { position: relative; display: inline-flex; align-items: center; margin-left: 15px; }
+.hw-meta-tail > *::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--color-border-hover);
+}
 .hw-time { color: var(--color-text-muted); }
 
 .subject-pill {
@@ -285,11 +309,11 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 .subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
 .subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
+.subject-pill.chemistry { background: var(--color-accent-plum-bg); color: var(--color-accent-plum); border-color: var(--color-accent-plum-border); }
 .subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
 .subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
 .subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
+.subject-pill.politics { background: var(--color-accent-violet-bg); color: var(--color-accent-violet); border-color: var(--color-accent-violet-border); }
 .subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
 .hw-pill {
@@ -359,12 +383,11 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 }
 .hw-score small { font-size: 11.5px; color: var(--color-text-tertiary); }
 
-.hw-submission { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
-.hw-submission .meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; }
+/* A minimum-width column, so scores and actions line up down the list whatever the dates read. */
+.hw-submission { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 120px; }
+.hw-submission .meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hw-submission .meta svg { flex: none; color: var(--color-text-muted); }
-.meta-time { color: var(--color-text-muted); }
-.meta-time::before { content: "·"; margin: 0 5px 0 1px; }
-.hw-score-note { font-size: 11.5px; color: var(--color-text-muted); white-space: nowrap; }
+.hw-score-note { font-size: 11.5px; color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .hw-link {
   display: inline-flex;
@@ -407,10 +430,11 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 @media (max-width: 479px) {
   .meta-time { display: none; }
   .hw-score + .hw-submission .meta { display: none; }
+  .hw-score + .hw-submission .hw-score-note::before { content: none; }
 }
 
-/* Below desktop the trail drops under the title so the meta keeps its width. */
-@media (max-width: 1023px) {
+/* A narrow row (a phone) drops the trail under the title so the meta keeps its width. */
+@container homework-row (max-width: 639px) {
   .homework-card {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: "mark main" "mark trail";
@@ -422,11 +446,16 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; margin-top: 1px; }
   .hw-title { font-size: 15px; }
   .hw-meta { margin-left: -12px; font-size: 11.5px; }
-  .hw-meta > * { margin-left: 12px; }
-  .hw-meta > *::before { left: -7.5px; }
+  .hw-meta > *,
+  .hw-meta-tail > * { margin-left: 12px; }
+  .hw-meta > *::before,
+  .hw-meta-tail > *::before { left: -7.5px; }
+  .hw-meta > .hw-meta-tail { margin-left: 0; }
   .hw-trail { justify-content: flex-start; gap: 12px; min-height: 28px; }
   .hw-trail > .hw-link { margin-left: auto; }
-  .hw-submission { align-items: flex-start; min-width: 0; overflow: hidden; }
+  /* Under the title there is width to spare, so the submission facts run on one line. */
+  .hw-submission { flex-direction: row; align-items: center; gap: 0; min-width: 0; overflow: hidden; }
+  .hw-submission > .hw-score-note::before { content: "·"; margin: 0 5px 0 4px; }
   .hw-link { flex: none; }
   .hw-checkin { flex: 1; align-items: stretch; }
   .hw-meter { flex: 1; width: auto; }

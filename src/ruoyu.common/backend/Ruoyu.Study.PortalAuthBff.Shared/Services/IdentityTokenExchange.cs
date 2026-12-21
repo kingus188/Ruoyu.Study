@@ -71,14 +71,20 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
             var reason = request.Grant == IdentityTokenGrant.Sms
                 ? IdentitySmsDisabledResponse.Recognize(httpResponse.StatusCode, document.RootElement) : null;
             ct.ThrowIfCancellationRequested();
-            return response with { Reason = reason };
+            string? ticket = null;
+            if (request.BrowserChallenge != null && response.Success &&
+                document.RootElement.TryGetProperty("browserSessionTicket", out var value) &&
+                value.ValueKind == JsonValueKind.String)
+                ticket = value.GetString();
+            return response with { Reason = reason, BrowserSessionTicket = ticket };
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or OperationCanceledException)
         {
             ct.ThrowIfCancellationRequested();
             // Never retain upstream exception text or parser/body data.
             _logger.LogError("Identity token exchange operation failed.");
-            throw new HttpRequestException("Identity token endpoint request failed.");
+            throw new HttpRequestException(ex is HttpRequestException http ? http.HttpRequestError : HttpRequestError.Unknown,
+                "Identity token endpoint request failed.");
         }
     }
 
@@ -87,7 +93,7 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
         static bool Present(string? value) => !string.IsNullOrWhiteSpace(value);
         static bool Absent(string? value) => string.IsNullOrEmpty(value);
 
-        return request.Grant switch
+        object body = request.Grant switch
         {
             IdentityTokenGrant.Password when Present(request.Username) && Present(request.Password)
                 && Absent(request.Phone) && Absent(request.SmsCode) && Absent(request.RefreshToken) =>
@@ -100,5 +106,10 @@ public sealed class IdentityTokenExchange : IIdentityTokenExchange
                 new { grantType = "refresh_token", refreshToken = request.RefreshToken },
             _ => throw new ArgumentException("Token request must contain only the credentials required by its grant.", nameof(request))
         };
+        if (string.IsNullOrEmpty(request.BrowserChallenge) || request.Grant == IdentityTokenGrant.RefreshToken) return body;
+        var json = System.Text.Json.JsonSerializer.SerializeToNode(body)!.AsObject();
+        json["createBrowserSession"] = true;
+        json["browserChallenge"] = request.BrowserChallenge;
+        return json;
     }
 }

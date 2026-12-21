@@ -4,12 +4,17 @@
 
 当前裁图回归：`node --test tests/frontend/conversation-images.test.cjs`。覆盖带会话的当前裁图读取与 URL 回收。
 
+## Skins
+
+Run `node --test tests/frontend/portal-skin.test.cjs` after changing `ink-paper.css`, `console.css`, a portal `global.css`, a shell, an HTML entry, the skin picker or a page's 日知 or 明窗 layout. It needs only the student frontend's `npm ci` (for TypeScript). It covers the browser-local choice, the inline boot script in all four HTML entries, what makes 日知 and 明窗 schemes of their own (palette, radii, shadows, the rail and their page layouts), rail tokens and scoped skin selectors. See [Skins](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
+
 ## Homework creation and editing
 
 After building the Teacher frontend, run `node --test tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/teacher-vocabulary-assign-adjust.test.cjs tests/frontend/teacher-list-pages.test.cjs` and `node tests/frontend/homework-forms.browser.cjs`.
 The browser check uses the existing external Playwright runtime (`NODE_PATH` when
 needed), an owned loopback fixture and the production build; no dependency is added.
-It covers 320, 390, 768 and 1280px widths, fixed header/footer visibility, field
+It covers 320, 390, 768 and 1280px widths, the editing and creation drawer widths
+(creation shows its preview column from 1024px), fixed header/footer visibility, field
 overflow, keyboard access to uploads, multiple images, upload locks, link editing,
 date-only deadlines, grading changes after submission and cancelling or confirming a reviewed maximum change. It also verifies
 that payloads retain the current student and locked check-in windows. Detail/edit headers retain student and grading context, including long names/titles and all three grading schemes; text-only submissions show their real timestamp without a zero-image count. Set
@@ -44,7 +49,7 @@ remain separate checks.
 ## 教师在线批改自动保存
 
 教师端 `npm ci` 后，仓库根运行 `node --test tests/frontend/teacher-annotation-editor.test.cjs`（无需先构建）。专项编译真实
-`HomeworkAnnotationEditor.vue` 并执行其 setup 与模板：顶栏只有只读的自动保存状态而没有保存按钮；每个批改动作（打勾、撤销）后立即自动提交批注，成功静默、失败提示并显示“未保存”；保存进行中再绘制会合并为一次后续保存并沿用最新 `baseEditToken`；全部保存后切换图片立即发出导航、关闭直接生效，均不再出现放弃确认；自动保存失败时关闭会先重试保存，成功才关闭。画布、图片、toast 与网络均被受控替身替换，不连接真实后端。契约见[一次性作业批阅](../../src/teacher_portal/docs/modules/H/NormalHomeworkReview.md)。
+`ImageAnnotationEditor.vue` 并执行其 setup 与模板：顶栏只有只读的自动保存状态而没有保存按钮；每个批改动作（打勾、撤销）后立即自动提交批注，成功静默、失败提示并显示“未保存”；保存进行中再绘制会合并为一次后续保存并沿用最新 `baseEditToken`；全部保存后切换图片立即发出导航、关闭直接生效，均不再出现放弃确认；自动保存失败时关闭会先重试保存，成功才关闭。画布、图片、toast 与网络均被受控替身替换，不连接真实后端。契约见[一次性作业批阅](../../src/teacher_portal/docs/modules/H/NormalHomeworkReview.md)。
 
 ## 学生作业筛选
 
@@ -366,6 +371,8 @@ speech and meaning, the review note rendered as plain text, the generic
 From the repository root run `node --test tests/frontend/admin-console-session.test.cjs`. It executes the actual shared `utils/consoleSession.ts` with a controlled `fetch`: the session envelope, the sign-in URL, the one-time `authError` read, CSRF tokens on writes (refetched once when stale, never for other 403s) and both logout outcomes. It does not cover a real browser, cookies or SignaCore; see [AdminConsole.Shared](../../src/ruoyu.common/docs/bff-shared/AdminConsole.md#verification).
 
 `node --test tests/frontend/admin-console-api.test.cjs` executes the shared `utils/consoleApi.ts` the console pages use for their JSON calls: the success envelope, server messages and error codes, a 401 marking the session expired, and the fixed messages for unreadable answers and network failures.
+
+`node --test tests/frontend/admin-console-students.test.cjs tests/frontend/admin-console-teachers.test.cjs` executes the shared `utils/consoleLists.ts` (subject glyphs, relative days, the page window, subject order and phone grouping) and checks the student and teacher pages: search as you type, the subject chips and grid, the change list before saving subjects, the student access switch that confirms first, and the row actions' accessible names.
 
 `node --test tests/frontend/admin-console-uploads.test.cjs` executes the User Portal console's `console/uploads.ts`: thumbnail and original image links, which images can be assigned, the per-group outcome messages and Beijing-time display.
 

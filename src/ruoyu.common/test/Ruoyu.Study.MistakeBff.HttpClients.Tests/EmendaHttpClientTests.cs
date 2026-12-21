@@ -18,6 +18,69 @@ public sealed class EmendaHttpClientTests
     private const string Secret = "private-service-key";
     private const string Canary = "private-body-token-url-student-canary";
 
+    [Fact]
+    public async Task OnlyAnnotationDocumentsReceiveTheLargerCollectionBudget()
+    {
+        using var signing = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        using var http = new HttpClient(new Handler(_ => Response(new { document = new string('x', 180000) })));
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        var student = Guid.NewGuid();
+        var paper = $"exams/{Guid.NewGuid()}";
+        var response = await client.CollectionAsync(student, HttpMethod.Get,
+            paper + "/pages/2/annotation?subject=2", null, false, default);
+        Assert.True(response.Bytes.Length > 128 * 1024);
+        await Assert.ThrowsAsync<EmendaFailureException>(() =>
+            client.CollectionAsync(student, HttpMethod.Get, paper, null, false, default));
+    }
+
+    [Fact]
+    public async Task BatchPageCheckSignsStudentAndRouteAndProjectsOnlyPublicMatchFields()
+    {
+        using var signing = new EmendaSigningFixture();
+        var student = Guid.NewGuid();
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            signing.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), student.ToString(),
+                "worksheet-collection:POST", $"/api/intake/extractions/collection/{student}/worksheet-pages/check");
+            return Response(new[] { new { position = 1, kind = "reuse", sourcePosition = 2,
+                imageId = Guid.NewGuid(), archiveId = Guid.NewGuid(), privateDetail = Canary } });
+        }));
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        using var body = new StringContent("{}");
+        var result = await client.CollectionAsync(student, HttpMethod.Post, "worksheet-pages/check", body, false, default);
+        Assert.DoesNotContain(Canary, Encoding.UTF8.GetString(result.Bytes));
+        Assert.Contains("reuse", Encoding.UTF8.GetString(result.Bytes));
+    }
+
+    [Theory]
+    [InlineData(1, 409)]
+    [InlineData(31, 502)]
+    public async Task ArchiveConflictsExposeOnlyValidPageReferences(int position, int expected)
+    {
+        using var signing = new EmendaSigningFixture();
+        using var http = new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new { success = false, errorCode = "DUPLICATE_PAGES",
+                matches = new[] { new { position, kind = "existing", archiveId = Guid.NewGuid(), sourcePosition = 2, path = Canary } } })
+        }));
+        using var signer = new EmendaStudentAssertionSigner(signing.Options);
+        var client = new EmendaHttpClient(http, signing.Options, signer);
+        using var body = new StringContent("{}");
+        var send = client.CollectionAsync(Guid.NewGuid(), HttpMethod.Put, $"worksheets/{Guid.NewGuid()}", body, false, default);
+        if (expected == 502)
+        {
+            Assert.Equal(expected, (await Assert.ThrowsAsync<EmendaFailureException>(() => send)).StatusCode);
+            return;
+        }
+        var result = await send;
+        Assert.Equal(expected, result.StatusCode);
+        Assert.DoesNotContain(Canary, Encoding.UTF8.GetString(result.Bytes));
+        Assert.Contains("DUPLICATE_PAGES", Encoding.UTF8.GetString(result.Bytes));
+    }
+
     [Theory]
     [InlineData(400, "invalid_image", "WORKSHEET_INVALID_IMAGE")]
     [InlineData(422, "image_dimensions_exceeded", "WORKSHEET_DIMENSIONS_EXCEEDED")]

@@ -154,7 +154,8 @@ if [ "${MISTAKE_HTTP_ALLOW_ADDITIVE:-false}" = true ]; then
     CONTRACT_OPTIONS+=(--allow-additive)
 fi
 if ! python3 tests/contracts/check_mistake_http.py "${CONTRACT_OPTIONS[@]}" ||
-   ! python3 tests/contracts/test_mistake_http.py; then
+   ! python3 tests/contracts/test_mistake_http.py ||
+   ! python3 tests/contracts/test_emenda_exam_images.py; then
     FAILED_STAGE="阶段 0: Mistake HTTP contract"
     FAILED_ERROR="版本化契约或兼容差异门禁失败"
     FAILED_SUGGESTIONS+=("核对实际 origin/master 版本、provider/consumer fixtures 与明确兼容判断；破坏性变更须新版本并保留旧路径")
@@ -382,6 +383,13 @@ elif ! docker info &> /dev/null; then
     echo ""
     echo "⚠️  Docker 服务未运行，跳过此检查"
 else
+    if ! python3 tests/deployment/test-portal-api-runtime.py; then
+        FAILED_STAGE="Stage 3: Portal API runtime"
+        FAILED_ERROR="Portal API runtime pin check failed"
+        FAILED_SUGGESTIONS+=("Run python3 tests/deployment/test-portal-api-runtime.py -v")
+        exit 1
+    fi
+
     # Syntax checks cannot detect an index location that answers HTTP 500 at runtime.
     if ! python3 tests/deployment/test-console-nginx.py ||
        ! python3 tests/deployment/test-console-nginx-runtime.py; then

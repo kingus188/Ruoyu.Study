@@ -24,7 +24,8 @@ check-in progress supplement the list response. These requests share list
 cancellation and generation guards; stale results cannot update a new list.
 
 The page header opens `CreateTaskModal` (`BaseDrawer`) on desktop and mobile.
-The form has Normal and check-in tabs, a scrollable body and fixed footer actions;
+The form has Normal and check-in type cards, a scrollable body, a live preview with a
+readiness list on wide screens and fixed footer actions;
 visual rules are in the [frontend specification](../../../frontend/docs/frontend-spec.md).
 
 - Homework always targets the current page student. The drawer names that student
@@ -81,6 +82,8 @@ before the frontend so all periodic callers are protected by server validation.
 For a single student's normal homework, enter the assignment title and open the question bank. The catalog starts at the student's grade where available. Select up to 100 questions for the assignment subject across grades and filter by type, level, tag or text. Repeated question IDs remain selected once. The selected list permits reordering and removal.
 
 The picker runs in three steps: 浏览题库, 已选题单 and 预览 A4. The dialog is headed by the assignment title. Filters sit under the search field as compact pills, and 清除筛选 resets type, level, tag and text but keeps the grade. Each question card shows its type, level and grade. Short options sit side by side. Pressing 加入题单 again on an added card (已加入) removes it. The selected list keeps the keyboard on the moved question after 上移 / 下移, or on the next question after 移除. In the homework form, the 题库题单 section shows the question count and whether the A4 PDF has been previewed. Until it has, it states that the sheet must be previewed before the homework can be assigned.
+
+The teacher gateway forwards the ordered catalog pictures and their millimeter widths to the worksheet renderer. A picture keeps its aspect ratio within the available page or option width. Older catalogs without width metadata use 80 mm per picture.
 
 Preview the A4 PDF before publication. Changing the title, selection or order requires reviewing a new PDF. The receipt expires after 24 hours. Assignment details offer a download of the reviewed file. The teacher BFF requires `WorksheetCatalog:Url` (Quaestura's base URL) and the matching `WorksheetCatalog:ReaderKey`. It checks the managed student and teaching subject, resolves all selected IDs again and projects only printable fields. See [ADR-0039](../../../../../docs/adr/0039-question-bank-homework-worksheets.md).
 

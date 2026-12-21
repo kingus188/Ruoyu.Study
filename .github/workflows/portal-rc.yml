@@ -88,6 +88,7 @@ jobs:
           npm ci --prefix src/teacher_portal/frontend
           node --test tests/frontend/homework-cards.test.cjs tests/frontend/homework-assignment-attachments.test.cjs tests/frontend/student-homework-annotations.test.cjs tests/frontend/teacher-list-pages.test.cjs tests/frontend/mistake-worksheet-print.test.cjs
           python3 tests/contracts/check_mistake_http.py
+          python3 tests/contracts/test_emenda_exam_images.py
       - name: Check Portal deployment boundaries without providers or business writes
         working-directory: source
         shell: bash

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="inline">
     <Transition name="global-modal">
       <div v-if="visible" class="global-confirm-overlay" @click="handleOverlayClick">
         <div
@@ -57,6 +57,8 @@ const props = withDefaults(defineProps<{
   dialogClass?: string
   cancelDisabled?: boolean
   managedFocus?: boolean
+  /** Keep the confirmation inside a native modal dialog in the browser top layer. */
+  inline?: boolean
 }>(), { icon: 'warning' })
 
 const descriptionId = useId()
