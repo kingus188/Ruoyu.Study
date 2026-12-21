@@ -68,7 +68,9 @@ Saved, pending and completed uploads share the worksheet archive detail and pape
 
 The paper gallery loads a medium preview for the selected page and thumbnails for the visible strip. Thumbnails, arrows and swipes switch pages in upload order. A magnifier marks the page preview. Activating a page or question crop opens the zoom and pan viewer. Reading the original requires a second action in the viewer.
 
-On wide screens the paper stays on the left while the learner reviews questions on the right. On phones the cards come first and **查看原卷** jumps to the paper. Confirming a question preserves the selected page while other questions remain. **← 返回上传记录** returns to the upload list.
+On wide screens the paper stays on the left while the learner reviews questions on the right. On phones the cards come first and **查看原卷** jumps to the paper. Confirming a question preserves the selected page while other questions remain. **← 返回上传记录** returns to the upload list. Closing the detail restores focus to its upload row or the button for the full history when that control is still available.
+
+When another family session changes a question, refreshing the same job keeps the worksheet and its original pages open. A confirmation that wins a race with an edit leaves a visible status message even when the confirmed card is hidden. While the result is reloading or unavailable, the portal cannot infer that the upload is complete.
 
 Extraction tasks opened from an exam use the job's authorized source links. Their header links to the original gallery. On wide screens these pages sit in a compact side panel. On phones they follow the questions.
 
@@ -167,7 +169,12 @@ Per-question item read sequences also reject older refreshes within the same ope
 
 Run `node tests/frontend/mistake-recap.browser.cjs` to confirm a question and open the saved recap in both portals at phone and desktop sizes. Set `EMENDA_SCREENSHOT_DIR` to capture the eight views.
 
-After building both active Portal frontends, run `node tests/frontend/emenda-adjustments.browser.cjs` with Playwright and Chromium available. The loopback test opens learner sessions at desktop and phone sizes. It checks action positions, ordered crop selection, task and question inline editors, disabled submission, and cancellation of both card decisions without a write. Optional screenshots can be saved by setting `EMENDA_SCREENSHOT_DIR`. Deployed endpoint verification requires a paired environment.
+Build both active portal frontends and run the following Playwright scripts against loopback fixtures. Set `EMENDA_SCREENSHOT_DIR` for optional captures in the interaction tests.
+
+- `node tests/frontend/worksheet-archive.browser.cjs` covers saving photos, external publication, mixed-subject review counts, confirmed cards and completed uploads in history.
+- `node tests/frontend/emenda-adjustments.browser.cjs` checks ordered crops, the single-question editor, draft retention and cancellation without writes at four viewport sizes.
+- `node tests/frontend/emenda-confirm-flow.browser.cjs` uses two independent family sessions to check stale actions, readback recovery, mobile focus and both orders of competing confirmation and adjustment requests.
+- `node tests/frontend/mistake-touch-focus.browser.cjs` checks touch and keyboard navigation between the upload list, worksheet, full-size viewer and other portal pages in Chromium and mobile WebKit.
 
 Tests exercise the adapter rather than source-string wiring:
 
@@ -176,7 +183,7 @@ Tests exercise the adapter rather than source-string wiring:
 - Learner ownership, authoritative upload identity/grade, crop membership/digest and review boundaries in `src/user_portal/backend/Tests/EmendaBoundaryTests.cs` and `EmendaHttpBoundaryTests.cs`.
 - Shared UI request lifecycle and behavior in `tests/frontend/emenda*.cjs`; actual touched portal builds and desktop/mobile browser verification are also required.
 
-Run `node tests/frontend/emenda-confirm-flow.browser.cjs` with Playwright available to exercise mobile saves, returned focus, family-session confirmation and both publication orders when confirmation overlaps a single-question edit. Set `EMENDA_SCREENSHOT_DIR` for per-portal images. Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, both active portals’ frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
+Run the relevant .NET tests with `--filter FullyQualifiedName~Emenda`, both active portals’ frontend `npm run build` commands and the focused Node tests. The backend tests' HTTP dependencies are controlled; they do not establish model accuracy or deployment acceptance. A deployed acceptance must traverse a real authenticated Portal, the current Student mapping and staff/subject facts, configured Emenda, and its real layout/model/S3/database dependencies. No production cutover is implied by a local build or fixture pass.
 
 > Historical implementation record from before the Assistant Portal was retired.
 
