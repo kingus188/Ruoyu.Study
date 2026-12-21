@@ -22,8 +22,10 @@
     </div>
     <p v-if="error && !preview" class="ip-alert" role="alert">
       {{ error }}
-      <button v-if="dirty" @click="save">重试保存</button>
-      <button @click="refreshList">重新读取</button>
+      <!-- Offer only the recovery that fits the failure; a local rule needs none. -->
+      <button v-if="errorKind === 'save' && dirty" @click="save">重试保存</button>
+      <button v-if="errorKind === 'save' || errorKind === 'load'" @click="refreshList">重新读取</button>
+      <button v-if="errorKind === 'preview'" @click="previewPaper">重新预览</button>
     </p>
     <div v-if="current" class="rp-composer" :inert="adding">
       <aside class="ip-panel rp-card rp-stack rp-settings">
@@ -36,12 +38,36 @@
         /></label>
         <div class="rp-row rp-muted">
           <strong class="rp-grow">A4 · 单栏</strong>
-          {{ live ? '共 ' + live.count + ' 页' : '自动排版' }}
+          <span :class="{ 'rp-warning': liveState === 'failed' }">{{ pageNote }}</span>
         </div>
-        <button v-if="live" class="rp-plain rp-mini" :disabled="busy" @click="previewPaper">
-          <span><img v-image-state :src="live.image" alt="排版缩略图" /></span>
-        </button>
-        <p class="rp-muted rp-desktop">拖动题目调整顺序。未选题目会保留在清单中。</p>
+        <!-- The last good page stays visible, dimmed, while the edited layout is being regenerated. -->
+        <div
+          v-if="shown || liveState !== 'idle'"
+          class="rp-mini"
+          :class="{ 'is-updating': updating, 'is-failed': liveState === 'failed' }"
+          :aria-busy="updating"
+        >
+          <button
+            class="rp-plain"
+            :disabled="busy || !live"
+            :aria-label="live ? '查看试卷预览' : '试卷预览更新中'"
+            @click="previewPaper"
+          >
+            <span
+              ><img v-if="shown" v-image-state :src="shown.image" alt="排版缩略图" /><i v-else class="rp-mini-blank"></i
+            ></span>
+          </button>
+          <p v-if="updating" class="rp-mini-status" role="status">
+            <i class="global-spinner" aria-hidden="true"></i><span>{{ stale ? '正在更新预览…' : '正在生成预览…' }}</span>
+          </p>
+          <p v-else-if="liveState === 'failed'" class="rp-mini-status" role="alert">
+            <span>预览更新失败</span>
+            <button class="rp-soft" @click="retryLive">重试</button>
+          </p>
+        </div>
+        <p class="rp-muted rp-desktop">
+          {{ shown ? '点击缩略图查看完整试卷。' : '' }}拖动题目调整顺序。未选题目会保留在清单中。
+        </p>
       </aside>
       <div class="rp-stack rp-questions">
         <div class="rp-row">
@@ -110,7 +136,8 @@
                   @click="setWidth(item, picture, Math.max(1, widthMm(item, picture) - 5))">−</button>
                 <input
                   :aria-label="'图 ' + (index + 1) + ' 打印宽度毫米'"
-                  type="number" min="1" max="182" step="any"
+                  type="text" inputmode="decimal" autocomplete="off"
+                  :aria-invalid="fieldError?.key === widthKey(item, picture)"
                   :value="widthMm(item, picture)"
                   @change="editWidth(item, picture, $event)"
                 />mm
@@ -120,6 +147,9 @@
               </div>
               <button v-if="item.pictureWidthsMm?.[picture.key] != null" class="rp-flat"
                 :aria-label="'图 ' + (index + 1) + ' 恢复默认'" @click="setWidth(item, picture, null)">恢复默认</button>
+              <span v-if="fieldError?.key === widthKey(item, picture)" class="rp-field-error" role="alert">{{
+                fieldError.text
+              }}</span>
             </div>
           </template>
           <div v-if="layout" class="rp-row rp-spacing">
@@ -135,15 +165,19 @@
               </button>
               <input
                 aria-label="作答留白毫米"
-                type="number"
-                min="0"
-                step="any"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                :aria-invalid="fieldError?.key === item.id + ':space'"
                 :value="mm(item)"
-                @change="space(item, Number(($event.target as HTMLInputElement).value))"
+                @change="editSpace(item, $event)"
               />mm
               <button class="rp-flat" aria-label="增加 5 毫米" @click="space(item, mm(item) + 5)">＋</button>
             </div>
             <button v-if="item.spaceMm != null" class="rp-flat" @click="space(item, null)">恢复默认</button>
+            <span v-if="fieldError?.key === item.id + ':space'" class="rp-field-error" role="alert">{{
+              fieldError.text
+            }}</span>
             <label class="rp-end"
               ><input type="checkbox" v-model="item.breakBefore" @change="save" />从新的一页开始</label
             >
@@ -160,15 +194,21 @@
     <template #footer>
       <div class="rp-grow">
         <strong>已选 {{ checked }} / 20 道</strong>
-        <div class="rp-muted">
+        <!-- Always on screen, so the layout status is visible while editing far down the list. -->
+        <div class="rp-muted rp-footnote" :class="{ 'rp-warning': liveState === 'failed' }" aria-live="polite">
+          <i v-if="updating && ready" class="global-spinner" aria-hidden="true"></i>
           {{
             !current?.draft.title.trim()
               ? '请填写试卷名称'
               : !checked
                 ? '请勾选入卷题目'
-                : live
-                  ? '共 ' + live.count + ' 页'
-                  : '未勾选的题目将保留'
+                : updating
+                  ? '正在按最新设置更新预览…'
+                  : liveState === 'failed'
+                    ? '预览更新失败，可点击“预览试卷”重试'
+                    : live
+                      ? '共 ' + live.count + ' 页 · 预览已是最新'
+                      : '修改后会自动更新预览'
           }}
         </div>
       </div>
@@ -242,7 +282,7 @@
         <span class="rp-muted">{{ checked }} 道题 · A4 单栏</span>
       </div>
       <p v-if="error" class="ip-alert" role="alert">
-        {{ error }} <button v-if="!image" @click="showPage(requestedPage)">重试</button>
+        {{ error }} <button v-if="!image" :disabled="busy" @click="showPage(requestedPage)">重试</button>
       </p>
       <div v-if="conflict" class="ip-panel rp-card rp-stack" role="alert">
         <strong class="rp-warning">第 {{ duplicateNumbers }} 题已有未完成的重练作业。</strong>
@@ -251,16 +291,20 @@
           <button class="rp-primary" :disabled="busy" @click="publish(conflict.challenge)">继续布置</button>
         </div>
       </div>
-      <div v-if="image" class="rp-sheet">
-        <img v-image-state :src="image" alt="试卷预览" @error="previewFailed" />
+      <!-- Keep the current page in place while the next one loads, so the sheet does not collapse. -->
+      <div v-if="image || turning" class="rp-sheet" :class="{ 'is-updating': turning }" :aria-busy="turning">
+        <img v-if="image" v-image-state :src="image" :alt="'试卷预览第 ' + page + ' 页'" @error="previewFailed" />
+        <i v-else class="rp-mini-blank"></i>
+        <p v-if="turning" class="rp-mini-status" role="status">
+          <i class="global-spinner" aria-hidden="true"></i><span>正在加载第 {{ requestedPage }} 页…</span>
+        </p>
       </div>
-      <p v-else-if="busy" role="status">正在加载页面…</p>
       <template #footer>
         <div class="rp-row rp-page-controls">
           <button aria-label="上一页" :disabled="page <= 1 || busy" @click="showPage(page - 1)">
             <PracticeIcon name="back" />
           </button>
-          {{ page }} / {{ preview.count }}
+          <span aria-live="polite">{{ turning ? requestedPage : page }} / {{ preview.count }}</span>
           <button aria-label="下一页" :disabled="page >= preview.count || busy" @click="showPage(page + 1)">
             <PracticeIcon name="next" />
           </button>
@@ -315,12 +359,17 @@ const adding = ref(false),
   saving = ref(false),
   saved = ref(false),
   error = ref(''),
+  /** Which recovery the editor alert offers: none for a local rule, retry/reload for the server. */
+  errorKind = ref<'' | 'local' | 'save' | 'load' | 'preview'>(''),
   deadline = ref('')
+/** An invalid width or answer space is reported beside its own field, where the user is looking. */
+const fieldError = ref<{ key: string; text: string }>()
 const busy = computed(() => adding.value || saving.value)
 const current = computed(() => lists.value.find((x) => x.subject === subject.value))
 const items = computed(() => current.value?.draft.items || [])
 const numbers = computed(() => new Map(items.value.filter((x) => x.selected).map((x, i) => [x.id, i + 1])))
 const checked = computed(() => numbers.value.size)
+const ready = computed(() => !!checked.value && !!current.value?.draft.title.trim())
 const preview = ref<{ id: string; count: number } | null>(null),
   image = ref(''),
   page = ref(1)
@@ -331,35 +380,73 @@ const duplicateNumbers = computed(() =>
     .flatMap((x, n) => (conflict.value?.duplicates.includes(x.id) ? [n + 1] : []))
     .join('、'),
 )
-const live = ref<{ id: string; count: number; image: string }>()
+type Live = { id: string; count: number; image: string }
+const live = ref<Live>()
+/** The last good thumbnail, kept (dimmed) while an edit is saved and the layout regenerated. */
+const stale = ref<Live>()
+/** pending: saving or waiting out the debounce; loading: the layout is being generated. */
+const liveState = ref<'idle' | 'pending' | 'loading' | 'failed'>('idle')
+const shown = computed(() => live.value || stale.value)
+const updating = computed(() => liveState.value === 'pending' || liveState.value === 'loading')
+const pageNote = computed(() =>
+  liveState.value === 'failed'
+    ? '预览未更新'
+    : updating.value
+      ? stale.value
+        ? '共 ' + stale.value.count + ' 页 · 更新中'
+        : '排版中…'
+      : live.value
+        ? '共 ' + live.value.count + ' 页'
+        : '自动排版',
+)
 let revision = 0,
   refreshTimer: number | undefined
-function invalidate() {
+function invalidate(keep = true) {
   revision++
   clearTimeout(refreshTimer)
+  if (live.value) stale.value = live.value
+  if (!keep) stale.value = undefined
   live.value = undefined
+  liveState.value = 'idle'
 }
-onBeforeUnmount(invalidate)
-function schedulePreview() {
-  if (!checked.value || !current.value?.draft.title.trim()) return
+onBeforeUnmount(() => invalidate(false))
+function schedulePreview(delay = 850) {
+  if (!ready.value || !current.value) {
+    stale.value = undefined
+    liveState.value = 'idle'
+    return
+  }
   const version = current.value.version,
     s = subject.value,
     turn = revision
+  liveState.value = 'pending'
   refreshTimer = window.setTimeout(async () => {
+    if (turn === revision) liveState.value = 'loading'
     try {
       const pdf = await request<{ id: string; count: number }>(props, 'preview', { subject: s, version })
       if (turn !== revision) return
       const first = await request<{ image: string }>(props, 'preview-page', { id: pdf.id, page: 1 })
-      if (turn === revision) live.value = { ...pdf, ...first }
+      if (turn !== revision) return
+      live.value = { ...pdf, ...first }
+      stale.value = undefined
+      liveState.value = 'idle'
     } catch {
-      /* Explicit preview surfaces errors and permits retry. */
+      /* The thumbnail and footer show the failure; explicit preview reports the reason. */
+      if (turn === revision) liveState.value = 'failed'
     }
-  }, 850)
+  }, delay)
+}
+function retryLive() {
+  if (dirty.value) void save()
+  else {
+    invalidate()
+    schedulePreview(0)
+  }
 }
 let dragged = -1
 const dirty = ref(false)
 function switchTo(s: number) {
-  invalidate()
+  invalidate(false)
   saved.value = false
   if (subject.value !== s) deadline.value = ''
   subject.value = s
@@ -372,7 +459,9 @@ function switchTo(s: number) {
 switchTo(props.initial)
 async function save() {
   invalidate()
+  fieldError.value = undefined
   dirty.value = true
+  if (ready.value) liveState.value = 'pending'
   if (saving.value) return
   const list = current.value
   if (!list) return
@@ -394,7 +483,9 @@ async function save() {
   } catch (e) {
     editor.value?.top()
     error.value = message(e)
+    errorKind.value = 'save'
     dirty.value = true
+    if (ready.value) liveState.value = 'failed'
   } finally {
     saving.value = false
   }
@@ -429,6 +520,7 @@ async function reload() {
     error.value = ''
   } catch (e) {
     error.value = message(e)
+    errorKind.value = 'load'
   }
 }
 function move(from: number, to: number) {
@@ -463,6 +555,7 @@ function toggle(i: Choice, event: Event) {
     ;(event.target as HTMLInputElement).checked = false
     editor.value?.top()
     error.value = '每份试卷最多 20 道题，请先取消勾选其他题目'
+    errorKind.value = 'local'
     return
   }
   i.selected = !i.selected
@@ -471,15 +564,41 @@ function toggle(i: Choice, event: Event) {
 function widthMm(item: Choice, picture: Picture) {
   return item.pictureWidthsMm?.[picture.key] ?? picture.printWidthMm
 }
+function widthKey(item: Choice, picture: Picture) {
+  return item.id + ':' + picture.key
+}
+/**
+ * Reads a typed millimetre value. The fields are text inputs (numeric keypad via inputmode) so a mouse
+ * wheel or trackpad over a focused field cannot change the value behind the user's back and trigger a
+ * save and a new layout. An empty or invalid entry is rejected rather than read as 0.
+ */
+function typedMm(input: HTMLInputElement) {
+  const raw = input.value.trim().replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  return /^\d+(\.\d+)?$|^\.\d+$/.test(raw) ? Number(raw) : NaN
+}
+function rejectMm(input: HTMLInputElement, key: string, current: number, rule: string) {
+  input.value = String(current)
+  fieldError.value = { key, text: rule + '，已恢复为 ' + current + ' mm' }
+}
 function editWidth(item: Choice, picture: Picture, event: Event) {
   const input = event.target as HTMLInputElement
-  const width = input.valueAsNumber
-  if (!Number.isFinite(width) || width < 1 || width > 182) {
-    input.value = String(widthMm(item, picture))
-    error.value = '配图打印宽度应为 1 至 182 毫米'
-    return
-  }
-  setWidth(item, picture, width)
+  const width = typedMm(input),
+    current = widthMm(item, picture)
+  if (!Number.isFinite(width) || width < 1 || width > 182)
+    return rejectMm(input, widthKey(item, picture), current, '请输入 1 至 182 毫米')
+  input.value = String(width)
+  fieldError.value = undefined
+  // The same value written another way (80.0, ０８０) changes nothing, so nothing is saved or regenerated.
+  if (width !== current) setWidth(item, picture, width)
+}
+function editSpace(item: Choice, event: Event) {
+  const input = event.target as HTMLInputElement
+  const n = typedMm(input),
+    current = mm(item)
+  if (!Number.isFinite(n)) return rejectMm(input, item.id + ':space', current, '请输入 0 或更大的毫米数')
+  input.value = String(n)
+  fieldError.value = undefined
+  if (n !== current) space(item, n)
 }
 function setWidth(item: Choice, picture: Picture, width: number | null) {
   const widths = { ...item.pictureWidthsMm }
@@ -496,6 +615,7 @@ function remove(index: number) {
   void save()
 }
 function previewFailed() {
+  pageCache().delete(page.value)
   image.value = ''
   error.value = '试卷预览加载失败'
 }
@@ -577,21 +697,41 @@ async function accept() {
     adding.value = false
   }
 }
+/** Pages already rendered for the open preview, so paging back is instant. */
+const pages = { id: '', images: new Map<number, string>() }
+function pageCache() {
+  const id = preview.value?.id || ''
+  if (pages.id !== id) {
+    pages.id = id
+    pages.images.clear()
+  }
+  return pages.images
+}
+const turning = ref(false)
 async function showPage(n: number) {
-  adding.value = true
-  image.value = ''
   requestedPage.value = n
   viewer.value?.top()
   error.value = ''
+  const cached = pageCache().get(n)
+  if (cached) {
+    image.value = cached
+    page.value = n
+    return
+  }
+  adding.value = true
+  turning.value = true
   try {
-    image.value = (
-      await request<{ image: string }>(props, 'preview-page', { id: preview.value?.id, page: n })
-    ).image
+    const next = (await request<{ image: string }>(props, 'preview-page', { id: preview.value?.id, page: n }))
+      .image
+    pageCache().set(n, next)
+    image.value = next
     page.value = n
   } catch (e) {
+    image.value = ''
     error.value = message(e)
   } finally {
     adding.value = false
+    turning.value = false
   }
 }
 async function previewPaper() {
@@ -603,12 +743,16 @@ async function previewPaper() {
     preview.value = { id: live.value.id, count: live.value.count }
     page.value = 1
     image.value = live.value.image
+    pageCache().set(1, live.value.image)
     return
   }
   if (!saved.value || dirty.value) await save()
   if (dirty.value) return
   invalidate()
+  const turn = revision
+  if (ready.value) liveState.value = 'loading'
   adding.value = true
+  image.value = ''
   conflict.value = null
   try {
     preview.value = await request(props, 'preview', {
@@ -616,9 +760,17 @@ async function previewPaper() {
       version: current.value.version,
     })
     await showPage(1)
+    // The explicit preview is also the freshest thumbnail for the editor.
+    if (turn === revision && image.value && preview.value) {
+      live.value = { ...preview.value, image: image.value }
+      stale.value = undefined
+      liveState.value = 'idle'
+    } else if (turn === revision) liveState.value = 'failed'
   } catch (e) {
     editor.value?.top()
     error.value = message(e)
+    errorKind.value = 'preview'
+    if (turn === revision && ready.value) liveState.value = 'failed'
   } finally {
     adding.value = false
   }
