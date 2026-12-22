@@ -232,7 +232,7 @@
           <label>自定义 <input class="rp-size" type="number" min="1" max="20" v-model.number="size" /></label>
         </div>
         <h3>优先推荐</h3>
-        <label v-for="g in ['wrong', 'blank', 'new']" :key="g">
+        <label class="ip-pick" v-for="g in ['wrong', 'blank', 'new']" :key="g">
           <input type="checkbox" :value="g" v-model="groups" />{{ g === 'new' ? '' : '上次'
           }}{{ outcomes[g] }}
         </label>

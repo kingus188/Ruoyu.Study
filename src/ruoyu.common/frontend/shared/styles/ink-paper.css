@@ -734,6 +734,95 @@ textarea::placeholder {
 @media (pointer: coarse) { .ip-chip.ip-chip { min-height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .ip-chip.ip-chip { transition: none; } }
 
+/* A small segmented switch for two to four short choices: <div v-glide class="ip-segment" role="group">
+   with `aria-pressed` buttons. 36px high, so it lines up with the date field and the chips beside it. */
+.ip-segment {
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+}
+.ip-segment > button {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 500 12.5px/1.4 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
+}
+.ip-segment > button[aria-pressed="true"] {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  font-weight: 600;
+  box-shadow: var(--glide-shadow);
+}
+.ip-segment[data-glide] > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.ip-segment > button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+@media (hover: hover) { .ip-segment > button:hover { color: var(--color-text-primary); } .ip-segment > button[aria-pressed="true"]:hover { color: var(--color-brand); } }
+@media (max-width: 767px) { .ip-segment > button { min-height: 34px; } }
+
+/* Checkboxes are drawn by the skin, not the browser: a paper square that fills with the brand. Size
+   stays at zero specificity, so a component sets its own. The drawing outranks a page's plain scoped
+   `input { … }`; a checkbox drawn as a switch opts out with `data-switch`. */
+:where(input[type="checkbox"]) { flex: none; width: 18px; height: 18px; vertical-align: -4px; cursor: pointer; }
+/* Also zero specificity: a tile that hides its input with opacity keeps it hidden while disabled. */
+:where(input[type="checkbox"]:disabled) { opacity: 0.45; cursor: default; }
+input[type="checkbox"]:not([data-switch]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ink-muted) 75%, var(--color-surface-elevated));
+  border-radius: 5px;
+  background: var(--color-surface-elevated) center / 100% no-repeat;
+  transition: background-color 0.16s var(--ease-out-quart), border-color 0.16s var(--ease-out-quart), box-shadow 0.16s var(--ease-out-quart);
+}
+input[type="checkbox"]:not([data-switch]):is(:checked, :indeterminate) { border-color: var(--color-brand); background-color: var(--color-brand); }
+input[type="checkbox"]:not([data-switch]):checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.6 8.4 2.9 2.9 5.9-6.4'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E"); }
+@media (hover: hover) {
+  input[type="checkbox"]:not([data-switch]):enabled:hover { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent); }
+}
+@media (forced-colors: active) { input[type="checkbox"]:not([data-switch]) { -webkit-appearance: auto; appearance: auto; } }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"]:not([data-switch]) { transition: none; } }
+
+/* Several choices from a short set: <label class="ip-pick"><input type="checkbox">八年级</label>. It looks
+   like a filter chip; the real checkbox lies invisibly over the whole label, so it stays clickable,
+   focusable and named. The label keeps one weight, so picking an option never moves its neighbours. */
+.ip-pick.ip-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font: 500 13px/1.4 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
+}
+.ip-pick.ip-pick > input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.ip-pick.ip-pick:has(:checked) { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-on-brand); }
+.ip-pick.ip-pick:has(:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.ip-pick.ip-pick:has(:disabled) { opacity: 0.5; cursor: default; }
+@media (hover: hover) { .ip-pick.ip-pick:not(:has(:checked)):hover { border-color: var(--color-border-hover); color: var(--color-text-primary); } }
+@media (pointer: coarse) { .ip-pick.ip-pick { min-height: 38px; } }
+@media (forced-colors: active) { .ip-pick.ip-pick:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+@media (prefers-reduced-motion: reduce) { .ip-pick.ip-pick { transition: none; } }
+
 /* existing global helpers */
 
 /* Fixed, not absolute: with no positioned ancestor an absolute region sits at its static spot

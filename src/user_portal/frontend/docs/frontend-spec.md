@@ -306,7 +306,7 @@ Returned upload details offer deletion or a new complete-set extraction.
 
 **作业列表（HomeworkList / HomeworkCard，作业页）**：按“待提交 / 已提交 / 已批阅”分组（分组名与后端状态一致，组名后接数量和细分隔线），桌面（≥1024px）每组两列。卡片左缘 3px 色条，头部为学科、类型或批阅方式标签和时间；Normal 作业的状态只在卡片底栏出现一次：
 
-列表上方只保留布置时间范围和“最近 2 周 / 最近一月”快捷按钮，默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。A group that continues on another page shows “本页 N · 共 M” in its header.筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
+列表上方只保留布置时间范围、“最近 2 周 / 最近一月”快捷按钮和作业类型切换（全部作业 / 普通作业 / 错题重练），默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。A group that continues on another page shows “本页 N · 共 M” in its header.筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
 
 The date range sits on one line: the 布置时间 label, a rounded range field holding the two native date inputs, the two shortcut pills and the 90-day limit. On phones the label and limit stack on the left with the shortcuts on the right, and the field spans the full width below. The active shortcut uses a light brand tint. The status filter sits directly above the cards as underline tabs in the same style as the Daily page section tabs. Each tab shows its count, and the 待提交 count is amber. Group headings start with a dot in their status color.
 

@@ -1,7 +1,6 @@
 <template>
   <div class="rp rp-stack" :class="{ 'rp-detail': detail }">
     <PracticeStats v-if="row.stats" :stats="row.stats" />
-    <span class="rp-warning" v-if="row.stats?.open">这道题还有重练作业未完成</span>
     <div class="rp-row rp-actions">
       <slot />
       <button v-if="row.stats?.latest" class="rp-flat" @click="$emit('history', row)">
@@ -10,14 +9,14 @@
       <button
         v-if="!batch || row.added || !row.linked"
         class="rp-end"
-        :class="{ 'rp-soft': row.linked && !row.added }"
+        :class="{ 'rp-soft': row.linked && !row.added, 'rp-added': row.added }"
         :disabled="busy || !row.linked || batch"
         :aria-pressed="row.added"
         :title="row.added ? '点击移出待组卷' : undefined"
         @click="$emit('toggle', row)"
       >
-        <PracticeIcon v-if="row.added" name="check" />
-        {{ !row.linked ? '未关联题库' : row.added ? '已加入' : '＋ 加入组卷' }}
+        <PracticeIcon v-if="row.linked" :name="row.added ? 'check' : 'plus'" />
+        {{ !row.linked ? '未关联题库' : row.added ? '已加入' : '加入组卷' }}
       </button>
     </div>
     <p v-if="error" role="alert" class="rp-warning">{{ error }}</p>

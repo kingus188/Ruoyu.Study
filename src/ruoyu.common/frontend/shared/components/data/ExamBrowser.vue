@@ -54,10 +54,10 @@
       <header class="heading">
         <div class="summary">
           <h2>{{ selected.title || '未命名试卷' }}</h2>
-          <div class="meta">
+          <div class="meta ip-facts">
             <span v-if="selected.subject" class="ip-subject" :data-subject="getSubjectClass(subjectName(selected.subject))">{{ subjectName(selected.subject) }}</span>
             <span v-if="selected.examDate">{{ dayLabel(selected.examDate + 'T00:00:00') }} {{ weekday(selected.examDate) }}</span>
-            <span class="page-total">{{ selected.pageCount }} 页原卷</span>
+            <span>{{ selected.pageCount }} 页原卷</span>
             <slot name="status" />
             <span v-if="sectionText(selected)" class="section-scores">{{ sectionText(selected) }}</span>
           </div>
@@ -239,11 +239,10 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 .section-scores { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .exams { overflow-anchor: none; container-type: inline-size; gap: 12px; }
 .paper-list { display: grid; gap: 16px; min-width: 0; }
-.toolbar, .topline, .heading, .record, .heading .meta, .back { display: flex; align-items: center; gap: 10px; }
+.toolbar, .topline, .heading, .record, .back { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }
 .heading h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
 h3 { margin: 0 0 7px 2px; font: 500 13px/1.5 var(--font-sans); color: var(--color-text-tertiary); }
-.heading .meta { flex-wrap: wrap; gap: 6px 10px; }
 .record .meta > * { white-space: nowrap; }
 .more { border-radius: var(--radius-full); padding: 7px 14px; background: var(--paper-high); border: 1px solid var(--line); color: var(--ink-soft); font-size: 13px; cursor: pointer; }
 .month { min-width: 0; }
@@ -288,16 +287,6 @@ li + li { border-top: 1px solid var(--line); }
 .heading { padding-block: 4px; }
 .heading h2 { text-wrap: balance; font-size: clamp(21px, 3cqi, 28px); letter-spacing: .025em; }
 .heading .summary { flex-basis: min(55%, 240px); }
-.heading .page-total:not(:first-child)::before {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  width: 3px;
-  height: 3px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
 .summary { min-width: 0; flex: 1; display: grid; gap: 6px; }
 .summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.4 var(--font-display); }
 .meta, .hint { font-size: 13px; color: var(--ink-muted); }
