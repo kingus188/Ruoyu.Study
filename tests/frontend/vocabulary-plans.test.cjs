@@ -409,7 +409,10 @@ test('creating a plan offers the first session; later saves and version conflict
   html = await p.html()
   assert.match(html, /计划已更新/); assert.doesNotMatch(html, /开始今日学习/)
   conflict = true
+  const shown = []
+  p.ui.board.value = { querySelector: selector => ({ scrollIntoView: () => shown.push(selector) }) }
   await p.ui.saveCount(40); await flush()
+  assert.deepEqual(shown, ['.message, .ip-alert'], 'a failed save brings its reason into view')
   html = await p.html()
   assert.match(html, /已重新读取/); assert.doesNotMatch(html, /开始今日学习|class="message done"/)
   p.dispose()

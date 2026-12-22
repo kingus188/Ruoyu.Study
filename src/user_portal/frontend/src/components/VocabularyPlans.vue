@@ -121,6 +121,11 @@ async function store(field: 'scope' | 'count', count?: number) {
   saved.value = false
   saved.value = !!await save(field, count)
   created.value = saved.value && first
+  if (!saved.value) {
+    // The reason shows at the top of the page, which a long form or a phone has scrolled away.
+    await nextTick()
+    board.value?.querySelector('.message, .ip-alert')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }
   return saved.value
 }
 async function saveScope() {
@@ -169,6 +174,7 @@ const dailyMin = computed(() => teacherControlled.value ? plans.value.active!.da
 @container (min-width: 760px) { .plan-columns { grid-template-columns: minmax(0, 1fr) 300px; }
   .plan-columns.editing { align-items: start; }
   .plan-columns.editing > :last-child { position: sticky; top: 0; } }
+.message, .ip-alert { scroll-margin-block: 16px; }
 p { margin: 0; line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 form, .plan-summary { display: grid; gap: 16px; margin-top: 14px; }
 
