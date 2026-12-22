@@ -19,12 +19,13 @@
 
     <!-- Subject filter tags (teacher-specific) -->
     <div v-if="(isHomeworkBoard || (isMistakeBook && !practiceReady)) && teacherSubjects.length > 1" class="subject-selector">
-      <div class="subject-tags">
+      <div class="ip-chips" role="group" aria-label="按学科筛选">
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
-          class="subject-tag-btn"
-          :class="{ active: selectedSubject === option.value }"
+          type="button"
+          class="ip-chip subject-tag-btn"
+          :aria-pressed="selectedSubject === option.value"
           @click="setSelectedSubject(option.value)"
         >
           {{ option.displayName }}
@@ -123,7 +124,8 @@
               <span class="group-count">{{ group.items.length + group.practice.length }}</span>
             </h3>
             <div class="group-items">
-              <PracticeCard v-for="task in group.practice" :key="task.id" :task="task" teacher
+              <PracticeCard v-for="task in group.practice" :key="task.id" class="homework-card-shell" :task="task" teacher
+                :hide-subject="selectedSubject != null || teacherSubjects.length <= 1"
                 @open="practiceId = task.id" />
               <HomeworkCard
                 v-for="item in group.items"
@@ -879,37 +881,7 @@ const openImageViewer = (item: RecordItem) => {
   border: 0;
 }
 
-.subject-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.subject-tag-btn {
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font-size: 13px;
-  font-weight: 500;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.subject-tag-btn:hover {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border-hover);
-}
-
-.subject-tag-btn.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border-color: var(--color-brand);
-}
-
 .subject-tag-count {
-  margin-left: 4px;
   font-family: var(--font-mono);
   font-size: 11px;
   opacity: 0.66;

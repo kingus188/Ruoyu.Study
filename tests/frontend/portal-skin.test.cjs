@@ -263,11 +263,21 @@ test('skin rules in scoped styles never use :global(), which would turn the whol
 })
 
 test('subject pills, filled buttons and brand tints come from tokens', () => {
-  for (const file of ['src/user_portal/frontend/src/components/RecordCard.vue', 'src/teacher_portal/frontend/src/components/RecordCard.vue',
-    'src/teacher_portal/frontend/src/components/HomeworkCard.vue']) {
+  const palette = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
+  for (const [key, token] of [['math', 'blue'], ['chinese', 'yellow'], ['english', 'green'], ['physics', 'orange'], ['chemistry', 'plum'],
+    ['biology', 'green'], ['history', 'red'], ['geography', 'blue'], ['politics', 'violet']]) {
+    assert.match(palette, new RegExp(`\\n\\[data-subject="${key}"\\] \\{ --subject-hue: [^;]*var\\(--color-accent-${token}\\)`), key)
+  }
+  // One palette: a page paints a subject with --subject-* and never assigns its own colour to one.
+  for (const file of ['src/user_portal/frontend/src/components/RecordCard.vue', 'src/user_portal/frontend/src/components/HomeworkCard.vue',
+    'src/user_portal/frontend/src/components/HomeworkDetail.vue', 'src/teacher_portal/frontend/src/components/RecordCard.vue',
+    'src/teacher_portal/frontend/src/components/HomeworkCard.vue', 'src/teacher_portal/frontend/src/components/HomeworkContextTags.vue',
+    'src/ruoyu.common/frontend/shared/components/data/EmendaWorkspace.vue', 'src/ruoyu.common/frontend/shared/components/data/ExamBrowser.vue',
+    'src/ruoyu.common/frontend/shared/components/data/AnalysisReports.vue', 'src/ruoyu.common/frontend/shared/components/practice/PracticeBook.vue',
+    'src/ruoyu.common/frontend/shared/components/practice/PracticeCard.vue']) {
     const source = read(file)
-    assert.match(source, /\.subject-pill\.chemistry \{ background: var\(--color-accent-plum-bg\); color: var\(--color-accent-plum\);/, file)
-    assert.match(source, /\.subject-pill\.politics \{ background: var\(--color-accent-violet-bg\); color: var\(--color-accent-violet\);/, file)
+    assert.match(source, /:data-subject="getSubjectClass\(/, file)
+    assert.doesNotMatch(source, /\.(math|chemistry|politics) \{|\[data-subject="[^"]+"\] \{/, file)
   }
   const picker = read('src/teacher_portal/frontend/src/components/WorksheetPicker.vue')
   assert.doesNotMatch(picker, /background: var\(--color-brand\);\s*color: #fff;/, 'text on the brand fill is --color-on-brand')

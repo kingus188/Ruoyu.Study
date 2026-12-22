@@ -20,12 +20,13 @@
 
     <!-- Subject filter (mistake category only; hidden when student has only 1 subject) -->
     <div v-if="activeCategory === 'mistake' && !practiceReady && openSubjects.length > 1" class="subject-selector">
-      <div class="subject-tags">
+      <div class="ip-chips" role="group" aria-label="按学科筛选">
         <button
           v-for="opt in openSubjects"
           :key="opt.value"
-          class="subject-tag-btn"
-          :class="{ active: selectedSubject === opt.value }"
+          type="button"
+          class="ip-chip subject-tag-btn"
+          :aria-pressed="selectedSubject === opt.value"
           @click="selectedSubject = opt.value"
         >{{ opt.displayName }}</button>
       </div>
@@ -974,35 +975,6 @@ const handleDetailDelete = (record: RecordItem) => {
   background: transparent;
   border-radius: 0;
   border: 0;
-}
-
-.subject-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.subject-tag-btn {
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  font-size: 13px;
-  font-weight: 500;
-  background: var(--color-surface);
-  color: var(--color-text-tertiary);
-  border: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.subject-tag-btn:hover {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border-hover);
-}
-
-.subject-tag-btn.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border-color: var(--color-brand);
 }
 
 .category-filter-bar {

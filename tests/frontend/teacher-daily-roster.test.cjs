@@ -122,7 +122,8 @@ test('the compact roster table fits its board and keeps number columns apart', (
   assert.ok(numsMin <= minimum(rowTracks[3]), `number tracks (${numsMin}px) fit their column`)
   assert.ok(minimum(numTracks[1]) >= 56, '已掌握 has room for four digits and a unit')
   assert.ok(minimum(numTracks[4]) >= 96, 'the book progress text does not run under the actions')
-  assert.match(compact, /\.rr-num \{ align-items: flex-end; text-align: right; \}/, 'numbers line up on the right')
+  assert.match(compact, /\.rr-num, button\.rr-num \{ align-items: flex-end; justify-content: center; text-align: right; \}/, 'numbers line up on the right and on the row\'s centre line')
+  assert.match(compact, /\.wk-row \{ [^}]*align-content: center; \}/, 'the week dots share that centre line although their tap target is taller')
   assert.match(sfc, /entry\.sub\.split\(' · '\)/, 'the plan line wraps between its parts instead of ending in an ellipsis')
 })
 

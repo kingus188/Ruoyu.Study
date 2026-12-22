@@ -593,7 +593,9 @@ const dismissTip = () => {
   .listening-area :deep(.checkin-strip) { padding-block: 9px; }
   .listening-area :deep(.checkin-copy) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
   .ip-page:has(.vocabulary-area) > .daily-modules { max-width: none; }
-  :global(.portal-view:has(.vocabulary-area)) { padding-block: clamp(14px, 2.5vh, 28px); }
+  /* Only the foot gives way on a short window: the heading stays where every other page has it. */
+  :global(.portal-view:has(.vocabulary-area)) { padding-bottom: clamp(14px, 2.5vh, 28px); }
+  :global(.portal-view:has(.is-session)) { padding-top: clamp(14px, 2.5vh, 28px); }
   /* The conversation keeps the shell's side gutter, so 对话历史 and the composer line up with the top bar above. */
   :global(.portal-view:has(.ai-tutor.is-inline)) { padding: 8px var(--portal-gutter) 16px; }
 }

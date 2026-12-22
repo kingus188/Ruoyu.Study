@@ -104,6 +104,9 @@ export interface Detail {
   confirmer?: string
 }
 export const subjects = ['', '语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
+/** Grade names as the backend's GradeConstants shows them, by grade number from 1. */
+const grades = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三']
+export const gradeName = (grade: number) => grades[grade - 1] ?? '年级未设置'
 export const outcomes: Record<string, string> = {
   new: '未重练',
   correct: '正确',

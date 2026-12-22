@@ -26,7 +26,7 @@
       <ul v-else class="ra-list">
         <li v-for="item in items" :key="item.id">
           <button type="button" class="ra-item" @click="emit('homework', item.id)">
-            <span class="ra-subject">{{ subjectName(item.subject) }}</span>
+            <span class="ra-subject" :data-subject="getSubjectClass(subjectName(item.subject))">{{ subjectName(item.subject) }}</span>
             <span class="ra-item-copy">
               <b>{{ item.title || '作业' }}</b>
               <small>{{ deadlineText(item.deadline) }}</small>
@@ -49,6 +49,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useHomework, type HomeworkView } from '../composables/useHomework'
 import { homeworkDateBounds, recentHomeworkRange } from '../utils/homeworkDates'
 import { dayLabel } from '@shared/utils/dateTime'
+import { getSubjectClass } from '@shared/utils/record'
 
 const props = defineProps<{
   studentId: string
@@ -271,8 +272,8 @@ onBeforeUnmount(() => controller?.abort())
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--tint-brand);
-  color: var(--color-brand);
+  background: var(--subject-tint, var(--color-surface-subtle));
+  color: var(--subject-ink, var(--color-text-secondary));
   font-family: var(--font-display);
   font-size: 12.5px;
 }

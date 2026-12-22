@@ -36,7 +36,7 @@
       <template v-if="isHomework(record)">
         <div class="info-header">
           <div class="header-left header-tags">
-            <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
+            <span v-if="record.subjectName || record.subject" class="subject-pill" :data-subject="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
           </div>
           <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
         </div>
@@ -64,16 +64,16 @@
           </div>
         </div>
         <div v-else class="header-left header-tags">
-          <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
-          <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
+          <span v-if="record.subjectName || record.subject" class="subject-pill" :data-subject="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
+          <span v-if="record.gradeName || record.grade" class="subject-pill">{{ record.gradeName || record.grade }}</span>
         </div>
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
         <svg v-if="record.type === 'mistake'" class="record-open-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </div>
 
       <div v-if="getStatusLabel(record)" class="info-tags-row">
-        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
-        <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
+        <span v-if="record.subjectName || record.subject" class="subject-pill" :data-subject="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
+        <span v-if="record.gradeName || record.grade" class="subject-pill">{{ record.gradeName || record.grade }}</span>
       </div>
       </template>
 
@@ -358,16 +358,7 @@ const handleImageClick = () => {
   border: 1px solid transparent;
 }
 
-.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: var(--color-accent-plum-bg); color: var(--color-accent-plum); border-color: var(--color-accent-plum-border); }
-.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
-.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: var(--color-accent-violet-bg); color: var(--color-accent-violet); border-color: var(--color-accent-violet-border); }
-.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
+.subject-pill { border-color: var(--subject-line, var(--color-border)); background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
 
 
 .info-body {

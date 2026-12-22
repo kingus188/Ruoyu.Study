@@ -1,4 +1,4 @@
-/* Shared between the embedded book, homework rows and native dialog surfaces. */
+/* Shared between the embedded book and native dialog surfaces. */
 .rp {
   color:var(--ink);
   font: 14px/1.6 var(--font-sans);
@@ -53,7 +53,7 @@
 }
 @media (hover:hover) {
   .rp button:enabled:not(.rp-plain):hover:not(:where(.list-pagination *)) {border-color:var(--color-brand-lighter)}
-  .rp button.rp-flat:enabled:hover,.rp .rp-homework:hover {background-color:var(--color-surface-subtle)}
+  .rp button.rp-flat:enabled:hover {background-color:var(--color-surface-subtle)}
   .rp button.rp-primary:enabled:hover,.rp .rp-picker:not(.is-busy):hover {background-color:var(--color-brand-light)}
   .rp button.rp-stem:hover {color:var(--color-brand)}
 }
@@ -110,7 +110,10 @@
 .rp-picked {border-color:var(--color-brand);box-shadow:inset 0 0 0 1px var(--color-brand)}
 .rp-pick {font-weight:600;color:var(--color-brand-deep)}
 .rp .rp-stem,.rp button.rp-stem {font-size:16px;font-weight:500;line-height:1.8;white-space:pre-wrap}
-.rp button.rp-stem {display:block;width:100%;flex:1;text-align:left}
+.rp button.rp-stem {display:block;width:100%;text-align:left}
+/* Cards in a row share one height: the question starts right under the heading and the spare room
+   falls above the record, so stems and action rows both line up across the row. */
+.rp-records .rp-card > .rp {margin-top:auto}
 .rp-clamp {display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .rp-figure {display:inline-block;margin:8px 8px 0 0;max-width:100%;vertical-align:middle}
 .rp-figure img {display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:var(--radius-sm)}
@@ -134,7 +137,6 @@
 .rp-records article {scroll-margin-block:74px}
 .rp-stats .rp-latest,.rp-stats > .rp-tag {margin-left:auto}
 .rp .rp-detail {padding:14px;background:var(--paper);border-radius:var(--radius-md)}
-.group-items > .rp + * {box-shadow:inset 0 1px 0 var(--color-border-subtle)}
 
 /* Composition and print preview */
 .rp-composer {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:24px;align-items:start}
@@ -180,13 +182,6 @@
 /* Homework, returns and corrections */
 .rp-type label {font-size:13px;color:var(--color-text-secondary);font-weight:600}
 .rp-type select.ip-select {min-height:36px;padding-block:5px;color:var(--ink)}
-.rp button.rp-homework {width:100%;padding:16px 18px;gap:14px}
-.rp-mark {display:grid;place-items:center;width:46px;height:46px;background:var(--role-accent-soft);color:var(--color-brand-deep);border-radius:var(--radius-md);font:600 15px var(--font-display)}
-.rp-homework strong {display:block;font-size:16px;margin-bottom:5px}
-.rp-homework .rp-muted {gap:5px 10px;font-size:12px}
-.rp-next {gap:3px}
-.rp-trail {color:var(--color-brand-deep);font-weight:600;gap:3px}
-.rp-homework .rp-counts {margin-top:5px;font-size:13px}
 .rp-overview {gap:10px}
 .rp-progress {display:flex;align-items:center;margin-top:6px;padding-top:16px;border-top:1px solid var(--color-border-subtle)}
 .rp-progress li {display:flex;align-items:center;gap:7px;flex:1;color:var(--color-text-secondary);font-size:13px}
@@ -256,9 +251,6 @@
   .rp-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .rp-gallery .rp-upload {padding:12px}
   .rp-upload .rp-grow {flex-basis:100%}
-  .rp .rp-homework.rp-plain {padding:14px 10px;gap:8px}
-  .rp-mark {width:36px;height:36px;font-size:13px;align-self:flex-start}
-  .rp-next > span {display:none}
   .rp-evidence dl {display:block}
   .rp-evidence dd {margin-bottom:8px}
 }
@@ -323,52 +315,11 @@
   text-decoration-skip-ink: none;
 }
 
-/* 明窗 uses the learner homework grid's white cards and a separate action row. */
+/* 明窗 gives the dialogs its soft light and the current step its gradient. */
 :root[data-skin="mingchuang"] .rp-dialog > main {
   background-image: radial-gradient(780px 400px at 100% 0%, color-mix(in srgb, var(--color-brand) 6%, transparent), transparent 65%);
 }
-:root[data-skin="mingchuang"] .rp .rp-mark,
 :root[data-skin="mingchuang"] .rp .rp-progress [aria-current] i {
   color: var(--color-on-brand);
   background: var(--mingchuang-gradient);
-}
-:root[data-skin="mingchuang"] .rp.homework-card .rp-homework {
-  height: 100%;
-  border-radius: inherit;
-  background: transparent;
-}
-@media (min-width: 900px) {
-  :root[data-skin="mingchuang"] .rp.homework-card .rp-homework {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    align-items: start;
-    padding: 18px 18px 14px;
-  }
-  :root[data-skin="mingchuang"] .rp.homework-card .rp-mark {
-    width: 44px;
-    height: 44px;
-    font-size: 13px;
-  }
-  :root[data-skin="mingchuang"] .rp.homework-card strong {
-    font-size: 15.5px;
-    line-height: 1.4;
-  }
-  :root[data-skin="mingchuang"] .rp.homework-card .rp-next {
-    min-height: 32px;
-    font-size: 12.5px;
-    gap: 2px;
-  }
-  :root[data-skin="mingchuang"] .rp.homework-card .rp-submit {
-    background: var(--color-brand);
-    color: var(--color-on-brand);
-    padding: 0 12px 0 14px;
-    border-radius: 10px;
-  }
-  :root[data-skin="mingchuang"] .rp.homework-card .rp-trail {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-    padding-top: 12px;
-    border-top: 1px solid var(--color-border-subtle);
-  }
 }

@@ -62,6 +62,8 @@ function load(page) {
     const resolve = name => {
       if (name === 'vue') return vue
       if (name === '@shared/utils/dateTime') return run('dateTime', transpile(fs.readFileSync(path.join(shared, 'utils/dateTime.ts'), 'utf8')))
+      if (name === '@shared/utils/record') return run('record', transpile(fs.readFileSync(path.join(shared, 'utils/record.ts'), 'utf8')))
+      if (name === './dateTime') return resolve('@shared/utils/dateTime')
       if (name === '@shared/utils/imageState') return { vImageState: {} }
       if (name === './practice') return run('practice', transpile(fs.readFileSync(path.join(practiceDir, 'practice.ts'), 'utf8')))
       if (name === '../../composables/useStickyBar') return run('sticky', transpile(fs.readFileSync(path.join(shared, 'composables/useStickyBar.ts'), 'utf8')))
@@ -135,12 +137,12 @@ const records = Array.from({ length: 12 }, (_, i) => ({
 }))
 const book = { records, questions: [], lists: [] }
 
-async function mount() {
+async function mount(data = book) {
   const page = createPage()
   // The host plays the portal view: the scroll container whose top padding the toolbar must cover.
   const view = element('main')
   view.props.class = 'portal-view'
-  const app = vue.createRenderer(ops).createApp(load(page), { studentId: 'student-a', fetcher: async () => new Response(JSON.stringify(book)) })
+  const app = vue.createRenderer(ops).createApp(load(page), { studentId: 'student-a', fetcher: async () => new Response(JSON.stringify(data)) })
   app.mount(view)
   await settle()
   page.flush()
@@ -191,6 +193,14 @@ test('the book pages with the shared ListPagination and returns to its top on a 
   assert.deepEqual(byClass(view, 'rp-card').map(card => text(card).includes('Example 10') || text(card).includes('Example 11')), [true, true])
   assert.equal(all(view, node => node.props?.['data-stub'] === 'ListPagination')[0].props['data-props'].currentPage, 2)
   assert.equal(section.scrolledIntoView, 1)
+  app.unmount()
+})
+
+test('a mistake card names its grade the way the backend does, high school included', async () => {
+  const grades = [6, 8, 10, 12, 0]
+  const { view, app } = await mount({ ...book, records: grades.map((grade, i) => ({ ...records[i], grade })) })
+  const heads = byClass(view, 'rp-card').map(text)
+  for (const [i, name] of ['六年级', '初二', '高一', '高三', '年级未设置'].entries()) assert.ok(heads[i].includes(name), `${name}: ${heads[i]}`)
   app.unmount()
 })
 

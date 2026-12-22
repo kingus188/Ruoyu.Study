@@ -10,7 +10,7 @@
       <div class="detail-heading">
         <h2 class="dialog-title" :class="{ 'is-named': homework && !loading }">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
         <div v-if="homework && !loading" class="detail-meta">
-          <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+          <span v-if="subjectName" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
           <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
           <span v-if="homework.homeworkType === 'PeriodicCheckIn'" class="type-badge">打卡任务</span>
           <span v-else class="grading-badge" :aria-label="`批阅方式：${gradingDescription}`">{{ gradingDescription }}</span>
@@ -560,16 +560,7 @@ watch(() => props.homeworkId, (val) => {
   font-weight: 500;
 }
 
-.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.subject-pill.chinese { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.subject-pill.english { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
-.subject-pill.chemistry { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.subject-pill.history { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.subject-pill.politics { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.subject-pill { border-color: var(--subject-line, var(--color-border)); background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
 
 .status-tag { gap: 6px; font-weight: 600; }
 .status-tag::before {
