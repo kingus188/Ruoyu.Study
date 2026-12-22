@@ -302,7 +302,8 @@
           <div v-else-if="studentTabs && !editingScope" class="scope-summary">
             <template v-if="vocabPrefill">
               <p>{{ vocabPrefill.controller === 'Teacher' ? '老师安排' : '学生管理' }}</p>
-              <ul><li v-for="segment in vocabPrefill.segments" :key="segment.bookId">
+              <ul><li v-for="(segment, index) in vocabPrefill.segments" :key="segment.bookId">
+                <span class="ip-book-cover" :data-tone="Math.max(0, vocabBooks.findIndex(book => book.id === segment.bookId)) % 5" aria-hidden="true"><b>{{ index + 1 }}</b></span>
                 <strong>{{ vocabBooks.find(book => book.id === segment.bookId)?.bookName || '已选词书' }}</strong>
                 <span>{{ segment.unitIds?.length ? segment.unitIds.length + ' 个单元' : '整本书' }}</span>
               </li></ul>
@@ -1244,9 +1245,12 @@ const handleSubmit = async () => {
 .scope-save { margin-top: 14px; }
 .scope-summary p { margin: 8px 0; font-size: 14px; color: var(--color-text-secondary); }
 .scope-summary ul { list-style: none; padding: 0; margin: 0; }
-.scope-summary li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
-.scope-summary li + li { margin-top: 8px; }
-.scope-summary span { font-size: 13px; color: var(--color-text-secondary); }
+.scope-summary li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 16px; padding: 12px 0; overflow-wrap: anywhere; }
+.scope-summary li:last-child { padding-bottom: 0; }
+.scope-summary li + li { border-top: 1px solid var(--color-border-subtle); }
+.scope-summary li .ip-book-cover { grid-row: 1 / 3; }
+.scope-summary li strong { align-self: end; font-size: 15px; font-weight: 600; }
+.scope-summary li > :last-child { align-self: start; font-size: 13px; color: var(--color-text-tertiary); }
 .vocabulary-notebook { margin-top: 14px; }
 
 :global(.drawer-overlay > .drawer-container.create-task-drawer) {

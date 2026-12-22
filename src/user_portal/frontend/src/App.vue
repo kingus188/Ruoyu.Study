@@ -126,7 +126,7 @@
           </nav>
           <VocabularyLearning :key="userInfo?.userId" v-if="vocabularySection === 'learning'" @create-plan="setVocabularySection('plans', true)" @session="vocabularySession = $event" />
           <div v-else-if="vocabularySection === 'plans'" :key="`plan:${userInfo?.userId}:${selectedStudent?.id}`" class="plan-settings">
-            <VocabularyPlans :initial-edit="openScopeEditor" />
+            <VocabularyPlans :initial-edit="openScopeEditor" @learn="setVocabularySection('learning')" />
             <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" @session="vocabularySession = $event" />
           </div>
           <VocabularyStats v-else embedded />
@@ -568,6 +568,8 @@ const dismissTip = () => {
 
 <style scoped>
 :global(.portal-view:has(.mistake-book > .extraction-dialog[open]) .collection-header) { display: none; }
+/* Switching a section scrolls the page to its start: keep the view's own top padding, not just the heading. */
+.ip-page:has(> .vocabulary-area) { scroll-margin-top: 32px; }
 .plan-settings { display: grid; gap: 14px; }
 
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }
