@@ -1,3 +1,4 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -10,10 +11,27 @@ internal sealed record TeacherMembership(bool IsTeacher, bool StudentPortalEnabl
         string authorization, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(authorization)) return null;
-        using var client = clients.CreateClient("TeacherPortal");
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone ?? "")}");
         request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        return await SendAsync(clients, request, ct);
+    }
+
+    public static async Task<TeacherMembership?> ReadMcpAsync(IHttpClientFactory clients, string userId,
+        string? phone, string? key, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        var body = new McpMembershipRequest(userId, phone, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/mcp-membership")
+            { Content = JsonContent.Create(body) };
+        request.Headers.Add(McpMembershipRequest.Header, body.Sign(key));
+        return await SendAsync(clients, request, ct);
+    }
+
+    private static async Task<TeacherMembership?> SendAsync(IHttpClientFactory clients, HttpRequestMessage request,
+        CancellationToken ct)
+    {
+        using var client = clients.CreateClient("TeacherPortal");
         try
         {
             using var response = await client.SendAsync(request, ct);

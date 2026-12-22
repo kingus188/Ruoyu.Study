@@ -91,3 +91,5 @@ tests/integration/data/
 
 # local git credentials (never commit)
 .git-credentials
+
+/src/user_portal/backend/WebApi/mcp-data/

@@ -33,6 +33,22 @@ public class AuthControllerTests : TestBase
         SetupControllerContext();
     }
 
+    [Fact]
+    public void McpMembershipRequiresFreshSignedAccount()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        config["MistakeService:ApiKey"] = "test-key";
+        var request = new McpMembershipRequest("owner", null, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var headers = _controller.Request.Headers;
+        Assert.IsType<UnauthorizedResult>(_controller.McpMembership(request, config));
+        headers[McpMembershipRequest.Header] = request.Sign("test-key");
+        Assert.IsType<OkObjectResult>(_controller.McpMembership(request, config));
+        Assert.IsType<UnauthorizedResult>(_controller.McpMembership(request with { UserId = "other" }, config));
+        var expired = request with { Timestamp = 1 };
+        headers[McpMembershipRequest.Header] = expired.Sign("test-key");
+        Assert.IsType<UnauthorizedResult>(_controller.McpMembership(expired, config));
+    }
+
     private void SetTeacherProfile(string userId, params int[] subjects)
     {
         _mockTeacherDbService.Setup(db => db.GetByUserId(userId)).Returns(new TeacherAccount

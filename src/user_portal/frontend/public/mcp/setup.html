@@ -17,7 +17,8 @@
     ol { padding-left: 1.5em; }
     li { margin-bottom: 12px; padding-left: 5px; }
     code { font-size: .93em; background: #e5eee7; padding: 2px 4px; border-radius: 4px; }
-    article { border-top: 1px solid #cddecf; margin-top: 30px; }
+    summary { cursor: pointer; padding-top: 16px; }
+    details { border-top: 1px solid #cddecf; margin-top: 30px; }
   </style>
 </head>
 <body>
@@ -31,10 +32,10 @@
     <span role="status">请将括号中的内容替换为本页 HTTPS 地址。</span>
   </section>
   <h2>收到配对码后再登录</h2>
-  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。选择一名学生和允许读取的内容，点击「确认授权」。随时可在此撤销。授权最长 2 小时，登录过期或服务重启后需重新配对。</p>
-  <p>WorkBuddy 用户请先确认允许助手在本机用户配置 <code>~/.workbuddy/mcp.json</code> 中保存短期明文凭据。请勿分享该文件。授权后等待助手写入配置，重新加载 MCP 或重启 WorkBuddy，在新对话中确认 ruoyu 工具已加载。</p>
-  <article>
-    <h2>Agent 安装指令</h2>
+  <p>在 5 分钟内打开<a href="/mcp/authorize">助手授权页</a>，本人登录后输入刚收到的 12 位配对码。核对学生和只读权限，点击「确认永久授权」。授权后可随时在这里撤销。</p>
+  <p>WorkBuddy 用户请先确认允许助手在本机用户配置 <code>~/.workbuddy/mcp.json</code> 中保存长期明文凭据。请勿分享该文件。授权后等待助手写入配置，重新加载 MCP 或重启 WorkBuddy，在新对话中确认 ruoyu 工具已加载。</p>
+  <details>
+    <summary>助手安装说明</summary>
     <p>仅在用户要求安装时执行。先用本机终端，禁止使用浏览器、网页脚本或代用户登录进行配对。没有终端权限时请说明缺少的能力并停下。所有路径以用户提供的本页 HTTPS 来源为根，保留端口，去掉路径、查询和片段，拒绝内嵌凭据和重定向。</p>
     <h3>WorkBuddy 桌面版</h3>
     <ol>
@@ -52,7 +53,7 @@
       <li>On 200 stop polling. Store <code>token</code> in the client's secret store. Configure server <code>ruoyu</code> with Streamable HTTP at the absolute URL for <code>/mcp</code> and <code>Authorization: Bearer &lt;token&gt;</code> via secure credential reference. Keep secrets out of project files, command arguments, logs and chat. If saving fails, ask the user to revoke this grant in the portal.</li>
       <li>Reload the connection and run MCP <code>initialize</code>, <code>notifications/initialized</code> and <code>tools/list</code>. Compare tool names with approved <code>tools</code> from redemption. Report status and tool names only. Do not read student records for verification. On 401 request fresh user approval before pairing again.</li>
     </ol>
-  </article>
+  </details>
 </main>
 <script>
   if (location.protocol === 'https:') {

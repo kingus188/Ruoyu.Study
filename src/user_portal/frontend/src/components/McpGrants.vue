@@ -3,32 +3,29 @@
     <summary>智能助手授权 · MCP</summary>
     <p v-if="message" role="status">{{ message }}</p>
     <form v-if="enabled" @submit.prevent="approve">
-      <p v-if="!dedicated"><a href="/mcp/setup.html" target="_blank" rel="noopener">查看安装指南</a>。将下面的接入说明发给可信的智能助手，输入它返回的 12 位配对码。仅确认你刚发起的请求。</p>
-      <p v-else>请在 5 分钟内输入你刚申请的 12 位配对码。没有收到配对码？<a href="/mcp/setup.html">查看安装步骤</a></p>
-      <textarea v-if="!dedicated" readonly aria-label="助手接入说明" :value="instructions" @focus="selectText" />
+      <p>请在 5 分钟内输入助手提供的配对码。<a href="/mcp/setup.html" target="_blank" rel="noopener">获取配对码</a></p>
       <label>配对码<input v-model.trim="code" required maxlength="12" pattern="[a-fA-F0-9]{12}" autocomplete="off" /></label>
-      <label>授权学生<select v-model="student" class="ip-select" required>
+      <p v-if="students.length === 1">授权学生 · {{ students[0]?.name }}</p>
+      <label v-else>授权学生<select v-model="student" class="ip-select" required>
         <option v-for="s in students" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select></label>
-      <fieldset>
-        <legend>错题本 · 只读权限</legend>
+      <details>
+        <summary>只读权限 · {{ tools.length === 4 ? '全部错题内容（含原图）' : tools.map(t => labels[t]).join('、') || '请选择' }}</summary>
         <label v-for="(label, name) in labels" :key="name"><input v-model="tools" type="checkbox" :value="name" />{{ label }}</label>
-      </fieldset>
-      <small>授权最长 2 小时，登录凭据到期或服务重启后失效。</small>
-      <button :disabled="busy || !tools.length || !student || code.length !== 12">确认授权</button>
+      </details>
+      <small>授权永久有效，可随时在这里撤销。</small>
+      <button :disabled="busy || !tools.length || !student || code.length !== 12">确认永久授权</button>
     </form>
     <section v-for="grant in grants" :key="grant.id">
       <strong>{{ students.find(s => s.id === grant.studentId)?.name || grant.studentId }} · 配对码尾号 {{ grant.deviceSuffix }}</strong>
       <p>{{ grant.tools.map(t => labels[t]).join('、') }}</p>
-      <small>{{ exactLabel(grant.expires) }} 到期</small>
       <button type="button" :disabled="busy" @click="revoke(grant.id)">撤销授权</button>
     </section>
   </details>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { exactLabel } from '@shared/utils/dateTime'
+import { ref, watch } from 'vue'
 
 const props = defineProps<{
   dedicated?: boolean
@@ -38,19 +35,17 @@ const props = defineProps<{
 }>()
 const labels = { mistake_summary: '错题统计', list_mistakes: '错题列表', get_mistake: '题目、作答和解析', get_mistake_image: '错题原图' }
 type Tool = keyof typeof labels
-interface Grant { id: string; studentId: string; tools: Tool[]; expires: string; deviceSuffix: string }
-const instructions = '请阅读 ' + window.location.origin + '/mcp/setup.html，请先用终端配对并配置 Ruoyu MCP。只把配对码和授权链接发给我，保持轮询。不要代我登录或打开学生端首页。'
+interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string }
 const code = ref('')
-const student = ref(props.current)
+const student = ref('')
+watch(() => [props.current, props.students] as const, ([current, students]) => {
+  student.value = students.length === 1 ? students[0]!.id : current
+}, { immediate: true })
 const tools = ref<Tool[]>(['mistake_summary'])
 const grants = ref<Grant[]>([])
 const message = ref('')
 const enabled = ref(false)
 const busy = ref(false)
-
-function selectText(event: Event) {
-  if (event.target instanceof HTMLTextAreaElement) event.target.select()
-}
 
 function open(event: Event) {
   if (event.target instanceof HTMLDetailsElement && event.target.open && !busy.value) void refresh()
@@ -84,7 +79,7 @@ async function approve() {
     if (!response.ok) throw new Error()
     code.value = ''
     tools.value = ['mistake_summary']
-    await refresh('已授权，请回到助手等待配置完成，再重新加载 MCP 验证连接。')
+    await refresh('已授权，请回到助手完成连接。')
   } catch {
     message.value = '授权未确认，请检查配对码、有效期和学生权限。'
     busy.value = false
@@ -113,8 +108,8 @@ details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 form, section { display: grid; gap: 12px; margin-top: 14px; border-top: 1px solid #ddd; padding-top: 14px; }
 p { margin: 0; }
 label { display: flex; align-items: center; gap: 10px; }
-textarea, select, input:not([type=checkbox]), fieldset { min-width: 0; padding: 8px; border: 1px solid #bbb; border-radius: 8px; font: inherit; }
-textarea { height: 80px; }
+select, input:not([type=checkbox]) { min-width: 0; padding: 8px; border: 1px solid #bbb; border-radius: 8px; font: inherit; }
+form details label { margin-top: 8px; }
 button { justify-self: start; padding: 9px 16px; background: #265847; color: white; border-radius: 8px; }
 button:disabled { opacity: .5; }
 section button { background: #913f34; }

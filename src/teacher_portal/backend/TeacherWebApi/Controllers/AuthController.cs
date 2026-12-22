@@ -212,6 +212,16 @@ public class AuthController : PortalSsoControllerBase
         });
     }
 
+    [AllowAnonymous, HttpPost("mcp-membership"), RequestSizeLimit(4096)]
+    public IActionResult McpMembership(McpMembershipRequest request, [FromServices] IConfiguration config)
+    {
+        if (!request.IsValid(config["MistakeService:ApiKey"], Request.Headers[McpMembershipRequest.Header].ToString()))
+            return Unauthorized();
+        var isTeacher = _teacherDb.IsTeacherByUserId(request.UserId)
+            || (!string.IsNullOrWhiteSpace(request.Phone) && _teacherDb.IsTeacherByPhone(request.Phone));
+        return Ok(new { isTeacher, studentPortalEnabled = isTeacher && _teacherDb.HasStudentPortalAccess(request.UserId) });
+    }
+
     [HttpGet("check-teacher")]
     [Authorize]
     public async Task<IActionResult> CheckTeacher()

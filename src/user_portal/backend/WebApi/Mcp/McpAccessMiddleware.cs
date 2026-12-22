@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http.Features;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
-using Ruoyu.Study.PortalAuthBff.Shared.Sessions;
 
 namespace WebApi.Mcp;
 
@@ -13,7 +12,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
     internal const string ClientName = "EmendaMcp";
 
     public async Task InvokeAsync(HttpContext context, EmendaServiceOptions emenda, IHttpClientFactory clients,
-        McpGrants grants)
+        McpGrants grants, IConfiguration config)
     {
         var request = context.Request;
         if (context.GetEndpoint()?.Metadata.GetMetadata<Required>() is null)
@@ -43,13 +42,8 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             limit.MaxRequestBodySize = Math.Min(limit.MaxRequestBodySize ?? long.MaxValue, 65536);
 
         var ct = context.RequestAborted;
-        if (grant.SessionId is { } session && !await PortalSessions.IsGrantActiveAsync(context, session, grant.Authorization))
-        {
-            grants.Revoke(grant.Owner, grant.Id);
-            Challenge(context.Response);
-            return;
-        }
-        var membership = await TeacherMembership.ReadAsync(clients, grant.Owner, grant.Phone, grant.Authorization, ct);
+        var membership = await TeacherMembership.ReadMcpAsync(clients, grant.Owner, grant.Phone,
+            config["MistakeService:ApiKey"], ct);
         if (!emenda.Enabled || !emenda.CanUpload || membership == null)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;

@@ -26,15 +26,18 @@ public sealed class McpGatewayTests
     [Fact]
     public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync()
     {
+        using var directory = new TempDirectory();
         using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a" }] };
         using var signing = new EmendaBoundaryTests.SigningConfiguration();
         using var upstream = new EmendaHandler();
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            services.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
             services.AddSingleton(signing.Options);
             services.AddSingleton(_ => new EmendaStudentAssertionSigner(signing.Options));
             services.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
         }));
+        factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["MistakeService:ApiKey"] = "fixture-key";
         using var human = factory.CreateClient();
         using var agent = factory.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -58,6 +61,9 @@ public sealed class McpGatewayTests
         using var issued = await RedeemAsync();
         var token = (await issued.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString();
         Assert.Equal(HttpStatusCode.Unauthorized, (await RedeemAsync()).StatusCode);
+        var restored = new McpGrants(new FutureClock(), directory.Path);
+        Assert.Equal(id, restored.Find(token!)?.Id);
+        Assert.DoesNotContain(token!, await File.ReadAllTextAsync(Path.Combine(directory.Path, "grants.json"), ct));
         agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         agent.DefaultRequestHeaders.Add("Origin", "https://browser.example");
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
@@ -89,7 +95,19 @@ public sealed class McpGatewayTests
         Assert.Contains(id.ToString(), listing);
         Assert.DoesNotContain(token!, listing);
         Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync(path, ct)).StatusCode);
+        Assert.Null(new McpGrants(TimeProvider.System, directory.Path).Find(token!));
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+    }
+
+    private sealed class FutureClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow.AddYears(10);
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        public string Path { get; } = Directory.CreateTempSubdirectory().FullName;
+        public void Dispose() => Directory.Delete(Path, true);
     }
 
     private sealed class EmendaHandler : HttpMessageHandler

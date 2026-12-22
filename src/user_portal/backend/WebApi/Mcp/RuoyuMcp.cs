@@ -35,7 +35,6 @@ internal static class RuoyuMcp
     internal static void AddRuoyuMcp(this IServiceCollection services)
     {
         services.AddSingleton<McpGrants>();
-        services.AddHostedService(sp => sp.GetRequiredService<McpGrants>());
         services.AddHttpClient(McpAccessMiddleware.ClientName)
             .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
