@@ -1,0 +1,65 @@
+// The re-practice row in both portals' homework lists. Renders the actual PracticeCard.vue with the real
+// practice, record and date helpers.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const { createRequire } = require('node:module')
+const root = path.resolve(__dirname, '../..')
+const shared = path.join(root, 'src/ruoyu.common/frontend/shared')
+const req = createRequire(path.join(root, 'src/user_portal/frontend/package.json'))
+const vue = req('vue'), ts = req('typescript'), compiler = req('@vue/compiler-sfc'), { renderToString } = req('@vue/server-renderer')
+
+const cache = new Map()
+function load(file) {
+  if (cache.has(file)) return cache.get(file)
+  const exports = {}; cache.set(file, exports)
+  let source = fs.readFileSync(file, 'utf8')
+  if (file.endsWith('.vue')) source = compiler.compileScript(compiler.parse(source, { filename: file }).descriptor, { id: path.basename(file), inlineTemplate: true }).content
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const resolve = name => {
+    if (name === 'vue') return vue
+    const base = name.startsWith('@shared/') ? path.join(shared, name.slice(8)) : path.join(path.dirname(file), name)
+    return load(name.endsWith('.vue') ? base : base + '.ts')
+  }
+  vm.runInNewContext(`(function(require,exports){${code}\n})`, { console, Date, Intl })(resolve, exports)
+  return exports
+}
+const card = load(path.join(shared, 'components/practice/PracticeCard.vue')).default
+const now = new Date().toISOString()
+const base = { id: 'p', title: '函数与方程', state: 'pending', subject: 2, assignedAt: now, total: 10, correct: 7, wrong: 2, blank: 1, late: false }
+const render = (task, props = {}) => renderToString(vue.createSSRApp(card, { task: { ...base, ...task }, ...props }))
+const text = html => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+test('the row words its facts like the homework rows beside it', async () => {
+  const raw = await render({ deadline: now })
+  assert.match(text(raw), /^数学 函数与方程 待提交 错题重练 截止 今天 \d\d:\d\d 今天 布置 去提交$/)
+  assert.match(raw, /class="row-mark" data-subject="math"/, 'the student row leads with the subject in its shared colour')
+  assert.doesNotMatch(text(await render({})), /截止/, 'self-assigned work has no deadline')
+  assert.match(text(await render({ state: 'review', late: true })), /待确认 错题重练 逾期提交/)
+})
+
+test('a finished paper shows its counts only: no deadline, score or rate', async () => {
+  const done = text(await render({ state: 'completed', deadline: now }))
+  assert.match(done, /共 10 题 · 正确 7 · 错误 2 · 未作答 1/)
+  assert.doesNotMatch(done, /截止|分|%/)
+})
+
+test('the next step is a button only while it waits on this side', async () => {
+  const primary = async (state, teacher) => /row-action is-primary/.test(await render({ state }, { teacher }))
+  for (const state of ['submitted', 'failed', 'review']) {
+    assert.equal(await primary(state, false), true, state)
+    assert.equal(await primary(state, true), true, state)
+  }
+  assert.equal(await primary('pending', false), true)
+  assert.equal(await primary('pending', true), false, 'the teacher waits for the student')
+  for (const state of ['grading', 'completed', 'canceled']) assert.equal(await primary(state, false), false, state)
+})
+
+test('the teacher row leads with a state seal and names the subject only on a mixed board', async () => {
+  const mixed = await render({}, { teacher: true })
+  assert.match(mixed, /class="row-mark" aria-hidden="true"><svg/)
+  assert.match(mixed, /class="ip-subject" data-subject="math">数学</)
+  assert.doesNotMatch(await render({}, { teacher: true, hideSubject: true }), /数学/)
+})

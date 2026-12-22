@@ -737,7 +737,8 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .roster--listen .rr { grid-template-columns: minmax(124px, 1fr) 108px 138px minmax(216px, 2.2fr) 96px; }
   /* The initial avatar only decorates; the dense table gives its room to the student's plan line. */
   .rr-who .dz-avatar { display: none; }
-  .wk-row { gap: 3px; }
+  /* The tap targets are taller than what they show, so each centres its content on the row's one line. */
+  .wk-row { gap: 3px; align-content: center; }
   .rr:last-of-type { border-bottom: 0; }
   .rr.is-expanded { border-color: var(--color-border-subtle); }
   .rr > *, .rr > .rr-who, .rr > .rr-go { grid-column: auto; grid-row: auto; }
@@ -748,8 +749,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .wk-dot { width: 17px; height: 17px; }
   /* Numbers sit right-aligned in tracks wide enough for four digits and a unit, so columns never run together. */
   .rr-nums { grid-template-columns: minmax(40px, .8fr) minmax(56px, 1.1fr) minmax(48px, 1fr) minmax(44px, .9fr) minmax(96px, 1.4fr); column-gap: 6px; align-items: center; padding: 0; border: 0; }
-  .rr-num { align-items: flex-end; text-align: right; }
-  button.rr-num { align-items: flex-end; text-align: right; }
+  .rr-num, button.rr-num { align-items: flex-end; justify-content: center; text-align: right; }
   .rr-prog { gap: 6px; padding-left: 8px; }
   .rr-bar { min-width: 24px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }

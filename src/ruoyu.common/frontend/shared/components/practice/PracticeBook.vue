@@ -42,8 +42,8 @@
             />
             {{ pending.includes(r.questionId) ? '已选' : '选择' }}
           </label>
-          <span class="rp-tag">{{ subjects[r.subject] }}</span>{{ grade(r.grade) }}
-          <time class="rp-end" :title="exactLabel(r.collectedAt)">{{ dayLabel(r.collectedAt) }}收录</time>
+          <span class="ip-subject" :data-subject="getSubjectClass(subjects[r.subject] || '')">{{ subjects[r.subject] || '未知学科' }}</span>{{ gradeName(r.grade) }}
+          <time class="rp-end" :title="exactLabel(r.collectedAt)">{{ dayLabel(r.collectedAt) }} 收录</time>
         </div>
         <button class="rp-plain rp-stem" @click="emit('original', r.id)">
           <span class="rp-clamp">{{
@@ -86,7 +86,7 @@
         >
         <h3>年级</h3>
         <label v-for="g in grades" :key="g"
-          ><input type="checkbox" :value="g" v-model="form.grades" />{{ grade(g) }}</label
+          ><input type="checkbox" :value="g" v-model="form.grades" />{{ gradeName(g) }}</label
         >
         <h3>收录时间</h3>
         <label v-for="n in [7, 30]" :key="n"
@@ -195,6 +195,7 @@ import ListPagination from '../common/ListPagination.vue'
 import { useStickyBar } from '../../composables/useStickyBar'
 import { vImageState } from '@shared/utils/imageState'
 import { dayLabel, exactLabel, momentLabel } from '@shared/utils/dateTime'
+import { getSubjectClass } from '@shared/utils/record'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import PracticeDialog from './PracticeDialog.vue'
 import PracticeDraft from './PracticeDraft.vue'
@@ -202,6 +203,7 @@ import PracticeTask from './PracticeTask.vue'
 import PracticeEvidence from './PracticeEvidence.vue'
 import {
   subjects,
+  gradeName,
   request,
   message,
   matches,
@@ -247,9 +249,6 @@ const pages = computed(() => Math.ceil(filtered.value.length / 10))
 const visible = computed(() => filtered.value.slice((page.value - 1) * 10, page.value * 10))
 const subjectChoices = computed(() => [...new Set(records.value.map((x) => x.subject))].sort())
 const grades = computed(() => [...new Set(records.value.map((x) => x.grade))].sort((a, b) => a - b))
-function grade(g: number) {
-  return g ? g + ' 年级' : '年级未设置'
-}
 const total = computed(() => book.value?.lists.reduce((n, l) => n + l.draft.items.length, 0) || 0)
 const lastAdded = ref<number>()
 const initial = computed(

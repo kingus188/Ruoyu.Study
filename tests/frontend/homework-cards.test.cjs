@@ -221,7 +221,7 @@ test('rows keep one meta line: deadlines only while pending, grading only until 
   assert.match(reviewed, /108 \/ 120 分/)
   assert.doesNotMatch(reviewed, /分制/, 'the score already states the scale')
   const raw = await renderCard({ item: { ...item, status: 1 } })
-  assert.match(raw, /class="hw-mark math"[^>]*>数学</, 'the subject is set in the row mark')
+  assert.match(raw, /class="hw-mark" data-subject="math"[^>]*>数学</, 'the subject is set in the row mark')
   assert.doesNotMatch(raw.match(/<span class="hw-mark[^>]*>/)[0], /aria-hidden/, 'screen readers still hear the subject')
   assert.doesNotMatch(raw, /is-soon/, 'three days away is not flagged as due soon')
   const soon = await renderCard({ item: { ...item, status: 1, deadline: new Date(Date.now() + 3600e3).toISOString() } })

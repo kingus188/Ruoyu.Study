@@ -40,7 +40,7 @@ function page(handler, extra = {}) {
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
     return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))
   }
-  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') || name.endsWith('/dateTime') ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
+  const ui = scope.run(() => evaluate(script.content, name => name === 'vue' ? vueRuntime : name.endsWith('.vue') || /\/(dateTime|record)$/.test(name) ? child(name) : composable).default.setup(props, { expose() {}, emit() {} }))
   const render = evaluate(template.code, () => vueRuntime).render
   return { props, ui, calls, timers, created, revoked, document, html: () => renderToString(vue.createSSRApp({ props: ['studentId', 'sessionKey', 'reviewer', 'fetcher'], setup: () => ui, render }, props)), dispose() { lifecycle.forEach(fn => fn()); scope.stop() } }
 }
@@ -172,7 +172,7 @@ test('teacher keeps all originals and never renders or fetches a foreign candida
   await p.ui.openJob('job1')
   const html = await p.html()
   assert.match(html, /aria-label="原图"/)
-  assert.match(html, /data-subject="2"/); assert.match(html, /class="subject-chip">数学<\/span>\s+<span class="grade">初一</)
+  assert.match(html, /data-subject="math"/); assert.match(html, /class="subject-chip">数学<\/span>\s+<span class="grade">初一</)
   assert.match(html, />\s*确认\s*</)
   assert.doesNotMatch(html, /data-question-id="english"|仅查看/)
   assert(!p.calls.some(call => call.url.includes('/english/images/')))

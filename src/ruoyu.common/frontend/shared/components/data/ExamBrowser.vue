@@ -4,8 +4,8 @@
       <slot name="upload" />
       <div class="toolbar ip-section-head">
         <h2 class="ip-section-title">已存试卷</h2>
-        <div v-if="filters.length" class="filters" role="group" aria-label="按学科筛选">
-          <button v-for="id in filters" :key="id" type="button" :aria-pressed="subject === id" @click="filterBy(id)">
+        <div v-if="filters.length" class="ip-chips" role="group" aria-label="按学科筛选">
+          <button v-for="id in filters" :key="id" type="button" class="ip-chip" :aria-pressed="subject === id" @click="filterBy(id)">
             {{ subjectName(id) }}
           </button>
         </div>
@@ -20,12 +20,12 @@
               <ExamCover :path="base + '/' + exam.id" :fetcher="fetcher" @unavailable="coverUnavailable(exam, $event)" />
               <span class="summary">
                 <strong>{{ exam.title || '未命名试卷' }}</strong>
-                <span class="meta">
-                  <span v-if="exam.subject" class="subject-tag">{{ subjectName(exam.subject) }}</span>
+                <span class="meta ip-facts">
+                  <span v-if="exam.subject" class="ip-subject" :data-subject="getSubjectClass(subjectName(exam.subject))">{{ subjectName(exam.subject) }}</span>
                   <span v-if="exam.examDate">{{ dayLabel(exam.examDate + 'T00:00:00') }}</span>
                   <span>{{ exam.pageCount }} 页</span>
-                  <span v-if="sectionText(exam)" class="section-scores">{{ sectionText(exam) }}</span>
                   <span v-if="!teacherSubjects && exam.resultIncorrect != null">判错 {{ exam.resultIncorrect }} 题</span>
+                  <span v-if="sectionText(exam)">{{ sectionText(exam) }}</span>
                 </span>
               </span>
               <span v-if="exam.score != null" class="score" :aria-label="scoreText(exam)">
@@ -55,7 +55,7 @@
         <div class="summary">
           <h2>{{ selected.title || '未命名试卷' }}</h2>
           <div class="meta">
-            <span v-if="selected.subject" class="subject-tag">{{ subjectName(selected.subject) }}</span>
+            <span v-if="selected.subject" class="ip-subject" :data-subject="getSubjectClass(subjectName(selected.subject))">{{ subjectName(selected.subject) }}</span>
             <span v-if="selected.examDate">{{ dayLabel(selected.examDate + 'T00:00:00') }} {{ weekday(selected.examDate) }}</span>
             <span class="page-total">{{ selected.pageCount }} 页原卷</span>
             <slot name="status" />
@@ -87,6 +87,7 @@ import ExamCover from './ExamCover.vue'
 import TeacherExamScore from './TeacherExamScore.vue'
 import ExamGallery from './ExamGallery.vue'
 import { dayLabel } from '../../utils/dateTime'
+import { getSubjectClass } from '../../utils/record'
 import { groupByMonth, sectionText, scoreParts, scoreText, subjectName, weekday, type Exam, type ExamScore } from '../../utils/examArchive'
 import type { EmendaFetcher } from '../../types/emenda'
 
@@ -238,13 +239,13 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 .section-scores { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .exams { overflow-anchor: none; container-type: inline-size; gap: 12px; }
 .paper-list { display: grid; gap: 16px; min-width: 0; }
-.toolbar, .topline, .heading, .record, .meta, .filters, .back { display: flex; align-items: center; gap: 10px; }
+.toolbar, .topline, .heading, .record, .heading .meta, .back { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }
 .heading h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
 h3 { margin: 0 0 7px 2px; font: 500 13px/1.5 var(--font-sans); color: var(--color-text-tertiary); }
-.filters, .meta { flex-wrap: wrap; gap: 6px 10px; }
-.filters button, .more { border-radius: var(--radius-full); padding: 7px 14px; background: var(--paper-high); border: 1px solid var(--line); color: var(--ink-soft); font-size: 13px; cursor: pointer; }
-.filters button[aria-pressed=true] { color: var(--paper-high); background: var(--color-brand); border-color: var(--color-brand); }
+.heading .meta { flex-wrap: wrap; gap: 6px 10px; }
+.record .meta > * { white-space: nowrap; }
+.more { border-radius: var(--radius-full); padding: 7px 14px; background: var(--paper-high); border: 1px solid var(--line); color: var(--ink-soft); font-size: 13px; cursor: pointer; }
 .month { min-width: 0; }
 ul { padding: 0; margin: 0; list-style: none; overflow: hidden; }
 li + li { border-top: 1px solid var(--line); }
@@ -300,7 +301,6 @@ li + li { border-top: 1px solid var(--line); }
 .summary { min-width: 0; flex: 1; display: grid; gap: 6px; }
 .summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.4 var(--font-display); }
 .meta, .hint { font-size: 13px; color: var(--ink-muted); }
-.subject-tag { color: var(--color-brand); font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px; background: color-mix(in srgb, var(--color-brand) 9%, var(--paper-high)); }
 .score-figure { color: var(--ink-muted); font: 500 14px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 .score-figure b { color: var(--color-brand); font: 600 clamp(30px, 4cqi, 40px)/1 var(--font-display); }
 .score { color: var(--color-brand); font: 13px var(--font-sans); }
@@ -318,7 +318,7 @@ li + li { border-top: 1px solid var(--line); }
 }
 @container (max-width: 420px) {
   .record { padding: 10px; gap: 8px; }
-  .meta { gap: 4px 7px; font-size: 12px; }
+  .meta { --facts-gap: 12px; font-size: 12px; }
   .summary strong { font-size: 15px; }
 }
 </style>

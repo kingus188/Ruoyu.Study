@@ -2,8 +2,8 @@
   <section ref="root" class="ip-page analysis-archive" aria-label="学情分析" :aria-busy="busy">
     <template v-if="!detail">
       <div class="toolbar">
-        <div v-if="options.length > 1" v-scroll-fade class="subjects" role="group" aria-label="按学科筛选">
-          <button v-for="n in options" :key="n" type="button" :aria-pressed="subject === n" @click="chooseSubject(n)">
+        <div v-if="options.length > 1" v-scroll-fade class="subjects ip-chips" role="group" aria-label="按学科筛选">
+          <button v-for="n in options" :key="n" type="button" class="ip-chip" :aria-pressed="subject === n" @click="chooseSubject(n)">
             {{ subjectName(n) }}
           </button>
         </div>
@@ -48,10 +48,10 @@
         <ul class="ip-panel">
           <li v-for="row in group.items" :key="row.id">
             <button type="button" class="report" :data-report="row.id" :aria-busy="opening === row.id" @click="choose(row)">
-              <span class="seal" aria-hidden="true">{{ subjectName(row.subject).slice(0, 1) }}</span>
+              <span class="seal" aria-hidden="true" :data-subject="getSubjectClass(subjectName(row.subject))">{{ subjectName(row.subject).slice(0, 1) }}</span>
               <span class="report-body">
-                <span class="meta">
-                  <span class="subject-tag">{{ subjectName(row.subject) }}</span>
+                <span class="meta ip-facts">
+                  <span class="ip-subject" :data-subject="getSubjectClass(subjectName(row.subject))">{{ subjectName(row.subject) }}</span>
                   <time :datetime="row.analysisDate">{{ dateText(row.analysisDate) }}</time>
                   <span v-if="row.revision > 1" class="revision-tag">第 {{ row.revision }} 版</span>
                 </span>
@@ -94,8 +94,8 @@
 
       <article :key="detail.id + ':' + detail.revision" class="report-detail" :class="{ 'is-stale': busy && !downloading }">
         <header class="heading">
-          <p class="meta">
-            <span class="subject-tag">{{ subjectName(detail.subject) }}</span>
+          <p class="meta ip-facts">
+            <span class="ip-subject" :data-subject="getSubjectClass(subjectName(detail.subject))">{{ subjectName(detail.subject) }}</span>
             <span>{{ detail.term }}</span>
             <time :datetime="detail.analysisDate">{{ dateText(detail.analysisDate) }} {{ weekday(detail.analysisDate) }}</time>
           </p>
@@ -204,6 +204,7 @@ import SkeletonCard from '../common/SkeletonCard.vue'
 import type { EmendaFetcher } from '../../types/emenda'
 import { dayLabel, weekdayLabel } from '../../utils/dateTime'
 import { subjectName, subjects } from '../../utils/examArchive'
+import { getSubjectClass } from '../../utils/record'
 import { vScrollFade } from '../../utils/scrollFade'
 import { useStickyBar } from '../../composables/useStickyBar'
 
@@ -427,25 +428,19 @@ defineExpose({ refresh })
 <style scoped>
 .analysis-archive { container-type: inline-size; gap: 14px; color: var(--color-text-primary); overflow-wrap: anywhere; }
 .analysis-archive :is(h2, h3, h4, p, dl, dd, ol, ul) { margin: 0; }
-.analysis-archive button { font: inherit; cursor: pointer; }
+/* :where keeps this reset weaker than each control's own size below. */
+:where(.analysis-archive) button { font: inherit; cursor: pointer; }
 .analysis-archive button:disabled { cursor: default; }
 .analysis-archive :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 /* List toolbar: subject pills and the term search */
 .toolbar { display: grid; gap: 10px; min-width: 0; }
 .subjects {
-  display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none;
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
   margin-inline: -2px; padding: 2px;
 }
 .subjects::-webkit-scrollbar { display: none; }
 .toolbar-title { font: 600 19px/1.4 var(--font-display); letter-spacing: .03em; }
-.subjects button {
-  flex: none; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-full);
-  background: var(--paper-high); color: var(--ink-soft); font-size: 13px; white-space: nowrap;
-  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
-}
-.subjects button:hover:not([aria-pressed=true]) { border-color: var(--color-border-hover); color: var(--ink); }
-.subjects button[aria-pressed=true] { border-color: var(--color-brand); background: var(--color-brand); color: var(--paper-high); font-weight: 600; }
 .term {
   position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; height: 42px; padding: 0 4px 0 12px;
   border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--paper-high);
@@ -498,8 +493,8 @@ defineExpose({ refresh })
 .report:focus-visible { outline-offset: -3px; }
 .seal {
   display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-top: 2px; border-radius: 12px;
-  background: color-mix(in srgb, var(--color-brand) 10%, var(--paper-high)); color: var(--color-brand);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 16%, transparent);
+  background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
   font: 600 17px/1 var(--font-display);
 }
 .report-body { display: grid; gap: 5px; flex: 1; min-width: 0; }
@@ -508,8 +503,7 @@ defineExpose({ refresh })
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.7;
 }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.subject-tag { padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--color-brand) 9%, var(--paper-high)); color: var(--color-brand); font-size: 12px; font-weight: 600; }
+.meta { color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .revision-tag { padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--ink-soft); font-size: 11.5px; }
 .go { display: grid; place-items: center; flex: none; width: 28px; height: 28px; align-self: center; border-radius: 50%; color: var(--ink-muted); transition: transform .2s var(--ease-out-quart), color .18s ease, background-color .18s ease; }
 .report:hover .go { transform: translateX(2px); color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 9%, transparent); }

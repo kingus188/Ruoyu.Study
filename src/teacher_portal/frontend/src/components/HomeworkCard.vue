@@ -14,7 +14,7 @@
 
       <!-- 打卡任务 -->
       <span v-if="kind === 'checkin'" class="hw-meta">
-        <span v-if="subjectName && !hideSubject" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span v-if="subjectName && !hideSubject" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
         <span class="hw-pill status-checkin"><i aria-hidden="true"></i>打卡任务</span>
         <span v-if="item.startDate" class="hw-meta-item">{{ item.startDate }} 开始</span>
         <span v-if="item.periodDays" class="hw-meta-item">连续 {{ item.periodDays }} 天</span>
@@ -27,7 +27,7 @@
 
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
-        <span v-if="subjectName && !hideSubject" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span v-if="subjectName && !hideSubject" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
         <span v-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}</span>
         <span v-if="overdue" class="hw-pill warn">已过截止</span>
         <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
@@ -305,16 +305,7 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   font-size: 11px;
   font-weight: 600;
 }
-.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: var(--color-accent-plum-bg); color: var(--color-accent-plum); border-color: var(--color-accent-plum-border); }
-.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
-.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: var(--color-accent-violet-bg); color: var(--color-accent-violet); border-color: var(--color-accent-violet-border); }
-.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
+.subject-pill { border-color: var(--subject-line, var(--color-border)); background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
 
 .hw-pill {
   gap: 5px;

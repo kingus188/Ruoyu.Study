@@ -1,7 +1,7 @@
 <template>
   <!-- One row of the homework list: subject mark · title with a single meta line · the next step. -->
   <button type="button" class="homework-card" :class="[`kind-${cardKind}`, { 'is-overdue': overdue }]" @click="handleClick">
-    <span class="hw-mark" :class="getSubjectClass(subjectName)" :aria-hidden="subjectName ? undefined : 'true'">{{ subjectName || '作业' }}</span>
+    <span class="hw-mark" :data-subject="getSubjectClass(subjectName)" :aria-hidden="subjectName ? undefined : 'true'">{{ subjectName || '作业' }}</span>
 
     <span class="hw-main">
       <span class="hw-title">{{ item.title || '未命名作业' }}</span>
@@ -234,16 +234,7 @@ const handleClick = () => {
   white-space: nowrap;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
-.hw-mark.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.hw-mark.chinese { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.hw-mark.english { background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-elevated)); color: var(--color-brand); }
-.hw-mark.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
-.hw-mark.chemistry { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.hw-mark.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.hw-mark.history { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.hw-mark.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.hw-mark.politics { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.hw-mark.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.hw-mark { background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
 
 .hw-main {
   grid-area: main;
@@ -312,12 +303,13 @@ const handleClick = () => {
 .hw-meta > :first-child::before { display: none; }
 .hw-meta-tail > .hw-pill.late::before,
 .hw-meta > .hw-pill + .hw-pill::before { display: none; }
+.hw-meta-tail > .hw-pill.late { margin-left: 7px; }
 .hw-time { color: var(--color-text-muted); }
 
 .hw-deadline.is-soon { color: var(--color-accent-yellow); font-weight: 600; }
 
 .hw-status { gap: 6px; font-weight: 600; color: var(--color-text-secondary); }
-.hw-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
+.hw-status i { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
 .hw-status.status-pending { color: var(--color-accent-yellow); }
 .hw-status.status-submitted { color: var(--color-accent-blue); }
 .hw-status.status-reviewed { color: var(--color-accent-green); }

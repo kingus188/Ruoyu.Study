@@ -62,8 +62,10 @@ const { skin, setSkin } = usePortalSkin()
   gap: 10px;
 }
 
+/* Floated, so it is laid out as the grid's first row; a plain legend sits on the fieldset's top border. */
 legend {
-  margin-bottom: 10px;
+  float: left;
+  grid-column: 1 / -1;
   padding: 0;
   color: var(--color-text-tertiary);
   font-size: 12px;

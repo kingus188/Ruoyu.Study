@@ -608,6 +608,132 @@ textarea::placeholder {
   opacity: 0.85;
 }
 
+/* Subject colours. An element that names a school subject carries data-subject="<key>" (the key from
+   `getSubjectClass` in `@shared/utils/record`) and paints itself with --subject-ink / -tint / -line.
+   This is the only place a subject gets a hue, so 数学 looks the same on a homework row, a mistake,
+   an exam and a report. An unknown subject sets nothing and takes each rule's neutral fallback. */
+[data-subject="math"] { --subject-hue: var(--color-accent-blue); --subject-tint: var(--color-accent-blue-bg); --subject-line: var(--color-accent-blue-border); }
+[data-subject="chinese"] { --subject-hue: var(--color-accent-yellow); --subject-tint: var(--color-accent-yellow-bg); --subject-line: var(--color-accent-yellow-border); }
+[data-subject="english"] { --subject-hue: var(--color-accent-green); --subject-tint: var(--color-accent-green-bg); --subject-line: var(--color-accent-green-border); }
+[data-subject="physics"] { --subject-hue: var(--color-accent-orange); --subject-tint: var(--color-accent-orange-bg); --subject-line: var(--color-accent-orange-border); }
+[data-subject="history"] { --subject-hue: var(--color-accent-red); --subject-tint: var(--color-accent-red-bg); --subject-line: var(--color-accent-red-border); }
+/* No token of their own: the hue is mixed from two, and the tint and line from the hue. */
+[data-subject="chemistry"] { --subject-hue: color-mix(in srgb, var(--color-accent-plum) 68%, var(--ink-soft)); }
+[data-subject="biology"] { --subject-hue: color-mix(in srgb, var(--color-accent-green) 48%, var(--color-accent-yellow)); }
+[data-subject="geography"] { --subject-hue: color-mix(in srgb, var(--color-accent-blue) 50%, var(--color-accent-green)); }
+[data-subject="politics"] { --subject-hue: color-mix(in srgb, var(--color-accent-violet) 68%, var(--ink-soft)); }
+:is([data-subject="chemistry"], [data-subject="biology"], [data-subject="geography"], [data-subject="politics"]) {
+  --subject-tint: color-mix(in srgb, var(--subject-hue) 10%, var(--color-surface-elevated));
+  --subject-line: color-mix(in srgb, var(--subject-hue) 26%, var(--color-surface-elevated));
+}
+
+/* 明窗's yellow is nearly its orange, so 语文 takes a clearer ochre beside 物理. */
+:root[data-skin="mingchuang"] [data-subject="chinese"] { --subject-hue: #8a6a00; --subject-tint: #fbf5dc; --subject-line: #eadfa8; }
+
+/* Text takes a touch of ink so 11px labels keep 4.5:1 on their tint; 日知's lighter hues need more. */
+:is([data-subject="math"], [data-subject="chinese"], [data-subject="english"], [data-subject="physics"], [data-subject="chemistry"],
+  [data-subject="biology"], [data-subject="history"], [data-subject="geography"], [data-subject="politics"]) {
+  --subject-ink: color-mix(in srgb, var(--subject-hue) var(--subject-strength, 88%), var(--ink));
+}
+:root[data-skin="rizhi"] [data-subject] { --subject-strength: 76%; }
+
+/* The subject's name as a small label. */
+.ip-subject {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--subject-line, var(--color-border));
+  border-radius: 6px;
+  background: var(--subject-tint, var(--color-surface-subtle));
+  color: var(--subject-ink, var(--color-text-secondary));
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* One line of short facts with a thin dot between neighbours. A fact that starts a wrapped line
+   loses its dot: every fact carries the dot in its left margin and the row clips that margin away. */
+.ip-facts {
+  --facts-gap: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  min-width: 0;
+  margin-left: calc(-1 * var(--facts-gap));
+  clip-path: inset(-4px -4px -4px var(--facts-gap));
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-facts > :not(.ip-facts-tail),
+.ip-facts-tail > * {
+  position: relative;
+  margin-left: var(--facts-gap);
+}
+
+/* Facts that belong on one line move to the next line together. */
+.ip-facts-tail {
+  display: inline-flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.ip-facts > :not(:first-child, .ip-facts-tail)::before,
+.ip-facts-tail > *::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--facts-gap) / -2 - 1.5px);
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--color-border-hover);
+}
+
+/* Filter chips, one per subject: 收录, 作业, 考试档案 and 学情分析. The pressed chip is filled.
+   The class is repeated so these rules outrank a page's own scoped `button { … }`. */
+.ip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ip-chip.ip-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font: 500 13px/1.4 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s var(--ease-out-quart), border-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
+}
+
+.ip-chip.ip-chip:hover { border-color: var(--color-border-hover); color: var(--color-text-primary); }
+.ip-chip.ip-chip[aria-pressed="true"] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  font-weight: 600;
+}
+.ip-chip.ip-chip:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (pointer: coarse) { .ip-chip.ip-chip { min-height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .ip-chip.ip-chip { transition: none; } }
+
 /* existing global helpers */
 
 /* Fixed, not absolute: with no positioned ancestor an absolute region sits at its static spot
@@ -965,7 +1091,6 @@ textarea::placeholder {
 }
 
 /* base legacy controls */
-.subject-tag-btn,
 .filter-btn,
 .page-number,
 .page-btn {
@@ -974,7 +1099,6 @@ textarea::placeholder {
   color: var(--color-text-tertiary);
 }
 
-.subject-tag-btn.active,
 .filter-btn.active,
 .page-number.active {
   background: var(--color-brand) !important;

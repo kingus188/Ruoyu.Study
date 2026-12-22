@@ -73,7 +73,7 @@
             </section>
             <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" role="status">正在读取识题结果…</p>
             <section v-for="view in displayedQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
-              :data-subject="subjects[view.question.subject] ? view.question.subject : undefined" tabindex="-1" :aria-label="questionLabel(view)">
+              :data-subject="getSubjectClass(subjects[view.question.subject])" tabindex="-1" :aria-label="questionLabel(view)">
               <div class="question-head">
                 <div class="question-title">
                   <h3>
@@ -186,6 +186,7 @@ import EmendaOriginalGallery from './EmendaOriginalGallery.vue'
 import EmendaQuestionCrops from './EmendaQuestionCrops.vue'
 import EmendaHintEditor from './EmendaHintEditor.vue'
 import { exactLabel, momentLabel } from '../../utils/dateTime'
+import { getSubjectClass } from '../../utils/record'
 import { isJudgedMistake, isRequestedCorrect, useEmendaWorkspace } from '../../composables/useEmendaWorkspace'
 import type { EmendaFetcher, EmendaQuestionView, WorksheetUpload } from '../../types/emenda'
 const emit = defineEmits<{ reupload: [status: string]; saved: [] }>()
@@ -447,17 +448,8 @@ summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2
 .failure-code summary { width: fit-content; }
 .failure-code code { overflow-wrap: anywhere; }
 /* Each subject keeps one hue, so a change between neighbouring cards is visible before its name is read. */
-.question { --subject: #646d66; container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
-.question[data-subject="1"] { --subject: #b14a33; }
-.question[data-subject="2"] { --subject: #2f5f9e; }
-.question[data-subject="3"] { --subject: #93600f; }
-.question[data-subject="4"] { --subject: #17727c; }
-.question[data-subject="5"] { --subject: #6c4b9e; }
-.question[data-subject="6"] { --subject: #4a7a28; }
-.question[data-subject="7"] { --subject: #86553a; }
-.question[data-subject="8"] { --subject: #25729a; }
-.question[data-subject="9"] { --subject: #a13d69; }
-.subject-chip { padding: 1px 9px; border-radius: 6px; background: var(--subject); color: white; font-weight: 600; letter-spacing: .06em; }
+.question { --subject: var(--subject-ink, #646d66); container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
+.subject-chip { padding: 1px 9px; border-radius: 6px; background: color-mix(in srgb, var(--subject) 90%, black); color: white; font-weight: 600; letter-spacing: .06em; }
 .question-title .grade { color: var(--ink); font-weight: 600; }
 .question-title .question-number { color: var(--ink-muted); font-size: .8125rem; font-weight: 400; }
 .question-head { margin-bottom: 6px; }

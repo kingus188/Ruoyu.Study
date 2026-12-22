@@ -100,7 +100,7 @@ test('ink-paper.css fades only the marked edges', () => {
 
 test('the analysis subject pills use the shared fade; the Daily filters wrap instead of scrolling', () => {
   const analysis = read('src/ruoyu.common/frontend/shared/components/data/AnalysisReports.vue')
-  assert.match(analysis, /<div v-if="options\.length > 1" v-scroll-fade class="subjects"/)
+  assert.match(analysis, /<div v-if="options\.length > 1" v-scroll-fade class="subjects ip-chips"/)
   assert.match(analysis, /import \{ vScrollFade \} from '\.\.\/\.\.\/utils\/scrollFade'/)
   const subjects = analysis.match(/\n\.subjects \{([^}]*)\}/)[1]
   assert.doesNotMatch(subjects, /mask-image/, 'no fixed fade that dims the last subject')
