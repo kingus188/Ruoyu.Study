@@ -61,7 +61,7 @@
 
     <VocabularyLearning v-if="s.view === 'question'" :screening="s" />
     <p v-if="s.error && s.view !== 'question'" class="ip-alert" role="alert">{{ s.error }} <button @click="s.retry">重试</button></p>
-    <p v-if="s.busy && !s.ready" role="status">正在读取筛查进度…</p>
+    <p v-if="s.busy && !s.ready" class="ip-loading" role="status">正在读取筛查进度…</p>
   </section>
 </template>
 

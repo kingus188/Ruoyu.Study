@@ -7,7 +7,7 @@
 
 ## Ink & Paper 设计系统（2026-10）
 
-两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）、服务器图片格子的加载/失败状态（`[data-image-state]`：加载中显示骨架微光，失败时隐藏破图并显示图标与「图片加载失败」，由 `utils/imageState.ts` 的 `v-image-state` 设置）、横向滚动筛选条的边缘渐隐（`[data-scroll-fade]`: only an edge that still hides chips fades out, set by `v-scroll-fade` from `utils/scrollFade.ts`）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
+两个门户共用一套手写设计系统，入口在 `src/ruoyu.common/frontend/shared/styles/ink-paper.css`，每个 Portal 在 `main.ts` 中先引入该文件，再引入自己的 `styles/global.css`。共享文件提供纸/墨/朱砂色板、字体栈、旧 CSS 变量映射、全局 Toast/Spinner/弹层动画、行内读取失败提示 `.ip-alert`（`<p class="ip-alert" role="alert">message <button>重试</button></p>`: a tinted row with an alert icon and the retry pill at the line end）、读取中的文字行 `.ip-loading`（a small ring before the text; `.ip-loading--center` centres it）、未知数字 `.ip-unknown`（`<b class="ip-unknown">–</b>`）、骨架块 `.ip-bone`（sized with `--w` / `--h` / `--r`, tinted from the text colour）、服务器图片格子的加载/失败状态（`[data-image-state]`：加载中显示骨架微光，失败时隐藏破图并显示图标与「图片加载失败」，由 `utils/imageState.ts` 的 `v-image-state` 设置）、横向滚动筛选条的边缘渐隐（`[data-scroll-fade]`: only an edge that still hides chips fades out, set by `v-scroll-fade` from `utils/scrollFade.ts`）和通用页面容器；各 Portal 的 `global.css` 只覆盖角色主色与页面底色。管理端页面另外引入 `styles/console.css`（`cx-` 前缀的表格、表单、按钮和提示样式），面向学生和教职工的页面不加载它。
 
 | 角色 | 主色 | `global.css` 覆盖 |
 |------|------|-------------------|

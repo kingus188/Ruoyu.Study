@@ -9,7 +9,7 @@
       </div>
     </header>
     <p v-if="error" class="ip-alert month-error" role="alert">{{ error }} <button type="button" @click="load">重试</button></p>
-    <p v-else-if="loading && !calendar" class="month-note" role="status">正在读取打卡记录…</p>
+    <p v-else-if="loading && !calendar" class="month-note ip-loading" role="status">正在读取打卡记录…</p>
     <template v-if="calendar">
       <p class="month-summary">
         累计打卡 <b>{{ calendar.totalCheckInDays }}</b> 天 · 连续 <b>{{ calendar.currentStreak }}</b> 天

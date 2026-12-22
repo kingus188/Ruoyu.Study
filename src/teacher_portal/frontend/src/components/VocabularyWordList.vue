@@ -62,7 +62,7 @@
       </li>
     </ul>
 
-    <p v-else-if="loading" class="word-hint" role="status">正在读取…</p>
+    <p v-else-if="loading" class="word-hint ip-loading ip-loading--center" role="status">正在读取…</p>
     <p v-else-if="total === 0" class="word-empty">
       <template v-if="appliedQuery">没有包含“{{ appliedQuery }}”的单词</template>
       <template v-else-if="view === 'mastered'">还没有已掌握的单词</template>

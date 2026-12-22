@@ -10,7 +10,7 @@
     <div v-if="!isLoggedIn" class="card empty"><p>登录后选择词书，建立自己的词汇学习设置。</p><button class="primary" @click="showLogin()">登录</button></div>
     <div v-else-if="!studentId" class="card empty"><p>请先选择关联学生。</p><button class="primary" @click="openStudentSelector">选择学生</button></div>
     <template v-else>
-      <p v-if="loading" class="loading" role="status">正在读取计划…</p>
+      <p v-if="loading" class="loading ip-loading ip-loading--center" role="status">正在读取计划…</p>
       <template v-if="ready">
         <div v-if="plans.active && !editing" class="plan-summary">
           <p>{{ teacherControlled ? '老师管理计划' : '自己管理' }}</p>
@@ -133,8 +133,7 @@ p { margin: 0; line-height: 1.6; color: var(--color-text-secondary); font-size: 
 .hint { font-size: 12px; color: var(--color-text-tertiary); }
 .plan-scope > .hint, .plan-summary > .hint { margin-top: 10px; }
 .plan-scope > .hint { margin-top: 2px; padding-left: 58px; }
-.loading { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--color-text-tertiary); }
-.loading::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--color-border); border-top-color: var(--color-brand); animation: spin .8s linear infinite; }
+.loading { margin-top: 12px; font-size: 12px; color: var(--color-text-tertiary); }
 .message { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .teacher-note { padding: 8px 12px; font-size: 13px; color: var(--color-accent-blue); background: var(--color-accent-blue-bg); border-radius: var(--radius-md); }
@@ -154,8 +153,6 @@ button.link { padding: 4px 8px; border: none; background: transparent; font-size
 button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .actions .primary { flex: 1; min-height: 46px; border-radius: var(--radius-md); }
-@keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 480px) { .card { padding: 16px; } .plan-scope > .hint { padding-left: 52px; } }
 @media (max-width: 360px) { .plan-scope > .hint { padding-left: 0; } }
-@media (prefers-reduced-motion: reduce) { .loading::before { animation: none; } }
 </style>

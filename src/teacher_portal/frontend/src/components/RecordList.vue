@@ -67,12 +67,12 @@
             :key="filter.value"
             type="button"
             class="status-filter-btn"
-            :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0 }]"
+            :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0, 'is-unknown': countsUnknown && listError }]"
             :aria-pressed="homeworkFilter === filter.value"
             @click="homeworkFilter = filter.value"
           >
             {{ filter.label }}
-            <span class="status-filter-count">{{ countsUnknown ? '' : filter.count }}</span>
+            <span class="status-filter-count">{{ !countsUnknown ? filter.count : listError ? '–' : '' }}</span>
           </button>
         </div>
       </div>
@@ -80,7 +80,7 @@
 
     <div v-if="isMistakeBook" class="section-head ip-section-head">
       <h2 class="section-title ip-section-title">{{ sectionSubjectName }}</h2>
-      <span v-if="archiveGrade" class="section-count">共 {{ countsUnknown ? '—' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
+      <span v-if="archiveGrade" class="section-count">共 {{ countsUnknown ? '–' : totalCount }} 道<template v-if="selectedStudent"> · {{ selectedStudent.name }}</template></span>
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
 
@@ -984,6 +984,8 @@ const openImageViewer = (item: RecordItem) => {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* A failed read leaves a dash, like the student's status tabs, rather than an empty dot that looks unfinished. */
+.is-unknown .status-filter-count { background: transparent; color: var(--color-text-muted); font-weight: 400; }
 /* Waiting submissions keep their count visible from any filter. */
 .filter-submitted.has-count .status-filter-count { background: var(--color-accent-blue); color: var(--color-surface-elevated); }
 @media (prefers-reduced-motion: reduce) { .status-filter-btn { transition: none; } }

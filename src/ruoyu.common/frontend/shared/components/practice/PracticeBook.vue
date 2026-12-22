@@ -162,7 +162,7 @@
       <p v-if="historyError" class="ip-alert" role="alert">
         {{ historyError }} <button @click="history(row)">重试</button>
       </p>
-      <p v-else-if="loadingHistory" role="status">正在读取重练记录…</p>
+      <p v-else-if="loadingHistory" class="ip-loading" role="status">正在读取重练记录…</p>
       <p v-else-if="!attempts.length" class="rp-empty">暂无已确认的重练记录</p>
       <article class="ip-panel rp-card rp-stack" v-for="a in attempts" :key="a.id">
         <button

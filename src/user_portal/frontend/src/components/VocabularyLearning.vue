@@ -34,6 +34,19 @@
               <p v-else>计划范围内的新词已经学完，今天也没有范围内的到期复习。可以在「学习计划」追加词书或单元。</p>
             </div>
           </div>
+          <!-- First read: the card keeps its title and proportions, so nothing jumps when the numbers arrive. -->
+          <div v-if="loading && !today && !noPlan" class="card progress is-waiting" aria-hidden="true">
+            <div class="card-head">
+              <span class="card-icon card-icon--book"></span>
+              <div class="card-title"><h2>今日任务</h2><small class="card-date"><i class="ip-bone" style="--w: 84px; --h: 10px"></i></small></div>
+              <i class="ip-bone" style="--w: 46px; --h: 28px"></i>
+            </div>
+            <div class="meter">
+              <div class="meter-label"><span>今日学习进度</span><i class="ip-bone" style="--w: 38px; --h: 12px"></i></div>
+              <div class="bar"></div>
+              <i class="ip-bone" style="--w: 116px; --h: 10px"></i>
+            </div>
+          </div>
           <div v-if="noPlan" class="card progress free-review">
             <div class="card-head">
               <span class="card-icon card-icon--review" aria-hidden="true"></span>
@@ -47,7 +60,7 @@
           <template v-if="!studying">
             <p v-if="error" class="ip-alert" role="alert">{{ error }} <button :disabled="loading" @click="retry">重试</button></p>
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
-            <p v-if="loading" class="loading" role="status">正在读取…</p>
+            <p v-if="loading" class="loading ip-loading ip-loading--center" :class="{ 'is-spoken': !today && !noPlan }" role="status">正在读取…</p>
           </template>
           <div class="modes-row">
             <button :disabled="loading || !dailyAvailable" :data-recommended="(noPlan ? dailyAvailable : recommended === 'new' || recommended === 'review') || undefined" @click="start('daily')">开始学习</button>
@@ -181,7 +194,7 @@
           <footer class="study-foot">
             <template v-if="screening">
               <p v-if="screening.error" class="ip-alert" role="alert">{{ screening.error }} <button @click="screening.retry">重试</button></p>
-              <p v-else-if="!q && screening.busy" class="loading" role="status">正在读取下一词…</p>
+              <p v-else-if="!q && screening.busy" class="loading ip-loading ip-loading--center" role="status">正在读取下一词…</p>
               <template v-if="q">
                 <button v-if="q.options?.length" class="secondary study-btn" :disabled="qBusy || qLocked" @click="screening.answer({ unknown: true })">想不起来</button>
                 <template v-else><p>这个词暂时无法生成选择题。</p><button class="secondary study-btn" :disabled="qBusy || qLocked" @click="screening.answer({ skip: true })">跳过此词</button></template>
@@ -202,7 +215,7 @@
             <template v-else>
             <p v-if="error" class="ip-alert" role="alert">{{ error }} <button v-if="!expired" :disabled="loading" @click="retry">重试</button></p>
             <p v-if="notice" class="message" role="status">{{ notice }}</p>
-            <p v-if="loading && !(question && questionVisible)" class="loading" role="status">正在读取…</p>
+            <p v-if="loading && !(question && questionVisible)" class="loading ip-loading ip-loading--center" role="status">正在读取…</p>
             <template v-if="question && questionVisible">
               <button v-if="result || expired" key="next" :disabled="loading || (noPlan && !reviews)" class="primary study-btn" @click="next()">{{ mode === 'extra' && extraBatch?.completedAt ? '本组完成' : '下一题' }}</button>
               <template v-else>
@@ -680,6 +693,12 @@ button.link:hover:not(:disabled) { color: var(--color-text-primary); }
 .message { padding: 10px 14px; font-size: 13px; background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border: 1px solid var(--color-accent-blue-border); border-radius: var(--radius-md); }
 .message button { padding: 6px 12px; font-size: 12px; }
 .loading { font-size: 12px; color: var(--color-text-tertiary); text-align: center; }
+/* The waiting card says it on screen; this line stays for screen readers only. */
+.loading.is-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.is-waiting .card-date .ip-bone { margin-block: 4px; }
+.is-waiting .meter-label { align-items: center; }
+.is-waiting .meter-label { min-height: 22px; }
+.is-waiting .meter > .ip-bone { margin-block: 5px; }
 .modes-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
 .modes-row button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 10px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; letter-spacing: .04em; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .modes-row button:not([data-recommended]):not(:disabled) { color: var(--color-brand); border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-border)); }

@@ -25,7 +25,7 @@
             <p class="hint">{{ row.locked ? '可以在老师安排的单元后追加单元，或改为整本书。' : '不勾选单元表示整本书；所选单元按勾选顺序学习。' }}</p>
             <button type="button" class="link" :disabled="disabled || !row.unitIds.length" @click="emit('whole-book')">{{ row.locked ? '改为整本书' : '清空，学整本书' }}</button>
           </div>
-          <p v-if="unitsLoading" class="hint" role="status">正在读取单元…</p>
+          <p v-if="unitsLoading" class="hint ip-loading" role="status">正在读取单元…</p>
           <p v-else-if="unitsError" class="hint warn" role="alert">{{ unitsError }} <button type="button" class="link" :disabled="disabled" @click="emit('retry-units')">重试单元</button></p>
           <p v-else-if="unitsReady && !units.length" class="hint">该书没有可选单元，将按整本书学习</p>
           <div v-if="unitsReady && units.length" class="units">
@@ -55,7 +55,7 @@
         <select v-if="filterValues.educationLevel.length" v-model="educationLevel" aria-label="学段" :disabled="disabled"><option value="">学段</option><option v-for="value in filterValues.educationLevel" :key="value">{{ value }}</option></select>
         <select v-if="filterValues.grade.length" v-model="grade" aria-label="年级" :disabled="disabled"><option value="">年级</option><option v-for="value in filterValues.grade" :key="value">{{ value }}</option></select>
       </div>
-      <p v-if="booksLoading" class="hint" role="status">词书加载中…</p>
+      <p v-if="booksLoading" class="hint ip-loading" role="status">词书加载中…</p>
       <p v-else-if="booksError" class="hint warn" role="alert">{{ booksError }} <button type="button" class="link" @click="emit('retry-books')">重试</button></p>
       <p v-else-if="!books.length" class="hint" role="status">词库暂时没有可用的词书，暂时无法设置背单词计划</p>
       <p v-else-if="!matches.length" class="hint">没有符合条件的词书。</p>

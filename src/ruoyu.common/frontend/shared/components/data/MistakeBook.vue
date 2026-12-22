@@ -10,17 +10,17 @@
           <div class="workspace-section-head ip-section-head">
             <h2 id="processing-heading" class="ip-section-title">上传记录</h2>
           </div>
-          <p v-if="records.listError" class="compact-empty" role="alert">
+          <p v-if="records.listError" class="ip-alert" role="alert">
             {{ records.listError }} <button type="button" @click="records.refresh()">重试</button>
           </p>
-          <p v-if="records.startError" class="compact-empty" role="alert">{{ records.startError }}</p>
+          <p v-if="records.startError" class="ip-alert" role="alert">{{ records.startError }}</p>
           <slot name="processing" v-bind="records">
             <div v-if="records.jobs.length" class="upload-grid">
               <UploadRecordCard v-for="job in records.jobs" :key="job.id" reviewer
                 :record="extractionCard(job, records.options?.canReadOriginals ? studentId : undefined)"
                 @view-images="records.openJob(job.id)" @view-detail="records.openJob(job.id)" />
             </div>
-            <p v-else-if="!records.listError" class="compact-empty">{{ records.listing ? '正在读取处理进度…' : '暂无上传记录。' }}</p>
+            <p v-else-if="!records.listError" class="compact-empty" :class="{ 'ip-loading': records.listing }">{{ records.listing ? '正在读取处理进度…' : '暂无上传记录。' }}</p>
             <nav v-if="records.page > 1 || records.hasMore" class="paging" aria-label="上传记录分页">
               <button :disabled="records.listing || records.page === 1" @click="records.previousPage()">上一页</button>
               <span>第 {{ records.page }} 页</span>

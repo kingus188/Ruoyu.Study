@@ -8,7 +8,7 @@
     <p v-if="error && !edit" class="ip-alert" role="alert">
       {{ error }} <button @click="reload">重新读取</button>
     </p>
-    <p v-if="!task && !error" role="status">正在读取作业…</p>
+    <p v-if="!task && !error" class="ip-loading" role="status">正在读取作业…</p>
     <template v-if="task && detail">
       <div class="ip-panel rp-card rp-stack rp-overview">
         <div class="rp-row">

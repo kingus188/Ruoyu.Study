@@ -1,6 +1,6 @@
 <template>
-  <div v-if="discoveryError" class="emenda-discovery" role="status">
-    {{ discoveryError }} <button type="button" @click="discover">重新加载</button>
+  <div v-if="discoveryError" class="ip-alert discovery-alert" role="alert">
+    <span>{{ discoveryError }}</span> <button type="button" @click="discover">重新加载</button>
   </div>
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
@@ -32,7 +32,7 @@
     <div class="detail-body">
       <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
       <p v-if="notice" class="feedback" role="status">{{ notice }}</p>
-      <p v-if="detailLoading && !selected" role="status">正在读取上传记录…</p>
+      <p v-if="detailLoading && !selected" class="ip-loading" role="status">正在读取上传记录…</p>
       <article v-if="worksheet || selected" tabindex="-1" class="job-detail" :class="{ worksheet: worksheetReview }" aria-label="识题任务详情" :aria-busy="detailLoading">
         <section v-if="!worksheet && selected?.status === 'Succeeded' && version > 0" class="recognition-summary" aria-label="识别结果概览" tabindex="-1">
           <template v-if="worksheetReview">
@@ -71,7 +71,7 @@
                 <summary>错误信息</summary><code>{{ selected.errorCode }}</code>
               </details>
             </section>
-            <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" role="status">正在读取识题结果…</p>
+            <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" class="ip-loading" role="status">正在读取识题结果…</p>
             <section v-for="view in displayedQuestions" :key="view.question.id" class="question" :data-question-id="view.question.id"
               :data-subject="getSubjectClass(subjects[view.question.subject])" tabindex="-1" :aria-label="questionLabel(view)">
               <div class="question-head">
@@ -501,7 +501,8 @@ img { display: block; max-width: 100%; height: auto; margin: auto; }
 
 .root-cause { margin: 6px 0 0; font-size: 14px; }
 .primary { justify-self: start; background: var(--color-brand); border-color: var(--color-brand); color: white; font-weight: 600; }
-/* Discovery failed or the service is off: a quiet notice with its retry at the end of the line. */
+.discovery-alert { margin-block: 16px; }
+/* The service is off: a quiet notice with its retry at the end of the line. */
 .emenda-discovery { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-block: 16px; padding: 12px 12px 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-size: 13.5px; line-height: 1.5; color: var(--color-text-secondary); }
 .emenda-discovery button { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); font: inherit; font-size: 13px; font-weight: 600; color: var(--color-brand); cursor: pointer; transition: border-color .2s var(--ease-out-quart), background .2s var(--ease-out-quart); }
 .emenda-discovery button:hover { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); }

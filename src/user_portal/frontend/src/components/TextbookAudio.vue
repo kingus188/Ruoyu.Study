@@ -45,13 +45,13 @@
       <div class="listen-stage" :class="{ 'has-player': selectedTrack, playing }" :style="{ '--progress': progress }">
         <div class="listen-main">
           <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retryCatalog">重试目录</button></p>
-          <p v-else-if="loading === 'documents' || loading === 'structure'" role="status" class="audio-hint">{{ loading === 'documents' ? '正在加载教材…' : '正在加载课文目录…' }}</p>
+          <p v-else-if="loading === 'documents' || loading === 'structure'" role="status" class="audio-hint is-loading">{{ loading === 'documents' ? '正在加载教材…' : '正在加载课文目录…' }}</p>
           <template v-else-if="ready || loading === 'audio'">
             <p v-if="!documents.length" class="audio-hint">暂无带录音的教材</p>
             <p v-else-if="!documentId" class="audio-hint">请选择一本教材开始浏览</p>
             <p v-else-if="!audioNodes.length" class="audio-hint">这本教材暂无录音，请选择其他教材</p>
             <div v-else class="audio-list">
-              <p v-if="loading === 'audio'" role="status" class="audio-hint">正在加载录音…</p>
+              <p v-if="loading === 'audio'" role="status" class="audio-hint is-loading">正在加载录音…</p>
               <p v-else-if="!selectedNode" class="audio-hint">请选择一个单元开始收听</p>
               <template v-else>
                 <p v-if="!tracks.length" class="audio-hint">这篇课文暂无录音，可选择其他课文</p>
@@ -249,6 +249,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent); color: var(--color-text-tertiary); font-size: 13px; line-height: 1.6; text-align: center; }
 .audio-hint::before { content: ""; flex-shrink: 0; width: 18px; height: 18px; background: color-mix(in srgb, var(--color-brand) 60%, var(--color-text-tertiary));
   -webkit-mask: var(--headphones) center / contain no-repeat; mask: var(--headphones) center / contain no-repeat; }
+/* While reading, the headphones give way to the shared waiting ring (`.ip-loading`). */
+.audio-hint.is-loading::before { box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: globalSpin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .audio-hint.is-loading::before { animation-duration: 2.4s; } }
 .textbook-audio { --headphones: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15v-3a8 8 0 0 1 16 0v3'/%3E%3Crect x='3' y='14' width='4.5' height='6.5' rx='1.6'/%3E%3Crect x='16.5' y='14' width='4.5' height='6.5' rx='1.6'/%3E%3C/svg%3E"); }
 .listen-main > .audio-hint, .audio-list > .audio-hint { margin-top: 4px; }
 

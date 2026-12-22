@@ -23,7 +23,45 @@
         <span>{{ error }}<template v-if="hasRows"> · 未刷新，以下为上次成功读取的数据</template></span>
         <button type="button" :disabled="loading" @click="reload">重试</button>
       </p>
-      <p v-if="loading && !hasRows" class="dz-state" role="status">正在读取全班情况…</p>
+      <!-- First read: the summary and the roster in outline, on the same grid as the real ones in every skin and width. -->
+      <template v-if="loading && !hasRows">
+        <p class="dz-spoken" role="status">正在读取全班情况…</p>
+        <section class="dz-hero dz-waiting" aria-hidden="true">
+          <div class="dz-hero-main">
+            <div>
+              <i class="ip-bone" style="--w: 96px; --h: 11px; margin-block: 4px"></i>
+              <i class="ip-bone" style="--w: 104px; --h: 44px; margin-top: 12px"></i>
+              <div class="dz-faces"><span v-for="n in 5" :key="n"><i class="ip-bone" style="--w: 34px; --h: 34px; --r: 50%"></i><i class="ip-bone" style="--w: 28px; --h: 9px; margin: 8px auto 2px"></i></span></div>
+              <i class="ip-bone" style="--w: 58%; --h: 11px; margin-block: 24px 5px"></i>
+            </div>
+            <div class="dz-trend">
+              <i class="ip-bone" style="--w: 84px; --h: 11px; margin-block: 4px"></i>
+              <div class="dz-trend-bars"><i v-for="n in 7" :key="n" class="ip-bone dz-tb-track"></i></div>
+            </div>
+          </div>
+          <div class="dz-hero-stats">
+            <div v-for="n in 3" :key="n" class="dz-stat dz-stat--static">
+              <i class="ip-bone dz-stat-label" style="--w: 60px; --h: 11px"></i>
+              <i class="ip-bone dz-stat-value" style="--w: 40px; --h: 24px"></i>
+              <i class="ip-bone dz-stat-sub" style="--w: 92px; --h: 9px"></i>
+            </div>
+          </div>
+        </section>
+        <div class="dz-toolbar dz-waiting" aria-hidden="true"><div class="dz-filters"><i v-for="(width, index) in [58, 70, 96, 96, 82, 70]" :key="index" class="ip-bone dz-waiting-filter" :style="{ '--w': `${width}px` }"></i></div></div>
+        <div class="roster dz-waiting" :class="{ 'roster--listen': module === 'listening' }" aria-hidden="true">
+          <div class="rr rr--head"><span>学生</span></div>
+          <div v-for="n in 5" :key="n" class="rr">
+            <div class="rr-who">
+              <i class="ip-bone dz-avatar"></i>
+              <span class="rr-name"><i class="ip-bone" style="--w: 58px; --h: 14px"></i><i class="ip-bone" style="--w: 92px; --h: 10px; margin-top: 5px"></i></span>
+            </div>
+            <div class="rr-flagcol"><span class="rr-flags"><i class="ip-bone" style="--w: 60px; --h: 20px; --r: 999px"></i></span></div>
+            <div class="wk-row"><span v-for="day in 7" :key="day" class="wk"><i class="ip-bone wk-dot"></i><em>&nbsp;</em></span></div>
+            <div class="rr-nums"><span v-for="cell in 4" :key="cell" class="rr-num"><i class="ip-bone" style="--w: 34px; --h: 16px"></i><span><i class="ip-bone" style="--w: 42px; --h: 9px; margin-top: 8px"></i></span></span></div>
+            <div class="rr-go"><i class="ip-bone" style="--w: 46px; --h: 28px; --r: 999px"></i></div>
+          </div>
+        </div>
+      </template>
       <div v-if="hasRows && !entries.length" class="dz-empty">
         <h3>还没有关联学生</h3>
         <p>管理员为你关联学生后，这里会列出每名学生的日常情况。</p>
@@ -537,6 +575,17 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .text-link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dz-state { margin: 12px 0; font-size: 13px; color: var(--color-text-tertiary); }
 .dz-error { margin-bottom: 14px; }
+.dz-spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Bones take their size and tint from `.ip-bone`, over the real cell's own background and font. */
+.dz-waiting .ip-bone.dz-avatar { width: 34px; height: 34px; border-radius: 50%; }
+.dz-waiting .ip-bone.wk-dot { width: 18px; height: 18px; border-radius: 50%; }
+.daily-board .dz-waiting .ip-bone:is(.dz-avatar, .wk-dot, .dz-tb-track) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
+.dz-waiting .rr .ip-bone { color: var(--color-text-primary); }
+.dz-waiting .dz-stat { gap: 7px; }
+.dz-waiting .rr-go { min-height: 28px; }
+/* Room for the numbers above and the weekdays below the bars. */
+.dz-waiting .dz-trend-bars { padding-block: 18px 17px; }
+.dz-waiting .ip-bone.dz-waiting-filter { --h: 28px; --r: var(--radius-full); margin: 4px 6px 4px 0; color: var(--color-text-tertiary); }
 
 .dz-avatar { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--color-accent-green-bg); color: var(--color-brand); font-family: var(--font-display); font-size: 14px; font-weight: 600; }
 .dz-avatar--lg { width: 44px; height: 44px; font-size: 18px; }

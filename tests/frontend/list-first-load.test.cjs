@@ -15,13 +15,13 @@ for (const file of ['src/teacher_portal/frontend/src/components/RecordList.vue',
     assert.match(script, /onBeforeMount\(\(\) => \{[^}]*void load(Records|Archive)\(\)/s, 'the first read is started from onBeforeMount')
     assert.doesNotMatch(script, /onMounted\(\(\) => \{[^}]*loadRecords\(/s, 'onMounted no longer starts it after an empty first paint')
     assert.match(script, /const countsUnknown = computed\(\(\) => recordList\.value\.length === 0 && \(isLoading\.value \|\| !!listError\.value\)\)/)
-    assert.match(template, /countsUnknown \? '—' : totalCount/, 'the total reads as unknown while pending or after a failed read')
+    assert.match(template, /countsUnknown \? '–' : totalCount/, 'the total reads as unknown while pending or after a failed read')
   })
 }
 
-test('the teacher homework filter keeps blank count pills while the first page loads', () => {
+test('the teacher homework filter keeps blank count pills while the first page loads and a dash after a failed read', () => {
   const { template } = parts('src/teacher_portal/frontend/src/components/RecordList.vue')
-  assert.match(template, /<span class="status-filter-count">\{\{ countsUnknown \? '' : filter\.count \}\}<\/span>/)
+  assert.match(template, /<span class="status-filter-count">\{\{ !countsUnknown \? filter\.count : listError \? '–' : '' \}\}<\/span>/)
 })
 
 test('the student archive counts as loading from before its open-subject read', () => {
@@ -33,7 +33,7 @@ test('the student archive counts as loading from before its open-subject read', 
 test('the exam archive loads into row placeholders with its upload slot already present', () => {
   const { template, script } = parts('src/ruoyu.common/frontend/shared/components/data/ExamBrowser.vue')
   assert.match(template, /<SkeletonCard v-if="!rows\.length && loading" variant="homework-rows" :count="3" \/>/)
-  assert.match(template, /<p v-if="loading && rows\.length" class="hint" role="status"/)
+  assert.match(template, /<p v-if="loading && rows\.length" class="hint ip-loading" role="status"/)
   assert.match(script, /onBeforeMount\(\(\) => void list\(\)\)/)
   assert.ok(template.includes('<slot name="upload" />'))
 })
