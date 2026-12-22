@@ -1,11 +1,8 @@
 <template>
   <section class="vocabulary-notebook" :class="{ 'is-panel': !mode, 'query-results': mode === 'results', 'inline-catalog': mode === 'catalog' }" :aria-label="mode === 'results' ? '匹配的释义' : '补充生词'"
     :data-defer-update="editing || showSubmit || saving || uploading || writingPhoto ? '' : undefined">
-    <!-- The teacher drawer's card header matches 每日学习量 and 教材 above it: icon tile, display title, one summary line. -->
+    <!-- The teacher drawer's card header matches 每日学习量 and 教材 above it: display title, one summary line, one action. -->
     <header v-if="!mode" class="notebook-head">
-      <span class="head-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M12 7.5v6M9 10.5h6"/></svg>
-      </span>
       <div class="head-text">
         <h2>补充生词</h2>
         <p class="head-summary">{{ studentId && ready ? `生词本共 ${items.length} 条释义` : '从词库、照片或已学的词添加' }}</p>
@@ -735,9 +732,7 @@ onUnmounted(() => { active = false; clearTimeout(membershipTimer); generation++;
 .inline-catalog { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 
 .notebook-head { display: flex; align-items: center; gap: 14px; }
-.head-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 10%, var(--paper-high)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 16%, transparent); }
-.head-icon svg, .tile-icon svg, .refresh svg, .search-field svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
-.head-icon svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.tile-icon svg, .refresh svg, .search-field svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .head-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .notebook-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: .04em; line-height: 1.35; }
 .head-summary { margin: 0; font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
@@ -872,7 +867,7 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 }
 /* The student lookup results are not a notebook container; their resubmit form follows the viewport. */
 @media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 360px) { .head-icon { display: none; } .notebook-head { gap: 10px; } }
+@media (max-width: 360px) { .notebook-head { gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .refresh.busy svg, .status.loading::before { animation: none; } .import-actions > button { transition: none; } }
 .photo-button { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; font-size: 13px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .photo-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height: min(84dvh, 740px); padding:0; margin:auto; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:0 18px 60px rgb(0 0 0 / .18); }

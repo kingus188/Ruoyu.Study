@@ -389,3 +389,40 @@ test('count and scope are independent versioned updates, including when units ca
   assert.deepEqual(putBodies(own), [{ version: 1, bookId: 'book-b', unitIds: [] }])
   own.dispose()
 })
+
+test('creating a plan offers the first session; later saves and version conflicts do not', async () => {
+  let active = null, conflict = false
+  const p = page((url, options) => {
+    if (options.method === 'POST') { active = plan({ totalWords: 50, startDate: '2026-10-01' }); return reply(active) }
+    if (options.method === 'PUT') return conflict ? reply(null, 409) : reply(active)
+    return backend({ active, latestFinished: null })(url, options)
+  })
+  await flush()
+  let html = await p.html()
+  assert.match(html, /先选一本词书/); assert.match(html, /选择词书和单元，开始日常背单词。/)
+  await p.ui.toggleEditor()
+  assert.match(await p.html(), /先选一本词书。/, 'the save bar says what is missing')
+  await p.ui.selectBook('book-a'); await p.ui.saveScope(); await flush()
+  html = await p.html()
+  assert.match(html, /计划已创建/); assert.match(html, /开始今日学习/); assert.match(html, /调整范围/)
+  await p.ui.saveCount(30); await flush()
+  html = await p.html()
+  assert.match(html, /计划已更新/); assert.doesNotMatch(html, /开始今日学习/)
+  conflict = true
+  await p.ui.saveCount(40); await flush()
+  html = await p.html()
+  assert.match(html, /已重新读取/); assert.doesNotMatch(html, /开始今日学习|class="message done"/)
+  p.dispose()
+})
+
+test('a saved plan stays on screen while it is read again; a failed read shows only the retry', async () => {
+  const late = deferred(); let mode = 'ok'
+  const p = page((url, options) => url.endsWith('/plan') && mode !== 'ok' ? late.promise : backend({ active: plan({ totalWords: 50, startDate: '2026-10-01' }), latestFinished: null })(url, options))
+  await flush(); mode = 'held'
+  const pending = p.ui.reload(); await flush()
+  assert.match(await p.html(), /Fixture A/)
+  late.resolve(reply(null, 503)); await pending; await flush()
+  const html = await p.html()
+  assert.match(html, /暂时不可用/); assert.match(html, /重试/); assert.doesNotMatch(html, /Fixture A|每日学习量/)
+  p.dispose()
+})

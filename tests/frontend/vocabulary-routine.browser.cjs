@@ -249,7 +249,7 @@ async function main() {
     await page.getByRole('button', { name: '调整词数', exact: true }).click()
     await page.getByRole('button', { name: '50', exact: true }).click()
     assert.equal(await page.getByRole('spinbutton', { name: '每日总词数' }).inputValue(), '50')
-    await page.getByText('新词 25 个，复习 25 个', { exact: true }).waitFor()
+    for (const half of ['新词 25 个', '复习 25 个']) await page.locator('.plan-count').getByText(half, { exact: true }).waitFor()
     if (width === 390 && process.env.VOCABULARY_SCREENSHOTS) {
       await page.locator('.plan-count').screenshot({ path: path.join(process.env.VOCABULARY_SCREENSHOTS, 'daily-setting.png') })
     }
@@ -277,6 +277,8 @@ async function main() {
     await notebook.getByRole('searchbox', { name: '搜索单词' }).waitFor()
     await notebook.getByRole('button', { name: /^拍照加词/ }).waitFor()
     await notebook.getByRole('button', { name: '词形与派生词' }).waitFor()
+    for (const icon of await notebook.locator('.search-field svg, .tile-icon svg').all())
+      assert.equal(await icon.evaluate(el => getComputedStyle(el).fill), 'none', 'notebook icons are drawn as outlines')
     assert.deepEqual((await reads()).sort(), ['/api/vocabulary/notebook/summary'])
     const capture = async name => {
       if (process.env.NOTEBOOK_SCREENSHOTS) {
