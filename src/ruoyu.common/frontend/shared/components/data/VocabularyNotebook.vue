@@ -128,7 +128,7 @@
         </footer>
       </dialog>
       <p v-if="searchError" class="ip-alert" role="alert">{{ searchError }} <button type="button" :disabled="searching || !keyword.trim()" @click="search">重试</button></p>
-      <p v-else-if="searching" class="status loading" role="status">正在搜索词库…</p>
+      <p v-else-if="searching" class="status ip-loading" role="status">正在搜索词库…</p>
       <div v-else-if="searched" class="results" aria-label="词库中的释义">
         <p v-if="!exactFound" class="status miss">词库里没有「{{ searchedKeyword }}」{{ groups.length ? '，下面是拼写相近的词' : '' }}。</p>
         <article v-for="group in groups" :key="group.wordId" class="result">
@@ -161,7 +161,7 @@
     <template v-if="studentId">
       <p v-if="notice" class="status notice" role="status">{{ notice }}</p>
       <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
-      <p v-else-if="loading && !ready" class="status loading" role="status">正在读取生词本…</p>
+      <p v-else-if="loading && !ready" class="status ip-loading" role="status">正在读取生词本…</p>
       <component :is="mode ? 'div' : 'details'" v-if="mode === 'results' || (!mode && ready)" :key="studentId" class="notebook-list">
         <summary v-if="!mode"><span class="summary-label">查看生词本</span><span class="summary-count">{{ items.length }}</span><span v-if="pendingCount" class="badge pending">待审核 <b>{{ pendingCount }}</b></span><span v-if="rejectedCount" class="badge rejected">未通过 <b>{{ rejectedCount }}</b></span></summary>
         <ul v-if="visibleItems.length" class="items" :class="{ paged: mode === 'results' }" aria-label="生词本里的词">
@@ -803,8 +803,6 @@ button.add-new:hover { text-decoration: underline; text-underline-offset: 3px; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .status.error { color: var(--color-accent-red); }
-.status.loading { display: inline-flex; align-items: center; gap: 8px; }
-.status.loading::before { content: ''; flex: none; width: 13px; height: 13px; border: 2px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; animation: notebook-spin .7s linear infinite; }
 .status.notice { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--color-accent-green-bg); color: var(--color-accent-green); font-weight: 500; }
 .status.notice::before { content: ''; flex: none; width: 5px; height: 9px; margin: -2px 3px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 @keyframes notebook-spin { to { transform: rotate(360deg); } }
@@ -868,7 +866,7 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 /* The student lookup results are not a notebook container; their resubmit form follows the viewport. */
 @media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 360px) { .notebook-head { gap: 10px; } }
-@media (prefers-reduced-motion: reduce) { .refresh.busy svg, .status.loading::before { animation: none; } .import-actions > button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .refresh.busy svg { animation: none; } .import-actions > button { transition: none; } }
 .photo-button { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; font-size: 13px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .photo-dialog { box-sizing:border-box; width:min(540px, calc(100% - 24px)); max-height: min(84dvh, 740px); padding:0; margin:auto; border:1px solid var(--color-border); border-radius:16px; background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:0 18px 60px rgb(0 0 0 / .18); }
 .photo-dialog[open] { display:flex; flex-direction:column; }

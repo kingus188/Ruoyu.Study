@@ -987,8 +987,12 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
    Shared by list and panel reads in both portals; the button sits at the end of the line.
    The button rules repeat the class so they outrank a component's own scoped `button { … }` rule. */
 .ip-alert {
-  display: flex;
-  flex-wrap: wrap;
+  /* Icon, message, buttons: always one row. A long message wraps inside its own column on a phone,
+     so it can never push the icon or the button onto a line of their own. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-columns: auto;
   align-items: center;
   gap: 8px 12px;
   margin: 0;
@@ -999,11 +1003,11 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .ip-alert::before {
   content: "";
-  flex: none;
   width: 16px;
   height: 16px;
   margin-right: -2px;
@@ -1013,8 +1017,6 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
 }
 
 .ip-alert.ip-alert > button {
-  flex: none;
-  margin-left: auto;
   min-height: 30px;
   padding: 0 14px;
   border: 1px solid color-mix(in srgb, var(--color-accent-red) 30%, transparent);
@@ -1033,6 +1035,11 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
     border-color: color-mix(in srgb, var(--color-accent-red) 45%, transparent);
     background: color-mix(in srgb, var(--color-accent-red) 8%, var(--color-surface-elevated));
   }
+}
+
+/* Two ways to recover stack at the end of the row on a phone, leaving the message its width. */
+@media (max-width: 560px) {
+  .ip-alert.ip-alert > button ~ button { grid-area: 2 / 3; }
 }
 
 .ip-alert.ip-alert > button:focus-visible {
@@ -1186,6 +1193,65 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
   border-top-color: var(--color-brand);
   border-radius: 50%;
   animation: globalSpin 0.8s linear infinite;
+}
+
+/* Waiting for a read inside a panel: <p class="ip-loading" role="status">正在读取…</p>. A small ring leads the
+   words, so a waiting line never looks like a finished note. Whole pages and lists use a skeleton instead.
+   The class is repeated so a component's own `p {}` or `.hint {}` rule can't undo the line-up; its margin,
+   colour and alignment still apply. */
+.ip-loading.ip-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ip-loading:not(.ip-loading--center) { justify-content: flex-start; }
+.ip-loading--center { justify-content: center; }
+
+.ip-loading::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: globalSpin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ip-loading::before { animation-duration: 2.4s; }
+}
+
+/* A number that isn't known, while it loads or after its read failed: <b class="ip-unknown">–</b>.
+   One quiet dash on the middle of the line in every size and face, never a heavy rule beside the words. */
+.ip-unknown.ip-unknown.ip-unknown {
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  vertical-align: -0.07em;
+}
+
+/* One block of a skeleton drawn with a component's own layout: <i class="ip-bone" style="--w: 60%; --h: 12px">.
+   The tint follows the text colour, so it also reads on a dark or coloured card. */
+.ip-bone {
+  display: block;
+  width: var(--w, 100%);
+  max-width: 100%;
+  height: var(--h, 12px);
+  border-radius: var(--r, var(--radius-sm));
+  background: color-mix(in srgb, currentColor 8%, transparent) linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--paper-high) 60%, transparent) 50%, transparent 70%) no-repeat 160% 0 / 220% 100%;
+  animation: boneShimmer 1.6s var(--ease-in-out-quart) infinite;
+}
+
+@keyframes boneShimmer {
+  from { background-position: 160% 0; }
+  to { background-position: -60% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ip-bone { background-image: none; animation: none; }
 }
 
 @keyframes globalSpin {

@@ -61,7 +61,7 @@
     </div>
     <footer>
       <p v-if="p.error" class="ip-alert" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
-      <p v-if="p.busy" role="status">正在读取…</p>
+      <p v-if="p.busy" class="ip-loading" role="status">正在读取…</p>
       <template v-if="p.page === 'pick'">
         <div v-if="p.confirming" class="confirm" role="group" aria-labelledby="practice-replace-title">
           <p class="confirm-text"><b id="practice-replace-title">{{ p.session?.nextQuestion ? '上次练习还没做完' : '替换上次练习？' }}</b>开始新练习将替换上一次的答题和订正记录。</p>

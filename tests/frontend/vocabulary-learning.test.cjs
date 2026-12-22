@@ -491,7 +491,8 @@ function learningUI(h) {
  const document={activeElement:null},listeners=new Map(),viewport=new Map(),scrolls=[]
  const browser={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),visualViewport:{height:667,offsetTop:0,addEventListener:(name,fn)=>viewport.set(name,fn),removeEventListener:name=>viewport.delete(name)}}
  const source=fs.readFileSync(path.join(root,'src/user_portal/frontend/src/components/VocabularyLearning.vue'),'utf8')
- const parsed=compiler.parse(source),script=compiler.compileScript(parsed.descriptor,{id:'learning-input',inlineTemplate:true})
+ // This renderer has no HTML parser, so static blocks must stay ordinary nodes instead of one inserted string.
+ const parsed=compiler.parse(source),script=compiler.compileScript(parsed.descriptor,{id:'learning-input',inlineTemplate:true,templateOptions:{compilerOptions:{hoistStatic:false}}})
  const code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const context=vm.createContext({exports:{},window:browser,document,console:{warn:(...v)=>h.logs.push(v),error:(...v)=>h.logs.push(v),log:(...v)=>h.logs.push(v)}})
  vm.runInContext(`(function(require,exports){${code}\n})`,context)(name=>name==='vue'?vue:name.endsWith('/CloseButton.vue')?closeModule.exports:{useVocabularyLearning:()=>h.state,useUnitPractice:()=>({page:'closed'}),useMediaQuery:()=>vue.ref(false),DESKTOP_QUERY:'',usePortalSkin:()=>({skin:vue.ref('paper'),setSkin(){}})},context.exports)

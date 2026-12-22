@@ -20,7 +20,7 @@
         <h2 id="ra-homework-title">待办作业</h2>
         <button type="button" class="ra-link" @click="emit('homework', null)">全部</button>
       </header>
-      <p v-if="state === 'loading'" class="ra-note" role="status">正在读取…</p>
+      <p v-if="state === 'loading'" class="ra-note ip-loading" role="status">正在读取…</p>
       <p v-else-if="state === 'error'" class="ra-note">暂时读不到作业 <button type="button" class="ra-link" @click="load">重试</button></p>
       <p v-else-if="!items.length" class="ra-note">最近两周没有待提交的作业</p>
       <ul v-else class="ra-list">

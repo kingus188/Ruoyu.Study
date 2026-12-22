@@ -45,7 +45,7 @@
       :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
     <div v-if="activeCategory !== 'pending'" class="list-stats">
-      <span class="stats-total">共 <strong>{{ countsUnknown ? '—' : totalCount }}</strong> 条记录</span>
+      <span class="stats-total">共 <strong :class="{ 'ip-unknown': countsUnknown }">{{ countsUnknown ? '–' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
     </div>
 

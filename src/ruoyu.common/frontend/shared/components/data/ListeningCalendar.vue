@@ -6,7 +6,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 16l3 3 5-5"/></svg>
       </span>
       <span class="checkin-copy">
-        <span class="summary-total">{{ summaryMonth }}已打卡 <b>{{ calendar && !error ? checkedInDays : '—' }}</b> 天</span>
+        <span class="summary-total">{{ summaryMonth }}已打卡 <b v-if="calendar && !error">{{ checkedInDays }}</b><b v-else class="ip-unknown">–</b> 天</span>
         <span class="summary-feedback">{{ feedback }}</span>
       </span>
       <span class="calendar-action"><span class="action-label">{{ open ? '收起日历' : '查看日历' }}</span>
@@ -14,8 +14,9 @@
       </span>
     </button>
     <p v-if="!studentId" class="summary-status">请先选择学生</p>
-    <p v-else-if="error" class="summary-status is-error" role="alert">{{ error }} <button type="button" class="text-button" :disabled="loading" @click="load()">重试</button></p>
-    <p v-else-if="!calendar" class="summary-status" role="status">正在加载日历…</p>
+    <p v-else-if="error" class="ip-alert summary-alert" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load()">重试</button></p>
+    <!-- The strip above already shows this to sighted readers. -->
+    <p v-else-if="!calendar" class="sr-only" role="status">正在加载日历…</p>
     <div v-if="open" id="listening-checkin-calendar" class="calendar-panel">
       <header class="panel-head">
         <div><h2>听课文日历</h2><p>每日有效收听超过 {{ goalText }}即打卡 · 北京时间</p></div>
@@ -61,7 +62,7 @@
             <h3>{{ dayTitle(selectedDate) }}</h3>
             <span v-if="selectedStatus" class="status-pill" :class="selectedStatus.tone">{{ selectedStatus.text }}</span>
           </header>
-          <p v-if="detailError" class="detail-note is-error" role="alert">{{ detailError }} <button type="button" class="text-button" @click="select(selectedDate, page)">重试</button></p>
+          <p v-if="detailError" class="ip-alert" role="alert">{{ detailError }} <button type="button" @click="select(selectedDate, page)">重试</button></p>
           <div v-else-if="detailLoading" class="detail-skeleton" role="status"><span class="sr-only">正在加载收听明细…</span><i></i><i></i></div>
           <template v-else-if="details">
             <p v-if="details.listenedMs === null" class="detail-note">暂无统计数据</p>
@@ -259,9 +260,7 @@ h2, h3, p { margin: 0; }
 .calendar-action svg { width: 14px; height: 14px; transition: transform .25s var(--ease-out-quart); }
 .checkin-strip[aria-expanded="true"] .calendar-action svg { transform: rotate(180deg); }
 .summary-status { margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
-.is-error { color: var(--color-accent-red); }
-.text-button { margin-left: 6px; padding: 0; border: none; background: none; color: var(--color-brand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.text-button:disabled { opacity: .45; }
+.summary-alert { margin-top: 10px; }
 
 /* Month panel */
 .calendar-panel { container-type: inline-size; margin-top: 8px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }

@@ -6,7 +6,7 @@
       </span>
       <span class="totals">
         <span v-if="week && week.currentStreak > 0" class="total">已连续打卡 <b>{{ week.currentStreak }}</b> 天</span>
-        <span v-else class="total">已打卡 <b>{{ week ? week.totalCheckInDays : '—' }}</b> 天</span>
+        <span v-else class="total">已打卡 <b v-if="week">{{ week.totalCheckInDays }}</b><b v-else class="ip-unknown">–</b> 天</span>
         <span class="streak">{{ week ? week.currentStreak > 0 ? `累计已打卡 ${week.totalCheckInDays} 天` : week.totalCheckInDays > 0 ? '每一天的坚持都算数' : '从今天开始积累' : weekError ? '暂时读不到打卡记录' : '正在加载打卡记录…' }}</span>
       </span>
       <span class="week" aria-label="本周打卡">

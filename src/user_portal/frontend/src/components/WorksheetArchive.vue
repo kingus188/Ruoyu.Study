@@ -6,7 +6,7 @@
         <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="emit('open', row, $event)" />
       </li>
     </ul>
-    <p v-else-if="!rows.length && !error" class="compact-empty">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
+    <p v-else-if="!rows.length && !error" class="compact-empty" :class="{ 'ip-loading': loading }">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
     <p v-if="error && !historyOpen" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
     <div v-if="rows.length" class="archive-foot" :class="{ 'is-clear': !current.length }">
       <span v-if="!current.length" class="all-clear" role="status">
@@ -160,6 +160,10 @@ button:disabled { cursor: default; opacity: .6; }
 .sheets li + li { border-top: 1px solid var(--color-border-subtle); }
 .sheets.history { padding: 0; }
 .archive-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; }
+/* With uploads listed, the way to the full history closes their card as its last row. */
+.sheets.ip-panel:has(+ .archive-foot) { padding-bottom: 48px; }
+.sheets.ip-panel + .archive-foot { position: relative; align-self: start; min-height: 47px; margin: -58px 9px 0; border-top: 1px solid var(--color-border-subtle); }
+.sheets.ip-panel + .archive-foot .history-link { flex: 1; justify-content: space-between; min-height: 46px; padding-inline: 6px 10px; }
 .archive-foot.is-clear {
   justify-content: space-between;
   padding: 4px 6px 4px 14px;
@@ -171,7 +175,7 @@ button:disabled { cursor: default; opacity: .6; }
 .history-link { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--color-brand); }
 .history-link svg { transition: transform 0.2s var(--ease-out-quart); }
 .history-link:hover svg { transform: translateX(2px); }
-.more, .ip-alert button { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
+.more { color: var(--color-brand); min-height: 44px; padding: 8px 0; font-weight: 600; }
 .more { display: block; margin: 6px auto 0; }
 @media (prefers-reduced-motion: reduce) {
   .history-link svg { transition: none; }

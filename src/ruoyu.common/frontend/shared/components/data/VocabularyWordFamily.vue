@@ -17,7 +17,7 @@
           </header>
           <div ref="sourceScroll" class="source-scroll">
             <p v-if="sourceError" role="alert">{{ sourceError }} <button @click="retrySources">重试</button></p>
-            <p v-else-if="loadingSources" role="status">正在读取已学词…</p>
+            <p v-else-if="loadingSources" class="ip-loading" role="status">正在读取已学词…</p>
             <p v-else-if="sources && !sources.items.length">{{ appliedQuery ? '没有匹配的原词，请试试其他拼写。' : '暂无可拓展的单词' }}</p>
             <ul v-else class="source-list">
               <li v-for="source in sources?.items" :key="source.wordKey">
@@ -44,7 +44,7 @@
               </div>
             </header>
             <div ref="detailScroll" class="detail-scroll">
-              <p v-if="busy" role="status">{{ saving ? '正在保存…' : '正在读取相关词义…' }}</p>
+              <p v-if="busy" class="ip-loading" role="status">{{ saving ? '正在保存…' : '正在读取相关词义…' }}</p>
               <p v-if="!busy && !error && !rows.length">词库暂时没有这个词的同族词</p>
               <section v-for="group in visibleGroups" :key="group.label" class="meaning-group">
                 <h4>{{ group.label }}</h4>

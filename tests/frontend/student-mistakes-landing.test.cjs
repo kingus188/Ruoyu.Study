@@ -361,7 +361,7 @@ test('the archive reads as loading while its open subjects are still on the way'
     assert.equal(archive.ui.isLoading.value, true)
     assert.match(view.text, /正在读取错题/)
     assert.doesNotMatch(view.text, /还没有收录错题/, 'no empty archive before the first read')
-    assert.match(view.text, /共\s+—\s+条记录/, 'the total is unknown, not zero')
+    assert.match(view.text, /共\s+–\s+条记录/, 'the total is unknown, not zero')
     releaseSubjects(); await settle()
     assert(reads.some(url => url.startsWith('/api/mistake/list')), 'the records follow the subjects')
 
@@ -373,7 +373,7 @@ test('the archive reads as loading while its open subjects are still on the way'
     view = failing.render()
     assert.match(view.text, /列表暂不可用，请重试/)
     assert.doesNotMatch(view.text, /还没有收录错题/, 'a failed read is not an empty archive')
-    assert.match(view.text, /共\s+—\s+条记录/, 'a failed read leaves the total unknown, not zero')
+    assert.match(view.text, /共\s+–\s+条记录/, 'a failed read leaves the total unknown, not zero')
   } finally { h.stop() }
 })
 

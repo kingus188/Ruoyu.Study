@@ -36,7 +36,7 @@
 
       <div v-else class="tutor-stage" :inert="confirmingExit">
         <section v-if="showHistory" id="tutor-history-list" ref="historyPanel" class="tutor-history tutor-column" aria-label="该学生的对话历史" :aria-busy="!!historyAction">
-          <p v-if="historyError" class="tutor-error" role="alert">{{ historyError }}</p>
+          <p v-if="historyError" class="ip-alert" role="alert">{{ historyError }} <button type="button" :disabled="!!historyAction" @click="refreshHistory">重新读取</button></p>
           <p v-if="historyAction === 'list'" class="tutor-history-note" role="status"><span class="tutor-spinner" aria-hidden="true"></span>正在读取…</p>
           <p v-else-if="!conversations.length && !historyError" class="tutor-history-note">还没有保存的对话。</p>
           <template v-for="(group, index) in historyGroups" :key="`${index}:${group.label}`">

@@ -37,7 +37,7 @@
         </ul>
       </section>
       <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="refresh">重试</button></p>
-      <p v-if="loading && rows.length" class="hint" role="status">正在读取考试档案…</p>
+      <p v-if="loading && rows.length" class="hint ip-loading" role="status">正在读取考试档案…</p>
       <button v-if="more && !loading" type="button" class="more" @click="list(page + 1)">查看更多考试</button>
     </div>
     <template v-if="selected">

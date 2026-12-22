@@ -22,7 +22,7 @@
           </div>
         </form>
         <p v-if="summaryError" class="ip-alert" role="alert">{{ summaryError }} <button type="button" @click="refresh">重试</button></p>
-        <p v-else-if="!summary" role="status">正在读取生词本…</p>
+        <p v-else-if="!summary" class="ip-loading" role="status">正在读取生词本…</p>
         <p v-else-if="!summary.meanings && !hasCriteria">生词本还是空的，可以从词库或照片加入第一个词。</p>
         <div v-if="hasCriteria || summary?.meanings" class="chips" role="group" aria-label="组合筛选">
           <button v-for="filter in filters" :key="filter.key" type="button" class="chip" :aria-pressed="selected[filter.key]" @click="toggle(filter.key)">

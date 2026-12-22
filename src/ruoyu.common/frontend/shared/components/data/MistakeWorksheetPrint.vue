@@ -13,7 +13,7 @@
       <button type="button" class="worksheet-close" aria-label="关闭打印设置" @click="close">×</button>
     </div>
 
-    <p v-if="loading" class="worksheet-status" role="status">正在读取全部错题…</p>
+    <p v-if="loading" class="worksheet-status ip-loading" role="status">正在读取全部错题…</p>
     <p v-if="error" class="worksheet-status worksheet-status-error" role="alert">
       {{ error }} <button v-if="loadFailed" type="button" @click="open">重试</button>
     </p>
