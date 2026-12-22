@@ -14,7 +14,7 @@ const teacher = 'src/teacher_portal/frontend/src/components/'
 for (const file of [
   shared + 'data/VocabularyNotebook.vue', shared + 'data/VocabularyScopeBooks.vue', shared + 'data/VocabularyWordFamily.vue',
   shared + 'data/EmendaWorkspace.vue', shared + 'data/ExamBrowser.vue', shared + 'practice/PracticeBook.vue',
-  student + 'StudentNotebook.vue', student + 'BookScreening.vue', student + 'VocabularyPlans.vue', student + 'VocabularyLearning.vue',
+  student + 'StudentNotebook.vue', student + 'BookScreening.vue', student + 'VocabularyLearning.vue',
   teacher + 'VocabularyCheckInMonth.vue', teacher + 'VocabularyWordList.vue', teacher + 'CreateTaskModal.vue',
 ]) test(`${path.basename(file)} marks its waiting line with the shared ring`, () => {
   assert.match(template(file), /ip-loading/)

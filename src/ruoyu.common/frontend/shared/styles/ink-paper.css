@@ -933,6 +933,56 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
   .global-toast-leave-to { transform: translateX(-50%); }
 }
 
+/* A small drawn book for vocabulary books: a cloth cover with a spine and a paper label. `data-tone`
+   (0–4) follows the book's place in the catalog, so a book keeps its colour in every list. The label
+   takes the book's order number; an empty label shows two ruled lines. Decorative: always aria-hidden. */
+.ip-book-cover {
+  --cover: var(--color-brand);
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 58px;
+  padding: 0 4px 8px 9px;
+  border-radius: 3px 7px 7px 3px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.24) 0 5px, rgba(255, 255, 255, 0.2) 5px 6px, transparent 6px),
+    linear-gradient(155deg, color-mix(in srgb, var(--cover) 82%, #ffffff), var(--cover) 62%);
+  box-shadow: inset -1px -2px 0 rgba(0, 0, 0, 0.14), 0 8px 14px -9px color-mix(in srgb, var(--cover) 80%, #000000);
+}
+.ip-book-cover[data-tone="1"] { --cover: var(--color-accent-blue); }
+.ip-book-cover[data-tone="2"] { --cover: var(--color-accent-yellow); }
+.ip-book-cover[data-tone="3"] { --cover: var(--color-accent-orange); }
+.ip-book-cover[data-tone="4"] { --cover: color-mix(in srgb, var(--ink-soft) 82%, var(--color-accent-blue)); }
+.ip-book-cover > b,
+.ip-book-cover:empty::before {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 25px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.92);
+}
+.ip-book-cover > b {
+  font: 600 15px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--cover) 86%, #000000);
+}
+.ip-book-cover:empty::before {
+  content: '';
+  background: linear-gradient(var(--cover), var(--cover)) 50% 9px / 13px 1.5px no-repeat, linear-gradient(var(--cover), var(--cover)) 50% 14px / 8px 1.5px no-repeat, rgba(255, 255, 255, 0.92);
+}
+.ip-book-cover::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 9px;
+  bottom: 9px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.42);
+}
+
 /* Inline load error with an optional retry: <p class="ip-alert" role="alert">message <button>重试</button></p>.
    Shared by list and panel reads in both portals; the button sits at the end of the line.
    The button rules repeat the class so they outrank a component's own scoped `button { … }` rule. */

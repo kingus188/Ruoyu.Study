@@ -246,6 +246,8 @@ Teacher frontend 先 `npm ci && npm run build`，学生端 `npm ci`（登录回�
 
 ## 学习设置的共享词书列表
 
+After `npm ci` in the student frontend, run `node --test tests/frontend/vocabulary-plan-count.test.cjs` for the shared 每日学习量 card: total and halves, days for one pass, stepper limits, invalid amounts, and the amounts offered above a teacher minimum.
+
 学生端 npm ci 后，仓库根运行 `node --test tests/frontend/vocabulary-scope-books.test.cjs`。专项编译真实的 `@shared` VocabularyScopeBooks，断言：没有书时直接显示书单且不能取消；平时只列计划书（书名、整本书 / N 个单元、多本书时的顺序提示），不显示目录、标签和单元；“调整单元”只展开该书单元（顺序号、未命名单元回退为“第 N 单元”、约词数），非当前书先请求选中；“添加词书”出现搜索与筛选、已在计划中的书不可选、选中后先追加再选书；“换书”先选中该行再选书；移除报告行号且只剩一本时不能移除；老师安排的书不能换或移除、老师单元不能取消、整本书不能调整；单元失败在行内提示重试；禁用时不响应。The student and teacher plan tests check separate, versioned count and scope writes.
 
 ## 教师指派与学生抽屉
