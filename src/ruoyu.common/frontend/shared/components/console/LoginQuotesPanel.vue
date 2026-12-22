@@ -1,430 +1,744 @@
 <template>
-  <section :data-defer-update="busy || generating || manual || theme || candidates.length || removing ? '' : undefined">
+  <section :data-defer-update="adding || generating || draft || theme || candidates.length || removing ? '' : undefined">
     <div class="cx-page-head">
       <div>
         <p class="cx-eyebrow">LOGIN QUOTES</p>
         <h1>登录页激励语</h1>
-        <p>{{ readers }}登录页每次打开时，从已启用的激励语里随机显示一句；一句都没有时显示默认的那句。</p>
+        <p>{{ readers }}登录页每次打开时，从已启用的激励语里随机显示一句。</p>
       </div>
     </div>
 
-    <p v-if="notice" class="cx-alert cx-alert-ok" role="status">{{ notice }}</p>
-    <p v-if="error" class="cx-alert" role="alert">{{ error }}</p>
-
-    <div class="quote-grid">
-      <div class="cx-card">
-        <div class="cx-card-head">
-          <h2>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 3 1.8 4.9L17.7 9.7l-4.9 1.8L11 16.4l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="m18 14 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>
-            AI 生成候选
-          </h2>
-        </div>
-        <div class="cx-card-body">
-          <p v-if="pool && !pool.aiConfigured" class="cx-alert cx-alert-warn">还没有配置 AI 服务，暂时只能手动添加。</p>
-          <form class="cx-toolbar generate" @submit.prevent="generate">
-            <select v-model.number="count" class="cx-select" aria-label="生成数量">
-              <option v-for="n in [5, 10, 15, 20]" :key="n" :value="n">{{ n }} 句</option>
-            </select>
-            <input v-model="theme" class="cx-input theme" maxlength="60" placeholder="主题（可选），如：背单词、期末复习" aria-label="主题">
-            <button type="submit" class="cx-btn cx-btn-primary" :disabled="busy || !pool?.aiConfigured">
-              <span v-if="generating" class="spin" aria-hidden="true"></span>{{ generating ? '正在生成…' : '生成' }}
+    <div class="quotes">
+      <div class="cx-card studio">
+        <LoginPreview v-model:device="device" :title="pool || loadError ? landingTitleLines(staged.text) : ''" :landing="landing" :readers="readers">
+          <p v-if="pool" class="stage-note">
+            <span class="cx-status" :class="staged.tone">{{ staged.label }}</span>
+            <button v-if="enabled.length > 1" type="button" class="cx-link" title="像访客打开登录页那样，随机显示一句" @click="shuffle">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15m0 5v-5h-5"/></svg>随机一句
             </button>
-          </form>
-          <template v-if="candidates.length">
-            <div class="candidates">
-              <label v-for="(text, i) in candidates" :key="text" class="candidate" :class="{ on: picked.includes(i) }">
-                <input v-model="picked" type="checkbox" :value="i" :disabled="busy">
-                <span>{{ text }}</span>
+          </p>
+        </LoginPreview>
+        <QuoteComposer
+          v-model:mode="mode"
+          v-model:draft="draft"
+          v-model:theme="theme"
+          v-model:count="count"
+          class="composer"
+          :pooled="pooled"
+          :max-length="pool?.maxLength || 40"
+          :ai-configured="pool?.aiConfigured"
+          :busy="adding || !pool"
+          :generating="generating"
+          :error="composerError"
+          @add="addDraft"
+          @generate="generate"
+          @preview="stage = $event ? { kind: 'draft', text: $event } : null"
+        />
+      </div>
+
+      <div class="lists">
+        <section v-if="generating || candidates.length" ref="tray" class="cx-card tray" aria-label="AI 候选">
+          <header class="tray-head">
+            <h2>AI 候选<span v-if="candidates.length" class="cx-num">{{ candidates.length }}</span></h2>
+            <p v-if="generating" role="status">正在写新的一批，通常不到半分钟</p>
+            <p v-else>勾选满意的加入列表，其余不会保存</p>
+          </header>
+          <ul v-if="candidates.length" class="lines">
+            <li v-for="text in candidates" :key="text" class="line" :class="{ 'is-staged': wide && isStaged('candidate', text) }" @mouseenter="wide && stageCandidate(text)">
+              <label class="pick">
+                <input v-model="ticked" type="checkbox" :value="text" :disabled="adding" @focus="wide && stageCandidate(text)">
+                <span class="line-text">{{ text }}</span>
               </label>
-            </div>
-            <div class="candidate-actions">
-              <button type="button" class="cx-btn cx-btn-ghost" :disabled="busy" @click="picked = picked.length === candidates.length ? [] : candidates.map((_, i) => i)">
-                {{ picked.length === candidates.length ? '全不选' : '全选' }}
+              <button v-if="!wide" type="button" class="cx-icon-btn" :aria-label="`预览“${text}”`" @click="openPreview({ kind: 'candidate', text })">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>
               </button>
-              <button type="button" class="cx-btn cx-btn-primary" :disabled="busy || picked.length === 0" @click="addPicked">
-                把选中的 {{ picked.length }} 句加入轮换池
-              </button>
-            </div>
-          </template>
-          <p v-else class="cx-muted hint">生成的句子不会自动保存，勾选满意的再加入轮换池。</p>
-        </div>
-      </div>
+            </li>
+          </ul>
+          <div v-if="generating" class="ghosts" aria-hidden="true"><span v-for="n in 4" :key="n"></span></div>
+          <p v-if="trayError" class="cx-alert tray-error" role="alert">{{ trayError }}</p>
+          <footer v-if="candidates.length" class="tray-foot">
+            <button type="button" class="cx-btn cx-btn-ghost" :disabled="adding || generating" @click="dropCandidates">放弃</button>
+            <span class="spacer"></span>
+            <button type="button" class="cx-btn cx-btn-ghost" :disabled="adding" @click="ticked = ticked.length === candidates.length ? [] : [...candidates]">
+              {{ ticked.length === candidates.length ? '全不选' : '全选' }}
+            </button>
+            <button type="button" class="cx-btn cx-btn-primary" :disabled="adding || generating || !ticked.length" @click="addTicked">
+              {{ ticked.length ? `加入 ${ticked.length} 句` : '加入' }}
+            </button>
+          </footer>
+        </section>
 
-      <div class="cx-card">
-        <div class="cx-card-head">
-          <h2>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-            手动添加
-          </h2>
-        </div>
-        <div class="cx-card-body">
-          <form class="manual" @submit.prevent="addManual">
-            <span class="manual-field">
-              <input v-model="manual" class="cx-input" :maxlength="maxLength" :placeholder="`2 到 ${maxLength} 个字`" aria-label="激励语">
-              <small class="counter" :class="{ full: manual.length >= maxLength }" aria-hidden="true">{{ manual.length }}/{{ maxLength }}</small>
-            </span>
-            <button type="submit" class="cx-btn" :disabled="busy || manual.trim().length < 2">添加</button>
-          </form>
-          <figure class="preview" aria-label="登录页预览">
-            <figcaption>登录页预览</figcaption>
-            <blockquote :class="{ placeholder: !previewText }">{{ previewText || '输入一句话，看看它在登录页上的样子' }}</blockquote>
-          </figure>
+        <div class="cx-card">
+          <div v-if="pool?.items.length" class="cx-toolbar pool-bar">
+            <input ref="searchField" v-model="keyword" class="cx-input cx-search" type="search" placeholder="搜索激励语" aria-label="搜索激励语" aria-keyshortcuts="/" @keydown.esc="keyword = ''">
+            <div class="cx-chips" role="group" aria-label="按状态筛选">
+              <button v-for="f in filters" :key="f.id" type="button" class="cx-chip" :aria-pressed="filter === f.id" @click="filter = f.id">
+                {{ f.label }}<span class="cx-num">{{ f.count }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="pool && loadError" class="cx-alert list-alert" role="alert">
+            <span>{{ loadError }}</span>
+            <button type="button" class="cx-link" :disabled="loading" @click="load">重试</button>
+          </div>
+          <p v-if="listError" class="cx-alert list-alert" role="alert">{{ listError }}</p>
+          <p v-if="pool?.items.length && !enabled.length" class="cx-alert cx-alert-warn list-alert" role="status">没有启用的激励语，登录页现在显示默认的那句。</p>
+
+          <div v-if="!pool && loadError" class="cx-state" role="alert">
+            <strong>没有加载到激励语</strong>
+            <span>{{ loadError }}</span>
+            <button type="button" class="cx-btn" :disabled="loading" @click="load">重试</button>
+          </div>
+          <div v-else-if="!pool" class="ghosts" aria-busy="true" aria-label="正在加载"><span v-for="n in 7" :key="n"></span></div>
+          <div v-else-if="!pool.items.length" class="cx-state">
+            <strong>还没有激励语</strong>
+            <span>登录页现在显示默认的那句。写一句加进来，它就会开始轮换。</span>
+          </div>
+          <div v-else-if="!shown.length" class="cx-state">
+            <strong>没有符合条件的激励语</strong>
+            <button type="button" class="cx-btn" @click="clearFilters">查看全部</button>
+          </div>
+          <ul v-else ref="poolList" class="lines">
+            <li v-for="item in shown" :key="item.id" class="line" :class="{ 'is-staged': wide && isStaged('pool', item.id), 'is-off': !item.enabled, 'is-fresh': fresh.has(item.text) }">
+              <button
+                type="button"
+                class="line-main"
+                :data-line="item.id"
+                :aria-current="wide && isStaged('pool', item.id) ? 'true' : undefined"
+                title="在登录页上预览"
+                @click="wide ? (stage = { kind: 'pool', id: item.id }) : openPreview({ kind: 'pool', id: item.id })"
+                @keydown.up.prevent="focusLine(item.id, -1)"
+                @keydown.down.prevent="focusLine(item.id, 1)"
+              >
+                <span class="line-text">{{ item.text }}</span>
+                <small>{{ item.source === 'ai' ? 'AI 生成' : '手动添加' }}<template v-if="addedOn(item)"> · {{ addedOn(item) }}</template></small>
+              </button>
+              <button
+                type="button"
+                role="switch"
+                class="cx-switch"
+                :aria-checked="item.enabled"
+                :aria-label="`启用“${item.text}”`"
+                :aria-busy="pending.has(item.id) || undefined"
+                :title="item.enabled ? '已启用，点击停用' : '已停用，点击启用'"
+                @click="setEnabled(item, !item.enabled)"
+              ></button>
+              <button type="button" class="cx-icon-btn is-danger" :aria-label="`删除“${item.text}”`" title="删除" @click="askRemove(item)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/></svg>
+              </button>
+            </li>
+          </ul>
         </div>
       </div>
     </div>
 
-    <div class="cx-card cx-card-gap">
-      <div class="cx-card-head pool-head">
-        <h2>轮换池</h2>
-        <span v-if="pool && pool.items.length" class="cx-toolbar-end">共 <b>{{ pool.items.length }}</b> 句 · 启用 <b>{{ enabledCount }}</b> 句</span>
-      </div>
-      <div v-if="!pool && loadFailed" class="cx-state">
-        <strong>没有加载到轮换池</strong>
-        <button type="button" class="cx-btn" @click="load">重试</button>
-      </div>
-      <div v-else-if="!pool" class="cx-skeleton" aria-busy="true" aria-label="正在加载"><span v-for="n in 4" :key="n"></span></div>
-      <div v-else-if="pool.items.length === 0" class="cx-state">
-        <span class="cx-state-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8z"/></svg></span>
-        <strong>轮换池还是空的</strong>
-        <span>登录页显示默认的那句。</span>
-      </div>
-      <div v-else class="cx-table-wrap pool">
-        <table class="cx-table">
-          <thead><tr><th>激励语</th><th>来源</th><th>启用</th><th class="cx-actions">操作</th></tr></thead>
-          <tbody>
-            <tr v-for="item in pool.items" :key="item.id" :class="{ off: !item.enabled }">
-              <td class="cx-cell-main quote-text">{{ item.text }}</td>
-              <td data-label="来源"><span class="source" :class="item.source === 'ai' ? 'source--ai' : ''">{{ item.source === 'ai' ? 'AI' : '手动' }}</span></td>
-              <td data-label="启用">
-                <button
-                  type="button"
-                  role="switch"
-                  class="cx-switch"
-                  :aria-checked="item.enabled"
-                  :aria-label="`启用“${item.text}”`"
-                  :title="item.enabled ? '已启用，点击停用' : '已停用，点击启用'"
-                  :disabled="busy"
-                  @click="toggle(item)"
-                ></button>
-              </td>
-              <td class="cx-actions">
-                <button type="button" class="cx-link cx-link-danger" :disabled="busy" @click="removing = item">删除</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <ConsoleDialog :open="removing !== null" title="删除激励语" width="420px" :locked="busy" @close="removing = null">
-      <p v-if="removing">确定删除“{{ removing.text }}”吗？删除后不能恢复。</p>
+    <ConsoleDialog :open="previewing" title="登录页预览" width="640px" flush close-on-overlay @close="previewing = false">
+      <LoginPreview v-model:device="device" :title="landingTitleLines(staged.text)" :landing="landing" :readers="readers">
+        <span class="cx-status" :class="staged.tone">{{ staged.label }}</span>
+      </LoginPreview>
       <template #footer>
-        <button type="button" class="cx-btn" :disabled="busy" @click="removing = null">取消</button>
-        <button type="button" class="cx-btn cx-btn-danger" :disabled="busy" @click="remove">删除</button>
+        <button type="button" class="cx-btn" :disabled="!neighbour(-1)" @click="stage = neighbour(-1)">上一句</button>
+        <button type="button" class="cx-btn" :disabled="!neighbour(1)" @click="stage = neighbour(1)">下一句</button>
       </template>
     </ConsoleDialog>
+
+    <ConsoleDialog :open="removing !== null" title="删除激励语" width="440px" :locked="deleting" @close="removing = null">
+      <template v-if="removing">
+        <blockquote class="removing-text">{{ removing.text }}</blockquote>
+        <p>删除后不能恢复。{{ removing.enabled ? '如果只是暂时不用，可以改为停用。' : '' }}</p>
+        <p v-if="removeError" class="cx-alert remove-error" role="alert">{{ removeError }}</p>
+      </template>
+      <template #footer>
+        <button type="button" class="cx-btn" :disabled="deleting" @click="removing = null">取消</button>
+        <button v-if="removing?.enabled" type="button" class="cx-btn" :disabled="deleting" @click="disableInstead">改为停用</button>
+        <button type="button" class="cx-btn cx-btn-danger" :disabled="deleting" @click="remove">删除</button>
+      </template>
+    </ConsoleDialog>
+
+    <ConsoleToast v-model="notice" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import ConsoleDialog from '../layout/ConsoleDialog.vue'
-import { consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
+import ConsoleToast from './ConsoleToast.vue'
+import LoginPreview from './LoginPreview.vue'
+import QuoteComposer from './QuoteComposer.vue'
+import { useMediaQuery } from '@shared/composables/useMediaQuery'
+import { ConsoleApiError, consoleErrorMessage, type ConsoleApi } from '@shared/utils/consoleApi'
+import { relativeDay } from '@shared/utils/consoleLists'
+import { landingTitleLines } from '@shared/utils/loginQuote'
+import {
+  filterPool, mergeCandidates, remainingDraft,
+  type DraftLine, type LandingCopy, type LoginQuote, type PoolFilter,
+} from '@shared/utils/loginQuotePool'
 
-interface LoginQuote { id: string, text: string, enabled: boolean, source: string }
 interface Pool { items: LoginQuote[], aiConfigured: boolean, maxLength: number }
+/** What the preview shows. Without one it shows the first enabled line, as a visitor might see. */
+type Stage = { kind: 'draft' | 'candidate', text: string } | { kind: 'pool', id: string }
 
 const props = withDefaults(defineProps<{
   api: ConsoleApi
+  /** The words around the quote on this Portal's sign-in page, and its default line. */
+  landing: LandingCopy
   /** Whose sign-in page the pool serves, for example 学生. */
   readers?: string
 }>(), { readers: '学生' })
 
+const URL = '/api/console/login-quotes'
+
 const pool = ref<Pool | null>(null)
-const maxLength = ref(40)
-const error = ref('')
+const loading = ref(false)
+const loadError = ref('')
+const listError = ref('')
+const composerError = ref('')
+const trayError = ref('')
+const removeError = ref('')
 const notice = ref('')
-const busy = ref(false)
-const generating = ref(false)
-const count = ref(10)
+
+const mode = ref<'write' | 'ai'>('write')
+const draft = ref('')
 const theme = ref('')
+const count = ref(10)
+const adding = ref(false)
+const generating = ref(false)
 const candidates = ref<string[]>([])
-const picked = ref<number[]>([])
-const manual = ref('')
-const loadFailed = ref(false)
+const ticked = ref<string[]>([])
+
+const keyword = ref('')
+const filter = ref<PoolFilter>('all')
+const pending = reactive(new Map<string, boolean>())
+const fresh = ref<ReadonlySet<string>>(new Set())
 const removing = ref<LoginQuote | null>(null)
+const deleting = ref(false)
 
-const enabledCount = computed(() => pool.value?.items.filter(i => i.enabled).length ?? 0)
-// The typed line, or one enabled line from the pool, set in the sign-in page's quote style.
-const previewText = computed(() => manual.value.trim() || pool.value?.items.find(i => i.enabled)?.text || '')
+// Beside the list the preview is always in view; below that width a line opens it in a dialog.
+const wide = useMediaQuery('(min-width: 1160px)')
+const device = ref<'desktop' | 'phone'>('desktop')
+const stage = ref<Stage | null>(null)
+const previewing = ref(false)
 
+const searchField = ref<HTMLInputElement | null>(null)
+const poolList = ref<HTMLElement | null>(null)
+const tray = ref<HTMLElement | null>(null)
+
+const items = computed(() => pool.value?.items ?? [])
+const enabled = computed(() => items.value.filter(item => item.enabled))
+const pooled = computed(() => new Set(items.value.map(item => item.text)))
+const shown = computed(() => filterPool(items.value, filter.value, keyword.value))
+const filters = computed(() => [
+  { id: 'all' as const, label: '全部', count: items.value.length },
+  { id: 'on' as const, label: '已启用', count: enabled.value.length },
+  { id: 'off' as const, label: '已停用', count: items.value.length - enabled.value.length },
+])
+
+const stagedItem = computed(() => {
+  const current = stage.value
+  if (current && current.kind !== 'pool') return null
+  return items.value.find(item => item.id === current?.id) ?? enabled.value[0] ?? null
+})
+const staged = computed(() => {
+  if (stage.value && stage.value.kind !== 'pool') {
+    return { text: stage.value.text, label: stage.value.kind === 'draft' ? '草稿，还没加入' : '候选，还没加入', tone: 'cx-status--warn' }
+  }
+  const item = stagedItem.value
+  if (!item) return { text: props.landing.title, label: '默认的那句', tone: 'cx-status--muted' }
+  return item.enabled
+    ? { text: item.text, label: enabled.value.length > 1 ? `轮换中，${enabled.value.length} 句之一` : '每次都显示这句', tone: 'cx-status--ok' }
+    : { text: item.text, label: '已停用，不会显示', tone: 'cx-status--muted' }
+})
+
+function isStaged(kind: Stage['kind'], key: string): boolean {
+  if (kind === 'pool') return stagedItem.value?.id === key
+  return stage.value !== null && stage.value.kind === kind && 'text' in stage.value && stage.value.text === key
+}
+
+function addedOn(item: LoginQuote): string {
+  const time = Date.parse(item.createdAt ?? '')
+  return Number.isNaN(time) ? '' : relativeDay(time / 1000)
+}
+
+// ---------- Loading ----------
+
+let sequence = 0
+let switched = 0
+
+/** Reads the pool. Switches still being saved keep the position the administrator gave them. */
 async function load() {
-  loadFailed.value = false
+  const current = ++sequence
+  loading.value = true
   try {
-    pool.value = await props.api.get<Pool>('/api/console/login-quotes')
-    maxLength.value = pool.value.maxLength || 40
+    let next: Pool
+    let before: number
+    // A switch saved while the list was on its way may be missing from the answer, so it is read again.
+    do {
+      before = switched
+      next = await props.api.get<Pool>(URL)
+      if (current !== sequence) return
+    } while (before !== switched)
+    for (const item of next.items) item.enabled = pending.get(item.id) ?? item.enabled
+    pool.value = next
+    loadError.value = ''
   } catch (e) {
-    loadFailed.value = true
-    error.value = consoleErrorMessage(e)
+    if (current === sequence) loadError.value = consoleErrorMessage(e)
+  } finally {
+    if (current === sequence) loading.value = false
   }
 }
 
-async function run(action: () => Promise<string>) {
-  busy.value = true
-  error.value = ''
-  notice.value = ''
+// ---------- Adding ----------
+
+let freshTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Sends lines to the pool, shows them at the top of the list and answers what to tell the administrator. */
+async function add(texts: string[], source: 'ai' | 'manual'): Promise<string> {
+  adding.value = true
+  listError.value = ''
   try {
-    notice.value = await action()
+    const result = await props.api.post<{ added: unknown[], skipped: number }>(URL, { texts, source })
+    clearFilters()
     await load()
-  } catch (e) {
-    error.value = consoleErrorMessage(e)
+    fresh.value = new Set(texts)
+    clearTimeout(freshTimer)
+    freshTimer = setTimeout(() => { fresh.value = new Set() }, 2600)
+    return result.skipped ? `已加入 ${result.added.length} 句，${result.skipped} 句已在列表里` : `已加入 ${result.added.length} 句`
   } finally {
-    busy.value = false
+    adding.value = false
   }
 }
+
+function stageText(text: string) {
+  const item = items.value.find(i => i.text === text)
+  stage.value = item ? { kind: 'pool', id: item.id } : null
+}
+
+async function addDraft(lines: DraftLine[]) {
+  const texts = lines.filter(line => !line.issue).map(line => line.text)
+  const sent = draft.value
+  const rest = remainingDraft(lines)
+  composerError.value = ''
+  try {
+    const message = await add(texts, 'manual')
+    // Words typed while the request ran stay; added rows among them then show as already in the list.
+    if (draft.value === sent) draft.value = rest
+    notice.value = rest ? `${message}，还有几行需要修改` : message
+    stageText(texts[0])
+  } catch (e) {
+    composerError.value = consoleErrorMessage(e)
+  }
+}
+
+// An error belongs to the form that caused it.
+watch(mode, () => { composerError.value = '' })
 
 async function generate() {
+  if (generating.value) return
   generating.value = true
-  await run(async () => {
-    const result = await props.api.post<{ candidates: string[] }>('/api/console/login-quotes/generate', { count: count.value, theme: theme.value.trim() || null })
-    candidates.value = result.candidates
-    picked.value = []
-    return result.candidates.length ? `生成了 ${result.candidates.length} 句候选，勾选满意的加入轮换池` : '这次没有生成新的句子，可以换个主题再试'
-  })
-  generating.value = false
+  composerError.value = ''
+  trayError.value = ''
+  if (!wide.value) void nextTick(() => tray.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  try {
+    const result = await props.api.post<{ candidates: string[] }>(`${URL}/generate`, { count: count.value, theme: theme.value.trim() || null })
+    if (result.candidates.length) candidates.value = mergeCandidates(ticked.value, result.candidates)
+    else composerError.value = '这次没有写出新的句子，换个主题再试试'
+  } catch (e) {
+    composerError.value = consoleErrorMessage(e)
+  } finally {
+    generating.value = false
+  }
 }
 
-async function add(texts: string[], source: 'ai' | 'manual') {
-  const result = await props.api.post<{ added: unknown[], skipped: number }>('/api/console/login-quotes', { texts, source })
-  return result.skipped ? `已加入 ${result.added.length} 句，${result.skipped} 句已在池中` : `已加入 ${result.added.length} 句`
+async function addTicked() {
+  // The ticks are frozen while the request runs; the copy decides what leaves the candidate list.
+  const chosen = candidates.value.filter(text => ticked.value.includes(text))
+  trayError.value = ''
+  try {
+    notice.value = await add(chosen, 'ai')
+    candidates.value = candidates.value.filter(text => !chosen.includes(text))
+    ticked.value = []
+    stageText(chosen[0])
+  } catch (e) {
+    trayError.value = consoleErrorMessage(e)
+  }
 }
 
-function addPicked() {
-  // The selection is frozen while the request runs; the copy decides what leaves the candidate list.
-  const chosen = [...picked.value]
-  const texts = chosen.map(i => candidates.value[i])
-  void run(async () => {
-    const message = await add(texts, 'ai')
-    candidates.value = candidates.value.filter((_, i) => !chosen.includes(i))
-    picked.value = []
-    return message
-  })
+function dropCandidates() {
+  candidates.value = []
+  ticked.value = []
+  trayError.value = ''
+  if (stage.value?.kind === 'candidate') stage.value = null
 }
 
-function addManual() {
-  const text = manual.value.trim()
-  void run(async () => {
-    const message = await add([text], 'manual')
-    manual.value = ''
-    return message
-  })
+// ---------- Switching and deleting ----------
+
+/** Moves the switch at once and puts it back when saving fails. */
+async function setEnabled(item: LoginQuote, value: boolean) {
+  if (pending.has(item.id)) return
+  const show = (state: boolean) => {
+    const target = items.value.find(i => i.id === item.id)
+    if (target) target.enabled = state
+  }
+  pending.set(item.id, value)
+  listError.value = ''
+  show(value)
+  try {
+    await props.api.put(`${URL}/${item.id}`, { enabled: value })
+    pending.delete(item.id)
+    switched++
+  } catch (e) {
+    pending.delete(item.id)
+    show(!value)
+    listError.value = consoleErrorMessage(e)
+    if (isGone(e)) void load()
+  }
 }
 
-function toggle(item: LoginQuote) {
-  void run(async () => {
-    await props.api.put(`/api/console/login-quotes/${item.id}`, { enabled: !item.enabled })
-    return item.enabled ? '已停用' : '已启用'
-  })
+/** Another administrator deleted the line first. */
+const isGone = (e: unknown) => e instanceof ConsoleApiError && e.status === 404
+
+function askRemove(item: LoginQuote) {
+  removeError.value = ''
+  listError.value = ''
+  removing.value = item
 }
 
-function remove() {
+function disableInstead() {
+  const item = removing.value
+  removing.value = null
+  if (item) void setEnabled(item, false)
+}
+
+async function remove() {
   const item = removing.value
   if (!item) return
-  // The dialog closes at once, so a failure shows in the page's alert.
+  deleting.value = true
+  removeError.value = ''
+  try {
+    await props.api.del(`${URL}/${item.id}`)
+  } catch (e) {
+    if (!isGone(e)) {
+      removeError.value = consoleErrorMessage(e)
+      deleting.value = false
+      return
+    }
+  }
+  const index = shown.value.findIndex(i => i.id === item.id)
+  if (pool.value) pool.value.items = pool.value.items.filter(i => i.id !== item.id)
+  deleting.value = false
   removing.value = null
-  void run(async () => {
-    await props.api.del(`/api/console/login-quotes/${item.id}`)
-    return '已删除'
-  })
+  notice.value = '已删除'
+  // The button that opened the dialog is gone, so focus goes to the line that took its place.
+  const next = shown.value[Math.min(index, shown.value.length - 1)]
+  if (stage.value?.kind === 'pool' && stage.value.id === item.id) stage.value = next ? { kind: 'pool', id: next.id } : null
+  await nextTick()
+  if (next) lineButton(next.id)?.focus()
+  void load()
 }
 
-onMounted(() => { void load() })
+// ---------- Finding and previewing ----------
+
+function clearFilters() {
+  keyword.value = ''
+  filter.value = 'all'
+}
+
+const lineButton = (id: string) => poolList.value?.querySelector<HTMLElement>(`[data-line="${id}"]`)
+
+/** ↑ and ↓ walk the list; beside it, the preview follows. */
+function focusLine(id: string, offset: number) {
+  const next = shown.value[shown.value.findIndex(item => item.id === id) + offset]
+  if (!next) return
+  if (wide.value) stage.value = { kind: 'pool', id: next.id }
+  lineButton(next.id)?.focus()
+}
+
+function stageCandidate(text: string) {
+  stage.value = { kind: 'candidate', text }
+}
+
+/** One draw, as opening the sign-in page makes, but never the line already shown. */
+function shuffle() {
+  const others = enabled.value.filter(item => stage.value?.kind === 'draft' || item.id !== stagedItem.value?.id)
+  const pick = others[Math.floor(Math.random() * others.length)]
+  if (pick) stage.value = { kind: 'pool', id: pick.id }
+}
+
+function openPreview(target: Stage) {
+  stage.value = target
+  previewing.value = true
+}
+
+/** The line before or after the previewed one in its own list. */
+function neighbour(offset: number): Stage | null {
+  if (stage.value?.kind === 'candidate') {
+    const text = candidates.value[candidates.value.indexOf(stage.value.text) + offset]
+    return text ? { kind: 'candidate', text } : null
+  }
+  const index = shown.value.findIndex(item => item.id === stagedItem.value?.id)
+  const item = index < 0 ? undefined : shown.value[index + offset]
+  return item ? { kind: 'pool', id: item.id } : null
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || removing.value || previewing.value) return
+  if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]')) return
+  if (!searchField.value) return
+  event.preventDefault()
+  searchField.value.focus()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  void load()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  clearTimeout(freshTimer)
+})
 </script>
 
 <style scoped>
-.quote-grid {
+.quotes,
+.lists {
   display: grid;
   gap: 16px;
-}
-
-.quote-grid > .cx-card + .cx-card {
-  margin-top: 0;
-}
-
-.cx-card-head h2 svg {
-  color: var(--color-brand);
-}
-
-.generate {
-  margin-bottom: 0;
-}
-
-.theme {
-  flex: 1 1 220px;
-}
-
-.spin {
-  width: 13px;
-  height: 13px;
-  border: 2px solid rgba(251, 248, 240, 0.35);
-  border-top-color: var(--paper-high);
-  border-radius: 50%;
-  animation: quote-spin 0.8s linear infinite;
-}
-
-@keyframes quote-spin { to { transform: rotate(360deg); } }
-
-.hint {
-  margin-top: 12px;
-  font-size: 12.5px;
-}
-
-.candidates {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-}
-
-.candidate {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  background: var(--paper-high);
-  font-size: 14px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.candidate:hover {
-  border-color: var(--color-border-hover);
-}
-
-.candidate.on {
-  border-color: color-mix(in srgb, var(--color-brand) 45%, transparent);
-  background: color-mix(in srgb, var(--color-brand) 7%, var(--paper-high));
-}
-
-.candidate input {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  margin: 0;
-  accent-color: var(--color-brand);
-}
-
-.candidate-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.manual {
-  display: flex;
-  gap: 8px;
-}
-
-.manual-field {
-  position: relative;
-  flex: 1;
+  align-content: start;
   min-width: 0;
 }
 
-.manual-field .cx-input {
-  width: 100%;
-  padding-right: 56px;
+.lists .cx-card + .cx-card {
+  margin-top: 0;
 }
 
-.counter {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
+/* ---------- Preview and composer ---------- */
 
-.counter.full {
-  color: var(--color-accent-orange);
-}
-
-.preview {
-  margin: 14px 0 0;
-  padding: 16px 18px 18px;
-  border-radius: 12px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--color-brand) 10%, transparent), transparent 60%),
-    color-mix(in srgb, var(--paper) 60%, var(--paper-high));
-  border: 1px solid var(--color-border-subtle);
-}
-
-.preview figcaption {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-}
-
-.preview blockquote {
-  margin: 10px 0 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--seal);
-  font-family: var(--font-display);
-  font-size: 17px;
-  line-height: 1.6;
-  letter-spacing: 0.03em;
-  overflow-wrap: anywhere;
-}
-
-.preview blockquote.placeholder {
-  border-left-color: var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
-.pool-head {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.quote-text {
-  font-size: 14px;
-}
-
-.source {
-  display: inline-flex;
-  height: 22px;
+.stage-note {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-  font-weight: 500;
+  gap: 4px 6px;
 }
 
-.source--ai {
-  background: var(--color-accent-blue-bg);
-  color: var(--color-accent-blue);
+.studio .composer {
+  border-top: 1px solid var(--color-border-subtle);
 }
 
-tr.off .quote-text {
-  color: var(--color-text-muted);
+/* ---------- Lines ---------- */
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-@media (min-width: 1100px) {
-  .quote-grid {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  transition: background 0.15s ease;
+}
+
+.line:last-child { border-bottom: 0; }
+.line:hover { background: color-mix(in srgb, var(--color-brand) 4%, transparent); }
+.line.is-staged { background: color-mix(in srgb, var(--color-brand) 9%, transparent); }
+
+.line-main {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 8px 13px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.line-main:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--color-brand);
+  outline-offset: -3px;
+}
+
+.line-text {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.line-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+
+.is-off .line-text { color: var(--color-text-tertiary); }
+
+.is-fresh { animation: line-fresh 2.4s ease-out; }
+
+@keyframes line-fresh {
+  from, 35% { background: color-mix(in srgb, var(--color-accent-green) 18%, transparent); }
+}
+
+.pool-bar .cx-search { flex: 1 1 180px; }
+
+.pool-bar .cx-chip span {
+  color: color-mix(in srgb, currentColor 62%, transparent);
+}
+
+.list-alert {
+  align-items: center;
+  margin: 12px 14px;
+}
+
+.list-alert > span { flex: 1; }
+.list-alert .cx-link { color: inherit; }
+
+/* ---------- Candidates ---------- */
+
+.tray {
+  border-color: color-mix(in srgb, var(--color-brand) 36%, var(--color-border));
+}
+
+.tray-head {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-brand) 6%, var(--paper-high));
+}
+
+.tray-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.tray-head h2 span {
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
+
+.tray-head p {
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: 12.5px;
+}
+
+.pick {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 6px 11px 18px;
+  cursor: pointer;
+}
+
+.pick input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 5px 0 0;
+  accent-color: var(--color-brand);
+}
+
+.tray-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 10px 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.tray-error { margin: 12px 14px; }
+.spacer { flex: 1; }
+
+/* ---------- Placeholders ---------- */
+
+.ghosts span {
+  display: block;
+  height: 67px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background:
+    linear-gradient(var(--color-surface-subtle), var(--color-surface-subtle)) 18px 18px / 46% 13px no-repeat,
+    linear-gradient(var(--color-surface-subtle), var(--color-surface-subtle)) 18px 42px / 92px 9px no-repeat;
+  animation: ghost 1.6s ease-in-out infinite;
+}
+
+.ghosts span:nth-child(3n + 2) { background-size: 62% 13px, 92px 9px; }
+.ghosts span:nth-child(3n) { background-size: 38% 13px, 92px 9px; }
+.ghosts span:last-child { border-bottom: 0; }
+
+@keyframes ghost { 50% { opacity: 0.5; } }
+
+/* ---------- Dialogs ---------- */
+
+.removing-text {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.remove-error { margin: 14px 0 0; }
+
+/* ---------- Widths ---------- */
+
+@media (min-width: 720px) and (max-width: 1159px) {
+  .studio {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .studio .composer {
+    height: 100%;
+    border-top: 0;
+    border-left: 1px solid var(--color-border-subtle);
+  }
+}
+
+@media (min-width: 1160px) {
+  .quotes {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
     align-items: start;
   }
 }
 
+/* The preview stays beside a long list, unless the window is too short to show it whole. */
+@media (min-width: 1160px) and (min-height: 700px) {
+  .studio {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .stage-note .cx-link { padding: 0 5px; }
+  .line { gap: 4px; padding-right: 8px; }
+  .line-main { padding-left: 16px; }
+  .line .cx-icon-btn { width: 40px; height: 40px; }
+  .pick { padding-left: 16px; }
+  .pool-bar .cx-chip { height: 36px; }
+  .tray-foot .cx-btn { height: 42px; }
+  /* A taller hit area around the switch. */
+  .line .cx-switch::before { content: ""; position: absolute; inset: -11px -6px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .spin { animation-duration: 2s; }
+  .is-fresh, .ghosts span { animation: none; }
 }
 </style>

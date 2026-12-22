@@ -33,9 +33,9 @@
   >
     <LoginLanding
       v-if="!isLoggedIn"
-      overline="STUDENT PORTAL · 纸间"
+      :overline="LANDING.overline"
       :title="mcpPage ? '授权智能助手' : landingTitle"
-      :description="mcpPage ? '登录后输入助手提供的配对码，选择学生并确认只读权限。' : guidePage ? `登录后将打开《${guideTitle}》。` : '整理错题、完成作业，看见每天的进步。'"
+      :description="mcpPage ? '登录后输入助手提供的配对码，选择学生并确认只读权限。' : guidePage ? `登录后将打开《${guideTitle}》。` : LANDING.description"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -212,6 +212,7 @@ import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import McpGrants from './components/McpGrants.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
+import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
@@ -243,7 +244,6 @@ type VocabularySection = 'learning' | 'plans' | 'statistics'
 type DailyModule = 'vocabulary' | 'listening'
 
 // The sign-in line comes from the rotation pool (ADR-0030); the default stays when the pool is empty or unreachable.
-const DEFAULT_LANDING_TITLE = '把每一次订正，\n都变成下一次的底气。'
 // Empty until the pool answers (at most ~2 s), so the default never flashes before a pooled line.
 const landingTitle = ref('')
 let landingQuoteRequested = false
@@ -525,7 +525,7 @@ watch(isLoggedIn, (signedIn) => {
   if (signedIn || landingQuoteRequested) return
   landingQuoteRequested = true
   void fetchLoginQuote('/api/auth/login-quote').then((text) => {
-    landingTitle.value = text ? landingTitleLines(text) : DEFAULT_LANDING_TITLE
+    landingTitle.value = text ? landingTitleLines(text) : LANDING.title
   })
 }, { immediate: true })
 

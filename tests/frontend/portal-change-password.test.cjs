@@ -72,6 +72,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('student') }
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => {} }
       if (name === './composables/useAiTutor') return { useAiTutor: () => ({ leavePage: () => {} }) }
+      if (name === './landing') return load(path.join(root, `src/${portal}_portal/frontend/src/landing.ts`))
       if (name === './composables/useLinkedHomework') return load(path.join(root, 'src/user_portal/frontend/src/composables/useLinkedHomework.ts'))
       // The skin is the browser's; these renders keep the default 纸墨.
       if (name.endsWith('/usePortalSkin')) return { usePortalSkin: () => ({ skin: vue.ref('paper'), setSkin: () => {} }) }

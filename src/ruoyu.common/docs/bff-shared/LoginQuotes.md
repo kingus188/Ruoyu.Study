@@ -30,10 +30,16 @@ Console routes require the console policy and use the console envelope, includin
 
 ## Frontend
 
-`utils/loginQuote.ts` reads the line (2 s client budget, default kept on any failure) and breaks a one-line quote after its first full-width comma. `components/console/LoginQuotesPanel.vue` is the 激励语 tab of all three consoles (`readers` names whose sign-in page it serves).
+`utils/loginQuote.ts` reads the line (2 s client budget, default kept on any failure) and breaks a one-line quote after its first full-width comma. `components/console/LoginQuotesPanel.vue` is the 激励语 tab of both Portal consoles (`readers` names whose sign-in page it serves, `landing` holds the words around the quote and the default line). Each Portal keeps those words in `src/landing.ts`, which its sign-in page reads too.
+
+- **Preview.** `LoginPreview.vue` draws the real `LoginLanding` in a frame at 1280×800 or 390×844 and scales it down, so line breaks match the sign-in page. It always uses the default skin. It shows the selected line, the row being typed or a candidate, and says which; without a selection it shows the first enabled line, or the default line when none is enabled. 随机一句 picks another enabled line at random. Below 1160px a line opens the preview in a dialog with 上一句 and 下一句.
+- **Writing.** `QuoteComposer.vue` takes one line per row, up to 50 at a time. Enter adds, Shift+Enter starts a row. Rows that are too short, too long, repeated or already in the pool are named before sending; after adding, only the too short and too long rows stay in the field.
+- **AI candidates.** They appear above the list and are never stored until added. Generating again keeps the ticked ones and replaces the rest. Without a provider the AI tab says so.
+- **List.** Search (`/` focuses it, Esc clears it), filters for enabled and disabled lines with their counts, and ↑/↓ to walk the lines. A switch moves at once and returns when saving fails. Deleting asks first and offers to disable the line instead.
 
 ## Verification
 
 - `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter LoginQuoteTests`: the routes over an in-memory database with a fake AI provider. The in-memory provider does not enforce the unique index, so the `23505` retry and the legacy-database repair were checked by hand against PostgreSQL.
+- `node --test tests/frontend/login-quote-console.test.cjs`: the console page's typed rows, switches, candidates, deletion and preview choice over a stubbed API.
 - Student's tests cover the line rules, the parser and its own routes against PostgreSQL.
 - `python3 tests/deployment/test-login-quote-ai.py`: the three start scripts pass `LoginQuoteAi__*`.

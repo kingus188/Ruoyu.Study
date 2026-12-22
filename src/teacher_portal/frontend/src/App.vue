@@ -22,9 +22,9 @@
   >
     <LoginLanding
       v-if="!isLoggedIn"
-      overline="TEACHER PORTAL · 纸间"
+      :overline="LANDING.overline"
       :title="landingTitle"
-      description="审核错题、布置作业，跟进学生的进度。"
+      :description="LANDING.description"
       :restoring="isRestoringSession"
       @login="showLogin()"
     />
@@ -142,6 +142,7 @@ import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
 import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
+import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
@@ -166,7 +167,6 @@ import { useNavBadges } from './composables/useNavBadges'
 type TabId = 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
 // The sign-in line comes from this Portal's rotation pool (ADR-0030); the default stays when it is empty or unreachable.
-const DEFAULT_LANDING_TITLE = '把每一次审核，\n都变成学生的底气。'
 // Empty until the pool answers (at most ~2 s), so the default never flashes before a pooled line.
 const landingTitle = ref('')
 let landingQuoteRequested = false
@@ -304,7 +304,7 @@ watch(isLoggedIn, (signedIn) => {
   if (signedIn || landingQuoteRequested) return
   landingQuoteRequested = true
   void fetchLoginQuote(apiUrl('api/auth/login-quote')).then((text) => {
-    landingTitle.value = text ? landingTitleLines(text) : DEFAULT_LANDING_TITLE
+    landingTitle.value = text ? landingTitleLines(text) : LANDING.title
   })
 }, { immediate: true })
 
