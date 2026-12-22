@@ -48,14 +48,13 @@
         <ul class="ip-panel">
           <li v-for="row in group.items" :key="row.id">
             <button type="button" class="report" :data-report="row.id" :aria-busy="opening === row.id" @click="choose(row)">
-              <span class="seal" aria-hidden="true" :data-subject="getSubjectClass(subjectName(row.subject))">{{ subjectName(row.subject).slice(0, 1) }}</span>
+              <span class="subject-mark" :data-subject="getSubjectClass(subjectName(row.subject))">{{ subjectName(row.subject) }}</span>
               <span class="report-body">
+                <strong>{{ row.title }}</strong>
                 <span class="meta ip-facts">
-                  <span class="ip-subject" :data-subject="getSubjectClass(subjectName(row.subject))">{{ subjectName(row.subject) }}</span>
                   <time :datetime="row.analysisDate">{{ dateText(row.analysisDate) }}</time>
                   <span v-if="row.revision > 1" class="revision-tag">第 {{ row.revision }} 版</span>
                 </span>
-                <strong>{{ row.title }}</strong>
                 <span class="excerpt">{{ row.summary }}</span>
               </span>
               <span class="go" aria-hidden="true">
@@ -94,11 +93,11 @@
 
       <article :key="detail.id + ':' + detail.revision" class="report-detail" :class="{ 'is-stale': busy && !downloading }">
         <header class="heading">
-          <p class="meta ip-facts">
+          <div class="meta ip-facts">
             <span class="ip-subject" :data-subject="getSubjectClass(subjectName(detail.subject))">{{ subjectName(detail.subject) }}</span>
             <span>{{ detail.term }}</span>
             <time :datetime="detail.analysisDate">{{ dateText(detail.analysisDate) }} {{ weekday(detail.analysisDate) }}</time>
-          </p>
+          </div>
           <h2>{{ detail.body.title }}</h2>
           <p v-if="detail.versions.length > 1" class="revision">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -491,11 +490,12 @@ defineExpose({ refresh })
 .report:hover { background: color-mix(in srgb, var(--color-brand) 5%, transparent); }
 .report:active { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
 .report:focus-visible { outline-offset: -3px; }
-.seal {
-  display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-top: 2px; border-radius: 12px;
+/* The same subject mark that leads a homework row. */
+.subject-mark {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-top: 2px; border-radius: 12px;
   background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
-  font: 600 17px/1 var(--font-display);
+  font: 600 13px/1 var(--font-display); letter-spacing: .04em; white-space: nowrap;
 }
 .report-body { display: grid; gap: 5px; flex: 1; min-width: 0; }
 .report-body strong { font: 600 16px/1.45 var(--font-display); letter-spacing: .02em; }
@@ -658,7 +658,7 @@ defineExpose({ refresh })
 }
 @container (max-width: 420px) {
   .report { gap: 12px; padding: 14px 12px; }
-  .seal { width: 34px; height: 34px; border-radius: 10px; font-size: 15px; }
+  .subject-mark { width: 40px; height: 40px; border-radius: 11px; font-size: 12px; }
   .report-detail { border-radius: var(--radius-lg); }
   .finding { gap: 8px; padding: 14px 14px 14px 10px; }
   .index { min-width: 22px; font-size: 16px; line-height: 1.5; }

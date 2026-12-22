@@ -1,27 +1,21 @@
 <template>
   <div class="homework-list">
     <section class="homework-filters" aria-label="作业筛选">
-      <div class="homework-range" role="group" aria-labelledby="homework-time-label">
-        <span class="homework-filter-label" id="homework-time-label">布置时间</span>
-        <div class="homework-range-fields">
-          <input v-model="startDate" type="date" aria-label="开始日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
-          <span aria-hidden="true">至</span>
-          <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
+      <div class="homework-toolbar">
+        <div class="homework-range" role="group" aria-labelledby="homework-time-label">
+          <span class="homework-filter-label" id="homework-time-label">布置时间</span>
+          <div class="homework-range-fields">
+            <input v-model="startDate" type="date" aria-label="开始日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
+            <span aria-hidden="true">至</span>
+            <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
+          </div>
+          <div v-glide class="homework-shortcuts" role="group" aria-label="快捷日期范围">
+            <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="shortcut-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
+          </div>
+          <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
+          <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
         </div>
-        <div v-glide class="homework-shortcuts" role="group" aria-label="快捷日期范围">
-          <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="shortcut-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
-        </div>
-        <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
-        <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
-      </div>
-      <div class="rp rp-type">
-        <label>作业类型
-          <select class="ip-select" v-model="practiceType">
-            <option value="all">全部作业</option>
-            <option value="ordinary">普通作业</option>
-            <option value="practice">错题重练</option>
-          </select>
-        </label>
+        <PracticeTypeSwitch v-model="practiceType" class="homework-type" />
       </div>
       <div v-glide="'line'" class="status-tabs" role="group" aria-label="作业状态">
         <button
@@ -104,6 +98,7 @@
 <script setup lang="ts">
 import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
+import PracticeTypeSwitch from '@shared/components/practice/PracticeTypeSwitch.vue'
 import { usePractice } from '@shared/components/practice/feed'
 import { useAuth } from '@/composables/useAuth'
 import { day } from '@shared/components/practice/practice'
@@ -225,6 +220,10 @@ defineExpose({
 
 .homework-filters { display: flex; flex-direction: column; gap: 14px; }
 
+/* The range takes the spare width, so the type switch ends the line; once it no longer fits it starts
+   its own line at the left. Both are 36px high, and a range error only grows the range below them. */
+.homework-toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; min-width: 0; }
+
 /* Date range: one quiet toolbar line (label · field · shortcuts · limit) above the status tiles.
    The limit follows the shortcuts, so it reads as part of the range rather than a stray note at the far edge. */
 .homework-range {
@@ -232,6 +231,7 @@ defineExpose({
   grid-template-columns: auto minmax(0, 320px) auto minmax(0, 1fr);
   grid-template-areas: "label fields shortcuts help" ". error error error";
   align-items: center;
+  flex: 1 1 660px;
   gap: 4px 12px;
   min-width: 0;
 }
@@ -272,7 +272,7 @@ defineExpose({
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -357,7 +357,8 @@ defineExpose({
 }
 
 @media (max-width: 767px) {
-  .homework-range { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label shortcuts" "help shortcuts" "fields fields" "error error"; gap: 2px 8px; }
+  .homework-toolbar { flex-direction: column; align-items: stretch; }
+  .homework-range { flex: none; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label shortcuts" "help shortcuts" "fields fields" "error error"; gap: 2px 8px; }
   .homework-filter-label { align-self: end; }
   .homework-range-help { align-self: start; justify-self: start; font-size: 11px; }
   .homework-range-fields { margin-top: 8px; height: 40px; }
@@ -449,6 +450,9 @@ defineExpose({
 .group-items > :deep(.homework-card:first-child) { border-radius: 15px 15px 0 0; }
 .group-items > :deep(.homework-card:last-child) { border-radius: 0 0 15px 15px; }
 .group-items > :deep(.homework-card:only-child) { border-radius: 15px; }
+
+/* 明窗 draws the status tabs as the same grey track as the type switch, so the chosen label shares its colour. */
+:root[data-skin="mingchuang"] .status-tab.active .status-tab-label { color: var(--color-brand); }
 
 /* 明窗: each homework is its own white card, one column on a phone and two from 900px. */
 :root[data-skin="mingchuang"] .group-items {

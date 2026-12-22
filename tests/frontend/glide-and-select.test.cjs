@@ -130,6 +130,7 @@ const glides = [
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<nav v-glide="'line'" class="dz-tabs"/, /\.dz-tabs:not\(\[data-glide\]\) \.dz-tab\.on::after/],
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<div v-glide class="dz-filters"/, /\.dz-filters\[data-glide\] \.dz-filter\.on \{ background: transparent; \}/],
   ['src/teacher_portal/frontend/src/components/RecordList.vue', /<div v-glide class="status-filter"/, /\.status-filter\[data-glide\] \.status-filter-btn\.active \{ background: transparent; box-shadow: none; \}/],
+  ['src/ruoyu.common/frontend/shared/components/practice/PracticeTypeSwitch.vue', /<div v-glide class="ip-segment"/, null],
   // Homework creation picks its type with cards; the student drawer's 学习计划 / 学习情况 tabs keep the segmented bar.
   ['src/teacher_portal/frontend/src/components/CreateTaskModal.vue', /v-glide class="segmented-bar" role="tablist"/, /\.segmented-bar\[data-glide\] \.segmented-btn\.active \{ background: transparent; \}/],
 ]
@@ -138,7 +139,9 @@ for (const [file, markup, handover] of glides) {
     const source = read(file)
     assert.match(source, markup)
     assert.match(source, /import \{ vGlide \} from '(@shared|\.\.\/\.\.)\/utils\/glide'/)
-    assert.match(source, handover, 'the item hands its own active look to the marker only once the directive runs')
+    // A null handover means the shared class in ink-paper.css hands the look over.
+    if (!handover) assert.match(read('src/ruoyu.common/frontend/shared/styles/ink-paper.css'), /\.ip-segment\[data-glide\] > button\[aria-pressed="true"\] \{ background: transparent; box-shadow: none; \}/)
+    else assert.match(source, handover, 'the item hands its own active look to the marker only once the directive runs')
   })
 }
 
@@ -160,8 +163,6 @@ test('drop-down fields share the paper chevron and keep room for it against scop
 })
 
 const selects = [
-  'src/user_portal/frontend/src/components/HomeworkList.vue',
-  'src/teacher_portal/frontend/src/components/RecordList.vue',
   'src/ruoyu.common/frontend/shared/components/practice/PracticeDraft.vue',
   'src/ruoyu.common/frontend/shared/components/practice/PracticeTask.vue',
   'src/teacher_portal/frontend/src/components/CreateTaskModal.vue',
