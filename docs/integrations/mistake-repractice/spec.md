@@ -44,7 +44,7 @@ Filter by the last confirmed outcome independently of whether a new original err
 
 ### Two ways to add
 
-1. In list or detail, use `＋ 加入组卷`. The action changes to `已加入` and can remove that entry in single-item mode.
+1. In list or detail, use `加入组卷` (shown with a plus icon). The action changes to `已加入` and can remove that entry in single-item mode.
 2. Use `批量选择` for explicit hand-picking. **No select-all action**, including per page. Disable `已加入` rows. Keep choices across pagination and add them in one operation. Before applying a changed filter or reset with pending selections, warn that choices will be cleared. Cancel preserves both choices and filters. Confirm clears the unsaved choices only.
 
 Manual selection of an item already on an unfinished assignment remains possible with a warning. Mark all duplicate rows consistently. Group mixed-subject additions by subject. A floating `待组卷` button shows the current total of distinct saved entries across subjects, updates on changes and opens a dedicated page.
@@ -163,7 +163,7 @@ Index progress by student and catalog question. Preserve the original mistakes u
 | Unanswered | Confirmed fully blank questions, counted separately. |
 | Latest result | Most recent effective submission time and outcome, including blank. Confirmation makes it effective and never reorders attempts. |
 
-Show cumulative counters and the latest submission time and result in the mistake list. In detail also list individual confirmed entries and open the corresponding question, handwriting crop, recognized text, full-page original, outcome, solution, cause and trend. Show blank entries as such. One printed item linked to three original mistakes counts once in the shared attempt history. Review corrections recompute these measures from the current result. Preserve time order when a later review corrects an older submission.
+Show cumulative counters and the latest submission time and result in the mistake list. A question without any confirmed attempt shows `未重练` and its original errors only, and the unanswered count appears only above zero. In detail also list individual confirmed entries and open the corresponding question, handwriting crop, recognized text, full-page original, outcome, solution, cause and trend. Show blank entries as such. One printed item linked to three original mistakes counts once in the shared attempt history. Review corrections recompute these measures from the current result. Preserve time order when a later review corrects an older submission.
 
 For example, three original errors followed by a wrong, blank and correct confirmed return give **three original errors, two actual attempts, one re-practice error and one blank**. A newly collected fourth error reopens recommendation eligibility without resetting those totals.
 

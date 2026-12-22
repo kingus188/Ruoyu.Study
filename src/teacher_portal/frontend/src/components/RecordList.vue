@@ -53,33 +53,28 @@
       :key="selectedStudent.id" ref="practiceBook" teacher
       :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
-    <div v-if="isHomeworkBoard" class="rp rp-type">
-      <label>作业类型
-        <select class="ip-select" v-model="practiceType">
-          <option value="all">全部作业</option><option value="ordinary">普通作业</option>
-          <option value="practice">错题重练</option>
-        </select>
-      </label>
-    </div>
     <!-- Homework heading, a one-line to-do summary and the status filter; all read from the loaded page. -->
     <div v-if="isHomeworkBoard" class="board-head">
       <div class="board-title">
         <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
         <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
       </div>
-      <div v-glide class="status-filter" role="group" aria-label="按状态筛选">
-        <button
-          v-for="filter in homeworkFilters"
-          :key="filter.value"
-          type="button"
-          class="status-filter-btn"
-          :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0 }]"
-          :aria-pressed="homeworkFilter === filter.value"
-          @click="homeworkFilter = filter.value"
-        >
-          {{ filter.label }}
-          <span class="status-filter-count">{{ countsUnknown ? '' : filter.count }}</span>
-        </button>
+      <div class="board-filters">
+        <PracticeTypeSwitch v-model="practiceType" />
+        <div v-glide class="status-filter" role="group" aria-label="按状态筛选">
+          <button
+            v-for="filter in homeworkFilters"
+            :key="filter.value"
+            type="button"
+            class="status-filter-btn"
+            :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0 }]"
+            :aria-pressed="homeworkFilter === filter.value"
+            @click="homeworkFilter = filter.value"
+          >
+            {{ filter.label }}
+            <span class="status-filter-count">{{ countsUnknown ? '' : filter.count }}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -227,6 +222,7 @@
 <script setup lang="ts">
 import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
+import PracticeTypeSwitch from '@shared/components/practice/PracticeTypeSwitch.vue'
 import { usePractice } from '@shared/components/practice/feed'
 
 import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
@@ -937,39 +933,41 @@ const openImageViewer = (item: RecordItem) => {
 .board-summary.has-waiting { color: var(--color-text-secondary); }
 .board-summary.has-waiting::before { background: var(--color-accent-blue); box-shadow: 0 0 0 3px var(--color-accent-blue-bg); }
 
+/* The type switch and the status filter share one line and one height (`.ip-segment`, ink-paper.css). */
+.board-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
 .status-filter {
   display: flex;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  --glide-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
+  background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
 }
 .status-filter-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 14px;
+  min-height: 30px;
+  padding: 0 13px;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
-.status-filter-btn:hover { color: var(--color-text-primary); }
+.status-filter-btn:hover:not(.active) { color: var(--color-text-primary); }
 .status-filter-btn.active {
   background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  color: var(--color-brand);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--color-border);
+  box-shadow: var(--glide-shadow);
 }
 /* The raised paper glides between filters (ink-paper.css). */
 .status-filter[data-glide] .status-filter-btn.active { background: transparent; box-shadow: none; }
@@ -992,7 +990,8 @@ const openImageViewer = (item: RecordItem) => {
 
 @media (max-width: 767px) {
   .board-head { align-items: stretch; flex-direction: column; }
-  .status-filter-btn { flex: 1; padding: 0 6px; }
+  .board-filters { flex-direction: column; }
+  .status-filter-btn { flex: 1; min-height: 34px; padding: 0 6px; }
 }
 
 .homework-groups {

@@ -57,7 +57,6 @@
   .rp button.rp-primary:enabled:hover,.rp .rp-picker:not(.is-busy):hover {background-color:var(--color-brand-light)}
   .rp button.rp-stem:hover {color:var(--color-brand)}
 }
-.rp input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:var(--color-brand);cursor:pointer}
 .rp label:has(input[type=checkbox]) {cursor:pointer;min-height:36px}
 .rp .rp-field {display:grid;gap:7px;font-weight:600;min-width:0}
 .rp .rp-field :is(input,textarea),.rp textarea {width:100%;font-weight:400}
@@ -91,9 +90,7 @@
 .rp-dialog > footer .rp-row {justify-content:space-between}
 .rp-options h3 {margin:20px 0 10px;font-size:15px}
 .rp-options h3:first-child {margin-top:0}
-.rp .rp-options label {display:inline-flex;margin:0 8px 8px 0;gap:6px}
-.rp-options label:has(input[type=checkbox]) {border-radius:var(--radius-sm);background:var(--paper-high);padding:5px 10px;border:1px solid var(--line)}
-.rp-options label:has(:checked) {color:var(--color-brand-deep);background:var(--role-accent-soft);border-color:var(--color-brand-lighter)}
+.rp .rp-options label {display:inline-flex;margin:0 8px 8px 0}
 .rp-dates {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
 /* Pill rows end 8px above the next heading; a margin here would collapse into the heading's. */
 .rp-options .rp-dates {padding-bottom:8px}
@@ -109,6 +106,8 @@
 }
 .rp-picked {border-color:var(--color-brand);box-shadow:inset 0 0 0 1px var(--color-brand)}
 .rp-pick {font-weight:600;color:var(--color-brand-deep)}
+/* The tall tap area overlaps the heading row, so entering batch mode never changes a card's height. */
+.rp-records .rp-pick {margin-block:-8px}
 .rp .rp-stem,.rp button.rp-stem {font-size:16px;font-weight:500;line-height:1.8;white-space:pre-wrap}
 .rp button.rp-stem {display:block;width:100%;text-align:left}
 /* Cards in a row share one height: the question starts right under the heading and the spare room
@@ -118,11 +117,15 @@
 .rp-figure {display:inline-block;margin:8px 8px 0 0;max-width:100%;vertical-align:middle}
 .rp-figure img {display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:var(--radius-sm)}
 .rp-stem .rp-figure img {max-height:84px}
-.rp-stats {display:flex;flex-wrap:wrap;gap:5px 14px;align-items:baseline;font-size:12px}
-.rp-stats b {font-size:14px;color:var(--ink)}
-.rp-latest {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rp-stats {display:flex;flex-wrap:wrap;gap:7px 10px;align-items:center;font-size:12.5px;line-height:1.5}
+.rp-stats .rp-tag {padding-block:2px;flex:none}
+.rp-stats .ip-facts {--facts-gap:13px}
+.rp-stats b {font-weight:600;color:var(--ink)}
 .rp-actions {border-top:1px solid var(--color-border-subtle);padding-top:10px;gap:6px}
 .rp-actions button:first-child.rp-flat {padding-left:0}
+.rp .rp-actions svg {width:16px;height:16px}
+/* 已加入 is a quiet state, not a second call to action; its text ends on the card's own edge. */
+.rp .rp-actions button.rp-added {border-color:transparent;background:transparent;color:var(--color-accent-green);padding-inline-end:2px}
 .rp-detail {width:100%;padding:12px 0}
 .rp-toolbar {
   position:sticky;top:calc(-1 * var(--stick-gap, 0px));z-index:2;align-self:stretch;padding-block:8px;gap:8px;
@@ -135,7 +138,6 @@
 .rp-toolbar.is-batch {justify-content:flex-end}
 .rp-toolbar button.rp-primary {min-height:40px;box-shadow:var(--shadow-active)}
 .rp-records article {scroll-margin-block:74px}
-.rp-stats .rp-latest,.rp-stats > .rp-tag {margin-left:auto}
 .rp .rp-detail {padding:14px;background:var(--paper);border-radius:var(--radius-md)}
 
 /* Composition and print preview */
@@ -180,8 +182,6 @@
 .rp .rp-page-controls button {padding:5px;min-width:36px}
 
 /* Homework, returns and corrections */
-.rp-type label {font-size:13px;color:var(--color-text-secondary);font-weight:600}
-.rp-type select.ip-select {min-height:36px;padding-block:5px;color:var(--ink)}
 .rp-overview {gap:10px}
 .rp-progress {display:flex;align-items:center;margin-top:6px;padding-top:16px;border-top:1px solid var(--color-border-subtle)}
 .rp-progress li {display:flex;align-items:center;gap:7px;flex:1;color:var(--color-text-secondary);font-size:13px}
@@ -266,10 +266,8 @@
   .rp-toolbar {gap:5px}
   .rp-toolbar button {padding-inline:7px;font-size:13px}
   .rp-toolbar .rp-grow {font-size:12px}
-  .rp-toolbar button svg,.rp-actions button svg {display:none}
+  .rp-toolbar button svg {display:none}
   .rp-toolbar button.rp-primary {margin-left:auto}
-  .rp-stats {gap:4px 10px}
-  .rp-stats .rp-latest,.rp-stats > .rp-tag {margin-left:0}
 }
 @container practice-book (max-width:340px) {
   .rp-toolbar .rp-grow {display:none}

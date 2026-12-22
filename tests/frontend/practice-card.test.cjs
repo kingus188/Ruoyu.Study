@@ -63,3 +63,31 @@ test('the teacher row leads with a state seal and names the subject only on a mi
   assert.match(mixed, /class="ip-subject" data-subject="math">数学</)
   assert.doesNotMatch(await render({}, { teacher: true, hideSubject: true }), /数学/)
 })
+
+test('the re-practice record leads with the outcome and leaves out counts that say nothing', async () => {
+  const stats = load(path.join(shared, 'components/practice/PracticeStats.vue')).default
+  const show = async value => text(await renderToString(vue.createSSRApp(stats, { stats: { original: 1, attempts: 0, wrong: 0, blank: 0, effective: '', open: false, ...value } })))
+  assert.equal(await show({}), '未重练 原始错误 1')
+  assert.equal(await show({ latest: now, outcome: 'wrong', attempts: 2, wrong: 1 }), '上次错误 今天 原始错误 1 重练 2 重练错误 1')
+  assert.equal(await show({ latest: now, outcome: 'blank', attempts: 0, blank: 1, open: true }), '上次未作答 有重练作业未完成 今天 原始错误 1 重练 0 重练错误 0 未作答 1')
+})
+
+test('the type switch presses one option and reports the next', async () => {
+  const file = path.join(shared, 'components/practice/PracticeTypeSwitch.vue')
+  const html = await renderToString(vue.createSSRApp(load(file).default, { modelValue: 'ordinary' }))
+  assert.match(html, /role="group" aria-label="作业类型"/)
+  assert.deepEqual([...html.matchAll(/aria-pressed="(\w+)"[^>]*>([^<]+)/g)].map(m => [m[2].trim(), m[1]]), [['全部作业', 'false'], ['普通作业', 'true'], ['错题重练', 'false']])
+  assert.match(fs.readFileSync(file, 'utf8'), /@click="\$emit\('update:modelValue', option\.value\)"/)
+  for (const list of ['src/user_portal/frontend/src/components/HomeworkList.vue', 'src/teacher_portal/frontend/src/components/RecordList.vue'])
+    assert.match(fs.readFileSync(path.join(root, list), 'utf8'), /<PracticeTypeSwitch v-model="practiceType"/)
+})
+
+test('checkboxes share one drawing and a picked chip keeps the real input', () => {
+  const css = fs.readFileSync(path.join(shared, 'styles/ink-paper.css'), 'utf8')
+  assert.match(css, /\ninput\[type="checkbox"\]:not\(\[data-switch\]\) \{[^}]*appearance: none/)
+  assert.match(css, /:where\(input\[type="checkbox"\]:disabled\) \{ opacity/, 'a tile that hides its input keeps it hidden while disabled')
+  assert.match(css, /forced-colors: active\) \{ input\[type="checkbox"\]/)
+  assert.match(css, /\.ip-pick\.ip-pick > input\[type="checkbox"\] \{ position: absolute; inset: 0;[^}]*opacity: 0; \}/)
+  const audio = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/TextbookAudio.vue'), 'utf8')
+  assert.equal(audio.match(/class="player-toggle"><input data-switch type="checkbox"/g).length, 2, 'the player keeps its own switches')
+})

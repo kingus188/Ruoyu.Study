@@ -81,15 +81,15 @@
     <PracticeDialog ref="filterPanel" panel v-if="filtering" title="筛选错题" @close="filtering = false">
       <div class="rp-options">
         <h3>学科</h3>
-        <label v-for="s in subjectChoices" :key="s"
+        <label class="ip-pick" v-for="s in subjectChoices" :key="s"
           ><input type="checkbox" :value="s" v-model="form.subjects" />{{ subjects[s] }}</label
         >
         <h3>年级</h3>
-        <label v-for="g in grades" :key="g"
+        <label class="ip-pick" v-for="g in grades" :key="g"
           ><input type="checkbox" :value="g" v-model="form.grades" />{{ gradeName(g) }}</label
         >
         <h3>收录时间</h3>
-        <label v-for="n in [7, 30]" :key="n"
+        <label class="ip-pick" v-for="n in [7, 30]" :key="n"
           ><input type="checkbox" v-model="form.periods" :value="n" />近 {{ n }} 天</label
         >
         <div class="rp-dates">
@@ -100,12 +100,12 @@
           />
         </div>
         <h3>重练状态</h3>
-        <label v-for="s in ['new', 'correct', 'wrong', 'blank']" :key="s"
+        <label class="ip-pick" v-for="s in ['new', 'correct', 'wrong', 'blank']" :key="s"
           ><input type="checkbox" :value="s" v-model="form.states" />{{ s === 'new' ? '' : '上次'
           }}{{ outcomes[s] }}</label
         >
         <h3>题库关联</h3>
-        <label v-for="s in ['已关联', '未关联']" :key="s"
+        <label class="ip-pick" v-for="s in ['已关联', '未关联']" :key="s"
           ><input type="checkbox" :value="s" v-model="form.links" />{{ s }}</label
         >
       </div>

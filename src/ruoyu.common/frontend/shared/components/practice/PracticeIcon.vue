@@ -22,6 +22,7 @@ const paths = {
   paper: 'M6 3h10l4 4v12H6z M15 3v5h5 M9 11h8 M9 15h5 M3 7v15h13',
   filter: 'M3 6h18 M6 12h12 M10 18h4',
   check: 'M4 12l5 5L20 6',
+  plus: 'M12 5v14 M5 12h14',
   select: 'M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10 M8 11l4 4L22 4',
   history: 'M3 4v5h5 M3 9a9 9 0 1 1 0 6 M12 7v5l3 2',
   stars: 'M10 4q0 8 8 8-8 0-8 9 0-9-8-9 8 0 8-8Z M19 2v6 M16 5h6',

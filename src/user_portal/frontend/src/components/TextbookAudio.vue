@@ -111,8 +111,8 @@
           </div>
           <div class="player-options">
             <button type="button" class="transport stop" title="停止" @click="stop" aria-label="停止">停止</button>
-            <label class="player-toggle"><input type="checkbox" :checked="continuous" @change="setContinuous(($event.target as HTMLInputElement).checked)" /><span>自动连播</span></label>
-            <label class="player-toggle"><input type="checkbox" :checked="loop" @change="setLoop(($event.target as HTMLInputElement).checked)" /><span>单曲循环</span></label>
+            <label class="player-toggle"><input data-switch type="checkbox" :checked="continuous" @change="setContinuous(($event.target as HTMLInputElement).checked)" /><span>自动连播</span></label>
+            <label class="player-toggle"><input data-switch type="checkbox" :checked="loop" @change="setLoop(($event.target as HTMLInputElement).checked)" /><span>单曲循环</span></label>
           </div>
           <p class="player-status" :class="{ alert: !!mediaMessage, quiet: !mediaMessage && !linkLoading && !mediaLoading }" role="status" aria-live="polite">{{ mediaMessage || (linkLoading ? '正在获取播放链接…' : mediaLoading ? '正在加载录音…' : trackState) }}</p>
         </section>
