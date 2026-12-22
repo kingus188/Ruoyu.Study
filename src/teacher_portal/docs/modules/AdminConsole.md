@@ -33,6 +33,14 @@ On the Teachers page the username or phone search runs as the administrator type
 
 Emenda owns the items and authenticates the Portal through `MistakeService:ApiKey`. The console returns `502 mistake_not_authorized` when Emenda rejects the Portal credential with 401 or 403.
 
+The page is for checking items against their photos:
+
+- Each row shows the first photo, the subject, the grade and the cause. The number beside the title counts every item; the filters show their own result count.
+- Filters for review status, grade, subject and student apply as soon as they change. `/` moves to the student search, and a row's button narrows the list to its student.
+- Clicking a row opens **核对错题**: the photos on one side and the subject, grade and student on the other (stacked at 860px and below). Photos can be enlarged, dragged and turned; turning one changes only the view. The original opens in a new tab.
+- **上一道** / **下一道** (`K` / `J`) go through everything the filters match, across list pages. **保存并看下一道** (`Ctrl`/`⌘` + `Enter`) saves and goes on; when a correction moves the item out of the filters, the item that takes its place opens.
+- The footer lists what a save would change. Closing or stepping with unsaved changes asks first, and a failed save keeps them.
+
 | Console route | What it does |
 |---|---|
 | `GET /teacher/api/console/students?name=` | Student name search for the filter (Student `/api/students`). |
@@ -60,5 +68,6 @@ Once a client network is admitted, a missing SignaCore application leaves the Po
 ## Verification
 
 - `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter ConsoleTeacherTests`: sign-in under `/teacher`, anonymous and end-user Bearer rejection, teacher grant/list/subjects/revoke against an in-memory database, account search, and mistake list/update against faked Mistake, Student and Identity services with the Portal API key.
+- `node --test tests/frontend/admin-console-mistakes.test.cjs`: the change summary, the grade grid, filters, the unsaved-changes question, the save request and the save-and-next flow of the Mistakes page.
 - `dotnet test src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj --filter LoginQuoteTests`: the pool routes over an in-memory database and a fake AI provider.
 - `python3 tests/deployment/test-teacher-console-input.py` and `test-user-console-input.py`: the start script and the deployment caller.

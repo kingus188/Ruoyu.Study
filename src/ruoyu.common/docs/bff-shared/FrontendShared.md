@@ -61,7 +61,7 @@ A `<details>` summary in the student or teacher portal never shows the browser's
 | `ConsolePager.vue`（`components/console/`） | `page`、`pageSize`、`shown`、`total`、`unit`、`disabled?`；`go` 事件 | 管理端列表底部的编号分页：“第 21–40 名，共 57 名”与页码按钮 |
 | `ConsoleToast.vue`（`components/console/`） | `v-model`（提示文字） | 管理端页面底部的短暂确认提示，数秒后自动消失 |
 | `SubjectPicker.vue`（`components/console/`） | `v-model`、`options`、`label`、`baseline?`、`disabled?`、`addedLabel?`、`removedLabel?` | 管理端学科九宫格（全选/清空）；给出 `baseline` 时列出保存将增减的学科，默认写作“新开放 / 将关闭”，教师管理写作“新增 / 不再负责” |
-| `ConsoleDialog.vue` | `open`、`title`、`width?`、`locked?`；默认 slot 与 `footer` slot；`close` 事件 | 管理端对话框：遮罩点击与 Esc 关闭，`locked` 时保存中不可关闭；打开与关闭带淡入/上移过渡（减少动态效果时关闭），640px 以下改为底部弹出、按钮等宽。 |
+| `ConsoleDialog.vue` | `open`、`title`、`width?`、`locked?`、`flush?`；默认 slot、`footer` slot 与 `tools` slot；`close` 事件 | 管理端对话框：遮罩点击与 Esc 关闭，`locked` 时保存中不可关闭；打开与关闭带淡入/上移过渡（减少动态效果时关闭），640px 以下改为底部弹出、按钮等宽。`flush` removes the body padding so the content reaches the edges and scrolls its own parts; `tools` adds controls before the close button. |
 | `ConsoleShell.vue` | `portalName`、`landingPath`、`apiBase?`、`sections?`（`ConsoleSection`：`id`、`label`、`icon?`、`hint?`）；默认 slot 收到 `fetch`、`expire`、`section` | Portal 管理端页面外壳（ADR-0030）：1024px 起为深色侧栏导航（品牌、门户标识、`sections` 导航、管理员与退出），以下为顶栏加横向导航；当前区块记在 URL hash。未登录、过期与错误时显示登录卡片（宽屏左侧列出各区块的 `hint`）；状态与请求见 [AdminConsole.Shared](./AdminConsole.md#frontend)。A palette button beside sign-out steps through the 纸墨, 日知 and 明窗 [skins](#skins). |
 
 ### 导航与断点

@@ -15,12 +15,13 @@
         >
           <header class="cx-dialog-head">
             <h2 class="dialog-title">{{ title }}</h2>
+            <div v-if="$slots.tools" class="cx-dialog-tools"><slot name="tools" /></div>
             <CloseButton variant="quiet" aria-label="关闭" :disabled="locked" @click="close" />
           </header>
-          <div class="cx-dialog-body">
+          <div class="cx-dialog-body" :class="{ 'is-flush': flush }">
             <slot />
           </div>
-          <footer v-if="$slots.footer" class="cx-dialog-foot">
+          <footer v-if="$slots.footer" class="cx-dialog-foot" :class="{ 'is-flush': flush }">
             <slot name="footer" />
           </footer>
         </section>
@@ -41,7 +42,9 @@ const props = withDefaults(defineProps<{
   locked?: boolean
   /** A click on the backdrop closes the dialog. Off by default so a form is never lost by a stray click. */
   closeOnOverlay?: boolean
-}>(), { width: '520px', locked: false, closeOnOverlay: false })
+  /** Lets the content reach the dialog's edges and scroll its own parts. */
+  flush?: boolean
+}>(), { width: '520px', locked: false, closeOnOverlay: false, flush: false })
 
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement | null>(null)
@@ -128,6 +131,18 @@ function close() {
   line-height: 1.7;
 }
 
+.cx-dialog-body.is-flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cx-dialog-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
 .cx-dialog-foot {
   display: flex;
   justify-content: flex-end;
@@ -178,6 +193,14 @@ function close() {
 
   .cx-dialog-body {
     padding: 16px 18px;
+  }
+
+  .cx-dialog-body.is-flush {
+    padding: 0;
+  }
+
+  .cx-dialog-foot.is-flush {
+    flex-wrap: wrap;
   }
 
   .cx-dialog-foot {
