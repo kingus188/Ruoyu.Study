@@ -1017,6 +1017,31 @@ test('plain HTTP can start an extra batch without crypto.randomUUID',async()=>{
  assert.equal(h.state.error.value,'');h.dispose()
 })
 
+test('daily practice moves the same counter and bar on each answer while group totals stay unchanged', async () => {
+ let counted = 0
+ const h = harness((url, options) => {
+  if (url.includes('/today?')) return response({ ...snapshot(), dailyWords: { counted, target: 125 } })
+  if (url.includes('/next?')) return response({ status: 'question', question: { ...question, id: 'repeat-' + counted } })
+  if (url.includes('/answer?')) return response(score(['Wrong', 'Unknown', 'Correct'][counted++]))
+  return basic(url, options)
+ })
+ try {
+  await flush()
+  await h.state.start('daily')
+  for (const [index, choice] of ['b', null, 'a'].entries()) {
+   if (index) await h.state.next()
+   await h.state.answer(choice)
+   const html = layer(await rendered(h.state))
+   assert.ok(html.includes((index + 1) + ' / 125'))
+   assert.ok(html.includes('width:' + ((index + 1) * 100 / 125) + '%'))
+  }
+  await h.state.exit()
+  await flush()
+  assert.match(await rendered(h.state), /今日学习进度<\/span><b>3 \/ 125<\/b>/)
+  assert.equal(h.state.today.value.newWords.learned, 0)
+ } finally { h.dispose() }
+})
+
 test('the daily word count comes from dailyWords, keeps rising past the target and leaves unfinished words optional',async()=>{
  const modes=[]
  const h=harness((url,o)=>{

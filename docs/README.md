@@ -78,6 +78,7 @@ docs/
 | [ADR-0043 Learning analysis archive](./adr/0043-learning-analysis-archive.md) | Report ownership and portal integration |
 | [ADR-0044 Assign analysis exercises](./adr/0044-assign-analysis-exercises.md) | Versioned exercise links to ordinary homework |
 | [ADR-0045 Prevent duplicate worksheet and exam pages](./adr/0045-exact-page-deduplication.md) | Upload checks, archive ownership and indexed lookup |
+| [ADR-0050 Daily vocabulary progress](./adr/0050-daily-practice-count.md) | One word per daily answer and a fixed repetition count |
 | [ADR-0049 Portal MCP](./adr/0049-portal-mcp.md) | Single Ruoyu tool catalog and provider authorization |
 | [ADR-0029: Student-scoped AI Tutor state](./adr/0029-student-scoped-ai-tutor-state.md) | Approved student identity, conversation and memory ownership; integration and acceptance details are linked from the ADR |
 | [ADR-0030: Portal-hosted administration](./adr/0030-portal-hosted-administration.md) | Accepted: each Portal hosts its own SignaCore-admin console; Ruoyu.Admin and Storage Audit are retired step by step |

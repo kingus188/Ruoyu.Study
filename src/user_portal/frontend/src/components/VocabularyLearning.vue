@@ -14,7 +14,7 @@
             <div class="card-head">
               <span class="card-icon card-icon--book" aria-hidden="true"></span>
               <div class="card-title"><h2>今日任务</h2><small v-if="taskDate" class="card-date">{{ taskDate }}</small></div>
-              <span v-if="dailyProgress.total" class="card-percent" :style="{ '--pct': percent(dailyProgress.done, dailyProgress.total) }" aria-hidden="true">{{ percent(dailyProgress.done, dailyProgress.total) }}<small>%</small></span>
+              <span v-if="dailyProgress.total" class="card-percent" :style="{ '--pct': percent(dailyProgress.done, dailyProgress.total) }" aria-hidden="true">{{ displayPercent(dailyProgress.done, dailyProgress.total) }}<small>%</small></span>
             </div>
             <p v-if="teacherAdjusted" class="teacher-note">老师在 {{ teacherAdjusted }}调整了你的计划</p>
             <div class="meter">
@@ -498,7 +498,8 @@ function keyHints(kind: 'choice' | 'fill' | 'screening'): KeyHint[] {
 }
 const unavailableFinish = computed(() => finished.value === 'no-reviewable-due-cards' || finished.value === 'no-reviewable-words')
 const accuracy = computed(() => answered.value > 0 ? Math.round(answeredCorrect.value / answered.value * 100) : 0)
-const percent = (done: number, total: number) => total > 0 ? Math.min(100, Math.round(done / total * 100)) : 100
+const percent = (done: number, total: number) => total > 0 ? Math.min(100, done * 100 / total) : 100
+const displayPercent = (done: number, total: number) => done >= total ? 100 : Math.min(99, Math.round(percent(done, total)))
 // The result shows only on the options: correct gets a check, the chosen wrong one a cross.
 function optionMark(optionId: string) {
   if (qResult.value) return qResult.value.correctOptionId === optionId ? 'correct' : qSelected.value === optionId ? 'wrong' : ''
@@ -730,7 +731,7 @@ dialog.study { margin: 0; width: 100%; max-width: none; max-height: none; border
 }
 .study-progress-text b { margin-inline-start: auto; white-space: nowrap; }
 .study-progress .bar { height: 6px; background: color-mix(in srgb, var(--color-border) 75%, transparent); box-shadow: inset 0 1px 1px rgba(32, 43, 38, .06); }
-.study-progress .bar i { min-width: 6px; background: linear-gradient(90deg, var(--color-brand), var(--color-brand-lighter)); box-shadow: 0 0 10px -2px color-mix(in srgb, var(--color-brand-lighter) 70%, transparent); }
+.study-progress .bar i { min-width: 0; background: linear-gradient(90deg, var(--color-brand), var(--color-brand-lighter)); box-shadow: 0 0 10px -2px color-mix(in srgb, var(--color-brand-lighter) 70%, transparent); }
 .study-progress .bar[data-full] i { background: var(--color-accent-green); }
 /* Overflow starts at the reachable top; focused options keep their borders clear of the footer. */
 .study-main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; padding: 4px 16px 8px; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(10px, 2.6vh, 22px); overflow-y: auto; scroll-padding-block: 8px; animation: study-q 0.24s var(--ease-out-quart); }
