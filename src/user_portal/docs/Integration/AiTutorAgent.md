@@ -183,8 +183,6 @@ Chat JSON projects only `messages`, `reasoning`, optional `model`, UUID
 |---|---|---|
 | POST | `/chat` | 首轮发本轮消息；续聊追加 `conversationId`，由 AI Tutor 读取历史 |
 | GET | `/conversations` | 获取该学生的会话；包含可查询的未完成首轮 |
-| DELETE | `/conversations` | Soft-delete all conversations for the verified student; return `{ "deletedCount": n }` |
-| DELETE | `/conversations/{id}` | Hide one conversation for the verified student and return its `{ "id": "…" }`. An active turn in this conversation returns 409. A hidden, missing or foreign conversation returns 404. The same retention rules apply as for clearing history. |
 | GET | `/conversations/{id}` | 读取完成消息、原图和最近一次启动的执行状态 |
 | GET | `/executions/{id}` | 查询所属执行状态和未完成输入/部分回答 |
 | POST | `/executions/{id}/stop` | 停止指定执行；已经完成时返回真实完成状态 |
@@ -195,7 +193,7 @@ Chat JSON projects only `messages`, `reasoning`, optional `model`, UUID
 
 会话和执行 ID 使用 UUID。AI Tutor 的旧历史响应保持不变；BFF 在列表固定请求 `includeIncomplete=true`，详情固定请求 `execution=true`。执行状态为 `running`、`completed`、`interrupted`、`cancelled` 或 `failed`。完成执行的输入和答案已在历史中，不重复嵌入状态详情；未完成执行单独保留其输入和部分回答。
 
-History clearing forwards no browser body, cookies or ownership headers. The BFF rechecks the student association and sends a fixed provider `DELETE /api/v1/tutoring/conversations` with its verified owner. A successful JSON response must contain a nonnegative integer `deletedCount`; only that field is returned. `409 CONVERSATION_BUSY` means nothing was cleared because an answer is still active. The provider atomically marks all nondeleted owner conversations, including unfinished shells, with `deleted_at`; messages, images, executions, checkpoints and memory records remain stored. Deleted conversations and their executions cannot be read, continued or resumed, and automatic memories sourced from them become invalid, including late extraction results. User-corrected memories remain available. Deploy the compatible provider before the BFF and UI; rollback to a provider without deletion filtering would expose hidden history. This adds no Portal database, physical cleanup, retention policy, restore operation or cross-system student deletion.
+The Portal exposes only GET for the conversation list and detail. DELETE requests to either path return HTTP 405 without contacting AI Tutor, including requests from older clients with valid student access. AI Tutor must also omit both deletion routes. Conversations hidden by earlier versions remain hidden. Editing or deleting a tutoring memory leaves the saved conversation intact.
 
 AI Tutor 使用新增的 `agent_executions` 表持久化原请求、会话版本和状态；启动/恢复次序独立于状态更新时间，停止旧执行不会把旧问题变成当前问题。完成历史与执行完成状态在同一事务提交。历史版本已推进时不能恢复旧执行；已完成执行可复用结果而不再次调用模型。恢复入口沿用模型调用限流。
 

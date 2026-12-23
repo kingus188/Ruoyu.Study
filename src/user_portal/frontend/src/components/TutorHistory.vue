@@ -1,6 +1,6 @@
 <template>
   <!-- Docked beside the conversation on wide windows, a floating card on narrower desktops and a full page on phones. -->
-  <section id="tutor-history-list" ref="panel" class="tutor-history" :class="{ 'is-docked': docked }" aria-label="该学生的对话历史" :aria-busy="!!historyAction">
+  <section id="tutor-history-list" ref="panel" class="tutor-history" :class="{ 'is-docked': docked }" aria-label="该学生的对话历史" :aria-busy="historyLoading">
     <header v-if="docked" class="tutor-history-head">
       <strong>对话历史</strong>
       <button type="button" class="tutor-history-toggle tutor-history-fold" aria-label="收起对话历史" title="收起对话历史" aria-expanded="true" aria-controls="tutor-history-list" @click="$emit('fold')">
@@ -15,8 +15,8 @@
       <input v-model="keyword" type="search" placeholder="搜索对话" aria-label="按标题搜索对话" autocomplete="off" @keydown.esc="clearKeyword">
     </div>
     <div class="tutor-history-list">
-      <p v-if="historyError" class="ip-alert" role="alert">{{ historyError }} <button type="button" :disabled="!!historyAction" @click="refreshHistory">重新读取</button></p>
-      <div v-if="historyAction === 'list' && !conversations.length" class="tutor-history-wait">
+      <p v-if="historyError" class="ip-alert" role="alert">{{ historyError }} <button type="button" :disabled="historyLoading" @click="refreshHistory">重新读取</button></p>
+      <div v-if="historyLoading && !conversations.length" class="tutor-history-wait">
         <p class="tutor-sr" role="status">正在读取对话历史…</p>
         <i v-for="width in [78, 62, 84, 55]" :key="width" :style="{ width: `${width}%` }" aria-hidden="true"></i>
       </div>
@@ -25,12 +25,9 @@
       <template v-for="(group, index) in historyGroups" :key="`${index}:${group.label}`">
         <h3 class="tutor-history-group">{{ group.label }}</h3>
         <div v-for="item in group.items" :key="item.id" class="tutor-history-row" :class="{ 'is-current': item.id === conversationId, 'is-locked': busy && item.id !== conversationId }">
-          <button type="button" class="tutor-history-item" :disabled="busy || historyAction === 'delete'" :aria-current="item.id === conversationId ? 'true' : undefined"
+          <button type="button" class="tutor-history-item" :disabled="busy" :aria-current="item.id === conversationId ? 'true' : undefined"
             :title="busy && item.id !== conversationId ? '回答结束或停止后，可以切换对话' : item.title" @click="$emit('open', item.id)">
             <span>{{ item.title }}</span><time :datetime="item.updatedAt" :title="exactLabel(item.updatedAt)">{{ historyTime(group.label, item.updatedAt) }}</time>
-          </button>
-          <button type="button" class="tutor-history-action" :aria-label="`删除对话：${item.title}`" title="删除" :disabled="!canDeleteConversation" @click="$emit('remove', item.id)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></svg>
           </button>
         </div>
       </template>
@@ -44,8 +41,8 @@ import { clockLabel, exactLabel, momentLabel } from '@shared/utils/dateTime'
 import type { useAiTutor } from '../composables/useAiTutor'
 
 const props = defineProps<{ tutor: ReturnType<typeof useAiTutor>; docked: boolean }>()
-defineEmits<{ fold: []; fresh: []; open: [id: string]; remove: [id: string] }>()
-const { busy, conversations, conversationId, historyAction, historyError, refreshHistory, canDeleteConversation } = props.tutor
+defineEmits<{ fold: []; fresh: []; open: [id: string] }>()
+const { busy, conversations, conversationId, historyLoading, historyError, refreshHistory } = props.tutor
 
 /** A handful of rows is quicker to scan than to search. */
 const SEARCH_FROM = 7
@@ -96,32 +93,19 @@ const historyGroups = computed(() => {
 .tutor-history-note { padding: 14px 10px; color: var(--color-text-tertiary); line-height: 1.7; overflow-wrap: anywhere; }
 .tutor-history-wait { display: grid; gap: 22px; padding: 20px 10px; }
 .tutor-history-wait i { height: 12px; border-radius: 6px; background: var(--color-surface-subtle); animation: tutor-wait 1.3s ease-in-out infinite alternate; }
-.tutor-history-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: var(--radius-md); transition: background-color .16s ease, opacity .16s ease; }
+.tutor-history-row { position: relative; border-radius: var(--radius-md); transition: background-color .16s ease, opacity .16s ease; }
 .tutor-history-row:hover, .tutor-history-row:focus-within { background: var(--color-surface-subtle); }
 .tutor-history-row.is-current { background: var(--tutor-tint); }
 .tutor-history-row.is-current::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--color-brand); }
 .tutor-history-row.is-locked { opacity: .5; }
-.tutor-history-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 4px 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
+.tutor-history-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; cursor: pointer; }
 .tutor-history-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .tutor-history-item time { flex: none; color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tutor-history-item[aria-current="true"] span { font-weight: 600; color: var(--color-brand); }
-.tutor-history-action { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-tertiary); cursor: pointer; transition: opacity .16s ease, background-color .16s ease, color .16s ease; }
-.tutor-history-action:hover:not(:disabled) { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.tutor-history-action:disabled { opacity: .45; }
 button:disabled { cursor: default; }
 /* The docked column is narrow: dates sit under the title instead of squeezing it. */
 .is-docked .tutor-history-item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 54px; }
 .is-docked .tutor-history-item span { max-width: 100%; }
-/* With a mouse, 删除 takes the timestamp's place on the hovered or focused row, so titles keep the full width. */
-@media (hover: hover) and (pointer: fine) {
-  .tutor-history-row { grid-template-columns: minmax(0, 1fr); }
-  .tutor-history-item { padding-right: 12px; }
-  .tutor-history-item time { transition: opacity .16s ease; }
-  .tutor-history-action { position: absolute; top: 50%; right: 5px; width: 34px; height: 34px; transform: translateY(-50%); }
-  .tutor-history-row:not(:hover, :focus-within) .tutor-history-action { opacity: 0; }
-  .tutor-history:not(.is-docked) .tutor-history-row:is(:hover, :focus-within) time { opacity: 0; }
-  .is-docked .tutor-history-row:is(:hover, :focus-within) .tutor-history-item { padding-right: 42px; }
-}
 @media (max-width: 1023px) {
   .tutor-history-search input { height: 44px; font-size: 16px; }
   .tutor-history-item { min-height: 56px; }

@@ -28,7 +28,7 @@ Mistake callbacks use `GET` with the learning capability and an `Accept: applica
 
 Configure the same `SharedOriginals:PortalKey` (a secret of at least 32 characters) and `SharedOriginals:EnabledStudents:<index>` canonical student IDs in Student and User Portal. `StudentService:Url` must use HTTPS or loopback HTTP. Only User Portal's dedicated Student client sends the service key. User Portal adds `X-Ruoyu-Shared-Originals: 1` only to chat requests allowed to attach; removing a student from the list prevents new attachments but preserves existing reads while the key remains configured.
 
-Original callbacks have a separate limit of 96 per lease. A conversation detail, question asset, execution detail/stop or explicit resume gets a fresh lease for restoring existing images, not attaching new ones. Existing conversation requests bind the lease to that conversation; a new chat or an execution-only request binds once to the conversation selected by the trusted provider. Lists, soft-clear operations and stateless chats receive no original access.
+Original callbacks have a separate limit of 96 per lease. A conversation detail, question asset, execution detail/stop or explicit resume gets a fresh lease for restoring existing images, not attaching new ones. Existing conversation requests bind the lease to that conversation; a new chat or an execution-only request binds once to the conversation selected by the trusted provider. Lists and stateless chats receive no original access.
 
 ## Read behavior
 
@@ -67,7 +67,7 @@ Deploy BFF, frontend and AI Tutor as a compatible combination and configure priv
 
 ## Conversation collection (retired)
 
-Emenda retired AI Tutor conversation collection (Emenda schema v31, `mistake-http-v11`). The Portal no longer registers question operations, polls their status, stops them on history clear, saves conversation analyses or serves the `POST /api/ai-tutor/collection/authorize` callback; `AiTutorService:CollectMistakes` and `AiTutorService:CollectionKey` are no longer read. Conversation question metadata and question-level crops that AI Tutor keeps in its own history are still proxied for display.
+Emenda retired AI Tutor conversation collection (Emenda schema v31, `mistake-http-v11`). The Portal no longer registers question operations, polls their status, saves conversation analyses or serves the `POST /api/ai-tutor/collection/authorize` callback; `AiTutorService:CollectMistakes` and `AiTutorService:CollectionKey` are no longer read. Conversation question metadata and question-level crops that AI Tutor keeps in its own history are still proxied for display.
 
 For browser inspection without Playwright dependencies, build the student frontend, then run `PORT=5189 node tests/frontend/ai-tutor-learning.browser.cjs --serve`. Open `http://127.0.0.1:5189/`, choose 答疑, and send a text question. The synthetic conversation links a text-only mistake source; inspect the source drawer at mobile and desktop widths. This fixture serves the actual production build with loopback-only synthetic authentication/data; it is not live business acceptance. The ordinary harness retains its existing multi-image batch submission assertions.
 

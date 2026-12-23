@@ -114,13 +114,12 @@ public sealed class Shared42IntegratedProbePortal
         Assert.Contains(Assert.Single(modelWrites), rejectedStatuses);
         File.WriteAllText(At("model-done"), ""); await Wait("emenda-ready");
         factory.Services.GetRequiredService<IConfiguration>()["SharedOriginals:EnabledStudents:0"] = null;
-        await Restore(first); await Restore(second);
         using var clear = await browser.DeleteAsync(root+"conversations"+query,timeout.Token);
-        Assert.Equal(HttpStatusCode.OK,clear.StatusCode);
-        Assert.Equal(2,(await clear.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("deletedCount").GetInt32());
+        Assert.Equal(HttpStatusCode.MethodNotAllowed,clear.StatusCode);
         foreach (var id in new[]{first,second}) {
-            using var missing=await browser.GetAsync(root+"conversations/"+id+query,timeout.Token);
-            Assert.Equal(HttpStatusCode.NotFound,missing.StatusCode);
+            using var deletion = await browser.DeleteAsync(root+"conversations/"+id+query,timeout.Token);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed,deletion.StatusCode);
+            await Restore(id);
         }
         File.WriteAllText(At("portal-done"),"");
     }

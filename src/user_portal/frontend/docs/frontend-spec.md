@@ -120,7 +120,7 @@ src/user_portal/frontend/src/
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # 答疑（真实题目 / 图片与增量详细解答）
 │   ├── DailyModules.vue             # 日常页模块卡片（背单词、听课文可切换；每日知识点即将上线）
-│   ├── TutorHistory.vue             # 对话历史（宽屏停靠、窄桌面浮层、手机整页；搜索与删除）
+│   ├── TutorHistory.vue             # Searchable conversation history for desktop and mobile
 │   ├── TutorRecents.vue             # 答疑空页面的最近三次对话
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
 │   ├── AiTutorMemories.vue          # 辅导记忆查看、原文核对、更正和确认删除

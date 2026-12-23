@@ -212,8 +212,6 @@ public sealed class AiTutorStudentTests
     [InlineData("chat?studentId=other", "POST", "{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}")]
     [InlineData("conversations", "GET", null)]
     [InlineData("conversations?studentId=other", "GET", null)]
-    [InlineData("conversations", "DELETE", null)]
-    [InlineData("conversations?studentId=other", "DELETE", null)]
     [InlineData("executions/33333333-3333-3333-3333-333333333333/stop?studentId=other", "POST", "{}")]
     [InlineData("executions/33333333-3333-3333-3333-333333333333/resume?studentId=other", "POST", "{}")]
     public async Task StateAndChat_DenyUnownedStudentsBeforeProvider(string path, string method, string? body)
@@ -259,55 +257,17 @@ public sealed class AiTutorStudentTests
         }
     }
 
-    [Fact]
-    public async Task DeleteConversation_VerifiesStudentAndProjectsTheRequestedId()
-    {
-        using var f = Factory(); using var client = f.CreateClient();
-        var path = $"conversations/{Conversation}";
-        using var denied = await client.SendAsync(Request(path + "?studentId=other", HttpMethod.Delete));
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Handler.Calls);
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response($"{{\"id\":\"{Conversation}\",\"extra\":true}}"));
-        using var success = await client.SendAsync(Request(path + "?studentId=" + Student, HttpMethod.Delete));
-        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
-        Assert.Equal($"{{\"id\":\"{Conversation}\"}}", await success.Content.ReadAsStringAsync());
-        var call = Assert.Single(f.Handler.Calls);
-        Assert.Equal(HttpMethod.Delete, call.Original.Method);
-        Assert.Equal("/prefix/api/v1/tutoring/" + path, call.Uri.AbsolutePath);
-        Assert.StartsWith("ruoyu:student:", call.Headers["X-Agent-Owner"]);
-        Assert.False(call.Headers.ContainsKey("X-Ruoyu-Learning-Token")); Assert.Empty(call.Body);
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response($"{{\"id\":\"{Execution}\"}}"));
-        using var mismatch = await client.SendAsync(Request(path + "?studentId=" + Student, HttpMethod.Delete));
-        Assert.Equal(HttpStatusCode.BadGateway, mismatch.StatusCode);
-    }
-
-    [Fact]
-    public async Task ClearHistory_UsesVerifiedOwnerAndOnlyProjectsDeletedCount()
-    {
-        using var f = Factory(); using var client = f.CreateClient();
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"deletedCount\":2,\"secret\":\"do-not-forward\"}"));
-        using var response = await client.SendAsync(Request("conversations?studentId=" + Student, HttpMethod.Delete));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("{\"deletedCount\":2}", await response.Content.ReadAsStringAsync());
-        var call = Assert.Single(f.Handler.Calls);
-        Assert.Equal(HttpMethod.Delete, call.Original.Method);
-        Assert.EndsWith("/api/v1/tutoring/conversations", call.Uri.ToString());
-        Assert.Equal("ruoyu:student:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Student))), call.Headers["X-Agent-Owner"]);
-        Assert.False(call.Headers.ContainsKey("Cookie"));
-        Assert.Empty(call.Body);
-    }
-
     [Theory]
-    [InlineData(409, "{\"error\":{\"code\":\"CONVERSATION_BUSY\",\"message\":\"Stop first\"}}", 409)]
-    [InlineData(200, "{\"deletedCount\":-1}", 502)]
-    [InlineData(200, "{\"deletedCount\":\"1\"}", 502)]
-    [InlineData(200, "{\"deletedCount\":1.5}", 502)]
-    [InlineData(200, "{}", 502)]
-    public async Task ClearHistory_ValidatesResultsAndPreservesBusyStatus(int upstreamStatus, string body, int expected)
+    [InlineData("conversations")]
+    [InlineData("conversations/" + Conversation)]
+    public async Task ConversationHistory_RejectsDeletionWithoutContactingProvider(string path)
     {
         using var f = Factory(); using var client = f.CreateClient();
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(body, upstreamStatus));
-        using var response = await client.SendAsync(Request("conversations?studentId=" + Student, HttpMethod.Delete));
-        Assert.Equal(expected, (int)response.StatusCode);
+        using var request = Request(path + "?studentId=" + Student, HttpMethod.Delete);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Empty(f.Handler.Calls);
+        f.Mistakes.VerifyNoOtherCalls();
     }
 
     [Fact]

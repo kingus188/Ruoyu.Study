@@ -71,21 +71,6 @@ public sealed class AiTutorQuestionTests
     }
 
     [Fact]
-    public async Task ClearForwardsTutorResultsWithoutCallingTheMistakeService()
-    {
-        // Conversation collection was retired (Emenda mistake-http-v11): clearing history has no mistake task to stop.
-        using var f = Factory(); using var client = f.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AiTutorFactory.Token());
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"error\":{\"code\":\"CONVERSATION_BUSY\",\"message\":\"Busy\"}}", 409));
-        using var busy = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{\"deletedCount\":1}"));
-        using var cleared = await client.DeleteAsync($"/api/ai-tutor/tutoring/conversations?studentId={Student}");
-        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
-        f.Mistakes.VerifyNoOtherCalls();
-    }
-
-    [Fact]
     public async Task History_ProjectsSourceBasedMetadataAndDropsUnknownPrivateFields()
     {
         using var f = Factory(); using var client = f.CreateClient();

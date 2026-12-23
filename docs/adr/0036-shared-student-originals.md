@@ -15,7 +15,7 @@ Student 管受管原图的字节和稳定标识，同一学生、相同原始字
 
 - 对学生白名单启用写入。Student 的受管读写、Portal 的授权转发、ai-tutor 的引用读取与 Emenda 的受保护来源必须先配套。退出白名单只停止新写，不得撤销已存在记录所需的读能力。
 - 只有在学生服务确认对象可读、合法持有关系已建立后，消费方才保存原图引用。跨库失败宁可暂时多保留，也不能把“上次请求超时”解释成“没有引用”并删图。
-- 上传与错题等业务状态照各自契约处理。清空聊天仍是软删除；原图零引用后的物理回收、历史软删除记录是否追溯不在本次默认行为中。备份、上传暂存与合法派生图不计入正式原图个数。
+- The Portal and AI Tutor do not allow conversation deletion. References from conversations hidden by earlier versions remain in place. Zero-reference garbage collection and retroactive retention changes remain out of scope. Upload and mistake records follow their own lifecycles. Backups, staged uploads and derived images do not count as separate originals.
 - 生产切换前分别备份数据库和对象，核对旧对象的全部持有者。历史迁移需要同一学生、同一会话的已核实持有关系；仅有相同哈希不能将对象挂到该学生名下。产生新格式后，回滚目标必须能读旧内联图与新引用。
 
-本地验证入口：[Student、Portal、ai-tutor 跨进程探针](../../tests/integration/scripts/shared-originals/run.py)。模型使用测试替身；持有关系使用隔离 PostgreSQL，原图使用临时文件存储。清空后保留期见 [PD-018](../pending-decisions.md#pd-018-清空聊天后的受管原图保留期)。
+The [cross-process probe](../../tests/integration/scripts/shared-originals/run.py) uses a model stub, an isolated PostgreSQL database for references and temporary image storage. It checks that rejected deletion requests leave both conversations and their original images accessible. For retention of images from previously hidden conversations, see [PD-018](../pending-decisions.md#pd-018-清空聊天后的受管原图保留期).

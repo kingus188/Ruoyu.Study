@@ -16,7 +16,7 @@
       @dragenter="trackDrag" @dragover="trackDrag" @dragleave="leaveDrag" @drop="dropImage"
     >
       <TutorHistory v-if="historyOpen" ref="historyPanel" :tutor="tutor" :docked="docked" :inert="confirmingExit"
-        @fold="toggleHistory" @fresh="newQuestion" @open="openConversation" @remove="removeFromHistory" />
+        @fold="toggleHistory" @fresh="newQuestion" @open="openConversation" />
       <div class="tutor-main">
       <header class="tutor-bar" :inert="confirmingExit">
         <CloseButton v-if="!desktop" variant="quiet" aria-label="退出答疑" data-tutor-exit @click="requestExit" />
@@ -213,7 +213,7 @@ function lockScroll(lock: boolean) {
   if (lock) openModal(); else closeModal()
 }
 const { phase, elapsedSeconds, busy, draft, messages, previews, error, memoryNotice, announcement, available, canSend, canRetry, historyProblem,
-  status, reset, restorePending, reconnect, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, historyAction, refreshHistory, loadConversation, refreshExecution, deleteConversation } = props.tutor
+  status, reset, restorePending, reconnect, forgetPending, stop, send, retry, selectImages, previewFailed, removeImage, conversations, conversationId, execution, historyLoading, refreshHistory, loadConversation, refreshExecution } = props.tutor
 const { visible: sourceVisible, loading: sourceLoading, error: sourceError, record: sourceRecord, open: openMistakeSource, close: closeMistakeSource }
   = useTutorMistakeSource(toRef(props, 'sessionKey'), computed(() => props.studentId || null), apiFetch)
 const { notice: questionNotice, loadingImage: questionImageLoading, openImages: openQuestionImages } = useTutorQuestions(
@@ -256,10 +256,6 @@ function closeHistoryOutside(event: PointerEvent) {
   if (historyPanel.value?.panel?.contains(event.target) || event.target.closest('.tutor-history-toggle')) return
   showHistory.value = false
 }
-async function removeFromHistory(id: string) {
-  const wasCurrent = id === conversationId.value
-  if (await deleteConversation(id) && wasCurrent && !conversationId.value) showHistory.value = false
-}
 async function toggleHistory() {
   if (docked.value) {
     folded.value = !folded.value
@@ -274,10 +270,10 @@ async function openConversation(id: string) { following = true; await loadConver
 // Only one list request runs at a time. A read asked for meanwhile follows it, so the newest reply is never missed.
 let historyStale = false
 function readHistory() {
-  if (historyAction.value) historyStale = true
+  if (historyLoading.value) historyStale = true
   else void refreshHistory()
 }
-watch(historyAction, action => { if (!action && historyStale) { historyStale = false; void refreshHistory() } })
+watch(historyLoading, loading => { if (!loading && historyStale) { historyStale = false; void refreshHistory() } })
 // The list loads with the page, then again once a new conversation is saved or a reply finishes.
 onMounted(readHistory)
 watch([conversationId, busy], ([id, working]) => {
