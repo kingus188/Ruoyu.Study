@@ -76,7 +76,9 @@
       </template>
     </div>
     <footer>
-      <p v-if="p.error && !blank" class="ip-alert" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="p.retryAction()">重试</button></p>
+      <p v-if="p.error && !blank" class="ip-alert" role="alert">{{ p.error }} <button v-if="p.retryAction" :disabled="p.busy" @click="act('again', p.retryAction)">重试</button></p>
+      <!-- A retry takes its own button away with the message, so the wait shows in the same place. -->
+      <p v-if="p.busy && !loading" :class="pending === 'again' ? 'ip-loading' : 'sr-only'" role="status">正在读取…</p>
       <template v-if="p.page === 'pick'">
         <div v-if="p.confirming" class="confirm" role="group" aria-labelledby="practice-replace-title">
           <p class="confirm-text"><b id="practice-replace-title">{{ p.session?.nextQuestion ? '上次练习还没做完' : '替换上次练习？' }}</b>开始新练习将替换上一次的答题和订正记录。</p>
@@ -147,11 +149,9 @@ function act(name: string, action: () => void) {
 watch(() => p.busy, busy => { if (!busy) pending.value = '' })
 // 练下一单元 opens the picker with a unit already chosen, which may sit below the fold.
 const scroller = ref<HTMLElement | null>(null)
-watch(() => p.units, async units => {
-  if (!units.length) return
-  await nextTick()
-  if (p.selectedUnitId) scroller.value?.querySelector('.unit.selected')?.scrollIntoView({ block: 'nearest' })
-})
+watch(() => p.selectedUnitId, id => {
+  if (id) scroller.value?.querySelector('.unit.selected')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 // The confirmation replaces the start button, so focus moves into it and back on cancel.
 const cancelReplace = ref<HTMLButtonElement | null>(null), startButton = ref<HTMLButtonElement | null>(null)
 watch(() => p.confirming, async open => { if (open) { await nextTick(); cancelReplace.value?.focus() } })

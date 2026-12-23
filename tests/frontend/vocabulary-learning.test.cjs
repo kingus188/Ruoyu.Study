@@ -1153,6 +1153,8 @@ test('the unit practice summary shows the first-pass rate and groups missed word
  assert.equal(failed.match(/role="alert"/g).length,1)
  const waiting=await render({page:'pick',units:[],session:null,busy:true})
  assert.match(waiting,/is-bone/);assert.match(waiting,/role="status">正在读取…/)
+ const starting=await render({page:'pick',units,session:null,selectedUnitId:'a',busy:true})
+ assert.equal(starting.match(/role="status">正在读取…/g).length,1,'a wait with units on screen is announced once')
  const done=await render({page:'pick',bookId:'book',selectedUnitId:'',units,session:session(null)})
  assert.match(done,/class="unit-tag">上次练习</)
  assert.doesNotMatch(await render({page:'pick',bookId:'other',selectedUnitId:'',units,session:session(null)}),/unit-tag/,'another book shows no marker')
