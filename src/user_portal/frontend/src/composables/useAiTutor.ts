@@ -670,7 +670,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   }
   async function loadConversation(id: string, preserveInput = false, recoveryId?: string) {
     if (!studentId || !available.value || busy.value || !uuid(id) || (historyAction.value === 'delete' && !preserveInput)) return
-    if (!preserveInput) reset()
+    // An unsent question and its photos stay in the composer while the student looks through saved conversations.
+    if (!preserveInput) reset(true)
     const own = operation()
     own.recoveryId = recoveryId
     try {

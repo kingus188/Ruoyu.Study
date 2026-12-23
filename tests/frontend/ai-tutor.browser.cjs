@@ -11,6 +11,7 @@ let browser, base, checks = 0, nextReply = {}, gates = [], chats = [], disconnec
 function check(condition, message) { assert.ok(condition, message); checks++ }
 const conversations = new Map(), executions = new Map(), resumed = []
 const viewers = new Map()
+let historyGate
 const sse = (event, data) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
 function streamHeaders(res, run) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform',
@@ -109,6 +110,8 @@ async function serveTutor(req, res, url, json) {
     }
     assert.equal(req.method, 'GET')
     if (!id) {
+      const gate = historyGate; historyGate = undefined
+      if (gate) await gate
       const rows = [...conversations.values()].filter(c => c.studentId === studentId && !c.hidden)
       return json(rows.map(c => ({ id: c.id, title: c.title || 'Fixture', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' })))
     }
@@ -198,6 +201,8 @@ async function open(width, height, empty = false, keyboard = false) {
 async function click(page, selector) { await page.locator(selector).evaluate(el => el.click()) }
 async function settle(page) { await page.locator('[data-tutor-send]').waitFor({ state: 'visible' }); await page.waitForFunction(() => !document.querySelector('[data-tutor-stop]')) }
 async function send(page, value) { await page.locator('#ai-tutor-input').fill(value); await click(page, '[data-tutor-send]'); await settle(page) }
+// Wide windows keep the history docked open; elsewhere it opens from the toolbar.
+async function openHistory(page) { if (!await page.locator('#tutor-history-list').count()) await page.locator('.tutor-history-toggle').click() }
 async function noOverflow(page) {
   check(await page.evaluate(() => {
     const layer = document.querySelector('[data-ai-tutor]'), thread = document.querySelector('.tutor-thread')
@@ -243,6 +248,109 @@ async function verifyReturn(page, reopen) {
   await reset(page)
 }
 async function reset(page) { await click(page, '[data-tutor-new]'); await page.waitForFunction(() => !document.querySelector('.tutor-message')) }
+/** Copying, one-tap follow-ups, pasted and dropped photos, the length notice, following growth, recents and history search. */
+async function verifyConversationTools() {
+  const page = await open(1440, 700)
+  await page.evaluate(() => { document.addEventListener('copy', () => { window.__copied = document.activeElement.value }, true) })
+  const reply = '### 第一步\n\n' + '已知 $x+1=3$，移项。\n\n'.repeat(20) + '**答：$x=2$。**'
+  nextReply = { text: reply }
+  await send(page, '怎么移项？')
+  await page.locator('.tutor-answer .katex').first().waitFor()
+  await page.waitForFunction(() => { const el = document.querySelector('.tutor-thread'); return el.scrollHeight > el.clientHeight + 200 && el.scrollHeight - el.scrollTop - el.clientHeight < 2 })
+  check(await page.locator('[data-tutor-jump]').count() === 0, 'late formula rendering does not leave the reader behind')
+  await click(page, '[data-tutor-copy]')
+  await page.getByRole('button', { name: '已复制' }).waitFor()
+  check(await page.evaluate(() => window.__copied) === reply, 'copy takes the original answer text')
+  const follow = page.getByRole('group', { name: '接着问' })
+  await page.locator('#ai-tutor-input').fill('自己的问题')
+  check(await follow.getByRole('button').first().isDisabled(), 'a follow-up never replaces a typed draft')
+  await page.locator('#ai-tutor-input').fill('')
+  const label = await follow.getByRole('button').first().innerText(), before = chats.length
+  await follow.getByRole('button').first().click(); await settle(page)
+  check(chats.length === before + 1 && chats.at(-1).messages[0].content === label && !!chats.at(-1).conversationId, 'a follow-up sends exactly its visible words in the same conversation')
+  check(await follow.count() === 1 && await page.locator('[data-tutor-copy]').count() === 2, 'only the newest answer offers follow-ups')
+  await page.locator('[data-tutor-file]').setInputFiles({ name: 'staged.png', mimeType: 'image/png', buffer: png })
+  await page.locator('.tutor-preview').waitFor()
+  check(await follow.getByRole('button').first().isDisabled(), 'a staged photo holds the follow-ups back')
+  await click(page, '[data-tutor-remove]')
+  check(await follow.getByRole('button').first().isEnabled(), 'removing the photo offers the follow-ups again')
+  await reset(page)
+  await page.locator('#ai-tutor-input').fill('还没发送的问题')
+  await page.locator('[data-tutor-file]').setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: png })
+  await page.locator('.tutor-error').waitFor()
+  await click(page, '[data-tutor-new]')
+  check(await page.locator('.tutor-error').count() === 0 && await page.locator('#ai-tutor-input').inputValue() === '还没发送的问题', 'dismissing an error before the first question keeps the draft')
+  await page.locator('.tutor-history-item').first().click(); await page.locator('.tutor-message').first().waitFor()
+  check(await page.locator('#ai-tutor-input').inputValue() === '还没发送的问题', 'opening a saved conversation keeps the draft')
+  await reset(page)
+  await page.locator('.tutor-history-fold').focus(); await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.activeElement?.matches('.tutor-bar .tutor-history-toggle'))
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.activeElement?.matches('.tutor-history-fold'))
+  check(true, 'folding and reopening the history from the keyboard keeps the focus on its toggle')
+  // The list read that starts with the new conversation is still running when its reply finishes.
+  await page.locator('#tutor-history-list[aria-busy="false"]').waitFor()
+  const listReads = () => requests.filter(item => item.method === 'GET' && item.path === '/api/ai-tutor/tutoring/conversations').length
+  const readsReach = async count => { for (let i = 0; i < 100 && listReads() < count; i++) await page.waitForTimeout(50); return listReads() === count }
+  let releaseList; historyGate = new Promise(resolve => { releaseList = resolve })
+  const readsBefore = listReads()
+  nextReply = { gate: true }
+  await page.locator('#ai-tutor-input').fill('历史还在读取'); await click(page, '[data-tutor-send]')
+  check(await readsReach(readsBefore + 1), 'a new conversation reads the list while its reply is still arriving')
+  gates.shift()(); await settle(page)
+  check(listReads() === readsBefore + 1, 'only one list request runs at a time')
+  releaseList()
+  await page.waitForFunction(count => document.querySelectorAll('.tutor-history-item').length === count, [...conversations.values()].filter(item => !item.hidden).length)
+  check(await readsReach(readsBefore + 2), 'a reply that finishes meanwhile reads the list once more')
+  await reset(page)
+  await page.locator('#ai-tutor-input').evaluate((el, bytes) => {
+    const file = new File([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))], 'paste.png', { type: 'image/png' })
+    const paste = text => { const data = new DataTransfer(); data.items.add(file); if (text) data.setData('text/plain', text); return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })) }
+    window.__pasted = [paste('文档里的文字'), paste('')]
+  }, png.toString('base64'))
+  await page.locator('.tutor-preview').waitFor()
+  check(await page.evaluate(() => window.__pasted.join()) === 'true,false', 'a screenshot becomes a photo while copied document text still pastes as text')
+  const drag = (type, files) => page.locator('.tutor-main').evaluate((el, { type, files, bytes }) => {
+    const data = new DataTransfer()
+    if (files) data.items.add(new File([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))], 'drop.png', { type: 'image/png' })); else data.setData('text/plain', 'x')
+    return el.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
+  }, { type, files, bytes: png.toString('base64') })
+  check(await drag('dragenter', false) && await page.locator('.tutor-drop').count() === 0, 'dragged text keeps the browser default')
+  await drag('dragenter', true); await page.locator('.tutor-drop').waitFor()
+  await drag('drop', true); await page.locator('.tutor-preview').nth(1).waitFor()
+  check(await page.locator('.tutor-drop').count() === 0, 'a photo dropped anywhere on the page is staged')
+  await page.locator('#ai-tutor-input').fill('字'.repeat(2003))
+  check(await page.locator('.tutor-count').innerText() === '超出 3 字', 'the field says when a question is too long')
+  await reset(page)
+  await page.locator('#ai-tutor-input').fill('')
+  const titles = Array.from({ length: 8 }, (_, i) => i ? `练习 ${i}` : '浮力实验')
+  for (const title of titles) { const id = randomUUID(); conversations.set(id, { id, studentId: students[0].id, title, messages: [] }) }
+  await page.reload(); await page.getByRole('button', { name: '答疑', exact: true }).click()
+  await page.getByRole('searchbox', { name: '按标题搜索对话' }).fill('浮力')
+  check(await page.locator('.tutor-history-item').count() === 1, 'the history filters by title')
+  await page.keyboard.press('Escape')
+  check(await page.locator('.tutor-history-item').count() > 1, 'Escape clears the search before anything folds')
+  check(await page.locator('.tutor-recents').count() === 0, 'recent conversations are not repeated beside the docked list')
+  await page.getByRole('button', { name: '收起对话历史' }).click()
+  check(await page.locator('.tutor-recent').count() === 3, 'the folded page offers the latest conversations')
+  await page.reload(); await page.getByRole('button', { name: '答疑', exact: true }).click(); await page.locator('.tutor-recent').first().waitFor()
+  check(await page.locator('#tutor-history-list').count() === 0, 'folding the history is remembered in this browser')
+  await page.close(); conversations.clear()
+  // Phones: the list covers the conversation, so it must leave even when the opened reply is unfinished.
+  const id = randomUUID(), executionId = randomUUID()
+  const execution = { id: executionId, conversationId: id, inputs: [{ role: 'user', content: '没答完的题' }], answer: '部分', status: 'interrupted' }
+  conversations.set(id, { id, studentId: students[0].id, title: '没答完的题', messages: [], execution }); executions.set(executionId, execution)
+  for (let i = 0; i < 2; i++) { const other = randomUUID(); conversations.set(other, { id: other, studentId: students[0].id, title: `旧题 ${i}`, messages: [] }) }
+  const phone = await open(360, 560)
+  await phone.locator('.tutor-recent').nth(2).waitFor()
+  await phone.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  check(await phone.locator('.tutor-thread').evaluate(el => el.scrollTop) === 0, 'recent conversations never scroll the welcome out of view')
+  await openHistory(phone)
+  await phone.locator('.tutor-history-item').filter({ hasText: '没答完的题' }).click()
+  await phone.locator('[data-tutor-retry]').waitFor()
+  check(await phone.locator('#tutor-history-list').count() === 0, 'opening an unfinished conversation uncovers it on a phone')
+  await phone.close(); conversations.clear(); executions.clear()
+}
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH4cAAAAASUVORK5CYII=', 'base64')
 async function screenshot(page, name) {
   if (!process.env.PROTOTYPE_SCREENSHOT_DIR) return
@@ -258,15 +366,23 @@ async function screenshot(page, name) {
     const target = conversations.get([...executions.values()].at(-1).conversationId)
     target.title = '第一道练习'
     await page.locator('#ai-tutor-input').fill('未提交的草稿')
-    await page.locator('.tutor-history-toggle').click()
+    // The fixture renamed the conversation after the docked list was read; opening the list reads it again.
+    if (width === 1440) await page.locator('.tutor-history-toggle').click()
+    await openHistory(page)
     const remove = page.getByRole('button', { name: '删除对话：第一道练习', exact: true })
     await remove.click()
     await page.locator('.tutor-intro').waitFor()
     check(target.hidden && target.messages.length === 2 && await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'single deletion opens a fresh chat and retains the draft')
-    await page.locator('.tutor-history-toggle').click()
+    await openHistory(page)
     await page.getByText('还没有保存的对话。', { exact: true }).waitFor()
+    if (width === 1440) {
+      await click(page, '[data-tutor-new]')
+      check(await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'the docked 新对话 keeps a draft that was never sent')
+      await page.locator('#ai-tutor-input').fill('')
+    } else await page.locator('.tutor-history-toggle').click()
     await page.close()
   }
+  await verifyConversationTools()
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
     const page = await open(width, height)
     await noOverflow(page)
@@ -293,13 +409,18 @@ async function screenshot(page, name) {
     const newChat = await page.locator('[data-tutor-new]').boundingBox()
     if (width < 1024) {
       const exitButton = await page.locator('[data-tutor-exit]').boundingBox()
-      check(exitButton.y === newChat.y && historyButton.y >= newChat.y + newChat.height &&
-        historyButton.x === exitButton.x && historyButton.x + historyButton.width === newChat.x + newChat.width,
-        'mobile history spans the row below exit and new conversation')
+      check(exitButton.y === newChat.y && exitButton.y === historyButton.y && exitButton.x < historyButton.x && historyButton.x + historyButton.width <= newChat.x,
+        'exit, history and new conversation share one mobile row')
+    } else if (width >= 1280) {
+      check(await page.locator('.tutor-history.is-docked').isVisible() && newChat.y > historyButton.y, 'wide desktop docks the history with its new conversation button')
     } else {
       check(Math.abs(historyButton.y + historyButton.height / 2 - newChat.y - newChat.height / 2) < 2, 'desktop history and new conversation share one toolbar')
     }
-    if (width === 1440) check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'desktop conversation uses the wider reading column')
+    if (width === 1440) {
+      await page.locator('.tutor-history-toggle').click()
+      check((await page.locator('.tutor-field').boundingBox()).width >= 1000, 'folding the history gives the conversation the wider reading column')
+      await page.locator('.tutor-history-toggle').click()
+    }
     check(await page.locator('.tutor-message--assistant [data-tutor-typing]').isVisible(), 'typing indicator appears inside the reply before the first bytes')
     check(await page.locator('[data-tutor-typing]').innerText().then(text => text.includes('正在等待解答') && text.includes('已等待')), 'waiting status and elapsed time are visible without reasoning output')
     check(await page.locator('[data-tutor-reasoning]').count() === 0, 'no summary is invented while waiting')
@@ -543,7 +664,7 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     nextReply = { chunks: [event('reasoning', '先读题。'), event('reasoning', '再列式。'), event('reasoning', '检查单位。'), event('text', '答：x = 2。𠮷😀')] }
     await page.locator('#ai-tutor-input').fill('Leave while streaming'); await click(page, '[data-tutor-send]')
     await page.locator('.tutor-reasoning-excerpt').filter({ hasText: '先读题。' }).waitFor()
-    await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '2000px'; el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
+    await page.locator('.tutor-thread').evaluate(el => { el.style.paddingBottom = '2000px'; for (const top of [900, 0]) { el.scrollTop = top; el.dispatchEvent(new Event('scroll')) } })
     await page.locator('[data-tutor-jump]').waitFor()
     await click(page, '[data-tutor-jump]')
     await page.waitForFunction(() => { const el = document.querySelector('.tutor-thread'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80 })

@@ -35,6 +35,9 @@ onUnmounted(() => cancelAnimationFrame(frame))
 .tutor-answer :deep(.tutor-mistake-source:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .tutor-answer :deep(p), .tutor-answer :deep(ul), .tutor-answer :deep(ol), .tutor-answer :deep(blockquote), .tutor-answer :deep(pre), .tutor-answer :deep(table) { margin: .75em 0; }
 .tutor-answer :deep(h1), .tutor-answer :deep(h2), .tutor-answer :deep(h3), .tutor-answer :deep(h4), .tutor-answer :deep(h5), .tutor-answer :deep(h6) { font-family: var(--font-sans); font-size: 1.08em; font-weight: 650; line-height: 1.6; letter-spacing: .01em; margin: 1.35em 0 .45em; color: var(--color-text-primary); }
+/* Steps are the landmarks of a solution: a short brand bar makes them easy to find while scrolling back. */
+.tutor-answer :deep(:is(h1, h2, h3)) { position: relative; padding-inline-start: 14px; font-size: 1.12em; }
+.tutor-answer :deep(:is(h1, h2, h3)::before) { content: ''; position: absolute; inset-inline-start: 0; top: .34em; width: 4px; height: .95em; border-radius: 2px; background: var(--color-brand); }
 .tutor-answer :deep(strong) { font-weight: 650; color: var(--color-text-primary); }
 .tutor-answer :deep(li::marker) { color: var(--color-brand-lighter); font-weight: 600; }
 .tutor-answer :deep(.tutor-answer-block:first-child > :first-child) { margin-top: 0; }

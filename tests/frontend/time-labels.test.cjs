@@ -70,7 +70,7 @@ test('record cards and details use the same labels', () => {
 })
 
 test('tutor history rows under 今天 and 昨天 show the time alone', () => {
-  const text = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/AiTutor.vue'), 'utf8')
+  const text = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/components/TutorHistory.vue'), 'utf8')
   assert.match(text, /\{\{ historyTime\(group\.label, item\.updatedAt\) \}\}<\/time>/)
   const source = text.match(/const historyTime = [^\n]+/)[0].replace(/^const historyTime = /, '').replace(/\(group: string, value: string\)/, '(group, value)')
   const historyTime = vm.runInNewContext(`(${source})`, { clockLabel, momentLabel })
@@ -123,7 +123,8 @@ test('time elements beside short labels carry the exact moment as a tooltip', ()
     'src/ruoyu.common/frontend/shared/components/data/NotebookPhotoTasks.vue': 1,
     'src/user_portal/frontend/src/components/RecordDetail.vue': 1,
     'src/user_portal/frontend/src/components/HomeworkDetail.vue': 3,
-    'src/user_portal/frontend/src/components/AiTutor.vue': 1,
+    'src/user_portal/frontend/src/components/TutorHistory.vue': 1,
+    'src/user_portal/frontend/src/components/TutorRecents.vue': 1,
     'src/user_portal/frontend/src/components/AiTutorMemories.vue': 1,
     'src/teacher_portal/frontend/src/components/NormalHomeworkReviewModal.vue': 1,
   }

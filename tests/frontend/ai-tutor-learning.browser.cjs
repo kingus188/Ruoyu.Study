@@ -116,7 +116,7 @@ if (serveOnly) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${server.address().port}`
   browser = await chromium.launch({ headless: true })
-  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1200, height: 900 }]) {
     const page = await browser.newPage({ viewport, timezoneId: 'Asia/Shanghai' })
     await page.clock.setFixedTime(new Date('2026-12-01T00:00:00Z'))
     page.on('pageerror', error => errors.push(error.message))

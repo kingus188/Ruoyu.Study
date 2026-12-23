@@ -40,5 +40,5 @@ test('an unknown check-in number is a quiet dash, never a zero', () => {
 })
 
 test('the tutor history offers to read the list again after a failure', () => {
-  assert.match(template(student + 'AiTutor.vue'), /v-if="historyError" class="ip-alert" role="alert">\{\{ historyError \}\} <button type="button" :disabled="!!historyAction" @click="refreshHistory">/)
+  assert.match(template(student + 'TutorHistory.vue'), /v-if="historyError" class="ip-alert" role="alert">\{\{ historyError \}\} <button type="button" :disabled="!!historyAction" @click="refreshHistory">/)
 })
