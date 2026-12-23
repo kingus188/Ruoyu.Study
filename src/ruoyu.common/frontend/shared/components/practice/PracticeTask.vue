@@ -5,22 +5,25 @@
     :title="task?.title || '错题重练'"
     @close="emit('close')"
   >
+    <template v-if="fresh" #actions><PracticeTrail :current="3" /></template>
     <p v-if="error && !edit" class="ip-alert" role="alert">
       {{ error }} <button @click="reload">重新读取</button>
     </p>
     <p v-if="!task && !error" class="ip-loading" role="status">正在读取作业…</p>
     <template v-if="task && detail">
+      <p v-if="fresh && task.state === 'pending'" class="rp-published" role="status">
+        <i aria-hidden="true"><PracticeIcon name="check" /></i>
+        <span><strong>作业已布置，正式试卷已生成</strong>{{ teacher ? '转发给学生或家长，或下载打印。' : '转发到微信，或下载打印。' }}</span>
+      </p>
       <div class="ip-panel rp-card rp-stack rp-overview">
         <div class="rp-row">
           <span class="rp-tag" :data-state="task.state">{{ states[task.state] }}</span>
           <strong>{{ subjects[task.subject] }} · 错题重练</strong>
           <span v-if="task.late" class="rp-warning">逾期提交</span>
-          <button class="rp-end" :disabled="busy" @click="download">
-            <PracticeIcon name="download" />下载 / 打印 PDF
-          </button>
         </div>
-        <div class="rp-row rp-muted">
-          <span>{{ task.total }} 道题 · {{ task.pageCount }} 页</span>
+        <div class="rp-muted ip-facts">
+          <span>{{ task.total }} 道题</span>
+          <span>{{ task.pageCount }} 页</span>
           <time v-if="task.deadline" :title="exactLabel(task.deadline)"
             >{{ momentLabel(task.deadline) }} 截止</time
           >
@@ -32,6 +35,12 @@
             >{{ momentLabel(task.confirmedAt) }} 确认</time
           >
         </div>
+        <PracticeDeliver
+          v-bind="context"
+          :task="{ ...task, id }"
+          :prominent="handingOut"
+          :cover="cover"
+        />
         <ol v-if="task.state !== 'canceled'" class="rp-progress" aria-label="重练进度">
           <li
             v-for="(step, i) in ['提交答卷', '批改', '核对结果', '完成']"
@@ -62,7 +71,7 @@
               {{ task.state === 'pending' ? '照片自动保存，可分次上传。' : '替换照片后会重新提交答卷。' }}
             </p>
           </div>
-          <label class="rp-picker" :class="{ 'is-busy': busy }">
+          <label class="rp-picker" :class="{ 'is-busy': busy, 'is-quiet': handingOut }">
             <PracticeIcon name="camera" />{{ busy ? '处理中…' : '添加或替换照片' }}
             <input :disabled="busy" type="file" multiple accept="image/*" @change="choose" />
           </label>
@@ -234,6 +243,8 @@ import { vImageState } from '@shared/utils/imageState'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PracticeDialog from './PracticeDialog.vue'
+import PracticeDeliver from './PracticeDeliver.vue'
+import PracticeTrail from './PracticeTrail.vue'
 import PracticeEvidence from './PracticeEvidence.vue'
 import {
   request,
@@ -248,7 +259,8 @@ import {
   type Result,
   type Item,
 } from './practice'
-const props = defineProps<Context & { id: string }>()
+const props = defineProps<Context & { id: string; fresh?: boolean; cover?: string }>()
+const context: Context = { studentId: props.studentId, teacher: props.teacher, fetcher: props.fetcher }
 const emit = defineEmits<{ close: [] }>()
 const detail = ref<Detail>(),
   busy = ref(false),
@@ -291,6 +303,8 @@ const stage = computed(() => {
       return 1
   }
 })
+/** Nothing has come back yet, so getting the paper to the student is still the next step. */
+const handingOut = computed(() => task.value?.state === 'pending' && !detail.value?.pages.length)
 const reviewing = computed(() => stage.value >= 2)
 const guidance = computed(() => {
   switch (task.value?.state) {
@@ -382,16 +396,6 @@ async function run(fn: () => Promise<void>) {
   } finally {
     busy.value = false
   }
-}
-function download() {
-  return run(async () => {
-    const blob = await (await send(props, 'file', { id: props.id })).blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = task.value!.title + '.pdf'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000)
-  })
 }
 function payload(extra: object = {}) {
   return { id: props.id, version: task.value?.version, ...extra }

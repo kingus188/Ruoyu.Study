@@ -139,9 +139,11 @@
         }
       "
       @published="
-        (id) => {
+        (id, image) => {
           draft = false
           task = id
+          fresh = true
+          cover = image
           reload()
         }
       "
@@ -150,9 +152,13 @@
       v-if="task"
       v-bind="context"
       :id="task"
+      :fresh="fresh"
+      :cover="cover"
       @close="
         () => {
           task = ''
+          fresh = false
+          cover = ''
           reload()
         }
       "
@@ -230,7 +236,10 @@ const book = ref<Book>(),
   pending = ref<string[]>([]),
   batch = ref(false),
   draft = ref(false),
-  task = ref('')
+  task = ref(''),
+  /** The paper was published a moment ago: the task opens on handing it out, with the previewed first page. */
+  fresh = ref(false),
+  cover = ref('')
 const applied = ref(filters.get(key) || blankFilters()),
   form = ref(blankFilters()),
   filtering = ref(false),
