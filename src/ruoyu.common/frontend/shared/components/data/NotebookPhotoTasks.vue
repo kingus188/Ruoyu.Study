@@ -10,7 +10,7 @@
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="read">重试</button></p>
     <p v-if="!items && !error" class="ip-loading" role="status">正在读取任务…</p>
-    <p v-if="items?.length === 0" class="empty">当前没有待处理的任务。添加一张单词表照片即可开始。</p>
+    <EmptyState v-if="items?.length === 0" compact icon="upload" title="当前没有待处理的任务" description="添加一张单词表照片即可开始。" />
     <ul v-if="items?.length">
       <li v-for="row in items" :key="row.id">
         <button class="task" type="button" @click="$emit('select', row.id)">
@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { exactLabel, momentLabel } from '../../utils/dateTime'
 interface Row {
@@ -91,7 +92,7 @@ li + li { border-top:1px solid var(--color-border-subtle); }
 .info { flex:1; min-width:0; }
 .info strong,.info small { display:block; }
 .info strong { font-size:15px; overflow-wrap:anywhere; }
-.info small,.empty { margin-top:3px; color:var(--color-text-secondary); font-size:13px; }
+.info small { margin-top:3px; color:var(--color-text-secondary); font-size:13px; }
 .state { flex:none; border-radius:20px; padding:4px 8px; font-size:12px; background:var(--color-surface-subtle); }
 .state { color:var(--color-brand); }
 .arrow { font-size:20px; color:var(--color-text-tertiary); }

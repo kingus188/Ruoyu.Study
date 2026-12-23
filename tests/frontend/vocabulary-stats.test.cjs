@@ -1,4 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const { emptyStateModule } = require('./empty-state-fixture.cjs')
 const {createRequire}=require('node:module'),root=path.resolve(__dirname,'../..'),portal=createRequire(path.join(root,'src/user_portal/frontend/package.json'))
 const vue=portal('vue'),ts=portal('typescript'),compiler=portal('@vue/compiler-sfc'),{renderToString}=portal('@vue/server-renderer')
 const flush=async()=>{for(let i=0;i<12;i++){await new Promise(r=>setImmediate(r));await vue.nextTick()}}
@@ -16,7 +17,7 @@ async function render(component,state){const descriptor=compiler.parse(fs.readFi
  if(component==='VocabularyStats'){
   const script=compiler.compileScript(descriptor,{id:component,inlineTemplate:true})
   const context=vm.createContext({exports:{}}),code=ts.transpileModule(script.content,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  const imports=name=>name==='vue'?vue:name.endsWith('/useVocabularyStats')?{useVocabularyStats:()=>state}:format
+  const imports=name=>name==='vue'?vue:name.endsWith('/EmptyState.vue')?emptyStateModule(vue):name.endsWith('/useVocabularyStats')?{useVocabularyStats:()=>state}:format
   vm.runInContext(`(function(require,exports){${code}\n})`,context)(imports,context.exports)
   return renderToString(vue.createSSRApp(context.exports.default))
  }

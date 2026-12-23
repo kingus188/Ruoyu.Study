@@ -117,11 +117,7 @@
           <p v-else-if="listError" class="ip-alert" role="alert">
             {{ listError }} <button type="button" @click="search">重试</button>
           </p>
-          <div v-else-if="!rows.length" class="empty">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2M8.5 11h5" /></svg>
-            <p>这个筛选范围内还没有题目。</p>
-            <button v-if="narrowed" type="button" class="ghost" @click="clearFilters">清除筛选</button>
-          </div>
+          <EmptyState v-else-if="!rows.length" icon="search" title="这个筛选范围内还没有题目" :action-text="narrowed ? '清除筛选' : undefined" @action="clearFilters" />
           <ol v-else class="questions" :aria-label="gradeName(grade) + '题目'">
             <li v-for="q in rows" :key="q.id" class="question" :class="{ picked: selectedIds.has(q.id) }">
               <div class="question-meta">
@@ -171,11 +167,7 @@
           />
         </template>
         <template v-else-if="tab === 'cart'">
-          <div v-if="!selected.length" class="empty">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" /><path d="M14 3v5h5" /></svg>
-            <p>还没有选题。</p>
-            <button type="button" class="ghost" @click="tab = 'catalog'">去题库选题</button>
-          </div>
+          <EmptyState v-if="!selected.length" icon="paper" title="还没有选题" description="选中的题目会按顺序排进 A4 题单。" action-text="去题库选题" @action="tab = 'catalog'" />
           <template v-else>
             <p class="cart-hint">按这里的顺序排进 A4 题单，可随时调整或移除。</p>
             <ol class="cart" aria-label="已选题目">
@@ -245,6 +237,7 @@
   >
 </template>
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import ListPagination from '@shared/components/common/ListPagination.vue'
 import { useAuth } from '@/composables/useAuth'
@@ -344,7 +337,7 @@ function remove(i: number) {
   void nextTick(() =>
     (
       (next && body.value?.querySelector<HTMLElement>(`[data-question="${CSS.escape(next)}"] .remove`)) ||
-      body.value?.querySelector<HTMLElement>('.empty button')
+      body.value?.querySelector<HTMLElement>('.empty-state button')
     )?.focus()
   )
 }
@@ -1131,23 +1124,6 @@ form input::-webkit-search-cancel-button {
   to {
     background-position: -200% 0;
   }
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 48px 16px;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-.empty svg {
-  color: var(--color-border-hover);
-}
-.empty p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 14px;
 }
 
 /* Selected list */

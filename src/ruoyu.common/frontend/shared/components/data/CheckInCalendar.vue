@@ -276,7 +276,7 @@ defineExpose({ days, cells, summary })
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 .ring-label b { font-size: 16px; font-weight: 700; line-height: 1; }
@@ -327,7 +327,7 @@ defineExpose({ days, cells, summary })
   cursor: default;
 }
 .cal-day.is-placeholder { visibility: hidden; }
-.cal-num { font-family: var(--font-mono); font-size: 14px; line-height: 1; }
+.cal-num { font-variant-numeric: tabular-nums; font-size: 14px; line-height: 1; }
 .cal-mark { display: block; min-height: 4px; font-size: 10px; line-height: 1; white-space: nowrap; }
 .cal-month {
   position: absolute;

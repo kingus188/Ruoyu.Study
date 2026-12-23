@@ -322,7 +322,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .audio-track { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 22px; text-align: left; border: 0; border-radius: 0; transition: background-color .2s var(--ease-out-quart); }
 .audio-track:focus-visible { outline-offset: -3px; }
 .audio-track.selected, .audio-track.selected:hover:not(:disabled) { background: linear-gradient(var(--color-brand-light), var(--color-brand-light)) left bottom / var(--progress) 2px no-repeat, var(--role-accent-soft); color: var(--color-brand); box-shadow: inset 3px 0 var(--color-brand); }
-.track-number { flex: 0 0 25px; display: grid; place-items: center; color: var(--color-text-tertiary); font: 13px var(--font-mono); }
+.track-number { flex: 0 0 25px; display: grid; place-items: center; color: var(--color-text-tertiary); font: 13px var(--font-sans); font-variant-numeric: tabular-nums; }
 .selected .track-number { color: var(--color-brand); }
 .track-copy { min-width: 0; flex: 1; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .track-copy strong { font-size: 15px; font-weight: 500; line-height: 1.45; }

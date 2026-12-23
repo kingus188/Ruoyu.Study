@@ -110,7 +110,7 @@ header, nav, .thumbs { display: flex; align-items: center; }
 header, nav { justify-content: space-between; gap: 8px; }
 header { margin-bottom: 12px; }
 h3 { font: 600 .9375rem/1.5 var(--font-sans); }
-.counter { color: var(--ink-muted); font: 12px/1.4 var(--font-mono); }
+.counter { color: var(--ink-muted); font: 12px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .photo { position: relative; display: grid; place-items: center; width: 100%; height: 156px; overflow: hidden; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
 .photo img { height: 100%; width: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 3px rgb(32 43 38 / 15%)); }
@@ -122,7 +122,7 @@ nav { margin-top: 10px; }
 .thumbs { min-width: 0; gap: 6px; }
 .thumb { position: relative; width: clamp(36px, 7vw, 54px); height: 46px; overflow: hidden; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: white; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.thumb span { position: absolute; bottom: 0; right: 0; min-width: 14px; background: var(--ink-soft); color: white; font: 10px/1.45 var(--font-mono); border-top-left-radius: 4px; }
+.thumb span { position: absolute; bottom: 0; right: 0; min-width: 14px; background: var(--ink-soft); color: white; font: 10px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; border-top-left-radius: 4px; }
 .thumb[aria-pressed=true] { border: 2px solid var(--color-brand); }
 .arrow { min-width: 44px; min-height: 44px; color: var(--color-brand); font-size: 17px; }
 .arrow:disabled { opacity: .4; cursor: default; }

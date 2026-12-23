@@ -417,7 +417,7 @@ defineExpose({
   border-radius: var(--radius-full);
   background: var(--color-surface-subtle);
   color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 500;
   line-height: 18px;

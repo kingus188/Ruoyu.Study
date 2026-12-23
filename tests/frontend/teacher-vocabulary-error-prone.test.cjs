@@ -1,4 +1,5 @@
 const { test } = require('node:test')
+const { emptyStateModule } = require('./empty-state-fixture.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -32,7 +33,7 @@ async function render(state) {
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
   const script = compiler.compileScript(descriptor, { id: 'overview', inlineTemplate: true })
   const dateTime = load(fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/utils/dateTime.ts'), 'utf8'), () => ({}))
-  const module = load(script.content, name => name === 'vue' ? vue : name === '@shared/utils/dateTime' ? dateTime : { useVocabularyErrorProne: () => state })
+  const module = load(script.content, name => name === 'vue' ? vue : name === '@shared/utils/dateTime' ? dateTime : name.endsWith('/EmptyState.vue') ? emptyStateModule(vue) : { useVocabularyErrorProne: () => state })
   return renderToString(vue.createSSRApp(module.default))
 }
 

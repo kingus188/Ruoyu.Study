@@ -6,7 +6,7 @@
       <p v-else-if="overview" class="plan plan--none">没有进行中的计划，仍可查看历史统计。</p>
       <button class="link refresh" :class="{ busy: overviewLoading || errorProneLoading }" :disabled="!studentId || overviewLoading || errorProneLoading" @click="reload"><span class="refresh-icon" aria-hidden="true"></span>刷新</button>
     </header>
-    <p v-if="!studentId" class="panel empty">请登录并选择学生后查看统计</p>
+    <EmptyState v-if="!studentId" icon="chart" title="请登录并选择学生后查看统计" />
     <template v-else>
       <p class="sr-only" role="status">{{ statusText }}</p>
       <p v-if="overviewError" class="ip-alert" role="alert">{{ overviewError }} <button @click="loadOverview">重试概览</button></p>
@@ -52,7 +52,7 @@
             <p class="note">覆盖针对所有已保存记录，包含本页以外及已掌握词义；缺失历史不补算，可能漏掉仅因缺失记录达到阈值的词义。</p>
           </div>
         </details>
-        <p v-if="errorProne.items.length === 0" class="empty" :class="{ stale: errorProneLoading }">当前页没有符合条件的易错词义</p>
+        <EmptyState v-if="errorProne.items.length === 0" compact icon="check" title="当前页没有符合条件的易错词义" :class="{ stale: errorProneLoading }" />
         <div v-else class="panel meaning-list" :class="{ stale: errorProneLoading }">
           <article v-for="(item, index) in errorProne.items" :key="JSON.stringify([errorProne.page, item.wordKey, item.meaningKey])" class="meaning-card" :style="{ '--i': index }">
             <div class="word">
@@ -87,6 +87,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, ref } from 'vue'
 import { useVocabularyStats } from '../composables/useVocabularyStats'
 import { vocabularyPercent, vocabularyTime, vocabularyPlanStatus } from '../types/vocabularyStats'
@@ -291,7 +292,6 @@ button.link:hover:not(:disabled) { border-color: var(--color-border-hover); }
 button.link.busy { opacity: .75; } button.link.busy .refresh-icon { animation: spin .9s linear infinite; }
 .warning { color: var(--color-accent-orange); }
 .warning-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; border-radius: var(--radius-md); color: var(--color-accent-orange); border: 1px solid var(--color-accent-orange-border); background: var(--color-accent-orange-bg); }
-.empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--color-text-tertiary); border: 1px dashed var(--color-border); border-radius: var(--radius-xl); } .panel.empty { padding: 28px; border-style: solid; }
 .pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .pagination b { font-weight: 600; color: var(--color-text-primary); }
 .pagination button { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radius-full); padding: 7px 14px; font-size: 12.5px; }

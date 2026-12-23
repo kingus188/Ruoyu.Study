@@ -1,4 +1,5 @@
 const { test } = require('node:test')
+const { emptyStateModule } = require('./empty-state-fixture.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -41,7 +42,7 @@ async function render(state, view) {
   const filename = path.join(root, 'src/teacher_portal/frontend/src/components/VocabularyWordList.vue')
   const descriptor = compiler.parse(fs.readFileSync(filename, 'utf8')).descriptor
   const script = compiler.compileScript(descriptor, { id: 'words', inlineTemplate: true })
-  const module = load(script.content, name => name === 'vue' ? vue : { useVocabularyWords: () => state, WORD_SEARCH_MAX: 50 })
+  const module = load(script.content, name => name === 'vue' ? vue : name.endsWith('/EmptyState.vue') ? emptyStateModule(vue) : { useVocabularyWords: () => state, WORD_SEARCH_MAX: 50 })
   return renderToString(vue.createSSRApp(module.default, { view, studentId: 'student-a' }))
 }
 

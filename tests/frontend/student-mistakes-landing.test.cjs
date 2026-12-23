@@ -281,7 +281,8 @@ test('logout returns to 错题 and AI tutoring exits back to 错题 by default',
   } finally { h.stop() }
 })
 
-test('compact 上传记录 list shows one quiet line instead of an empty state, and cards when present', async () => {
+test('compact 上传记录 list shows one compact empty row, and cards when present', async () => {
+  const empties = view => view.named('/EmptyState.vue').map(node => [node.props.title, node.props.compact === '' || node.props.compact === true])
   const h = harness()
   try {
     await h.login()
@@ -292,13 +293,12 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     assert.equal(view.named('/SkeletonCard.vue').length, 0)
     compact.ui.isLoading.value = false
     view = compact.render()
-    assert.match(view.text, /暂无上传记录/)
-    assert.equal(view.named('/EmptyState.vue').length, 0)
+    assert.deepEqual(empties(view), [['暂无上传记录', true]], 'one compact row stands in for the cards')
     assert.doesNotMatch(view.text, /共/)
     compact.ui.listError.value = '列表暂不可用，请重试'
     view = compact.render()
     assert.match(view.text, /列表暂不可用，请重试/)
-    assert.doesNotMatch(view.text, /暂无上传记录/, 'a failed read is not an empty upload list')
+    assert.deepEqual(empties(view), [], 'a failed read is not an empty upload list')
     compact.ui.listError.value = ''
 
     compact.ui.recordList.value = [{ id: 'fixture-record', status: 'processing', type: 'upload', imageCount: 1 }]
@@ -306,7 +306,7 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     view = compact.render()
     assert.equal(view.named('/UploadRecordCard.vue').length, 1, '上传记录 uses the upload record card')
     assert.equal(view.named('/RecordCard.vue').length, 0)
-    assert.doesNotMatch(view.text, /暂无上传记录/)
+    assert.deepEqual(empties(view), [])
     assert.doesNotMatch(view.text, /共/, 'the section title carries the count instead of a list row')
     assert.doesNotMatch(view.text, /需要你处理/, 'no attention notice while nothing needs the student')
 
@@ -327,7 +327,7 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty list')
     regular.ui.listError.value = ''
     view = regular.render()
-    assert.doesNotMatch(view.text, /暂无上传记录/)
+    assert.notEqual(empties(view)[0][0], '暂无上传记录')
 
     const compactArchive = h.records({ category: 'mistake', embedded: true, compactEmpty: true })
     compactArchive.ui.isLoading.value = true
@@ -336,8 +336,8 @@ test('compact 上传记录 list shows one quiet line instead of an empty state, 
     assert.equal(view.named('/EmptyState.vue').length, 0)
     compactArchive.ui.isLoading.value = false
     view = compactArchive.render()
-    assert.match(view.text, /还没有收录错题/)
-    assert.equal(view.named('/EmptyState.vue').length, 0, 'the archive section stays compact while empty')
+    assert.match(empties(view)[0][0], /还没有收录错题/)
+    assert.equal(empties(view)[0][1], true, 'the archive section stays compact while empty')
   } finally { h.stop() }
 })
 

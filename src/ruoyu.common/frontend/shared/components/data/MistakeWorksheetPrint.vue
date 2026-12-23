@@ -609,7 +609,7 @@ defineExpose({ open })
   flex: none;
   width: 22px;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   text-align: right;
 }

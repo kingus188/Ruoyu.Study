@@ -86,7 +86,7 @@ async function run() {
           await page.locator('button[type=submit]').click()
           const uploads = page.getByRole('region', { name: '上传记录' })
           const row = uploads.getByRole('button', { name: /2 张照片/ })
-          const empty = uploads.getByText('暂无上传记录。', { exact: true })
+          const empty = uploads.getByText('暂无上传记录', { exact: true })
           if (failList) {
             const alert = uploads.getByRole('alert')
             assert.match(await alert.innerText(), /暂时无法读取上传记录/)

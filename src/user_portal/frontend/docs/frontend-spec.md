@@ -36,7 +36,7 @@ With no photos selected, the mistake-book upload is the same compact bar as the 
 
 Both use [exact page checks](../../docs/modules/Image/ImageUpload.md). Mark repeated positions, let the student remove duplicates or open the previous archive, and require confirmation before reusing pages from the other destination. Preserve the order and all unremoved photos. Never start analysis during save.
 
-**上传记录** shows only the photo groups that still concern the learner, from the first page of the list. These are groups with questions to review (**待审核**), results still to open (**查看结果**), and groups saved in the last three days without a result (**已保存**). Finished groups leave the page. When none remain, a green line reads 目前没有待处理的上传. **全部上传记录**, the last row of the card (or at the end of the green line), opens every group in a drawer, newest first, with **查看更多** for older pages. Opening a group there closes the drawer and opens its detail. A group found on an older page that still needs review also joins the page. Rows show the first page, upload time and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. A **待审核** row opens the pending questions directly. A finished group shows **已完成** even if the archive retains the original outcome counts. Returning to the browser tab refreshes the list when no detail is open.
+**上传记录** shows only the photo groups that still concern the learner, from the first page of the list. These are groups with questions to review (**待审核**), results still to open (**查看结果**), and groups saved in the last three days without a result (**已保存**). Finished groups leave the page. When none remain, a green line reads 目前没有待处理的上传. **全部上传记录**, the last row of the card (or at the end of the green line), opens every group in a drawer, newest first, with **查看更多** for older pages. Opening a group there closes the drawer and opens its detail. A group found on an older page that still needs review also joins the page. Rows show the first page, upload time and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. A **待审核** row opens the pending questions directly. A finished group shows **已完成** even if the archive retains the original outcome counts. Returning to the browser tab refreshes the list when no detail is open. Each status is a quiet tinted tag at the end of its row, in the style of the homework tags. Only **待审核** is red, because it is the one that waits for the learner. Dividers run the full width of the card and of the history drawer.
 
 Every upload opens the same paper panel with **← 返回上传记录**, the upload timestamp, page count, status badge and original pages. The badge reads **已保存** before a result is available and **已完成** after review. Pending uploads add question cards above the original pages on phones and to their right on wide screens. **查看原卷** jumps past the cards on narrow screens. Page selection and zoom work the same way in every state.
 
@@ -186,7 +186,7 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片（错题本从 640px 起按每列至少 280px 自动排列，同行卡片等高）；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空（含首次读取）时只显示一行提示，不显示空状态插图；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片（错题本从 640px 起按每列至少 280px 自动排列，同行卡片等高）；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空时显示一行紧凑空状态（`EmptyState` 的 `compact`），首次读取时只显示读取提示；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. On the shared account page the current student's name, grade and 更换 action form one compact context block; the linked-student count belongs to the list below. Administrative ownership is explained once, and sign-out stays secondary. All existing student-selection, password, guide and sign-out events remain unchanged; see the [shared profile contract](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#布局组件componentslayout). The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
@@ -513,11 +513,12 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `icon` | `string` | 可选，SVG 图标类型（`upload` / `inbox` / `search`），默认 `inbox` |
+| `icon` | `string` | 可选，SVG 图标类型（`inbox` / `upload` / `search` / `paper` / `book` / `chart` / `people` / `calendar` / `check`），默认 `inbox` |
 | `title` | `string` | 标题文本 |
 | `description` | `string` | 可选，描述文本 |
 | `actionText` | `string` | 可选，操作按钮文本 |
-| `actionIcon` | `string` | 可选，操作按钮图标 |
+| `compact` | `boolean` | Optional. One row for a small section with other content below it |
+| `plain` | `boolean` | Optional. No dashed slip, for a list inside a card |
 
 **Events**：
 

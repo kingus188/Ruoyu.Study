@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { nameInitial } from '../../utils/nameInitial'
 import { computed, ref } from 'vue'
 import SkinPicker from '../common/SkinPicker.vue'
 import RizhiLandscape from './RizhiLandscape.vue'
@@ -171,10 +172,7 @@ defineEmits<{
 }>()
 
 const showRole = computed(() => props.userName !== props.roleName + '账号')
-const initial = computed(() => {
-  const first = (props.userName || '若').trim().slice(0, 1)
-  return /[A-Za-z0-9]/.test(first) ? props.roleLabel.slice(0, 1) : first
-})
+const initial = computed(() => nameInitial(props.userName, props.roleLabel.slice(0, 1)))
 const currentStudent = computed(() => props.students.find(student => student.id === props.currentStudentId))
 const previewSize = 4
 const expanded = ref(false)

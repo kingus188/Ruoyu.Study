@@ -237,7 +237,7 @@ async function run() {
     closed = true
     await button('考试档案').click()
     await button('英语').click()
-    await page.getByText('暂无英语考试档案。').waitFor()
+    await page.getByText('暂无英语考试档案').waitFor()
     await button('数学').click()
     await page.locator('.exams .record').click()
     await page.locator('.analysis-counts').getByText('4', { exact: true }).waitFor()

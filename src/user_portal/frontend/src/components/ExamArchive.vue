@@ -502,7 +502,6 @@ fieldset select:focus {
 .fields {
   display: grid;
   gap: 14px;
-  margin-top: 16px;
 }
 .pair {
   display: grid;

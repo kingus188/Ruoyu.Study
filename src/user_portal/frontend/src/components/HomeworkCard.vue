@@ -401,7 +401,7 @@ const handleClick = () => {
   gap: 3px;
 }
 .checkin-day .wd {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9px;
   line-height: 1;
   color: var(--color-text-muted);
@@ -415,7 +415,7 @@ const handleClick = () => {
   border-radius: 7px;
   background: var(--color-surface-subtle);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
 }
 .checkin-day .d.ok {
@@ -441,7 +441,7 @@ const handleClick = () => {
   gap: 4px;
 }
 .checkin-foot .meta { font-size: 11.5px; color: var(--color-text-tertiary); white-space: nowrap; }
-.checkin-foot .meta b { font-family: var(--font-mono); font-weight: 600; color: var(--color-text-primary); }
+.checkin-foot .meta b { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-text-primary); }
 
 /* 明窗 from 900px: the homework list is a grid of cards (HomeworkList), so each card stacks its next
    step under the title, on a hairline at the card's foot. */

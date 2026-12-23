@@ -655,7 +655,7 @@ test('a failed list read shows the retry line without the empty state', async ()
       const staleView = kept.render()
       assert.match(staleView.text, /列表暂不可用，请重试/)
       assert.equal(staleView.named('/HomeworkCard.vue').length, 0, 'the kept page has no submitted task')
-      assert.match(staleView.text, /当前筛选下没有任务/, 'a kept page still explains an empty filter')
+      assert.deepEqual(staleView.named('/EmptyState.vue').map(node => node.props.title), ['当前筛选下没有任务'], 'a kept page still explains an empty filter')
     } finally { stale.stop() }
   } finally { h.stop() }
 })

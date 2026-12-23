@@ -33,15 +33,10 @@
 
       <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重新加载</button></p>
       <SkeletonCard v-if="busy && !rows.length" variant="homework-rows" :count="3" />
-      <div v-else-if="!rows.length && !error" class="empty">
-        <span class="empty-mark" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-            stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
-        </span>
-        <strong>{{ filtered ? '没有符合条件的学情分析' : '还没有学情分析' }}</strong>
-        <p>{{ filtered ? '换个学科或学期试试。' : '分析完成后，报告会按学期出现在这里。' }}</p>
-        <button v-if="filtered" type="button" class="empty-reset" @click="resetFilters">查看全部</button>
-      </div>
+      <EmptyState v-else-if="!rows.length && !error" icon="chart"
+        :title="filtered ? '没有符合条件的学情分析' : '还没有学情分析'"
+        :description="filtered ? '换个学科或学期试试。' : '分析完成后，报告会按学期出现在这里。'"
+        :action-text="filtered ? '查看全部' : undefined" @action="resetFilters" />
 
       <section v-for="(group, i) in groups" :key="group.term + i" class="term-group">
         <h3><span>{{ group.term || '未注明学期' }}</span><small>{{ group.items.length }} 份</small></h3>
@@ -198,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import SkeletonCard from '../common/SkeletonCard.vue'
 import type { EmendaFetcher } from '../../types/emenda'
@@ -514,22 +510,6 @@ defineExpose({ refresh })
 .more:hover { border-color: var(--color-brand-lighter); color: var(--color-brand); }
 .loading { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-muted); font-size: 13px; }
 .analysis-archive > .loading { justify-self: center; align-self: center; padding: 6px 0; }
-.empty {
-  display: grid; justify-items: center; gap: 8px; padding: 44px 20px 40px; border: 1px dashed var(--line);
-  border-radius: var(--radius-lg); background: color-mix(in srgb, var(--paper-high) 60%, transparent); text-align: center;
-  animation: reports-in .32s var(--ease-out-quart) both;
-}
-.empty-mark {
-  display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 18px;
-  background: color-mix(in srgb, var(--color-brand) 9%, var(--paper-high)); color: var(--color-brand);
-}
-.empty strong { font: 600 16px/1.5 var(--font-display); }
-.empty p { color: var(--ink-muted); font-size: 13px; }
-.empty-reset {
-  margin-top: 8px; min-height: 36px; padding: 0 18px; border: 1px solid var(--color-brand-lighter); border-radius: var(--radius-full);
-  background: var(--paper-high); color: var(--color-brand); font-size: 13px; font-weight: 600;
-}
-.empty-reset:hover { background: color-mix(in srgb, var(--color-brand) 7%, var(--paper-high)); }
 .spinner {
   display: inline-block; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--color-brand) 22%, transparent);
   border-top-color: var(--color-brand); border-radius: 50%; animation: reports-spin .8s linear infinite;
@@ -669,7 +649,7 @@ defineExpose({ refresh })
 @keyframes reports-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes reports-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .term-group, .empty, .report-detail, .evidence dl { animation: none; }
+  .term-group, .report-detail, .evidence dl { animation: none; }
   .spinner { animation-duration: 2.4s; }
   .go, .back svg, .previous svg { transition: none; }
 }

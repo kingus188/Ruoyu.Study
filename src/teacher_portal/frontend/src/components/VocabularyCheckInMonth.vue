@@ -113,7 +113,7 @@ onUnmounted(() => { generation++; controller?.abort() })
 .month-summary b { font-family: var(--font-display); font-size: 15px; color: var(--color-text-primary); }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .month-weekday { padding-bottom: 2px; text-align: center; font-size: 10.5px; color: var(--color-text-muted); }
-.month-day { display: grid; place-items: center; min-height: 34px; border-radius: var(--radius-sm); background: var(--color-surface); font-family: var(--font-mono); font-size: 11.5px; color: var(--color-text-secondary); }
+.month-day { display: grid; place-items: center; min-height: 34px; border-radius: var(--radius-sm); background: var(--color-surface); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--color-text-secondary); }
 .month-day.blank { background: transparent; }
 .month-day.s-checkedIn { background: var(--color-accent-green-bg); color: var(--color-accent-green); box-shadow: inset 0 0 0 1px var(--color-accent-green-border); }
 .month-day.s-missed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }

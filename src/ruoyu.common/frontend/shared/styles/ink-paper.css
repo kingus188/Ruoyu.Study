@@ -370,10 +370,10 @@ h3 {
 .record-photo-zoom .photo-zoom-icon.badge { inset: 5px 5px auto auto; }
 
 .dialog-title {
-  font: 400 .875rem/1.5 var(--font-sans);
-  letter-spacing: normal;
+  font: 600 1.0625rem/1.45 var(--font-display);
+  letter-spacing: .02em;
   overflow-wrap: anywhere;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 .dialog-heading-row {
   display: flex;
@@ -383,7 +383,7 @@ h3 {
 }
 
 @media (min-width: 960px) {
-  .dialog-title { font-size: .9375rem; }
+  .dialog-title { font-size: 1.125rem; }
 }
 
 button,

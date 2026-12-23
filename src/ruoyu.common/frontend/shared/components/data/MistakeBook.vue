@@ -20,7 +20,8 @@
                 :record="extractionCard(job, records.options?.canReadOriginals ? studentId : undefined)"
                 @view-images="records.openJob(job.id)" @view-detail="records.openJob(job.id)" />
             </div>
-            <p v-else-if="!records.listError" class="compact-empty" :class="{ 'ip-loading': records.listing }">{{ records.listing ? '正在读取处理进度…' : '暂无上传记录。' }}</p>
+            <p v-else-if="!records.listError && records.listing" class="ip-loading" role="status">正在读取处理进度…</p>
+            <EmptyState v-else-if="!records.listError" compact icon="upload" title="暂无上传记录" />
             <nav v-if="records.page > 1 || records.hasMore" class="paging" aria-label="上传记录分页">
               <button :disabled="records.listing || records.page === 1" @click="records.previousPage()">上一页</button>
               <span>第 {{ records.page }} 页</span>
@@ -39,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
 import { ref } from 'vue'
 import EmendaWorkspace from './EmendaWorkspace.vue'
 import UploadRecordCard from './UploadRecordCard.vue'

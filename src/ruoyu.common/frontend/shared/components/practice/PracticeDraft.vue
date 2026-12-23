@@ -9,7 +9,7 @@
     <template #actions
       ><span class="rp-muted" role="status">{{ saving ? '保存中…' : saved ? '已保存' : '' }}</span></template
     >
-    <div v-if="available.length > 1" v-glide class="rp-row rp-switch" role="group" aria-label="各科待组卷">
+    <div v-if="available.length > 1" ref="subjectRow" v-glide v-scroll-fade class="rp-row rp-switch" role="group" aria-label="各科待组卷">
       <button
         v-for="s in available"
         :key="s"
@@ -183,12 +183,14 @@
             >
           </div>
         </article>
-        <div v-if="!items.length" class="rp-empty">
-          <PracticeIcon name="paper" />
-          <h3>还没有{{ subjects[subject] }}题目</h3>
-          <p>试试系统推荐，或回到错题本手动选题。</p>
-          <button @click="close">返回选题</button>
-        </div>
+        <EmptyState
+          v-if="!items.length"
+          icon="paper"
+          :title="`还没有${subjects[subject]}题目`"
+          description="试试系统推荐，或回到错题本手动选题。"
+          action-text="返回选题"
+          @action="close"
+        />
       </div>
     </div>
     <template #footer>
@@ -319,10 +321,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount } from 'vue'
+import EmptyState from '../data/EmptyState.vue'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
 import PracticeIcon from './PracticeIcon.vue'
 import PracticeQuestion from './PracticeQuestion.vue'
 import { vGlide } from '@shared/utils/glide'
+import { vScrollFade } from '@shared/utils/scrollFade'
 import { vImageState } from '@shared/utils/imageState'
 import PracticeDialog from './PracticeDialog.vue'
 import {
@@ -457,6 +461,9 @@ function switchTo(s: number) {
     current.value.draft.title = subjects[s] + '错题重练 ' + day(new Date().toISOString())
 }
 switchTo(props.initial)
+// On a phone the subject row scrolls sideways: keep the open subject in sight, first of all when it is the last one.
+const subjectRow = ref<HTMLElement>()
+watch([subject, subjectRow], () => subjectRow.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), { flush: 'post' })
 async function save() {
   invalidate()
   fieldError.value = undefined
