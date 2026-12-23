@@ -200,7 +200,19 @@ async function exercise(base, width) {
   assert.equal(await page.locator('.cover strong').innerText(),'1')
   assert.equal(await page.getByRole('button',{name:/重练.*错题/}).count(),0)
   await capture(page, width, '12-final-summary')
-  await button('返回选单元').click()
+  // With nothing left to correct, the next unit is one step away and keeps the mode; nothing starts by itself.
+  const viewport = page.viewportSize()
+  await page.setViewportSize({width,height:460})
+  await page.getByRole('button',{name:/练下一单元 · Unit 3/}).click()
+  await page.waitForFunction(() => document.querySelectorAll('input[name=practice-unit]')[2]?.checked)
+  assert.equal(await spelling.isChecked(),true)
+  assert.equal(replacements,0)
+  assert(await start.isEnabled())
+  assert(await page.locator('.unit.selected').evaluate(row => {
+    const list = row.closest('.scroll').getBoundingClientRect(), box = row.getBoundingClientRect()
+    return box.top >= list.top - 1 && box.bottom <= list.bottom + 1
+  }),'the preselected unit is scrolled into view')
+  await page.setViewportSize(viewport)
   await radios.first().check()
   await spelling.check()
   await start.click()
@@ -228,7 +240,7 @@ async function exercise(base, width) {
   assert.deepEqual(submissions.at(-1),{questionId:question(0,1).questionId,unknown:true})
   await capture(page, width, 'branch-unknown')
   await page.keyboard.press('Escape')
-  await button('← 背单词').click()
+  await page.locator('.practice-panel').getByRole('button',{name:'背单词',exact:true}).click()
   assert.equal(await page.getByRole('tab',{name:'今日'}).getAttribute('aria-selected'),'true')
   assert(await entry.evaluate(el => el === document.activeElement))
   assert.equal(await page.locator('.portal-shell').evaluate(e => e.inert),false)
@@ -325,6 +337,7 @@ async function exerciseModes(base, width) {
     }
     starts.push(body)
     if (failedStarts < 2) {
+      if (failedStarts) await new Promise(resolve => setTimeout(resolve,300))
       failedStarts++
       return route.fulfill({status:503,json:{success:false,errorCode:'VOCAB_CATALOG_UNAVAILABLE'}})
     }
@@ -345,6 +358,8 @@ async function exerciseModes(base, width) {
   await page.getByRole('radio',{name:/^混合/}).check()
   await start.click()
   await button('重试').click()
+  // The retry button leaves with its message; a visible wait takes its place.
+  await page.locator('.practice-panel .ip-loading').waitFor()
   await button('重试').waitFor()
   assert(await start.isDisabled())
   assert.equal(starts[0].sessionId, starts[1].sessionId)
@@ -438,6 +453,9 @@ async function exerciseModes(base, width) {
   await button('返回选单元').click()
   await page.getByRole('alert').filter({hasText:'未能确认操作结果'}).waitFor()
   assert.equal(await page.getByRole('button',{name:/继续上次练习|查看最近小结/}).count(),0)
+  // Nothing can be started without units, so a phone shows the message alone.
+  assert.equal(await page.locator('.practice-panel .scroll').getByRole('alert').count(),1)
+  assert.equal(await page.locator('.practice-panel footer').isVisible(),!mobile)
   assert.deepEqual(errors,[])
   await page.close()
 }

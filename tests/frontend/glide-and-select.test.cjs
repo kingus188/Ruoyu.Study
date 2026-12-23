@@ -199,9 +199,10 @@ test('every portal drop-down draws a themed chevron', () => {
   }
 })
 
-test('the practice book picker on the ink cover draws a light chevron flush with its edge', () => {
+test('the practice book picker reads as a heading, with its chevron flush after the name', () => {
   const panel = read('src/user_portal/frontend/src/components/UnitPracticePanel.vue')
-  const cover = panel.match(/\.cover select \{([^}]*)\}/)[1]
-  assert.match(cover, /--ip-select-inset: 0px/)
-  assert.match(cover, /--ip-select-chevron: url\("data:image\/svg\+xml[^"]*stroke='%23fbf9f3'/)
+  const picker = panel.match(/\.book-name select \{([^}]*)\}/)[1]
+  assert.match(picker, /border:0;/)
+  assert.match(picker, /--ip-select-inset:0px/)
+  assert.doesNotMatch(picker, /--ip-select-chevron/, 'the shared muted chevron suits the light card')
 })
