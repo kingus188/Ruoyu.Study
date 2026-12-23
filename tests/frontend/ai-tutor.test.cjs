@@ -138,7 +138,7 @@ test('interrupted multi-image executions restore and explicitly resume the compl
   h.stop()
 })
 
-test('single deletion while another chat streams preserves its viewer, draft and remaining history', async () => {
+test('browsing history while streaming preserves the answer and saved conversations across new chats', async () => {
   const h = harness('a:s', {}, 's'), s = h.state
   const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   const sending = s.send('A'), stream = savedStream(h)
@@ -146,94 +146,16 @@ test('single deletion while another chat streams preserves its viewer, draft and
   const history = s.refreshHistory()
   h.responses[1].resolve(Response.json([savedConversation, other].map(id => ({ id, title: id, createdAt: '', updatedAt: '' }))))
   await history
-  s.draft.value = '未发送的追问'
-  const removing = s.deleteConversation(other)
-  assert.equal(h.requests[2].init.method, 'DELETE')
-  assert.equal(h.requests[2].url, '/api/ai-tutor/tutoring/conversations/' + other + '?studentId=s')
-  h.responses[2].resolve(Response.json({ id: other }))
-  assert.equal(await removing, true); assert.equal(s.busy.value, true)
-  assert.deepEqual(Array.from(s.conversations.value, c => c.id), [savedConversation])
-  assert.equal(s.draft.value, '未发送的追问'); assert.equal(h.requests[0].init.signal.aborted, false)
+  assert.equal(h.requests[1].init.method, 'GET')
+  assert.equal(s.busy.value, true)
+  assert.equal(h.requests[0].init.signal.aborted, false)
   stream.write(doneEvent()); stream.end(); await sending
   assert.equal(s.conversationId.value, savedConversation)
   assert.equal(s.history.value.at(-1).content, '继续生成')
-  const current = s.deleteConversation(savedConversation)
-  h.responses[3].resolve(Response.json({ id: savedConversation }))
-  assert.equal(await current, true); assert.equal(s.conversationId.value, null)
-  assert.equal(s.messages.value.length, 0); assert.equal(s.draft.value, '未发送的追问')
+  s.reset()
+  assert.deepEqual(Array.from(s.conversations.value, c => c.id), [savedConversation, other])
+  assert.equal(h.requests.length, 2)
   h.stop()
-})
-
-test('a failed or stale delete cannot remove local history for a different conversation or student', async () => {
-  const h = harness('a:s', {}, 's'), s = h.state
-  s.conversations.value = [{ id: savedConversation }]
-  for (const response of [Response.json({ id: savedExecution }), Response.json({}, { status: 409 })]) {
-    const deleting = s.deleteConversation(savedConversation)
-    h.responses.at(-1).resolve(response)
-    assert.equal(await deleting, false); assert.equal(s.conversations.value.length, 1)
-  }
-  const pending = s.deleteConversation(savedConversation)
-  h.owner.value = 'a:new'; h.student.value = 'new'
-  s.conversations.value = [{ id: savedConversation }]
-  h.responses.at(-1).resolve(Response.json({ id: savedConversation }))
-  assert.equal(await pending, false); assert.equal(s.conversations.value.length, 1)
-  h.stop()
-})
-
-test('clearing saved history uses the student boundary, prevents duplicate writes and keeps unsent input', async () => {
-  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
-  s.conversations.value = [{ id: savedConversation, title: 'old', createdAt: '', updatedAt: '' }]
-  s.conversationId.value = savedConversation
-  s.messages.value = [{ id: 1, role: 'user', content: 'old', state: 'complete' }]
-  s.history.value = [{ role: 'user', content: 'old' }]
-  s.draft.value = 'unsent'
-  const preview = s.selectImages([image]); h.files[0].finish(); await preview
-  const pending = s.clearHistory()
-  assert.equal(s.clearingHistory.value, true); assert.equal(s.busy.value, true)
-  assert.equal(await s.clearHistory(), false)
-  assert.equal(h.requests.length, 1)
-  assert.equal(h.requests[0].url, '/api/ai-tutor/tutoring/conversations?studentId=student-a')
-  assert.equal(h.requests[0].init.method, 'DELETE')
-  h.responses[0].resolve(new Response('{"deletedCount":1}', { headers: { 'Content-Type': 'application/json' } }))
-  assert.equal(await pending, true)
-  assert.equal(s.conversations.value.length, 0); assert.equal(s.messages.value.length, 0); assert.equal(s.history.value.length, 0)
-  assert.equal(s.conversationId.value, null); assert.equal(s.execution.value, null)
-  assert.equal(s.draft.value, 'unsent'); assert.equal(s.previews.value[0].image, png)
-  assert.equal(s.clearingHistory.value, false); assert.equal(s.busy.value, false)
-  assert.match(s.announcement.value, /已清除/); assert.equal(h.revoked.length, 0)
-  h.stop(); assert.equal(h.revoked.length, 1)
-})
-
-test('clear failures keep local history and distinguish busy from an unknown write result', async () => {
-  for (const status of [409, 502, 200, 'network']) {
-    const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
-    s.conversations.value = [{ id: savedConversation }]; s.conversationId.value = savedConversation
-    s.messages.value = [{ id: 1, role: 'user', content: 'old', state: 'complete' }]
-    const pending = s.clearHistory()
-    if (status === 'network') h.responses[0].reject(new TypeError('offline'))
-    else h.responses[0].resolve(new Response('{"deletedCount":-1}', { status, headers: { 'Content-Type': 'application/json' } }))
-    assert.equal(await pending, false)
-    assert.equal(s.conversations.value.length, 1); assert.equal(s.messages.value.length, 1)
-    assert.equal(s.conversationId.value, savedConversation)
-    assert.match(s.error.value, status === 409 ? /先停止/ : /结果未确认/)
-    assert.equal(s.clearingHistory.value, false); assert.equal(s.busy.value, false)
-    h.stop()
-  }
-})
-
-test('clear cannot erase a replacement student session or run during generation', async () => {
-  const h = harness('account-a:student-a', {}, 'student-a'), s = h.state
-  s.execution.value = { id: savedExecution, conversationId: savedConversation, status: 'running', answer: '' }
-  assert.equal(await s.clearHistory(), false); assert.equal(h.requests.length, 0)
-  s.execution.value = null
-  const pending = s.clearHistory()
-  h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'
-  assert.equal(h.requests[0].init.signal.aborted, true)
-  s.conversations.value = [{ id: 'new-student-conversation' }]; s.draft.value = 'new student draft'
-  h.responses[0].resolve(new Response('{"deletedCount":1}', { headers: { 'Content-Type': 'application/json' } }))
-  assert.equal(await pending, false)
-  assert.equal(s.conversations.value.length, 1); assert.equal(s.draft.value, 'new student draft')
-  assert.equal(s.announcement.value, ''); h.stop()
 })
 
 test('memory update failure does not discard a completed answer and clears on session change', async () => {

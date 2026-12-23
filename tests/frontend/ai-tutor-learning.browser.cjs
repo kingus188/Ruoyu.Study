@@ -142,7 +142,7 @@ if (serveOnly) {
     assert.deepEqual(await list.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), history.map(item => item.updatedAt))
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
     assert.equal(await page.getByRole('button', { name: /清除|清空/ }).count(), 0)
-    assert.equal(await list.getByRole('button', { name: /^删除对话：/ }).count(), history.length)
+    assert.equal(await list.getByRole('button').count(), history.length)
     for (const state of ['expanded', 'collapsed']) {
       if (state === 'collapsed') {
         await toggle.click()

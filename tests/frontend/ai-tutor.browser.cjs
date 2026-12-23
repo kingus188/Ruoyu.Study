@@ -102,21 +102,15 @@ async function serveTutor(req, res, url, json) {
   const [resource, id, action] = url.pathname.slice('/api/ai-tutor/tutoring/'.length).split('/')
   if (resource === 'chat') return startChat(req, res, studentId, json)
   if (resource === 'conversations') {
-    if (req.method === 'DELETE' && id) {
-      const target = conversations.get(id)
-      if (target?.studentId !== studentId || target.hidden) return json({ error: { code: 'CONVERSATION_NOT_FOUND' } }, 404)
-      target.hidden = true
-      return json({ id })
-    }
     assert.equal(req.method, 'GET')
     if (!id) {
       const gate = historyGate; historyGate = undefined
       if (gate) await gate
-      const rows = [...conversations.values()].filter(c => c.studentId === studentId && !c.hidden)
+      const rows = [...conversations.values()].filter(c => c.studentId === studentId)
       return json(rows.map(c => ({ id: c.id, title: c.title || 'Fixture', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' })))
     }
     const conversation = conversations.get(id)
-    return conversation?.studentId === studentId && !conversation.hidden
+    return conversation?.studentId === studentId
       ? json({ id, messages: conversation.messages, execution: conversation.execution }) : json({}, 404)
   }
   const run = executions.get(id)
@@ -300,7 +294,7 @@ async function verifyConversationTools() {
   gates.shift()(); await settle(page)
   check(listReads() === readsBefore + 1, 'only one list request runs at a time')
   releaseList()
-  await page.waitForFunction(count => document.querySelectorAll('.tutor-history-item').length === count, [...conversations.values()].filter(item => !item.hidden).length)
+  await page.waitForFunction(count => document.querySelectorAll('.tutor-history-item').length === count, conversations.size)
   check(await readsReach(readsBefore + 2), 'a reply that finishes meanwhile reads the list once more')
   await reset(page)
   await page.locator('#ai-tutor-input').evaluate((el, bytes) => {
@@ -364,23 +358,24 @@ async function screenshot(page, name) {
     const page = await open(width, 900)
     await send(page, '第一道练习')
     const target = conversations.get([...executions.values()].at(-1).conversationId)
-    target.title = '第一道练习'
+    target.title = target.messages[0].content + ' ' + width
+    await reset(page)
     await page.locator('#ai-tutor-input').fill('未提交的草稿')
     // The fixture renamed the conversation after the docked list was read; opening the list reads it again.
     if (width === 1440) await page.locator('.tutor-history-toggle').click()
     await openHistory(page)
-    const remove = page.getByRole('button', { name: '删除对话：第一道练习', exact: true })
-    await remove.click()
-    await page.locator('.tutor-intro').waitFor()
-    check(target.hidden && target.messages.length === 2 && await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'single deletion opens a fresh chat and retains the draft')
-    await openHistory(page)
-    await page.getByText('还没有保存的对话。', { exact: true }).waitFor()
+    const item = page.locator('.tutor-history-item').filter({ hasText: target.title })
+    await item.hover()
+    assert.equal(await page.getByRole('button', { name: /删除|清除|清空/ }).count(), 0)
     if (width === 1440) {
       await click(page, '[data-tutor-new]')
-      check(await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'the docked 新对话 keeps a draft that was never sent')
-      await page.locator('#ai-tutor-input').fill('')
-    } else await page.locator('.tutor-history-toggle').click()
+      check(await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'the docked new chat button keeps an unsent draft')
+    }
+    await item.click()
+    await page.locator('.tutor-message').filter({ hasText: target.messages[0].content }).waitFor()
+    check(target.messages.length === 2 && await page.locator('#ai-tutor-input').inputValue() === '未提交的草稿', 'saved conversations reopen after starting a new chat and keep the draft')
     await page.close()
+    conversations.clear(); executions.clear()
   }
   await verifyConversationTools()
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [768, 1024], [1024, 900], [1440, 900]]) {
