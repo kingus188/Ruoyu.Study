@@ -120,6 +120,8 @@ src/user_portal/frontend/src/
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── AiTutor.vue                  # 答疑（真实题目 / 图片与增量详细解答）
 │   ├── DailyModules.vue             # 日常页模块卡片（背单词、听课文可切换；每日知识点即将上线）
+│   ├── TutorHistory.vue             # 对话历史（宽屏停靠、窄桌面浮层、手机整页；搜索与删除）
+│   ├── TutorRecents.vue             # 答疑空页面的最近三次对话
 │   ├── AiTutorAnswer.vue            # AI 回答的 Markdown / 数学公式展示，按需加载
 │   ├── AiTutorMemories.vue          # 辅导记忆查看、原文核对、更正和确认删除
 │   ├── TextbookAudio.vue             # 听课文：教材、课文目录与本次播放控制
@@ -578,9 +580,9 @@ BFF 路径、权限与错误处理见[计划能力文档](../../docs/modules/Voc
 
 ## 答疑
 
-The tutor displays a collapsible conversation history list. See [history and display](../../docs/modules/AiTutor/Conversation.md#input-history-and-display) for its controls and timestamp format.
+The tutor docks a collapsible conversation history list beside the conversation from 1280px and opens it from the toolbar on narrower windows. See [history and display](../../docs/modules/AiTutor/Conversation.md#input-history-and-display) for its controls and timestamp format.
 
-主导航首位“答疑”使用 `AiTutor` / `useAiTutor`。手机与平板（< 1024px）进入全屏层，门户外壳 inert；桌面保留左侧导航，对话在页面内展示。沿用共享 `useMediaQuery(DESKTOP_QUERY)` 断点。顶部提供当前学生、对话历史与新对话；手机另有退出操作。退出或 Esc 保留原有确认与返回行为。
+主导航首位“答疑”使用 `AiTutor` / `useAiTutor`。手机与平板（< 1024px）进入全屏层，门户外壳 inert；桌面保留左侧导航，对话在页面内展示。沿用共享 `useMediaQuery(DESKTOP_QUERY)` 断点。顶部提供对话标题、对话历史与新对话；宽屏停靠历史时，“新对话”位于历史栏顶部；手机另有退出操作。退出或 Esc 保留原有确认与返回行为。
 
 对话历史面板使用现有色彩、字体和按钮样式，列出当前学生的会话，支持打开历史及查看未完成内容。运行中执行提供更新状态和停止，未完成执行可以明确恢复；Enter 与发送按钮遵守同一运行状态约束。SSE 以 `done` 确认本轮完成，停止恰逢服务端已保存时同步历史并保留新草稿。
 

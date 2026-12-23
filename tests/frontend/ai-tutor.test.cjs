@@ -444,6 +444,17 @@ test('an admitted upload can reattach before chat headers and stop targets the s
   h.stop()
 })
 
+test('opening a saved conversation keeps the unsent question and its photos', async () => {
+  const h = harness('a:s', {}, 's'), s = h.state
+  s.draft.value = '还没发送的问题'
+  s.previews.value = [{ url: 'blob:staged', name: 'staged.png', image: 'data:image/png;base64,AA==' }]
+  const opening = s.loadConversation(savedConversation)
+  h.responses[0].resolve(Response.json({ id: savedConversation, messages: [{ role: 'user', content: '旧题' }, { role: 'assistant', content: '旧答案' }] })); await opening
+  assert.equal(s.conversationId.value, savedConversation); assert.equal(s.messages.value.length, 2)
+  assert.equal(s.draft.value, '还没发送的问题'); assert.equal(s.previews.value.length, 1)
+  h.stop()
+})
+
 test('waking before resume is admitted leaves the explicit resume request running', async () => {
   const h = harness('a:s', {}, 's'), s = h.state
   const previous = {id:savedExecution, conversationId:savedConversation, status:'interrupted', answer:'', input:{role:'user', content:'题目'}}
