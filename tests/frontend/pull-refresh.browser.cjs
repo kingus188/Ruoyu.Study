@@ -6,6 +6,7 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 const { createFixture, mockAnalyzedWorksheet } = require('./emenda-fixture.cjs')
 const { server: teacher } = require('./teacher-daily-roster-fixture.cjs')
+const motionSettled = require('./motion-settled.cjs')
 
 test('mobile page refresh runs once on release and stays outside dialogs', async t => {
   const browser = await chromium.launch()
@@ -96,6 +97,8 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
       reads.length = 0
       const firstCard = page.locator('.record-card').first()
       const cardTop = () => firstCard.evaluate(card => card.getBoundingClientRect().top)
+      // The list still fades up into place here; the pull is measured from where it comes to rest.
+      await motionSettled(firstCard)
       const restingTop = await cardTop()
       await drag(100)
       await status.filter({ hasText: '松手刷新' }).waitFor()

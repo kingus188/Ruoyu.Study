@@ -3,6 +3,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { chromium } = require('playwright')
 const { createFixture } = require('./login-fixture.cjs')
+const motionSettled = require('./motion-settled.cjs')
 
 const fixture = createFixture()
 let browser
@@ -11,8 +12,8 @@ async function checkHeader(header, width, name) {
   const heading = header.locator('.dialog-title')
   const close = header.getByRole('button', { name: /关闭/ })
   await heading.waitFor()
-  // Vue applies the initial scale for a frame even with reduced motion.
-  await header.page().locator('.cx-dialog-enter-active').waitFor({ state: 'detached' })
+  // The dialogs scale in, which shrinks every measured box until the motion ends.
+  await motionSettled(header)
   const type = await heading.evaluate(el => {
     const style = getComputedStyle(el)
     return [style.fontFamily, style.fontSize, style.fontWeight]

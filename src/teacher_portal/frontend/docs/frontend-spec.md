@@ -299,8 +299,8 @@ Homework creation/editing, review details, check-in progress and Daily drawers u
 compact actions to the right; mobile footers give the primary action the remaining
 width. Action buttons keep a consistent 44px minimum height, outline secondary buttons,
 solid primary buttons, visible keyboard focus and disabled/loading states. Loading
-never shifts the action area. Close controls remain in the fixed header with 40px
-desktop and 44px mobile targets.
+never shifts the action area. Close controls remain in the fixed header with a 44px
+target at every width.
 
 Normal and check-in details place the **作业操作** menu in the header beside close.
 It contains **编辑作业** and a separated destructive **删除作业** action; deletion is

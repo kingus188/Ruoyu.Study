@@ -100,7 +100,7 @@ async function run() {
     assert.equal(await button('考试档案').isVisible(), false)
     assert.equal(starts, 0)
     await page.getByLabel('设置试卷学科').selectOption('2')
-    await page.locator('.heading .subject-tag').waitFor()
+    await page.locator('.heading .ip-subject').getByText('数学', { exact: true }).waitFor()
     assert.equal(exam.subject, 2)
     assert.equal(exam.score, null)
     assert.equal(exam.title, null)
