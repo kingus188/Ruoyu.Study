@@ -144,8 +144,20 @@ export function useUnitPractice(student: Ref<string>) {
     // A changed start selection is a new intent. A retry with the old ID may already have committed.
     if (selectedUnitId.value) { retryAction.value = null; error.value = '' }
   }
-  function open() {
+  // The unit after the session's own, once its book is the one on screen.
+  const nextUnit = computed(() => {
+    const at = session.value?.bookId === bookId.value ? units.value.findIndex(u => u.id === session.value!.unitId) : -1
+    return at < 0 ? null : units.value[at + 1] ?? null
+  })
+  function open() { openAt('') }
+  /** Open the picker on the following unit in the mode just practised; the student still starts it. */
+  function openNext() {
+    if (busy.value || !nextUnit.value) return
+    openAt(nextUnit.value.id, session.value?.mode ?? 'spelling')
+  }
+  function openAt(unitId: string, nextMode?: PracticeMode) {
     close(); page.value = 'pick'
+    if (nextMode) mode.value = nextMode
     run(async signal => {
       const current = await request<Session | null>(root(), signal)
       session.value = current === null ? null : checkedSession(current)
@@ -154,6 +166,7 @@ export function useUnitPractice(student: Ref<string>) {
       books.value = data.books
       bookId.value = data.books.find(b => b.id === session.value?.bookId)?.id ?? data.books[0]?.id ?? ''
       if (bookId.value) await loadUnits(bookId.value, signal)
+      if (units.value.some(u => u.id === unitId)) selectedUnitId.value = unitId
     })
   }
   async function showSession(next: Session, signal: AbortSignal) {
@@ -267,5 +280,5 @@ export function useUnitPractice(student: Ref<string>) {
   onBeforeUnmount(close)
   const modeLabel = (value?: PracticeMode) => practiceModes.find(m => m.value === (value ?? 'spelling'))!.label
   return { page, books, units, bookId, selectedUnitId, session, outstanding, draft, feedback, added, ready, mode, letters, selected, canSubmit,
-    audio, answeredUnknown, unavailable, membershipReady, selectMode, busy, confirming, error, retryAction, unitLabel, modeLabel, selectBook, selectUnit, open, close, resume, start, answer, advance, retryMisses, add }
+    audio, answeredUnknown, unavailable, membershipReady, selectMode, busy, confirming, error, retryAction, unitLabel, modeLabel, selectBook, selectUnit, nextUnit, open, openNext, close, resume, start, answer, advance, retryMisses, add }
 }
