@@ -62,21 +62,21 @@ One day's learning unit of a Vocabulary Learning Plan on the server's Beijing-ti
 _Avoid_: Daily Submission, Periodic Check-In
 
 **Same-Day Practice**:
-Repeated questions for a meaning in today's learning or review group. The first answer schedules the memory card, and finishing all assigned meanings credits the word once.
+Repeated questions for a meaning in today's learning or review group. Each answer counts as one word. All answers for the meaning contribute to a single memory card rating.
 
 **Extra Review Batch**:
-A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor prioritizes today's difficult new words, then selects distinct learned words in review order, skipping unfinished daily cards. Each answer advances the batch and contributes to the Daily Word Count. Cards rated in today's assignment keep their schedule. Short batches show the actual available count. The daily assignment stays unchanged.
+A resumable batch started by the student after daily check-in. The target is the configured daily total. Lexarbor prioritizes the words missed on the last attempt and then other difficult words from both groups, then selects distinct learned words in review order, skipping unfinished daily cards. Each answer advances the batch and contributes to the Daily Word Count. Cards rated in today's assignment keep their schedule. Short batches show the actual available count. The daily assignment stays unchanged.
 
 **Extra Learning Batch** (legacy API):
 A limited batch of new-word learning after the day's check-in. New words come from the same sources in the same order as the Plan Day, skipping today's unlearned new words; its size is the daily plan amount at the time it starts, or the actual number of remaining words if fewer; after finishing, another batch can be started explicitly. It keeps its own progress and can be resumed, advances real learning progress, and adds its learned words to that day's Daily Word Count.
 _Avoid_: Plan Day, Free Review
 
 **Daily Word Target**:
-The number of words assigned to a Plan Day across both groups, normally the plan's daily amount. The split between the groups is how the day is scheduled, not a separate requirement.
+The number of questions assigned to the Plan Day, including scheduled repetitions. Answer quality can change question order and future scheduling but never increases this target.
 _Avoid_: Words per Group, Plan Scope
 
 **Daily Word Count**:
-The number of distinct words credited on one Beijing date: finished words of the day's two groups, words from extra batches and Unit Practice words answered correctly. Each word counts once per date and the count can exceed the Daily Word Target.
+Each daily question answered on a Beijing date counts as one word, including repeats, misses and unknowns. Extra batches and correct Unit Practice answers add one credit per distinct spelling across those sources. The count can exceed the Daily Word Target.
 _Avoid_: Vocabulary Size, Learning Progress
 
 **Cumulative Check-in Days**:

@@ -1,6 +1,6 @@
 # ADR 0040 — Check in by the daily word count
 
-- Status: Accepted
+- Status: Accepted. [ADR-0050](0050-daily-practice-count.md) supersedes the counting and target rules for daily assignments.
 - Date: 2026-12-07
 - Context: Vocabulary Learning, User Portal, Teacher Portal and external Lexarbor
 - Supersedes: the check-in condition in [ADR-0024](./0024-vocabulary-continuous-daily-routine.md#每日选词与打卡) ("有实际任务且两组完成才打卡") and the independence of [Unit Practice](../contexts/vocabulary-learning/CONTEXT.md) from check-ins. Daily selection, the two groups and every other ADR-0024 and [ADR-0026](./0026-vocabulary-plan-requires-book.md) rule still apply.
