@@ -7,7 +7,13 @@
     @close="emit('close')"
   >
     <template #header>
-      <h2 class="dialog-title">作业详情</h2>
+      <div class="task-heading">
+        <h2 class="dialog-title">{{ homework && !loading ? homework.title || '作业' : '作业详情' }}</h2>
+        <div v-if="homework && !loading" class="task-heading-meta">
+          <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" />
+          <p v-if="deadlineText" class="task-heading-note">{{ deadlineText }}</p>
+        </div>
+      </div>
       <div class="task-dialog-tools">
         <HomeworkAssignmentActions v-if="homework && !loading" :homework="homework" :student-name="studentName" :subject-name="subjectName" :disabled="submitting" @active-change="assignmentActive = $event" @saved="handleAssignmentSaved" @deleted="handleAssignmentDeleted" />
         <CloseButton variant="quiet" aria-label="关闭作业详情" :disabled="submitting || assignmentActive" @click="emit('close')" />
@@ -15,12 +21,6 @@
     </template>
     <SkeletonCard v-if="loading" variant="detail" :count="3" />
     <div v-else-if="homework" class="content">
-      <header class="detail-heading">
-        <h2>{{ homework.title || '作业' }}</h2>
-        <HomeworkContextTags :homework="homework" :student-name="studentName" :subject-name="subjectName" />
-        <p v-if="deadlineText" class="heading-sub">{{ deadlineText }}</p>
-      </header>
-
       <section v-if="homework.assignmentInstructions || homework.detail?.assignmentInstructions" class="assignment-section">
         <h3>作业要求</h3>
         <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
@@ -413,9 +413,6 @@ const submitReview = async () => {
 
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 16px; }
-.detail-heading { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.detail-heading h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.45; color: var(--color-text-primary); overflow-wrap: anywhere; }
-.heading-sub { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
 .assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 .info-label { color: var(--color-text-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
 .review-result { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
@@ -424,7 +421,7 @@ const submitReview = async () => {
 .state { margin: 0; font-size: 13px; }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 9px; }
 .section-head h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
-.section-count { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+.section-count { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
 .section-optional { font-size: 11.5px; color: var(--color-text-muted); }
 .section-hint { margin-left: auto; font-size: 11.5px; color: var(--color-text-muted); }
 .review-result { display: flex; flex-direction: column; gap: 8px; }
@@ -440,7 +437,7 @@ const submitReview = async () => {
 .thumb:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .thumb.is-annotated { border-color: color-mix(in srgb, var(--color-accent-red) 34%, var(--color-border)); }
 .thumb :deep(.homework-thumbnail) { aspect-ratio: 3 / 4; border-radius: 0; }
-.thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-family: var(--font-mono); font-size: 10px; text-align: center; pointer-events: none; }
+.thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-variant-numeric: tabular-nums; font-size: 10px; text-align: center; pointer-events: none; }
 .thumb-action { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
 .thumb-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: var(--color-on-accent); }
@@ -452,7 +449,7 @@ const submitReview = async () => {
 .comment-field { position: relative; display: block; }
 .comment-field textarea { display: block; width: 100%; box-sizing: border-box; min-height: 92px; padding: 11px 12px 24px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13.5px; line-height: 1.65; resize: vertical; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .comment-field textarea:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
-.comment-count { position: absolute; right: 10px; bottom: 6px; color: var(--color-text-muted); font-family: var(--font-mono); font-size: 10.5px; pointer-events: none; }
+.comment-count { position: absolute; right: 10px; bottom: 6px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: 10.5px; pointer-events: none; }
 .comment-count.is-near { color: var(--color-accent-red); }
 .review-note { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; line-height: 1.6; }
 
@@ -479,7 +476,6 @@ const submitReview = async () => {
 
 @media (max-width: 600px) {
   .content { gap: 14px; }
-  .detail-heading h2 { font-size: 19px; }
   .section-hint { display: none; }
   .thumb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .thumb-action { right: 4px; bottom: 4px; padding: 2px 5px; font-size: 0; gap: 0; }

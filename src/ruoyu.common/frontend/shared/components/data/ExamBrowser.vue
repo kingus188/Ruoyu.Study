@@ -11,7 +11,8 @@
         </div>
       </div>
       <SkeletonCard v-if="!rows.length && loading" variant="homework-rows" :count="3" />
-      <p v-else-if="!rows.length && !error" class="hint">暂无{{ subject ? subjectName(subject) : '' }}考试档案。</p>
+      <EmptyState v-else-if="!rows.length && !error" icon="paper" :title="`暂无${subject ? subjectName(subject) : ''}考试档案`"
+        :description="subject && filters.length > 1 ? '换个学科看看。' : '试卷归档后，会按考试月份出现在这里。'" />
       <section v-for="(group, i) in groups" :key="group.month + i" class="month">
         <h3>{{ group.label }}</h3>
         <ul class="ip-panel">
@@ -81,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
 import { computed, nextTick, onBeforeMount, onBeforeUnmount, ref } from 'vue'
 import SkeletonCard from '../common/SkeletonCard.vue'
 import ExamCover from './ExamCover.vue'

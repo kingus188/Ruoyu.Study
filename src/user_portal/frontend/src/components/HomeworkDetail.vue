@@ -8,7 +8,7 @@
   >
     <template #header>
       <div class="detail-heading">
-        <h2 class="dialog-title" :class="{ 'is-named': homework && !loading }">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
+        <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
         <div v-if="homework && !loading" class="detail-meta">
           <span v-if="subjectName" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
           <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
@@ -515,20 +515,7 @@ watch(() => props.homeworkId, (val) => {
   min-width: 0;
 }
 
-/* A named assignment is the subject of the sheet, so it reads as a display title, not a dialog label. */
-.detail-heading .dialog-title.is-named {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: .01em;
-  color: var(--color-text-primary);
-  text-wrap: balance;
-}
-@media (max-width: 767px) {
-  .detail-heading .dialog-title.is-named { font-size: 19px; }
-}
+.detail-heading .dialog-title { margin: 0; text-wrap: balance; }
 
 .detail-content :deep(.assignment-attachments) { margin: 0; }
 
@@ -544,7 +531,7 @@ watch(() => props.homeworkId, (val) => {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .subject-pill, .status-tag, .type-badge, .grading-badge {

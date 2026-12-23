@@ -340,7 +340,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .filters { display: flex; gap: 18px; }
 .filters button { min-height: 44px; padding: 0 2px; border-bottom: 3px solid transparent; color: var(--color-text-secondary); font-size: 14px; }
 .filters button[aria-pressed=true] { border-color: var(--color-brand); color: var(--color-brand); font-weight: 700; }
-.filters span { font: 12px var(--font-mono); }
+.filters span { font: 12px var(--font-sans); font-variant-numeric: tabular-nums; }
 .detail-scroll { padding: 18px 28px 24px; }
 .meaning-group + .meaning-group { margin-top: 22px; }
 .meaning-group h4 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 15px; }

@@ -495,7 +495,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .tray-title small { font-size: 12.5px; color: var(--color-text-tertiary); }
 
 .capacity { display: grid; justify-items: end; gap: 6px; flex: none; }
-.capacity-count { font: 600 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-brand); }
+.capacity-count { font: 600 15px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-brand); }
 .capacity-count i { margin-left: 3px; font-style: normal; font-weight: 500; font-size: 12px; color: var(--color-text-muted); }
 .capacity-meter { width: 84px; height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-surface-subtle); }
 .capacity-meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand); transition: width 0.3s var(--ease-out-quart); }
@@ -555,7 +555,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--ink) 86%, transparent);
   color: var(--paper-high);
-  font: 600 11px/1 var(--font-mono);
+  font: 600 11px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 6px rgba(24, 34, 28, 0.22);
 }
@@ -572,7 +572,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   padding-bottom: 12px;
   background: color-mix(in srgb, var(--ink) 46%, transparent);
   color: var(--paper-high);
-  font: 600 12px/1 var(--font-mono);
+  font: 600 12px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 .photo-meter {
@@ -725,7 +725,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   color: var(--color-text-secondary);
 }
 .transfer-copy { display: flex; align-items: center; gap: 8px; }
-.transfer-copy b { margin-left: auto; font: 600 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-brand); }
+.transfer-copy b { margin-left: auto; font: 600 13px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-brand); }
 .transfer-spinner {
   width: 14px;
   height: 14px;

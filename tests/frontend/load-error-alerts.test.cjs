@@ -53,7 +53,7 @@ test('the shared alert button outranks a component\'s own bare button rule', () 
 
 test('the student lists never show an empty state under a failed read', () => {
   const { template } = parts('src/user_portal/frontend/src/components/RecordList.vue')
-  assert.match(template, /v-if="props\.compactEmpty && displayRecords\.length === 0 && !listError"/, 'the compact empty line waits for a good read')
+  assert.match(template, /<EmptyState v-else-if="props\.compactEmpty && displayRecords\.length === 0 && !listError"/, 'the compact empty line waits for a good read')
   assert.match(template, /v-else-if="displayRecords\.length === 0 && !listError"/, 'the empty state waits for a good read')
   assert.match(template, /<TransitionGroup\s+v-else-if="displayRecords\.length"/, 'a failed empty read renders nothing below the alert')
 })

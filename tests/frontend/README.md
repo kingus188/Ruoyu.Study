@@ -385,6 +385,10 @@ From the repository root run `node --test tests/frontend/admin-console-session.t
 
 Homework assignment attachment/edit/delete checks: `node --test tests/frontend/homework-assignment-attachments.test.cjs`. Covers draft retention, multiple uploads, permissions, submission/delete conflicts and stale responses.
 
+## Empty states and avatars
+
+`node --test tests/frontend/empty-state.test.cjs` renders the shared `EmptyState` with its icons, compact and plain looks, and checks which character an account avatar shows. Suites that mount or server-render a page compile the real component through `empty-state-fixture.cjs`, so they read the same words as the page.
+
 ## Dialog headers
 
 Run `node --test tests/frontend/dialog-titles.test.cjs` with the student frontend dependencies installed to check native dialog header templates across both portals and shared components. It reports the source location of each heading missing the shared style.

@@ -1,7 +1,13 @@
 <template>
   <BaseDrawer :visible="visible" max-width="560px" drawer-class="teacher-task-drawer task-progress-drawer" :dismissal-locked="assignmentActive" @close="handleClose">
     <template #header>
-      <h2 class="dialog-title">打卡详情</h2>
+      <div class="task-heading">
+        <h2 class="dialog-title">{{ homework?.title || taskTitle || '打卡详情' }}</h2>
+        <div v-if="homework" class="task-heading-meta">
+          <HomeworkContextTags :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" />
+          <p v-if="windowText" class="task-heading-note">{{ windowText }}</p>
+        </div>
+      </div>
       <div class="task-dialog-tools">
         <HomeworkAssignmentActions v-if="homework" :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" @active-change="assignmentActive = $event" @saved="refreshAssignment" @deleted="assignmentDeleted" />
         <CloseButton variant="quiet" aria-label="关闭打卡详情" :disabled="assignmentActive" @click="handleClose" />
@@ -13,12 +19,6 @@
     <p v-else-if="errorMessage" class="ip-alert" role="alert">{{ errorMessage }} <button type="button" @click="loadProgress">重试</button></p>
 
     <div v-else class="content">
-      <header class="detail-heading">
-        <h2>{{ homework?.title || taskTitle || '打卡任务' }}</h2>
-        <HomeworkContextTags v-if="homework" :homework="homework" :student-name="assignmentStudentName" :subject-name="getSubjectName(homework.subject)" />
-        <p v-if="windowText" class="heading-sub">{{ windowText }}</p>
-      </header>
-
       <!-- Historical batches may hold several students; a current task has one, so it goes straight to the calendar. -->
       <section v-if="resolvedProgressList.length > 1" class="student-section">
         <div class="section-head">
@@ -56,7 +56,7 @@
           <template v-if="nudgeRequest" #action><NudgeButton class="section-nudge" :request="nudgeRequest" /></template>
         </StudentCheckInCalendar>
       </section>
-      <p v-else class="progress-empty">还没有学生的打卡记录</p>
+      <EmptyState v-else compact icon="calendar" title="还没有学生的打卡记录" />
 
       <section v-if="homework?.assignmentInstructions" class="assignment-section">
         <h3>打卡要求</h3>
@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import HomeworkAssignmentActions from './HomeworkAssignmentActions.vue'
 import HomeworkContextTags from './HomeworkContextTags.vue'
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
@@ -200,17 +201,12 @@ const percentOf = (item: StudentProgress): number =>
 
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 20px; }
-.detail-heading { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.detail-heading h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.45; color: var(--color-text-primary); overflow-wrap: anywhere; }
-.heading-sub { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
 .section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .section-head h3, .assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
 .section-count { font-size: 12px; color: var(--color-text-tertiary); }
 
 .assignment-section .text { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
-
-.progress-empty { margin: 0; padding: 32px 0; text-align: center; font-size: 13px; color: var(--color-text-muted); }
 
 /* Historical batches: one row per student, the shown one marked. */
 .student-rows {
@@ -252,7 +248,6 @@ const percentOf = (item: StudentProgress): number =>
 
 @media (max-width: 767px) {
   .content { gap: 18px; }
-  .detail-heading h2 { font-size: 19px; }
   .student-row { gap: 10px; padding: 8px 12px; }
 }
 </style>

@@ -4,6 +4,7 @@
 // ListPagination like the plain archive. Child components are stubs; practice.ts and dateTime.ts are real.
 // The full click-through flow lives in mistake-repractice.test.cjs (needs Playwright).
 const { test } = require('node:test')
+const { emptyStateModule } = require('./empty-state-fixture.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -67,6 +68,7 @@ function load(page) {
       if (name === '@shared/utils/imageState') return { vImageState: {} }
       if (name === './practice') return run('practice', transpile(fs.readFileSync(path.join(practiceDir, 'practice.ts'), 'utf8')))
       if (name === '../../composables/useStickyBar') return run('sticky', transpile(fs.readFileSync(path.join(shared, 'composables/useStickyBar.ts'), 'utf8')))
+      if (name === '../data/EmptyState.vue') return emptyStateModule(vue)
       if (name === '../common/ListPagination.vue') return { __esModule: true, default: stub('ListPagination') }
       if (name === '../common/ConfirmDialog.vue' || /^\.\/Practice\w+\.vue$/.test(name)) return { __esModule: true, default: stub(name) }
       throw new Error(`Unexpected import ${name}`)

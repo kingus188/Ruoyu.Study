@@ -1278,14 +1278,13 @@ const handleSubmit = async () => {
 
 .segmented-bar {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-subtle);
+  gap: 2px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
   margin-bottom: 20px;
-  --glide-bg: var(--color-brand);
-  --glide-radius: var(--radius-sm);
+  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
 }
 
 .segmented-bar.segmented-sm {
@@ -1297,26 +1296,24 @@ const handleSubmit = async () => {
   padding: 8px 12px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   font-size: 14px;
   font-weight: 500;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color 0.2s var(--ease-out-quart);
   white-space: nowrap;
 }
 
-.segmented-btn:hover {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
-}
+.segmented-btn:hover { color: var(--color-text-primary); }
 
 .segmented-btn.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
+  background: var(--color-surface-elevated);
+  color: var(--color-brand);
+  font-weight: 600;
 }
 
-/* The ink block glides to the chosen tab (ink-paper.css). */
+/* The raised paper glides to the chosen tab (ink-paper.css). */
 .segmented-bar[data-glide] .segmented-btn.active { background: transparent; }
 
 .segmented-sm .segmented-btn {
@@ -1682,7 +1679,7 @@ const handleSubmit = async () => {
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-brand) 9%, transparent);
   color: var(--color-brand);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: .08em;

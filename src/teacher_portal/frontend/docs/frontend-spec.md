@@ -344,7 +344,7 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 
 ### 4.2 通用作业详情
 
-- Normal detail uses a single-column drawer (760px maximum on desktop, full-width on mobile). The title leads into compact student/subject/status/grading tags, followed by a deadline only when present, requirements, attachments, student submission and review. It has no separate metadata grid or repeated grading explanation. Labels wrap at narrow widths and long names/titles cannot create horizontal overflow.
+- Normal detail uses a single-column drawer (760px maximum on desktop, full-width on mobile). The drawer header carries the homework's own title, compact student/subject/status/grading tags and, only when present, the deadline; the generic 作业详情 shows only while loading. The body starts with the requirements, then attachments, student submission and review. On phones the 作业操作 button folds to three dots and keeps its accessible name. It has no separate metadata grid or repeated grading explanation. Labels wrap at narrow widths and long names/titles cannot create horizontal overflow.
 - Submission content preserves both current and legacy comments and image annotations. A valid submission timestamp appears beside the submission heading only after submission; missing/invalid dates and zero-image counts are omitted. When the homework has a deadline, the timestamp is followed by “按时提交” (green) or a red “逾期 N 分钟 / 小时 / 天” pill. Image counts appear once beside the submitted thumbnails. A pending task shows its status tag without an empty submission/review section. Empty review comments/results have no placeholder text; a genuine score of zero remains visible.
 - Thumbnails fill a grid of at least 148px columns (three columns on phones). Each carries a corner pill that says what a tap does: “批改” for managing teachers, “已批注” in red once the page has an annotation, and “查看” without manage rights. Phones show the pill's icon only. The student's note sits under the pages as a blue “学生留言” quote, matching the list card.
 - 有管理权（`canManage`）时点缩略图进入该图片的在线批改；没有管理权时点缩略图用 `ImagePreview` 查看原图。批阅编辑器定位到所点的图片，编辑器内切换图片时同步当前索引。
@@ -525,9 +525,12 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 
 | Prop | 类型 | 说明 |
 |------|------|------|
-| `icon` | `string` | 可选，SVG 图标类型（`inbox` / `search`），默认 `inbox` |
+| `icon` | `string` | 可选，SVG 图标类型（`inbox` / `upload` / `search` / `paper` / `book` / `chart` / `people` / `calendar` / `check`），默认 `inbox` |
 | `title` | `string` | 标题文本 |
 | `description` | `string` | 可选，描述文本 |
+| `actionText` | `string` | 可选，操作按钮文本 |
+| `compact` | `boolean` | Optional. One row for a small section with other content below it |
+| `plain` | `boolean` | Optional. No dashed slip, for a list inside a card |
 
 **样式规范**：
 - 容器居中，padding `64px 20px`

@@ -17,8 +17,8 @@ async function checkHeader(header, width, name) {
     const style = getComputedStyle(el)
     return [style.fontFamily, style.fontSize, style.fontWeight]
   })
-  assert.match(type[0], /Inter/)
-  assert.deepEqual(type.slice(1), [width >= 960 ? '15px' : '14px', '400'])
+  assert.match(type[0], /Serif/i, 'a window title uses the display family of the page headings')
+  assert.deepEqual(type.slice(1), [width >= 960 ? '18px' : '17px', '600'])
   const target = await close.boundingBox()
   const icon = await close.locator('svg').boundingBox()
   const title = await heading.boundingBox()

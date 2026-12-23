@@ -194,6 +194,7 @@
 </template>
 
 <script setup lang="ts">
+import { nameInitial } from '../../utils/nameInitial'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePullRefresh } from '../../composables/usePullRefresh'
 import { useRailCollapse } from '../../composables/useRailCollapse'
@@ -340,7 +341,7 @@ watch(() => [props.isAuthenticated, props.accountId, props.authToken, props.acco
 
 const homeTab = computed(() => props.tabs[0]?.id ?? '')
 const badgeText = (count: number) => count > 99 ? '99+' : String(count)
-const avatarText = computed(() => props.role === 'teacher' ? Array.from(props.userName)[0] || '教' : '学')
+const avatarText = computed(() => props.role === 'teacher' ? nameInitial(props.userName, '教') : '学')
 const studentInitial = computed(() => Array.from(props.studentName?.trim() || '学')[0])
 
 const icons: Record<string, string> = {

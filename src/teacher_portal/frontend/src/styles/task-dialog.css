@@ -4,12 +4,19 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px calc(var(--drawer-inset) - 14px) 8px var(--drawer-inset);
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 10px calc(var(--drawer-inset) - 14px) 10px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .teacher-task-drawer .task-dialog-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+/* An opened assignment is named in the header, with its tags and dates under the name. */
+.teacher-task-drawer > .drawer-header .task-heading { flex: 1; min-width: 0; }
+.teacher-task-drawer .task-heading .dialog-title { margin: 0; text-wrap: balance; }
+.teacher-task-drawer .task-heading-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.teacher-task-drawer .task-heading-note { margin: 0; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .teacher-task-drawer > .drawer-header .hw-form-header { flex: 1; min-width: 0; }
-.teacher-task-drawer > .drawer-header .hw-form-header p { margin: 5px 0 0; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.teacher-task-drawer > .drawer-header .hw-form-header p { margin: 3px 0 0; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .teacher-task-drawer.drawer-container > .drawer-footer { justify-content: flex-end; gap: 10px; padding: 16px var(--drawer-inset) max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface-elevated); box-shadow: 0 -4px 16px color-mix(in srgb, var(--color-text-primary) 3%, transparent); }
 .teacher-task-drawer .task-button {
   display: inline-flex;
@@ -51,12 +58,12 @@
 @keyframes task-button-spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
   .teacher-task-drawer.drawer-container { --drawer-inset: 20px; }
-  .teacher-task-drawer.drawer-container > .drawer-header { padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset); gap: 8px; }
+  .teacher-task-drawer.drawer-container > .drawer-header { min-height: 56px; padding: 8px calc(var(--drawer-inset) - 14px) 10px var(--drawer-inset); gap: 8px; }
   .teacher-task-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
   .teacher-task-drawer.drawer-container > .drawer-footer { padding: 12px var(--drawer-inset) max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
   .teacher-task-drawer > .drawer-footer .task-button--primary { flex: 1; min-width: 0; }
   .teacher-task-drawer > .drawer-footer .task-button--secondary { min-width: 82px; padding-inline: 14px; }
-  .teacher-task-drawer .task-dialog-tools { gap: 6px; }
+  .teacher-task-drawer .task-dialog-tools { gap: 0; }
   .teacher-task-drawer .task-secondary-action { align-items: flex-start; flex-direction: column; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

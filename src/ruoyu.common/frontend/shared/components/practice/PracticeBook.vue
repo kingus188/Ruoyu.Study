@@ -20,10 +20,14 @@
       </template>
     </div>
     <p role="alert" v-if="error" class="ip-alert">{{ error }} <button @click="reload">刷新</button></p>
-    <div v-if="!filtered.length && !error" class="rp-empty">
-      {{ count ? '没有符合筛选条件的错题' : '暂无错题' }}
-      <button v-if="count" @click="apply(blankFilters())">清空条件</button>
-    </div>
+    <EmptyState
+      v-if="!filtered.length && !error"
+      :icon="count ? 'search' : 'book'"
+      :title="count ? '没有符合筛选条件的错题' : '暂无错题'"
+      :description="count ? '换个条件，或清空后查看全部。' : '确认后的错题会收在这里。'"
+      :action-text="count ? '清空条件' : undefined"
+      @action="apply(blankFilters())"
+    />
     <div class="rp-records">
       <article
         class="ip-panel rp-card rp-stack"
@@ -163,7 +167,7 @@
         {{ historyError }} <button @click="history(row)">重试</button>
       </p>
       <p v-else-if="loadingHistory" class="ip-loading" role="status">正在读取重练记录…</p>
-      <p v-else-if="!attempts.length" class="rp-empty">暂无已确认的重练记录</p>
+      <EmptyState v-else-if="!attempts.length" icon="paper" title="暂无已确认的重练记录" />
       <article class="ip-panel rp-card rp-stack" v-for="a in attempts" :key="a.id">
         <button
           class="rp-plain rp-row"
@@ -187,6 +191,7 @@
   <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button @click="reload">重试</button></p>
 </template>
 <script setup lang="ts">
+import EmptyState from '../data/EmptyState.vue'
 import PracticeIcon from './PracticeIcon.vue'
 import PracticeActions from './PracticeActions.vue'
 import PracticeStats from './PracticeStats.vue'

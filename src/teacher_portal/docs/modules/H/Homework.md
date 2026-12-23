@@ -144,9 +144,9 @@ rows without a batch ID remain readable using the existing compatibility rules.
 Progress and calendar routes require a managed `studentId`. A representative homework ID is
 resolved to that student's row inside the batch, preserving historical photos.
 
-Clicking a check-in card opens `TaskProgressModal` (打卡详情). It leads with the
-title, the student, subject and 打卡任务 tags and the task window
-(“12月12日 – 12月25日 · 共 14 天”), then the calendar, then the requirements and
+Clicking a check-in card opens `TaskProgressModal` (打卡详情). Its header is the
+task's title with the student, subject and 打卡任务 tags and the task window
+(“12月12日 – 12月25日 · 共 14 天”). The body starts with the calendar, then the requirements and
 teacher materials. A historical batch with several students first lists them,
 each with a progress bar and “已打卡 N / M 天”; choosing one shows that student's
 calendar. A current task has one student and goes straight to the calendar.

@@ -135,7 +135,7 @@
               />
             </div>
           </section>
-          <p v-if="homeworkGroups.length === 0 && (recordList.length > 0 || !listError)" class="homework-filter-empty">当前筛选下没有任务</p>
+          <EmptyState v-if="homeworkGroups.length === 0 && (recordList.length > 0 || !listError)" icon="search" title="当前筛选下没有任务" />
         </div>
         <TransitionGroup
           v-else
@@ -878,7 +878,7 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .subject-tag-count {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   opacity: 0.66;
 }
@@ -1071,14 +1071,6 @@ const openImageViewer = (item: RecordItem) => {
 /* The loading placeholder follows the board's own spacing. */
 .record-list-container :deep(.skeleton-homework) { gap: 12px; padding-top: 12px; }
 
-
-.homework-filter-empty {
-  margin: 0;
-  padding: 24px 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
 
 .record-list-container {
   display: flex;

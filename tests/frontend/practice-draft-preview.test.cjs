@@ -6,6 +6,7 @@
 // PracticeDialog and the other children are stubs; practice.ts is real. The full click-through flow lives in
 // mistake-repractice.test.cjs (needs Playwright).
 const { test } = require('node:test')
+const { emptyStateModule } = require('./empty-state-fixture.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -69,6 +70,8 @@ function load(clock) {
       if (name === 'vue') return vue
       if (name === '@shared/utils/imageState') return { vImageState: {} }
       if (name === '@shared/utils/glide') return { vGlide: {} }
+      if (name === '@shared/utils/scrollFade') return { vScrollFade: {} }
+      if (name === '../data/EmptyState.vue') return emptyStateModule(vue)
       if (name === './practice') return run('practice', transpile(fs.readFileSync(path.join(practiceDir, 'practice.ts'), 'utf8')))
       if (name === './PracticeDialog.vue') return { __esModule: true, default: Dialog }
       if (/^\.\/Practice\w+\.vue$/.test(name)) return { __esModule: true, default: stub(name) }

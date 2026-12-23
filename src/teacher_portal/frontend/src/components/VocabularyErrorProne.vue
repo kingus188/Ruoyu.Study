@@ -29,10 +29,8 @@
           <div><dt>请求快照</dt><dd>{{ momentLabel(snapshot.requestNow) }}；全局覆盖来自服务端全集，独立于本页。</dd></div>
         </dl>
       </details>
-      <p v-if="snapshot.items.length === 0" class="empty-note" :class="{ stale: loading }">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-        {{ snapshot.total === 0 && snapshot.page === 1 ? `近 ${snapshot.thresholds.windowDays} 天没有易错词义` : '本页暂无易错词义' }}
-      </p>
+      <EmptyState v-if="snapshot.items.length === 0" icon="check" :class="{ stale: loading }"
+        :title="snapshot.total === 0 && snapshot.page === 1 ? `近 ${snapshot.thresholds.windowDays} 天没有易错词义` : '本页暂无易错词义'" />
       <div v-else class="meaning-list" :class="{ stale: loading }">
         <article v-for="(item, index) in snapshot.items" :key="JSON.stringify([snapshot.page, item.wordKey, item.meaningKey])" class="meaning-card" :style="{ '--i': index }">
           <div class="meaning-word">
@@ -91,6 +89,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { momentLabel } from '@shared/utils/dateTime'
 import { useVocabularyErrorProne } from '@/composables/useVocabularyErrorProne'
@@ -161,9 +160,6 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .basis-body > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
 .basis-body dt { font-size: 11.5px; line-height: 1.75; color: var(--color-text-muted); }
 .basis-body dd { margin: 0; font-size: 12px; line-height: 1.75; color: var(--color-text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-.empty-note { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-lg); text-align: center; font-size: 13px; color: var(--color-text-tertiary); }
-.empty-note svg { color: var(--color-accent-green); }
 
 /* One panel, a row per meaning: word, error rate and per-direction bars, then the record on demand. */
 .meaning-list { display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }

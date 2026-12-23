@@ -63,11 +63,8 @@
     </ul>
 
     <p v-else-if="loading" class="word-hint ip-loading ip-loading--center" role="status">正在读取…</p>
-    <p v-else-if="total === 0" class="word-empty">
-      <template v-if="appliedQuery">没有包含“{{ appliedQuery }}”的单词</template>
-      <template v-else-if="view === 'mastered'">还没有已掌握的单词</template>
-      <template v-else>现在没有待复习的单词</template>
-    </p>
+    <EmptyState v-else-if="total === 0" :icon="appliedQuery ? 'search' : view === 'mastered' ? 'book' : 'check'"
+      :title="appliedQuery ? `没有包含“${appliedQuery}”的单词` : view === 'mastered' ? '还没有已掌握的单词' : '现在没有待复习的单词'" />
 
     <div v-if="items.length && total !== null" class="word-more">
       <span>已显示 {{ items.length }} / {{ total }}</span>
@@ -77,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, watch } from 'vue'
 import { useVocabularyWords, WORD_SEARCH_MAX } from '@/composables/useVocabularyWords'
 import type { VocabularyStage, VocabularyWordCounts, VocabularyWordItem, VocabularyWordMeaning, VocabularyWordView } from '@/types/vocabularyWords'
@@ -131,7 +129,7 @@ const formatDay = (iso: string) => {
 }
 
 .word-summary { margin: 0; font-size: 12.5px; color: var(--color-text-tertiary); }
-.word-hint, .word-empty { margin: 0; padding: 28px 0; text-align: center; font-size: 13px; color: var(--color-text-tertiary); }
+.word-hint { margin: 0; padding: 28px 0; text-align: center; font-size: 13px; color: var(--color-text-tertiary); }
 
 .word-items { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); overflow: hidden; }
 .word-item + .word-item { border-top: 1px solid var(--color-border-subtle); }

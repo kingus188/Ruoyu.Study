@@ -130,6 +130,7 @@ const glides = [
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<nav v-glide="'line'" class="dz-tabs"/, /\.dz-tabs:not\(\[data-glide\]\) \.dz-tab\.on::after/],
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<div v-glide class="dz-filters"/, /\.dz-filters\[data-glide\] \.dz-filter\.on \{ background: transparent; \}/],
   ['src/teacher_portal/frontend/src/components/RecordList.vue', /<div v-glide class="status-filter"/, /\.status-filter\[data-glide\] \.status-filter-btn\.active \{ background: transparent; box-shadow: none; \}/],
+  ['src/ruoyu.common/frontend/shared/components/data/ExamScoreFields.vue', /<div v-if="model\.scoreToken" v-glide class="ip-segment modes"/, null],
   ['src/ruoyu.common/frontend/shared/components/practice/PracticeTypeSwitch.vue', /<div v-glide class="ip-segment"/, null],
   // Homework creation picks its type with cards; the student drawer's 学习计划 / 学习情况 tabs keep the segmented bar.
   ['src/teacher_portal/frontend/src/components/CreateTaskModal.vue', /v-glide class="segmented-bar" role="tablist"/, /\.segmented-bar\[data-glide\] \.segmented-btn\.active \{ background: transparent; \}/],

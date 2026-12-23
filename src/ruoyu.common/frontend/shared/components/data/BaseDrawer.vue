@@ -273,7 +273,7 @@ const handleTouchEnd = () => {
 
 .drawer-header:has(> .dialog-heading-row) {
   /* The close target's 16px glyph sits 14px inside its 44px box: line the glyph up with the content edge. */
-  padding: 6px calc(var(--drawer-inset) - 14px) 6px var(--drawer-inset);
+  padding: 9px calc(var(--drawer-inset) - 14px) 9px var(--drawer-inset);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .drawer-header:has(> .dialog-heading-row) + .drawer-handle {

@@ -6,7 +6,8 @@
         <WorksheetUploadRow :row="row" :path="base + '/' + row.id" :fetcher="fetcher" @open="emit('open', row, $event)" />
       </li>
     </ul>
-    <p v-else-if="!rows.length && !error" class="compact-empty" :class="{ 'ip-loading': loading }">{{ loading ? '正在读取上传记录…' : '暂无上传记录。' }}</p>
+    <p v-else-if="!rows.length && !error && loading" class="ip-loading" role="status">正在读取上传记录…</p>
+    <EmptyState v-else-if="!rows.length && !error" compact icon="upload" title="暂无上传记录" />
     <p v-if="error && !historyOpen" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
     <div v-if="rows.length" class="archive-foot" :class="{ 'is-clear': !current.length }">
       <span v-if="!current.length" class="all-clear" role="status">
@@ -37,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -156,14 +158,16 @@ onBeforeUnmount(() => { request?.abort(); detail?.abort() })
 button { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 button:disabled { cursor: default; opacity: .6; }
-.sheets { padding: 4px 8px; margin: 0; list-style: none; }
+.sheets { padding: 0; margin: 0; list-style: none; overflow: hidden; }
 .sheets li + li { border-top: 1px solid var(--color-border-subtle); }
-.sheets.history { padding: 0; }
+/* In the drawer the rows run to its edges, so each divider spans the sheet as it does in the page card. */
+.sheets.history { margin: -16px calc(-1 * var(--drawer-inset)) 0; }
+.sheets.history :deep(.sheet-row) { padding-inline: var(--drawer-inset) calc(var(--drawer-inset) - 5px); }
 .archive-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; }
 /* With uploads listed, the way to the full history closes their card as its last row. */
-.sheets.ip-panel:has(+ .archive-foot) { padding-bottom: 48px; }
-.sheets.ip-panel + .archive-foot { position: relative; align-self: start; min-height: 47px; margin: -58px 9px 0; border-top: 1px solid var(--color-border-subtle); }
-.sheets.ip-panel + .archive-foot .history-link { flex: 1; justify-content: space-between; min-height: 46px; padding-inline: 6px 10px; }
+.sheets.ip-panel:has(+ .archive-foot) { padding-bottom: 47px; }
+.sheets.ip-panel + .archive-foot { position: relative; align-self: start; min-height: 47px; margin: -58px 1px 0; border-top: 1px solid var(--color-border-subtle); }
+.sheets.ip-panel + .archive-foot .history-link { flex: 1; justify-content: space-between; min-height: 46px; padding-inline: 16px 18px; border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); }
 .archive-foot.is-clear {
   justify-content: space-between;
   padding: 4px 6px 4px 14px;

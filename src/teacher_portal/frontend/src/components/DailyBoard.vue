@@ -62,10 +62,7 @@
           </div>
         </div>
       </template>
-      <div v-if="hasRows && !entries.length" class="dz-empty">
-        <h3>还没有关联学生</h3>
-        <p>管理员为你关联学生后，这里会列出每名学生的日常情况。</p>
-      </div>
+      <EmptyState v-if="hasRows && !entries.length" icon="people" title="还没有关联学生" description="管理员为你关联学生后，这里会列出每名学生的日常情况。" />
 
       <template v-else-if="entries.length">
         <!-- Summary: yesterday at a glance, the class trend and three filtering numbers. -->
@@ -243,10 +240,7 @@
             </div>
           </template>
 
-          <div v-if="!visible.length" class="dz-empty">
-            <h3>没有符合条件的学生</h3>
-            <button type="button" class="text-link" @click="setFilter('all')">查看全部</button>
-          </div>
+          <EmptyState v-if="!visible.length" plain class="dz-empty" icon="search" title="没有符合条件的学生" action-text="查看全部" @action="setFilter('all')" />
         </div>
       </template>
     </template>
@@ -298,6 +292,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import { ref, computed, watch } from 'vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -594,7 +589,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-tabs { display: flex; align-items: flex-end; gap: 26px; margin: 12px 0 18px; border-bottom: 1px solid var(--color-border); }
 .dz-tab { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 2px 12px; border: 0; background: none; font: inherit; color: var(--color-text-tertiary); cursor: pointer; white-space: nowrap; }
 .dz-tab b { font-family: var(--font-display); font-size: 18px; font-weight: 600; letter-spacing: .02em; }
-.dz-tab small { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+.dz-tab small { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
 .dz-tab:hover { color: var(--color-text-secondary); }
 .dz-tab.on { color: var(--color-text-primary); }
 .dz-tab.on small { color: var(--color-brand); }
@@ -654,7 +649,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 /* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
 .dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; --glide-bg: var(--color-brand); }
 .dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color .2s var(--ease-out-quart); }
-.dz-filter span { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+.dz-filter span { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
 .dz-filter:hover { background: var(--color-surface-subtle); }
 .dz-filter.on { background: var(--color-brand); color: var(--paper-high); }
 .dz-filter.on span { color: var(--paper-high); opacity: .75; }
@@ -710,7 +705,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 .rr-prog-label { font-size: 11px; color: var(--color-text-tertiary); flex: none; }
 .rr-bar { flex: 1; height: 4px; min-width: 40px; border-radius: 2px; background: var(--color-surface-subtle); overflow: hidden; }
 .rr-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand); }
-.rr-prog-text { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; }
+.rr-prog-text { flex: none; min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; }
 .rr-prog-none { font-size: 11.5px; color: var(--color-text-tertiary); }
 
 /* last seven days */
@@ -734,9 +729,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 .wb-line { position: absolute; left: 0; right: 0; top: 9.5px; border-top: 1px dashed var(--color-text-muted); opacity: .6; pointer-events: none; z-index: 1; }
 
 /* class-wide error-prone words */
-.dz-empty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; color: var(--color-text-tertiary); }
-.dz-empty h3 { margin: 0 0 4px; font-size: 15px; color: var(--color-text-secondary); }
-.dz-empty p { margin: 0 0 8px; font-size: 12.5px; }
+.dz-empty { grid-column: 1 / -1; }
 
 /* student drawer */
 .sd-head { display: flex; align-items: center; gap: 12px; width: 100%; }
@@ -799,8 +792,10 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   /* Numbers sit right-aligned in tracks wide enough for four digits and a unit, so columns never run together. */
   .rr-nums { grid-template-columns: minmax(40px, .8fr) minmax(56px, 1.1fr) minmax(48px, 1fr) minmax(44px, .9fr) minmax(96px, 1.4fr); column-gap: 6px; align-items: center; padding: 0; border: 0; }
   .rr-num, button.rr-num { align-items: flex-end; justify-content: center; text-align: right; }
-  .rr-prog { gap: 6px; padding-left: 8px; }
-  .rr-bar { min-width: 24px; }
+  /* The figure sits over its bar, so every bar in the column has the same length and rows compare at a glance. */
+  .rr-prog { flex-direction: column; align-items: stretch; gap: 5px; padding-left: 10px; }
+  .rr-prog-text { order: -1; min-width: 0; text-align: left; line-height: 1.3; }
+  .rr-bar { flex: none; min-width: 0; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .rr-go { justify-content: flex-end; flex-wrap: nowrap; }
   /* Keep 催一下 and 管理 inside the action column of the table. */

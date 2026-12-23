@@ -191,7 +191,7 @@ test('teachers browse only the selected student and subject, with editable annot
   const picker = page.getByRole('dialog', { name: '切换学生' })
   await picker.getByRole('button', { name: /切换验收学生/ }).click()
   await picker.getByRole('button', { name: '确认选择' }).click()
-  await page.getByText('暂无英语考试档案。').waitFor()
+  await page.getByText('暂无英语考试档案').waitFor()
   assert.equal(await button('放大原卷').count(), 0)
   assert(reads.every(r => r.path.startsWith('/teacher/api/students/') && (r.method === 'GET' || (r.method === 'PUT' && (r.path.endsWith('/annotation') || r.path.endsWith('/321/score'))))))
   assert(reads.some(r => r.path.endsWith('/321/pages/3')))

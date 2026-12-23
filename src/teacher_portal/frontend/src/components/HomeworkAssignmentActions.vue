@@ -1,8 +1,8 @@
 <template>
   <div v-if="homework.canEdit" ref="actionsRef" class="assignment-actions" @keydown="handleMenuKey" @focusout="handleFocusOut">
-    <button ref="triggerRef" type="button" class="task-button task-button--secondary task-button--compact" aria-haspopup="menu" :aria-expanded="menuOpen" :disabled="disabled || saving || deleting" @click="toggleMenu">
+    <button ref="triggerRef" type="button" class="task-button task-button--secondary task-button--compact" aria-haspopup="menu" aria-label="作业操作" :aria-expanded="menuOpen" :disabled="disabled || saving || deleting" @click="toggleMenu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
-      作业操作
+      <span class="actions-label">作业操作</span>
       <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
     </button>
     <div v-if="menuOpen" ref="menuRef" class="assignment-menu" role="menu" aria-label="作业操作">
@@ -255,6 +255,12 @@ watch(() => props.homework.id, () => { closeMenu(); editing.value = false; confi
 <style scoped>
 .edit-context { margin-top: 8px; }
 .assignment-actions { position: relative; flex: none; }
+/* On a phone the assignment's name needs the row, so the trigger folds to its three dots. */
+@media (max-width: 767px) {
+  .assignment-actions .task-button.task-button { width: 44px; padding: 0; border-color: transparent; background: transparent; color: var(--color-text-primary); }
+  .assignment-actions .task-button svg { width: 20px; height: 20px; stroke-width: 2.2; }
+  .assignment-actions :is(.actions-label, .task-button .menu-chevron) { display: none; }
+}
 .menu-chevron { width: 14px; height: 14px; color: var(--color-text-muted); }
 .assignment-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; width: 224px; max-width: calc(100vw - 64px); padding: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
 .assignment-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
