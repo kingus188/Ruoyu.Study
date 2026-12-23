@@ -7,8 +7,9 @@
     @close="close"
   >
     <template #actions
-      ><span class="rp-muted" role="status">{{ saving ? '保存中…' : saved ? '已保存' : '' }}</span></template
-    >
+      ><span class="rp-muted rp-save" role="status">{{ saving ? '保存中…' : saved ? '已保存' : '' }}</span
+      ><PracticeTrail :current="1"
+    /></template>
     <div v-if="available.length > 1" ref="subjectRow" v-glide v-scroll-fade class="rp-row rp-switch" role="group" aria-label="各科待组卷">
       <button
         v-for="s in available"
@@ -44,7 +45,7 @@
         <div
           v-if="shown || liveState !== 'idle'"
           class="rp-mini"
-          :class="{ 'is-updating': updating, 'is-failed': liveState === 'failed' }"
+          :class="{ 'is-updating': updating, 'is-failed': liveState === 'failed', 'is-stacked': (shown?.count || 0) > 1 }"
           :aria-busy="updating"
         >
           <button
@@ -56,6 +57,7 @@
             <span
               ><img v-if="shown" v-image-state :src="shown.image" alt="排版缩略图" /><i v-else class="rp-mini-blank"></i
             ></span>
+            <em v-if="live" class="rp-mini-open" aria-hidden="true"><PracticeIcon name="zoomIn" /></em>
           </button>
           <p v-if="updating" class="rp-mini-status" role="status">
             <i class="global-spinner" aria-hidden="true"></i><span>{{ stale ? '正在更新预览…' : '正在生成预览…' }}</span>
@@ -86,17 +88,22 @@
           <button class="rp-flat" :disabled="items.length < 2" @click="shuffle">
             <PracticeIcon name="shuffle" />打乱顺序
           </button>
-          <button class="rp-flat rp-danger" @click="clear">清空列表</button>
+          <button class="rp-flat rp-quiet" @click="clear"><PracticeIcon name="trash" />清空列表</button>
         </div>
         <article
           class="ip-panel rp-card rp-stack rp-item"
-          :class="{ 'rp-skipped': !item.selected }"
+          :class="{
+            'rp-skipped': !item.selected,
+            'is-dragged': dragged === i,
+            'is-drop-before': over === i && dragged > i,
+            'is-drop-after': over === i && dragged >= 0 && dragged < i,
+          }"
           v-for="(item, i) in items"
           :key="item.id"
           draggable="true"
           @dragstart="dragged = i"
-          @dragend="dragged = -1"
-          @dragover.prevent
+          @dragend="dragged = over = -1"
+          @dragover.prevent="over = i"
           @drop.prevent="move(dragged, i)"
         >
           <div class="rp-row">
@@ -120,7 +127,9 @@
             >
               <PracticeIcon name="down" />
             </button>
-            <button class="rp-flat rp-danger" @click="remove(i)">移除</button>
+            <button class="rp-flat rp-quiet" aria-label="移除" title="移除" @click="remove(i)">
+              <PracticeIcon name="trash" />
+            </button>
           </div>
           <PracticeQuestion :question="questions[item.id]" />
           <div v-if="!layout && (item.spaceMm != null || item.breakBefore)" class="rp-row rp-muted">
@@ -277,29 +286,80 @@
       v-if="preview"
       title="试卷预览"
       back="编辑"
-      @close="!busy && (preview = null)"
+      @close="!busy && closePreview()"
+      @keydown="pageByKey"
     >
-      <div class="rp-row rp-preview-head">
-        <strong class="rp-grow">{{ current?.draft.title }}</strong>
-        <span class="rp-muted">{{ checked }} 道题 · A4 单栏</span>
-      </div>
+      <template #actions><PracticeTrail :current="2" /></template>
       <p v-if="error" class="ip-alert" role="alert">
         {{ error }} <button v-if="!image" :disabled="busy" @click="showPage(requestedPage)">重试</button>
       </p>
-      <div v-if="conflict" class="ip-panel rp-card rp-stack" role="alert">
-        <strong class="rp-warning">第 {{ duplicateNumbers }} 题已有未完成的重练作业。</strong>
+      <div v-if="conflict" class="ip-panel rp-card rp-row rp-conflict" role="alert">
+        <p class="rp-grow">
+          <strong>第 {{ duplicateNumbers }} 题已有未完成的重练作业</strong>
+          <span class="rp-muted">继续布置会让这些题重复练习。</span>
+        </p>
         <div class="rp-row">
           <button :disabled="busy" @click="removeDuplicates">从本卷移除并重新预览</button>
           <button class="rp-primary" :disabled="busy" @click="publish(conflict.challenge)">继续布置</button>
         </div>
       </div>
       <!-- Keep the current page in place while the next one loads, so the sheet does not collapse. -->
-      <div v-if="image || turning" class="rp-sheet" :class="{ 'is-updating': turning }" :aria-busy="turning">
-        <img v-if="image" v-image-state :src="image" :alt="'试卷预览第 ' + page + ' 页'" @error="previewFailed" />
-        <i v-else class="rp-mini-blank"></i>
-        <p v-if="turning" class="rp-mini-status" role="status">
-          <i class="global-spinner" aria-hidden="true"></i><span>正在加载第 {{ requestedPage }} 页…</span>
-        </p>
+      <div class="rp-viewer" :class="{ 'has-thumbs': preview.count > 1 }">
+        <nav v-if="preview.count > 1" ref="thumbs" class="rp-thumbs" aria-label="试卷页面">
+          <button
+            v-for="n in preview.count"
+            :key="n"
+            class="rp-plain"
+            :disabled="busy"
+            :aria-label="'第 ' + n + ' 页'"
+            :aria-current="n === requestedPage ? 'page' : undefined"
+            @click="showPage(n)"
+          >
+            <img v-if="thumbOf(n)" :src="thumbOf(n)" alt="" /><i v-else class="rp-mini-blank"></i>
+            <span>{{ n }}</span>
+          </button>
+        </nav>
+        <div
+          ref="stage"
+          class="rp-stage"
+          :class="{ 'is-zoomed': zoomed }"
+          @touchstart.passive="swipeStart"
+          @touchend.passive="swipeEnd"
+        >
+          <div v-if="image || turning" class="rp-sheet" :class="{ 'is-updating': turning }" :aria-busy="turning">
+            <img
+              v-if="image"
+              v-image-state
+              :src="image"
+              :alt="'试卷预览第 ' + page + ' 页'"
+              @error="previewFailed"
+              @click="zoom"
+            />
+            <i v-else class="rp-mini-blank"></i>
+            <p v-if="turning" class="rp-mini-status" role="status">
+              <i class="global-spinner" aria-hidden="true"></i><span>正在加载第 {{ requestedPage }} 页…</span>
+            </p>
+          </div>
+        </div>
+        <aside class="rp-brief">
+          <strong class="rp-brief-title">{{ current?.draft.title }}</strong>
+          <p class="ip-facts rp-muted">
+            <span>{{ checked }} 道题</span><span>{{ preview.count }} 页</span><span>A4 单栏</span
+            ><span v-if="deadline">{{ dayLabel(deadline + 'T12:00:00') }}截止</span>
+          </p>
+          <div class="rp-next">
+            <h3>确认布置后</h3>
+            <ol class="rp-steps">
+              <li v-for="(step, i) in after" :key="step.title">
+                <i aria-hidden="true">{{ i + 1 }}</i>
+                <div>
+                  <strong>{{ step.title }}</strong>
+                  <p class="rp-muted">{{ step.text }}</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </aside>
       </div>
       <template #footer>
         <div class="rp-row rp-page-controls">
@@ -310,10 +370,19 @@
           <button aria-label="下一页" :disabled="page >= preview.count || busy" @click="showPage(page + 1)">
             <PracticeIcon name="next" />
           </button>
+          <button :aria-label="zoomed ? '适合窗口' : '放大'" :disabled="!image" :aria-pressed="zoomed" @click="zoom()">
+            <PracticeIcon :name="zoomed ? 'zoomOut' : 'zoomIn'" />
+          </button>
         </div>
-        <span class="rp-muted rp-desktop">布置后即可下载带二维码的正式试卷</span>
-        <button class="rp-primary rp-end" :disabled="busy || !image || !!conflict" @click="publish()">
-          确认布置作业
+        <button
+          class="rp-primary rp-end"
+          :class="{ 'is-working': publishing }"
+          :disabled="busy || !image || !!conflict"
+          :aria-busy="publishing"
+          @click="publish()"
+        >
+          <i v-if="publishing" class="global-spinner" aria-hidden="true"></i
+          >{{ publishing ? '正在生成正式试卷…' : '确认布置作业' }}
         </button>
       </template>
     </PracticeDialog>
@@ -322,13 +391,15 @@
 
 <script setup lang="ts">
 import EmptyState from '../data/EmptyState.vue'
-import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, reactive, ref, onBeforeUnmount, watch } from 'vue'
 import PracticeIcon from './PracticeIcon.vue'
 import PracticeQuestion from './PracticeQuestion.vue'
 import { vGlide } from '@shared/utils/glide'
 import { vScrollFade } from '@shared/utils/scrollFade'
 import { vImageState } from '@shared/utils/imageState'
+import { dayLabel } from '@shared/utils/dateTime'
 import PracticeDialog from './PracticeDialog.vue'
+import PracticeTrail from './PracticeTrail.vue'
 import {
   changed,
   day,
@@ -343,7 +414,7 @@ import {
   type List,
 } from './practice'
 const props = defineProps<Context & { book: Book; initial: number }>()
-const emit = defineEmits<{ close: []; published: [string] }>()
+const emit = defineEmits<{ close: []; published: [id: string, cover: string] }>()
 const editor = ref<InstanceType<typeof PracticeDialog>>()
 const viewer = ref<InstanceType<typeof PracticeDialog>>()
 const requestedPage = ref(1)
@@ -447,7 +518,9 @@ function retryLive() {
     schedulePreview(0)
   }
 }
-let dragged = -1
+/** The row being dragged, and the row it is over, which shows where it would land. */
+const dragged = ref(-1),
+  over = ref(-1)
 const dirty = ref(false)
 function switchTo(s: number) {
   invalidate(false)
@@ -533,7 +606,7 @@ async function reload() {
 function move(from: number, to: number) {
   if (from < 0 || to < 0 || from >= items.value.length || to >= items.value.length) return
   items.value.splice(to, 0, items.value.splice(from, 1)[0]!)
-  dragged = -1
+  dragged.value = over.value = -1
   void save()
 }
 function shuffle() {
@@ -705,19 +778,110 @@ async function accept() {
   }
 }
 /** Pages already rendered for the open preview, so paging back is instant. */
-const pages = { id: '', images: new Map<number, string>() }
+const pages = { id: '', images: reactive(new Map<number, string>()), loading: new Map<number, Promise<string>>() }
 function pageCache() {
   const id = preview.value?.id || ''
   if (pages.id !== id) {
     pages.id = id
     pages.images.clear()
+    pages.loading.clear()
   }
   return pages.images
 }
+/** A page already being fetched ahead is waited for, not asked for twice. */
+function loadPage(id: string, n: number) {
+  const images = pageCache()
+  const known = pages.loading.get(n)
+  if (known) return known
+  const loading = request<{ image: string }>(props, 'preview-page', { id, page: n })
+    .then(({ image }) => {
+      if (pages.id === id) images.set(n, image)
+      return image
+    })
+    .finally(() => {
+      if (pages.loading.get(n) === loading) pages.loading.delete(n)
+    })
+  pages.loading.set(n, loading)
+  return loading
+}
+let aheadTimer: number | undefined
+/** Once the open page is on screen, the others follow one by one for the page rail and instant paging. */
+watch([preview, image], ([paper, shownPage]) => {
+  clearTimeout(aheadTimer)
+  if (!paper || paper.count < 2 || !shownPage) return
+  aheadTimer = window.setTimeout(async () => {
+    for (let n = 1; n <= paper.count; n++) {
+      if (preview.value?.id !== paper.id) return
+      if (pageCache().has(n)) continue
+      try {
+        await loadPage(paper.id, n)
+      } catch {
+        return // Opening that page reports the failure and offers a retry.
+      }
+    }
+  }, 150)
+})
+onBeforeUnmount(() => clearTimeout(aheadTimer))
+const thumbOf = (n: number) => pages.images.get(n)
+
+const stage = ref<HTMLElement>(),
+  thumbs = ref<HTMLElement>(),
+  zoomed = ref(false)
+watch(
+  requestedPage,
+  () => thumbs.value?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
+  { flush: 'post' },
+)
+/** Enlarges around the point that was clicked; from the button, at the page's top left corner, where reading starts. */
+async function zoom(event?: MouseEvent) {
+  if (turning.value) return
+  const box = (event?.currentTarget as HTMLElement | undefined)?.getBoundingClientRect()
+  const x = box && event ? (event.clientX - box.left) / box.width : 0,
+    y = box && event ? (event.clientY - box.top) / box.height : 0
+  zoomed.value = !zoomed.value
+  await nextTick()
+  const view = stage.value
+  if (zoomed.value) view?.scrollTo?.(x * view.scrollWidth - view.clientWidth / 2, y * view.scrollHeight - view.clientHeight / 2)
+}
+function pageByKey(event: KeyboardEvent) {
+  const step = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[event.key]
+  if (!step || busy.value || event.altKey || event.ctrlKey || event.metaKey) return
+  if (zoomed.value) return // The keys scroll the enlarged page.
+  const next = requestedPage.value + step
+  if (next < 1 || next > (preview.value?.count || 0)) return
+  event.preventDefault()
+  void showPage(next)
+}
+let touch: { x: number; y: number } | undefined
+function swipeStart(event: TouchEvent) {
+  const t = event.touches[0]
+  // The screen edge belongs to the browser's own back gesture.
+  touch = event.touches.length === 1 && t && !zoomed.value && t.clientX > 24 ? { x: t.clientX, y: t.clientY } : undefined
+}
+function swipeEnd(event: TouchEvent) {
+  const t = event.changedTouches[0]
+  if (!touch || !t || busy.value) return
+  const dx = t.clientX - touch.x,
+    dy = t.clientY - touch.y
+  touch = undefined
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+  const next = page.value + (dx < 0 ? 1 : -1)
+  if (next >= 1 && next <= (preview.value?.count || 0)) void showPage(next)
+}
+function closePreview() {
+  preview.value = null
+  zoomed.value = false
+}
+const after = computed(() => [
+  { title: '生成正式 PDF', text: '每页页眉带专属二维码。' },
+  { title: '转发到微信或打印', text: props.teacher ? '发给学生、家长，或直接打印。' : '发给家长、打印店，或直接打印。' },
+  { title: '纸上作答，拍照提交', text: '照片按二维码自动归页，再开始批改。' },
+])
 const turning = ref(false)
 async function showPage(n: number) {
   requestedPage.value = n
   viewer.value?.top()
+  stage.value?.scrollTo?.(0, 0)
   error.value = ''
   const cached = pageCache().get(n)
   if (cached) {
@@ -728,9 +892,7 @@ async function showPage(n: number) {
   adding.value = true
   turning.value = true
   try {
-    const next = (await request<{ image: string }>(props, 'preview-page', { id: preview.value?.id, page: n }))
-      .image
-    pageCache().set(n, next)
+    const next = await loadPage(preview.value?.id || '', n)
     image.value = next
     page.value = n
   } catch (e) {
@@ -786,12 +948,13 @@ async function removeDuplicates() {
   items.value.forEach((i) => {
     if (conflict.value?.duplicates.includes(i.id)) i.selected = false
   })
-  preview.value = null
+  closePreview()
   await save()
   if (checked.value && !dirty.value) await previewPaper()
 }
+const publishing = ref(false)
 async function publish(override?: string) {
-  adding.value = true
+  adding.value = publishing.value = true
   error.value = ''
   try {
     const result = await request<{ id: string; duplicates: string[]; challenge: string }>(props, 'publish', {
@@ -807,11 +970,11 @@ async function publish(override?: string) {
       return
     }
     changed()
-    emit('published', result.id)
+    emit('published', result.id, pages.images.get(1) || '')
   } catch (e) {
     error.value = message(e)
   } finally {
-    adding.value = false
+    adding.value = publishing.value = false
   }
 }
 </script>

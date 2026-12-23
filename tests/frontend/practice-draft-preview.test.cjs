@@ -69,6 +69,7 @@ function load(clock) {
     const resolve = name => {
       if (name === 'vue') return vue
       if (name === '@shared/utils/imageState') return { vImageState: {} }
+      if (name === '@shared/utils/dateTime') return { dayLabel: () => '' }
       if (name === '@shared/utils/glide') return { vGlide: {} }
       if (name === '@shared/utils/scrollFade') return { vScrollFade: {} }
       if (name === '../data/EmptyState.vue') return emptyStateModule(vue)
@@ -99,13 +100,13 @@ const all = (node, match, found = []) => {
   return found
 }
 const byClass = (host, name) => all(host, node => hasClass(node, name))
-const text = node => (node.text ?? '') + (node.children || []).map(text).join('')
+const text = node => (node.type === '#comment' ? '' : (node.text ?? '')) + (node.children || []).map(text).join('')
 const squash = node => text(node).replace(/\s+/g, ' ').trim()
 const labelled = (host, label) => all(host, node => node.props?.['aria-label'] === label)[0]
 const button = (host, name) => all(host, node => node.type === 'button' && squash(node) === name)[0]
 
 function element(type) {
-  return { type, props: {}, children: [], parent: null, addEventListener() {}, removeEventListener() {} }
+  return { type, props: {}, children: [], parent: null, addEventListener() {}, removeEventListener() {}, querySelector: () => null }
 }
 const ops = {
   createElement: element,
@@ -143,10 +144,11 @@ function createService() {
       const op = url.split('/').pop()
       const body = JSON.parse(init.body)
       calls.push({ op, body })
-      if (service.hold && op.startsWith('preview')) await new Promise(go => service.held.push(go))
+      if (service.hold && (op.startsWith('preview') || op === 'publish')) await new Promise(go => service.held.push(go))
       if (op === 'save') return Response.json({ version: ++service.version })
       if (op === 'preview' && service.fail) return Response.json({ message: '排版服务暂时不可用' }, { status: 500 })
       if (op === 'preview') return Response.json({ id: 'paper-v' + body.version, count: 2 })
+      if (op === 'publish') return Response.json({ id: 'task-1', duplicates: [], challenge: '' })
       if (op === 'preview-page') return Response.json({ image: 'data:' + body.id + '/' + body.page })
       return Response.json({})
     },
@@ -170,9 +172,11 @@ const book = {
 async function mount() {
   const clock = createClock()
   const service = createService()
+  const published = []
   const host = element('main')
   const app = vue.createRenderer(ops).createApp(load(clock), {
     studentId: 'student-a', fetcher: service.fetcher, book: structuredClone(book), initial: 2,
+    onPublished: (...args) => published.push(args),
   })
   app.mount(host)
   await settle()
@@ -186,7 +190,7 @@ async function mount() {
     clock.run()
     await settle()
   }
-  return { host, app, clock, service, footer, thumb, status, pageNote, thumbImage, generate }
+  return { host, app, clock, service, published, footer, thumb, status, pageNote, thumbImage, generate }
 }
 
 test('opening the composer announces the first generation, then shows the page count', async () => {
@@ -376,5 +380,53 @@ test('the preview keeps the current page while the next loads and reuses pages i
   await settle()
   assert.equal(all(sheet(), n => n.type === 'img')[0].props.src, 'data:paper-v1/1')
   assert.equal(d.service.calls.filter(c => c.op === 'preview-page').length, loads, 'page 1 comes from the cache')
+  d.app.unmount()
+})
+
+test('the page rail fills ahead of the reader, one request per page, and any page opens from it', async () => {
+  const d = await mount()
+  await d.generate()
+  button(d.footer(), '预览试卷').props.onClick()
+  await settle()
+  const viewer = () => all(d.host, n => n.props?.['data-title'] === '试卷预览')[0]
+  const rail = () => byClass(viewer(), 'rp-thumbs')[0]
+  const pagesAsked = () => d.service.calls.filter(c => c.op === 'preview-page').map(c => c.body.page)
+  assert.equal(all(rail(), n => n.type === 'button').length, 2)
+  assert.deepEqual(pagesAsked(), [1], 'the open page comes first')
+
+  // The reader turns to page 2 while it is still being fetched ahead: the same request answers both.
+  d.service.hold = true
+  d.clock.run()
+  await settle()
+  assert.deepEqual(pagesAsked(), [1, 2])
+  labelled(rail(), '第 2 页').props.onClick()
+  await settle()
+  assert.deepEqual(pagesAsked(), [1, 2])
+  d.service.hold = false
+  d.service.release()
+  await settle()
+  assert.equal(all(byClass(viewer(), 'rp-sheet')[0], n => n.type === 'img')[0].props.src, 'data:paper-v1/2')
+  assert.equal(labelled(rail(), '第 2 页').props['aria-current'], 'page')
+  assert.equal(labelled(rail(), '第 1 页').props['aria-current'], undefined)
+  assert.equal(all(rail(), n => n.type === 'img').length, 2)
+  d.app.unmount()
+})
+
+test('publishing says that the official paper is being made and hands on the first page', async () => {
+  const d = await mount()
+  await d.generate()
+  button(d.footer(), '预览试卷').props.onClick()
+  await settle()
+  const viewer = () => all(d.host, n => n.props?.['data-title'] === '试卷预览')[0]
+  d.service.hold = true
+  button(viewer(), '确认布置作业').props.onClick()
+  await settle()
+  const working = button(viewer(), '正在生成正式试卷…')
+  assert.equal(working.props.disabled, true)
+  assert.equal(working.props['aria-busy'], true)
+  d.service.hold = false
+  d.service.release()
+  await settle()
+  assert.deepEqual(d.published, [['task-1', 'data:paper-v1/1']])
   d.app.unmount()
 })

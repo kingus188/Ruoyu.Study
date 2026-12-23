@@ -3,8 +3,9 @@
     <dialog
       ref="surface"
       class="rp-dialog"
-      :class="{ panel }"
+      :class="{ panel, sheet }"
       :aria-label="title"
+      @keydown="emit('keydown', $event)"
       @cancel.prevent="ask ? answer(false) : emit('close')"
     >
       <header>
@@ -17,11 +18,12 @@
           class="rp-landscape"
         />
         <div class="rp rp-wrap rp-row">
-          <button class="rp-flat rp-back" @click="emit('close')" :aria-label="back">
+          <button v-if="!sheet" class="rp-flat rp-back" @click="emit('close')" :aria-label="back">
             <PracticeIcon name="back" />{{ back }}
           </button>
           <h2 class="dialog-title rp-grow">{{ title }}</h2>
           <slot name="actions" />
+          <CloseButton v-if="sheet" variant="quiet" aria-label="关闭" @click="emit('close')" />
         </div>
       </header>
       <main ref="body">
@@ -49,15 +51,16 @@
 </template>
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import CloseButton from '../common/CloseButton.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import RizhiLandscape from '../layout/RizhiLandscape.vue'
 import PracticeIcon from './PracticeIcon.vue'
 const { skin } = usePortalSkin()
-withDefaults(defineProps<{ title: string; panel?: boolean; back?: string; landscape?: 'qing' | 'dai' }>(), {
+withDefaults(defineProps<{ title: string; panel?: boolean; sheet?: boolean; back?: string; landscape?: 'qing' | 'dai' }>(), {
   back: '返回',
 })
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; keydown: [KeyboardEvent] }>()
 const surface = ref<HTMLDialogElement>()
 const body = ref<HTMLElement>()
 const ask = ref<{
