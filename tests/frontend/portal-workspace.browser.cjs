@@ -54,6 +54,22 @@ test('the sign-in page loads without the signed-in chunk', async t => {
       })
     }
 
+    await t.test(`${portal}: a stylesheet lost behind the sign-in page never opens unstyled pages`, async t => {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+      t.after(() => page.close())
+      page.setDefaultTimeout(8000)
+      const styles = /\/workspace-[^/]+\.css$/
+      await page.route(styles, route => route.abort())
+      const lost = page.waitForEvent('requestfailed', request => styles.test(request.url()))
+      await page.goto(base + prefix)
+      await lost
+      await page.unroute(styles)
+      await signIn(page)
+      await page.getByRole('button', { name: '刷新页面' }).click()
+      await page.locator('.mistake-book').first().waitFor()
+      assert.ok(await page.evaluate(() => [...document.styleSheets].some(sheet => /\/workspace-/.test(sheet.href || ''))), 'styled after the reload')
+    })
+
     await t.test(`${portal}: a missing chunk offers a reload that keeps the session`, async t => {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
       t.after(() => page.close())

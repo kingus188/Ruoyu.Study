@@ -11,16 +11,17 @@ export function useWorkspace<M>(load: () => Promise<M>) {
   const loaded = shallowRef<M>()
   let pending: Promise<boolean> | undefined
 
-  /** Loads the chunk once and tells whether it is there. A failed load is asked for again next time. */
+  /**
+   * Loads the chunk once and tells whether it is there. A failure lasts until the page is reloaded: the build's
+   * preload helper never asks for a failed stylesheet again, so a second try would open the pages unstyled.
+   */
   function start(): Promise<boolean> {
     if (!pending) {
-      state.value = 'loading'
       pending = load().then(module => {
         loaded.value = module
         state.value = 'ready'
         return true
       }, () => {
-        pending = undefined
         state.value = 'failed'
         return false
       })

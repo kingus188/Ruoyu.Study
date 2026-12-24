@@ -513,7 +513,7 @@ A Portal's entry bundle holds the shell, the sign-in page and its dialogs. Every
 
 - With stored credentials the chunk loads at once, alongside session renewal.
 - Otherwise it loads after the sign-in page's `load` event, when the browser is idle. It is usually there before the visitor signs in.
-- `App.vue` renders the parts only while the chunk is ready. Until then `WorkspaceStatus.vue` shows 正在加载…. If the chunk fails, it shows 页面内容加载失败 with a 刷新页面 action. Reloading keeps the session and also recovers a page whose files a release has replaced.
+- `App.vue` renders the parts only while the chunk is ready. Until then `WorkspaceStatus.vue` shows 正在加载…. If the chunk fails, it shows 页面内容加载失败 with a 刷新页面 action. The chunk is not asked for again before a reload, because Vite never re-requests a failed stylesheet and the pages would open unstyled. Reloading keeps the session and also recovers a page whose files a release has replaced.
 
 Add a new signed-in component to `workspace.ts` and take it in `App.vue` with `part(m => m.Name)`. A direct import puts it back in the entry bundle. The parts resolve synchronously, so a page's `ref` is available after `nextTick`; `defineAsyncComponent` would break that.
 

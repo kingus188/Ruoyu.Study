@@ -38,15 +38,14 @@ test('the chunk loads once and its parts are there as soon as the state is ready
   assert.equal(loads, 1)
 })
 
-test('a failed chunk never rejects, says so and is asked for again', async () => {
+test('a failed chunk never rejects and stays failed until the page is reloaded', async () => {
   let loads = 0
-  const workspace = loadModule()(async () => { if (++loads === 1) throw new Error('offline'); return {} })
+  const workspace = loadModule()(async () => { loads++; throw new Error('offline') })
   assert.equal(await workspace.start(), false)
   assert.equal(workspace.state.value, 'failed')
-  const again = workspace.start()
-  assert.equal(workspace.state.value, 'loading')
-  assert.equal(await again, true)
-  assert.equal(workspace.state.value, 'ready')
+  assert.equal(await workspace.start(), false)
+  assert.equal(workspace.state.value, 'failed')
+  assert.equal(loads, 1, 'a second try would come back without its stylesheet')
 })
 
 test('behind the sign-in page the chunk waits for the page load and an idle moment', async () => {

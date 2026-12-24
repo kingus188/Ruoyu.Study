@@ -7,7 +7,7 @@
 ## Sign-in page loading
 
 Run `node --test tests/frontend/portal-workspace.test.cjs` after changing `useWorkspace.ts`, a Portal's `App.vue`, `main.ts` or `workspace.ts`, or the sign-in landscape. It needs only the student frontend's `npm ci`.
-After building both Portals, run `node --test tests/frontend/portal-workspace.browser.cjs` with the external Playwright runtime (`NODE_PATH` when needed). It checks on phone and desktop that the signed-in chunk loads after the sign-in page, that signing in before it arrives still opens the page, and that a missing chunk offers a reload that keeps the session.
+After building both Portals, run `node --test tests/frontend/portal-workspace.browser.cjs` with the external Playwright runtime (`NODE_PATH` when needed). It checks on phone and desktop that the signed-in chunk loads after the sign-in page, that signing in before it arrives still opens the page, and that a missing chunk or stylesheet offers a reload that keeps the session.
 
 ## Skins
 
