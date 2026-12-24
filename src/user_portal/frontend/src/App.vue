@@ -27,7 +27,7 @@
     :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
     :can-switch="students.length > 1"
     :student-menu-open="showStudentSelector"
-    :immersive="isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
+    :immersive="workspaceState === 'ready' && isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
     @select="setTab"
     @students="openStudentSelector"
     @logout="handleLogout"
@@ -421,17 +421,40 @@ async function resolvePractice(token:string) {
   }
   window.alert('无法打开此试卷，请检查登录账号或重新扫码。')
 }
+// A failed chunk requires a reload. Keep the unopened destination on this history entry only.
+function clearWorkspaceLink() {
+  if (!window.history?.state?.workspaceLink) return
+  const state = { ...window.history.state }
+  delete state.workspaceLink
+  window.history.replaceState(state, '')
+}
+
+watch(isLoggedIn, signedIn => {
+  if (signedIn) return
+  clearWorkspaceLink()
+  pendingLink.value = null
+  locator = null
+})
+
 let restoringForLink = true
 const applyStudentLink = (): boolean => {
-  if (locator && isLoggedIn.value && studentLanding.value==='ready' && !restoringForLink) {
+  if (!isLoggedIn.value || studentLanding.value !== 'ready' || restoringForLink) return false
+  const link = pendingLink.value
+  if (!locator && !link) return false
+  if (workspaceState.value !== 'ready') {
+    const workspaceLink = { owner: userInfo.value?.userId, link: link && { ...link }, locator }
+    window.history.replaceState({ ...window.history.state, workspaceLink }, '')
+    return true
+  }
+  clearWorkspaceLink()
+  pendingLink.value = null
+  if (locator) {
     const token=locator
     locator=null
     void resolvePractice(token)
     return true
   }
-  const link = pendingLink.value
-  if (!link || !isLoggedIn.value || studentLanding.value !== 'ready' || restoringForLink) return false
-  pendingLink.value = null
+  if (!link) return false
   // An account linked to several students switches to the one the reminder is about.
   const target = link.student ? students.value.find(student => student.id === link.student) : undefined
   if (target && target.id !== selectedStudent.value?.id) selectStudent(target)
@@ -450,7 +473,7 @@ const applyStudentLink = (): boolean => {
   if (link.go === 'book-screening') {
     dailyModule.value = 'vocabulary'
     vocabularySection.value = 'plans'
-    void startWorkspace().then(() => nextTick()).then(() => {
+    void nextTick(() => {
       const card = document.getElementById('book-screening')
       card?.focus({ preventScroll: true })
       card?.scrollIntoView({ block: 'center' })
@@ -463,6 +486,14 @@ const applyStudentLink = (): boolean => {
 
 void restoreSession().finally(() => {
   restoringForLink = false
+  const saved = window.history?.state?.workspaceLink
+  if (saved) {
+    clearWorkspaceLink()
+    if (!pendingLink.value && !locator && isLoggedIn.value && saved.owner === userInfo.value?.userId) {
+      pendingLink.value = saved.link
+      locator = saved.locator
+    }
+  }
   if (applyStudentLink() || !tutorSessionKey.value || activeTab.value !== 'mistakes') return
   const session = window.history?.state?.tutorSession
   const student = students.value.find(item => `${userInfo.value?.userId}:${item.id}` === session)
@@ -476,6 +507,7 @@ void restoreSession().finally(() => {
 if (isRestoringSession.value || isLoggedIn.value) void startWorkspace()
 else startWorkspaceWhenIdle()
 watch(isLoggedIn, signedIn => { if (signedIn) void startWorkspace() })
+watch(workspaceState, state => { if (state === 'ready') applyStudentLink() })
 
 const setTab = (tab: string) => {
   if (!isLoggedIn.value) {

@@ -30,7 +30,7 @@ async function scenario(browser, base, query, signInFirst, account) {
     await signIn()
     await page.locator('.portal-tabbar [aria-current=page]').waitFor()
   }
-  await page.goto(base + '/' + query)
+  if (query) await page.goto(base + '/' + query)
   assert.equal(new URL(page.url()).search, '', 'the link parameters are removed at once')
   if (!signInFirst) await signIn()
   return { page, context }
@@ -41,6 +41,34 @@ async function scenario(browser, base, query, signInFirst, account) {
   const base = `http://127.0.0.1:${fixture.server.address().port}`
   const browser = await chromium.launch()
   try {
+    for (const changeAccount of [false, true]) {
+      const { page, context } = await scenario(browser, base, '', true)
+      const chunk = '**/assets/js/workspace-*.js'
+      await page.route(chunk, route => route.abort())
+      await page.goto(base + '/?go=homework&student=fixture-student&id=' + row.id)
+      const retry = page.getByRole('button', { name: '刷新页面' })
+      await retry.waitFor()
+      assert.equal(new URL(page.url()).search, '')
+      await page.unroute(chunk)
+      if (changeAccount) {
+        await page.route('**/api/auth/me', async route => {
+          const response = await route.fetch()
+          const data = await response.json()
+          data.userInfo.userId = 'another-account'
+          await route.fulfill({ response, json: data })
+        })
+      }
+      await retry.click()
+      const drawer = page.locator('.drawer-container').filter({ hasText: row.title })
+      if (!changeAccount) {
+        await drawer.getByText('提交作业').waitFor()
+        await page.reload()
+      }
+      await page.locator('.mistake-book').first().waitFor()
+      assert.equal(await drawer.count(), 0, 'the reminder opens once and only for its original account')
+      assert.equal(await page.evaluate(() => history.state?.workspaceLink), undefined)
+      await context.close()
+    }
     {
       const { page, context } = await scenario(browser, base, `?go=homework&student=fixture-student&id=${row.id}`, false)
       const drawer = page.locator('.drawer-container').filter({ hasText: row.title })
@@ -66,7 +94,6 @@ async function scenario(browser, base, query, signInFirst, account) {
       const { page, context } = await scenario(browser, base, `?go=homework&student=${second.id}&id=${row.id}`, true, account)
       const drawer = page.locator('.drawer-container').filter({ hasText: row.title })
       await drawer.getByText('提交作业').waitFor()
-      await page.waitForResponse(response => response.url().endsWith('/api/auth/me')).catch(() => {})
       await page.waitForTimeout(300)
       assert.equal(await drawer.getByText('提交作业').count(), 1, 'the homework stays open after /me answers')
       assert.equal(await page.getByText(second.name).count() > 0, true, 'the linked student stays selected')

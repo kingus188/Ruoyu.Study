@@ -78,6 +78,10 @@ test('the sign-in page loads without the signed-in chunk', async t => {
       await page.goto(base + prefix)
       await signIn(page)
       await page.getByRole('heading', { name: '页面内容加载失败' }).waitFor()
+      if (portal === 'user') {
+        await page.locator('.portal-tabbar').getByRole('button', { name: '答疑' }).click()
+        assert.equal(await page.locator('.workspace-failed').evaluate(panel => !!panel.closest('[inert]')), false)
+      }
       await page.unroute(chunk)
       await page.getByRole('button', { name: '刷新页面' }).click()
       await page.locator('.mistake-book').first().waitFor()

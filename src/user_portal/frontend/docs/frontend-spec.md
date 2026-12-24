@@ -88,7 +88,9 @@ Tutor answers remain streaming; question metadata arrives with saved conversatio
 A teacher reminder ([催一下](../../../teacher_portal/docs/modules/StudentNudge.md)) links to
 `/?go=vocabulary|listening|homework&student=<id>[&id=<homeworkId>]`, parsed by
 `@shared/utils/studentLink`. `App.vue` reads it once at start and removes the parameters from the
-address immediately (`history.replaceState`), so a reload does not land again. After the session is
+address immediately (`history.replaceState`). While the signed-in bundle is unavailable, the current
+history entry keeps the destination and account ID so a reload can resume the reminder or scanned
+practice link. Opening the destination, signing out or restoring another account clears it. After the session is
 fully restored (including the `/me` refresh, which would otherwise pick the default student again), or
 after signing in from the landing page, it switches to that student when the account is
 linked to it (an unknown id is ignored and the current student stays), then opens 日常 → 背单词,
