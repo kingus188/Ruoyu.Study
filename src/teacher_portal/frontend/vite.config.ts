@@ -38,6 +38,8 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets',
     sourcemap: false,
+    // Fonts are fetched only when a page uses them; inlined, they would travel with the stylesheet every time.
+    assetsInlineLimit: file => /\.woff2?$/.test(file) ? false : undefined,
     rollupOptions: {
       // The administration console (ADR-0030) is its own page, so teacher bundles never load it.
       input: {

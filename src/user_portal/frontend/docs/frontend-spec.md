@@ -2,6 +2,8 @@
 
 The student portal and its administration console share the [frontend release notice](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#frontend-release-notice).
 
+The signed-in pages load as a [separate chunk](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#sign-in-page-loading). Add new ones to `src/workspace.ts`, not as direct imports in `App.vue`.
+
 The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. The guide includes a text walkthrough and an opt-in GIF captured from the screening UI using sample vocabulary. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab. Both the header and footer link to the screening card under Daily → Vocabulary → Learning plan. Following either link focuses the card in the same tab so the learner can select a book or resume saved progress.
 
 The upload card and guide directory link to the signed-in article at `/guides/worksheet-upload.html`. The optional demo covers photo order, submission and opening saved originals.

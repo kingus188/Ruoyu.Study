@@ -29,6 +29,8 @@
       @login="showLogin()"
     />
 
+    <WorkspaceStatus v-else-if="workspaceState !== 'ready'" :state="workspaceState" />
+
     <template v-else>
       <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
         :key="[userInfo?.userId, selectedStudent.id, authToken, teacherSubjects.join()].join(':')"
@@ -140,29 +142,33 @@ import { ref, watch, computed, onMounted } from 'vue'
 import { apiUrl } from '@shared/utils/url'
 import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
-import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
+import WorkspaceStatus from '@shared/components/layout/WorkspaceStatus.vue'
+import { useWorkspace } from '@shared/composables/useWorkspace'
 import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
-import RecordList from './components/RecordList.vue'
-import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
 import { useAgentContext } from '@shared/composables/useAgentContext'
-import AgentQuestions from '@shared/components/AgentQuestions.vue'
-import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
-import ExerciseAssignment from './components/ExerciseAssignment.vue'
-import ExamAnnotationEditor from './components/ExamAnnotationEditor.vue'
-import ExamBrowser from '@shared/components/data/ExamBrowser.vue'
-import MistakeBook from '@shared/components/data/MistakeBook.vue'
-import DailyBoard from './components/DailyBoard.vue'
-import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import NudgeSheet from './components/NudgeSheet.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
 import { useNavBadges } from './composables/useNavBadges'
+
+const { state: workspaceState, start: startWorkspace, startWhenIdle: startWorkspaceWhenIdle, part } = useWorkspace(() => import('./workspace'))
+const ProfilePanel = part(m => m.ProfilePanel)
+const RecordList = part(m => m.RecordList)
+const CollectionHeader = part(m => m.CollectionHeader)
+const AgentQuestions = part(m => m.AgentQuestions)
+const AnalysisReports = part(m => m.AnalysisReports)
+const ExerciseAssignment = part(m => m.ExerciseAssignment)
+const ExamAnnotationEditor = part(m => m.ExamAnnotationEditor)
+const ExamBrowser = part(m => m.ExamBrowser)
+const MistakeBook = part(m => m.MistakeBook)
+const DailyBoard = part(m => m.DailyBoard)
+const RizhiPageHead = part(m => m.RizhiPageHead)
 
 type TabId = 'mistakes' | 'homework' | 'vocabulary' | 'me'
 
@@ -250,6 +256,11 @@ const subjectNames = computed(() => {
 })
 
 restoreSession()
+
+// A returning visitor needs the signed-in pages at once; behind the sign-in page they load when it is idle.
+if (isRestoringSession.value || isLoggedIn.value) void startWorkspace()
+else startWorkspaceWhenIdle()
+watch(isLoggedIn, signedIn => { if (signedIn) void startWorkspace() })
 
 onMounted(async () => {
   await loadEnumOptions()

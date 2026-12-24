@@ -73,6 +73,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === './composables/useTextbookAudio') return { unlockTextbookAudio: () => {} }
       if (name === './composables/useAiTutor') return { useAiTutor: () => ({ leavePage: () => {} }) }
       if (name === '../../utils/nameInitial') return load(path.join(shared, 'utils/nameInitial.ts'))
+      if (name === './workspace') return load(path.join(root, `src/${portal}_portal/frontend/src/workspace.ts`))
       if (name === './landing') return load(path.join(root, `src/${portal}_portal/frontend/src/landing.ts`))
       if (name === './composables/useLinkedHomework') return load(path.join(root, 'src/user_portal/frontend/src/composables/useLinkedHomework.ts'))
       // The skin is the browser's; these renders keep the default 纸墨.

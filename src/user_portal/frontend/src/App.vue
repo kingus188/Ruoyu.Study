@@ -1,7 +1,8 @@
 <template>
   <main v-if="mcpPage && isLoggedIn && studentLanding === 'ready'" class="ip-page ip-page--narrow mcp-authorization">
     <h1>授权智能助手</h1>
-    <McpGrants :key="userInfo?.userId" dedicated :students="students" :fetcher="apiFetch"
+    <WorkspaceStatus v-if="workspaceState !== 'ready'" :state="workspaceState" />
+    <McpGrants v-else :key="userInfo?.userId" dedicated :students="students" :fetcher="apiFetch"
       :current="selectedStudent?.id || ''" />
     <a href="/">返回学生端</a>
   </main>
@@ -50,6 +51,8 @@
         <button type="button" @click="logout(); showLogin()">切换账号</button>
       </section>
     </div>
+
+    <WorkspaceStatus v-else-if="workspaceState !== 'ready'" :state="workspaceState" />
 
     <template v-else>
       <AgentQuestions v-if="selectedStudent && activeTab === 'mistakes'"
@@ -194,37 +197,20 @@
 </template>
 
 <script setup lang="ts">
-import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import { request as practiceRequest } from '@shared/components/practice/practice'
 import { providePractice } from '@shared/components/practice/feed'
 import { computed, defineAsyncComponent, ref, shallowRef, watch, nextTick } from 'vue'
-import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
-import StudentNotebook from './components/StudentNotebook.vue'
-import WorksheetPhotoUpload from './components/WorksheetPhotoUpload.vue'
-import WorksheetArchive from './components/WorksheetArchive.vue'
-import ExamArchive from './components/ExamArchive.vue'
-import CollectionHeader from '@shared/components/data/CollectionHeader.vue'
 import { useAgentContext } from '@shared/composables/useAgentContext'
-import AgentQuestions from '@shared/components/AgentQuestions.vue'
-import AnalysisReports from '@shared/components/data/AnalysisReports.vue'
-import MistakeBook from '@shared/components/data/MistakeBook.vue'
 import PortalShell from '@shared/components/layout/PortalShell.vue'
-import ProfilePanel from '@shared/components/layout/ProfilePanel.vue'
-import McpGrants from './components/McpGrants.vue'
 import LoginLanding from '@shared/components/layout/LoginLanding.vue'
+import WorkspaceStatus from '@shared/components/layout/WorkspaceStatus.vue'
+import { useWorkspace } from '@shared/composables/useWorkspace'
 import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
-import RecordList from './components/RecordList.vue'
-import VocabularyStats from './components/VocabularyStats.vue'
-import VocabularyPlans from './components/VocabularyPlans.vue'
-import VocabularyLearning from './components/VocabularyLearning.vue'
-import TextbookAudio from './components/TextbookAudio.vue'
 import { unlockTextbookAudio } from './composables/useTextbookAudio'
-import DailyModules from './components/DailyModules.vue'
-import AiTutor from './components/AiTutor.vue'
 import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
 import { currentGuide, useAuth } from './composables/useAuth'
 import { useMistakeBadge } from './composables/useMistakeBadge'
@@ -236,8 +222,29 @@ import { fetchLoginQuote, landingTitleLines } from '@shared/utils/loginQuote'
 import { useToast } from '@shared/composables/useToast'
 import { DESKTOP_QUERY, useMediaQuery } from '@shared/composables/useMediaQuery'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
-import RizhiPageHead from '@shared/components/layout/RizhiPageHead.vue'
-import RizhiDailyAside from './components/RizhiDailyAside.vue'
+
+const { state: workspaceState, start: startWorkspace, startWhenIdle: startWorkspaceWhenIdle, part } = useWorkspace(() => import('./workspace'))
+const PracticeTask = part(m => m.PracticeTask)
+const ListeningCalendar = part(m => m.ListeningCalendar)
+const StudentNotebook = part(m => m.StudentNotebook)
+const WorksheetPhotoUpload = part(m => m.WorksheetPhotoUpload)
+const WorksheetArchive = part(m => m.WorksheetArchive)
+const ExamArchive = part(m => m.ExamArchive)
+const CollectionHeader = part(m => m.CollectionHeader)
+const AgentQuestions = part(m => m.AgentQuestions)
+const AnalysisReports = part(m => m.AnalysisReports)
+const MistakeBook = part(m => m.MistakeBook)
+const ProfilePanel = part(m => m.ProfilePanel)
+const McpGrants = part(m => m.McpGrants)
+const RecordList = part(m => m.RecordList)
+const VocabularyStats = part(m => m.VocabularyStats)
+const VocabularyPlans = part(m => m.VocabularyPlans)
+const VocabularyLearning = part(m => m.VocabularyLearning)
+const TextbookAudio = part(m => m.TextbookAudio)
+const DailyModules = part(m => m.DailyModules)
+const AiTutor = part(m => m.AiTutor)
+const RizhiPageHead = part(m => m.RizhiPageHead)
+const RizhiDailyAside = part(m => m.RizhiDailyAside)
 
 type TabId = 'tutor' | 'mistakes' | 'homework' | 'daily' | 'me'
 type VocabularySection = 'learning' | 'plans' | 'statistics'
@@ -443,7 +450,7 @@ const applyStudentLink = (): boolean => {
   if (link.go === 'book-screening') {
     dailyModule.value = 'vocabulary'
     vocabularySection.value = 'plans'
-    void nextTick(() => {
+    void startWorkspace().then(() => nextTick()).then(() => {
       const card = document.getElementById('book-screening')
       card?.focus({ preventScroll: true })
       card?.scrollIntoView({ block: 'center' })
@@ -464,6 +471,11 @@ void restoreSession().finally(() => {
     activeTab.value = 'tutor'
   }
 })
+
+// A returning visitor needs the signed-in pages at once; behind the sign-in page they load when it is idle.
+if (isRestoringSession.value || isLoggedIn.value) void startWorkspace()
+else startWorkspaceWhenIdle()
+watch(isLoggedIn, signedIn => { if (signedIn) void startWorkspace() })
 
 const setTab = (tab: string) => {
   if (!isLoggedIn.value) {
