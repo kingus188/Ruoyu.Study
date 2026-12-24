@@ -6,6 +6,64 @@ const { chromium } = require('playwright')
 const root = path.resolve(__dirname, '../..')
 const screeningApi = '**/api/vocabulary/students/*/screening**'
 
+const pickBook = (page, book) => page.getByRole('radio', { name: book.bookName, exact: true }).check()
+
+// Opening a list moves focus to its heading, and its action bar rests on the foot of the scrolling page.
+async function checkListView(page, title) {
+  const state = await page.locator('.screening').evaluate(el => {
+    const view = el.closest('.portal-view').getBoundingClientRect(), bar = el.querySelector('.bar').getBoundingClientRect()
+    const heading = el.querySelector('h3'), top = heading.getBoundingClientRect().top
+    return { focused: heading === document.activeElement && heading.textContent, seen: top >= view.top && top < view.bottom,
+      gap: view.bottom - bar.bottom, tall: el.getBoundingClientRect().bottom > view.bottom }
+  })
+  assert.equal(state.focused, title)
+  assert(state.seen, 'the heading is on screen')
+  assert(state.tall && Math.abs(state.gap) < 2, 'the action bar is flush with the page foot: ' + JSON.stringify(state))
+}
+
+// Adding is one request per word: the button counts, a failure keeps the rest, and the result is announced.
+async function checkAdding(page, task) {
+  let left = ['wonderful', 'decide', 'enough'].map((word, index) => ({ taskId: task.id, questionId: 'add-' + index,
+    bookName: task.bookName, word, meaning: '释义', meaningId: word, outcome: 'unknown', review: null }))
+  let failing = true, release
+  const held = new Promise(resolve => { release = resolve })
+  const list = route => route.fulfill({ json: { success: true, data: new URL(route.request().url()).pathname.endsWith('/candidates')
+    ? { total: left.length, reviewable: 0, items: left } : { task, pending: left.length } } })
+  const add = async route => {
+    const { meaningId } = route.request().postDataJSON()
+    if (meaningId === 'decide') {
+      await held
+      if (failing) { failing = false; return route.fulfill({ status: 503, json: { success: false } }) }
+    }
+    left = left.filter(row => row.meaningId !== meaningId)
+    return route.fulfill({ json: { success: true, data: {} } })
+  }
+  await page.route(screeningApi, list)
+  await page.route('**/notebook/items?*', add)
+  try {
+    await page.reload()
+    await page.getByRole('button', { name: '日常', exact: true }).click()
+    await page.getByRole('tab', { name: '学习计划' }).click()
+    await page.getByRole('button', { name: /查看待加入的 3 个词/ }).click()
+    const all = page.getByRole('checkbox', { name: '全选', exact: true })
+    assert(await all.isChecked())
+    await all.uncheck()
+    assert(await page.getByRole('button', { name: '先勾选要加入的词' }).isDisabled())
+    await all.check()
+    await page.getByRole('button', { name: '加入所选 3 个词' }).click()
+    await page.getByRole('button', { name: '正在加入 1 / 3' }).waitFor()
+    release()
+    await page.getByText('已加入 1 个词', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '加入所选 2 个词' }).waitFor()
+    await page.locator('.screening').getByRole('button', { name: '重试' }).click()
+    await page.getByText('已加入 2 个词', { exact: true }).waitFor()
+    await page.getByText('暂无待加入的词').waitFor()
+  } finally {
+    await page.unroute(screeningApi, list)
+    await page.unroute('**/notebook/items?*', add)
+  }
+}
+
 async function checkBatchReview(page, task) {
   const candidates = Array.from({ length: 52 }, (_, index) => ({
     taskId: index === 51 ? 'paused-task' : task.id, questionId: 'word-' + index,
@@ -50,11 +108,17 @@ async function checkBatchReview(page, task) {
     await page.getByRole('tab', { name: '学习计划' }).click()
     await page.getByRole('button', { name: /查看待加入的 52 个词/ }).click()
     await page.getByRole('checkbox', { name: /sample-0.*保持.*想不起来/ }).waitFor()
+    await checkListView(page, '待加入生词本 · 52')
+    await page.getByRole('checkbox', { name: /sample-1 / }).uncheck()
     await page.getByRole('button', { name: '下一页' }).click()
     await page.getByRole('checkbox', { name: /maintain.*待复核/ }).waitFor()
     assert(!(await page.locator('.screening').textContent()).includes('保持'))
     assert.equal(await page.getByRole('checkbox', { name: /保持/ }).count(), 0)
     await page.getByRole('button', { name: '上一页' }).click()
+    // A word the learner unticked stays unticked after turning pages.
+    await page.getByRole('checkbox', { name: /sample-0 / }).waitFor()
+    assert(await page.getByRole('checkbox', { name: /sample-0 / }).isChecked())
+    assert(!(await page.getByRole('checkbox', { name: /sample-1 / }).isChecked()))
     const start = count => page.getByRole('button', { name: '复核全部错词（' + count + '）' })
     await start(2).click()
     await page.getByRole('heading', { name: 'maintain' }).waitFor()
@@ -68,7 +132,7 @@ async function checkBatchReview(page, task) {
     await page.getByText('待加入生词本 · 51').waitFor()
     assert.equal(await page.getByRole('button', { name: /复核/ }).count(), 0)
     await page.getByRole('button', { name: '下一页' }).click()
-    assert(await page.getByRole('checkbox', { name: /keep up.*保持.*已复核/ }).isChecked())
+    assert(await page.getByRole('checkbox', { name: /keep up.*保持.*复核仍答错/ }).isChecked())
     assert.deepEqual(reviews, ['maintain', 'keep up'])
   } finally { await page.unroute(screeningApi, handler) }
 }
@@ -226,7 +290,7 @@ async function main() {
       await guide.close()
       await openScreeningFromGuide(page, base, 'header', '选择词书，开始筛查')
       await page.getByRole('button', { name: '选择词书，开始筛查' }).click()
-      await page.locator('#screen-book').selectOption(book.id)
+      await pickBook(page, book)
       await page.getByRole('button', { name: '开始筛查', exact: true }).click()
       await page.getByRole('heading', { name: 'observe' }).waitFor()
       if (width >= 1024) assert(!(await page.getByRole('heading', { name: '添加生词' }).isVisible()))
@@ -238,13 +302,13 @@ async function main() {
       await page.getByRole('button', { name: '想不起来' }).click()
       await page.getByRole('heading', { name: 'maintain' }).waitFor()
       await page.getByRole('button', { name: '更换词书' }).click()
-      await page.locator('#screen-book').selectOption(other.id)
+      await pickBook(page, other)
       await page.getByRole('button', { name: '切换并继续' }).click()
       await page.getByRole('heading', { name: 'keep up' }).waitFor()
       await notebook()
       await page.getByRole('heading', { name: other.bookName }).waitFor()
       await page.getByRole('button', { name: '更换词书' }).click()
-      await page.locator('#screen-book').selectOption(book.id)
+      await pickBook(page, book)
       await page.getByRole('button', { name: '切换并继续' }).click()
       await page.getByRole('heading', { name: 'maintain' }).waitFor()
       await page.getByRole('button', { name: '退出筛查' }).click()
@@ -278,7 +342,7 @@ async function main() {
         }
         await capture('screening-card', page.locator('.notebook-page'))
         await card.getByRole('button', { name: '更换词书' }).click()
-        await page.locator('#screen-book').selectOption(other.id)
+        await pickBook(page, other)
         await capture('switch-book', page.locator('.notebook-page'))
         await page.getByRole('button', { name: '返回', exact: true }).click()
         await card.getByRole('button', { name: '继续筛查 →' }).click()
@@ -286,6 +350,7 @@ async function main() {
         await capture('screening-question')
       }
       await checkBatchReview(page, task)
+      await checkAdding(page, task)
       await page.getByRole('button', { name: '我的', exact: true }).click()
       const directoryOpened = page.waitForEvent('popup')
       await page.getByRole('link', { name: '使用指南' }).click()

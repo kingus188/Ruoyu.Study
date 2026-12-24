@@ -170,7 +170,6 @@ const selects = [
   'src/user_portal/frontend/src/components/UnitPracticePanel.vue',
   'src/user_portal/frontend/src/components/ExamArchive.vue',
   'src/user_portal/frontend/src/components/AiTutorMemories.vue',
-  'src/user_portal/frontend/src/components/BookScreening.vue',
   'src/ruoyu.common/frontend/shared/components/data/NotebookPartOfSpeech.vue',
   'src/ruoyu.common/frontend/shared/components/data/VocabularyNotebook.vue',
   'src/ruoyu.common/frontend/shared/components/AgentQuestions.vue',

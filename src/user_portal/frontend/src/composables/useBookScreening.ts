@@ -23,7 +23,15 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   let controller: AbortController | undefined
   let retry: (() => Promise<void>) | undefined
   const reviewable = ref(0), reviewing = ref(false)
+  // Words are added one request at a time: progress while that runs, then how many went in.
+  const adding = ref<{ done: number; total: number } | null>(null), added = ref(0)
+  // Ticks the learner has seen, by word and review state, so turning a page or leaving for a review keeps them.
+  const choices = new Map<string, boolean>()
+  const choiceKey = (row: Candidate) => row.taskId + ':' + row.questionId + ':' + row.review
   let draftId = ''
+  // The cover follows the book's place in the whole catalog, as in the study plan's book list.
+  let catalog: string[] = []
+  const tone = (id: string) => Math.max(0, catalog.indexOf(id)) % 5
 
   async function read<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
     const response = await fetcher('/api/vocabulary/' + path, { signal, cache: 'no-store',
@@ -49,6 +57,7 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
     if (busy.value) return
     const current = controller = new AbortController()
     busy.value = true
+    added.value = 0
     error.value = ''
     try { await action(current.signal); retry = undefined }
     catch (e) {
@@ -75,9 +84,10 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   }
   function pick() {
     question.value = null
-    view.value = 'books'; selectedBook.value = ''; draftId = newId()
+    view.value = 'books'; selectedBook.value = ''; books.value = []; draftId = newId()
     return run(async signal => {
       const available = await read<{ books: VocabularyBook[] }>('catalog/books/unit-practice?studentId=' + encodeURIComponent(studentId), signal)
+      catalog = available.books.map(book => book.id)
       books.value = available.books.filter(book => !active.value || book.id !== task.value?.bookId)
     })
   }
@@ -106,9 +116,10 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
     const data = await read<{ total: number; reviewable: number; items: Candidate[] }>(root + '/candidates?page=' + index, signal)
     const last = Math.max(1, Math.ceil(data.total / 50))
     if (index > last) return loadCandidates(last, signal)
+    for (const row of rows.value) choices.set(choiceKey(row), selected.value.includes(row.questionId))
     reviewing.value = false; reviewable.value = data.reviewable
     page.value = index; pending.value = data.total; rows.value = data.items
-    selected.value = data.items.filter(x => x.outcome === 'unknown' || x.review === 'wrong' || x.review === 'unknown').map(x => x.questionId)
+    selected.value = data.items.filter(x => choices.get(choiceKey(x)) ?? (x.outcome === 'unknown' || x.review === 'wrong' || x.review === 'unknown')).map(x => x.questionId)
     view.value = 'candidates'
   }
   function candidates(index = 1) { return run(signal => loadCandidates(index, signal)) }
@@ -135,10 +146,10 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
   }
 
   function addSelected() {
-    const batch = rows.value.filter(x => selected.value.includes(x.questionId))
     return run(async signal => {
       // A failed item and all remaining items stay selected and can be retried.
-      const before = batch.length
+      const batch = rows.value.filter(x => selected.value.includes(x.questionId)), total = batch.length
+      adding.value = { done: 0, total }
       try {
         while (batch.length) {
           const item = batch[0]
@@ -147,15 +158,19 @@ export function useBookScreening(studentId: string, fetcher: Fetcher, notebookCh
           selected.value = selected.value.filter(id => id !== item.questionId)
           rows.value = rows.value.filter(x => x.questionId !== item.questionId)
           pending.value--
+          adding.value = { done: total - batch.length, total }
         }
       } finally {
-        if (!signal.aborted && batch.length < before) notebookChanged()
+        adding.value = null
+        // Leaving part-way keeps the words already added, so the notebook reads its totals again then too.
+        if (batch.length < total) notebookChanged()
+        if (!signal.aborted) added.value = total - batch.length
       }
       await loadCandidates(page.value, signal)
     })
   }
   onMounted(() => run(summary))
   onBeforeUnmount(() => controller?.abort())
-  return { audio, task, view, pending, active, question, displayedTask, selectedBook, books, busy, error, ready,
-    rows, selected, page, pick, start, close, resume, candidates, reviewable, reviewing, reviewAll: () => run(nextReview), answer, addSelected, retry: () => retry?.() }
+  return { audio, task, view, pending, active, question, displayedTask, selectedBook, books, tone, busy, error, ready,
+    rows, selected, page, adding, added, pick, start, close, resume, candidates, reviewable, reviewing, reviewAll: () => run(nextReview), answer, addSelected, retry: () => retry?.() }
 }
