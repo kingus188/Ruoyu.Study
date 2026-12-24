@@ -166,6 +166,11 @@ defineEmits<{ login: [] }>()
 
 @keyframes landing-spin { to { transform: rotate(360deg); } }
 
+/* Phones draw the landscape small enough for the 960px copy. */
+@media (max-width: 600px), (max-height: 560px) {
+  .login-landing::after { background-image: url('./river-cranes-small.webp'); }
+}
+
 /* Stack the landscape below the action on portrait screens, including tablets. */
 @media (orientation: portrait) {
   .login-landing {

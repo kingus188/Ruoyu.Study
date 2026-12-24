@@ -241,6 +241,7 @@ Verification: `node --test tests/frontend/mistake-worksheet-print.test.cjs tests
 | `useConsoleCopy.ts` | `composables/useConsoleCopy.ts` | 管理端：`useConsoleCopy()` 返回 `{ copied, failed, copy(value) }`，经 `copyText` 复制并短暂标记已复制或复制失败（学生页复制完整学生 ID）；`hasTextSelection()` 让整行可点的表格在选中文字时不打开该行；`avatarTone(key)` 为姓名首字头像返回稳定的 `tone-0`…`tone-4` |
 | `usePortalSkin.ts` | `composables/usePortalSkin.ts` | One skin state for the whole page: `{ skin, setSkin }`. The first call reads `localStorage` and listens for `storage` events from other tabs. `setSkin` applies the skin and stores it. Called once from every `main.ts`, and by `SkinPicker` and `ConsoleShell`. See [Skins](#skins) |
 | `useFrameTransform.ts` | `composables/useFrameTransform.ts` | Writes a pan/zoom `ViewTransform` (`{ x, y, scale }`) straight to an element's `style.transform` as `translate3d(...) scale(...)`. `schedule(view)` batches gesture moves into one write per animation frame; `apply(view)` writes at once and drops a pending frame (discrete zoom, reset, gesture end); the last transform is re-applied when the target element is replaced. Used by `ImagePreview.vue` and the Teacher `ImageAnnotationEditor.vue` so dragging never re-renders the viewer |
+| `useWorkspace.ts` | `composables/useWorkspace.ts` | Loads the signed-in pages as one chunk: `useWorkspace(load)` returns `{ state, start, startWhenIdle, part }`. See [sign-in page loading](#sign-in-page-loading) |
 | `useStickyBar.ts` | `composables/useStickyBar.ts` | `useStickyBar(bar)` keeps a sticky bar flush with the portal view's top edge. The view pads its top, so a bar at `top: 0` would stop below that band and let content show above it. Returns `{ stuck, gap, schedule }`: bind `gap` as `--stick-gap` and use `top: calc(-1 * var(--stick-gap, 0px))`; `stuck` is true while the bar is pinned, for a soft edge shadow. The padding is read from the view (it differs by breakpoint and skin); scroll is followed in the capture phase, so the bar may appear after mount. Used by the re-practice book toolbar and the analysis detail back bar |
 
 ### utils/
@@ -505,6 +506,20 @@ const showSetDefaultAction = computed(() => {
 5. **UploadZone 的差异处理**：`need-select-student` 事件 + `pendingAction` 字段是 user_portal 独有功能（多学生时触发外部学生选择器）。需通过 props 控制，并保留两条模板分支。
 6. **无 UT 兜底**：三端前端均无 vitest 配置，抽取后依靠 `tests/e2e/` 的生产同构 E2E 测试 + 手动回归验证。涉及纯组件状态时仍应优先补 UT，避免把可隔离逻辑放入慢速 E2E。
 7. **`Student` 类型在三端字段不同**：user_portal 有 `taskType`/`returnReason`/`homeworkInfo`；teacher_portal/assistant_portal 有 `subjectName`。共享组件中应仅使用学生 ID 字段（`id`、`isDefault`、`name`），不依赖其他字段。
+
+## Sign-in page loading
+
+A Portal's entry bundle holds the shell, the sign-in page and its dialogs. Everything the signed-in pages need is one separate chunk, listed in each Portal's `src/workspace.ts` and loaded by `useWorkspace`:
+
+- With stored credentials the chunk loads at once, alongside session renewal.
+- Otherwise it loads after the sign-in page's `load` event, when the browser is idle. It is usually there before the visitor signs in.
+- `App.vue` renders the parts only while the chunk is ready. Until then `WorkspaceStatus.vue` shows 正在加载…. If the chunk fails, it shows 页面内容加载失败 with a 刷新页面 action. Reloading keeps the session and also recovers a page whose files a release has replaced.
+
+Add a new signed-in component to `workspace.ts` and take it in `App.vue` with `part(m => m.Name)`. A direct import puts it back in the entry bundle. The parts resolve synchronously, so a page's `ref` is available after `nextTick`; `defineAsyncComponent` would break that.
+
+The web fonts' stylesheet lists over 200 files, so `src/fonts.ts` loads after the first paint and system fonts stand in until then. The builds do not inline font files. The landscape has a 960px copy for phones, `river-cranes-small.webp`; re-encode both files when the picture changes.
+
+Run `node --test tests/frontend/portal-workspace.test.cjs`. After building both frontends, run `node --test tests/frontend/portal-workspace.browser.cjs` with the external Playwright runtime.
 
 ## Frontend release notice
 

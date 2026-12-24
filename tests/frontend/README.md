@@ -4,6 +4,11 @@
 
 当前裁图回归：`node --test tests/frontend/conversation-images.test.cjs`。覆盖带会话的当前裁图读取与 URL 回收。
 
+## Sign-in page loading
+
+Run `node --test tests/frontend/portal-workspace.test.cjs` after changing `useWorkspace.ts`, a Portal's `App.vue`, `main.ts` or `workspace.ts`, or the sign-in landscape. It needs only the student frontend's `npm ci`.
+After building both Portals, run `node --test tests/frontend/portal-workspace.browser.cjs` with the external Playwright runtime (`NODE_PATH` when needed). It checks on phone and desktop that the signed-in chunk loads after the sign-in page, that signing in before it arrives still opens the page, and that a missing chunk offers a reload that keeps the session.
+
 ## Skins
 
 Run `node --test tests/frontend/portal-skin.test.cjs` after changing `ink-paper.css`, `console.css`, a portal `global.css`, a shell, an HTML entry, the skin picker or a page's 日知 or 明窗 layout. It needs only the student frontend's `npm ci` (for TypeScript). It covers the browser-local choice, the inline boot script in all four HTML entries, what makes 日知 and 明窗 schemes of their own (palette, radii, shadows, the rail and their page layouts), rail tokens and scoped skin selectors. See [Skins](../../src/ruoyu.common/docs/bff-shared/FrontendShared.md#skins).
