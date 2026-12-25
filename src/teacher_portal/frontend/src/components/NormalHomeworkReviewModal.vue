@@ -44,14 +44,15 @@
               :document-json="annotationFor(path)?.documentJson"
               :alt="canManage ? `在线批改第 ${index + 1} 张` : `查看第 ${index + 1} 张`"
               @click="openImage(index)"
-            />
-            <span class="thumb-index">{{ index + 1 }}</span>
-            <span class="thumb-action" aria-hidden="true">
-              <svg v-if="!canManage" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
-              <svg v-else-if="annotationFor(path)" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              <svg v-else viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
-              {{ !canManage ? '查看' : annotationFor(path) ? '已批注' : '批改' }}
-            </span>
+            >
+              <span class="thumb-index">{{ index + 1 }}</span>
+              <span class="thumb-action" aria-hidden="true">
+                <svg v-if="!canManage" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8.5v5M8.5 11h5"/></svg>
+                <svg v-else-if="annotationFor(path)" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                <svg v-else viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
+                {{ !canManage ? '查看' : annotationFor(path) ? '已批注' : '批改' }}
+              </span>
+            </HomeworkAnnotationThumbnail>
           </div>
         </div>
         <blockquote v-if="submissionComments" class="student-message">
@@ -124,8 +125,20 @@
       v-model:visible="showImagePreview"
       :image-urls="imagePaths.map(path => buildImageUrl(path, 'full'))"
       :thumbnail-urls="imagePaths.map(path => buildImageUrl(path, 'medium'))"
+      v-model:index="currentImageIndex"
       :initial-index="currentImageIndex"
-    />
+    >
+      <template #tools>
+        <HomeworkPageNotes :key="currentImageIndex" :document-json="annotationFor(imagePaths[currentImageIndex])?.documentJson" />
+      </template>
+      <template #overlay="{ index, scale }">
+        <HomeworkAnnotationOverlay
+          v-if="annotationFor(imagePaths[index])"
+          :document-json="annotationFor(imagePaths[index])?.documentJson"
+          :scale="scale"
+        />
+      </template>
+    </ImagePreview>
 
     <ImageAnnotationEditor
       v-if="annotationSourcePath && canManage"
@@ -157,6 +170,8 @@ import {
 import { useToast } from '@shared/composables/useToast'
 import { resolveImageUrl } from '@shared/utils/url'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
+import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
+import HomeworkAnnotationOverlay from '@shared/components/data/HomeworkAnnotationOverlay.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -436,9 +451,9 @@ const submitReview = async () => {
 .thumb:hover { border-color: var(--color-border-hover); box-shadow: var(--shadow-rest); transform: translateY(-1px); }
 .thumb:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .thumb.is-annotated { border-color: color-mix(in srgb, var(--color-accent-red) 34%, var(--color-border)); }
-.thumb :deep(.homework-thumbnail) { aspect-ratio: 3 / 4; border-radius: 0; }
-.thumb-index { position: absolute; left: 6px; bottom: 6px; min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-variant-numeric: tabular-nums; font-size: 10px; text-align: center; pointer-events: none; }
-.thumb-action { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
+.thumb :deep(.homework-thumbnail) { --thumbnail-ratio: 3 / 4; border-radius: 0; }
+.thumb-index { min-width: 16px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 33, 29, 0.7); color: #fffdf8; font-variant-numeric: tabular-nums; font-size: 10px; text-align: center; pointer-events: none; }
+.thumb-action { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-surface-elevated) 92%, transparent); box-shadow: 0 1px 3px rgba(24, 33, 29, 0.16); color: var(--color-brand); font-size: 11px; font-weight: 600; line-height: 1.5; pointer-events: none; }
 .thumb-action svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .thumb.is-annotated .thumb-action { background: var(--color-accent-red); color: var(--color-on-accent); }
 .student-message { position: relative; margin: 14px 0 0; padding: 9px 14px 10px; border: 1px solid var(--color-accent-blue-border); border-radius: 3px var(--radius-md) var(--radius-md) var(--radius-md); background: var(--color-accent-blue-bg); }
@@ -478,7 +493,7 @@ const submitReview = async () => {
   .content { gap: 14px; }
   .section-hint { display: none; }
   .thumb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .thumb-action { right: 4px; bottom: 4px; padding: 2px 5px; font-size: 0; gap: 0; }
+  .thumb-action { padding: 2px 5px; font-size: 0; gap: 0; }
   .thumb-action svg { width: 13px; height: 13px; }
   .grade-dock { gap: 8px; }
   .grade-dock-copy { display: none; }

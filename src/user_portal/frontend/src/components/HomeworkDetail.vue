@@ -87,9 +87,10 @@
               :document-json="annotationFor(path)?.documentJson"
               :alt="annotationFor(path) ? `查看第 ${idx + 1} 张（含教师批注）` : `查看第 ${idx + 1} 张`"
               @click="openImagePreview(idx)"
-            />
-            <span class="image-index" aria-hidden="true">{{ idx + 1 }}</span>
-            <span v-if="annotationFor(path)" class="image-mark" aria-hidden="true">批注</span>
+            >
+              <span class="image-index" aria-hidden="true">{{ idx + 1 }}</span>
+              <span v-if="annotationFor(path)" class="image-mark" aria-hidden="true">批注</span>
+            </HomeworkAnnotationThumbnail>
           </div>
         </div>
         <div v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-note">
@@ -174,6 +175,9 @@
       :thumbnail-urls="previewThumbUrls"
       :initial-index="previewIndex"
     >
+      <template #tools>
+        <HomeworkPageNotes :key="previewIndex" :document-json="annotationFor(previewPaths[previewIndex])?.documentJson" />
+      </template>
       <template #overlay="{ index, scale }">
         <HomeworkAnnotationOverlay
           v-if="annotationFor(previewPaths[index])"
@@ -212,6 +216,7 @@ import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
 import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
 import { useNormalSubmission, useCheckInSubmission } from '@/composables/useHomeworkSubmission'
+import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
 import HomeworkAnnotationOverlay from '@shared/components/data/HomeworkAnnotationOverlay.vue'
@@ -698,8 +703,6 @@ watch(() => props.homeworkId, (val) => {
 }
 
 .image-index, .image-mark {
-  position: absolute;
-  top: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -715,14 +718,12 @@ watch(() => props.homeworkId, (val) => {
 }
 
 .image-index {
-  left: 6px;
   background: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
   color: var(--color-surface-elevated);
   font-variant-numeric: tabular-nums;
 }
 
 .image-mark {
-  right: 6px;
   background: var(--color-accent-red);
   color: var(--color-surface-elevated);
 }

@@ -1,13 +1,15 @@
 <template>
   <button
-    ref="containerRef"
     type="button"
     class="homework-thumbnail"
     :class="{ 'fit-contain': fit === 'contain' }"
     :aria-label="alt"
   >
-    <img v-image-state ref="imageRef" :src="imageUrl" :alt="alt" loading="lazy" draggable="false" @load="redraw" />
-    <canvas ref="canvasRef" aria-hidden="true" />
+    <span ref="containerRef" class="thumbnail-image">
+      <img v-image-state ref="imageRef" :src="imageUrl" :alt="alt" loading="lazy" draggable="false" @load="redraw" />
+      <canvas ref="canvasRef" aria-hidden="true" />
+    </span>
+    <span v-if="$slots.default" class="thumbnail-caption"><slot /></span>
   </button>
 </template>
 
@@ -24,7 +26,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   documentJson: null,
   alt: '学生作业',
-  fit: 'cover',
+  fit: 'contain',
 })
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -63,8 +65,6 @@ const redraw = () => {
   document.marks.forEach(mark => drawAnnotationMark(ctx, mark, renderedWidth, renderedHeight, {
     offsetX,
     offsetY,
-    minimumLineWidth: 1.5,
-    minimumFontSize: 10,
   }))
 }
 
@@ -82,8 +82,9 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 </script>
 
 <style scoped>
-.homework-thumbnail { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-sm); background: var(--color-surface); cursor: pointer; transition: transform 0.2s var(--ease-out-quart); }
-.homework-thumbnail:hover { transform: scale(1.03); }
+.homework-thumbnail { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-sm); background: var(--color-surface); cursor: pointer; }
+.thumbnail-image { display: block; position: relative; aspect-ratio: var(--thumbnail-ratio, 1); overflow: hidden; }
+.thumbnail-caption { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; background: var(--color-surface); border-top: 1px solid var(--color-border); }
 .homework-thumbnail:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-thumbnail img, .homework-thumbnail canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .homework-thumbnail img { object-fit: cover; }

@@ -264,6 +264,9 @@ test('a reviewed picture shows the teacher annotations in the thumbnail and the 
     assert.equal(overlay[0].props['document-json'], MARKS)
     assert.equal(overlay[0].props.scale, 2.5, 'the overlay follows the preview zoom')
     assert.equal(overlayAt(preview, 1).length, 0, 'an unannotated picture has no overlay')
+    assert.equal(view.named('/HomeworkPageNotes.vue')[0].props['document-json'], MARKS)
+    preview.props['onUpdate:index'](1)
+    assert.equal(detail.render().named('/HomeworkPageNotes.vue')[0].props['document-json'], undefined)
   } finally { h.stop() }
 })
 
@@ -296,6 +299,16 @@ test('the overlay draws every mark and sizes its backing store to the zoom withi
     assert.deepEqual([canvas.width, canvas.height], [800, 600])
     assert.ok(calls.some(([name]) => name === 'stroke'), 'the check mark is stroked')
     assert.ok(calls.some(([name, text]) => name === 'fillText' && text === '很好'), 'the text mark is written')
+
+    canvas.clientWidth = 200
+    canvas.clientHeight = 150
+    ui.redraw()
+    assert.equal(parseFloat(ctx.font.split(' ')[1]).toFixed(2), '7.00')
+    assert.equal(ctx.lineWidth, .8, 'thin strokes scale with the page')
+    assert.deepEqual(calls.filter(([name]) => name === 'fillText').at(-1), ['fillText', '很好', 20, 15])
+    canvas.clientWidth = 400
+    canvas.clientHeight = 300
+    ui.redraw()
 
     // A pinch changes the zoom every frame; the canvas is re-rasterised once, after it settles.
     for (const scale of [1.5, 2, 2.5, 3]) { props.scale = scale; await flush() }

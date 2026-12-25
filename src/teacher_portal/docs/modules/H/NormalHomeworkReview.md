@@ -17,6 +17,7 @@
 - 选择文字工具后点击图片输入批注，按回车或点勾添加，按 Esc 或点叉取消。切换工具、换图或点击关闭会提交非空草稿。中文输入法选词期间的回车只确认候选字。
 - 图片右上角提供缩小、放大和回到初始位置按钮，桌面端支持滚轮缩放和拖动，移动端拖动模式支持单指拖动与双指缩放，不显示缩放百分比。
 - 同一份作业的多张图片可通过底部翻页按钮或左右方向键循环切换。每次新增、移动、缩放、删除或撤销都会自动保存当前图片。换图和关闭前须保存成功。
+- Submission thumbnails fit the full picture above their captions. The editor and the read-only preview show the same proportional marks. Text size and stroke thickness use the displayed image width. 本页批注 lists nonempty text marks from the active picture at reading size, including unsaved edits in the editor. Opening or closing the list does not save a document.
 - 原图由浏览器直接以完整图片资源渲染，批注使用独立透明 Canvas 叠加，避免将适配窗口后的低分辨率画布再次放大。工具栏保留撤销与删除所选标记操作，不展示重做及版本历史面板。
 - 选择模式下，点击已有批注后显示带四个角点的虚线框；拖动批注本体可调整位置，拖动任一角点可等比缩放画笔、勾或文字。每次移动或缩放完成后作为一个可撤销步骤记录。
 - 批注自动保存与“完成批阅”是两个独立动作；`Submitted` 和 `Reviewed` 都允许继续保存图片批注。教师详情基于学生图片叠加当前批注 JSON；管理教师点击提交缩略图进入在线批改。

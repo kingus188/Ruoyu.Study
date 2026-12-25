@@ -24,7 +24,6 @@ export interface AnnotationRenderOptions {
   offsetX?: number
   offsetY?: number
   minimumLineWidth?: number
-  minimumFontSize?: number
   textHalo?: boolean
 }
 
@@ -67,6 +66,9 @@ export const parseAnnotationDocument = (documentJson?: string | null): Annotatio
   }
 }
 
+export const defaultAnnotationFontSize = .035
+export const annotationFont = (size: number) => `600 ${size}px sans-serif`
+
 export const drawAnnotationMark = (
   ctx: CanvasRenderingContext2D,
   mark: AnnotationMark,
@@ -79,7 +81,7 @@ export const drawAnnotationMark = (
   ctx.save()
   ctx.strokeStyle = mark.color
   ctx.fillStyle = mark.color
-  ctx.lineWidth = Math.max(options.minimumLineWidth ?? 2, mark.width * imageWidth)
+  ctx.lineWidth = Math.max(options.minimumLineWidth ?? 0, mark.width * imageWidth)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
@@ -100,8 +102,8 @@ export const drawAnnotationMark = (
     ctx.lineTo(x + size * .55, y - size * .45)
     ctx.stroke()
   } else if (mark.type === 'text') {
-    const fontSize = Math.max(options.minimumFontSize ?? 14, (mark.fontSize ?? .035) * imageWidth)
-    ctx.font = `600 ${fontSize}px sans-serif`
+    const fontSize = (mark.fontSize ?? defaultAnnotationFontSize) * imageWidth
+    ctx.font = annotationFont(fontSize)
     ctx.textBaseline = 'top'
     const x = offsetX + (mark.x ?? 0) * imageWidth
     const y = offsetY + (mark.y ?? 0) * imageHeight

@@ -25,6 +25,8 @@ A normal assignment with a question-bank worksheet displays a PDF download in it
 
 ## 教师批注
 
+Thumbnails fit the entire submission above the caption. The preview scales text and stroke widths with the picture, including on small screens. 本页批注 opens a readable list of text marks for that picture in document order. It is absent on pages without text. Closing the list leaves the preview open.
+
 教师在任一原图上保存过批注后，学生打开作业详情看到的就是“原图 + 教师当前批注”：缩略图和全屏预览都在原图上叠加 `detail.annotations` 中该图的当前 Annotation Document，预览缩放、拖动时批注随图片同步变换并保持清晰。批注随教师保存实时生效，与作业是否已“完成批阅”无关；没有批注的图片（包括批阅后追加上传的图片）显示原图，周期打卡照片不叠加批注。
 
 按 [ADR-0007](../../../../../docs/adr/0007-homework-annotation-current-document.md)，学生原图与 JSON 是权威数据，学生端不下载合成图片；`/api/image` 重定向到跨域对象存储，前端也不在浏览器内合成新图片，而是与教师端共用 `@shared/utils/homeworkAnnotation` 的 Canvas 绘制规则叠加显示。Homework 详情接口与 User Portal BFF 已原样返回 `annotations`，无需后端变更。
