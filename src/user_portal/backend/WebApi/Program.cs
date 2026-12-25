@@ -302,8 +302,7 @@ app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Student operations (including SSO into this portal) require a current non-staff account.
-// The separate administration console and the authentication handoff have their own policies.
+// MCP consent uses account links independently of the grant for interactive student access.
 app.Use(async (context, next) =>
 {
     var action = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
@@ -322,7 +321,8 @@ app.Use(async (context, next) =>
         }
         var membership = await WebApi.Services.TeacherMembership.ReadCallerAsync(context,
             context.RequestServices.GetRequiredService<IHttpClientFactory>());
-        if (membership == null || (membership.IsTeacher && !membership.StudentPortalEnabled))
+        var mcpConsent = action.ControllerTypeInfo.AsType() == typeof(McpController);
+        if (membership == null || (membership.IsTeacher && !membership.StudentPortalEnabled && !mcpConsent))
         {
             context.Response.StatusCode = membership != null ? 403 : 503;
             context.Response.Headers.CacheControl = "no-store";

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using WebApi.Services;
 
 namespace WebApi.Mcp;
@@ -24,6 +25,21 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
     [AllowAnonymous, HttpPost("token")]
     public IResult Redeem(Redemption request) => Request.Headers.ContainsKey("Origin")
         ? Results.StatusCode(403) : grants.Redeem(request.Code, request.Device);
+
+    [HttpGet("students")]
+    public async Task<IActionResult> LinkedStudentsAsync([FromServices] IStudentInfoFetcher fetcher, CancellationToken ct)
+    {
+        try
+        {
+            var linked = await fetcher.FetchStrictAsync(Owner, ct);
+            return Ok(linked.Select(student => new { student.Id, student.Name }));
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested &&
+            ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
 
     [HttpPost("approve")]
     public async Task<IActionResult> ApproveAsync(Approval request, CancellationToken ct)

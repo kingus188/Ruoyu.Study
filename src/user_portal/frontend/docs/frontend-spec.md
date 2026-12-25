@@ -16,7 +16,9 @@ original creation/submission records; see [homework lists](../../docs/modules/Ho
 
 Confirming or removing the last pending question closes the result and refreshes the mistake book. The saved photo group remains visible.
 
-The public /mcp/setup.html page provides terminal-first instructions, a WorkBuddy installer and a copyable prompt. The /mcp/authorize route keeps users on the consent page through login and opens the grant form automatically. The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The current learner and summary permission are selected initially. Users can expand the read-only scope selector before confirming permanent access. The panel lists pending and redeemed approvals with a revoke action. Device secrets and issued MCP tokens stay with the agent.
+The public /mcp/setup.html page provides terminal-first instructions, a WorkBuddy installer and a copyable prompt. The /mcp/authorize route keeps users on the consent page through login and opens the grant form automatically for eligible accounts. Teachers without student portal access can grant read-only access to an account-linked learner here. The panel loads their choices from /api/mcp/students and keeps them local to the consent page. A single learner is selected automatically. Teachers with multiple choices must select one. With no linked learners, teachers can retry the lookup, revoke existing grants or switch accounts.
+
+The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The current learner and summary permission are selected initially. Users can expand the read-only scope selector before confirming permanent access. The panel lists pending and redeemed approvals with a revoke action. Device secrets and issued MCP tokens stay with the agent.
 
 ## Student collection
 

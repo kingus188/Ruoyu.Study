@@ -22,9 +22,13 @@ const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
-type StudentLanding = 'ready' | 'checking' | 'noAccess' | 'noLinkedLearner' | 'lookupFailed' | 'switchFailed'
+type StudentLanding = 'ready' | 'checking' | 'noAccess' | 'mcpOnly' | 'noLinkedLearner' | 'lookupFailed' | 'switchFailed'
 const studentLanding = ref<StudentLanding>('ready')
 const dualPortalAccess = ref(false)
+
+export function isMcpAuthorizationPage() {
+  return window.location?.pathname === '/mcp/authorize'
+}
 
 // Shared guides keep the reader on the article through password, SMS and session restoration.
 export function currentGuide() {
@@ -295,6 +299,10 @@ export function useAuth() {
   async function resolveLanding(data: LoginResponse) {
     dualPortalAccess.value = hasDualPortalAccess(data, userInfo.value?.userId || '')
     if (data.isTeacher === true && data.studentPortalEnabled !== true && !currentGuide()) {
+      if (isMcpAuthorizationPage()) {
+        studentLanding.value = 'mcpOnly'
+        return
+      }
       await enterTeacherPortal()
       return
     }

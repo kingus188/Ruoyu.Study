@@ -50,8 +50,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             return;
         }
         var students = context.RequestServices.GetRequiredService<IStudentInfoFetcher>();
-        if (membership.IsTeacher && !membership.StudentPortalEnabled ||
-            !(await students.FetchAsync(grant.Owner, ct)).Any(student => student.Id == grant.StudentId))
+        if (!(await students.FetchAsync(grant.Owner, ct)).Any(student => student.Id == grant.StudentId))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;

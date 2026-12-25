@@ -300,6 +300,81 @@ for (const portal of ['user', 'teacher']) {
   }
 }
 
+test('MCP consent keeps teacher-only sessions on the consent page without opening the student workspace', async () => {
+  const navigation = [], calls = []
+  let membership = reply({ studentPortalEnabled: false, studentLookupConfirmed: false })
+  const h = harness('user', async url => {
+    calls.push(url)
+    return response(membership)
+  })
+  h.context.window.location = { pathname: '/mcp/authorize', replace: path => navigation.push(path) }
+  await h.auth.login(password)
+  assert.equal(h.auth.studentLanding.value, 'mcpOnly')
+  assert.equal(h.auth.dualPortalAccess.value, false)
+  await h.auth.restoreSession()
+  assert.ok(calls.includes('/api/auth/me'))
+  assert.equal(h.auth.studentLanding.value, 'mcpOnly')
+  assert.equal(h.auth.selectedStudent.value, null)
+  membership = reply({ studentPortalEnabled: true })
+  await h.auth.retryStudentLanding()
+  assert.equal(h.auth.studentLanding.value, 'noLinkedLearner')
+  membership = reply({ studentPortalEnabled: true, students: [{ id: 'linked' }], hasStudent: true })
+  await h.auth.retryStudentLanding()
+  assert.equal(h.auth.studentLanding.value, 'ready')
+  assert.equal(h.auth.selectedStudent.value.id, 'linked')
+  assert.equal(calls.some(url => url.endsWith('/sso')), false)
+  assert.deepEqual(navigation, [])
+})
+
+test('MCP teacher consent loads only linked choices and keeps revocation available after unlinking', async () => {
+  const h = harness('user', async () => response(reply()))
+  const filename = path.join(root, 'src/user_portal/frontend/src/components/McpGrants.vue')
+  const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+  const component = h.load(filename + '.test', compileScript(descriptor, { id: 'mcp-test' }).content).default
+  const choices = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
+  const grants = []
+  const approvals = []
+  let lookupFailed = true
+  const fetcher = async (url, options) => {
+    if (url === '/api/mcp/grants') return response({ enabled: true, grants })
+    if (url === '/api/mcp/students') return lookupFailed ? new Response(null, { status: 503 }) : response(choices)
+    if (url === '/api/mcp/approve') {
+      approvals.push(JSON.parse(options.body))
+      grants.push({ id: 'grant', studentId: 'b' })
+      return response({})
+    }
+    if (url === '/api/mcp/grants/grant' && options.method === 'DELETE') {
+      grants.pop()
+      return new Response(null, { status: 204 })
+    }
+    throw new Error('Unexpected request ' + url)
+  }
+  const ui = component.setup({ dedicated: true, current: '', fetcher }, { expose: () => {} })
+  await ui.refresh()
+  assert.equal(ui.lookupFailed.value, true)
+  lookupFailed = false
+  await ui.refresh()
+  assert.equal(ui.students.value.length, 2)
+  assert.equal(ui.student.value, '')
+  ui.student.value = 'other'
+  await ui.approve()
+  assert.equal(approvals.length, 0)
+  ui.code.value = 'abcdef123456'
+  ui.student.value = 'b'
+  await ui.approve()
+  assert.deepEqual(approvals, [{ code: 'ABCDEF123456', studentId: 'b', tools: ['mistake_summary'] }])
+  assert.equal(h.auth.students.value.length, 0)
+  choices.pop()
+  await ui.refresh()
+  assert.equal(ui.student.value, 'a')
+  choices.pop()
+  await ui.refresh()
+  assert.equal(ui.student.value, '')
+  assert.equal(ui.grants.value.length, 1)
+  await ui.revoke('grant')
+  assert.equal(ui.grants.value.length, 0)
+})
+
 test('restoring a cached learner profile rechecks membership before opening the workspace', async () => {
   const membership = deferred(), started = deferred(), navigation = []
   const h = harness('user', async url => {

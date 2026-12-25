@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Moq;
+using Moq.Protected;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 using WebApi.Mcp;
 using Xunit;
@@ -23,11 +25,20 @@ public sealed class McpGatewayTests
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(jwt));
     }
 
-    [Fact]
-    public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeviceConsentIsSingleUseScopedAndRevocableAsync(bool teacherWithoutStudentAccess)
     {
         using var directory = new TempDirectory();
-        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a" }] };
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = "student-a", Name = "Learner A" }] };
+        if (teacherWithoutStudentAccess)
+        {
+            fixture.MockTeacherHandler.Protected()
+                .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = JsonContent.Create(new { isTeacher = true, studentPortalEnabled = false }) });
+        }
         using var signing = new EmendaBoundaryTests.SigningConfiguration();
         using var upstream = new EmendaHandler();
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -51,7 +62,22 @@ public sealed class McpGatewayTests
         var device = pair.GetProperty("device").GetString();
         Task<HttpResponseMessage> RedeemAsync() => agent.PostAsJsonAsync("/api/mcp/token", new { code, device }, ct);
         Assert.Equal(HttpStatusCode.Accepted, (await RedeemAsync()).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await human.GetAsync("/api/mcp/students", ct)).StatusCode);
         Login(human, "owner");
+        if (teacherWithoutStudentAccess)
+        {
+            using var homework = await human.GetAsync("/api/homework?studentId=student-a", ct);
+            Assert.Equal(HttpStatusCode.Forbidden, homework.StatusCode);
+            var profile = await human.GetFromJsonAsync<JsonElement>("/api/auth/me", ct);
+            Assert.Empty(profile.GetProperty("students").EnumerateArray());
+        }
+        using var choices = await human.GetAsync("/api/mcp/students", ct);
+        Assert.True(choices.Headers.CacheControl?.NoStore);
+        var linked = Assert.Single((await choices.Content.ReadFromJsonAsync<JsonElement>(ct)).EnumerateArray());
+        Assert.Equal("student-a", linked.GetProperty("id").GetString());
+        Assert.Equal("Learner A", linked.GetProperty("name").GetString());
+        Assert.Equal(2, linked.EnumerateObject().Count());
+        Assert.Equal("owner", Assert.Single(fixture.FetcherRequestedAccountIds));
         var tools = new[] { "mistake_summary", "get_mistake_image" };
         Task<HttpResponseMessage> ApproveAsync(string studentId) => human.PostAsJsonAsync("/api/mcp/approve", new { code, studentId, tools }, ct);
         Assert.Equal(HttpStatusCode.Forbidden, (await ApproveAsync("student-b")).StatusCode);
@@ -86,7 +112,12 @@ public sealed class McpGatewayTests
         Assert.IsType<ImageContentBlock>(Assert.Single(image.Content));
         Assert.Equal(item, upstream.ImageId);
         fixture.AllowedStudents = [];
+        var remaining = await human.GetFromJsonAsync<JsonElement>("/api/mcp/students", ct);
+        Assert.Empty(remaining.EnumerateArray());
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+        fixture.StudentFetcherException = new HttpRequestException("Mapping service unavailable");
+        using var unavailable = await human.GetAsync("/api/mcp/students", ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
         var path = "/api/mcp/grants/" + id;
         Login(human, "other");
         Assert.Equal(HttpStatusCode.NotFound, (await human.DeleteAsync(path, ct)).StatusCode);

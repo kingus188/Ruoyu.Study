@@ -2,11 +2,12 @@
   <details class="ip-panel grants" :open="dedicated" @toggle="open">
     <summary>智能助手授权 · MCP</summary>
     <p v-if="message" role="status">{{ message }}</p>
-    <form v-if="enabled" @submit.prevent="approve">
+    <form v-if="enabled && students.length" @submit.prevent="approve">
       <p>请在 5 分钟内输入助手提供的配对码。<a href="/mcp/setup.html" target="_blank" rel="noopener">获取配对码</a></p>
       <label>配对码<input v-model.trim="code" required maxlength="12" pattern="[a-fA-F0-9]{12}" autocomplete="off" /></label>
       <p v-if="students.length === 1">授权学生 · {{ students[0]?.name }}</p>
       <label v-else>授权学生<select v-model="student" class="ip-select" required>
+        <option disabled value="">请选择学生</option>
         <option v-for="s in students" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select></label>
       <details>
@@ -16,6 +17,8 @@
       <small>授权永久有效，可随时在这里撤销。</small>
       <button :disabled="busy || !tools.length || !student || code.length !== 12">确认永久授权</button>
     </form>
+    <p v-else-if="enabled && !busy && !lookupFailed">当前账号尚未关联学生，关联后即可授权。</p>
+    <button v-if="enabled && !students.length && !busy" type="button" @click="refresh()">重新获取关联学生</button>
     <section v-for="grant in grants" :key="grant.id">
       <strong>{{ students.find(s => s.id === grant.studentId)?.name || grant.studentId }} · 配对码尾号 {{ grant.deviceSuffix }}</strong>
       <p>{{ grant.tools.map(t => labels[t]).join('、') }}</p>
@@ -25,11 +28,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+interface LinkedStudent { id: string; name: string }
 const props = defineProps<{
   dedicated?: boolean
-  students: { id: string; name: string }[]
+  students?: LinkedStudent[]
   current: string
   fetcher: (url: string, init?: RequestInit) => Promise<Response>
 }>()
@@ -38,8 +42,14 @@ type Tool = keyof typeof labels
 interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string }
 const code = ref('')
 const student = ref('')
-watch(() => [props.current, props.students] as const, ([current, students]) => {
-  student.value = students.length === 1 ? students[0]!.id : current
+// Teacher-only sessions keep MCP choices out of the student workspace and its profile cache.
+const linked = ref<LinkedStudent[]>([])
+const lookupFailed = ref(false)
+const students = computed(() => props.students ?? linked.value)
+watch([() => props.current, students], ([current, choices]) => {
+  const preferred = props.students ? current : student.value
+  if (choices.length === 1) student.value = choices[0]!.id
+  else student.value = choices.some(item => item.id === preferred) ? preferred : ''
 }, { immediate: true })
 const tools = ref<Tool[]>(['mistake_summary'])
 const grants = ref<Grant[]>([])
@@ -61,6 +71,7 @@ async function refresh(status = '') {
     enabled.value = data.enabled
     grants.value = data.grants
     if (!enabled.value) message.value = '当前服务暂未开放配对。'
+    else if (!props.students) await loadLinkedStudents()
   } catch {
     message.value = status + '授权列表加载失败，请重新展开查看。'
   } finally {
@@ -68,8 +79,23 @@ async function refresh(status = '') {
   }
 }
 
+async function loadLinkedStudents() {
+  try {
+    const response = await props.fetcher('/api/mcp/students', { cache: 'no-store' })
+    if (!response.ok) throw new Error()
+    const choices: LinkedStudent[] = await response.json()
+    if (!Array.isArray(choices) || choices.some(item => !item?.id || typeof item.name !== 'string')) throw new Error()
+    linked.value = choices
+    lookupFailed.value = false
+  } catch {
+    linked.value = []
+    lookupFailed.value = true
+    message.value += '暂时无法获取关联学生，请重试。'
+  }
+}
+
 async function approve() {
-  if (busy.value) return
+  if (busy.value || !students.value.some(item => item.id === student.value)) return
   busy.value = true
   try {
     const response = await props.fetcher('/api/mcp/approve', {
@@ -81,7 +107,7 @@ async function approve() {
     tools.value = ['mistake_summary']
     await refresh('已授权，请回到助手完成连接。')
   } catch {
-    message.value = '授权未确认，请检查配对码、有效期和学生权限。'
+    message.value = '授权未确认，请检查配对码、有效期和学生关联关系。'
     busy.value = false
   }
 }

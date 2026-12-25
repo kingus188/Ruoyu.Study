@@ -1,10 +1,14 @@
 <template>
-  <main v-if="mcpPage && isLoggedIn && studentLanding === 'ready'" class="ip-page ip-page--narrow mcp-authorization">
+  <main v-if="mcpPage && isLoggedIn && (studentLanding === 'ready' || studentLanding === 'mcpOnly')" class="ip-page ip-page--narrow mcp-authorization">
     <h1>授权智能助手</h1>
     <WorkspaceStatus v-if="workspaceState !== 'ready'" :state="workspaceState" />
-    <McpGrants v-else :key="userInfo?.userId" dedicated :students="students" :fetcher="apiFetch"
+    <McpGrants v-else :key="userInfo?.userId" dedicated :students="studentLanding === 'mcpOnly' ? undefined : students" :fetcher="apiFetch"
       :current="selectedStudent?.id || ''" />
-    <a href="/">返回学生端</a>
+    <template v-if="studentLanding === 'mcpOnly'">
+      <button type="button" @click="enterTeacherPortal()">进入教师端</button>
+      <button type="button" @click="logout(); showLogin()">切换账号</button>
+    </template>
+    <a v-else href="/">返回学生端</a>
   </main>
   <WorksheetUploadGuide v-else-if="guideVisible && guidePage === 'worksheet-upload'" />
   <BookScreeningGuide v-else-if="guideVisible" />
@@ -189,7 +193,7 @@
       </div>
     </Transition>
 
-    <LoginDialog role="student" :stay-on-site="mcpPage || !!guidePage || !!pendingLink" />
+    <LoginDialog role="student" :stay-on-site="mcpPage || !!guidePage || !!pendingLink" :login-copy="mcpLoginCopy" />
     <ChangePasswordDialog :visible="showChangePassword" @close="showChangePassword = false" />
     <StudentSelector />
     <ToastDisplay />
@@ -212,7 +216,7 @@ import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { unlockTextbookAudio } from './composables/useTextbookAudio'
 import { pendingTutorExecution, useAiTutor } from './composables/useAiTutor'
-import { currentGuide, useAuth } from './composables/useAuth'
+import { currentGuide, isMcpAuthorizationPage, useAuth } from './composables/useAuth'
 import { useMistakeBadge } from './composables/useMistakeBadge'
 import { useHomeworkBadge } from './composables/useHomeworkBadge'
 import { useLinkedHomework } from './composables/useLinkedHomework'
@@ -273,7 +277,7 @@ const agentLaunch = useAgentContext('student', () => [
   authToken.value, userInfo.value?.userId, selectedStudent.value?.id, null, isRestoringSession.value,
 ])
 const landingMessage = computed(() => ({
-  ready: '', checking: '',
+  ready: '', checking: '', mcpOnly: '',
   noAccess: '当前账号暂无可用站点',
   noLinkedLearner: '学生端已开通，尚未关联学生',
   lookupFailed: '暂时无法确认站点权限',
@@ -378,7 +382,11 @@ watch([activeTab, tutorSessionKey], ([tab, session], [previous]) => {
 const dailyModule = ref<DailyModule>('vocabulary')
 const vocabularySection = ref<VocabularySection>('learning')
 const vocabularySession = ref(false)
-const mcpPage = window.location.pathname === '/mcp/authorize'
+const mcpPage = isMcpAuthorizationPage()
+const mcpLoginCopy = mcpPage ? {
+  subtitle: '登录后继续授权智能助手',
+  contextTip: '请使用已关联学生的账号登录，教师账号也可以授权。',
+} : undefined
 const guidePage = currentGuide()
 const guideTitle = guidePage === 'worksheet-upload' ? '上传错题并收录到错题本' : '用单词筛查整理生词本'
 const WorksheetUploadGuide = defineAsyncComponent(() => import('./components/WorksheetUploadGuide.vue'))
@@ -619,7 +627,7 @@ const dismissTip = () => {
 .access-message { width: 100%; max-width: 32rem; margin-inline: auto; padding: 24px; }
 .access-message h2 { font-size: 20px; }
 .access-message p { margin: 12px 0 20px; color: var(--color-text-secondary); }
-.access-message button { padding: 10px 16px; margin-right: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
+.access-message button { padding: 10px 16px; margin: 0 10px 10px 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; }
 .access-message button:first-of-type { background: var(--color-brand); color: var(--color-surface-elevated); }
 
 
@@ -779,4 +787,5 @@ const dismissTip = () => {
 <style scoped>
 .mcp-authorization { padding: clamp(16px, 5vw, 48px); }
 .mcp-authorization a { color: var(--color-text-primary); }
+.mcp-authorization > button { margin: 16px 16px 0 0; color: var(--color-brand); cursor: pointer; }
 </style>

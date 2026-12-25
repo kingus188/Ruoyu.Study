@@ -88,6 +88,7 @@ import PasswordField from '@shared/components/common/PasswordField.vue'
 interface Props {
   role?: 'student' | 'teacher'
   stayOnSite?: boolean
+  loginCopy?: { subtitle: string; contextTip: string }
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -250,6 +251,7 @@ const submitText = computed(() => {
 })
 
 const loginSubtitle = computed(() => {
+  if (props.loginCopy) return props.loginCopy.subtitle
   if (props.role === 'student') {
     if (pendingAction.value === 'view-list') {
       return '登录后查看错题与处理进度'
@@ -262,6 +264,7 @@ const loginSubtitle = computed(() => {
 })
 
 const contextTipText = computed(() => {
+  if (props.loginCopy) return props.loginCopy.contextTip
   if (props.role === 'student') {
     if (pendingAction.value === 'view-list') {
       return '登录后自动进入错题页'

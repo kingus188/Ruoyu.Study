@@ -8,6 +8,8 @@ Filter Portal API logs by Ruoyu MCP for device, approve, token, initialize, tool
 
 Configure one native Streamable HTTP server named **ruoyu** at `https://<user-portal-host>/mcp`. Sign in to the student portal, open **我的 → 智能助手授权 · MCP** and open the setup link and send its prompt to a trusted agent. Enter only a code from a pairing you initiated. Choose one linked student and the tools to allow. Revoke an approval from the same panel, including before redemption.
 
+Teachers can open `/mcp/authorize` and manage read-only grants for students linked to their own account even when student portal access is disabled. In that case the page loads only `id` and `name` through authenticated `GET /api/mcp/students`. An empty list still allows revocation. A failed mapping lookup returns 503. Approval and tool calls independently verify the account link. Removing the link blocks the next call. Changing the student portal switch alone does not revoke an MCP grant.
+
 ## Device protocol
 
 1. The agent sends an empty POST to /api/mcp/device. Display the 12-character code and keep the device secret private. Pending requests expire after five minutes.
