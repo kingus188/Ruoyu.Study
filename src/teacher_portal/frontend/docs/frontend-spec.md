@@ -164,7 +164,9 @@ The Homework badge uses `statusCounts[2]` for the selected student.
 
 作业详情弹窗底部固定「完成批阅 / 更新批阅」，正文滚动时仍可见；不再提供独立的「在线批改」按钮——有管理权（`canManage`）且存在提交图片时，点击任一提交缩略图即进入该图片的 `ImageAnnotationEditor`（缩略图为原生按钮，aria-label 为“在线批改第 N 张”）。进入 `ImageAnnotationEditor` 后，如果原图读取失败，编辑器保留在页面上并展示「原图加载失败」重试/关闭状态，不再静默自动关闭。
 
-作业和试卷共用批改工具栏。原图解码后才能操作批注，加载失败时仍可切换图片。样式面板提供预设色、自定义颜色、粗细与预览。首次点击面板外的画布只收起面板。作业文字保留最小字号，试卷文字随页面等比缩放。
+作业和试卷共用批改工具栏。原图解码后才能操作批注，加载失败时仍可切换图片。样式面板提供预设色、自定义颜色、粗细与预览。首次点击面板外的画布只收起面板。
+
+Text scales with the displayed image width for homework and exams. Homework strokes scale with the same width. The editor measures rendered text and converts vertical extents to image-height units for selection. 本页批注 lists the current page’s text at reading size, including local edits.
 
 在图上直接输入文字，回车提交，中文输入法选词时不提交。切换工具、换页或点击关闭时提交非空草稿。Esc 依次取消当前确认、收起面板、取消草稿或取消选择，无待处理操作时关闭编辑器。Tab 在编辑器内循环，关闭时焦点返回入口。
 
@@ -348,7 +350,7 @@ date untouched preserves historical deadline precision. Saved edits refresh the 
 
 - Normal detail uses a single-column drawer (760px maximum on desktop, full-width on mobile). The drawer header carries the homework's own title, compact student/subject/status/grading tags and, only when present, the deadline; the generic 作业详情 shows only while loading. The body starts with the requirements, then attachments, student submission and review. On phones the 作业操作 button folds to three dots and keeps its accessible name. It has no separate metadata grid or repeated grading explanation. Labels wrap at narrow widths and long names/titles cannot create horizontal overflow.
 - Submission content preserves both current and legacy comments and image annotations. A valid submission timestamp appears beside the submission heading only after submission; missing/invalid dates and zero-image counts are omitted. When the homework has a deadline, the timestamp is followed by “按时提交” (green) or a red “逾期 N 分钟 / 小时 / 天” pill. Image counts appear once beside the submitted thumbnails. A pending task shows its status tag without an empty submission/review section. Empty review comments/results have no placeholder text; a genuine score of zero remains visible.
-- Thumbnails fill a grid of at least 148px columns (three columns on phones). Each carries a corner pill that says what a tap does: “批改” for managing teachers, “已批注” in red once the page has an annotation, and “查看” without manage rights. Phones show the pill's icon only. The student's note sits under the pages as a blue “学生留言” quote, matching the list card.
+- Thumbnails fill a grid of at least 148px columns (three columns on phones). Each carries a caption below the full page with a pill that says what a tap does: “批改” for managing teachers, “已批注” in red once the page has an annotation, and “查看” without manage rights. Phones show the pill's icon only. The student's note sits under the pages as a blue “学生留言” quote, matching the list card.
 - 有管理权（`canManage`）时点缩略图进入该图片的在线批改；没有管理权时点缩略图用 `ImagePreview` 查看原图。批阅编辑器定位到所点的图片，编辑器内切换图片时同步当前索引。
 - Fixed review actions remain permission-driven. Pending tasks and read-only viewers have no review submit button; missing review permission is still explained. The grade lives in the footer beside “完成批阅 / 更新批阅”, so the score being handed in stays in view while the pages scroll. It is a stepper: minus, the value and plus, followed by “/ 满分” or “%”. Steps are 1 point, or 5% on a percentage, and stop at zero and full marks. An out-of-range or over-precise value turns the dock red, says “填 0–满分，最多两位小数” and disables the submit button. Phones drop the “得分 / 满分” caption. Comment-only work has no grade dock. The body keeps an optional 评语 box with a live “N / 1000” count. Annotation saving is automatic after each grading action and remains independent of submitting the review, with one short inline hint when submission images exist.
 

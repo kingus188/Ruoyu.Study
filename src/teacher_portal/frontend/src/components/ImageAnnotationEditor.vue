@@ -27,6 +27,7 @@
           </span>
           <button v-if="saveStatus === 'failed' && !conflict" type="button" class="save-retry" @click="save">重试</button>
         </div>
+        <HomeworkPageNotes v-if="!exam && ready" :key="pageKey" :marks="marks" />
         <CloseButton variant="quiet" class="close" :disabled="saving" title="关闭（Esc）" aria-label="关闭" @click="requestClose" />
       </header>
 
@@ -205,10 +206,13 @@
 </template>
 
 <script setup lang="ts">
+import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
 import {
+  annotationFont,
+  defaultAnnotationFontSize,
   drawAnnotationMark,
   newAnnotationId,
   parseAnnotationDocument,
@@ -235,7 +239,7 @@ interface SelectionTransform {
 const props = defineProps<{
   visible: boolean
   pageKey: string
-  scaleText?: boolean
+  exam?: boolean
   thumbnailUrl?: string
   loadPage: () => Promise<{ image: Blob; documentJson?: string; editToken?: string }>
   savePage: (documentJson: string, baseEditToken?: string) => Promise<string>
@@ -331,9 +335,8 @@ const toolHint = computed(() => {
 
 // Text marks are typed in place on the picture instead of a browser prompt. The draft lives
 // inside the zoomed surface so it is drawn at the size the saved mark will have.
-const textFontSize = .035
 const textDraft = ref<TextDraft | null>(null)
-const draftFontSize = computed(() => Math.max(props.scaleText ? 0 : 14, textFontSize * surfaceWidth.value))
+const draftFontSize = computed(() => defaultAnnotationFontSize * surfaceWidth.value)
 const textDraftStyle = computed(() => {
   const draft = textDraft.value
   if (!draft) return {}
@@ -379,7 +382,7 @@ const commitText = () => {
   textDraft.value = null
   const value = draft.value.trim().slice(0, 200)
   if (!value) return
-  marks.value.push({ id: draft.id, batchId: batchId.value, type: 'text', color: color.value, width: 0, x: draft.x, y: draft.y, text: value, fontSize: textFontSize, createdAt: new Date().toISOString() })
+  marks.value.push({ id: draft.id, batchId: batchId.value, type: 'text', color: color.value, width: 0, x: draft.x, y: draft.y, text: value, fontSize: defaultAnnotationFontSize, createdAt: new Date().toISOString() })
   const saved = commit()
   redraw()
   return saved
@@ -505,8 +508,7 @@ const selectionHandleFill = '#fbf8f0'
 const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: number, height: number, selected: boolean) => {
   const pixelRatio = width / Math.max(1, surfaceWidth.value)
   drawAnnotationMark(ctx, mark, width, height, {
-    minimumLineWidth: 2 * pixelRatio,
-    minimumFontSize: props.scaleText ? 0 : 14 * pixelRatio,
+    minimumLineWidth: props.exam ? 2 * pixelRatio : 0,
   })
   if (!selected) return
 
@@ -752,8 +754,24 @@ const bounds = (mark: AnnotationMark): MarkBounds => {
     const xs = mark.points.map(p => p.x), ys = mark.points.map(p => p.y)
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(.01, Math.max(...xs) - Math.min(...xs)), h: Math.max(.01, Math.max(...ys) - Math.min(...ys)) }
   }
-  if (mark.type === 'check') { const size = mark.size ?? .07; return { x: (mark.x ?? 0) - size / 2, y: (mark.y ?? 0) - size / 2, w: size, h: size } }
-  return { x: mark.x ?? 0, y: mark.y ?? 0, w: Math.min(.5, Math.max(.06, (mark.text?.length ?? 1) * .022)), h: mark.fontSize ?? .04 }
+  // Mark sizes are fractions of the image width, but y coordinates use its height.
+  const width = canvasRef.value?.width || surfaceWidth.value
+  const height = canvasRef.value?.height || surfaceHeight.value
+  if (mark.type === 'check') {
+    const size = mark.size ?? .07
+    const vertical = size * width / height
+    return { x: (mark.x ?? 0) - size * .45, y: (mark.y ?? 0) - vertical * .45, w: size, h: vertical * .83 }
+  }
+  const size = (mark.fontSize ?? defaultAnnotationFontSize) * width
+  const ctx = canvasRef.value?.getContext('2d')
+  let textWidth = (mark.text?.length ?? 1) * size
+  if (ctx) {
+    ctx.save()
+    ctx.font = annotationFont(size)
+    textWidth = ctx.measureText(mark.text ?? '').width
+    ctx.restore()
+  }
+  return { x: mark.x ?? 0, y: mark.y ?? 0, w: textWidth / width, h: size / height }
 }
 const hitTest = (point: Point) => [...marks.value].reverse().find(mark => { const b = bounds(mark), pad = .025; return point.x >= b.x-pad && point.x <= b.x+b.w+pad && point.y >= b.y-pad && point.y <= b.y+b.h+pad })
 
@@ -818,8 +836,8 @@ const resizeMark = (transform: SelectionTransform, point: Point): AnnotationMark
     resized.y = position.y
   }
   resized.width *= scale
-  if (resized.size != null) resized.size *= scale
-  if (resized.fontSize != null) resized.fontSize *= scale
+  if (resized.type === 'check') resized.size = (resized.size ?? .07) * scale
+  if (resized.type === 'text') resized.fontSize = (resized.fontSize ?? defaultAnnotationFontSize) * scale
   return resized
 }
 
@@ -907,7 +925,7 @@ const trapFocus = (event: KeyboardEvent) => {
 // Listens in the capture phase: the review drawer underneath closes on Escape and traps Tab
 // from `document`, so the editor handles those keys first and keeps them from the drawer.
 const handleKeydown = (event: KeyboardEvent) => {
-  if (!props.visible) return
+  if (!props.visible || overlayRef.value?.querySelector('dialog[open]')) return
   if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation()
   if (event.isComposing || event.keyCode === 229) return
   if (event.key === 'Tab') { trapFocus(event); return }
@@ -1009,7 +1027,7 @@ onBeforeUnmount(() => {
   background: var(--bar);
   border-bottom: 1px solid rgb(255 255 255 / 7%);
 }
-.editor-header { justify-content: space-between; padding-block: 6px; }
+.editor-header { justify-content: space-between; flex-wrap: wrap; padding-block: 6px; }
 .tool-group { display: flex; align-items: center; gap: 2px; flex: none; }
 .header-actions { gap: 12px; min-width: 0; }
 .segment { padding: 3px; border-radius: 12px; background: var(--control); box-shadow: var(--rim); }

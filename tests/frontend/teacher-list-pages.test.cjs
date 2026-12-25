@@ -144,7 +144,7 @@ function collect(node, out = []) {
   out.push(node)
   if (typeof node !== 'object') return out
   if (Array.isArray(node.children) || typeof node.children === 'string') collect(node.children, out)
-  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && typeof slot === 'function') collect(slot(), out)
+  else if (node.children && typeof node.children === 'object') for (const [k, slot] of Object.entries(node.children)) if (k !== '_' && k !== 'overlay' && typeof slot === 'function') collect(slot(), out)
   return out
 }
 function rendered(render) {
@@ -494,6 +494,15 @@ test('the review footer keeps the grade beside the submit button; pages and the 
     h.setManage(false)
     const viewer = h.review({ visible: true, homeworkId: 'hw-submitted', studentName: '陈若愚' }); await settle()
     assert.deepEqual(viewer.render().classed('thumb-action').map(textOf), ['查看', '查看', '查看'])
+    viewer.ui.homework.value.detail.annotations = work.detail.annotations
+    const preview = viewer.render().named('/ImagePreview.vue')[0]
+    const overlayAt = index => collect(preview.children.overlay({ index, scale: 2 }))
+      .find(node => node?.type?.name?.endsWith('/HomeworkAnnotationOverlay.vue'))
+    assert.equal(overlayAt(0), undefined)
+    assert.equal(overlayAt(1).props['document-json'], '{}')
+    assert.equal(overlayAt(1).props.scale, 2)
+    preview.props['onUpdate:index'](1)
+    assert.equal(viewer.render().named('/HomeworkPageNotes.vue')[0].props['document-json'], '{}')
   } finally { h.stop() }
 })
 

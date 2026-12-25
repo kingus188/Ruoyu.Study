@@ -31,7 +31,7 @@ function harness() {
   FakeURL.createObjectURL = () => 'blob:fixture'
   FakeURL.revokeObjectURL = () => {}
   class FakeImage { decode() { return Promise.resolve() } }
-  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : () => ctxStub), set: () => true })
+  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : prop === 'measureText' ? () => ({ width: 52 }) : () => ctxStub), set: () => true })
   // Vue refs deep-proxy plain objects (toReactive), which would break the editor's
   // `event.target !== canvasRef.value` guard; a real DOM element is tagged and left
   // raw, so the fake canvas carries the same Symbol.toStringTag.
@@ -135,6 +135,22 @@ const makeEditor = h => {
   ed.ui.canvasRef.value = h.canvas
   return ed
 }
+
+test('selection measures text and converts width-relative heights into image coordinates', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const { ui } = makeEditor(h)
+    await settle()
+    ui.surfaceWidth.value = 200
+    assert.equal(ui.draftFontSize.value.toFixed(2), '7.00')
+    const box = ui.bounds({ type: 'text', x: .1, y: .2, text: '订正', fontSize: .02 })
+    assert.equal(box.w, 52 / 400)
+    assert.equal(box.h, 8 / 200)
+    const check = ui.bounds({ type: 'check', size: .1, x: .5, y: .5 })
+    assert.equal(check.h, .2 * .83)
+  } finally { h.stop() }
+})
 
 test('the editor header reports automatic saving instead of a save button', async () => {
   const h = harness()

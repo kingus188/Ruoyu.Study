@@ -20,7 +20,11 @@ const attachments = [
 const worksheet = { kind: 'worksheet', id: 'fixture-sheet', displayName: '分数加减练习与计算步骤说明.pdf' }
 const rows = [
   { title: '分数加减练习：完成课本第 26 页并写出每一步计算过程', attachments: [worksheet, ...attachments], assignmentInstructions: '完成第 1—5 题，写出计算过程。\n遇到困难可以先查看附件和相关链接。', maxScore: 120 },
-  { title: '阅读理解', status: 3, gradingType: 'Percentage', detail: { imagePaths: ['fixture/submission.svg'], gradeValue: 0, reviewComments: '请订正第 1 题。' } },
+  { title: '阅读理解', status: 3, gradingType: 'Percentage', detail: { imagePaths: ['fixture/submission.svg'],
+    annotations: [{ sourceImagePath: 'fixture/submission.svg', documentJson: JSON.stringify({ version: 1, marks: [
+      { id: 'note', type: 'text', x: .5, y: .2, fontSize: .02, text: '检查分母', color: '#a11', width: 0 },
+      { id: 'tick', type: 'check', x: .3, y: .7, width: .003, color: '#a11' },
+    ] }) }], gradeValue: 0, reviewComments: '请订正第 1 题。' } },
   { title: '朗读反馈', status: 3, gradingType: 'CommentOnly', attachments: [attachments[3]], detail: { imagePaths: [], submittedAt: '2026-11-17T16:15:00Z', reviewComments: '停顿自然，继续保持。' } },
   { title: '历史作业', gradingType: null, maxScore: null, attachments: null, detail: { imagePaths: [], assignmentInstructions: '旧版要求仍然显示。' } },
   { title: '图片已满的作业', status: 3, detail: { imagePaths: Array.from({ length: 30 }, (_, n) => `fixture/submitted-${n}.svg`), gradeValue: null } },
@@ -210,7 +214,20 @@ async function scenario(browser, base, engine, viewport) {
         const reference = await opened
         await reference.waitForLoadState(); assert.equal(await reference.title(), 'Fixture reference'); await reference.close()
       }
-      if (index === 1) assert.equal(await drawer.locator('.review-result').innerText(), '正确率：0%')
+      if (index === 1) {
+        assert.equal(await drawer.locator('.review-result').innerText(), '正确率：0%')
+        const thumb = drawer.locator('.homework-thumbnail')
+        assert.equal(await thumb.locator('img').evaluate(el => getComputedStyle(el).objectFit), 'contain')
+        await thumb.click()
+        const preview = page.locator('.image-preview-overlay')
+        await preview.locator('.homework-annotation-overlay').waitFor()
+        await preview.getByRole('button', { name: /本页批注/ }).click()
+        assert.deepEqual(await preview.locator('dialog[open] li').allTextContents(), ['检查分母'])
+        await page.keyboard.press('Escape')
+        await preview.locator('dialog').waitFor({ state: 'hidden' })
+        await preview.getByRole('button', { name: '关闭大图' }).click()
+        await preview.waitFor({ state: 'hidden' })
+      }
       if (index === 2) {
         assert.equal(await drawer.locator('.review-result').count(), 0)
         assert.equal(await drawer.locator('.review-comments').innerText(), '停顿自然，继续保持。')

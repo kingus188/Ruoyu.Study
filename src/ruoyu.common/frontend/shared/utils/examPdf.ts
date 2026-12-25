@@ -85,7 +85,7 @@ async function renderPage(exam: Exam, page: number, photo: Blob, documentJson: s
     ctx.fillText([exam.examDate, sectionText(exam), '总分 ' + scoreText(exam)].filter(Boolean).join('    '), margin, 108, inner)
     ctx.drawImage(image, x, y, w, h)
     for (const mark of parseAnnotationDocument(documentJson).marks) {
-      drawAnnotationMark(ctx, mark, w, h, { offsetX: x, offsetY: y, minimumFontSize: 0, minimumLineWidth: 2, textHalo: true })
+      drawAnnotationMark(ctx, mark, w, h, { offsetX: x, offsetY: y, minimumLineWidth: 2, textHalo: true })
     }
     const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', .94))
     if (jpeg?.type !== 'image/jpeg') throw new Error('Could not encode page')

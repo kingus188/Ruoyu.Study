@@ -4,7 +4,7 @@
       <div v-if="visible" class="image-preview-overlay">
         <div class="preview-backdrop" />
 
-        <div class="preview-toolbar">
+        <div ref="toolbarRef" class="preview-toolbar">
           <CloseButton variant="quiet" aria-label="关闭大图" @click.stop="close" />
 
           <span v-if="originalState === 'shown'" class="original-label" role="status">
@@ -17,6 +17,7 @@
             :disabled="originalState === 'loading'" @click.stop="openOriginal">
             {{ originalState === 'loading' ? '正在加载原图' : originalState === 'error' ? '重试查看原图' : '查看原图' }}
           </button>
+          <div v-if="$slots.tools" class="preview-tools"><slot name="tools" /></div>
           <div class="toolbar-actions" role="group" aria-label="图片缩放">
             <button type="button" class="toolbar-btn" aria-label="缩小" :disabled="scale <= minScale" @click.stop="zoomOut">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -164,6 +165,7 @@ const imageContainerRef = ref<HTMLElement | null>(null)
 const panAreaRef = ref<HTMLElement | null>(null)
 const stageRef = ref<HTMLElement | null>(null)
 
+const toolbarRef = ref<HTMLElement | null>(null)
 const currentIndex = ref(props.initialIndex)
 const originalState = ref<'preview' | 'loading' | 'shown' | 'error'>('preview')
 const originalSrc = ref('')
@@ -247,7 +249,7 @@ const lockScroll = (lock: boolean) => {
 // Esc closes the picture only. It is caught on window before the drawer or dialog underneath sees it
 // (BaseDrawer listens on document, a modal <dialog> cancels on the key's default action).
 const handleEscape = (e: KeyboardEvent) => {
-  if (e.key !== 'Escape' || !props.visible) return
+  if (e.key !== 'Escape' || !props.visible || toolbarRef.value?.querySelector('dialog[open]')) return
   e.preventDefault()
   e.stopImmediatePropagation()
   close()
@@ -883,6 +885,7 @@ const handleImageLoad = () => {
   .preview-image-wrapper { width: var(--fit-width); }
   .preview-toolbar { bottom: var(--edge-y); align-items: flex-start; pointer-events: none; }
   .preview-toolbar > * { pointer-events: auto; }
+  .preview-tools { position: absolute; right: 0; bottom: 0; }
   .toolbar-actions, .preview-nav { flex-direction: column; }
   .zoom-level { min-width: 44px; }
   .toolbar-btn:last-child::before { top: 0; left: auto; width: 16px; height: 1px; }

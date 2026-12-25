@@ -15,7 +15,7 @@
     <RecordPhotoGallery v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
       @thumbnail-visible="loadThumbnail" @preview="zoom = true">
       <template #overlay>
-        <HomeworkAnnotationOverlay v-if="showMarks && currentDocument" :document-json="currentDocument" scale-text />
+        <HomeworkAnnotationOverlay v-if="showMarks && currentDocument" :document-json="currentDocument" :minimum-line-width="2" />
       </template>
       <template #badge="{ index: i }">
         <span v-if="marked.has(i + 1)" class="mark-dot" :aria-label="`第 ${i + 1} 页有批注`" />
@@ -34,7 +34,7 @@
     <ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures :initial-index="index"
       :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-original="loadOriginal">
       <template #overlay="{ index: i, scale }">
-        <HomeworkAnnotationOverlay v-if="i === index && showMarks && currentDocument" :document-json="currentDocument" :scale="scale" scale-text />
+        <HomeworkAnnotationOverlay v-if="i === index && showMarks && currentDocument" :document-json="currentDocument" :scale="scale" :minimum-line-width="2" />
       </template>
     </ImagePreview>
     <slot v-if="editing" name="editor" :page="pagePath(index)" :fetcher="fetcher" :thumbnail="pages[index] || thumbs[index]"

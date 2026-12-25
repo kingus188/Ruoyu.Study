@@ -701,8 +701,9 @@ puts its calendar before “作业要求”. The review leads so a phone shows t
 slip: a numeric result shows the number large beside the comment, while its text still
 reads “得分：92 / 100 分” or “正确率：80%”. The deadline cell adds a countdown for
 pending work (“还剩 N 天”, “明天截止”, “今天截止”) and “已过截止” for overdue
-unreviewed work, matching the list card. Submitted pictures are numbered, annotated
-ones carry a “批注” badge, and the student's note appears under “我的留言”. Submission, append and today's check-in
+unreviewed work, matching the list card. Submission thumbnails show the whole page, with a number and any “批注” badge below the picture.
+Preview text and strokes scale with the page. “本页批注” opens a scrollable list of the current page’s text
+when there are text marks. The student's note appears under “我的留言”. Submission, append and today's check-in
 actions remain in the footer while the body scrolls: first submission is the filled
 “提交作业” button; appending is an outlined “继续上传” beside “已上传 N / 30 张”.
 CommentOnly reviews show the comment directly; missing numeric results stay empty
