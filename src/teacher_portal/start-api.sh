@@ -1,6 +1,27 @@
 #!/bin/bash
 set -euo pipefail
 
+# Validate the optional per-replica budget before touching a running container.
+pool_args=()
+if [[ -n ${Database__Pool__MaximumSize+x} ]]; then
+  if [[ ! $Database__Pool__MaximumSize =~ ^[1-9][0-9]{0,8}$ ]]; then
+    echo "Database__Pool__MaximumSize must be a positive integer (up to nine digits)." >&2
+    exit 2
+  fi
+  pool_args+=(-e Database__Pool__MaximumSize)
+fi
+if [[ -n ${Database__Pool__MinimumSize+x} ]]; then
+  if [[ ! $Database__Pool__MinimumSize =~ ^(0|[1-9][0-9]{0,8})$ ]] ||
+     (( Database__Pool__MinimumSize > ${Database__Pool__MaximumSize:-100} )); then
+    echo "Invalid Database__Pool__MinimumSize for the selected budget." >&2
+    exit 2
+  fi
+  pool_args+=(-e Database__Pool__MinimumSize)
+fi
+if [[ -n ${Database__ApplicationName:-} ]]; then
+  pool_args+=(-e Database__ApplicationName)
+fi
+
 IMAGE_NAME="ruoyu.teacher.api:20260501"
 CONTAINER_NAME="ruoyu-teacher-api"
 Port="5004"
@@ -98,6 +119,7 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
+  "${pool_args[@]}" \
   -e Database__Name="${DB_NAME}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
