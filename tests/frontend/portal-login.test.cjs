@@ -39,6 +39,7 @@ function harness(portal, fetchImpl, lifecycle = [], options = {}) {
       if (name === '@shared/composables/useStudentContext') return { STUDENT_CONTEXT_KEY: Symbol('test-context') }
       if (name.startsWith('@shared/')) return load(path.join(shared, name.slice(8) + '.ts'))
       if (name === '@/composables/useAuth') return load(path.join(root, `src/${portal}_portal/frontend/src/composables/useAuth.ts`))
+      if (name === '../utils/pairingCode') return load(path.join(root, 'src/user_portal/frontend/src/utils/pairingCode.ts'))
       throw new Error(`Unexpected test import: ${name}`)
     }
     vm.runInContext(`(function(require,exports){${transformed}\n})`, context)(resolve, exports)

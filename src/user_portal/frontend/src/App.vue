@@ -1,14 +1,9 @@
 <template>
-  <main v-if="mcpPage && isLoggedIn && (studentLanding === 'ready' || studentLanding === 'mcpOnly')" class="ip-page ip-page--narrow mcp-authorization">
-    <h1>授权智能助手</h1>
+  <main v-if="mcpPage && isLoggedIn && (studentLanding === 'ready' || studentLanding === 'mcpOnly')">
     <WorkspaceStatus v-if="workspaceState !== 'ready'" :state="workspaceState" />
-    <McpGrants v-else :key="userInfo?.userId" dedicated :students="studentLanding === 'mcpOnly' ? undefined : students" :fetcher="apiFetch"
-      :current="selectedStudent?.id || ''" />
-    <template v-if="studentLanding === 'mcpOnly'">
-      <button type="button" @click="enterTeacherPortal()">进入教师端</button>
-      <button type="button" @click="logout(); showLogin()">切换账号</button>
-    </template>
-    <a v-else href="/">返回学生端</a>
+    <McpAuthorization v-else :key="userInfo?.userId" :account="userInfo?.username"
+      :students="studentLanding === 'mcpOnly' ? undefined : students" :fetcher="apiFetch" :current="selectedStudent?.id || ''"
+      @teacher="enterTeacherPortal()" @switch="logout(); showLogin()" />
   </main>
   <WorksheetUploadGuide v-else-if="guideVisible && guidePage === 'worksheet-upload'" />
   <BookScreeningGuide v-else-if="guideVisible" />
@@ -240,6 +235,7 @@ const AnalysisReports = part(m => m.AnalysisReports)
 const MistakeBook = part(m => m.MistakeBook)
 const ProfilePanel = part(m => m.ProfilePanel)
 const McpGrants = part(m => m.McpGrants)
+const McpAuthorization = part(m => m.McpAuthorization)
 const RecordList = part(m => m.RecordList)
 const VocabularyStats = part(m => m.VocabularyStats)
 const VocabularyPlans = part(m => m.VocabularyPlans)
@@ -782,10 +778,4 @@ const dismissTip = () => {
   from { opacity: 1; transform: translateX(-50%) translateY(0); }
   to { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
-</style>
-
-<style scoped>
-.mcp-authorization { padding: clamp(16px, 5vw, 48px); }
-.mcp-authorization a { color: var(--color-text-primary); }
-.mcp-authorization > button { margin: 16px 16px 0 0; color: var(--color-brand); cursor: pointer; }
 </style>
