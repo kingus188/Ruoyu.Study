@@ -73,6 +73,9 @@ test('applying a skin sets the root attribute and the browser chrome colour, and
 const entries = [
   'src/user_portal/frontend/index.html',
   'src/user_portal/frontend/console/index.html',
+  'src/user_portal/frontend/guides/index.html',
+  'src/user_portal/frontend/guides/worksheet-upload.html',
+  'src/user_portal/frontend/guides/book-screening.html',
   'src/teacher_portal/frontend/index.html',
   'src/teacher_portal/frontend/console/index.html',
 ]
@@ -104,7 +107,7 @@ test('the boot script agrees with the module on every stored value and survives 
 })
 
 test('every entry starts the shared skin listener (other tabs)', () => {
-  for (const file of ['src/user_portal/frontend/src/main.ts', 'src/user_portal/frontend/src/console/main.ts',
+  for (const file of ['src/user_portal/frontend/src/guides.ts', 'src/user_portal/frontend/src/main.ts', 'src/user_portal/frontend/src/console/main.ts',
     'src/teacher_portal/frontend/src/main.ts', 'src/teacher_portal/frontend/src/console/main.ts']) {
     const source = read(file)
     assert.match(source, /import \{ usePortalSkin \} from '@shared\/composables\/usePortalSkin'/, file)
