@@ -22,7 +22,7 @@
       <p v-if="downloads[file.path] === 'failed'" role="alert">{{ file.label }}下载失败，请重试。</p>
     </section>
     <section v-if="images.length" class="attachment-section" aria-label="附件">
-      <h3>附件<span class="attachment-count">{{ images.length }} 张</span></h3>
+      <h3 class="ip-group-title">附件<span class="ip-group-count">{{ images.length }} 张</span></h3>
       <div class="attachment-images" :class="{ pair: images.length <= 2, quartet: images.length === 4 }">
         <button v-for="(item, index) in images" :key="item.imagePath!" type="button"
           :aria-label="`查看附件图片 ${index + 1}${item.displayName ? `：${item.displayName}` : ''}`" @click="previewIndex = index; preview = true">
@@ -39,7 +39,7 @@
       </div>
     </section>
     <section v-if="links.length" class="attachment-section" aria-label="相关链接">
-      <h3>相关链接<span class="attachment-count">{{ links.length }}</span></h3>
+      <h3 class="ip-group-title">相关链接<span class="ip-group-count">{{ links.length }} 个</span></h3>
       <ul class="attachment-links">
         <li v-for="(item, index) in links" :key="index">
           <a :href="item.href" :title="item.href" target="_blank" rel="noopener noreferrer">
@@ -142,9 +142,8 @@ watch(() => props.attachments, () => { preview.value = false; previewIndex.value
 </script>
 <style scoped>
 .assignment-attachments { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; margin: 20px 0; }
-h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); margin: 0; }
-.attachment-section h3 { margin-bottom: 10px; }
-.attachment-count { font-size: 12px; font-weight: 400; color: var(--color-text-tertiary); }
+.material-copy h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+.attachment-section h3 { margin-bottom: 10px; padding: 0; }
 .file-row, .attachment-links {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

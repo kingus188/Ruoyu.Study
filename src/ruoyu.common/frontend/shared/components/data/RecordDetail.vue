@@ -6,7 +6,7 @@
 
     <SkeletonCard v-if="loading" variant="detail" media :count="2" />
 
-    <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重新读取</button></p>
+    <p v-else-if="error" class="ip-alert detail-error" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重试</button></p>
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
         <RecordPhotoGallery
@@ -125,6 +125,8 @@ const handleClose = () => {
 </style>
 
 <style scoped>
+/* The close button floats over the drawer's top corner; the alert starts below it. */
+.detail-error { margin: 40px 0 8px; }
 .detail-main {
   display: flex;
   flex-direction: column;

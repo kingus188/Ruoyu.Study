@@ -92,7 +92,7 @@ async function run() {
             assert.match(await alert.innerText(), /暂时无法读取上传记录/)
             assert.equal(await empty.count(), 0)
             failList = false
-            await alert.getByRole('button', { name: '重新加载' }).click()
+            await alert.getByRole('button', { name: '重试' }).click()
           }
           await page.locator('.record-card').first().waitFor()
           if (role === 'student') {

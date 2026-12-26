@@ -31,7 +31,7 @@
         </button>
       </p>
 
-      <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重新加载</button></p>
+      <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重试</button></p>
       <SkeletonCard v-if="busy && !rows.length" variant="homework-rows" :count="3" />
       <EmptyState v-else-if="!rows.length && !error" icon="chart"
         :title="filtered ? '没有符合条件的学情分析' : '还没有学情分析'"
@@ -80,7 +80,7 @@
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </div>
       </div>
-      <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重新加载</button></p>
+      <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retry">重试</button></p>
 
       <article :key="detail.id + ':' + detail.revision" class="report-detail" :class="{ 'is-stale': busy && !downloading }">
         <header class="heading">
@@ -107,7 +107,7 @@
         </section>
 
         <section v-if="detail.body.findings.length" class="findings">
-          <h3 class="section-title"><span>主要发现</span><small>{{ detail.body.findings.length }} 项</small></h3>
+          <h3 class="ip-group-title">主要发现<span class="ip-group-count">{{ detail.body.findings.length }} 项</span></h3>
           <ol>
             <li v-for="(item, i) in detail.body.findings" :key="i" class="finding">
               <span class="index" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
@@ -146,7 +146,7 @@
         </section>
 
         <section v-if="detail.files.length" class="materials">
-          <h3 class="section-title"><span>本版资料</span><small>{{ detail.files.length }} 份</small></h3>
+          <h3 class="ip-group-title">本版资料<span class="ip-group-count">{{ detail.files.length }} 份</span></h3>
           <ul>
             <li v-for="f in detail.files" :key="f.id" class="file">
               <div class="file-row">
@@ -467,7 +467,6 @@ defineExpose({ refresh })
 
 /* Report rows, grouped by term */
 .term-group { display: grid; gap: 10px; min-width: 0; animation: reports-in .32s var(--ease-out-quart) both; }
-.section-title small { color: var(--ink-muted); font: 500 12px var(--font-sans); letter-spacing: 0; }
 .term-group ul { padding: 0; list-style: none; overflow: hidden; }
 .term-group li + li { border-top: 1px solid var(--line); }
 .report {
@@ -548,7 +547,8 @@ defineExpose({ refresh })
 .scope { display: flex; align-items: baseline; gap: 6px 8px; flex-wrap: wrap; color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.7; }
 .scope svg { flex: none; align-self: center; color: var(--ink-muted); }
 .scope .label { color: var(--ink-muted); }
-.section-title { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font: 600 17px/1.5 var(--font-display); letter-spacing: .04em; }
+.scope .label + span { text-wrap: pretty; }
+.report-detail .ip-group-title { padding: 0; }
 .findings, .materials { display: grid; gap: 12px; }
 .findings ol, .materials ul { display: grid; gap: 12px; padding: 0; list-style: none; }
 .finding {
@@ -617,6 +617,7 @@ defineExpose({ refresh })
   .file-row { gap: 10px; padding: 10px; }
   .file-icon { width: 32px; height: 38px; }
   .download { padding: 0 12px; }
+  .file-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.45; white-space: normal; }
 }
 @keyframes reports-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes reports-spin { to { transform: rotate(360deg); } }

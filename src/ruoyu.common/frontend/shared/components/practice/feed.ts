@@ -1,10 +1,13 @@
 import { ref, computed, inject, provide, watch, onBeforeUnmount, type InjectionKey, type Ref } from 'vue'
 import { changed, request, filters, type Fetcher, type Summary } from './practice'
 
-const key: InjectionKey<Ref<Summary[]>> = Symbol('practice-feed')
+/** `failed` also covers a refresh that fails after a good read; nothing is known about the rows until one succeeds. */
+export type FeedState = 'loading' | 'ready' | 'failed'
+const key: InjectionKey<{ rows: Ref<Summary[]>; state: Ref<FeedState> }> = Symbol('practice-feed')
 export function providePractice(student: () => string | undefined, fetcher: Fetcher, teacher = false) {
   const rows = ref<Summary[]>([])
-  provide(key, rows)
+  const state = ref<FeedState>('loading')
+  provide(key, { rows, state })
   let sequence = 0
   async function refresh() {
     const studentId = student(),
@@ -12,15 +15,23 @@ export function providePractice(student: () => string | undefined, fetcher: Fetc
     if (!studentId) return
     try {
       const data = await request<Summary[]>({ studentId, fetcher, teacher }, 'tasks')
-      if (turn === sequence && studentId === student()) rows.value = Array.isArray(data) ? data : []
+      if (turn === sequence && studentId === student()) {
+        rows.value = Array.isArray(data) ? data : []
+        state.value = 'ready'
+      }
     } catch {
-      if (turn === sequence) rows.value = []
+      if (turn === sequence) {
+        rows.value = []
+        state.value = 'failed'
+      }
     }
   }
   watch(
     student,
     (id) => {
       rows.value = []
+      // Without a student nothing is on its way, so the lists show their empty state.
+      state.value = id ? 'loading' : 'ready'
       if (!id) filters.clear()
       void refresh()
     },
@@ -40,7 +51,7 @@ export function providePractice(student: () => string | undefined, fetcher: Fetc
   return computed(() => rows.value.filter((r) => r.todo).length)
 }
 export function usePractice(student: () => string | undefined) {
-  const rows = inject(key) ?? ref<Summary[]>([])
+  const { rows, state } = inject(key, () => ({ rows: ref<Summary[]>([]), state: ref<FeedState>('ready') }), true)
   const type = ref('all')
   const only = computed(() => type.value === 'practice')
   const active = computed(() => (type.value === 'ordinary' ? [] : rows.value))
@@ -51,5 +62,5 @@ export function usePractice(student: () => string | undefined) {
     practiceId.value = ''
     changed()
   }
-  return { type, only, active, practiceId, closePractice }
+  return { type, only, active, state, practiceId, closePractice }
 }

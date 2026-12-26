@@ -6,10 +6,7 @@
 
     <SkeletonCard v-if="loading" variant="detail" media :count="2" />
 
-    <div v-else-if="error" role="alert" class="detail-loading">
-      <span>{{ error }}</span>
-      <button type="button" class="task-action-btn" @click="$emit('retry')">重新读取</button>
-    </div>
+    <p v-else-if="error" class="ip-alert detail-error" role="alert">{{ error }} <button type="button" @click="$emit('retry')">重试</button></p>
 
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
@@ -239,16 +236,8 @@ const canDelete = computed(() => {
 </style>
 
 <style scoped>
-.detail-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
+/* The close button floats over the drawer's top corner; the alert starts below it. */
+.detail-error { margin: 40px 0 8px; }
 
 .detail-main {
   display: flex;

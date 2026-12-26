@@ -1,7 +1,7 @@
 <template>
   <button v-if="!editing" type="button" class="score-button" @click="begin">填写成绩</button>
-  <form v-else class="ip-panel" @submit.prevent="save">
-    <fieldset :disabled="saving">
+  <form v-else class="score-form" @submit.prevent="save">
+    <fieldset class="ip-panel" :disabled="saving">
       <ExamScoreFields v-model="scores" />
       <p v-if="error" class="ip-alert" role="alert">{{ error }}</p>
       <div class="score-actions">
@@ -58,9 +58,11 @@ async function save() {
 </script>
 
 <style scoped>
-form { padding: 16px; max-width: 520px; width: 100%; box-sizing: border-box; }
-fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+/* The form takes a line of its own above the other paper actions. */
+.score-form { flex: 1 0 100%; min-width: 0; }
+fieldset { min-width: 0; max-width: 520px; margin: 0; padding: 16px; box-sizing: border-box; }
 .score-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
-.score-button { align-self: flex-start; justify-self: start; background: var(--paper-high); border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--ink-soft); padding: 8px 14px; font-size: 14px; cursor: pointer; }
+.score-button { align-self: flex-start; justify-self: start; background: var(--paper-high); border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--ink-soft); min-height: 38px; padding: 0 14px; font-size: 14px; cursor: pointer; }
+@media (max-width: 480px) { .score-button { padding: 0 12px; font-size: 13px; } }
 .primary { background: var(--color-brand); color: white; }
 </style>

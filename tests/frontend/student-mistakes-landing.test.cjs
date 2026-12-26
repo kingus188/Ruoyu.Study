@@ -46,7 +46,7 @@ function harness() {
       if (name === '@/composables/useAuth' || name === './composables/useAuth' || name.endsWith('/useAuth') || name === './useAuth') return load(path.join(frontend, 'src/composables/useAuth.ts'))
       if (name === '@shared/components/practice/feed') return {
         providePractice: () => vue.ref(0),
-        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]), state: vue.ref('ready') }),
       }
       if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
