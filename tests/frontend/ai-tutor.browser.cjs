@@ -69,11 +69,18 @@ async function requestJson(req) {
   for await (const part of req) parts.push(part)
   return JSON.parse(Buffer.concat(parts).toString('utf8'))
 }
+// The browser names each attempt, so it can be stopped before the response starts. It may send an ID again
+// only when the server has no record of it.
+function freshExecutionId(req) {
+  const id = req.headers['x-client-execution-id']
+  assert.match(id, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
+  assert.ok(!executions.has(id), 'a recorded execution ID is never reused')
+  return id
+}
 async function startChat(req, res, studentId, json) {
   assert.equal(req.method, 'POST')
   assert.equal(req.headers.accept, 'text/event-stream')
-  const executionId = req.headers['x-client-execution-id']
-  assert.match(executionId, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
+  const executionId = freshExecutionId(req)
   const body = await requestJson(req)
   chats.push(body)
   const config = nextReply
@@ -122,13 +129,13 @@ async function serveTutor(req, res, url, json) {
       finishRun(run, 'cancelled')
       return json(run)
     }
-    assert.equal(req.headers['x-client-execution-id'], id)
+    // The URL names the previous attempt, which keeps its record; the saved question runs again as a new one.
     assert.ok(['cancelled', 'interrupted', 'failed'].includes(run.status))
+    const next = { id: freshExecutionId(req), conversationId: run.conversationId, inputs: run.inputs, answer: '', status: 'running' }
     resumed.push(id)
-    run.status = 'running'
-    run.answer = ''
-    delete run.errorCode
-    return streamAnswer(res, run, {})
+    executions.set(next.id, next)
+    conversations.get(run.conversationId).execution = next
+    return streamAnswer(res, next, {})
   }
   assert.equal(req.method, 'GET')
   if (!action) return json(run)
@@ -625,8 +632,10 @@ $\errmessage{PRIVATE-CONSOLE-CANARY}$`
     const beforeRetry = chats.length
     assert.equal(stoppedRun.status, 'cancelled')
     gates.shift()(); await click(page, '[data-tutor-retry]'); await settle(page)
-    check(resumed.at(-1) === stoppedRun.id && stoppedRun.status === 'completed' && chats.length === beforeRetry,
-      'explicit retry resumes the stopped execution')
+    const retriedRun = [...executions.values()].at(-1)
+    check(resumed.at(-1) === stoppedRun.id && stoppedRun.status === 'cancelled' && chats.length === beforeRetry,
+      'explicit retry names the stopped execution and leaves its record alone')
+    check(retriedRun.id !== stoppedRun.id && retriedRun.status === 'completed', 'the retried question completes under a new execution ID')
     if (width === 390) {
       for (const status of [400, 413, 502, 503, 504]) {
         await reset(page); nextReply = { status }; expectedHttpErrors.push(status); await send(page, 'error scenario')
