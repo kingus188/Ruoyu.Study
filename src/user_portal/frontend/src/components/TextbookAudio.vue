@@ -11,7 +11,7 @@
       <div v-show="!selectedNode || pickerOpen" class="audio-picker">
         <div v-if="documents.length" class="picker-step">
           <div class="picker-heading">
-            <h3 class="step-label">选择教材</h3>
+            <h3 class="ip-group-title step-label">选择教材</h3>
             <button v-if="selectedNode" class="summary-change" type="button" @click="pickerOpen = false">收起目录</button>
           </div>
           <div class="book-list" role="radiogroup" aria-label="教材">
@@ -24,7 +24,8 @@
           </div>
         </div>
         <div v-if="documentId && structure.length" class="picker-step">
-          <h3 class="step-label">选择单元<small>整单元循环连播，下次进来接着播；点 Section 从那里开始</small></h3>
+          <h3 class="ip-group-title step-label">选择单元</h3>
+          <p class="step-hint">整单元循环连播，下次进来接着播；点 Section 从那里开始</p>
           <nav class="lesson-picker" aria-label="课文目录">
             <div v-for="unit in structure" :key="unit.id" class="unit-card" :class="{ current: chainIds.has(unit.id) }">
               <button type="button" class="lesson-node unit-head" :class="{ selected: nodeId === unit.id }" :aria-pressed="nodeId === unit.id" :title="unit.path" @click="chooseNode(unit.id)">
@@ -44,7 +45,7 @@
       <!-- Playlist and player share one stage: side by side on wide screens so the controls stay in view. -->
       <div class="listen-stage" :class="{ 'has-player': selectedTrack, playing }" :style="{ '--progress': progress }">
         <div class="listen-main">
-          <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" @click="retryCatalog">重试目录</button></p>
+          <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" aria-label="重试目录" @click="retryCatalog">重试</button></p>
           <p v-else-if="loading === 'documents' || loading === 'structure'" role="status" class="audio-hint is-loading">{{ loading === 'documents' ? '正在加载教材…' : '正在加载课文目录…' }}</p>
           <template v-else-if="ready || loading === 'audio'">
             <p v-if="!documents.length" class="audio-hint">暂无带录音的教材</p>
@@ -258,8 +259,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* Picker: book cards, then Unit cards carrying their Section chips; selection follows the 日常 module cards. */
 .audio-picker { display: grid; gap: 22px; margin: 0 0 18px; }
 .picker-step { display: grid; gap: 10px; min-width: 0; }
-.step-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--color-text-secondary); }
-.step-label small { font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--color-text-tertiary); }
+.step-label { flex: 1; min-width: 0; padding: 0; }
+.step-hint { margin-top: -4px; font-size: 12.5px; line-height: 1.6; color: var(--color-text-tertiary); text-wrap: pretty; }
 .book-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .book-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-lg); text-align: left; box-shadow: var(--shadow-rest);
   transition: border-color 160ms var(--ease-out-quart), background-color 160ms var(--ease-out-quart), box-shadow 200ms var(--ease-out-quart); }
@@ -295,7 +296,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lesson-node.selected, .lesson-node.selected:hover:not(:disabled) { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-surface-elevated); }
 .lesson-node.selected .lesson-count { color: inherit; opacity: 0.8; }
 
-.picker-heading { display: flex; align-items: center; justify-content: space-between; }
+.picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* The lesson path stays separate from the queue when the directory folds. */
 .outline-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 16px; scroll-margin-top: 12px; }
 .outline-summary .summary-icon { background: transparent; color: var(--color-brand); width: 26px; }

@@ -11,7 +11,7 @@
     <p class="sr-only" role="status">{{ statusText }}</p>
     <p v-if="error" class="ip-alert" role="alert">
       <span>{{ error }}<template v-if="snapshot"> · 未刷新，以下为第 {{ snapshot.page }} 页上次成功读取的数据</template></span>
-      <button type="button" :disabled="loading" @click="load()">重试易错词</button>
+      <button type="button" :disabled="loading" aria-label="重试易错词" @click="load()">重试</button>
     </p>
     <template v-if="snapshot">
       <p v-if="snapshot.historyInsufficient" class="history-warning" role="note">全局历史数据不足：缺失记录可能漏掉其他易错词。</p>

@@ -55,8 +55,8 @@
     <template v-else>
     <PracticeBook v-if="activeCategory === 'mistake' && selectedStudent && isLoggedIn"
       :key="selectedStudent.id" ref="practiceBook" teacher
-      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
-    <template v-if="activeCategory !== 'mistake' || !practiceReady">
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @probing="practiceProbing=$event" @original="openOriginal"/>
+    <template v-if="showArchive">
     <!-- The top bar and the page heading already name the student and the page; the board's own title is for screen readers. -->
     <template v-if="isHomeworkBoard">
       <h2 class="section-title board-name">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
@@ -71,7 +71,7 @@
           @click="homeworkFilter = filter.value"
         >
           {{ filter.label }}
-          <span class="ip-tab-count" :class="{ 'is-zero': !filter.count, 'is-unknown': countsUnknown }">{{ !countsUnknown ? filter.count : listError ? '–' : '' }}</span>
+          <span class="ip-tab-count" :class="{ 'is-zero': !filter.count, 'is-unknown': tabsUnknown }">{{ !tabsUnknown ? filter.count : listError || practiceOnly ? '–' : '' }}</span>
         </button>
       </div>
     </template>
@@ -82,10 +82,11 @@
       <ArchiveGradePicker v-if="selectedStudent" :key="selectedStudent.id" v-model="archiveGrade" :labels="archiveGradeLabels" />
     </div>
 
-    <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="loadRecords">重试列表</button></p>
+    <p v-if="listError && !practiceOnly" class="ip-alert" role="alert">{{ listError }} <button type="button" aria-label="重试列表" @click="loadRecords">重试</button></p>
+    <p v-if="practiceOnly && practiceState === 'failed'" class="ip-alert" role="alert">暂时读不到错题重练 <button type="button" @click="changed">重试</button></p>
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <div v-if="isLoading" key="loading">
+        <div v-if="practiceOnly ? practiceState === 'loading' : isLoading" key="loading">
           <SkeletonCard :variant="isHomeworkBoard ? 'homework-rows' : 'record'" :count="isHomeworkBoard ? 5 : 3" />
         </div>
         <EmptyState
@@ -96,7 +97,7 @@
           description="选择年级后即可查看该学生的错题。"
         />
         <EmptyState
-          v-else-if="homeworkGroups.length === 0 && isHomeworkBoard && !listError"
+          v-else-if="homeworkGroups.length === 0 && isHomeworkBoard && !listError && !practiceUnread"
           key="empty-homework"
           icon="inbox"
           title="当前学生暂无作业"
@@ -132,7 +133,7 @@
               />
             </div>
           </section>
-          <EmptyState v-if="homeworkGroups.length === 0 && (recordList.length > 0 || !listError)" icon="search" title="当前筛选下没有任务" />
+          <EmptyState v-if="homeworkGroups.length === 0 && !practiceUnread && (recordList.length > 0 || !listError)" icon="search" title="当前筛选下没有任务" />
         </div>
         <TransitionGroup
           v-else
@@ -221,6 +222,7 @@ import PracticeTask from '@shared/components/practice/PracticeTask.vue'
 import PracticeCard from '@shared/components/practice/PracticeCard.vue'
 import PracticeTypeSwitch from '@shared/components/practice/PracticeTypeSwitch.vue'
 import { usePractice } from '@shared/components/practice/feed'
+import { changed } from '@shared/components/practice/practice'
 
 import { ref, computed, watch, onBeforeMount, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
@@ -312,9 +314,12 @@ const homeworkGroupOf = (item: RecordItem): HomeworkGroup => {
   if (item.taskType === 'PeriodicCheckIn') return 'ongoing'
   return item.status === '2' ? 'submitted' : item.status === '3' ? 'reviewed' : 'ongoing'
 }
-const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice, state: practiceState } = usePractice(
   () => isHomeworkBoard.value && isLoggedIn.value ? selectedStudent.value?.id : undefined,
 )
+/** 错题重练 alone counts its own feed, which is read apart from the homework list. */
+const practiceUnread = computed(() => practiceOnly.value && practiceState.value !== 'ready')
+const tabsUnknown = computed(() => practiceOnly.value ? practiceUnread.value : countsUnknown.value)
 const regularRows = computed(() => practiceOnly.value ? [] : recordList.value)
 const practiceRows = computed(() => practiceFeed.value.filter(r => selectedSubject.value == null || r.subject === Number(selectedSubject.value)))
 const practiceGroup = (state:string): HomeworkGroup => state === 'pending' ? 'ongoing' :
@@ -328,7 +333,7 @@ const homeworkFilters = computed(() => {
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
 })
-const showSubjects = computed(() => (isHomeworkBoard.value || (isMistakeBook.value && !practiceReady.value)) && teacherSubjects.value.length > 1)
+const showSubjects = computed(() => (isHomeworkBoard.value || (isMistakeBook.value && showArchive.value)) && teacherSubjects.value.length > 1)
 /** Waiting submissions first, then overdue work the student has not handed in. */
 const homeworkSummary = computed(() => {
   if (isLoading.value || homeworkFilters.value[0]!.count === 0) return ''
@@ -360,6 +365,9 @@ const previewImageUrls = ref<string[]>([])
 const previewOriginalUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 const practiceReady = ref(false)
+const practiceProbing = ref(false)
+/** The plain archive stands in only once the re-practice book is known to be missing. */
+const showArchive = computed(() => activeCategory.value !== 'mistake' || !(practiceReady.value || practiceProbing.value))
 const practiceBook = ref<InstanceType<typeof PracticeBook> | null>(null)
 const practiceRow = computed(() => selectedRecord.value?.type === 'mistake' ? practiceBook.value?.find(selectedRecord.value.id) : undefined)
 const openOriginal = (id: string) => openDetail({id, type: 'mistake', status: '', imageCount: 0} as RecordItem)

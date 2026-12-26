@@ -22,8 +22,7 @@
       <!-- Historical batches may hold several students; a current task has one, so it goes straight to the calendar. -->
       <section v-if="resolvedProgressList.length > 1" class="student-section">
         <div class="section-head">
-          <h3>学生</h3>
-          <span class="section-count">{{ resolvedProgressList.length }} 人</span>
+          <h3 class="ip-group-title">学生<span class="ip-group-count">{{ resolvedProgressList.length }} 人</span></h3>
         </div>
         <div class="student-rows" role="tablist" aria-label="选择学生">
           <button
@@ -45,8 +44,7 @@
 
       <section v-if="selectedStudentId" class="calendar-section">
         <div class="section-head">
-          <h3>打卡日历</h3>
-          <span v-if="resolvedProgressList.length > 1 && selectedStudent" class="section-count">{{ selectedStudent.studentName }}</span>
+          <h3 class="ip-group-title">打卡日历<span v-if="resolvedProgressList.length > 1 && selectedStudent" class="ip-group-count">{{ selectedStudent.studentName }}</span></h3>
         </div>
         <StudentCheckInCalendar
           :homework-id="homeworkId"
@@ -59,7 +57,7 @@
       <EmptyState v-else compact icon="calendar" title="还没有学生的打卡记录" />
 
       <section v-if="homework?.assignmentInstructions" class="assignment-section">
-        <h3>打卡要求</h3>
+        <h3 class="ip-group-title">打卡要求</h3>
         <p class="text">{{ homework.assignmentInstructions }}</p>
       </section>
       <HomeworkAttachments v-if="homework" :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
@@ -202,9 +200,8 @@ const percentOf = (item: StudentProgress): number =>
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 20px; }
 
-.section-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.section-head h3, .assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
-.section-count { font-size: 12px; color: var(--color-text-tertiary); }
+.section-head { margin-bottom: 10px; }
+.content h3 { padding: 0; }
 
 .assignment-section .text { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 

@@ -203,7 +203,7 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
 @media (max-width: 767px) {
   .is-student .rp-homework { column-gap: 12px; min-height: 68px; padding: 13px 14px 13px 12px; }
   .is-student .row-mark { align-self: start; width: 40px; height: 40px; margin-top: 1px; border-radius: 11px; font-size: 12px; }
-  .is-student .row-title { font-size: 15px; }
+  .is-student .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .is-student .row-facts { --facts-gap: 12px; font-size: 11.5px; }
   .is-student .row-action:not(.is-primary) .row-action-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .is-student .row-action.is-primary { height: 30px; padding: 0 8px 0 12px; font-size: 12px; letter-spacing: 0.04em; }
@@ -218,7 +218,7 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
     column-gap: 12px;
   }
   .is-teacher .row-mark { width: 40px; height: 40px; margin-top: 1px; border-radius: 11px; }
-  .is-teacher .row-title { font-size: 15px; }
+  .is-teacher .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .is-teacher .row-facts { --facts-gap: 12px; font-size: 11.5px; }
   .is-teacher .row-trail { min-height: 28px; }
 }

@@ -95,7 +95,7 @@ function harness({ readMistakeCount } = {}) {
       if (name === 'vue') return { ...vue, provide: () => {}, onBeforeMount: () => {}, onMounted: () => {}, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@shared/components/practice/feed') return {
         providePractice: () => vue.ref(0),
-        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]), state: vue.ref('ready') }),
       }
       if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: () => {} }) }
@@ -641,7 +641,7 @@ test('a failed list read shows the retry line without the empty state', async ()
     const book = h.book(); await book.ui.loadRecords(); await settle()
     let view = book.render()
     assert.match(view.text, /列表暂不可用，请重试/)
-    assert.match(view.text, /重试列表/)
+    assert.match(view.text, /请重试\s+重试/)
     assert.equal(view.named('/EmptyState.vue').length, 0, 'a failed read is not an empty archive')
     assert.match(textOf(view.classed('section-count')[0]), /^共 – 道/, 'a failed read leaves the total unknown, not zero')
 

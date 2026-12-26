@@ -8,7 +8,7 @@
     </ul>
     <p v-else-if="!rows.length && !error && loading" class="ip-loading" role="status">正在读取上传记录…</p>
     <EmptyState v-else-if="!rows.length && !error" compact icon="upload" title="暂无上传记录" />
-    <p v-if="error && !historyOpen" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
+    <p v-if="error && !historyOpen" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重试</button></p>
     <div v-if="rows.length" class="archive-foot" :class="{ 'is-clear': !current.length }">
       <span v-if="!current.length" class="all-clear" role="status">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
@@ -32,7 +32,7 @@
         </li>
       </ul>
       <button v-if="more && !error" type="button" class="more" :disabled="loading" @click="load(page + 1)">{{ loading ? '正在读取…' : '查看更多' }}</button>
-      <p v-if="error" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重新加载</button></p>
+      <p v-if="error" role="alert" class="ip-alert">{{ error }} <button type="button" @click="load(page)">重试</button></p>
     </BaseDrawer>
   </div>
 </template>

@@ -142,7 +142,7 @@ test('real SFC exposes labeled native controls; 听课文 is a live 日常 modul
   // The 听课文 module card names the page, so there is no second title; the Unit step's hint explains the loop,
   // the resume and the mid-Unit start in one line, and the player carries no prose.
   assert.doesNotMatch(html, /<h2|选一个单元就会整单元循环连播/)
-  assert.match(html, /<h3 class="step-label">选择单元<small>整单元循环连播，下次进来接着播；点 Section 从那里开始<\/small><\/h3>/)
+  assert.match(html, /<h3 class="ip-group-title step-label">选择单元<\/h3><p class="step-hint">整单元循环连播，下次进来接着播；点 Section 从那里开始<\/p>/)
   assert.doesNotMatch(html, /audio-note|锁屏时也会继续播放/)
   const app = fs.readFileSync(path.join(root, 'src/user_portal/frontend/src/App.vue'), 'utf8')
   for (const id of ['tutor', 'mistakes', 'homework', 'daily', 'me']) assert.ok(app.includes(`{ id: '${id}'`))

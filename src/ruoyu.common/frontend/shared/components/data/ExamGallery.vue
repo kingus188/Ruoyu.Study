@@ -1,16 +1,17 @@
 <template>
   <div class="exam-pages">
     <div v-if="annotations" class="annotation-actions">
+      <slot name="actions" />
       <button v-if="$slots.editor" type="button" class="edit-page" :disabled="exporting > 0" @click="editing = true">在线批改</button>
       <button v-if="exam" type="button" :disabled="editing || exporting > 0" @click="download">
         {{ exporting ? `正在导出 ${exporting}/${count} 页` : '导出带批注 PDF' }}
       </button>
       <button v-if="exporting" type="button" @click="exportTask?.abort()">取消导出</button>
-      <button v-if="annotationError || summaryError" type="button" @click="refreshAnnotations">批注读取失败，重试</button>
       <button v-if="marked.size" type="button" :aria-pressed="showMarks" @click="showMarks = !showMarks">
         {{ showMarks ? '隐藏批注' : '显示批注' }}
       </button>
     </div>
+    <p v-if="annotationError || summaryError" role="alert" class="ip-alert">批注暂时无法读取 <button type="button" @click="refreshAnnotations">重试</button></p>
     <p v-if="exportError" role="alert" class="ip-alert">{{ exportError }}</p>
     <RecordPhotoGallery v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
       @thumbnail-visible="loadThumbnail" @preview="zoom = true">
@@ -22,7 +23,7 @@
       </template>
       <template #unavailable>
         <div class="placeholder">
-          <button v-if="failed" class="ip-alert" type="button" @click="loadCurrent">本页读取失败，点击重新加载</button>
+          <button v-if="failed" class="ip-alert" type="button" @click="loadCurrent">本页读取失败，点击重试</button>
           <span v-else role="status">正在读取照片…</span>
         </div>
       </template>
@@ -182,8 +183,10 @@ onBeforeUnmount(() => {
 .exam-notes { margin-top: 14px; padding: 12px 16px; background: var(--paper-high); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .exam-notes h4 { margin: 0; font-size: 14px; color: var(--ink-muted); }
 .exam-notes p { margin: 6px 0 0; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
-.annotation-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.annotation-actions button { margin-bottom: 10px; border: 1px solid var(--line); background: var(--paper-high); color: var(--ink-soft); font-size: 14px; padding: 8px 14px; border-radius: var(--radius-full); cursor: pointer; }
+.exam-pages > .ip-alert { margin-bottom: 10px; }
+.annotation-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.annotation-actions:empty { display: none; }
+.annotation-actions button { min-height: 38px; border: 1px solid var(--line); background: var(--paper-high); color: var(--ink-soft); font-size: 14px; padding: 0 14px; border-radius: var(--radius-full); cursor: pointer; }
 .annotation-actions .edit-page { background: var(--color-brand); color: white; border-color: var(--color-brand); }
 .mark-dot { position: absolute; right: 3px; top: 4px; width: 9px; height: 9px; background: #dc2626; border: 1px solid white; border-radius: 50%; pointer-events: none; }
 .record-photos { margin: 0; }
@@ -200,6 +203,11 @@ onBeforeUnmount(() => {
 .placeholder { height: 100%; display: grid; place-items: center; color: var(--ink-muted); font-size: 14px; }
 @media (max-height: 700px) and (max-width: 767px) {
   .record-photos :deep(.detail-image-wrapper) { height: clamp(220px, 43svh, 300px); }
+}
+/* One row on a phone: tighter pills, so recording a score and marking stay side by side. */
+@media (max-width: 480px) {
+  .annotation-actions { gap: 6px; }
+  .annotation-actions button { padding: 0 12px; font-size: 13px; }
 }
 @media (min-width: 768px) {
   .record-photos :deep(.detail-image-wrapper) { height: clamp(320px, 66svh, 800px); }

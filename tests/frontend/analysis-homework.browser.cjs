@@ -61,7 +61,7 @@ test('a teacher assigns one specific exercise and both portals download it with 
     await page.locator('button[type=submit]').click()
     await page.getByRole('button', { name: '学情分析', exact: true }).click()
     await page.locator('.analysis-archive .report').click()
-    await page.getByText('本版资料', { exact: true }).waitFor()
+    await page.getByRole('heading', { name: '本版资料' }).waitFor()
     return page
   }
   async function download(page) {

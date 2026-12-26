@@ -469,7 +469,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   align-items: center;
   height: 36px;
   padding: 0 18px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--color-brand);
   color: var(--paper-high);
   font-size: 13px;
@@ -680,7 +680,7 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
   min-height: 42px;
   padding: 0 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--paper-high);
   font-size: 13.5px;
   font-weight: 600;
@@ -799,7 +799,8 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .compact-drop .upload-zone { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 96px; }
 .compact-drop .upload-zone-copy strong { color: var(--ink); font: 600 20px/1.35 var(--font-display); }
 .compact-drop .file-limit::before { content: " · "; }
-@container (max-width: 354px) {
+/* On a phone the limit takes a line of its own, so the formats never wrap alone. */
+@container (max-width: 460px) {
   .compact-drop .file-limit { display: block; }
   .compact-drop .file-limit::before { content: none; }
 }

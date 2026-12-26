@@ -3,7 +3,7 @@
     <RecordPhotoGallery :images="previews" :thumbnails="thumbnails" lazy-thumbnails @thumbnail-visible="loadThumbnail" @select="active = $event" @preview="previewPart">
       <template #unavailable="{ index }">
         <div class="placeholder" role="status">
-          <template v-if="details[index]?.error">题图加载失败 <button type="button" @click="loadCrop(view.question.id, index, 'detailUrl')">重新加载</button></template>
+          <template v-if="details[index]?.error">题图加载失败 <button type="button" @click="loadCrop(view.question.id, index, 'detailUrl')">重试</button></template>
           <template v-else>正在加载题图…</template>
         </div>
       </template>

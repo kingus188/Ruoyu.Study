@@ -16,12 +16,15 @@ const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
 </script>
 
 <style scoped>
-/* A draft can keep the browser mounted while the student visits the book. */
-:global(.portal-view:has(> .collection-header[data-section="exams"] + .exams > .topline)) {
+/* An open paper or report is a page of its own: its back bar takes the heading's place at the top.
+   The section is named because a draft can keep the exam browser mounted while the student visits the book. */
+:global(.portal-view:has(> .collection-header[data-section="exams"] + .exams > .topline)),
+:global(.portal-view:has(> .collection-header[data-section="reports"] + .analysis-archive > .topline)) {
   padding-top: 0;
   background: var(--paper);
 }
-.collection-header[data-section="exams"]:has(+ .exams > .topline) { display: none; }
+.collection-header[data-section="exams"]:has(+ .exams > .topline),
+.collection-header[data-section="reports"]:has(+ .analysis-archive > .topline) { display: none; }
 .collection-header { flex-direction: row; margin-bottom: 22px; }
 .collection-switch {
   display: grid;
