@@ -183,6 +183,7 @@ const listHeading = ref<HTMLElement>()
 // Teacher-only sessions keep MCP choices out of the student workspace and its profile cache.
 const linked = ref<LinkedStudent[]>([])
 const lookupFailed = ref(false)
+const lookedUp = ref(false)
 const students = computed(() => props.students ?? linked.value)
 // Follow the portal's learner, but keep one already chosen here when only the profile refreshes.
 watch([() => props.current, students], ([current, choices], [previous]) => {
@@ -209,7 +210,7 @@ const blocked = computed(() => {
 })
 
 // A grant outlives the link to its learner, and stays here to be revoked.
-const nameOf = (grant: Grant) => students.value.find(s => s.id === grant.studentId)?.name || (lookupFailed.value ? '未知学生' : '已取消关联的学生')
+const nameOf = (grant: Grant) => students.value.find(s => s.id === grant.studentId)?.name || (props.students || lookedUp.value ? '已取消关联的学生' : '未知学生')
 const describe = (list: Tool[]) => TOOLS.every(t => list.includes(t)) ? '全部错题内容（含原图）'
   : TOOLS.filter(t => list.includes(t)).map(t => SCOPES[t].label).join('、')
 
@@ -225,8 +226,8 @@ async function refresh() {
     const response = await props.fetcher('/api/mcp/grants')
     if (!response.ok) throw new Error()
     const data: { enabled: boolean; grants: Grant[] } = await response.json()
-    grants.value = data.grants
     if (data.enabled && !props.students) await loadLinkedStudents()
+    grants.value = data.grants
     phase.value = data.enabled ? 'ready' : 'closed'
   } catch {
     // The form stays usable after one successful load; only the list says it is out of date.
@@ -245,9 +246,11 @@ async function loadLinkedStudents() {
     if (!Array.isArray(choices) || choices.some(item => !item?.id || typeof item.name !== 'string')) throw new Error()
     linked.value = choices
     lookupFailed.value = false
+    lookedUp.value = true
   } catch {
     linked.value = []
     lookupFailed.value = true
+    lookedUp.value = false
   }
 }
 
@@ -278,6 +281,8 @@ async function approve() {
     await refresh()
   } catch {
     submitError.value = '授权没有确认，请检查网络后重试。'
+    // The server may have saved the grant before the reply was lost, so the list has to show it.
+    await refresh()
   } finally {
     busy.value = approving.value = false
   }
@@ -307,10 +312,12 @@ async function revoke(id: string) {
   if (!done) return
   grants.value = grants.value.filter(g => g.id !== grant.id)
   if (approved.value?.id === grant.id) approved.value = null
+  // Its button is gone, so focus would otherwise fall back to the top of the page. Moving it after the
+  // reload could take it from a field the user has gone on to.
+  await nextTick()
+  listHeading.value?.focus()
   await refresh()
   notice.value ??= { text: `已撤销尾号 ${grant.deviceSuffix} 的授权。` }
-  // Its button is gone, so focus would otherwise fall back to the top of the page.
-  listHeading.value?.focus()
 }
 </script>
 

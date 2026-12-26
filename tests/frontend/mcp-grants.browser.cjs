@@ -18,7 +18,7 @@ for (const width of [390, 1280]) {
     page.setDefaultTimeout(7000)
     const errors = [], approvals = []
     page.on('pageerror', error => errors.push(error.message))
-    let grants = [], listFails = true, revokeFails = true, approveStatus = 200
+    let grants = [], listFails = true, revokeFails = true, approveStatus = 200, listGate = null
     await page.route('**/api/mcp/**', async route => {
       const request = route.request(), id = new URL(request.url()).pathname.split('/')[4]
       if (request.method() === 'POST') {
@@ -34,6 +34,7 @@ for (const width of [390, 1280]) {
         grants = grants.filter(grant => grant.id !== id)
         return route.fulfill({ status: 204 })
       }
+      await listGate
       if (listFails) return route.fulfill({ status: 503 })
       return route.fulfill({ json: { enabled: true, grants } })
     })
@@ -72,13 +73,20 @@ for (const width of [390, 1280]) {
     assert.equal(await code.inputValue(), '9FA1')
     // Every drawn cell stays in view with a full code and the caret at its end.
     await code.fill('')
-    await code.evaluate((field, text) => {
+    const paste = text => code.evaluate((field, text) => {
       const clipboardData = new DataTransfer()
       clipboardData.setData('text', text)
-      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
-    }, 'code: ffff-ffff-ffff（5 分钟内有效）')
+      return field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    }, text)
+    assert.equal(await paste('decoded beef cafe'), false, 'words are not taken for a code')
+    assert.equal(await code.inputValue(), '')
+    await paste('code: ffff-ffff-ffff（5 分钟内有效）')
     assert.equal(await code.inputValue(), 'FFFF FFFF FFFF')
     assert.equal(await page.locator('.code').evaluate(node => node.scrollLeft), 0)
+    // A full code takes no further character, wherever the caret is.
+    await page.keyboard.press('Home')
+    await page.keyboard.type('9')
+    assert.equal(await code.inputValue(), 'FFFF FFFF FFFF')
 
     // The first learner and the summary scope are preselected; a wrong code is explained at the field.
     await submit.click()
@@ -100,6 +108,14 @@ for (const width of [390, 1280]) {
     await page.getByRole('alert').filter({ hasText: '暂未开放配对' }).waitFor()
     assert.equal(await code.inputValue(), 'A1B2 C3D4 E5F6')
     approveStatus = 200
+    // A lost reply may hide a saved grant, so the list reloads and shows it.
+    grants = [{ id: 'saved', studentId: '11111111-1111-1111-1111-111111111111', tools: ['mistake_summary'], deviceSuffix: '7777' }]
+    approveStatus = 500
+    await submit.click()
+    await page.getByRole('alert').filter({ hasText: '授权没有确认' }).waitFor()
+    await page.getByText('7777').waitFor()
+    grants = []
+    approveStatus = 200
     await submit.click()
     await page.getByRole('heading', { name: '已授权，请回到助手完成连接' }).waitFor()
     assert.deepEqual(new Set(approvals.at(-1).tools), new Set(['mistake_summary', 'list_mistakes', 'get_mistake_image']))
@@ -116,9 +132,17 @@ for (const width of [390, 1280]) {
     await dialog.getByRole('button', { name: '撤销授权' }).click()
     await page.getByRole('alert').filter({ hasText: '撤销失败' }).waitFor()
     revokeFails = false
+    let releaseList
+    listGate = new Promise(resolve => { releaseList = resolve })
     await revoke.click()
     await dialog.getByRole('button', { name: '撤销授权' }).click()
+    // The list is still reloading: focus stays in the field the user has moved on to.
+    await code.click()
+    await page.keyboard.type('a1')
+    releaseList()
     await page.getByText('已撤销尾号 E5F6 的授权').waitFor()
+    await page.keyboard.type('b2')
+    assert.equal(await code.inputValue(), 'A1B2')
     assert.equal(await revoke.count(), 0)
 
     // The same panel stays folded in 我的 until it is opened.
@@ -145,19 +169,26 @@ for (const width of [360, 1280]) {
     await page.route(/\/api\/auth\/(password-login|me)$/, route => route.fulfill({ json: { success: true, accessToken: token, refreshToken: 'fixture',
       userInfo: { userId: 'teacher', username: 'teacher', authMethod: 'Password' }, isTeacher: true, studentPortalEnabled: false,
       studentLookupConfirmed: false, hasStudent: false, students: [] } }))
-    let choices = null, approved
+    let choices = null, approved, enabled = false
     const grants = [{ id: 'old', studentId: 'gone', tools: ['mistake_summary'], deviceSuffix: '9F3A' }]
     await page.route('**/api/mcp/**', route => {
       const { pathname } = new URL(route.request().url())
       if (pathname.endsWith('/students')) return choices ? route.fulfill({ json: choices }) : route.fulfill({ status: 503 })
       if (pathname.endsWith('/approve')) { approved = route.request().postDataJSON(); return route.fulfill({ json: { id: 'new' } }) }
-      return route.fulfill({ json: { enabled: true, grants } })
+      return route.fulfill({ json: { enabled, grants } })
     })
     await page.goto('http://127.0.0.1:' + server.address().port + '/mcp/authorize')
     await page.locator('.login-landing-btn').click()
     await page.getByLabel('账号', { exact: true }).fill('fixture-account')
     await page.getByLabel('密码', { exact: true }).fill('fixture-password')
     await page.locator('button[type=submit]').click()
+
+    // A closed service skips the learner lookup, so the page cannot say that a learner is unlinked.
+    await page.getByRole('heading', { name: '暂时不能新增授权' }).waitFor()
+    await page.getByText('未知学生').waitFor()
+    assert.equal(await page.getByText('已取消关联的学生').count(), 0)
+    enabled = true
+    await page.reload()
 
     // Without learners the form gives way to a retry, while existing grants can still be revoked.
     await page.getByRole('alert').filter({ hasText: '暂时无法获取关联学生' }).waitFor()

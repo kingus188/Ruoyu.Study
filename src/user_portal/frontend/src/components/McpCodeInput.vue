@@ -35,6 +35,8 @@ const SLOTS = Array.from({ length: PAIRING_CODE_LENGTH + 2 }, (_, position) => (
   position, index: position % 5 === 4 ? -1 : position - Math.floor(position / 5),
 }))
 
+const hexCount = (text: string) => text.normalize('NFKC').replace(/[^0-9a-f]/gi, '').length
+
 function onInput(event: Event) {
   if ((event as InputEvent).isComposing) return
   apply(event.target as HTMLInputElement, (event as InputEvent).inputType === 'deleteContentBackward')
@@ -49,13 +51,25 @@ function apply(input: HTMLInputElement, backward = false) {
     code = code.slice(0, caret - 1) + code.slice(caret)
     caret--
   }
+  // A full code takes no more characters, like maxlength: cutting the end off would change the code.
+  if (!backward && props.modelValue.length === PAIRING_CODE_LENGTH && hexCount(typed) > PAIRING_CODE_LENGTH) {
+    caret = Math.max(0, caret - (hexCount(typed) - PAIRING_CODE_LENGTH))
+    code = props.modelValue
+  }
   emit('rejected', /[^0-9a-f\s-]/i.test(typed.normalize('NFKC')))
   void write(code, caret, backward)
 }
 
 function onPaste(event: ClipboardEvent) {
-  const code = findPairingCode(event.clipboardData?.getData('text') ?? '')
-  if (!code) return
+  const text = event.clipboardData?.getData('text') ?? ''
+  const code = findPairingCode(text)
+  if (!code) {
+    // Part of a code may be pasted; letters picked out of words must not pass for one.
+    if (!/[g-z]/i.test(text) && hexCount(text) <= PAIRING_CODE_LENGTH) return
+    event.preventDefault()
+    emit('rejected', true)
+    return
+  }
   event.preventDefault()
   emit('rejected', false)
   void write(code, code.length)
