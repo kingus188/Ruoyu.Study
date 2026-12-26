@@ -247,6 +247,12 @@ const { showToast } = useToast()
 const recordList = ref<RecordItem[]>([])
 const listError = ref('')
 let listVersion = 0
+let listRequest: AbortController | undefined
+function cancelList() {
+  listVersion++
+  listRequest?.abort()
+  listRequest = undefined
+}
 const isLoading = ref(false)
 /** Until a first page arrives the total is unknown rather than zero, whether the read is on its way or has failed. */
 const countsUnknown = computed(() => recordList.value.length === 0 && (isLoading.value || !!listError.value))
@@ -310,13 +316,13 @@ const categoryFilters: CategoryFilter[] = [
   { value: 'homework', label: '作业本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
 ]
 
-async function loadOpenSubjects() {
+async function loadOpenSubjects(signal: AbortSignal) {
   if (!selectedStudent.value) return
   const studentId = selectedStudent.value.id
-  const resp = await apiFetch(`/api/student/open-subjects?studentId=${encodeURIComponent(studentId)}`)
+  const resp = await apiFetch(`/api/student/open-subjects?studentId=${encodeURIComponent(studentId)}`, { signal })
   if (resp.ok) {
     const json = await resp.json()
-    if (selectedStudent.value?.id !== studentId) return
+    if (signal.aborted || selectedStudent.value?.id !== studentId) return
     openSubjects.value = (json.data || []).map((s: any) => ({
       value: s.subject,
       displayName: s.subjectName
@@ -363,7 +369,7 @@ onBeforeMount(() => {
 onMounted(() => window.addEventListener('resize', handleResize))
 
 onUnmounted(() => {
-  listVersion++
+  cancelList()
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
 })
@@ -413,8 +419,10 @@ watch(selectedStudent, () => {
   currentPage.value = 1
   selectedSubject.value = null
   openSubjects.value = []
+  cancelList()
   if (activeCategory.value === 'mistake') {
-    loadOpenSubjects()
+    void loadArchive()
+    return
   }
   // When homework tab is active, delegate refresh to HomeworkList (studentId is read from useAuth)
   if (activeCategory.value === 'homework') {
@@ -425,6 +433,7 @@ watch(selectedStudent, () => {
 })
 
 watch(selectedSubject, () => {
+  if (activeCategory.value !== 'mistake' || selectedSubject.value == null) return
   recordList.value = []; totalCount.value = 0; totalPages.value = 0
   currentPage.value = 1
   loadRecords()
@@ -436,6 +445,7 @@ const setCategory = (category: string) => {
     showLogin('view-list')
     return
   }
+  cancelList()
   activeCategory.value = category
   currentPage.value = 1
   selectedSubject.value = null
@@ -461,27 +471,23 @@ function loadMoreUploads() {
   if (currentPage.value < totalPages.value) void loadRecords(true)
 }
 
-const MIN_LOADING_TIME = 250
-
 const loadRecords = async (append = false, keepRows = false) => {
   // Homework tab delegates to HomeworkList which self-manages data loading
   if (activeCategory.value === 'homework') {
     return homeworkListRef.value?.refresh()
   }
-  const version = ++listVersion
+  cancelList()
+  listRequest = new AbortController()
+  const { signal } = listRequest
+  const version = listVersion
   const current = () => version === listVersion
   listError.value = ''
-  const startTime = Date.now()
   isLoading.value = true
   try {
     if (activeCategory.value === 'pending') {
-      await loadPendingRecords(append, keepRows, current)
+      await loadPendingRecords(append, keepRows, current, signal)
     } else if (activeCategory.value === 'mistake') {
-      await loadMistakeRecords(current)
-    }
-    const elapsed = Date.now() - startTime
-    if (elapsed < MIN_LOADING_TIME) {
-      await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
+      await loadMistakeRecords(current, signal)
     }
   } catch {
     if (current()) listError.value = '列表暂不可用，请重试'
@@ -492,15 +498,18 @@ const loadRecords = async (append = false, keepRows = false) => {
 
 /** The archive reads the open subjects first; it already counts as loading, so it never reads as empty meanwhile. */
 async function loadArchive() {
+  cancelList()
+  listRequest = new AbortController()
   const version = listVersion
   isLoading.value = true
   try {
-    if (!props.examId) await loadOpenSubjects()
+    if (!props.examId) await loadOpenSubjects(listRequest.signal)
   } catch {
     if (version === listVersion) { isLoading.value = false; listError.value = '列表暂不可用，请重试' }
     return
   }
-  await loadRecords()
+  // Selecting the initial subject already triggers the subject watcher.
+  if (version === listVersion) await loadRecords()
 }
 
 async function refreshPage() {
@@ -516,7 +525,7 @@ defineExpose({
   totalCount,
 })
 
-const loadPendingRecords = async (append = false, keepRows = false, current = () => true) => {
+const loadPendingRecords = async (append = false, keepRows = false, current = () => true, signal?: AbortSignal) => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
     recordList.value = []
@@ -531,7 +540,7 @@ const loadPendingRecords = async (append = false, keepRows = false, current = ()
   // "查看更多上传" accumulates pages. Refresh the displayed range before replacing it.
   for (let page = keepRows && props.extractionJobs ? 1 : target; page <= lastPage; page++) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize.value), studentId })
-    const result = await (await apiFetch(`/api/pending/list?${params}`)).json()
+    const result = await (await apiFetch(`/api/pending/list?${params}`, { signal })).json()
     if (!current() || selectedStudent.value?.id !== studentId) return
     if (!result.success) throw new Error('Upload records unavailable')
     rows.push(...(result.data || []))
@@ -551,7 +560,7 @@ const loadPendingRecords = async (append = false, keepRows = false, current = ()
   recordList.value = Array.from(byId.values())
   totalCount.value = total
   totalPages.value = pages
-  await checkPendingStatuses(records, current)
+  await checkPendingStatuses(records, current, signal)
 }
 
 /**
@@ -559,7 +568,7 @@ const loadPendingRecords = async (append = false, keepRows = false, current = ()
  * 是否仍存在。只移除已不存在的记录（老师处理完后记录会被删除），避免用户看到僵尸条目；
  * completed 表示 AI 已识别、等待老师确认，必须保留。
  */
-const checkPendingStatuses = async (records = recordList.value, current = () => true) => {
+const checkPendingStatuses = async (records = recordList.value, current = () => true, signal?: AbortSignal) => {
   const pendingItems = records.filter(
     r => r.status !== 'returned'
   )
@@ -569,6 +578,7 @@ const checkPendingStatuses = async (records = recordList.value, current = () => 
     const params = new URLSearchParams()
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
     const response = await apiFetch(`/api/pending/batch-status?${params}`, {
+      signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: pendingItems.map(r => r.id) })
@@ -615,7 +625,7 @@ const mapMistakeRecord = (item: RecordItem): RecordItem => ({
   failReason: undefined,
 })
 
-const loadMistakeRecords = async (current: () => boolean) => {
+const loadMistakeRecords = async (current: () => boolean, signal: AbortSignal) => {
   if (!selectedStudent.value?.id) {
     showToast('请先选择学生', 'warning', 3000)
     recordList.value = []
@@ -633,7 +643,7 @@ const loadMistakeRecords = async (current: () => boolean) => {
   params.append('studentId', selectedStudent.value.id)
   if (props.examId) params.set('examId', props.examId)
 
-  const response = await apiFetch(`/api/mistake/list?${params}`)
+  const response = await apiFetch(`/api/mistake/list?${params}`, { signal })
   const result = await response.json()
 
   if (!current()) return

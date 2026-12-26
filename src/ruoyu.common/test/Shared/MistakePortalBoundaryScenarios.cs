@@ -174,7 +174,7 @@ public abstract class MistakePortalBoundaryScenarios
         services.AddHttpClient<IMistakeHttpClient, MistakeHttpClient>().ConfigurePrimaryHttpMessageHandler(() => wire);
         services.RemoveAll<IStudentHttpClient>(); services.AddSingleton(student.Object);
 #if !BOUNDARY_USER
-        var resolver = new Mock<ISubjectResolver>(); resolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(new List<int> { 1, 2 });
+        var resolver = new Mock<ISubjectResolver>(); resolver.Setup(r => r.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync(new List<int> { 1, 2 });
         services.RemoveAll<ISubjectResolver>(); services.AddSingleton(resolver.Object);
 #endif
         services.AddSingleton<IStartupFilter, BoundaryAbortFilter>();

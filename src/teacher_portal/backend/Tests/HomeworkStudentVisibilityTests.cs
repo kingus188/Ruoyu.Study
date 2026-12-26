@@ -35,7 +35,7 @@ public class HomeworkStudentVisibilityTests
             Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
         _studentFetcher = new Mock<IStudentInfoFetcher>();
         _subjectResolver = new Mock<ISubjectResolver>();
-        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([2]);
+        _subjectResolver.Setup(r => r.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([2]);
         _proxy = new RecordingHomeworkProxy();
         _controller = new HomeworkController(
             _proxy,
@@ -44,7 +44,7 @@ public class HomeworkStudentVisibilityTests
             _subjectResolver.Object,
             Mock.Of<IStudentHttpClient>());
 
-        _teacherDb.Setup(service => service.IsTeacherByUserId(TeacherId.ToString())).Returns(true);
+        _teacherDb.Setup(service => service.IsTeacherByUserIdAsync(TeacherId.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(
@@ -57,8 +57,8 @@ public class HomeworkStudentVisibilityTests
     [Fact]
     public async Task Create_NormalHomework_ForwardsAssignmentInstructions()
     {
-        _subjectResolver.Setup(resolver => resolver.GetSubjectIds(It.IsAny<ClaimsPrincipal>()))
-            .Returns(new List<int> { 1 });
+        _subjectResolver.Setup(resolver => resolver.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<int> { 1 });
         _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
         SetRequestBody("""
@@ -123,7 +123,7 @@ public class HomeworkStudentVisibilityTests
         _proxy.Paths.Should().BeEmpty();
 
         var id = Guid.NewGuid();
-        _subjectResolver.Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns([3]);
+        _subjectResolver.Setup(r => r.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync([3]);
         _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);
         (await _controller.Get(id, default)).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
         _proxy.NextResponse = HomeworkDetailResponse(id, "student-1", TeacherId);

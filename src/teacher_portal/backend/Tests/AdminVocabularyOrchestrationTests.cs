@@ -70,8 +70,8 @@ public class AdminVocabularyOrchestrationTests
 
     private void SetupTeacher(string userId, List<int> subjects, List<StudentInfo> students)
     {
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(userId)).Returns(true);
-        _mockSubjectResolver.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _mockSubjectResolver.Setup(s => s.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync(subjects);
         _mockStudentFetcher.Setup(f => f.FetchAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(students);
     }
 
@@ -179,7 +179,7 @@ public class AdminVocabularyOrchestrationTests
     public async Task Assign_NonTeacher_Forbidden_NoDownstreamCalls()
     {
         SetTeacherUser(NonTeacherUserId);
-        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserIdAsync(NonTeacherUserId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         SetRequestBody(AssignBody(EnglishSubjectStudentId));
 
         var result = await _controller.AssignAsync(CancellationToken.None);

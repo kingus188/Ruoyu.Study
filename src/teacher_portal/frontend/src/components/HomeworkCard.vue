@@ -75,7 +75,7 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
-import type { HomeworkListItem, StudentProgress } from '@/composables/useHomework'
+import type { HomeworkCardDetail, HomeworkCardProgress } from '@/composables/useHomework'
 import { getSubjectClass } from '@shared/utils/record'
 import { dayLabel, momentLabel } from '@shared/utils/dateTime'
 import type { NudgeRequest } from '@/composables/useNudge'
@@ -83,10 +83,8 @@ import NudgeButton from './NudgeButton.vue'
 
 const props = defineProps<{
   item: RecordItem
-  /** Submitted or reviewed detail, read in the background; absent until then. */
-  detail?: HomeworkListItem['detail']
-  /** The current student's check-in progress, read in the background. */
-  progress?: StudentProgress
+  detail?: HomeworkCardDetail
+  progress?: HomeworkCardProgress
   studentName?: string
   /** 催一下 for a normal homework still waiting for the student. */
   nudge?: NudgeRequest | null
@@ -158,7 +156,7 @@ const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
 const submissionText = computed(() => {
-  const count = new Set(props.detail?.imagePaths ?? []).size
+  const count = props.detail?.imageCount ?? new Set(props.detail?.imagePaths ?? []).size
   return count > 0 ? `已提交 ${count} 张图片` : '已提交'
 })
 const submittedText = computed(() => {

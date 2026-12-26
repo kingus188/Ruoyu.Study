@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.MistakeBff.HttpClients;
 
 namespace WebApi.Services;
 
@@ -20,6 +21,8 @@ public sealed class HomeworkProxyService
         _httpClientFactory = httpClientFactory;
         _httpContextAccessor = httpContextAccessor;
     }
+
+    public IActionResult WorksheetFile(string path) => HomeworkFileResult.Worksheet(_httpClientFactory, path);
 
     /// <summary>
     /// Forwards a request and appends the query string from the current HttpContext.

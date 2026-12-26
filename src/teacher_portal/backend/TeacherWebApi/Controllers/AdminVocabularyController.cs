@@ -404,12 +404,12 @@ public class AdminVocabularyController : ControllerBase
             return new RequestGate { Error = ErrorResult(403, "VOCAB_FORBIDDEN", "无法识别教师身份") };
         }
 
-        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+        if (!await _teacherDb.IsTeacherByUserIdAsync(teacherId.Value.ToString(), ct))
         {
             return new RequestGate { Error = ErrorResult(403, "VOCAB_FORBIDDEN", "当前账号不具备教师权限") };
         }
 
-        var allowedSubjects = _subjectResolver.GetSubjectIds(User);
+        var allowedSubjects = await _subjectResolver.GetSubjectIdsAsync(User, ct);
         if (!allowedSubjects.Contains(EnglishSubject))
         {
             return new RequestGate { Error = ErrorResult(403, "VOCAB_FORBIDDEN", "当前教师未授权英语学科") };

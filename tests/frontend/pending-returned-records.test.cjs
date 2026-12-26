@@ -43,7 +43,7 @@ function harness(portal) {
       if (url.startsWith('/api/image/upload')) { uploads.push({ url, body: init.body }); throw new Error('Unexpected legacy upload') }
       if (url.includes('check-teacher')) return json({ isTeacher: false })
       if (url.includes('/api/pending/list')) return json({ success: true, data: listed.map(r => ({ ...r })), total: listed.length, totalPages: 1 })
-      if (url.includes('/api/pending/batch-status')) { const body = JSON.parse(init.body); checked.push(body.ids); return batch(body) }
+      if (url.includes('/api/pending/batch-status')) { const body = JSON.parse(init.body); checked.push(body.ids); return batch(body, init.signal) }
       return json(loginData)
     },
   })
@@ -78,6 +78,28 @@ function harness(portal) {
   return { auth, checked, records, uploads, toasts, setBatch: fn => { batch = fn }, stop: () => scope.stop(),
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
 }
+
+test('refresh cancels the previous status read and ignores late deletions', async () => {
+  const h = harness('user')
+  try {
+    await h.login()
+    const ui = h.records()
+    let finish, oldSignal
+    h.setBatch((body, signal) => new Promise(resolve => {
+      oldSignal = signal
+      finish = () => resolve(json({ success: true, data: body.ids.map(id => ({ id, exists: false })) }))
+    }))
+    const old = ui.loadRecords()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(oldSignal.aborted, false)
+    h.setBatch(body => json({ success: true, data: body.ids.map(id => ({ id, exists: true })) }))
+    await ui.loadRecords()
+    assert.equal(oldSignal.aborted, true)
+    finish()
+    await old
+    assert.equal(ui.recordList.value.length, listed.length)
+  } finally { h.stop() }
+})
 
 test('failed and returned uploads open the complete-set picker without mutating Student history', async () => {
   const h = harness('user')

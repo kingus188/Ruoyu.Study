@@ -5,7 +5,7 @@ namespace TeacherWebApi.Services;
 
 /// <summary>
 /// <see cref="IRoleStore"/> adapter for teacher_portal. Wraps the existing
-/// <see cref="TeacherDbService"/> (synchronous, in-process) and exposes it through
+/// <see cref="TeacherDbService"/> and exposes it through
 /// the shared async interface consumed by <c>PortalSsoControllerBase</c>.
 /// </summary>
 public sealed class TeacherRoleStore : IRoleStore
@@ -18,9 +18,9 @@ public sealed class TeacherRoleStore : IRoleStore
     }
 
     public Task<bool> IsRoleByUserIdAsync(string userId, CancellationToken ct = default)
-        => Task.FromResult(_teacherDb.IsTeacherByUserId(userId));
+        => _teacherDb.IsTeacherByUserIdAsync(userId, ct);
 
     public Task<bool> IsRoleByPhoneAsync(string phone, CancellationToken ct = default)
-        => Task.FromResult(_teacherDb.IsTeacherByPhone(phone));
+        => _teacherDb.IsTeacherByPhoneAsync(phone, ct);
 
 }

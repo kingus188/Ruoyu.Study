@@ -19,7 +19,7 @@ const vueFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(ent
   return entry.isDirectory() ? vueFiles(full) : entry.name.endsWith('.vue') ? [full] : []
 })
 
-const sharedCss = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/styles/ink-paper.css'), 'utf8')
+const sharedCss = fs.readFileSync(path.join(root, 'src/ruoyu.common/frontend/shared/styles/ink-paper.css'), 'utf8').replace(/\r\n/g, '\n')
 
 test('every portal disclosure hides the browser triangle', () => {
   assert.match(sharedCss, /^\.ip-disclosure::-webkit-details-marker \{ display: none; \}/m)

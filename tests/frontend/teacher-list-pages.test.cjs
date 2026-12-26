@@ -33,7 +33,7 @@ const homework = [
 ]
 const plan = (id, status) => ({ id, studentId: 'student-a', bookId: 'book', unitIds: ['u1', 'u2'], dailyNewWords: 20, controller: 'Teacher', status, totalWords: 360, version: 1 })
 
-function harness({ readMistakeCount } = {}) {
+function harness({ readMistakeCount, summaries = false } = {}) {
   const session = new Map()
   const storage = new Map(), cache = new Map(), requests = [], held = []
   let holdExtras = false, manage = true, calendar = null, failList = false
@@ -57,7 +57,8 @@ function harness({ readMistakeCount } = {}) {
         const statusCounts = scoped
           .filter(item => item.homeworkType === 'Normal')
           .reduce((counts, item) => ({ ...counts, [item.status]: (counts[item.status] ?? 0) + 1 }), {})
-        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId') })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
+        return json({ success: true, data: { items: rows.map(item => ({ ...item, studentId: params.get('studentId'),
+          ...(summaries ? { submittedDays: 0, submissionSummary: { imageCount: 2, gradeValue: 92 } } : {}) })), statusCounts, pageMeta: { totalCount: rows.length, totalPages: 1 } } })
       }
       const extra = () => {
         const detail = url.match(/\/api\/homework\/([^/?]+)$/)
@@ -184,7 +185,7 @@ test('confirmed cards are visible while subject counts are pending, then the fil
 test('a late count failure from the previous student preserves the current cards and counts', async () => {
   let failOldCount
   const h = harness({ readMistakeCount: (params, total) => {
-    if (params.get('studentId') === 'student-a' && params.get('subject') === '2') {
+    if (params.get('studentId') === 'student-a' && params.get('subject') === '3') {
       return new Promise(resolve => { failOldCount = () => resolve(json({ success: false })) })
     }
     return json({ success: true, total })
@@ -220,7 +221,7 @@ test('the 错题本 shows counted filters, a subject heading and compact cards w
 
     const counts = h.requests.filter(url => url.includes('/api/mistake/list') && new URL(url, 'http://fixture').searchParams.get('pageSize') === '1').map(url => new URL(url, 'http://fixture').searchParams)
     assert.ok(counts.every(params => params.get('studentId') === 'student-a'), 'counts follow the current student')
-    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['2', '3'])
+    assert.deepEqual(counts.map(params => params.get('subject')).sort(), ['3'])
 
     view.classed('subject-tag-btn')[1].props.onClick(); await settle()
     view = book.render()
@@ -249,6 +250,19 @@ test('while a first page is on its way, the totals read as unknown instead of ze
     await boardReading; await settle()
     view = board.render()
     assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
+  } finally { h.stop() }
+})
+
+test('the homework list renders submission summaries and zero check-in days without follow-up requests', async () => {
+  const h = harness({ summaries: true })
+  try {
+    await h.login(); await h.enums()
+    const board = h.board()
+    await board.ui.loadRecords(); await settle()
+    assert.equal(board.ui.homeworkDetails.value['hw-reviewed'].gradeValue, 92)
+    assert.equal(board.ui.homeworkDetails.value['hw-submitted'].imageCount, 2)
+    assert.equal(board.ui.homeworkProgress.value['hw-checkin'].actualDays, 0)
+    assert.equal(h.requests.some(url => /\/api\/homework\/[^/?]+$/.test(url) || url.includes('students-progress')), false)
   } finally { h.stop() }
 })
 

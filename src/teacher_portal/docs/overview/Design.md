@@ -55,6 +55,12 @@ The following shared libraries provide the teacher review and lookup endpoints.
 |--------|------|--------|
 | `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 个端点：审核/查看/重分析/退回）+ gRPC Client + DTO | teacher_portal |
 
+### Concurrent teacher administration
+
+A grant saves the account and its subjects together. In PostgreSQL a subject replacement locks the teacher account before reading its existing subjects in a separate statement. Concurrent replacements for one account therefore leave one complete submitted set. The lock does not span an identity service request.
+
+To run `TeacherConcurrencyTests`, set `TEACHER_CONCURRENCY_TEST_CONNECTION` to an isolated PostgreSQL test cluster with database creation rights. The test creates and removes a uniquely named database and checks twelve simultaneous replacements.
+
 ### ISubjectResolver 接口
 
 教师端原 `MistakeController.GetTeacherSubjects()` 强耦合 `TeacherDbService`。重构为接口由各 Portal 自行实现：
@@ -62,7 +68,7 @@ The following shared libraries provide the teacher review and lookup endpoints.
 ```csharp
 public interface ISubjectResolver
 {
-    List<int> GetSubjectIds(ClaimsPrincipal user);
+    Task<List<int>> GetSubjectIdsAsync(ClaimsPrincipal user, CancellationToken ct);
 }
 ```
 

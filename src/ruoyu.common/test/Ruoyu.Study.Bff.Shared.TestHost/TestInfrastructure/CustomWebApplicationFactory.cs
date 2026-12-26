@@ -20,8 +20,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public CustomWebApplicationFactory()
     {
         MockSubjectResolver
-            .Setup(r => r.GetSubjectIds(It.IsAny<ClaimsPrincipal>()))
-            .Returns(TestSubjectResolver.DefaultSubjects);
+            .Setup(r => r.GetSubjectIdsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TestSubjectResolver.DefaultSubjects);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

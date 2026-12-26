@@ -35,7 +35,7 @@ public class ImageUploadController : ControllerBase
         IFormCollection form;
         try
         {
-            form = await Request.ReadFormAsync();
+            form = await Request.ReadFormAsync(HttpContext.RequestAborted);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
@@ -57,11 +57,8 @@ public class ImageUploadController : ControllerBase
         try
         {
             using var stream = file.OpenReadStream();
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            var imageData = ms.ToArray();
-
-            var result = await _studentClient.StageImageAsync(imageData, file.ContentType ?? "image/jpeg");
+            var result = await _studentClient.StageImageAsync(
+                stream, file.ContentType ?? "image/jpeg", HttpContext.RequestAborted);
 
             if (!result.Success)
             {
@@ -73,9 +70,13 @@ public class ImageUploadController : ControllerBase
 
             return Ok(new { partId, ossPath = result.StagingPath, size = file.Length });
         }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "上传片段保存失败");
+            _logger.LogWarning(ex, "Failed to stage image");
             return BadRequest(new { success = false, message = "图片保存失败，请重试" });
         }
     }

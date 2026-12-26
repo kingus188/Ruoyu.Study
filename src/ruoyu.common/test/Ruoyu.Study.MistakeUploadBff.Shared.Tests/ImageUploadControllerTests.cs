@@ -69,7 +69,7 @@ public class ImageUploadControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.StageImageAsync(
-                It.IsAny<byte[]>(),
+                It.IsAny<Stream>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StageImageResult

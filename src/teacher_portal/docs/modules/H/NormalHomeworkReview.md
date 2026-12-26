@@ -1,7 +1,7 @@
 # 一次性作业查询与批阅
 
 - 教师作业本统一调用 `GET /api/homework?studentId=...`；BFF 从 JWT 识别当前教师，并通过 Student 服务确认该教师管辖所选学生后，Homework 按学生返回 Normal 单项及 PeriodicCheckIn 摘要。任务可见性不再按创建教师隔离：共同管辖同一学生的教师可以看到彼此指派的任务。
-- 作业页不按学科过滤，按当前已加载的一页显示“待批阅 / 进行中 / 已批阅”分组与带数量的状态筛选；审核、错题页选择的学科不影响作业列表。创建及打卡合同见[教师作业任务](./Homework.md)。
+- The board filters by an assigned subject and groups the current page by status. Each authorized list item can carry a submission summary or the selected student's check-in day count. [Card summaries](../../../frontend/docs/frontend-spec.md#41-作业本任务卡片) include a compatibility fallback for earlier Homework versions. Full images and annotations remain on the detail route. See [teacher assignments](./Homework.md).
 - 点击 PeriodicCheckIn 打开进度面板；点击 Normal 打开详情/批阅弹窗。
 - Normal detail uses a single-column drawer with a 760px desktop maximum. The drawer header is the homework's title with compact student, subject, status and grading tags (matching the edit header) and the deadline. The body holds requirements/attachments and actual submission content. It omits the old metadata grid, repeated pending/grade explanations, absent submission timestamps, zero-image counts and empty review placeholders. Valid submission time appears beside the submission heading; comments-only and legacy submissions remain visible, as does a genuine score of zero. Submitted thumbnails retain annotations and three columns. The fixed footer keeps only the review action, permission-driven; annotation entry is clicking a submitted thumbnail (`canManage`), with no separate footer button. See the [frontend specification](../../../frontend/docs/frontend-spec.md#42-通用作业详情).
 - 有管理权时，点击缩略图进入该图片的在线批改编辑器并加载原图；无管理权时使用 `ImagePreview` 只读查看原图。详情页当前图片索引与编辑器索引保持同步：从非第一张图片进入时，编辑器必须定位到同一张；编辑器内切换图片后也保留该位置。

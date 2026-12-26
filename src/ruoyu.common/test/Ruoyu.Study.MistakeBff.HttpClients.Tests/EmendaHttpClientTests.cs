@@ -396,6 +396,25 @@ public sealed class EmendaHttpClientTests
         payload.RootElement.GetProperty("itemId").GetGuid().Should().Be(ItemId);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(4194305)]
+    public async Task DisplayImageRejectsIncorrectDeclaredLengthAsync(long declared)
+    {
+        using var handler = new Handler(_ =>
+        {
+            var content = new ByteArrayContent([255, 216, 255, 217]);
+            content.Headers.ContentType = new("image/jpeg");
+            content.Headers.ContentLength = declared;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() =>
+            CreateClient(http, Options()).ReadMistakeImageAsync(ItemId, 0, "small"));
+        error.StatusCode.Should().Be(502);
+    }
+
     [Fact]
     public async Task DisplaySizes_UseTheClosedVocabulary_AndBoundTypedVariantBytes()
     {

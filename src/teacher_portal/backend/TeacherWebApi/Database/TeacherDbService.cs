@@ -22,18 +22,18 @@ public class TeacherDbService
         return db.TeacherAccounts.Any(t => t.UserId == userId && t.StudentPortalEnabled);
     }
 
-    public virtual bool SetStudentPortalAccess(string userId, bool enabled)
+    public async Task<bool> SetStudentPortalAccessAsync(string userId, bool enabled, CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var teacher = db.TeacherAccounts.SingleOrDefault(t => t.UserId == userId);
+        var teacher = await db.TeacherAccounts.SingleOrDefaultAsync(t => t.UserId == userId, ct);
         if (teacher == null) return false;
         teacher.StudentPortalEnabled = enabled;
         db.Entry(teacher).Property(t => t.StudentPortalEnabled).IsModified = true;
         teacher.UpdatedAt = DateTimeOffset.UtcNow;
         try
         {
-            db.SaveChanges();
+            await db.SaveChangesAsync(ct);
             return true;
         }
         catch (DbUpdateConcurrencyException)
@@ -41,6 +41,28 @@ public class TeacherDbService
             // The teacher record was removed or linked to another account.
             return false;
         }
+    }
+
+    public virtual async Task<bool> IsTeacherByUserIdAsync(string userId, CancellationToken ct)
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        return await db.TeacherAccounts.AnyAsync(t => t.UserId == userId, ct);
+    }
+
+    public virtual async Task<bool> IsTeacherByPhoneAsync(string phone, CancellationToken ct)
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        return await db.TeacherAccounts.AnyAsync(t => t.Phone == phone, ct);
+    }
+
+    public virtual async Task<List<int>> GetSubjectsByUserIdAsync(string userId, CancellationToken ct)
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        return await db.TeacherSubjects.Where(s => s.Teacher.UserId == userId)
+            .Select(s => s.Subject).ToListAsync(ct);
     }
 
     public virtual bool IsTeacherByPhone(string phone)
@@ -58,24 +80,24 @@ public class TeacherDbService
     }
 
     /// <summary>Which of the given account ids already are teachers, in one query.</summary>
-    public virtual HashSet<string> GetTeacherUserIds(IReadOnlyCollection<string> userIds)
+    public virtual async Task<HashSet<string>> GetTeacherUserIdsAsync(IReadOnlyCollection<string> userIds, CancellationToken ct)
     {
         if (userIds.Count == 0) return [];
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        return db.TeacherAccounts.Where(t => t.UserId != null && userIds.Contains(t.UserId)).Select(t => t.UserId!).ToHashSet();
+        return await db.TeacherAccounts.Where(t => t.UserId != null && userIds.Contains(t.UserId)).Select(t => t.UserId!).ToHashSetAsync(ct);
     }
 
     public virtual void UpdateUserId(string phone, string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = db.TeacherAccounts.Include(t => t.Subjects).FirstOrDefault(t => t.Phone == phone);
+        var account = db.TeacherAccounts.FirstOrDefault(t => t.Phone == phone);
 
         // If not found by phone, try by userId and back-fill the phone.
         if (account == null && !string.IsNullOrWhiteSpace(userId))
         {
-            account = db.TeacherAccounts.Include(t => t.Subjects).FirstOrDefault(t => t.UserId == userId);
+            account = db.TeacherAccounts.FirstOrDefault(t => t.UserId == userId);
         }
 
         if (account == null) return;
@@ -100,13 +122,13 @@ public class TeacherDbService
         }
     }
 
-    public virtual (List<TeacherAccount> Items, int Total) GetTeachersPage(
+    public virtual async Task<(List<TeacherAccount> Items, int Total)> GetTeachersPageAsync(
         string? keyword,
         int? subject,
         int page,
-        int pageSize)
+        int pageSize, CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
         var query = db.TeacherAccounts.AsNoTracking().AsQueryable();
 
@@ -124,14 +146,14 @@ public class TeacherDbService
             query = query.Where(t => t.Subjects.Any(s => s.Subject == subject.Value));
         }
 
-        var total = query.Count();
-        var items = query
+        var total = await query.CountAsync(ct);
+        var items = await query
             .Include(t => t.Subjects)
             .OrderByDescending(t => t.CreatedAt)
             .ThenByDescending(t => t.Id)
             .Skip(PageOffset.FromPage(page, pageSize))
             .Take(pageSize)
-            .ToList();
+            .ToListAsync(ct);
 
         return (items, total);
     }
@@ -140,100 +162,83 @@ public class TeacherDbService
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        return db.TeacherAccounts
+        return db.TeacherAccounts.AsNoTracking()
             .Include(t => t.Subjects)
             .FirstOrDefault(t => t.Phone == phone);
     }
 
     public virtual TeacherAccount AddTeacher(string phone, List<int> subjects, string? username = null)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = new TeacherAccount
-        {
-            Phone = phone,
-            Username = username,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        db.TeacherAccounts.Add(account);
-        db.SaveChanges();
-
-        foreach (var subject in subjects)
-        {
-            var teacherSubject = new TeacherSubject
-            {
-                TeacherId = account.Id,
-                Subject = subject,
-                CreatedAt = DateTimeOffset.UtcNow
-            };
-            db.TeacherSubjects.Add(teacherSubject);
-        }
-        db.SaveChanges();
-
-        account.Subjects = db.TeacherSubjects.Where(s => s.TeacherId == account.Id).ToList();
-        return account;
-    }
+        => CreateAccount(null, phone, username, subjects);
 
     public virtual TeacherAccount? GetByUserId(string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        return db.TeacherAccounts
+        return db.TeacherAccounts.AsNoTracking()
             .Include(t => t.Subjects)
             .FirstOrDefault(t => t.UserId == userId);
     }
 
     public virtual TeacherAccount AddTeacherByUserId(string userId, List<int> subjects, string? phone = null, string? username = null)
+        => CreateAccount(userId, phone ?? string.Empty, username, subjects);
+
+    private TeacherAccount CreateAccount(string? userId, string phone, string? username, List<int> subjects)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = new TeacherAccount
-        {
-            UserId = userId,
-            Phone = phone ?? string.Empty,
-            Username = username,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
+        var account = new TeacherAccount { UserId = userId, Phone = phone, Username = username, CreatedAt = DateTimeOffset.UtcNow };
+        ApplySubjects(account, subjects);
         db.TeacherAccounts.Add(account);
         db.SaveChanges();
-
-        foreach (var subject in subjects)
-        {
-            var teacherSubject = new TeacherSubject
-            {
-                TeacherId = account.Id,
-                Subject = subject,
-                CreatedAt = DateTimeOffset.UtcNow
-            };
-            db.TeacherSubjects.Add(teacherSubject);
-        }
-        db.SaveChanges();
-
-        account.Subjects = db.TeacherSubjects.Where(s => s.TeacherId == account.Id).ToList();
         return account;
     }
 
-    public virtual bool RemoveTeacherByUserId(string userId)
+    public async Task<(TeacherAccount? Account, bool PhoneInUse)> GrantAsync(
+        string userId, string phone, string? username, List<int> subjects, CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = db.TeacherAccounts.FirstOrDefault(t => t.UserId == userId);
+        var matches = await db.TeacherAccounts.Include(t => t.Subjects)
+            .Where(t => t.UserId == userId || t.Phone == phone).ToListAsync(ct);
+        if (matches.Any(t => t.UserId == userId)) return (null, false);
+        var account = matches.SingleOrDefault();
+        if (account == null)
+        {
+            account = new TeacherAccount { Phone = phone, Username = username, CreatedAt = DateTimeOffset.UtcNow };
+            db.TeacherAccounts.Add(account);
+        }
+        else if (!string.IsNullOrWhiteSpace(account.UserId)) return (null, true);
+
+        // UserId is a concurrency token. A competing legacy link must abort the subject changes too.
+        account.UserId = userId;
+        account.StudentPortalEnabled = false;
+        ApplySubjects(account, subjects);
+        await db.SaveChangesAsync(ct);
+        return (account, false);
+    }
+
+    public async Task<bool> RemoveTeacherByUserIdAsync(string userId, CancellationToken ct)
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var account = await db.TeacherAccounts.FirstOrDefaultAsync(t => t.UserId == userId, ct);
         if (account == null) return false;
         db.TeacherAccounts.Remove(account);
-        db.SaveChanges();
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
         return true;
     }
 
-    public virtual bool RemoveTeacher(string phone)
+    public async Task<bool?> RevokeLegacyAsync(string phone, CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = db.TeacherAccounts.FirstOrDefault(t => t.Phone == phone);
-        if (account == null) return false;
+        var account = await db.TeacherAccounts.SingleOrDefaultAsync(t => t.Phone == phone, ct);
+        if (account == null) return null;
+        if (!string.IsNullOrWhiteSpace(account.UserId)) return false;
         db.TeacherAccounts.Remove(account);
-        db.SaveChanges();
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
         return true;
     }
 
@@ -248,7 +253,7 @@ public class TeacherDbService
         return subjects;
     }
 
-    public virtual TeacherAccount? SetSubjectsByUserId(string userId, List<int> subjects)
+    public async Task<TeacherAccount?> SetSubjectsByUserIdAsync(string userId, List<int> subjects, CancellationToken ct)
     {
         foreach (var s in subjects)
         {
@@ -259,41 +264,29 @@ public class TeacherDbService
             }
         }
 
-        using var scope = _serviceProvider.CreateScope();
+        await using var scope = _serviceProvider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-        var account = db.TeacherAccounts
-            .Include(t => t.Subjects)
-            .FirstOrDefault(t => t.UserId == userId);
+        // Serialize replacements per account across replicas. Read subjects in a second statement
+        // so a waiter sees the preceding writer's committed set under READ COMMITTED.
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        var account = transaction == null
+            ? await db.TeacherAccounts.SingleOrDefaultAsync(t => t.UserId == userId, ct)
+            : await db.TeacherAccounts.FromSql($"SELECT * FROM teacher_accounts WHERE user_id = {userId} FOR UPDATE")
+                .SingleOrDefaultAsync(ct);
         if (account == null) return null;
+        await db.Entry(account).Collection(t => t.Subjects).LoadAsync(ct);
+        ApplySubjects(account, subjects);
+        await db.SaveChangesAsync(ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
+        return account;
+    }
 
-        var existingSubjects = account.Subjects.Select(s => s.Subject).ToHashSet();
-        var newSubjects = subjects.ToHashSet();
-
-        var toRemove = account.Subjects.Where(s => !newSubjects.Contains(s.Subject)).ToList();
-        foreach (var s in toRemove)
-        {
-            db.TeacherSubjects.Remove(s);
-        }
-
-        foreach (var subject in subjects)
-        {
-            if (!existingSubjects.Contains(subject))
-            {
-                var teacherSubject = new TeacherSubject
-                {
-                    TeacherId = account.Id,
-                    Subject = subject,
-                    CreatedAt = DateTimeOffset.UtcNow
-                };
-                db.TeacherSubjects.Add(teacherSubject);
-            }
-        }
-
+    private static void ApplySubjects(TeacherAccount account, List<int> subjects)
+    {
+        var missing = subjects.ToHashSet();
+        account.Subjects.RemoveAll(s => !missing.Remove(s.Subject));
         account.UpdatedAt = DateTimeOffset.UtcNow;
-        db.SaveChanges();
-
-        return db.TeacherAccounts
-            .Include(t => t.Subjects)
-            .FirstOrDefault(t => t.Id == account.Id);
+        foreach (var subject in missing)
+            account.Subjects.Add(new TeacherSubject { Subject = subject, CreatedAt = account.UpdatedAt });
     }
 }

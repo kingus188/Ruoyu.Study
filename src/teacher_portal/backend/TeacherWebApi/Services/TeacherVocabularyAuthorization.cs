@@ -24,7 +24,7 @@ public sealed class TeacherVocabularyAuthorization(
         try
         {
             ct.ThrowIfCancellationRequested();
-            if (!teachers.IsTeacherByUserId(teacher.ToString()) || !subjects.GetSubjectIds(user).Contains(3))
+            if (!await teachers.IsTeacherByUserIdAsync(teacher.ToString(), ct) || !(await subjects.GetSubjectIdsAsync(user, ct)).Contains(3))
                 return (Forbidden(), []);
             var managed = await students.FetchAsync(teacher.ToString(), ct);
             ct.ThrowIfCancellationRequested();

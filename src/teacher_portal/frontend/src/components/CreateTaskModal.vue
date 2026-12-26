@@ -384,10 +384,9 @@
 </template>
 
 <script setup lang="ts">
-import WorksheetPicker from './WorksheetPicker.vue'
 import AssignmentAttachmentEditor, { type AssignmentDraft } from './AssignmentAttachmentEditor.vue'
 
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, defineAsyncComponent, h, watch, onUnmounted } from 'vue'
 import { vGlide } from '@shared/utils/glide'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
@@ -412,6 +411,13 @@ import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 import VocabularyLearningStatus from './VocabularyLearningStatus.vue'
 import type { LearningStatusView } from '@/types/vocabularyWords'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
+
+// Load the catalog and its math renderer only when the normal assignment form opens.
+const WorksheetPicker = defineAsyncComponent({
+  loader: () => import('./WorksheetPicker.vue'),
+  loadingComponent: () => h('p', { role: 'status' }, '正在加载题库…'),
+  errorComponent: () => h('p', { role: 'alert' }, '题库加载失败，请刷新页面后重试'),
+})
 
 const props = defineProps<{
   visible: boolean

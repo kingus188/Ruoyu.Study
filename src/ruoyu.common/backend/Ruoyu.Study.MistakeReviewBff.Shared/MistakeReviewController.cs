@@ -39,8 +39,6 @@ public class MistakeReviewController : ControllerBase
         this.worksheetOutcomes = worksheetOutcomes;
     }
 
-    private List<int> GetReviewerSubjects() => _subjectResolver.GetSubjectIds(User);
-
     // Item-level endpoints deny staff who are not assigned to the item's subject (IKMFVO).
     private ObjectResult SubjectForbidden()
         => StatusCode(StatusCodes.Status403Forbidden, new
@@ -65,7 +63,7 @@ public class MistakeReviewController : ControllerBase
             });
         }
 
-        var reviewerSubjects = GetReviewerSubjects();
+        var reviewerSubjects = await _subjectResolver.GetSubjectIdsAsync(User, cancellationToken);
         if (reviewerSubjects.Count == 0)
         {
             return Ok(new MistakeListResponse
@@ -170,7 +168,7 @@ public class MistakeReviewController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         var display = Ruoyu.Study.MistakeBff.HttpClients.Emenda.EmendaImageSize.Normalize(size);
         if (display is null) return BadRequest();
-        var subjects = GetReviewerSubjects();
+        var subjects = await _subjectResolver.GetSubjectIdsAsync(User, ct);
         if (subjects.Count == 0) return SubjectForbidden();
         try
         {
@@ -208,7 +206,7 @@ public class MistakeReviewController : ControllerBase
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var reviewerSubjects = GetReviewerSubjects();
+        var reviewerSubjects = await _subjectResolver.GetSubjectIdsAsync(User, cancellationToken);
         if (reviewerSubjects.Count == 0)
             return SubjectForbidden();
 

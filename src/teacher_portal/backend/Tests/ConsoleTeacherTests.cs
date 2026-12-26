@@ -122,6 +122,12 @@ public sealed class ConsoleTeacherTests : IDisposable
             Assert.Equal([2], (await Body(linked)).GetProperty("data").GetProperty("subjects").EnumerateArray().Select(s => s.GetInt32()));
         }
         Assert.Equal(Account, store.GetByPhone("13800000009")!.UserId);
+        Assert.Equal([2], await store.GetSubjectsByUserIdAsync(Account, default));
+        using var stopped = new CancellationTokenSource();
+        stopped.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.SetSubjectsByUserIdAsync(Account, [1, 3], stopped.Token));
+        Assert.Equal([2], await store.GetSubjectsByUserIdAsync(Account, default));
 
         const string other = "cccccccc-cccc-cccc-cccc-cccccccccccc";
         _factory.Identity.Respond = _ => Json(new[] { new { userId = other, username = "x", phone = "13800000009", isActive = true } });

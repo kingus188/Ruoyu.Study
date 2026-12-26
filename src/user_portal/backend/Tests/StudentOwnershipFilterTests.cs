@@ -169,7 +169,7 @@ public class StudentOwnershipFilterTests : TestBase
     {
         SetupAuthenticatedClient();
         Factory.MockStudentClient
-            .Setup(c => c.StageImageAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(c => c.StageImageAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StageImageResult { Success = true, StagingPath = "uploads/staging/abc123/upload.jpg" });
         using var form = new MultipartFormDataContent();
         var image = new ByteArrayContent(new byte[] { 1, 2, 3, 4 });
