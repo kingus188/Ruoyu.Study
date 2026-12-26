@@ -50,7 +50,7 @@
 
       <!-- The outcome leads once the teacher has reviewed, so phones see it without scrolling. -->
       <div v-if="showReview" class="detail-section review-section">
-        <h3 class="section-heading">
+        <h3 class="ip-group-title section-heading">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           教师批阅
         </h3>
@@ -60,7 +60,7 @@
 
       <!-- A check-in task is mostly its calendar, so it comes before the requirements. -->
       <div v-if="homework.homeworkType === 'PeriodicCheckIn'" class="detail-section">
-        <h3 class="section-heading">打卡日历</h3>
+        <h3 class="ip-group-title section-heading">打卡日历</h3>
         <CalendarGrid
           ref="calendarRef"
           :homework-id="homework.id"
@@ -70,7 +70,7 @@
       </div>
 
       <div v-if="assignmentInstructions" class="detail-section">
-        <h3 class="section-heading">作业要求</h3>
+        <h3 class="ip-group-title section-heading">作业要求</h3>
         <p class="requirements-text ip-note">{{ assignmentInstructions }}</p>
       </div>
 
@@ -78,7 +78,7 @@
 
       <!-- Submitted content -->
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
-        <h3 class="section-heading">我的提交<span v-if="homework.detail.imagePaths?.length" class="section-count">{{ normalImageCount }} 张</span></h3>
+        <h3 class="ip-group-title section-heading">我的提交<span v-if="homework.detail.imagePaths?.length" class="ip-group-count">{{ normalImageCount }} 张</span></h3>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
           <div v-for="(path, idx) in homework.detail.imagePaths" :key="idx" class="image-item">
             <HomeworkAnnotationThumbnail
@@ -615,33 +615,8 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-accent-red);
 }
 
-/* Section titles share the app's serif voice and trail a hairline, like the page sections. */
-.section-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.section-heading::after {
-  content: '';
-  flex: 1;
-  align-self: center;
-  height: 1px;
-  margin-left: 4px;
-  background: var(--color-border-subtle);
-}
-
-.section-count {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--color-text-muted);
-}
+/* Section titles take the shared group heading (ink-paper.css), flush with the text below them. */
+.section-heading { margin: 0 0 4px; padding: 0; }
 
 .submission-time time {
   font-variant-numeric: tabular-nums;

@@ -22,7 +22,7 @@
     <SkeletonCard v-if="loading" variant="detail" :count="3" />
     <div v-else-if="homework" class="content">
       <section v-if="homework.assignmentInstructions || homework.detail?.assignmentInstructions" class="assignment-section">
-        <h3>作业要求</h3>
+        <h3 class="ip-group-title">作业要求</h3>
         <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
       </section>
 
@@ -30,8 +30,7 @@
 
       <section v-if="imagePaths.length || submissionComments || submittedText" class="submission">
         <div class="section-head">
-          <h3>学生提交</h3>
-          <span v-if="imagePaths.length" class="section-count">{{ imagePaths.length }} 张</span>
+          <h3 class="ip-group-title">学生提交<span v-if="imagePaths.length" class="ip-group-count">{{ imagePaths.length }} 张</span></h3>
           <span v-if="submittedText" class="submission-meta">
             <time class="submission-time" :datetime="homework.detail?.submittedAt" :title="exactLabel(homework.detail?.submittedAt)" :aria-label="`提交时间：${submittedText}`">{{ submittedText }}</time>
             <span v-if="submissionTiming" class="submission-timing" :class="`is-${submissionTiming.tone}`">{{ submissionTiming.text }}</span>
@@ -64,8 +63,7 @@
       <section v-if="homework.status === 2 || (homework.status === 3 && (canReview || reviewResultText || homework.detail?.reviewComments))" class="review-section">
         <template v-if="(homework.status === 2 || homework.status === 3) && canReview">
           <div class="section-head">
-            <h3>评语</h3>
-            <span class="section-optional">选填</span>
+            <h3 class="ip-group-title">评语<span class="ip-group-count">选填</span></h3>
             <span v-if="homework.status === 3" class="section-hint">修改后覆盖当前结果</span>
           </div>
           <div class="review-form">
@@ -428,20 +426,19 @@ const submitReview = async () => {
 
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 16px; }
-.assignment-section h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
+.content h3 { padding: 0; }
 .info-label { color: var(--color-text-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
 .review-result { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); }
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
 .text { overflow-wrap: anywhere; margin: 6px 0 0; font-size: 13px; line-height: 1.65; }
 .state { margin: 0; font-size: 13px; }
-.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 9px; }
-.section-head h3 { margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 600; }
-.section-count { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
-.section-optional { font-size: 11.5px; color: var(--color-text-muted); }
-.section-hint { margin-left: auto; font-size: 11.5px; color: var(--color-text-muted); }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-bottom: 9px; }
+/* The heading's hairline runs up to whatever closes the row. */
+.section-head h3 { flex: 1; }
+.section-hint { font-size: 11.5px; color: var(--color-text-muted); }
 .review-result { display: flex; flex-direction: column; gap: 8px; }
 .review-result p { margin: 0; }
-.submission-meta { display: inline-flex; align-items: baseline; gap: 8px; margin-left: auto; }
+.submission-meta { display: inline-flex; align-items: baseline; gap: 8px; }
 .submission-time { font-size: 11px; line-height: 1.6; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .submission-timing { font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
 .submission-timing.is-on-time { color: var(--color-accent-green); }

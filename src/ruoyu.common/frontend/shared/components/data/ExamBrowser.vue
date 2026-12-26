@@ -62,10 +62,12 @@
           <template v-else>{{ scoreText(selected) }}</template>
         </strong>
       </header>
-      <TeacherExamScore v-if="teacherSubjects && selected.scoreToken" :key="selected.id" :exam="selected"
-        :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
       <div class="detail-body" :class="{ split: !!$slots.side }">
         <ExamGallery :exam="selected" :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
+          <template v-if="teacherSubjects && selected.scoreToken" #actions>
+            <TeacherExamScore :key="selected.id" :exam="selected"
+              :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
+          </template>
           <template v-if="$slots.editor" #editor="editor"><slot name="editor" v-bind="editor" /></template>
         </ExamGallery>
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
@@ -279,6 +281,6 @@ li + li { border-top: 1px solid var(--line); }
 @container (max-width: 420px) {
   .record { padding: 10px; gap: 8px; }
   .meta { --facts-gap: 12px; font-size: 12px; }
-  .summary strong { font-size: 15px; }
+  .summary strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
 }
 </style>

@@ -174,7 +174,7 @@ async function renderList(state) {
     if (name.endsWith('useHomeworkList')) return { useHomeworkList: () => list }
     if (name.endsWith('practice/feed')) return { usePractice: () => ({
       type: vue.ref(state.type ?? 'all'), only: vue.ref(state.type === 'practice'),
-      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []),
+      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []), state: vue.ref(state.feed ?? 'ready'),
     }) }
     if (name.endsWith('useLinkedHomework')) return { useLinkedHomework: () => vue.ref(null) }
     if (name.endsWith('.vue')) return { __esModule: true, default: stub(path.basename(name, '.vue')) }
@@ -212,6 +212,22 @@ test('group headers say when a status group continues on another page', async ()
   assert.deepEqual(filtered, [{ label: '已提交 本页 3 份，共 23 份', text: '已提交 本页 3 · 共 23' }], 'a single filtered group compares against its tab total')
   const unknown = headers(await renderList({ items: page(1, 2), statusCounts: null }))
   assert.deepEqual(unknown, [{ label: '待提交 2 份', text: '待提交 2' }], 'without range counts the header keeps the page count only')
+})
+
+test('the 错题重练 tabs show a dash until their own feed is read, never a zero or an empty state', async () => {
+  const practice = [{ id: 'p', state: 'pending', assignedAt: day(-2) + 'T12:00:00' }]
+  const counts = html => [...html.matchAll(/class="ip-tab-count[^"]*"[^>]*>([^<]*)</g)].map(match => match[1])
+  const render = (feed, rows = []) => renderList({ items: [], statusCounts: { 0: 0 }, type: 'practice', practice: rows, feed })
+  const loading = await render('loading')
+  assert.deepEqual(counts(loading), ['–', '–', '–', '–'])
+  assert.match(loading, /class="SkeletonCard"/)
+  const failed = await render('failed')
+  assert.deepEqual(counts(failed), ['–', '–', '–', '–'])
+  assert.match(text(failed), /暂时读不到错题重练 重试/)
+  assert.doesNotMatch(failed, /class="(EmptyState|SkeletonCard)"/, 'a failed read is not an empty list')
+  const ready = await render('ready', practice)
+  assert.deepEqual(counts(ready), ['1', '1', '0', '0'])
+  assert.match(await render('ready'), /class="EmptyState"/)
 })
 
 test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {

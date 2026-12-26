@@ -38,13 +38,14 @@
       </div>
     </section>
 
-    <p v-if="listError" class="ip-alert" role="alert">{{ listError }} <button type="button" @click="loadList">重试作业</button></p>
+    <p v-if="listError && !practiceOnly" class="ip-alert" role="alert">{{ listError }} <button type="button" aria-label="重试作业" @click="loadList">重试</button></p>
+    <p v-if="practiceOnly && practiceState === 'failed'" class="ip-alert" role="alert">暂时读不到错题重练 <button type="button" @click="changed">重试</button></p>
     <!-- Content -->
     <Transition name="content-fade" mode="out-in">
-      <div v-if="isLoading && !allItems.length" key="loading">
+      <div v-if="practiceOnly ? practiceState === 'loading' : isLoading && !allItems.length" key="loading">
         <SkeletonCard variant="homework-rows" :count="5" />
       </div>
-      <div v-else-if="!groupedItems.some(g=>g.items.length+g.practice.length) && !listError" key="empty">
+      <div v-else-if="!groupedItems.some(g=>g.items.length+g.practice.length) && !(practiceOnly ? practiceState === 'failed' : listError)" key="empty">
         <EmptyState
           icon="inbox"
           title="当前条件下没有作业"
@@ -104,7 +105,7 @@ import PracticeCard from '@shared/components/practice/PracticeCard.vue'
 import PracticeTypeSwitch from '@shared/components/practice/PracticeTypeSwitch.vue'
 import { usePractice } from '@shared/components/practice/feed'
 import { useAuth } from '@/composables/useAuth'
-import { day } from '@shared/components/practice/practice'
+import { changed, day } from '@shared/components/practice/practice'
 
 import { ref, computed, watch, onMounted } from 'vue'
 import { vGlide } from '@shared/utils/glide'
@@ -121,7 +122,7 @@ import { localDate, recentHomeworkRange } from '@/utils/homeworkDates'
 const { studentId, allItems, calendars, details, isLoading, listError, selectedStatus, currentPage, totalPages, totalCount, loadList, refreshPage, setStatus, goToPage,
   appliedRange, startDate, endDate, rangeError, applyDates, setRecent, statusCounts } = useHomeworkList()
 const { apiFetch } = useAuth()
-const { type: practiceType, only: practiceOnly, active: practiceFeed, practiceId, closePractice } = usePractice(
+const { type: practiceType, only: practiceOnly, active: practiceFeed, state: practiceState, practiceId, closePractice } = usePractice(
   () => studentId.value,
 )
 const practiceRows = computed(() => practiceFeed.value.filter(r =>
@@ -129,7 +130,7 @@ const practiceRows = computed(() => practiceFeed.value.filter(r =>
 const practiceFor = (status:number) => practiceRows.value.filter(r => !status ||
   (r.state === 'pending' ? 1 : ['completed','canceled'].includes(r.state) ? 3 : 2) === status)
 const countFor = (status:number) => {
-  if (!statusCounts.value && !practiceOnly.value) return null
+  if (practiceOnly.value ? practiceState.value !== 'ready' : !statusCounts.value) return null
   return (practiceOnly.value ? 0 : statusCounts.value?.[status] ?? 0) + practiceFor(status).length
 }
 const shortcuts = [{ days: 14, label: '最近 2 周' }, { days: 30, label: '最近一月' }]

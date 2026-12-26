@@ -15,7 +15,7 @@
       <input v-model="keyword" type="search" placeholder="搜索对话" aria-label="按标题搜索对话" autocomplete="off" @keydown.esc="clearKeyword">
     </div>
     <div class="tutor-history-list">
-      <p v-if="historyError" class="ip-alert" role="alert">{{ historyError }} <button type="button" :disabled="historyLoading" @click="refreshHistory">重新读取</button></p>
+      <p v-if="historyError" class="ip-alert" role="alert">{{ historyError }} <button type="button" :disabled="historyLoading" @click="refreshHistory">重试</button></p>
       <div v-if="historyLoading && !conversations.length" class="tutor-history-wait">
         <p class="tutor-sr" role="status">正在读取对话历史…</p>
         <i v-for="width in [78, 62, 84, 55]" :key="width" :style="{ width: `${width}%` }" aria-hidden="true"></i>

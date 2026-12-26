@@ -449,7 +449,8 @@ const handleClick = () => {
     padding: 13px 14px 13px 12px;
   }
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; font-size: 12px; align-self: start; margin-top: 1px; }
-  .hw-title { font-size: 15px; }
+  /* A long title takes a second line on a phone, where one line would hide what the work is. */
+  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .hw-meta { font-size: 11.5px; }
   .hw-meta { margin-left: -12px; }
   .hw-meta > *,

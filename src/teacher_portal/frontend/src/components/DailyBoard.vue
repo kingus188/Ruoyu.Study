@@ -646,7 +646,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
-/* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
+/* Six short filters: a narrow board wraps them, a phone sets them in three columns, so none hides past the edge. */
 .dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; --glide-bg: var(--color-brand); }
 .dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color .2s var(--ease-out-quart); }
 .dz-filter span { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
@@ -814,6 +814,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-nums { grid-template-columns: minmax(44px, .8fr) minmax(60px, 1.1fr) minmax(52px, 1fr) minmax(48px, .9fr) minmax(96px, 1.4fr); column-gap: 8px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .wk-row { gap: 4px; }
+}
+@media (max-width: 599px) {
+  .dz-filters { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-lg); background: var(--color-surface-subtle); }
+  .dz-filter, .dz-waiting-filter { grid-column: span 2; }
+  /* Five filters fill the second row with two. */
+  .dz-filter:nth-child(4):nth-last-child(2), .dz-filter:nth-child(5):last-child { grid-column: span 3; }
+  .dz-filter { justify-content: center; padding: 0 4px; border-radius: var(--radius-md); }
 }
 @media (pointer: coarse) {
   .dz-filter { height: 40px; }

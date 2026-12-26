@@ -194,6 +194,7 @@
       </article>
     </PracticeDialog>
   </section>
+  <SkeletonCard v-else-if="probing" />
   <p v-else-if="error" class="ip-alert" role="alert">{{ error }} <button @click="reload">重试</button></p>
 </template>
 <script setup lang="ts">
@@ -202,6 +203,7 @@ import PracticeIcon from './PracticeIcon.vue'
 import PracticeActions from './PracticeActions.vue'
 import PracticeStats from './PracticeStats.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import SkeletonCard from '../common/SkeletonCard.vue'
 import ListPagination from '../common/ListPagination.vue'
 import { useStickyBar } from '../../composables/useStickyBar'
 import { vImageState } from '@shared/utils/imageState'
@@ -227,7 +229,12 @@ import {
   type Source,
 } from './practice'
 const props = defineProps<Context & { examId?: string }>()
-const emit = defineEmits<{ original: [string]; ready: [boolean] }>()
+const emit = defineEmits<{
+  original: [string]
+  ready: [boolean]
+  /** The first read is on its way: the host holds back the plain archive, so the page doesn't swap layouts. */
+  probing: [boolean]
+}>()
 const context: Context = { studentId: props.studentId, teacher: props.teacher, fetcher: props.fetcher }
 const key = (props.teacher ? 'teacher:' : 'learner:') + props.studentId
 const book = ref<Book>(),
@@ -312,6 +319,17 @@ async function apply(next: ReturnType<typeof blankFilters>) {
   filtering.value = false
 }
 let disposed = false
+/** A read slower than this shows the plain archive after all, instead of keeping the page on a placeholder. */
+const PROBE_LIMIT = 3000
+const probing = ref(false)
+let probeTimer: ReturnType<typeof setTimeout> | undefined
+function probe(on: boolean) {
+  clearTimeout(probeTimer)
+  if (probing.value === on) return
+  probing.value = on
+  emit('probing', on)
+  if (on) probeTimer = setTimeout(() => probe(false), PROBE_LIMIT)
+}
 async function reload() {
   error.value = ''
   try {
@@ -339,9 +357,14 @@ async function reload() {
     error.value = book.value ? '错题本未刷新，' + message(e) : message(e)
   }
 }
-onMounted(reload)
+onMounted(async () => {
+  probe(true)
+  await reload()
+  if (!disposed) probe(false)
+})
 onBeforeUnmount(() => {
   disposed = true
+  probe(false)
   emit('ready', false)
 })
 async function add(ids: string[], confirmed = false) {

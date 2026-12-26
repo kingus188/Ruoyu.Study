@@ -403,7 +403,8 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
     column-gap: 12px;
   }
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; margin-top: 1px; }
-  .hw-title { font-size: 15px; }
+  /* A long title takes a second line on a phone, where one line would hide what the work is. */
+  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .hw-meta { margin-left: -12px; font-size: 11.5px; }
   .hw-meta > *,
   .hw-meta-tail > * { margin-left: 12px; }
