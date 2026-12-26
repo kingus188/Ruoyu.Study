@@ -1,5 +1,7 @@
 # Mistake reading and tutoring
 
+This page covers the legacy provider callback protocol. [Current student tutoring](../../Integration/ManagedTutoring.md) sends verified images directly to the answer agent. Studia saves shared originals internally for every authorized student. The callback key and enrollment settings below do not apply to this flow.
+
 Students can review recent confirmed mistakes by subject and date through the read-only tools `find_mistakes`, `read_mistake` and `read_mistake_image`.
 
 ## Authorization and lifecycle

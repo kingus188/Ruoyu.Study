@@ -1,5 +1,7 @@
 # AI Tutor Agent 接入方案
 
+[Studia-managed tutoring](./ManagedTutoring.md) supersedes the provider-owned student flow below. The original protocol remains documented for historical records, separate memory and asset operations, and existing provider capabilities.
+
 > 文档性质：已确认的目标方案与当前接入合同。第 9 节描述本地源码已接入的身份、会话、SSE、执行与文字辅导记忆能力，不表示已经部署。数据归属与架构选择以 [ADR-0029](../../../../docs/adr/0029-student-scoped-ai-tutor-state.md) 为准。
 >
 > 页面行为见 [Conversation](../modules/AiTutor/Conversation.md)，识题/解题及旧无状态调用见 [JSON / chat adapter](../modules/AiTutor/JsonAdapter.md)。任何本地实现与测试结果均不能作为线上已具备能力的证明。

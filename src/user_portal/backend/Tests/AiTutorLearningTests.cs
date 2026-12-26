@@ -219,29 +219,21 @@ public sealed class AiTutorLearningTests
     }
 
     [Fact]
-    public async Task Chat_IssuesCapabilityOnlyDuringOperationAndKeepsLoginCredentialsLocal()
+    public async Task OpenLearningCapabilityExpiresAfterItsOperation()
     {
-        using var f = Factory(); using var client = f.CreateClient(); string? token = null;
-        var login = AiTutorFactory.Token();
+        using var f = Factory(); using var client = f.CreateClient();
         List(f, new MistakeItemPageResult());
         f.Mistakes.Setup(m => m.GetMistakeItemListAsync(Student, 0, 0, MistakeReviewStatus.LearnerVisible, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MistakeItemPageResult());
-        f.Handler.Respond = async (request, ct) =>
+        string token;
+        using (var lease = Open(f))
         {
-            token = request.Headers.GetValues(AiTutorLearningLeases.Header).Single();
-            Assert.False(request.Headers.Contains("Authorization"));
-            using var read = await client.SendAsync(Tool("", token), ct);
+            token = lease.Token;
+            using var read = await client.SendAsync(Tool("", token));
             Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-            var response = AiTutorFactory.Response("event: text\ndata: {\"text\":\"answer\"}\n\n", media: "text/event-stream");
-            response.Headers.Add("X-Conversation-Id", Item); response.Headers.Add("X-Execution-Id", "33333333-3333-3333-3333-333333333333");
-            return response;
-        };
-        using var chat = new HttpRequestMessage(HttpMethod.Post, "/api/ai-tutor/tutoring/chat?studentId=" + Student);
-        chat.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login);
-        chat.Content = new StringContent("{\"messages\":[{\"role\":\"user\",\"content\":\"Review mistakes\"}]}", Encoding.UTF8, "application/json");
-        using var result = await client.SendAsync(chat); Assert.Equal(HttpStatusCode.OK, result.StatusCode);
-        Assert.NotNull(token); Assert.DoesNotContain(token, Assert.Single(f.Handler.Calls).Body);
-        using var after = await client.SendAsync(Tool("", token)); Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        }
+        using var after = await client.SendAsync(Tool("", token));
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace WebApi.Services;
 
 /// <summary>Bounded, student-authorized JSON operations; no browser headers are forwarded.</summary>
-public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOptions options, StudentAuthorizationService students, AiTutorLearningLeases learning)
+public sealed class AiTutorStateClient(IHttpClientFactory factory, TutoringRoute route, StudentAuthorizationService students)
 {
     private const int MaximumStateBytes = 2 * AiTutorJson.ChatBytes + 2 * AiTutorJson.MaxBytes;
 
@@ -16,18 +16,15 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
         var ct = timeout.Token;
         try
         {
-            if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
+            if (!route.Available) return Error(503, "AI_TUTOR_UNAVAILABLE", "Tutoring is not configured.");
             var student = await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct);
-            if (student is null) return StudentAuthorizationService.StudentForbidden();
-            var path = "api/v1/tutoring/" + resource + (id.HasValue ? $"/{id.Value:D}" : "") + (stop ? "/stop" : "");
-            if (resource == "conversations" && !stop) path += id.HasValue ? "?execution=true" : "?includeIncomplete=true";
-            using var request = new HttpRequestMessage(stop ? HttpMethod.Post : HttpMethod.Get, new Uri(options.BaseAddress, path));
-            request.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
+            if (student is null || !Guid.TryParseExact(student.Id, "D", out _))
+                return StudentAuthorizationService.StudentForbidden();
+            var path = resource + (id.HasValue ? $"/{id.Value:D}" : "") + (stop ? "/stop" : "");
+            using var request = route.Request(context, stop ? HttpMethod.Post : HttpMethod.Get, path, student);
             request.Headers.Accept.ParseAdd("application/json");
             if (stop) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-            using var lease = id.HasValue ? learning.ForRequest(request, context, student.Id, ct,
-                resource == "conversations" ? id : null, AiTutorLearningLeases.Operation.Detail) : null;
-            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
+            using var client = factory.CreateClient(TutoringRoute.Client);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!AiTutorJson.IsJson(response.Content.Headers.ContentType?.ToString(), response.Content.Headers.ContentEncoding)) return Upstream();
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -78,7 +75,9 @@ public sealed class AiTutorStateClient(IHttpClientFactory factory, AiTutorOption
     private static string Summary(JsonElement root)
     {
         Id(root, "id");
-        return Fields(root, "id", "title", "createdAt", "updatedAt");
+        var fields = Fields(root, "id", "title", "createdAt", "updatedAt");
+        return root.TryGetProperty("titlePending", out var pending) && pending.ValueKind == JsonValueKind.True
+            ? fields[..^1] + ",\"titlePending\":true}" : fields;
     }
 
     private static string Array(JsonElement value, Func<JsonElement, string> project)

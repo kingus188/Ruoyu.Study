@@ -8,7 +8,7 @@ namespace WebApi.Services;
 
 /// <summary>One transient operation owns upload, deadlines, streaming and cleanup.</summary>
 public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions options, ILogger<AiTutorChatClient> logger,
-    StudentAuthorizationService students, AiTutorLearningLeases learning)
+    StudentAuthorizationService students, TutoringRoute route, TutoringGeneration generation)
 {
     public async Task<IActionResult> ExecuteAsync(HttpContext context, Guid? resumeExecution = null, Guid? watchExecution = null)
     {
@@ -22,17 +22,18 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
         try
         {
             ct.ThrowIfCancellationRequested();
-            if (options.BaseAddress is null) return Error(503, "AI_TUTOR_UNAVAILABLE", "AI Tutor is not configured.");
             var scoped = context.Request.Query.ContainsKey("studentId") || resumeExecution.HasValue || watchExecution.HasValue;
+            if (scoped ? !route.Available : options.BaseAddress == null)
+                return Error(503, "AI_TUTOR_UNAVAILABLE", "Tutoring is not configured.");
             var student = scoped ? await students.ResolveAsync(context.User, AiTutorStudentContext.RequestedId(context), ct) : null;
-            if (scoped && student is null) return StudentAuthorizationService.StudentForbidden();
+            if (scoped && (student is null || !Guid.TryParseExact(student.Id, "D", out _)))
+                return StudentAuthorizationService.StudentForbidden();
             var request = context.Request;
             if (watchExecution is Guid watching && student is not null)
             {
-                using var read = new HttpRequestMessage(HttpMethod.Get, new Uri(options.BaseAddress, $"api/v1/tutoring/executions/{watching:D}/events"));
-                read.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
+                using var read = route.Request(context, HttpMethod.Get, $"executions/{watching:D}/events", student);
                 read.Headers.Accept.ParseAdd("text/event-stream");
-                return await RelayAsync(read, true, false, false, watching);
+                return await RelayAsync(read, true, false, watching);
             }
             if (!AiTutorJson.IsJson(request.ContentType, request.Headers.ContentEncoding.SelectMany(x => (x ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))))
                 return Error(415, "UNSUPPORTED_MEDIA_TYPE", "Use unencoded UTF-8 application/json.");
@@ -54,37 +55,28 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             catch (Exception ex) when (ex is JsonException or DecoderFallbackException)
             { return Error(400, "INVALID_REQUEST", "Invalid AI Tutor request."); }
             if (body is null) return TooLarge();
-            if (student is not null) body = AiTutorStudentContext.Add(body, student);
-            if (body is null) return TooLarge();
             ct.ThrowIfCancellationRequested();
-            var path = resumeExecution.HasValue ? $"api/v1/tutoring/executions/{resumeExecution.Value:D}/resume" : "api/v1/tutoring/chat";
-            using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress, path));
-            var detached = false;
-            if (student is not null)
+            if (student != null)
             {
+                Guid? proposed = null;
                 if (request.Headers.TryGetValue("X-Client-Execution-Id", out var ids))
                 {
-                    if (ids.Count != 1 || !Guid.TryParseExact(ids[0], "D", out var proposed) || proposed.Version != 4 || (resumeExecution.HasValue && resumeExecution != proposed))
+                    if (ids.Count != 1 || !Guid.TryParseExact(ids[0], "D", out var candidate) || candidate.Version != 4
+                        || (resumeExecution.HasValue && resumeExecution != candidate))
                         return Error(400, "INVALID_REQUEST", "Invalid execution ID.");
-                    if (!resumeExecution.HasValue) outbound.Headers.Add("X-Client-Execution-Id", proposed.ToString("D"));
-                    detached = true;
+                    proposed = candidate;
                 }
-                outbound.Headers.Add("X-Agent-Owner", AiTutorStudentContext.Owner(student));
-                outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+                // After upload, the admitted turn can finish even when the viewer leaves.
+                viewer.Dispose();
+                ct.ThrowIfCancellationRequested();
+                return await generation.ExecuteAsync(context, student, body, proposed, resumeExecution, conversation, ct);
             }
-            else
-            {
-                if (reasoning) outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(NdjsonMedia));
-                outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
-            }
+            using var outbound = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BaseAddress!, "api/v1/tutoring/chat"));
+            if (reasoning) outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(NdjsonMedia));
+            outbound.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
             outbound.Content = new ByteArrayContent(body);
             outbound.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            // Keep an opted-in, fully uploaded turn and its bounded tool lease alive while
-            // the viewer is away. Explicit stop uses the student-authorized execution route.
-            if (detached) { viewer.Dispose(); ct.ThrowIfCancellationRequested(); }
-            using var lease = student is null ? null : learning.ForRequest(outbound, context, student.Id, ct, conversation,
-                resumeExecution.HasValue ? AiTutorLearningLeases.Operation.Resume : AiTutorLearningLeases.Operation.Chat);
-            return await RelayAsync(outbound, scoped, reasoning, detached);
+            return await RelayAsync(outbound, false, reasoning);
         }
         catch (Exception) when (context.RequestAborted.IsCancellationRequested)
         {
@@ -113,9 +105,9 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
             context.RequestAborted.ThrowIfCancellationRequested();
         }
 
-        async Task<IActionResult> RelayAsync(HttpRequestMessage outbound, bool scoped, bool reasoning, bool detached, Guid? expected = null)
+        async Task<IActionResult> RelayAsync(HttpRequestMessage outbound, bool scoped, bool reasoning, Guid? expected = null)
         {
-            using var client = factory.CreateClient(AiTutorClient.HttpClientName);
+            using var client = factory.CreateClient(scoped ? TutoringRoute.Client : AiTutorClient.HttpClientName);
             using var response = await client.SendAsync(outbound, HttpCompletionOption.ResponseHeadersRead, ct);
             var identity = new Dictionary<string, string>();
             if (scoped)
@@ -149,15 +141,8 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
                 idle.CancelAfter(options.ChatInactivityTimeout);
                 // Copy bytes unchanged: transport reads may split a Unicode code point.
                 output = true;
-                if (!detached || !context.RequestAborted.IsCancellationRequested)
-                {
-                    try
-                    {
-                        await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
-                        await target.Body.FlushAsync(ct);
-                    }
-                    catch (Exception ex) when (detached && context.RequestAborted.IsCancellationRequested && ex is IOException or OperationCanceledException) { }
-                }
+                await target.Body.WriteAsync(buffer.AsMemory(0, read), ct);
+                await target.Body.FlushAsync(ct);
                 // Progress delivered to the caller also refreshes the total budget: once bytes flow,
                 // the total is a resettable per-gap ceiling instead of a wall clock over the answer.
                 total.CancelAfter(options.ChatTotalTimeout);
@@ -196,7 +181,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
     }
 
     private const string NdjsonMedia = "application/x-ndjson";
-    private static bool IsStream(MediaTypeHeaderValue? media, IEnumerable<string> encodings, string expected) => !encodings.Any() && media is not null
+    internal static bool IsStream(MediaTypeHeaderValue? media, IEnumerable<string> encodings, string expected) => !encodings.Any() && media is not null
         && string.Equals(media.MediaType, expected, StringComparison.OrdinalIgnoreCase)
         && media.Parameters.All(p => p.Name.Equals("charset", StringComparison.OrdinalIgnoreCase) && (p.Value?.Trim('"').Equals("utf-8", StringComparison.OrdinalIgnoreCase) ?? false));
     private static bool HasTimeout(Exception ex) => ex is TimeoutException || ex.InnerException is not null && HasTimeout(ex.InnerException);
@@ -208,7 +193,7 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
     }
     private static IActionResult SafeUpstream() => Error(502, "AI_TUTOR_UPSTREAM_ERROR", "AI Tutor returned an unavailable or invalid response.");
     private static IActionResult TooLarge() => Error(413, "PAYLOAD_TOO_LARGE", "AI Tutor chat request exceeds 128 MiB.");
-    private static ContentResult Error(int status, string code, string message)
+    internal static ContentResult Error(int status, string code, string message)
     {
         var body = AiTutorJson.Serialize(new Dictionary<string, string> { ["code"] = code, ["message"] = message }, escapeUnicode: false)!;
         return new ContentResult { StatusCode = status, ContentType = "application/json; charset=utf-8", Content = "{\"error\":" + Encoding.UTF8.GetString(body) + "}" };

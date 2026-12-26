@@ -85,6 +85,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const memoryNotice = ref('')
   const historyLoading = ref(false), historyError = ref('')
   let historyController: AbortController | undefined
+  let titleTimer: ReturnType<typeof setTimeout> | undefined
+  let titleChecks = 0
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const elapsedSeconds = ref(0)
   const conversationId = ref<string | null>(null), execution = ref<TutorExecution | null>(null), conversations = ref<TutorConversation[]>([])
@@ -587,12 +589,15 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     return response.json()
   }
   function cancelHistoryRequest() {
+    clearTimeout(titleTimer)
+    titleChecks = 0
     historyController?.abort()
     historyController = undefined; historyLoading.value = false; historyError.value = ''
   }
   // Browsing history must not detach a different conversation's live answer.
   async function refreshHistory() {
     if (!studentId?.value || !available.value || historyLoading.value) return false
+    clearTimeout(titleTimer)
     const controller = new AbortController()
     const { signal } = controller
     historyController = controller; historyLoading.value = true; historyError.value = ''
@@ -604,6 +609,13 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       if (signal.aborted) return false
       if (!Array.isArray(rows) || rows.some(item => !uuid(item?.id) || typeof item.title !== 'string' || typeof item.createdAt !== 'string' || typeof item.updatedAt !== 'string')) throw new Error(unreadable)
       conversations.value = rows.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
+      // The first answer can finish before the title. Refresh summaries only, never the live transcript.
+      if (rows.some(item => item.titlePending === true)) {
+        if (titleChecks < 16) {
+          const delay = Math.min(15000, 1500 * 2 ** titleChecks++)
+          titleTimer = setTimeout(() => { void refreshHistory() }, delay)
+        }
+      } else titleChecks = 0
       return true
     } catch (failure) {
       if (!signal.aborted) historyError.value = (failure as Error).message

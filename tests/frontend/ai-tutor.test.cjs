@@ -289,6 +289,34 @@ test('reloading before headers remembers only the scoped ID; remount follows the
   again.stop()
 })
 
+test('a provisional title refreshes without reopening the conversation and stops on session change', async () => {
+  const scheduled = new Map()
+  let next = 0
+  const h = harness('a:s', {
+    setTimeout(callback, ms) { scheduled.set(++next, { callback, ms }); return next },
+    clearTimeout(id) { scheduled.delete(id) },
+  }, 's')
+  const row = { id: savedConversation, title: '图片提问', createdAt: 'then', updatedAt: 'now', titlePending: true }
+  const first = h.state.refreshHistory()
+  h.responses[0].resolve(Response.json([row]))
+  await first
+  assert.equal(h.state.conversations.value[0].title, row.title)
+  assert.equal(scheduled.size, 1)
+  scheduled.get(1).callback()
+  assert.equal(h.requests[1].url, h.requests[0].url)
+  h.responses[1].resolve(Response.json([{ ...row, title: '勾股定理', titlePending: false }]))
+  await tick()
+  assert.equal(h.state.conversations.value[0].title, '勾股定理')
+  assert.equal(scheduled.size, 0)
+  const again = h.state.refreshHistory()
+  h.responses[2].resolve(Response.json([row]))
+  await again
+  assert.equal(scheduled.size, 1)
+  h.owner.value = 'a:other'
+  assert.equal(scheduled.size, 0)
+  h.stop()
+})
+
 test('a delayed history response cannot enter a replacement student session', async () => {
   const h = harness('account-a:student-a', {}, 'student-a'), pending = h.state.refreshHistory()
   h.owner.value = 'account-b:student-b'; h.student.value = 'student-b'

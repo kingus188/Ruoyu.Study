@@ -124,6 +124,12 @@ builder.Services.AddScoped<StudentTextbookAudioProxyService>();
 builder.Services.AddSingleton(new AiTutorOptions(builder.Configuration["AiTutorService:Url"], builder.Configuration.GetSection("AiTutorService")));
 builder.Services.AddScoped<AiTutorClient>();
 builder.Services.AddScoped<AiTutorChatClient>();
+builder.Services.AddSingleton<TutoringRoute>();
+builder.Services.AddScoped<TutoringGeneration>();
+builder.Services.AddSingleton<TutoringTitles>();
+builder.Services.AddHostedService(services => services.GetRequiredService<TutoringTitles>());
+builder.Services.AddHttpClient(TutoringRoute.Client, c => c.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(AiTutorClient.CreateHandler).RemoveAllLoggers();
 builder.Services.AddScoped<AiTutorStateClient>();
 builder.Services.AddScoped<AiTutorMemoryClient>();
 builder.Services.AddSingleton<AiTutorLearningLeases>();
