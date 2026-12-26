@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises'), path = require('node:path')
 const { spawn } = require('node:child_process')
 const { chromium } = require('playwright')
+const motionSettled = require('./motion-settled.cjs')
 const root = path.resolve(__dirname, '../..'), errors = [], external = []
 const examples = { phrase: 3, five: 5, apostrophe: 3, hyphen: 2, long: 2, single: 1, unicode: 2 }
 let browser, fixture, base, flows = 0
@@ -207,7 +208,12 @@ async function screenshot(page, name, options = {}) {
       if (wrongCount) assert.equal(await word.locator('.correct-word strong').innerText(), 'conversation')
       else assert.equal(await word.locator('.correct-word strong').count(), 0)
       assert.equal(await blanks.evaluateAll(inputs => inputs.every(input => input.disabled)), true)
-      if (wrongCount) assert.notEqual(await word.locator('.letter-input.wrong').evaluate(input => getComputedStyle(input).backgroundColor), await word.locator('.letter-input.correct').first().evaluate(input => getComputedStyle(input).backgroundColor))
+      if (wrongCount) {
+        const wrong = word.locator('.letter-input.wrong'), correct = word.locator('.letter-input.correct').first()
+        // Both tiles fade from the same filled colour, so compare them once the fade ends.
+        await motionSettled(wrong); await motionSettled(correct)
+        assert.notEqual(await wrong.evaluate(input => getComputedStyle(input).backgroundColor), await correct.evaluate(input => getComputedStyle(input).backgroundColor))
+      }
       await layout(word); await word.close()
     }
     console.log('PASS: shared Inter typography, separate blank tiles and word chips before/after correct and wrong answers; clearing restores empty blanks')

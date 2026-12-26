@@ -42,7 +42,7 @@ Both use [exact page checks](../../docs/modules/Image/ImageUpload.md). Mark repe
 
 **上传记录** shows only the photo groups that still concern the learner, from the first page of the list. These are groups with questions to review (**待审核**), results still to open (**查看结果**), and groups saved in the last three days without a result (**已保存**). Finished groups leave the page. When none remain, a green line reads 目前没有待处理的上传. **全部上传记录**, the last row of the card (or at the end of the green line), opens every group in a drawer, newest first, with **查看更多** for older pages. Opening a group there closes the drawer and opens its detail. A group found on an older page that still needs review also joins the page. Rows show the first page, upload time and page count. Recent rows read 今天 / 昨天 HH:mm, and the full timestamp is in the tooltip. A **待审核** row opens the pending questions directly. A finished group shows **已完成** even if the archive retains the original outcome counts. Returning to the browser tab refreshes the list when no detail is open. Each status is a quiet tinted tag at the end of its row, in the style of the homework tags. Only **待审核** is red, because it is the one that waits for the learner. Dividers run the full width of the card and of the history drawer.
 
-Every upload opens the same paper panel with **← 返回上传记录**, the upload timestamp, page count, status badge and original pages. The badge reads **已保存** before a result is available and **已完成** after review. Pending uploads add question cards above the original pages on phones and to their right on wide screens. **查看原卷** jumps past the cards on narrow screens. Page selection and zoom work the same way in every state.
+Every upload opens the same paper panel with **返回上传记录** (`.ip-back`), the upload timestamp, page count, status badge and original pages. The badge reads **已保存** before a result is available and **已完成** after review. Pending uploads add question cards above the original pages on phones and to their right on wide screens. **查看原卷** jumps past the cards on narrow screens. Page selection and zoom work the same way in every state.
 
 Students submit 1–30 ordered JPEG/PNG files through the worksheet page policy and receipt endpoints. The final PUT saves one archive. Preserve receipts and the group ID across an uncertain save. Only an acknowledged save clears the draft. No job is created by uploading.
 
@@ -505,7 +505,7 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 
 - 时间戳（`.upload-time`）从 `--color-text-muted` 调整为使用 `--color-text-muted`（已修正对比度），字号保持 11px，增加 `letter-spacing: 0.01em` 提升可读性
 - 描述文本（`.record-comments`）字号从 13px 调整为 13.5px，`line-height` 从 1.6 调整为 1.65，增强正文可读性
-- 学科药丸（`.subject-pill`）和状态标签（`.status-tag`）保持现有对比度，作为卡片主信息层级
+- 学科标签（`.ip-subject`）和状态标签（`.ip-tag`）保持现有对比度，作为卡片主信息层级
 
 ### 2026-06-28 RecordCard 退回记录展示修复
 

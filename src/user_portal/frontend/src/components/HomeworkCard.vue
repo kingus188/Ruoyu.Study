@@ -8,14 +8,14 @@
 
       <!-- 打卡任务 -->
       <span v-if="item.homeworkType === 'PeriodicCheckIn'" class="hw-meta">
-        <span class="hw-pill checkin-badge">打卡任务</span>
+        <span class="hw-pill ip-tag" data-tone="brand">打卡任务</span>
         <span v-if="windowText" class="hw-meta-item">{{ windowText }}</span>
         <span v-if="checkedToday || inWindowToday" class="hw-meta-item">每天传一张照片</span>
         <!-- The last fact and the 布置 time wrap as one unit, so a wrapped line never holds the date alone. -->
         <span class="hw-meta-tail">
           <span v-if="!checkedToday && !inWindowToday" class="hw-meta-item">每天传一张照片</span>
-          <span v-if="checkedToday" class="hw-pill ok">今天已打卡</span>
-          <span v-else-if="inWindowToday" class="hw-pill warn">今天待打卡</span>
+          <span v-if="checkedToday" class="hw-pill ip-tag" data-tone="green">今天已打卡</span>
+          <span v-else-if="inWindowToday" class="hw-pill ip-tag" data-tone="yellow">今天待打卡</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
         </span>
       </span>
@@ -23,10 +23,10 @@
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
         <span class="hw-status" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}<template v-if="imageCount"> · {{ imageCount }} 张图片</template></span>
-        <span v-if="!scoreText" class="hw-pill grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
+        <span v-if="!scoreText" class="hw-pill ip-tag grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
         <span class="hw-meta-tail">
           <span v-if="item.status === 1" class="hw-meta-item hw-deadline" :class="{ 'is-soon': dueSoon }">{{ deadlineText }}</span>
-          <span v-if="overdue" class="hw-pill late">已过截止</span>
+          <span v-if="overdue" class="hw-pill late ip-tag" data-tone="red">已过截止</span>
           <span v-if="reviewedText" class="hw-meta-item">{{ reviewedText }}</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
         </span>
@@ -313,22 +313,6 @@ const handleClick = () => {
 .hw-status.status-pending { color: var(--color-accent-yellow); }
 .hw-status.status-submitted { color: var(--color-accent-blue); }
 .hw-status.status-reviewed { color: var(--color-accent-green); }
-
-.hw-pill {
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-}
-.hw-pill.ok { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.hw-pill.warn { border-color: var(--color-accent-yellow-border); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); font-weight: 600; }
-.hw-pill.late { border-color: color-mix(in srgb, var(--color-accent-red) 28%, transparent); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-weight: 600; }
-.hw-pill.checkin-badge { border-color: color-mix(in srgb, var(--color-brand) 26%, transparent); background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated)); color: var(--color-brand); font-weight: 600; }
 
 /* Trail: the one next step for this row. */
 .hw-trail {

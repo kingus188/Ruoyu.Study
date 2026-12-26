@@ -16,11 +16,7 @@
     <template v-if="snapshot">
       <p v-if="snapshot.historyInsufficient" class="history-warning" role="note">全局历史数据不足：缺失记录可能漏掉其他易错词。</p>
       <details class="basis">
-        <summary>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></svg>
-          <span>判定依据与数据覆盖</span>
-          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </summary>
+        <summary class="ip-disclosure">判定依据与数据覆盖</summary>
         <dl class="basis-body">
           <div><dt>观察窗口</dt><dd>{{ momentLabel(snapshot.windowStart) }} 至 {{ momentLabel(snapshot.windowEnd) }}</dd></div>
           <div><dt>入选条件</dt><dd>近 {{ snapshot.thresholds.windowDays }} 天，至少 {{ snapshot.thresholds.minimumAttempts }} 次作答且错误率 ≥ {{ percent(snapshot.thresholds.errorRateThreshold) }}，或已记录真实遗忘 ≥ {{ snapshot.thresholds.minimumForgetCount }} 次。</dd></div>
@@ -38,8 +34,8 @@
             <p class="meaning">{{ item.meaning }}</p>
             <p v-if="item.snapshotIncomplete" class="history-warning">词义快照不完整，使用词键／词义键回退显示。</p>
             <div class="reason-tags">
-              <span v-for="reason in item.reasons" :key="reason" :class="reason">{{ reason === 'high-error-rate' ? '高错误率' : '已记录真实遗忘' }}</span>
-              <span v-if="item.historyInsufficient" class="warning">历史数据不足</span>
+              <span v-for="reason in item.reasons" :key="reason" class="ip-tag" :data-tone="reason === 'high-error-rate' ? 'red' : 'blue'">{{ reason === 'high-error-rate' ? '高错误率' : '已记录真实遗忘' }}</span>
+              <span v-if="item.historyInsufficient" class="ip-tag" data-tone="orange">历史数据不足</span>
             </div>
           </div>
           <div class="meaning-rate" :class="{ 'has-rate': item.errorRate !== null }" :style="item.errorRate === null ? undefined : { '--rate': item.errorRate }">
@@ -52,7 +48,7 @@
             <div v-for="direction in directionsOf(item)" :key="direction.label" class="direction" :class="tone(direction.value.correctRate)"><span>{{ direction.label }}</span><b>{{ direction.value.correctRate === null ? '—' : percent(direction.value.correctRate) }}</b><div class="rate-track" :aria-label="`${direction.label}正确率 ${percent(direction.value.correctRate)}`"><span v-if="direction.value.correctRate !== null" :style="{ width: `${direction.value.correctRate * 100}%` }"></span></div></div>
           </div>
           <details class="more">
-            <summary>详细记录<svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <summary class="ip-disclosure">详细记录</summary>
             <div class="more-body">
               <div class="more-group">
                 <p class="more-title">作答</p>
@@ -150,12 +146,7 @@ p.history-warning[role="note"]::before { content: '!'; flex: none; display: grid
 
 /* Basis: a quiet disclosure; its body is a label/value list. */
 .basis { border: 1px solid var(--color-border-subtle, var(--color-border)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-text-primary) 2.5%, transparent); }
-.basis > summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; color: var(--color-text-tertiary); font-size: 12.5px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
-.basis > summary::-webkit-details-marker, .more > summary::-webkit-details-marker { display: none; }
-.basis > summary .chevron { margin-left: auto; }
-.basis > summary:focus-visible, .more > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-.chevron { flex: none; color: var(--color-text-muted); transition: transform .2s var(--ease-out-quart); }
-details[open] > summary .chevron { transform: rotate(180deg); }
+.basis > summary { padding: 0 12px; }
 .basis-body { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 2px 12px 12px 34px; }
 .basis-body > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
 .basis-body dt { font-size: 11.5px; line-height: 1.75; color: var(--color-text-muted); }
@@ -176,10 +167,6 @@ h4 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 .meaning { font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
 .reason-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .reason-tags:empty { display: none; }
-.reason-tags span { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: var(--radius-full); background: var(--color-accent-red-bg); color: var(--color-accent-red); font-size: 11px; font-weight: 500; line-height: 20px; }
-.reason-tags span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.reason-tags span.recorded-forgetting { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.reason-tags span.warning { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
 
 /* Error rate: the rate inside a ring filled to it, the wrong/attempted count below. */
 .meaning-rate { grid-area: rate; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; }
@@ -202,9 +189,7 @@ h4 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 
 
 /* Record: a small link that opens two groups of facts. */
 .more { grid-area: more; margin-top: -4px; }
-.more > summary { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; color: var(--color-text-tertiary); font-size: 12px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
-@media (hover: hover) { .more > summary:hover { color: var(--color-brand); } }
-.more-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; padding: 10px 12px; border-left: 2px solid var(--color-border); }
+.more-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-surface); }
 .more-title { margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--color-text-muted); }
 .more-body p:not(.more-title) { font-variant-numeric: tabular-nums; }
 details[open] > .more-body, details[open] > .basis-body { animation: reveal .25s var(--ease-out-quart) both; }
@@ -251,6 +236,6 @@ details[open] > .more-body, details[open] > .basis-body { animation: reveal .25s
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .meaning-card, .rate-track span, .has-rate .ring, details[open] > .more-body, details[open] > .basis-body, .bone, .section-link.busy .refresh-icon { animation: none; }
-  .stale, .chevron { transition: none; }
+  .stale { transition: none; }
 }
 </style>

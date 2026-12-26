@@ -20,7 +20,7 @@ function send() {
 <style scoped>
 .hint-editor { container-type: inline-size; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-high); color: var(--ink); }
 label { display: grid; gap: 8px; font-weight: 600; font-size: 14px; }
-textarea { box-sizing: border-box; width: 100%; min-height: 72px; padding: 9px 12px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; font: 400 16px/1.5 var(--font-sans); background: white; color: var(--ink); }
+textarea { box-sizing: border-box; width: 100%; min-height: 72px; padding: 9px 12px; resize: vertical; border: 1px solid var(--field-line); border-radius: var(--radius-md); font: 400 16px/1.5 var(--font-sans); background: var(--field-bg); color: var(--ink); }
 textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 @container (max-width: 300px) {
   textarea { min-height: 118px; }

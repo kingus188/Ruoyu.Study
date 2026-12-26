@@ -47,8 +47,8 @@ async function checkPhotoDialog(page, mobile) {
     return { fontFamily, fontSize, fontWeight }
   })
   assert.deepEqual([typography.fontSize, typography.fontWeight, await close.evaluate(outline)],
-    [mobile ? '14px' : '15px', '400', 'none'])
-  assert.match(typography.fontFamily, /Inter/)
+    [mobile ? '17px' : '18px', '600', 'none'])
+  assert.match(typography.fontFamily, /Serif/i, 'the window title uses the display family of the page headings')
   const target = await close.boundingBox()
   assert.deepEqual([target.width, target.height], [44, 44])
   assert(await close.evaluate(isFocused))
@@ -74,6 +74,13 @@ async function checkPhotoDialog(page, mobile) {
   assert(await opener.evaluate(isFocused))
   assert.notEqual(await opener.evaluate(outline), 'none')
   await page.keyboard.press('Enter')
+  // The browser queues the close event; one that arrives after reopening must not replace the task list.
+  await opener.evaluate(button => new Promise(resolve => {
+    const element = document.querySelector('.photo-dialog')
+    element.addEventListener('close', () => requestAnimationFrame(resolve), { once: true })
+    element.close()
+    button.click()
+  }))
   await dialog.getByRole('button', { name: /课后词表/ }).click()
   await dialog.getByLabel('investigate 的释义').waitFor()
   assert(await dialog.locator('.photo-dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1))

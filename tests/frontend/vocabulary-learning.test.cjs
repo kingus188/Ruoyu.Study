@@ -1142,11 +1142,11 @@ test('the unit practice summary shows the first-pass rate and groups missed word
  const pick=await render({page:'pick',session:null,selectedUnitId:'b',units:[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'',wordCount:0}]})
  assert.match(pick,/<label class="unit"><input type="radio"[^>]*>.*?问候.*?20 词/s)
  assert.match(pick,/<label class="unit selected"><input type="radio"[^>]*checked[^>]*>.*?Unit 2<\/span><span class="unit-meta"><!--v-if--><!--v-if--><\/span>/s,'a unit without words shows no count')
- assert.doesNotMatch(pick,/unit-tag/)
+ assert.doesNotMatch(pick,/ip-tag/)
  const session=(nextQuestion)=>({bookId:'book',unitId:'b',mode:'choice',round:1,total:28,firstPassCorrect:9,roundAnswered:12,roundTotal:28,nextQuestion,mistakes:[]})
  const units=[{id:'a',number:1,title:'问候',wordCount:20},{id:'b',number:2,title:'学校',wordCount:30}]
  const open=await render({page:'pick',bookId:'book',selectedUnitId:'a',confirming:true,units,session:session({questionId:'q'})})
- assert.match(open,/学校.*?class="unit-tag is-open">未完成</s,'the unfinished session\'s unit is marked')
+ assert.match(open,/学校.*?class="ip-tag" data-tone="orange">未完成</s,'the unfinished session\'s unit is marked')
  assert.match(open,/上次练习还没做完.*?上次：Unit 2 · 混合 · 12 \/ 28 题.*?改练：.*?替换并开始/s)
  const failed=await render({page:'pick',units:[],session:null,error:'单元突击服务暂时不可用，请稍后重试。',retryAction(){}})
  assert.match(failed,/class="ip-alert".*?重试.*?<footer>/s,'a failed read stands where the units would be')
@@ -1156,8 +1156,8 @@ test('the unit practice summary shows the first-pass rate and groups missed word
  const starting=await render({page:'pick',units,session:null,selectedUnitId:'a',busy:true})
  assert.equal(starting.match(/role="status">正在读取…/g).length,1,'a wait with units on screen is announced once')
  const done=await render({page:'pick',bookId:'book',selectedUnitId:'',units,session:session(null)})
- assert.match(done,/class="unit-tag">上次练习</)
- assert.doesNotMatch(await render({page:'pick',bookId:'other',selectedUnitId:'',units,session:session(null)}),/unit-tag/,'another book shows no marker')
+ assert.match(done,/class="ip-tag">上次练习</)
+ assert.doesNotMatch(await render({page:'pick',bookId:'other',selectedUnitId:'',units,session:session(null)}),/ip-tag/,'another book shows no marker')
 })
 // The Today header shows the server learning date (ADR-0025) and the capped percentage; a malformed date shows no subtitle.
 for (const [localDate, subtitle] of [['2026-10-11','10 月 11 日 · 周日'],['2026-03-02','3 月 2 日 · 周一'],['not-a-date',null]]) test(`Today header date for ${localDate}`,async()=>{

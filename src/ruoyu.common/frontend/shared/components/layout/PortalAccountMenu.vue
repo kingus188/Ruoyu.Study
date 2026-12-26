@@ -17,11 +17,11 @@
           <div class="menu-identity">
             <div class="identity-line">
               <h2 class="dialog-title" id="portal-account-title">{{ role === 'student' && account ? account : userName }}</h2>
-              <span v-if="!canSwitch && !checkingAccess" class="menu-site is-current site-label" aria-current="page">{{ currentSiteLabel }}站</span>
+              <span v-if="!canSwitch && !checkingAccess" class="menu-site is-current site-label ip-tag" data-tone="brand" aria-current="page">{{ currentSiteLabel }}站</span>
             </div>
             <p v-if="role === 'teacher' && teachingSubjects.length" class="menu-subjects">
               任教
-              <span v-for="subject in teachingSubjects" :key="subject" class="subject-tag">{{ subject }}</span>
+              <span v-for="subject in teachingSubjects" :key="subject" class="subject-tag ip-tag">{{ subject }}</span>
             </p>
             <p v-else-if="canSwitch">{{ currentSiteLabel }}账号</p>
           </div>
@@ -228,10 +228,7 @@ onUnmounted(() => {
 .menu-identity { min-width: 0; flex: 1; }
 .identity-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .menu-identity h2 { min-width: 0; overflow-wrap: anywhere; font: 600 18px/1.5 var(--font-display); }
-.site-label { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 11px; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 10%, transparent); border-radius: var(--radius-full); }
-.site-label::before { content: ''; width: 5px; height: 5px; background: currentColor; border-radius: var(--radius-full); }
 .menu-subjects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.subject-tag { padding: 2px 8px; border-radius: 6px; background: var(--color-surface-subtle); color: var(--color-text-primary); }
 .menu-identity p { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .menu-sites { padding: 16px 0; border-top: 1px solid var(--color-border); }
 .menu-label { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--color-text-secondary); font-size: 12px; }

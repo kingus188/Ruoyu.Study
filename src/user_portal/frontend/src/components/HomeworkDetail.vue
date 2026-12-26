@@ -10,10 +10,10 @@
       <div class="detail-heading">
         <h2 class="dialog-title">{{ loading || !homework ? '作业详情' : homework.title || '未命名作业' }}</h2>
         <div v-if="homework && !loading" class="detail-meta">
-          <span v-if="subjectName" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
-          <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
-          <span v-if="homework.homeworkType === 'PeriodicCheckIn'" class="type-badge">打卡任务</span>
-          <span v-else class="grading-badge" :aria-label="`批阅方式：${gradingDescription}`">{{ gradingDescription }}</span>
+          <span v-if="subjectName" class="ip-subject" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
+          <span class="status-tag ip-tag" :data-tone="{ pending: 'yellow', submitted: 'blue', reviewed: 'green' }[statusKey]">{{ statusLabel }}</span>
+          <span v-if="homework.homeworkType === 'PeriodicCheckIn'" class="type-badge ip-tag" data-tone="brand">打卡任务</span>
+          <span v-else class="grading-badge ip-tag" :aria-label="`批阅方式：${gradingDescription}`">{{ gradingDescription }}</span>
         </div>
       </div>
       <CloseButton variant="quiet" aria-label="关闭作业详情" @click="handleClose" />
@@ -71,7 +71,7 @@
 
       <div v-if="assignmentInstructions" class="detail-section">
         <h3 class="section-heading">作业要求</h3>
-        <p class="requirements-text">{{ assignmentInstructions }}</p>
+        <p class="requirements-text ip-note">{{ assignmentInstructions }}</p>
       </div>
 
       <HomeworkAttachments :fetcher="apiFetch" :student-id="homework.studentId" :attachments="homework.attachments" />
@@ -93,7 +93,7 @@
             </HomeworkAnnotationThumbnail>
           </div>
         </div>
-        <div v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-note">
+        <div v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-note ip-note">
           <span class="submitted-note-label">我的留言</span>
           <p class="submitted-comments">{{ homework.detail.submissionComments || homework.detail.comments }}</p>
         </div>
@@ -539,39 +539,6 @@ watch(() => props.homeworkId, (val) => {
   margin-top: 8px;
 }
 
-.subject-pill, .status-tag, .type-badge, .grading-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  box-sizing: border-box;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 11px;
-  line-height: 1.5;
-  font-weight: 500;
-}
-
-.subject-pill { border-color: var(--subject-line, var(--color-border)); background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
-
-.status-tag { gap: 6px; font-weight: 600; }
-.status-tag::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.status-tag.tag-pending { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.status-tag.tag-submitted { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.status-tag.tag-reviewed { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-
-.type-badge, .grading-badge {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-}
-
 /* Key dates: equal cells divided by hairlines, so set / due / handed-in scan as one line. */
 .detail-facts {
   display: grid;
@@ -732,8 +699,6 @@ watch(() => props.homeworkId, (val) => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--color-border);
 }
 
 .submitted-note-label {
@@ -777,19 +742,12 @@ watch(() => props.homeworkId, (val) => {
   min-width: 148px;
 }
 
-/* The teacher's brief reads like a note pinned to the sheet. */
 .requirements-text {
-  margin: 0;
-  padding: 12px 16px 13px 18px;
   font-size: 14px;
   line-height: 1.85;
   color: var(--color-text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--paper-high);
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-brand) 38%, transparent);
 }
 
 /* A grade slip: the result on the left, the comment beside it, and a faint 阅 seal in the corner. */

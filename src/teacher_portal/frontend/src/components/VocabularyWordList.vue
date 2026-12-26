@@ -35,7 +35,7 @@
               <span class="word-text" lang="en">{{ item.word }}</span>
               <span v-for="meaning in item.meanings" :key="meaning.meaningKey" class="word-meaning" :class="{ 'is-muted': view === 'mastered' && meaning.stage !== 'mastered', 'is-missing': meaning.snapshotIncomplete }">
                 {{ meaning.snapshotIncomplete ? '释义未记录' : meaning.meaning }}
-                <em v-if="view === 'due' || meaning.stage !== 'mastered'" class="stage-tag" :class="`stage-tag--${meaning.stage}`">{{ STAGE_LABELS[meaning.stage] }}</em>
+                <em v-if="view === 'due' || meaning.stage !== 'mastered'" class="stage-tag ip-tag" :data-tone="({ learning: 'yellow', familiar: 'blue', mastered: 'green' } as Record<string, string>)[meaning.stage]">{{ STAGE_LABELS[meaning.stage] }}</em>
               </span>
             </span>
             <span class="word-side">
@@ -142,10 +142,7 @@ summary:active { background: var(--color-surface-subtle); }
 .word-meaning { font-size: 13.5px; line-height: 1.45; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .word-meaning.is-muted { color: var(--color-text-muted); }
 .word-meaning.is-missing { color: var(--color-text-muted); font-style: italic; }
-.stage-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--radius-full); font-size: 11px; font-style: normal; line-height: 18px; vertical-align: 1px; }
-.stage-tag--learning { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.stage-tag--familiar { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.stage-tag--mastered { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.stage-tag { margin-left: 4px; vertical-align: 1px; }
 .word-side { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 3px; }
 .word-side b { font-size: 12.5px; font-weight: 500; color: var(--color-text-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .word-side b.is-late { color: var(--color-accent-red); }

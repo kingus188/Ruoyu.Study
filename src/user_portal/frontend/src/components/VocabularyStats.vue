@@ -2,7 +2,7 @@
   <section class="statistics" aria-label="我的词汇统计" :aria-busy="overviewLoading || errorProneLoading">
     <header :class="{ compact: embedded }">
       <div v-if="!embedded" class="title"><h2>我的统计</h2><p>系统内的学习记录与记忆阶段</p></div>
-      <p v-if="overview?.plan" class="plan"><span class="plan-label">当前计划</span><span v-if="planStatus" class="plan-status">{{ planStatus }}</span><span class="plan-chip">每组 {{ overview.plan.dailyNewWords }} 词</span><span v-if="overview.plan.bookId" class="plan-chip">当前范围共 {{ overview.plan.totalWords }} 词</span><span v-else class="plan-chip">未设置词书</span></p>
+      <p v-if="overview?.plan" class="plan"><span class="plan-label">当前计划</span><span v-if="planStatus" class="ip-tag" data-tone="brand">{{ planStatus }}</span><span class="ip-tag">每组 {{ overview.plan.dailyNewWords }} 词</span><span v-if="overview.plan.bookId" class="ip-tag">当前范围共 {{ overview.plan.totalWords }} 词</span><span v-else class="ip-tag">未设置词书</span></p>
       <p v-else-if="overview" class="plan plan--none">没有进行中的计划，仍可查看历史统计。</p>
       <button class="link refresh" :class="{ busy: overviewLoading || errorProneLoading }" :disabled="!studentId || overviewLoading || errorProneLoading" @click="reload"><span class="refresh-icon" aria-hidden="true"></span>刷新</button>
     </header>
@@ -27,7 +27,7 @@
           </div>
         </div>
         <details>
-          <summary>数据说明</summary>
+          <summary class="ip-disclosure">数据说明</summary>
           <p class="note">新词仅统计当前计划范围；其他阶段来自全部学习历史。各阶段之和不代表计划总词数，词汇量也不是真实词汇量估算。到期复习按词义卡计数。</p>
         </details>
       </div>
@@ -43,7 +43,7 @@
       <template v-if="errorProne">
         <p v-if="errorProne.historyInsufficient" class="warning-box" role="note">历史数据不足，部分易错词义可能尚未识别。</p>
         <details class="coverage">
-          <summary>判定依据与数据覆盖</summary>
+          <summary class="ip-disclosure">判定依据与数据覆盖</summary>
           <div class="coverage-body">
             <p>统计区间：{{ vocabularyTime(errorProne.windowStart) }} 至 {{ vocabularyTime(errorProne.windowEnd) }}</p>
             <p>判定依据：作答至少 {{ errorProne.thresholds.minimumAttempts }} 次且错误率 ≥ {{ vocabularyPercent(errorProne.thresholds.errorRateThreshold) }}，或已记录的复习→重新学习至少 {{ errorProne.thresholds.minimumForgetCount }} 次；掌握后自动移出。</p>
@@ -58,12 +58,12 @@
             <div class="word">
               <h4 lang="en">{{ item.word }}</h4><p class="meaning">{{ item.meaning }}</p>
               <p v-if="item.snapshotIncomplete" class="note">词义快照不完整，已使用保存的词义键显示</p>
-              <div class="reasons"><span v-for="reason in item.reasons" :key="reason" :class="reason">{{ reason === 'high-error-rate' ? '错误率高' : '反复遗忘' }}</span><span v-if="item.historyInsufficient" class="warning">历史数据不足</span></div>
+              <div class="reasons"><span v-for="reason in item.reasons" :key="reason" class="ip-tag" :data-tone="reason === 'high-error-rate' ? 'red' : 'blue'">{{ reason === 'high-error-rate' ? '错误率高' : '反复遗忘' }}</span><span v-if="item.historyInsufficient" class="ip-tag" data-tone="orange">历史数据不足</span></div>
             </div>
             <div class="error-rate" :class="{ 'has-rate': item.errorRate !== null }" :style="item.errorRate === null ? undefined : { '--rate': item.errorRate }"><strong>{{ item.attemptCount ? `错 ${item.errorCount}/${item.attemptCount}` : '—' }}</strong><span>错误率 {{ vocabularyPercent(item.errorRate) }}</span></div>
             <div class="directions"><p class="directions-label">各题型正确率</p><div v-for="{ label, counts } in directions(item)" :key="label" :class="tone(counts.correctRate)" role="group" :aria-label="`${label}：作答 ${counts.attempts} 次，错误 ${counts.errors} 次，正确率 ${vocabularyPercent(counts.correctRate)}`"><span>{{ label }}</span><div class="rate" aria-hidden="true"><i :style="{ width: Math.round((counts.correctRate ?? 0) * 100) + '%' }"></i></div><b>{{ vocabularyPercent(counts.correctRate) }}</b></div></div>
             <details class="more">
-              <summary>详细记录</summary>
+              <summary class="ip-disclosure">详细记录</summary>
               <div class="more-body">
                 <p>真实作答 {{ item.attemptCount }} 次 · 错误 {{ item.errorCount }} 次 · 正确率按方向：英→中 {{ item.englishToChinese.attempts }} 次作答，中→英 {{ item.chineseToEnglish.attempts }} 次作答，填字母 {{ item.fillLetters.attempts }} 次作答、错误 {{ item.fillLetters.errors }} 次</p>
                 <p>复习→重新学习：已记录 {{ item.recordedForgetCount }} 次；窗口总次数 {{ item.forgetCount === null ? '未知（历史数据不足）' : item.forgetCount + ' 次' }}</p>
@@ -139,10 +139,6 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min
 .plan { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .plan--none { font-size: 12.5px; color: var(--color-text-tertiary); }
 .plan-label { margin-right: 2px; font-size: 12px; color: var(--color-text-tertiary); }
-.plan-status, .plan-chip { padding: 2px 10px; border-radius: var(--radius-full); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.plan-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 9%, transparent); }
-.plan-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
-.plan-chip { color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-text-primary) 5%, transparent); }
 .refresh { flex: none; align-self: flex-start; margin-left: auto; }
 
 /* Icons are CSS masks so the template stays free of static SVG nodes. */
@@ -214,12 +210,6 @@ dd { margin: 4px 0 0; font-family: var(--font-display); font-size: 24px; font-we
 /* Disclosures */
 details { font-size: 13px; color: var(--color-text-secondary); }
 details p + p { margin-top: 6px; }
-summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--color-text-tertiary); user-select: none; list-style: none; border-radius: var(--radius-sm); transition: color .2s var(--ease-out-quart); }
-summary::-webkit-details-marker { display: none; }
-summary::before { content: ''; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .25s var(--ease-out-quart); }
-details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-summary:hover, details[open] > summary { color: var(--color-text-primary); }
-summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 details[open] > :not(summary) { animation: fade-in .25s var(--ease-out-quart); }
 details > p { margin-top: 6px; }
 .coverage { align-self: flex-start; max-width: 100%; }
@@ -241,10 +231,6 @@ h4 { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-h
 .word .note { margin-top: 2px; }
 .reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .reasons:empty { display: none; }
-.reasons span { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; font-size: 11.5px; font-weight: 500; line-height: 1.7; color: var(--color-accent-red); background: var(--color-accent-red-bg); border-radius: var(--radius-full); }
-.reasons span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.reasons span.recorded-forgetting { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
-.reasons span.warning { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
 
 .error-rate { grid-area: rate; align-self: start; display: grid; justify-items: end; align-content: center; gap: 1px; min-height: 48px; text-align: right; }
 .error-rate strong { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--color-accent-red); font-variant-numeric: tabular-nums; white-space: nowrap; }

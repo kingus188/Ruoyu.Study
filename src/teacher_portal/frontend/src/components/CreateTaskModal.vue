@@ -248,9 +248,9 @@
         <p class="aside-eyebrow"><span>预览</span><em>PREVIEW</em></p>
         <article class="preview-card" :class="`preview-card--${taskType}`">
           <div class="preview-top">
-            <span class="preview-type">{{ taskType === 'normal' ? '作业' : '打卡' }}</span>
+            <span class="preview-type ip-tag" :data-tone="taskType === 'normal' ? 'brand' : 'green'">{{ taskType === 'normal' ? '作业' : '打卡' }}</span>
             <span v-if="previewSubject" class="preview-subject">{{ previewSubject }}</span>
-            <span class="preview-status">待提交</span>
+            <span class="preview-status ip-tag" data-tone="yellow">待提交</span>
           </div>
           <h4 class="preview-title" :class="{ placeholder: !title.trim() }">{{ title.trim() || '作业标题' }}</h4>
           <p class="preview-meta">
@@ -1829,45 +1829,16 @@ const handleSubmit = async () => {
 }
 .preview-card {
   position: relative;
-  padding: 16px 16px 14px 18px;
+  padding: 16px 16px 14px;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-hover);
 }
-.preview-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: var(--color-brand);
-  transition: background-color .2s var(--ease-out-quart);
-}
-.preview-card--periodic::before { background: var(--color-accent-green); }
 .preview-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.preview-type {
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
-  color: var(--color-brand);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-.preview-card--periodic .preview-type { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 .preview-subject { color: var(--color-text-tertiary); font-size: 12px; }
-.preview-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  color: var(--color-text-tertiary);
-  font-size: 11.5px;
-}
-.preview-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent-orange); }
+.preview-status { margin-left: auto; }
 .preview-title {
   display: -webkit-box;
   margin: 10px 0 0;

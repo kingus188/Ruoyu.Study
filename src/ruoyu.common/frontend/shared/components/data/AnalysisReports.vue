@@ -48,7 +48,7 @@
                 <strong>{{ row.title }}</strong>
                 <span class="meta ip-facts">
                   <time :datetime="row.analysisDate">{{ dateText(row.analysisDate) }}</time>
-                  <span v-if="row.revision > 1" class="revision-tag">第 {{ row.revision }} 版</span>
+                  <span v-if="row.revision > 1" class="ip-tag">第 {{ row.revision }} 版</span>
                 </span>
                 <span class="excerpt">{{ row.summary }}</span>
               </span>
@@ -67,11 +67,7 @@
 
     <template v-else>
       <div class="topline" :class="{ 'is-stuck': stuck }" :style="{ '--stick-gap': stickGap + 'px' }">
-        <button type="button" class="back" @click="back">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
-          返回列表
-        </button>
+        <button type="button" class="back ip-back" @click="back">返回列表</button>
         <span v-if="busy && !downloading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>正在读取档案…</span>
         <div class="version">
           <select aria-label="分析版本" :value="detail.revision" :disabled="busy"
@@ -102,7 +98,7 @@
         </header>
 
         <section class="overview" aria-label="分析概要">
-          <p class="lead">{{ detail.body.summary }}</p>
+          <p class="lead ip-note" data-tone="brand">{{ detail.body.summary }}</p>
           <p v-if="detail.body.scope" class="scope">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
@@ -137,11 +133,7 @@
                   </div>
                 </dl>
                 <details v-if="item.facts || item.changeIf || item.material" class="evidence">
-                  <summary>
-                    查看依据与判断条件
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                  </summary>
+                  <summary class="ip-disclosure">查看依据与判断条件</summary>
                   <dl>
                     <div v-if="item.facts"><dt>依据</dt><dd>{{ item.facts }}</dd></div>
                     <div v-if="item.changeIf"><dt>何时调整</dt><dd>{{ item.changeIf }}</dd></div>
@@ -438,10 +430,10 @@ defineExpose({ refresh })
 .toolbar-title { font: 600 19px/1.4 var(--font-display); letter-spacing: .03em; }
 .term {
   position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; height: 42px; padding: 0 4px 0 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--paper-high);
+  border: 1px solid var(--field-line); border-radius: var(--radius-full); background: var(--field-bg);
   transition: border-color .18s ease, box-shadow .18s ease;
 }
-.term:focus-within { border-color: var(--color-brand-lighter); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 13%, transparent); }
+.term:focus-within { border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .term-icon { flex: none; color: var(--ink-muted); }
 .term input {
   flex: 1; min-width: 0; height: 100%; padding: 0 8px; border: 0; background: transparent; color: var(--ink);
@@ -500,7 +492,6 @@ defineExpose({ refresh })
   color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.7;
 }
 .meta { color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.revision-tag { padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--ink-soft); font-size: 11.5px; }
 .go { display: grid; place-items: center; flex: none; width: 28px; height: 28px; align-self: center; border-radius: 50%; color: var(--ink-muted); transition: transform .2s var(--ease-out-quart), color .18s ease, background-color .18s ease; }
 .report:hover .go { transform: translateX(2px); color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 9%, transparent); }
 .more {
@@ -524,15 +515,7 @@ defineExpose({ refresh })
   border-bottom-color: transparent;
   box-shadow: 0 12px 18px -16px rgba(32, 43, 38, .4);
 }
-.back {
-  display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-right: auto; padding: 0; border: 0;
-  background: transparent; color: var(--color-brand); font: 600 15px/1.4 var(--font-sans);
-}
-.back svg {
-  box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 50%;
-  background: var(--color-brand); color: var(--paper-high); box-shadow: var(--shadow-active); transition: background-color .18s ease, transform .2s var(--ease-out-quart);
-}
-.back:hover svg { background: var(--color-brand-light); transform: translateX(-2px); }
+.topline .back { margin-right: auto; }
 .version { position: relative; display: flex; align-items: center; }
 .version select {
   height: 36px; padding: 0 32px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-full);
@@ -561,8 +544,7 @@ defineExpose({ refresh })
 .revision span { color: var(--ink-soft); }
 .overview { display: grid; gap: 12px; }
 .lead {
-  padding: 16px 18px; border-left: 3px solid var(--color-brand); border-radius: 4px var(--radius-md) var(--radius-md) 4px;
-  background: color-mix(in srgb, var(--color-brand) 5%, var(--paper-high)); font-size: 16px; line-height: 1.85; white-space: pre-line;
+  font-size: 16px; line-height: 1.85; white-space: pre-line;
 }
 .scope { display: flex; align-items: baseline; gap: 6px 8px; flex-wrap: wrap; color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.7; }
 .scope svg { flex: none; align-self: center; color: var(--ink-muted); }
@@ -585,16 +567,7 @@ defineExpose({ refresh })
 .tip--question { background: var(--color-accent-blue-bg); }
 .tip--question dt { color: var(--color-accent-blue); }
 .evidence { border-radius: var(--radius-md); }
-.evidence summary {
-  display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 32px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--paper-high); color: var(--ink-soft);
-  font-size: 13px; list-style: none; cursor: pointer; transition: border-color .18s ease, color .18s ease;
-}
-.evidence summary::-webkit-details-marker { display: none; }
-.evidence summary:hover { border-color: var(--color-border-hover); color: var(--ink); }
-.evidence summary svg { color: var(--ink-muted); transition: transform .22s var(--ease-out-quart); }
-.evidence[open] summary svg { transform: rotate(180deg); }
-.evidence dl { display: grid; gap: 10px; margin-top: 10px; padding: 12px 14px; border-left: 2px solid var(--line); animation: reports-in .22s var(--ease-out-quart); }
+.evidence dl { display: grid; gap: 10px; margin-top: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--paper-high); animation: reports-in .22s var(--ease-out-quart); }
 .evidence dl div { display: grid; gap: 2px; }
 .evidence dt { color: var(--ink-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 .evidence dd { color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.75; white-space: pre-line; }
@@ -651,6 +624,6 @@ defineExpose({ refresh })
 @media (prefers-reduced-motion: reduce) {
   .term-group, .report-detail, .evidence dl { animation: none; }
   .spinner { animation-duration: 2.4s; }
-  .go, .back svg, .previous svg { transition: none; }
+  .go, .previous svg { transition: none; }
 }
 </style>

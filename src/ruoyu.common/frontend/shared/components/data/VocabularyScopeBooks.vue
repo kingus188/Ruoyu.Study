@@ -258,12 +258,12 @@ p { margin: 0; line-height: 1.6; }
 .tools { display: grid; gap: 8px; }
 .found { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 12px; color: var(--color-text-tertiary); }
 .found .link { margin-right: -6px; }
-.search, select { font: inherit; font-size: 14px; min-width: 0; min-height: 40px; box-sizing: border-box; color: var(--color-text-primary); background-color: var(--paper-high); border: 1px solid var(--color-border); border-radius: var(--radius-md); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.search, select { font: inherit; font-size: 14px; min-width: 0; min-height: 40px; box-sizing: border-box; color: var(--color-text-primary); background-color: var(--field-bg); border: 1px solid var(--field-line); border-radius: var(--radius-md); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .search { padding: 8px 12px 8px 36px; background: var(--paper-high) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23948d80' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") 12px center / 16px no-repeat; }
 .search::-webkit-search-cancel-button { cursor: pointer; }
 select { appearance: none; -webkit-appearance: none; padding: 7px 30px 7px 12px; font-size: 13px; cursor: pointer; background: var(--paper-high) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23948d80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") right 10px center / 14px no-repeat; }
 .search:hover, select:hover:not(:disabled) { border-color: var(--color-border-hover); }
-.search:focus, select:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
+.search:focus, select:focus { outline: none; border-color: var(--color-brand); box-shadow: var(--field-ring); }
 select.set { color: var(--color-brand); font-weight: 600; border-color: color-mix(in srgb, var(--color-brand) 50%, var(--color-border)); background-color: color-mix(in srgb, var(--color-brand) 7%, var(--paper-high)); }
 .filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 @container (min-width: 560px) { .tools { grid-template-columns: minmax(0, 1fr) auto; } .filters { grid-auto-columns: 104px; } }

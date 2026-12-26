@@ -185,8 +185,8 @@ p { font-size: 14px; color: var(--color-text-secondary); }
   .notebook-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .lookup { border-top: 0; border-left: 1px solid var(--color-border-subtle); padding: 0 0 0 24px; }
 }
-.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart); }
-.search-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart); }
+.search-field:focus-within { border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .search-field svg { width: 17px; height: 17px; flex: none; color: var(--color-text-secondary); }
 input { width: 100%; min-width: 0; min-height: 42px; padding: 6px 0; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; font-size: 16px; }
 .chips, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

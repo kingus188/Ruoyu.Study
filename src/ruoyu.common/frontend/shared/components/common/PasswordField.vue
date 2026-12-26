@@ -84,9 +84,9 @@ const updateValue = (event: Event) => {
   height: 48px;
   min-width: 0;
   padding: 0 54px 0 16px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--field-bg);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 15px;
@@ -97,8 +97,7 @@ const updateValue = (event: Event) => {
 
 .password-field .password-control:focus {
   border-color: var(--color-brand);
-  background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent);
+  box-shadow: var(--field-ring);
 }
 
 .password-field .password-control:disabled {

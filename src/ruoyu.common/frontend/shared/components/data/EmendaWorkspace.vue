@@ -9,7 +9,7 @@
   <slot name="records" :archive-refresh="archiveRefresh" :options="options" :page="page" :previous-page="() => loadJobs(page - 1)" :jobs="jobs" :open-job="showDetail" :open-worksheet="showDetail" :listing="listing" :list-error="listError" :start-job="start" :starting-ids="startingIds" :start-error="startError" :refresh="loadJobs" :has-more="hasMore && page < 100" :load-more="() => loadJobs(page + 1)" />
   <dialog v-if="visible" ref="container" :class="worksheet ? 'ip-panel sheet-detail' : 'extraction-dialog'" aria-label="上传记录详情" closedby="closerequest" @close="onDialogClose">
     <header v-if="worksheet" class="sheet-head">
-      <button class="back" type="button" autofocus @click="dismiss">← 返回上传记录</button>
+      <button class="ip-back" type="button" autofocus @click="dismiss">返回上传记录</button>
       <span><time :datetime="worksheet.createdAt">{{ uploadDate.format(new Date(worksheet.createdAt)) }}</time> · {{ worksheet.pageCount }} 张</span>
       <div class="sheet-status" tabindex="-1">
         <h3 class="dialog-title" aria-live="polite" :class="{ pending: pendingCount || pendingCount === null }">{{ reviewStatus }}</h3>
@@ -68,7 +68,7 @@
                 <button type="button" :disabled="writing || detailLoading" @click="reupload('failed')">更换照片</button>
               </div>
               <details v-if="selected.errorCode" class="failure-code">
-                <summary>错误信息</summary><code>{{ selected.errorCode }}</code>
+                <summary class="ip-disclosure">错误信息</summary><code>{{ selected.errorCode }}</code>
               </details>
             </section>
             <p v-if="detailLoading && !reviewQuestions.length && !worksheetReview" class="ip-loading" role="status">正在读取识题结果…</p>
@@ -89,13 +89,13 @@
                     :aria-expanded="expandedStatements.has(view.question.id)" :aria-controls="'statement-' + view.question.id"
                     @click="toggleStatement(view.question.id)">
                     {{ expandedStatements.has(view.question.id) ? '收起题干' : '查看题干' }}
-                    <span class="disclosure-arrow" aria-hidden="true"></span>
+                    <span class="ip-chevron" aria-hidden="true"></span>
                   </button>
                   <button v-if="items[view.question.id]?.reviewStatus === 2" type="button" class="confirmed-toggle"
                     :aria-expanded="expandedConfirmed.has(view.question.id)" :aria-controls="expandedConfirmed.has(view.question.id) ? 'question-body-' + view.question.id : undefined"
                     @click="toggleConfirmed(view.question.id)">
                     <span>已确认</span>{{ expandedConfirmed.has(view.question.id) ? '收起' : '展开' }}
-                    <span class="disclosure-arrow" aria-hidden="true"></span>
+                    <span class="ip-chevron" aria-hidden="true"></span>
                   </button>
                   <button v-else-if="isJudgedMistake(view) && items[view.question.id]?.reviewStatus === 1 && !itemErrors[view.question.id]" type="button"
                     class="adjust-trigger" :disabled="writing || detailLoading" :data-trigger="'adjust-' + view.question.id"
@@ -127,8 +127,8 @@
                   <p v-if="items[view.question.id]?.reviewStatus !== 2 && itemErrors[view.question.id]" class="error">{{ itemErrors[view.question.id] }} <button type="button" @click="loadItem(view)">重新读取审核结果</button></p>
                   <p v-if="items[view.question.id]?.rootCause?.trim()" class="root-cause">错因：{{ items[view.question.id]?.rootCause }}</p>
                   <details v-if="view.question.studentAnswer || view.question.referenceAnswer || view.question.explanation" class="analysis-details">
-                    <summary v-if="view.question.studentAnswer || view.question.referenceAnswer">{{ view.question.explanation ? '查看答案与解题过程' : '查看答案' }}</summary>
-                    <summary v-else>查看解题过程</summary>
+                    <summary v-if="view.question.studentAnswer || view.question.referenceAnswer" class="ip-disclosure">{{ view.question.explanation ? '查看答案与解题过程' : '查看答案' }}</summary>
+                    <summary v-else class="ip-disclosure">查看解题过程</summary>
                     <MistakeAnswerAnalysis :answer-label="reviewer ? '学生作答' : '我的作答'" :student-answer="view.question.studentAnswer"
                       :reference-answer="view.question.referenceAnswer" :explanation="view.question.explanation" />
                   </details>
@@ -431,21 +431,14 @@ button:disabled { opacity: .54; cursor: not-allowed; }
   .with-originals:has(> .record-results:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .with-originals:has(> .record-results:empty) > .original-gallery { grid-column: 1; }
 }
-/* Disclosures carry the same down/up arrow as 查看题干, not the browser's triangle. */
-summary { display: flex; align-items: center; gap: 6px; padding-block: 10px; cursor: pointer; list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
-summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-.feedback { padding: 12px; margin-block: 10px; border-left: 3px solid var(--color-brand); background: var(--paper-high); }
+.feedback { padding: 10px 14px; margin-block: 10px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-brand) 7%, var(--paper-high)); }
 .error { color: var(--seal); }
-.feedback.error { border-color: var(--seal); }
+.feedback.error { background: color-mix(in srgb, var(--seal) 7%, var(--paper-high)); }
 .failed-task { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-high); }
 .failed-task h3 { color: var(--seal); }
 .failed-task p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.65; }
 .recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .failure-code { margin-top: 14px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 13px; }
-.failure-code summary { width: fit-content; }
 .failure-code code { overflow-wrap: anywhere; }
 /* Each subject keeps one hue, so a change between neighbouring cards is visible before its name is read. */
 .question { --subject: var(--subject-ink, #646d66); container-type: inline-size; margin-top: 10px; padding: 10px 16px 10px 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: inset 4px 0 0 var(--subject); }
@@ -458,8 +451,6 @@ summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2
 .question:has(.confirmed-toggle[aria-expanded=false]) .question-head { margin-bottom: 0; }
 .confirmed-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; background: transparent; color: var(--color-brand); }
 .confirmed-toggle > span:first-child { padding: 2px 8px; border-radius: 4px; background: var(--paper); color: var(--ink-muted); font-size: 13px; }
-.disclosure-arrow { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-[aria-expanded=true] > .disclosure-arrow { transform: translateY(2px) rotate(225deg); }
 .question-tools { display: flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; }
 .statement-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 0; background: transparent; color: var(--color-brand); font-size: .875rem; }
 .remove-mistake { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #844133; border-color: #dbc8c0; background: var(--paper-high); }
@@ -493,9 +484,8 @@ summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2
 @container (min-width: 540px) {
   .question-body:has(.crop-parts) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
 }
-.question-statement { max-width: 78ch; margin: 0 0 12px; padding: 8px 12px; border-inline-start: 2px solid var(--line); font: 400 1rem/1.75 var(--font-sans); }
+.question-statement { max-width: 78ch; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--ink-muted) 9%, var(--paper-high)); font: 400 1rem/1.75 var(--font-sans); }
 .analysis-details { margin-top: 4px; }
-.analysis-details summary { width: fit-content; min-height: 44px; color: var(--color-brand); font-size: 14px; }
 .analysis-details > .analysis { padding-block: 6px 14px; }
 img { display: block; max-width: 100%; height: auto; margin: auto; }
 

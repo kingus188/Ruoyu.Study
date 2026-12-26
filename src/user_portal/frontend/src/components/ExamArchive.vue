@@ -61,12 +61,7 @@
     </template>
   </ExamBrowser>
   <section v-if="editing" class="ip-page edit">
-    <button type="button" class="back" :disabled="busy" @click="finishEdit">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M20 12H4m7-7-7 7 7 7"/>
-      </svg>
-      取消编辑
-    </button>
+    <button type="button" class="back ip-back" :disabled="busy" @click="finishEdit">取消编辑</button>
     <header class="form-head">
       <h2>编辑考试资料</h2>
       <p class="hint">各项均可留空。设置学科后，关联的任课教师可查看原卷、批注和评分。</p>
@@ -440,19 +435,7 @@ button:disabled { opacity: .55; cursor: default; }
 .primary:disabled {
   box-shadow: none;
 }
-.back {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-brand);
-  font: 600 15px/1.4 var(--font-sans);
-}
-.back:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.back { justify-self: start; }
 .edit h2 { font-size: 22px; }
 .form-head {
   display: grid;
@@ -482,9 +465,9 @@ fieldset select {
   min-width: 0;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-md);
-  background: var(--paper-high);
+  background: var(--field-bg);
   color: var(--color-text-primary);
   font: 400 16px/1.4 var(--font-sans);
   transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
@@ -497,7 +480,7 @@ fieldset input:focus,
 fieldset select:focus {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent);
+  box-shadow: var(--field-ring);
 }
 .fields {
   display: grid;

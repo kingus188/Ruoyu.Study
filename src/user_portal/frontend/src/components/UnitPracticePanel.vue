@@ -1,8 +1,7 @@
 <template>
   <div class="practice-panel" :class="{ summary: p.page === 'summary', 'is-blank': blank, 'is-busy': p.busy }">
     <header class="panel-head">
-      <button class="back" @click="p.page === 'summary' ? p.open() : p.close()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>{{ p.page === 'summary' ? '选单元' : '背单词' }}
+      <button class="back ip-back" @click="p.page === 'summary' ? p.open() : p.close()">{{ p.page === 'summary' ? '选单元' : '背单词' }}
       </button>
       <h2 class="dialog-title">{{ p.page === 'pick' ? '单元突击' : p.session && p.session.round > 1 ? '订正小结' : '本次复习小结' }}</h2>
       <p class="lede">{{ p.page === 'pick' ? '选一个单元和出题方式，全部答完后看小结。' : p.session ? scope + ' · ' + p.modeLabel(p.session.mode) : '' }}</p>
@@ -36,7 +35,7 @@
               <input type="radio" name="practice-unit" :checked="p.selectedUnitId === u.id" @change="p.selectUnit(u.id)" :disabled="p.busy || p.confirming" />
               <span class="number" :aria-hidden="!u.title || undefined"><span class="sr-only">Unit </span>{{ u.number }}</span>
               <span class="unit-title">{{ u.title || 'Unit ' + u.number }}</span>
-              <span class="unit-meta"><small v-if="lastUnitId === u.id" class="unit-tag" :class="{ 'is-open': !!p.session?.nextQuestion }">{{ p.session?.nextQuestion ? '未完成' : '上次练习' }}</small>
+              <span class="unit-meta"><small v-if="lastUnitId === u.id" class="ip-tag" :data-tone="p.session?.nextQuestion ? 'orange' : undefined">{{ p.session?.nextQuestion ? '未完成' : '上次练习' }}</small>
                 <small v-if="u.wordCount > 0" class="unit-count">{{ u.wordCount }} 词</small></span>
             </label>
           </div>
@@ -180,7 +179,7 @@ svg { flex:none; width:18px; height:18px; fill:none; stroke:currentColor; stroke
 button { font:inherit; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-elevated); color:var(--color-text-primary); min-height:44px; padding:8px 14px; cursor:pointer; transition:border-color .15s var(--ease-out-quart),background-color .15s var(--ease-out-quart),opacity .15s; }
 button:disabled { opacity:.5; cursor:default; }
 button:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
-button.back { justify-self:start; display:inline-flex; align-items:center; gap:2px; margin-inline-start:-8px; padding-inline:4px 10px; border-color:transparent; background:transparent; color:var(--color-text-secondary); font-size:14px; }
+button.back { justify-self:start; }
 
 /* Resume: an unfinished round is the likeliest next step, so it is the one filled surface on the page. */
 .resume { width:100%; display:flex; align-items:center; gap:16px; padding:14px 16px 14px 18px; text-align:start; color:var(--color-on-brand); border-color:transparent; border-radius:var(--radius-lg); background:radial-gradient(120% 160% at 100% 0%,color-mix(in srgb,var(--color-on-brand) 16%,transparent),transparent 60%),var(--color-brand); box-shadow:0 14px 26px -20px var(--color-brand); }
@@ -222,8 +221,6 @@ button.back { justify-self:start; display:inline-flex; align-items:center; gap:2
 .unit-title { flex:1; min-width:0; font-size:14.5px; line-height:1.35; overflow-wrap:break-word; }
 .unit-meta { flex:none; display:flex; align-items:center; gap:8px; }
 .unit-count { font-size:12.5px; color:var(--color-text-tertiary); font-variant-numeric:tabular-nums; }
-.unit-tag { padding:0 7px; border-radius:999px; font-size:11px; font-weight:600; line-height:19px; background:var(--color-surface-subtle); color:var(--color-text-secondary); }
-.unit-tag.is-open { background:var(--color-accent-orange-bg); color:var(--color-accent-orange); }
 .unit.selected { background:var(--tint-brand); box-shadow:inset 0 0 0 1.5px var(--color-brand); }
 .unit.selected .number { background:var(--color-brand); color:var(--color-on-brand); }
 /* While a start is confirmed or loading, the other units look as unavailable as they are. */
@@ -326,7 +323,6 @@ h4 span { font-variant-numeric:tabular-nums; opacity:.8; }
   .modes:not(:disabled) label:not(.selected):hover, button:not(:disabled):not(.back, .primary, .resume):hover { border-color:var(--color-border-hover); }
   .add:not(:disabled):hover { border-color:var(--color-brand); background:var(--tint-brand); }
   .primary:not(:disabled):hover { background:var(--color-brand-light); }
-  .back:hover { color:var(--color-brand); }
   .resume:not(:disabled):hover .resume-go { transform:translateX(3px); }
 }
 @media (min-width: 1024px) {

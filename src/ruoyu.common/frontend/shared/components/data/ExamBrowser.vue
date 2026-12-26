@@ -43,13 +43,7 @@
     </div>
     <template v-if="selected">
       <div class="topline">
-        <button class="back" type="button" :disabled="busy" @click="back">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20 12H4m7-7-7 7 7 7"/>
-          </svg>
-          返回试卷列表
-        </button>
+        <button class="back ip-back" type="button" :disabled="busy" @click="back">返回试卷列表</button>
         <slot name="actions" />
       </div>
       <header class="heading">
@@ -241,7 +235,7 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 .section-scores { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .exams { overflow-anchor: none; container-type: inline-size; gap: 12px; }
 .paper-list { display: grid; gap: 16px; min-width: 0; }
-.toolbar, .topline, .heading, .record, .back { display: flex; align-items: center; gap: 10px; }
+.toolbar, .topline, .heading, .record { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }
 .heading h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
 h3 { margin: 0 0 7px 2px; font: 500 13px/1.5 var(--font-sans); color: var(--color-text-tertiary); }
@@ -262,30 +256,6 @@ li + li { border-top: 1px solid var(--line); }
   border-bottom: 1px solid var(--line);
   background: var(--paper);
 }
-.back {
-  min-height: 44px;
-  gap: 9px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--color-brand);
-  background: transparent;
-  font: 600 15px/1.4 var(--font-sans);
-  cursor: pointer;
-}
-.back svg {
-  box-sizing: border-box;
-  width: 32px;
-  height: 32px;
-  padding: 7px;
-  border-radius: var(--radius-full);
-  color: var(--paper-high);
-  background: var(--color-brand);
-  box-shadow: var(--shadow-active);
-}
-.back:hover:not(:disabled) svg { background: var(--color-brand-light); }
-.back:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-.back:disabled { opacity: .55; cursor: default; }
 .heading { padding-block: 4px; }
 .heading h2 { text-wrap: balance; font-size: clamp(21px, 3cqi, 28px); letter-spacing: .025em; }
 .heading .summary { flex-basis: min(55%, 240px); }

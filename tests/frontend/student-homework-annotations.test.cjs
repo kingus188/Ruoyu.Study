@@ -105,7 +105,7 @@ test('compact grading and review feedback retain legacy values without inventing
       const nodes = detail.render().nodes
       const panel = nodes.find(node => node?.props?.class === 'detail-section review-section')
       assert.equal(Boolean(panel), Boolean(sample.result || sample.reviewComments), 'empty feedback renders no panel')
-      assert.equal(nodes.filter(node => node?.props?.class === 'grading-badge').length, 1, 'the grading scheme is a single header badge')
+      assert.equal(nodes.filter(node => /\bgrading-badge\b/.test(node?.props?.class)).length, 1, 'the grading scheme is a single header badge')
     }
   } finally { h.stop() }
 })

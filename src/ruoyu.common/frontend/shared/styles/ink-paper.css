@@ -100,6 +100,15 @@
   --tint-brand-border: #cbdccf;
   --highlight-inset: rgba(255, 255, 255, 0.7);
 
+  /* form fields in every skin: the surface they sit on, inside a line dark enough to read as a box */
+  --field-bg: var(--color-surface-elevated);
+  --field-line: color-mix(in srgb, var(--color-border-hover) 62%, var(--color-border));
+  --field-ring: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent);
+
+  /* masks for the drawn arrow of .ip-back and the chevron of .ip-disclosure */
+  --ip-back-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5m6.5-6.5L5 12l6.5 6.5'/%3E%3C/svg%3E");
+  --ip-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --font-display: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   --font-mono: 'SFMono-Regular', 'Cascadia Mono', 'Roboto Mono', Menlo, monospace;
@@ -654,6 +663,137 @@ textarea::placeholder {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+
+/* Labels: one shape for every short state or kind (待提交, 错题重练, 已过截止, 第 2 版). The tone says what
+   it means; a label never carries a dot. Round shapes are for things you press and for bare counts.
+   The class is repeated so the shape outranks a component's own scoped rule. */
+.ip-tag.ip-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font: 600 11.5px/18px var(--font-sans);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ip-tag.ip-tag[data-tone="brand"] { background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated)); color: var(--color-brand); }
+.ip-tag.ip-tag[data-tone="green"] { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.ip-tag.ip-tag[data-tone="blue"] { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.ip-tag.ip-tag[data-tone="yellow"] { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
+.ip-tag.ip-tag[data-tone="orange"] { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.ip-tag.ip-tag[data-tone="red"] { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+
+/* The way back from a detail to its list: <button class="ip-back">返回列表</button>. The arrow is drawn here, so
+   the button holds only its words. It starts at the text edge of the page; the tint appears on hover.
+   `:not(#ip-back)` lifts it above a component's own `button { … }` rules, like `.ip-select`. */
+.ip-back:not(#ip-back) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  margin-left: -4px;
+  padding: 0 12px 0 4px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-brand);
+  font: 600 14px/1.4 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
+}
+.ip-back:not(#ip-back)::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: var(--ip-back-arrow) center / contain no-repeat;
+  mask: var(--ip-back-arrow) center / contain no-repeat;
+  transition: transform 0.2s var(--ease-out-quart);
+}
+.ip-back:not(#ip-back):focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.ip-back:not(#ip-back):disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) {
+  .ip-back:not(#ip-back):hover:not(:disabled) { color: var(--color-brand-light); }
+  .ip-back:not(#ip-back):hover:not(:disabled)::before { transform: translateX(-3px); }
+}
+
+/* More on demand: <summary class="ip-disclosure">详细记录</summary>. The chevron follows the words and turns
+   over when open; `ip-disclosure--row` spans the row and keeps it at the far end. */
+.ip-disclosure:not(#ip-disclosure) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 500 13px/1.5 var(--font-sans);
+  list-style: none;
+  user-select: none;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quart);
+}
+.ip-disclosure::-webkit-details-marker { display: none; }
+.ip-disclosure:not(#ip-disclosure)::before { content: none; }
+.ip-disclosure:not(#ip-disclosure)::after,
+.ip-chevron {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 0;
+  background: currentColor;
+  -webkit-mask: var(--ip-chevron-down) center / contain no-repeat;
+  mask: var(--ip-chevron-down) center / contain no-repeat;
+  opacity: 0.8;
+  transform: none;
+  transition: transform 0.22s var(--ease-out-quart);
+}
+.ip-chevron { display: inline-block; }
+details[open] > .ip-disclosure:not(#ip-disclosure)::after,
+[aria-expanded="true"] > .ip-chevron { transform: rotate(180deg); }
+.ip-disclosure--row:not(#ip-disclosure) { width: 100%; color: var(--color-text-primary); font-size: 14px; font-weight: 600; }
+.ip-disclosure--row:not(#ip-disclosure)::after { margin-left: auto; color: var(--color-text-tertiary); }
+.ip-disclosure:not(#ip-disclosure):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (hover: hover) { .ip-disclosure:not(#ip-disclosure):hover { color: var(--color-brand); } }
+@media (pointer: coarse) { .ip-disclosure:not(#ip-disclosure) { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ip-back:not(#ip-back)::before, .ip-disclosure:not(#ip-disclosure)::after, .ip-chevron { transition: none; }
+}
+
+/* Someone's words set apart from the page's own (作业要求, 我的留言, 判定依据): a flat tint, no side bar.
+   The tone colours the tint and the note's small heading. */
+.ip-note.ip-note {
+  --note-tone: var(--ink-muted);
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--note-tone) 9%, var(--color-surface-elevated));
+}
+.ip-note.ip-note[data-tone="brand"] { --note-tone: var(--color-brand); }
+.ip-note.ip-note[data-tone="green"] { --note-tone: var(--color-accent-green); }
+.ip-note.ip-note[data-tone="yellow"] { --note-tone: var(--color-accent-yellow); }
+.ip-note.ip-note[data-tone="red"] { --note-tone: var(--color-accent-red); }
 
 /* One line of short facts with a thin dot between neighbours. A fact that starts a wrapped line
    loses its dot: every fact carries the dot in its left margin and the row clips that margin away. */

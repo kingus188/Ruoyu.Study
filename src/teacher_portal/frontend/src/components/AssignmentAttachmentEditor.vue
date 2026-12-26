@@ -119,8 +119,8 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3p
 .attachment-help, .upload-status { margin: 9px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 1.6; }
 .upload-status { color: var(--color-brand); }
 .links-heading { margin-top: 24px; }
-.link-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 5px 4px 12px; margin-bottom: 9px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); }
-.link-row:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent); }
+.link-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 5px 4px 12px; margin-bottom: 9px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); }
+.link-row:focus-within { border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .link-icon { flex-shrink: 0; color: var(--color-text-muted); }
 .link-row input { flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; outline: none; }
 .link-row input::placeholder { color: var(--color-text-muted); }

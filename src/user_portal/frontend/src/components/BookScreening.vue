@@ -33,7 +33,7 @@
 
     <template v-else-if="s.view === 'books'">
       <header class="head">
-        <button class="back" @click="s.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>返回</button>
+        <button class="back ip-back" @click="s.close">返回</button>
         <h3 ref="heading" tabindex="-1">选择筛查词书</h3>
       </header>
       <p class="lede">{{ s.active ? '当前词书的进度已保存，换回来可以继续。' : '每次筛查一本书，进度自动保存。' }}</p>
@@ -61,7 +61,7 @@
 
     <template v-else-if="s.view === 'candidates'">
       <header class="head">
-        <button class="back" @click="s.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>返回</button>
+        <button class="back ip-back" @click="s.close">返回</button>
         <h3 ref="heading" tabindex="-1">待加入生词本 · {{ s.pending }}</h3>
       </header>
       <p v-if="s.added" class="added" role="status">已加入 {{ s.added }} 个词</p>
@@ -200,9 +200,9 @@ button.is-pending::before, .go.is-pending::before { content: ''; box-sizing: bor
 .help { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -12px -8px; color: var(--color-text-tertiary); text-decoration: none; transition: color .2s var(--ease-out-quart); }
 .help span { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font: 600 12px/1 var(--font-sans); }
 .help:hover, .help:focus-visible { color: var(--color-brand); }
-.link, .back { margin-block: -6px; border-color: transparent; background: transparent; }
+.link, .back { margin-block: -6px; }
+.link { border-color: transparent; background: transparent; }
 .link { margin-inline: auto -10px; padding-inline: 10px; color: var(--color-brand); }
-.back { gap: 2px; margin-inline-start: -8px; padding-inline: 4px 12px; color: var(--color-text-secondary); font-weight: 400; }
 .back + h3 { padding-inline-start: 14px; border-inline-start: 1px solid var(--color-border); font: 600 18px/1.4 var(--font-display); }
 
 /* The book in progress. */
@@ -228,8 +228,8 @@ button.is-pending::before, .go.is-pending::before { content: ''; box-sizing: bor
 .go.is-pending svg { display: none; }
 
 /* Picking a book. */
-.search { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: inherit; font: inherit; font-size: 16px; }
-.search:focus { outline: 2px solid var(--color-brand); outline-offset: -1px; }
+.search { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); color: inherit; font: inherit; font-size: 16px; }
+.search:focus { outline: none; border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .books { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .book { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 76px; box-sizing: border-box; padding: 8px 14px 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); cursor: pointer; transition: border-color .15s var(--ease-out-quart), background-color .15s var(--ease-out-quart); }
 .book input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
@@ -302,7 +302,7 @@ li + li { border-top: 1px solid var(--color-border-subtle); }
   .candidate:not(:has(input:disabled)):hover { background: color-mix(in srgb, var(--color-surface-subtle) 45%, transparent); }
   .book:not(:has(input:is(:disabled, :checked))):hover, button:not(:disabled, .primary, .link, .back):hover { border-color: var(--color-brand); }
   .primary:not(:disabled):hover { background: var(--color-brand-light); }
-  .back:hover, .link:not(:disabled):hover { color: var(--color-brand-light); }
+  .link:not(:disabled):hover { color: var(--color-brand-light); }
   .waiting:not(:disabled):hover .go { transform: translateX(3px); color: var(--color-brand); }
 }
 @media (prefers-reduced-motion: reduce) {

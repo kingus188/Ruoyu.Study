@@ -244,14 +244,13 @@ defineExpose({
   min-width: 0;
   height: 36px;
   padding: 0 6px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-full);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-rest);
+  background: var(--field-bg);
   transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
 .homework-range-fields:hover { border-color: var(--color-border-hover); }
-.homework-range-fields:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.homework-range-fields:focus-within { border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .homework-range-fields input { flex: 1 1 0; width: 0; min-width: 0; height: 34px; padding: 0 6px 0 10px; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--color-text-primary); font-size: 13px; font-variant-numeric: tabular-nums; color-scheme: light; outline: none; cursor: pointer; }
 .homework-range-fields > span { flex: none; color: var(--color-text-muted); font-size: 12px; }
 

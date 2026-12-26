@@ -74,7 +74,7 @@ test('normal pending card shows deadline, grading, its status once and a 去提�
 test('normal cards label grading compactly and retain the legacy Points default', async () => {
   for (const [gradingType, expected] of [['Percentage', '正确率'], ['CommentOnly', '不计分'], [undefined, '100 分制']]) {
     const html = await renderCard({ item: { ...base, id: 'grading', subject: 2, homeworkType: 'Normal', status: 1, gradingType } })
-    assert.match(html, /class="hw-pill grading-badge"/)
+    assert.match(html, /class="hw-pill ip-tag grading-badge"/)
     assert(html.includes(`aria-label="批阅方式：${expected}"`))
     assert.doesNotMatch(text(html), /不打分|0–100%/)
   }

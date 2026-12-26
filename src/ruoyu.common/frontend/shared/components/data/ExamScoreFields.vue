@@ -61,6 +61,6 @@ function update(key: Exclude<keyof ExamScore, 'scoreToken'>, event: Event) {
 .modes { display: flex; }
 .modes > button { flex: 1 1 0; min-height: 36px; font-size: 13.5px; }
 label { display: grid; gap: 6px; color: var(--ink-soft); font-size: 14px; min-width: 0; }
-input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 11px; font-size: 16px; color: var(--ink); background: var(--paper-high); }
+input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--field-line); border-radius: var(--radius-md); padding: 11px; font-size: 16px; color: var(--ink); background: var(--field-bg); }
 p { margin: 0; color: var(--ink-soft); font-size: 14px; }
 </style>

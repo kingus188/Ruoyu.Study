@@ -9,7 +9,7 @@
       <VocabularyPlanScope v-if="!studentId || showPlan || loading" :editing="editing" :disabled="saving || loading || editingCount"
         :action="scopeAction" @toggle="toggleEditor">
         <template v-if="plans.active && !editing" #status>
-          <span class="badge">进行中</span><span class="badge quiet">{{ teacherControlled ? '老师管理计划' : '自己管理' }}</span>
+          <span class="ip-tag" data-tone="brand">进行中</span><span class="badge quiet">{{ teacherControlled ? '老师管理计划' : '自己管理' }}</span>
         </template>
         <div v-if="!isLoggedIn" class="blank"><p>登录后选择词书，建立自己的词汇学习设置。</p><button class="primary" @click="showLogin()">登录</button></div>
         <div v-else-if="!studentId" class="blank"><p>请先选择关联学生。</p><button class="primary" @click="openStudentSelector">选择学生</button></div>
@@ -178,9 +178,7 @@ const dailyMin = computed(() => teacherControlled.value ? plans.value.active!.da
 p { margin: 0; line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
 form, .plan-summary { display: grid; gap: 16px; margin-top: 14px; }
 
-.badge { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; font-size: 12px; font-weight: 600; line-height: 1.6; color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 10%, transparent); border-radius: var(--radius-full); }
-.badge:not(.quiet)::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge.quiet { padding-inline: 0; font-weight: 400; color: var(--color-text-tertiary); background: none; }
+.badge.quiet { flex: none; font-size: 12px; line-height: 1.6; color: var(--color-text-tertiary); }
 
 .plan-books { display: grid; margin: 0; padding: 0; list-style: none; }
 .plan-books li { display: flex; align-items: center; gap: 16px; padding: 14px 0; }

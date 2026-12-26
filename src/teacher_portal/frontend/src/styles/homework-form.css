@@ -59,9 +59,9 @@
   min-height: 46px;
   box-sizing: border-box;
   padding: 11px 13px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-md);
+  background: var(--field-bg);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 15px;
@@ -72,7 +72,7 @@
 .homework-form-drawer .hw-field .hw-input:focus {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent);
+  box-shadow: var(--field-ring);
 }
 .homework-form-drawer .hw-field .hw-input:disabled { opacity: .65; cursor: not-allowed; }
 .homework-form-drawer .hw-field textarea.hw-input { resize: vertical; min-height: 108px; }

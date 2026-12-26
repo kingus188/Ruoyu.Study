@@ -5,7 +5,7 @@
     </button>
     <dialog ref="panel" class="page-notes" aria-label="本页批注" @click.self="panel?.close()">
       <header>
-        <h2>本页批注 <small>{{ notes.length }} 条文字</small></h2>
+        <h2 class="dialog-title">本页批注 <small>{{ notes.length }} 条文字</small></h2>
         <CloseButton variant="quiet" aria-label="关闭本页批注" @click="panel?.close()" />
       </header>
       <ol tabindex="0">
@@ -59,7 +59,7 @@ const notes = computed(() => {
 }
 .page-notes::backdrop { background: rgb(0 0 0 / 45%); }
 header { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 20px; }
-h2 { margin: 0; font-size: 17px; }
+h2 { margin: 0; }
 small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--color-text-secondary); }
 ol {
   max-height: min(64dvh, 540px);

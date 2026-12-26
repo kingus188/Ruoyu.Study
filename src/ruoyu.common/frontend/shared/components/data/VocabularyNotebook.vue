@@ -33,7 +33,7 @@
         </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
-      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': showCandidates && !listOpen }" aria-label="拍照加词" @close="listOpen = false">
+      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': showCandidates && !listOpen }" aria-label="拍照加词" @close="photoDialogClosed">
         <header class="photo-dialog-head dialog-heading-row">
           <h2 class="dialog-title">拍照加词</h2>
           <CloseButton variant="quiet" aria-label="关闭拍照加词" autofocus @click="photoDialog?.close()" />
@@ -92,7 +92,7 @@
                         <input v-model="row.checked" type="checkbox" :disabled="candidateBusy" :aria-label="`选择 ${row.word}`" />
                         <span class="candidate-title">
                           <b>{{ row.word }}</b>
-                          <span class="badge" :class="row.state">{{ chosenMeaning(row) ? '待加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
+                          <span class="badge ip-tag" :data-tone="({ choose: 'orange', new: 'blue' } as Record<string, string>)[row.state]">{{ chosenMeaning(row) ? '待加入' : !row.choice ? '请选择释义' : row.meaning.trim() ? '新词' : '待补释义' }}</span>
                         </span>
                       </label>
                       <button type="button" class="add-one" :aria-label="`加入 ${row.word}`"
@@ -136,7 +136,7 @@
           <ul>
             <li v-for="meaning in group.meanings" :key="meaning.meaningId">
               <span class="meaning"><b v-if="meaning.partOfSpeech">{{ meaning.partOfSpeech }}</b> {{ meaning.meaning }}<small>{{ meaning.bookName }}</small></span>
-              <span v-if="inNotebook(meaning.wordKey, meaning.meaningKey)" class="badge learned">已在生词本</span>
+              <span v-if="inNotebook(meaning.wordKey, meaning.meaningKey)" class="badge ip-tag" data-tone="green">已在生词本</span>
               <button v-else type="button" class="add" :disabled="saving || !ready" @click="addExisting(meaning)">加入</button>
             </li>
           </ul>
@@ -152,7 +152,7 @@
         </div>
         <p class="hint note">新释义要经管理员审核，审核通过后才开始学，也才对其他同学可见；没通过的词会留在生词本里并显示原因，不再安排学习，可以修改后重新提交。全新单词审核通过前没有音标和发音。</p>
         <div class="actions">
-          <span v-if="sameSubmittedMeaning(draft.word, draft.meaning)" class="badge learned">已在生词本</span>
+          <span v-if="sameSubmittedMeaning(draft.word, draft.meaning)" class="badge ip-tag" data-tone="green">已在生词本</span>
           <button v-else type="submit" class="primary" :disabled="saving || !ready || !draft.word.trim() || !draft.meaning.trim()">提交并加入</button>
           <button type="button" class="quiet" :disabled="saving" @click="showSubmit = false">取消</button>
         </div>
@@ -163,18 +163,18 @@
       <p v-if="error" class="ip-alert" role="alert">{{ error }} <button type="button" :disabled="loading" @click="load">重试</button></p>
       <p v-else-if="loading && !ready" class="status ip-loading" role="status">正在读取生词本…</p>
       <component :is="mode ? 'div' : 'details'" v-if="mode === 'results' || (!mode && ready)" :key="studentId" class="notebook-list">
-        <summary v-if="!mode"><span class="summary-label">查看生词本</span><span class="summary-count">{{ items.length }}</span><span v-if="pendingCount" class="badge pending">待审核 <b>{{ pendingCount }}</b></span><span v-if="rejectedCount" class="badge rejected">未通过 <b>{{ rejectedCount }}</b></span></summary>
+        <summary v-if="!mode"><span class="summary-label">查看生词本</span><span class="summary-count">{{ items.length }}</span><span v-if="pendingCount" class="badge ip-tag" data-tone="orange">待审核 <b>{{ pendingCount }}</b></span><span v-if="rejectedCount" class="badge ip-tag" data-tone="red">未通过 <b>{{ rejectedCount }}</b></span></summary>
         <ul v-if="visibleItems.length" class="items" :class="{ paged: mode === 'results' }" aria-label="生词本里的词">
           <li v-for="item in visibleItems" :key="item.id" :class="[`is-${item.status}`, { editing: editing === item.id }]">
             <span class="item-text"><b>{{ item.word }}</b> <i v-if="item.partOfSpeech">{{ item.partOfSpeech }}</i> {{ item.meaning }}<small v-if="item.status === 'rejected'" class="review">{{ item.reviewComment ? `未通过原因：${item.reviewComment}` : '审核未通过，未说明原因' }}</small><small v-else-if="item.status === 'pending'" class="revision">审核通过后开始学</small><template v-else-if="item.original"><small class="revision">原来填写：{{ originalText(item.original) }}</small><small class="revision">{{ item.reviewComment || '审核时修正了内容' }}</small></template><small v-for="(source, index) in familySources(item)" :key="index" class="revision">来自 <span lang="en">{{ source.word }}</span> · {{ familyRelationLabel(source.relationType, source.direction) }}</small></span>
             <small v-if="mode && item.addedAt" class="added-date">{{ addedDate(item.addedAt) }} 加入</small>
             <div class="entry-actions">
               <span class="badges">
-                <span v-if="item.status === 'pending'" class="badge pending">待审核</span>
-                <span v-if="item.status === 'rejected'" class="badge rejected">未通过</span>
-                <span v-if="item.status !== 'rejected' && item.original" class="badge revised">审核时已修改</span>
-                <span v-if="item.learned" class="badge learned">已学</span>
-                <span v-if="item.addedBy === 'teacher' && !teacherFiltered" class="badge teacher">老师加入</span>
+                <span v-if="item.status === 'pending'" class="badge ip-tag" data-tone="orange">待审核</span>
+                <span v-if="item.status === 'rejected'" class="badge ip-tag" data-tone="red">未通过</span>
+                <span v-if="item.status !== 'rejected' && item.original" class="badge ip-tag">审核时已修改</span>
+                <span v-if="item.learned" class="badge ip-tag" data-tone="green">已学</span>
+                <span v-if="item.addedBy === 'teacher' && !teacherFiltered" class="badge ip-tag" data-tone="blue">老师加入</span>
               </span>
               <button v-if="item.status === 'rejected' && editing !== item.id" type="button" class="link" :disabled="saving" :aria-label="`修改并重新提交 ${item.word}`" @click="openResubmit(item)">修改并重新提交</button>
               <button v-if="teacher || item.addedBy === 'student'" type="button" class="link" :disabled="saving" :aria-label="`移除 ${item.word}`" @click="remove(item)">移除</button>
@@ -281,6 +281,10 @@ function openImportDialog(kind: 'photo' | 'family', event: MouseEvent) {
   taskNotice.value = ''
   photoDialog.value?.showModal()
   showList()
+}
+function photoDialogClosed() {
+  // The close event is queued, so it can arrive after the dialog has already been opened again.
+  if (!photoDialog.value?.open) listOpen.value = false
 }
 function resetDetail() {
   singleAddKey.value = null
@@ -741,9 +745,9 @@ button.refresh { display: inline-flex; align-items: center; gap: 6px; min-height
 .refresh.busy svg { animation: notebook-spin .9s linear infinite; }
 
 .search { display: flex; gap: 8px; }
-.search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .search-field:hover { border-color: var(--color-border-hover); }
-.search-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.search-field:focus-within { border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .search-field svg { flex: none; width: 17px; height: 17px; stroke-width: 1.8; color: var(--color-text-tertiary); }
 .search-field input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; font-size: 16px; }
 .search .primary, .submit .actions button { min-height: 44px; padding: 6px 20px; border-radius: var(--radius-full); }
@@ -759,7 +763,7 @@ button.refresh { display: inline-flex; align-items: center; gap: 6px; min-height
 .tile-text b { font-size: 14px; font-weight: 600; }
 .tile-text small { font-size: 12px; color: var(--color-text-tertiary); }
 
-input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+input { font: inherit; font-size: 14px; padding: 9px 12px; background: var(--field-bg); color: var(--color-text-primary); border: 1px solid var(--field-line); border-radius: var(--radius-md); }
 .results, .submit { display: flex; flex-direction: column; gap: 10px; }
 /* Catalog matches read like a dictionary: a headword with its phonetic, then one row per meaning. */
 .results:not(.photo) { gap: 0; padding: 2px 16px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface); }
@@ -783,7 +787,6 @@ button.add { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 /* Plus and pencil glyphs are drawn, not written, so the buttons keep their plain names. */
 button.add::before, button.add-new::before { content: ''; flex: none; width: 11px; height: 11px; background: linear-gradient(currentColor, currentColor) center / 100% 1.7px no-repeat, linear-gradient(currentColor, currentColor) center / 1.7px 100% no-repeat; }
 button.add:hover:not(:disabled) { border-color: var(--color-brand); background: var(--color-brand); color: var(--paper-high); }
-.result .badge.learned { padding-block: 3px; }
 button.add-new { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-top: 6px; padding: 6px 2px; border: 0; background: none; color: var(--color-brand); font-weight: 600; }
 button.add-new::before { width: 13px; height: 13px; background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -795,7 +798,7 @@ button.add-new:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px 12px; }
 .fields .wide { grid-column: 1 / -1; }
 .submit label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
-.submit :is(input, select) { min-height: 42px; font-size: 16px; background: var(--color-surface-elevated); transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.submit :is(input, select) { min-height: 42px; font-size: 16px; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .submit :is(input, select):focus { outline: 0; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
 .hint, .status { margin: 0; font-size: 13px; color: var(--color-text-tertiary); }
 .note { display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-accent-blue) 7%, var(--color-surface-elevated)); font-size: 12px; line-height: 1.65; color: var(--color-text-secondary); }
@@ -807,11 +810,6 @@ button.add-new:hover { text-decoration: underline; text-underline-offset: 3px; }
 .status.notice::before { content: ''; flex: none; width: 5px; height: 9px; margin: -2px 3px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 @keyframes notebook-spin { to { transform: rotate(360deg); } }
 .badges { display: flex; flex-shrink: 0; gap: 4px; }
-.badge { padding: 1px 8px; font-size: 11px; white-space: nowrap; border-radius: var(--radius-full); color: var(--color-text-secondary); background: var(--color-surface-subtle); }
-.badge.pending { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
-.badge.rejected { color: var(--color-accent-red); background: var(--color-accent-red-bg); }
-.badge.learned { color: var(--color-accent-green); background: var(--color-accent-green-bg); }
-.badge.teacher { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
 .actions { display: flex; align-items: center; gap: 8px; }
 .resubmit { flex-basis: 100%; }
 button { font: inherit; font-size: 13px; flex-shrink: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-elevated); color: var(--color-text-primary); padding: 8px 14px; cursor: pointer; }
@@ -833,7 +831,7 @@ button.link { align-self: flex-start; padding: 4px 8px; border: none; background
 .notebook-list[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
 .notebook-list > summary:hover { color: var(--color-brand); }
 .notebook-list > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-.notebook-list > summary .badge { font-weight: 500; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.badge b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .summary-count { min-width: 22px; padding: 0 7px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .notebook-list > .status { padding: 8px 0 4px; }
 .items:not(.paged) { gap: 0; margin-top: 4px; }
@@ -917,16 +915,13 @@ label.candidate-head { cursor:pointer; }
 .candidate { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .candidate .revision { font-size: 12px; color: var(--color-text-tertiary); }
 .candidate .review { font-size: 12px; color: var(--color-accent-red); }
-.badge.matched { color: var(--color-text-secondary); background: var(--color-surface-subtle); }
-.badge.choose { color: var(--color-accent-orange); background: var(--color-accent-orange-bg); }
-.badge.new { color: var(--color-accent-blue); background: var(--color-accent-blue-bg); }
-select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+select { font: inherit; font-size: 13px; max-width: 100%; padding: 7px 10px; background: var(--field-bg); color: var(--color-text-primary); border: 1px solid var(--field-line); border-radius: var(--radius-md); }
 .candidate select, .edit-row :is(input, textarea) { width:100%; min-width:0; min-height:44px; }
 /* WebKit can include the full option text in an ancestor's scroll area even when the select fits. */
 .candidate select { contain:paint; text-overflow:ellipsis; }
 .edit-row { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.4fr); gap:8px; }
 .edit-row label { display:grid; align-content:start; gap:4px; color:var(--color-text-secondary); font-size:12px; }
-.edit-row textarea { resize:vertical; padding:8px 12px; line-height:1.45; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface); }
+.edit-row textarea { resize:vertical; padding:8px 12px; line-height:1.45; border:1px solid var(--field-line); border-radius:var(--radius-md); background:var(--field-bg); }
 @media (max-width:600px) {
   .photo-dialog-body { padding:14px; }
   .photo-footer { justify-content:space-between; padding:8px 14px; }
