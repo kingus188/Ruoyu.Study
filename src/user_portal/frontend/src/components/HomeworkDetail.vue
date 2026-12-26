@@ -502,6 +502,8 @@ const handleSubmitSuccess = ({ images, hasNote }: SubmissionReceipt) => {
 const handleDailySubmitSuccess = ({ images }: SubmissionReceipt) => {
   closeComposer()
   showReceipt('今日签到完成', `已提交 ${images} 张照片，点日历上的今天可以查看。`)
+  // Until the calendar is read again, nothing says today is still open: no second check-in from here.
+  calendarView.value = null
   calendarRef.value?.refresh()
   loadDetail(true)
   emit('refresh')

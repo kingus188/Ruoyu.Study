@@ -164,10 +164,14 @@ const replaced = (event: Event) => {
 }
 
 // Files may be dropped anywhere while the panel is open: outside it, the browser would otherwise open
-// the picture in place of the page and lose the draft. A tile dragged inside the grid carries no files.
+// the picture in place of the page and lose the draft. A drag that starts on this page is never a
+// chosen file, though Chrome attaches one when a picture of the page, such as an attachment, is dragged.
 const isDragOver = ref(false)
 let dragDepth = 0
-const carriesFiles = (event: DragEvent) => !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
+let fromPage = false
+const pageDragStart = () => { fromPage = true }
+const pageDragEnd = () => { fromPage = false }
+const carriesFiles = (event: DragEvent) => !fromPage && !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
 
 const dragEnter = (event: DragEvent) => {
   if (!carriesFiles(event)) return
@@ -197,6 +201,7 @@ const paste = (event: ClipboardEvent) => {
 }
 
 const listeners: [string, (event: never) => void][] = [
+  ['dragstart', pageDragStart], ['dragend', pageDragEnd],
   ['dragenter', dragEnter], ['dragover', dragMove], ['dragleave', dragLeave], ['drop', drop], ['paste', paste],
 ]
 onMounted(() => listeners.forEach(([name, handler]) => window.addEventListener(name, handler as EventListener)))

@@ -78,10 +78,13 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
     return true
   }
 
-  /** Swaps one picture for another and keeps its place; the new one still has to be uploaded. */
+  /**
+   * Swaps one picture for another and keeps its place; the new one still has to be uploaded.
+   * An upload of the old picture that is already running finishes on its own and is never submitted.
+   */
   const replaceImage = (idx: number, file: File): boolean => {
     const item = images.value[idx]
-    if (!item || item.status === 'uploading') return false
+    if (!item) return false
     if (!isImage(file)) {
       showToast('只能添加图片文件', 'warning')
       return false
@@ -92,6 +95,8 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
   }
 
   const uploadOne = async (item: UploadItem, quiet = false): Promise<boolean> => {
+    // A picture replaced meanwhile has no failure left to report.
+    const report = (message: string) => { if (!quiet && images.value.includes(item)) showToast(message, 'warning') }
     item.status = 'uploading'
     item.partId = null
     try {
@@ -101,7 +106,7 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
       const result = response.ok ? await response.json() : null
       if (!result?.partId) {
         item.status = 'error'
-        if (!quiet) showToast('图片上传失败', 'warning')
+        report('图片上传失败')
         return false
       }
       item.partId = result.partId
@@ -109,7 +114,7 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
       return true
     } catch {
       item.status = 'error'
-      if (!quiet) showToast('图片上传失败，请重试', 'warning')
+      report('图片上传失败，请重试')
       return false
     }
   }

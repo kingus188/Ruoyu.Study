@@ -19,7 +19,7 @@ async function serve() {
     if (request.url !== '/api/image/upload-part') return original(request, response)
     const chunks = []
     for await (const chunk of request) chunks.push(chunk)
-    const result = fixture.upload(Buffer.concat(chunks))
+    const result = await fixture.upload(Buffer.concat(chunks))
     response.writeHead(result ? 200 : 500, { 'Content-Type': 'application/json' }).end(JSON.stringify(result ?? {}))
   })
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve))
@@ -59,17 +59,21 @@ async function scenario(browser, fixture, engine, { touch, width, height }) {
   const checkIn = row(2, { title: '每日口算', homeworkType: 'PeriodicCheckIn' })
   const day = { date: today, status: 'absent', imageCount: 0, imagePaths: [] }
   const parts = [], submitted = [], signedIn = []
-  let failUpload = () => false
-  fixture.upload = body => {
+  let failUpload = () => false, holdUpload = null, holdCalendar = null
+  fixture.upload = async body => {
     const name = Object.keys(files).find(key => body.includes(files[key].buffer))
     parts.push(name)
+    if (holdUpload) await holdUpload.promise
     return failUpload(name) ? null : { partId: `${name}-${parts.length}` }
   }
-  await page.route('**/api/**', route => {
+  await page.route('**/api/**', async route => {
     const url = new URL(route.request().url()), json = (value, status = 200) => route.fulfill({ status, json: value })
     if (url.pathname === '/api/image') return route.fulfill({ contentType: 'image/png', body: files.red.buffer })
     if (url.pathname === '/api/homework') return json({ success: true, data: { items: [homework, checkIn], pageMeta: { page: 1, size: 20, totalCount: 2, totalPages: 1 } } })
-    if (url.pathname.endsWith('/calendar')) return json({ requiredDays: 1, windowStart: today, windowEnd: today, submissions: [day] })
+    if (url.pathname.endsWith('/calendar')) {
+      if (holdCalendar) await holdCalendar.promise
+      return json({ requiredDays: 1, windowStart: today, windowEnd: today, submissions: [day] })
+    }
     if (url.pathname.endsWith('/daily-submit')) {
       signedIn.push(route.request().postDataJSON())
       Object.assign(day, { status: 'submitted', imageCount: 1, imagePaths: ['fixture/day.png'] })
@@ -140,6 +144,21 @@ async function scenario(browser, fixture, engine, { touch, width, height }) {
       assert.deepEqual(await order(), ['green', 'blue', 'red'], 'a tile can be dragged to a new place')
       await tiles.nth(0).dragTo(tiles.nth(2))
       assert.deepEqual(await order(), ['blue', 'red', 'green'], 'dropping on the last tile moves it to the end')
+
+      await tiles.nth(1).dragTo(panel.locator('textarea'))
+      assert.equal(await panel.locator('textarea').inputValue(), '', 'a tile dropped on the note leaves no text in it')
+      assert.deepEqual(await order(), ['blue', 'red', 'green'])
+
+      // Dragging a picture of the page itself also carries a file; it is not a chosen picture.
+      const added = await page.evaluate(bytes => {
+        const image = document.querySelector('.homework-detail-drawer .detail-facts').appendChild(new Image())
+        const transfer = new DataTransfer()
+        transfer.items.add(new File([new Uint8Array(bytes)], 'page.png', { type: 'image/png' }))
+        for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) image.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }))
+        image.remove()
+        return new Promise(resolve => setTimeout(() => resolve(document.querySelectorAll('.upload-thumb').length), 50))
+      }, [...files.gold.buffer])
+      assert.equal(added, 3, 'a picture of the page is not added when it is dragged by accident')
 
       // A file dropped beside the panel is added; the browser must not open it in place of the page.
       const dropped = await page.evaluate(bytes => {
@@ -215,13 +234,34 @@ async function scenario(browser, fixture, engine, { touch, width, height }) {
     // ----- Check-in photos use the same picker and are sent as soon as they are chosen -----
     await page.locator('.homework-card').filter({ hasText: checkIn.title }).click()
     await drawer.getByRole('button', { name: '今日签到', exact: true }).click()
-    await choose(panel.getByRole('button', { name: touch ? '从相册选' : /^选择照片/ }), [files.green])
-    await panel.locator('.thumb-done').waitFor()
+    holdUpload = Promise.withResolvers()
+    await choose(panel.getByRole('button', { name: touch ? '从相册选' : /^选择照片/ }), [files.red, files.blue])
+    await panel.getByRole('button', { name: '放大查看第 2 张' }).click()
+    // The second photo starts uploading while its replacement is still being chosen.
+    const replacing = page.waitForEvent('filechooser')
+    await preview.getByRole('button', { name: '换掉第 2 张' }).click()
+    const chooser = await replacing
+    const first = holdUpload
+    holdUpload = Promise.withResolvers()
+    first.resolve()
+    await tiles.nth(1).locator('.uploading').waitFor()
+    await chooser.setFiles(files.green)
+    await page.waitForTimeout(100)
+    assert.deepEqual(await order(), ['red', 'green'], 'a photo that began uploading meanwhile is still replaced')
+    holdUpload.resolve()
+    holdUpload = null
+    await page.keyboard.press('Escape')
+    await preview.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => document.querySelectorAll('.thumb-done').length === 2)
     assert.equal(parts.at(-1), 'green')
+    const sent = parts.length
+    holdCalendar = Promise.withResolvers()
     await submit.click()
     await receipt.waitFor()
+    assert.equal(await drawer.getByRole('button', { name: '今日签到', exact: true }).isDisabled(), true, 'no second check-in while the calendar is re-read')
+    holdCalendar.resolve()
     assert.equal(await receipt.locator('strong').innerText(), '今日签到完成')
-    assert.deepEqual(signedIn.map(body => body.partIds), [['green-5']])
+    assert.deepEqual(signedIn.map(body => body.partIds), [[`red-${sent - 2}`, `green-${sent}`]])
     await drawer.getByRole('button', { name: '查看今日打卡' }).waitFor()
     console.log(`PASS ${label}: choose, order, replace, paste, drop, retry, receipt and check-in`)
   } catch (error) {
