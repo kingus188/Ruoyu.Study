@@ -34,7 +34,7 @@ function sandbox({ upload = async () => ok('p') } = {}) {
   })
   const cache = new Map()
   const resolve = name => {
-    if (name === 'vue') return { ...vue, onBeforeUnmount: () => {} }
+    if (name === 'vue') return { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: (_url, init) => upload(init) }) }
     if (name === '@/composables/useHomework') return { useHomework: () => ({
       submitHomework: async (id, body) => { calls.submit.push({ id, body }); return { success: true } },
@@ -91,20 +91,25 @@ const text = node => typeof node.children === 'string' ? node.children : (node.c
 const pending = { id: 'hw-1', title: 'Equations', status: 1, homeworkType: 'Normal', detail: { imagePaths: [] } }
 const reviewed = { id: 'hw-2', title: 'Reading', status: 3, homeworkType: 'Normal', detail: { imagePaths: ['a.jpg', 'b.jpg', 'c.jpg'] } }
 
-test('a first submission starts from one dropzone and the summary says what is missing', () => {
+test('a first submission starts from the photo picker and the summary says what is missing', () => {
   const s = sandbox()
   try {
     const draft = s.run(() => vue.reactive(s.drafts.useNormalSubmission(vue.ref(pending), () => {})))
     const nodes = s.panel('HomeworkSubmitPanel.vue', vue.reactive({ draft }))()
-    assert.equal(byClass(nodes, 'dropzone').length, 1)
-    assert.equal(nodes.some(node => node?.type?.name?.endsWith('/UploadThumbGrid.vue')), false)
+    const picker = nodes.find(node => node?.type?.name?.endsWith('/PhotoPicker.vue'))
+    assert.equal(picker.props['start-number'], 1)
+    assert.equal(picker.props.limit, 9)
+    const empty = s.panel('PhotoPicker.vue', vue.reactive({ draft, limit: 9, startNumber: 1, noun: '图片' }))()
+    assert.equal(byClass(empty, 'dropzone').length, 1, 'a mouse gets one place to click or drop on')
+    assert.deepEqual(byClass(empty, 'source-tile').map(node => text(node)), ['拍照', '从相册选'], 'a finger gets the camera and the album')
+    assert.equal(empty.some(node => node?.type?.name?.endsWith('/UploadThumbGrid.vue')), false)
     assert.equal(byClass(nodes, 'quota-note').length, 0, 'the running total only matters when appending')
     assert.equal(text(byClass(nodes, 'composer-title')[0]), '提交作业')
-    assert.equal(draft.submitSummary, '添加图片或填写备注后即可提交')
+    assert.equal(draft.submitSummary, '添加图片或写下留言后即可提交')
     assert.equal(draft.canSubmitNow, false)
 
-    draft.comments = '只写备注'
-    assert.equal(draft.submitSummary, '只提交备注')
+    draft.comments = '只写留言'
+    assert.equal(draft.submitSummary, '只提交留言')
     assert.equal(draft.hasDraft, true)
   } finally { s.stop() }
 })
@@ -118,12 +123,14 @@ test('appending numbers new pictures after the submitted ones and keeps the revi
     draft.comments = '补拍第 5 题'
 
     const nodes = s.panel('HomeworkSubmitPanel.vue', vue.reactive({ draft }))()
-    const grid = nodes.find(node => node?.type?.name?.endsWith('/UploadThumbGrid.vue'))
-    assert.equal(grid.props['start-number'], 4)
+    assert.equal(nodes.find(node => node?.type?.name?.endsWith('/PhotoPicker.vue')).props['start-number'], 4)
+    const picker = s.panel('PhotoPicker.vue', vue.reactive({ draft, limit: 9, startNumber: 4, noun: '图片' }))()
+    assert.equal(picker.find(node => node?.type?.name?.endsWith('/UploadThumbGrid.vue')).props['start-number'], 4)
+    assert.equal(s.calls.toast.join(), '只能添加图片文件', 'a skipped file is explained')
     assert.equal(text(byClass(nodes, 'composer-title')[0]), '继续上传')
     assert.equal(text(byClass(nodes, 'quota-note')[0]).trim(), '提交后本作业共 5 / 30 张')
-    assert.equal(nodes.find(node => node?.type === 'textarea').props.placeholder, '留空则保留原来的备注')
-    assert.equal(draft.submitSummary, '本次 2 张图片 · 附备注')
+    assert.equal(nodes.find(node => node?.type === 'textarea').props.placeholder, '留空则保留原来的留言')
+    assert.equal(draft.submitSummary, '本次 2 张图片 · 附留言')
   } finally { s.stop() }
 })
 
@@ -131,8 +138,8 @@ test('uploads report progress, a failed picture retries in place, and submitting
   const replies = []
   const s = sandbox({ upload: () => { const d = deferred(); replies.push(d); return d.promise } })
   try {
-    let submitted = 0
-    const draft = s.run(() => vue.reactive(s.drafts.useNormalSubmission(vue.ref(pending), () => submitted++)))
+    const receipts = []
+    const draft = s.run(() => vue.reactive(s.drafts.useNormalSubmission(vue.ref(pending), sent => receipts.push(sent))))
     draft.addFiles([image('a.png'), image('b.png')])
 
     const submitting = draft.submit()
@@ -141,11 +148,15 @@ test('uploads report progress, a failed picture retries in place, and submitting
     assert.equal(draft.submitSummary, '提交完成前请不要关闭')
     replies[0].resolve(ok('p1')); await flush()
     assert.equal(draft.submitLabel, '上传中 1/2')
+    assert.equal(draft.progress, 50)
     replies[1].resolve({ ok: false }); await submitting
 
     assert.equal(s.calls.submit.length, 0, 'nothing is submitted while a picture failed')
     assert.equal(draft.submitSummary, '1 张上传失败，重试或移除后再提交')
     assert.equal(draft.isError, true)
+    assert.equal(draft.submitLabel, '重试并提交')
+    assert.equal(draft.progress, null)
+    assert.equal(s.calls.toast.length, 1, 'one message for the whole send, not one per picture')
 
     const retrying = draft.retryUpload(1)
     await flush()
@@ -158,8 +169,37 @@ test('uploads report progress, a failed picture retries in place, and submitting
     await draft.submit()
     assert.equal(replies.length, 3, 'already uploaded pictures are not sent again')
     assert.equal(JSON.stringify(s.calls.submit), JSON.stringify([{ id: 'hw-1', body: { partIds: ['p1', 'p2'] } }]))
-    assert.equal(submitted, 1)
+    assert.equal(JSON.stringify(receipts), JSON.stringify([{ images: 2, hasNote: false }]))
     assert.equal(draft.images.length, 0, 'a successful submission clears the draft')
+  } finally { s.stop() }
+})
+
+test('pictures are submitted in the order the student arranged, and a replaced one is uploaded again', async () => {
+  const sent = []
+  const s = sandbox({ upload: async () => { sent.push(sent.length + 1); return ok(`p${sent.length}`) } })
+  try {
+    const draft = s.run(() => vue.reactive(s.drafts.useNormalSubmission(vue.ref(pending), () => {})))
+    draft.addFiles([image('a.png'), image('b.png'), image('c.png')])
+    const names = () => draft.images.map(item => item.file.name).join()
+    assert.equal(draft.moveImage(2, 0), true)
+    assert.equal(names(), 'c.png,a.png,b.png')
+    assert.equal(draft.moveImage(0, 3), false, 'a place outside the set is ignored')
+    assert.equal(draft.moveImage(-1, 1), false)
+    assert.equal(names(), 'c.png,a.png,b.png')
+
+    await draft.retryUpload(1)
+    assert.equal(draft.images[1].partId, 'p1')
+    assert.equal(draft.replaceImage(1, { name: 'notes.txt', type: 'text/plain' }), false)
+    assert.equal(draft.images[1].partId, 'p1', 'a file that is not a picture changes nothing')
+    assert.equal(draft.replaceImage(1, image('a2.png')), true)
+    assert.equal(names(), 'c.png,a2.png,b.png', 'the new picture keeps the place')
+    assert.equal(draft.images[1].partId, null)
+
+    const submitting = draft.submit()
+    assert.equal(draft.moveImage(0, 1), false, 'the order is fixed while sending')
+    assert.equal(draft.replaceImage(0, image('x.png')), false)
+    await submitting
+    assert.equal(JSON.stringify(s.calls.submit[0].body.partIds), JSON.stringify(['p2', 'p3', 'p4']))
   } finally { s.stop() }
 })
 
@@ -167,14 +207,15 @@ test('check-in photos upload as soon as they are chosen and sign in once all are
   const replies = []
   const s = sandbox({ upload: () => { const d = deferred(); replies.push(d); return d.promise } })
   try {
-    let signedIn = 0
-    const draft = s.run(() => vue.reactive(s.drafts.useCheckInSubmission(vue.ref('hw-9'), vue.ref('2026-12-08'), () => signedIn++)))
+    const receipts = []
+    const draft = s.run(() => vue.reactive(s.drafts.useCheckInSubmission(vue.ref('hw-9'), vue.ref('2026-12-08'), sent => receipts.push(sent))))
     assert.equal(draft.submitSummary, '拍照或从相册选择今天的照片')
 
     draft.addFiles([image('a.png'), image('b.png')])
     await flush()
     assert.equal(replies.length, 1, 'photos upload one at a time')
     assert.equal(draft.submitSummary, '照片上传中…')
+    assert.equal(draft.progress, 0)
     replies[0].resolve(ok('c1')); await flush()
     replies[1].resolve({ ok: false }); await flush()
     assert.equal(draft.submitSummary, '1 张上传失败，重试或移除后再签到')
@@ -185,10 +226,12 @@ test('check-in photos upload as soon as they are chosen and sign in once all are
     assert.equal(draft.submitSummary, '2 张照片已就绪')
     await draft.submit()
     assert.equal(JSON.stringify(s.calls.daily), JSON.stringify([{ id: 'hw-9', date: '2026-12-08', partIds: ['c1', 'c2'] }]))
-    assert.equal(signedIn, 1)
+    assert.equal(JSON.stringify(receipts), JSON.stringify([{ images: 2, hasNote: false }]))
 
     const nodes = s.panel('CheckInSubmitPanel.vue', vue.reactive({ draft, date: '2026-12-08' }))()
     assert.equal(text(byClass(nodes, 'composer-note')[0]), '12月8日 · 照片选好后会自动上传')
-    assert.equal(nodes.filter(node => node?.type === 'input' && node.props.capture === 'environment').length, 1, 'the camera stays one tap away')
+    assert.equal(nodes.find(node => node?.type?.name?.endsWith('/PhotoPicker.vue')).props.noun, '照片')
+    const picker = s.panel('PhotoPicker.vue', vue.reactive({ draft, limit: 9, startNumber: 1, noun: '照片' }))()
+    assert.equal(picker.filter(node => node?.type === 'input' && node.props.capture === 'environment').length, 1, 'the camera stays one tap away')
   } finally { s.stop() }
 })

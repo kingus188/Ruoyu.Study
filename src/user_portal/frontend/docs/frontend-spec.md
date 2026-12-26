@@ -141,7 +141,9 @@ src/user_portal/frontend/src/
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
 │   ├── HomeworkSubmitPanel.vue      # Normal homework submit/append panel inside the detail drawer
 │   ├── CheckInSubmitPanel.vue       # Today's check-in panel inside the detail drawer
-│   ├── UploadThumbGrid.vue          # Numbered upload thumbnails with state, retry and remove
+│   ├── PhotoPicker.vue              # Choose, check, order and replace pictures; used by both submission panels
+│   ├── PhotoCount.vue               # Chosen count against the limit in the panel headers
+│   ├── UploadThumbGrid.vue          # Numbered, reorderable upload tiles with state, retry and remove
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
 │   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
@@ -743,20 +745,32 @@ is scrolled into view only when needed. While it is open, the footer shows a
 one-line summary above “取消” and the submit or “签到” button. The summary says
 what is missing, what will be sent, or how many pictures failed. Cancelling,
 closing the drawer, or switching panels asks before discarding chosen pictures
-or a note. Closing is locked while a submission is in flight. After success the
-panel collapses and the detail reloads.
+or a note. Closing is locked while a submission is in flight. While pictures are
+sent, a thin bar on the footer's top edge shows the progress. After success the
+panel collapses, the detail is re-read in place without its skeleton, and a green
+receipt at the top says what was sent (“作业已交给老师”, “补充内容已交给老师” or
+“今日签到完成”). The receipt stays until the next upload starts or the drawer closes.
 
 The homework panel is titled “提交作业” for first submissions and “继续上传” when
 appending. Appending names how many pictures are already in and that a review
-stays. With no pictures yet, it shows one “拍照或选择图片” dropzone; desktop pointers
-may also drop pictures on it. The note shows a 500-character count. The check-in
-panel shows the date and keeps separate “拍照” and “相册” buttons; its photos upload
-as soon as they are chosen. Both panels use `UploadThumbGrid`. Pictures are
-numbered after the ones already submitted, so the numbers match the detail. Each
-shows its upload state: a spinner while sending, a check when sent, or a red
-“上传失败 · 点按重试” cover that re-sends only that picture. Its remove button is
-24px with a 40px touch target. The submit button reads “上传中 N/M” while homework
-pictures are sent and stays disabled while a retry or check-in upload is running.
+stays. “给老师留言” shows a 500-character count. The check-in panel shows the date, and
+its photos upload as soon as they are chosen. `PhotoCount` in both headers shows the
+chosen count against the limit.
+
+Both panels choose pictures through `PhotoPicker`. With none chosen, a mouse gets one
+dropzone (“选择图片，或拖到这里”) and a touch screen gets “拍照” and “从相册选” side by
+side. Files may be dropped anywhere on the page while a panel is open, so a missed drop
+never replaces the portal with the picture, and pictures can be pasted. `UploadThumbGrid`
+shows each picture uncropped at 3:4 with its number underneath, between a “前移” and a
+“后移” button; a mouse can also drag a tile. Tiles slide to their new place, and focus
+follows the moved tile. Numbers continue after the pictures already submitted, so they
+match the detail. Tapping a tile opens the shared `ImagePreview`, whose toolbar adds
+“换一张” (keeps the place) and “移除”. Each tile shows its upload state: a spinner while
+sending, a check when sent, or a red “上传失败 · 点按重试” cover that re-sends only that
+picture. Its remove button is 24px with a 40px touch target. Order, removal and
+replacement are off while a submission is in flight. The submit button reads
+“上传中 N/M” while homework pictures are sent, “重试并提交” after a failure, and stays
+disabled while a retry or check-in upload is running.
 
 Shared `HomeworkAttachments` labels images “附件” and links “相关链接”, with counts,
 contained image thumbnails, keyboard-accessible full-image preview, and labelled

@@ -22,6 +22,17 @@
     <SkeletonCard v-if="loading" variant="detail" :count="3" />
 
     <div v-else-if="homework" class="detail-content">
+      <!-- What just went in, confirmed at the top until the next action. -->
+      <div v-if="receipt" ref="receiptRef" class="submit-receipt" role="status">
+        <svg class="receipt-mark" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="20" cy="20" r="18" stroke-width="2"/><path d="m12.5 20.5 5.2 5.2L28 15.4"/>
+        </svg>
+        <div class="receipt-copy">
+          <strong>{{ receipt.title }}</strong>
+          <p>{{ receipt.text }}</p>
+        </div>
+      </div>
+
       <!-- Key dates read as one row: when it was set, when it is due, and when it was handed in. -->
       <dl class="detail-facts">
         <div v-if="assignedDay" class="fact">
@@ -104,6 +115,9 @@
     <template v-if="homework && !loading && (homework.homeworkType === 'Normal' || homework.status !== 3)" #footer>
       <!-- While a panel is open the footer sends it; the summary says what is missing or what failed. -->
       <div v-if="composer" class="detail-actions is-composing">
+        <span v-if="activeDraft.progress !== null" class="composer-progress" role="progressbar" aria-label="图片上传进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="activeDraft.progress">
+          <i :style="{ width: `${activeDraft.progress}%` }"></i>
+        </span>
         <p class="composer-summary" :class="{ 'is-error': activeDraft.isError }" aria-live="polite">{{ activeDraft.submitSummary }}</p>
         <div class="composer-buttons">
           <button type="button" class="action-btn secondary composer-cancel" :disabled="activeDraft.isSubmitting" @click="cancelComposer">取消</button>
@@ -189,7 +203,7 @@
 
     <ConfirmDialog
       :visible="!!pendingDiscard"
-      :title="composer === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和备注？'"
+      :title="composer === 'checkin' ? '放弃已选的签到照片？' : '放弃已选的图片和留言？'"
       :description="composer === 'checkin' ? '照片还没有提交，放弃后需要重新选择。' : '还没有提交，放弃后需要重新选择和填写。'"
       confirm-text="放弃"
       managed-focus
@@ -215,7 +229,7 @@ import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 import CalendarGrid from './CalendarGrid.vue'
 import HomeworkSubmitPanel from './HomeworkSubmitPanel.vue'
 import CheckInSubmitPanel from './CheckInSubmitPanel.vue'
-import { useNormalSubmission, useCheckInSubmission } from '@/composables/useHomeworkSubmission'
+import { useNormalSubmission, useCheckInSubmission, type SubmissionReceipt } from '@/composables/useHomeworkSubmission'
 import HomeworkPageNotes from '@shared/components/data/HomeworkPageNotes.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import HomeworkAnnotationThumbnail from '@shared/components/data/HomeworkAnnotationThumbnail.vue'
@@ -240,9 +254,11 @@ const loading = ref(false)
 const composer = ref<'normal' | 'checkin' | null>(null)
 const checkInDate = ref('')
 const composerRef = ref<{ $el?: unknown } | null>(null)
-const normalDraft = reactive(useNormalSubmission(homework, () => handleSubmitSuccess()))
-const checkInDraft = reactive(useCheckInSubmission(computed(() => homework.value?.id ?? ''), checkInDate, () => handleDailySubmitSuccess()))
+const normalDraft = reactive(useNormalSubmission(homework, sent => handleSubmitSuccess(sent)))
+const checkInDraft = reactive(useCheckInSubmission(computed(() => homework.value?.id ?? ''), checkInDate, sent => handleDailySubmitSuccess(sent)))
 const activeDraft = computed(() => composer.value === 'checkin' ? checkInDraft : normalDraft)
+const receipt = ref<{ title: string, text: string } | null>(null)
+const receiptRef = ref<HTMLElement | null>(null)
 const calendarRef = ref<InstanceType<typeof CalendarGrid> | null>(null)
 /** 由 CalendarGrid 加载完成后回传，用于判断今天是否已打卡（避免重复请求日历接口） */
 const calendarView = ref<CalendarViewModel | null>(null)
@@ -367,25 +383,31 @@ const resolveImageUrl = (path: string, size: 'medium' | 'full' = 'medium'): stri
   return `/api/image?path=${encodeURIComponent(path)}&size=${size}`
 }
 
-const loadDetail = async () => {
-  if (!props.homeworkId) return
-  loading.value = true
+/** `quiet` re-reads the homework already on screen, without swapping it for the skeleton. */
+const loadDetail = async (quiet = false) => {
+  const id = props.homeworkId
+  if (!id) return
   todayDateStr.value = localDateStr(new Date())
-  // 切换作业时先清空，避免用上一个作业的日历判断今天是否已打卡
-  calendarView.value = null
+  if (!quiet) {
+    loading.value = true
+    // 切换作业时先清空，避免用上一个作业的日历判断今天是否已打卡
+    calendarView.value = null
+  }
   // A picture left open from an earlier visit never reappears over the reopened detail.
   showImagePreview.value = false
   try {
-    const result = await fetchHomeworkDetail(props.homeworkId)
+    const result = await fetchHomeworkDetail(id)
+    // A slower answer for the homework shown before never replaces this one.
+    if (id !== props.homeworkId) return
     if (result.success && result.data) {
       homework.value = result.data
     } else {
       showToast(result.message || '获取详情失败', 'warning')
     }
   } catch {
-    showToast('获取详情失败，请稍后重试', 'warning')
+    if (id === props.homeworkId) showToast('获取详情失败，请稍后重试', 'warning')
   } finally {
-    loading.value = false
+    if (id === props.homeworkId) loading.value = false
   }
 }
 
@@ -410,12 +432,18 @@ const closeComposer = () => {
   composer.value = null
 }
 
-const scrollComposerIntoView = () => nextTick(() => {
-  const el = composerRef.value?.$el
+const scrollIntoView = (target: () => unknown) => nextTick(() => {
+  const el = target()
   if (!el || !(el instanceof HTMLElement)) return
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
 })
+const scrollComposerIntoView = () => scrollIntoView(() => composerRef.value?.$el)
+
+const showReceipt = (title: string, text: string) => {
+  receipt.value = { title, text }
+  scrollIntoView(() => receiptRef.value)
+}
 
 const openComposer = (kind: 'normal' | 'checkin', date = '') => {
   if (composer.value === kind && (kind === 'normal' || checkInDate.value === date)) {
@@ -424,6 +452,7 @@ const openComposer = (kind: 'normal' | 'checkin', date = '') => {
   }
   afterDiscard(() => {
     closeComposer()
+    receipt.value = null
     checkInDate.value = date
     composer.value = kind
     scrollComposerIntoView()
@@ -461,16 +490,22 @@ const openDailySubmit = (date: string) => {
   openComposer('checkin', date)
 }
 
-const handleSubmitSuccess = () => {
+const handleSubmitSuccess = ({ images, hasNote }: SubmissionReceipt) => {
+  const appended = homework.value?.status !== 1
   closeComposer()
-  loadDetail()
+  const sent = [images ? `${images} 张图片` : '', hasNote ? '留言' : ''].filter(Boolean).join('和')
+  showReceipt(appended ? '补充内容已交给老师' : '作业已交给老师', `本次提交了${images ? ' ' : ''}${sent}，可以在「我的提交」里核对。`)
+  loadDetail(true)
   emit('refresh')
 }
 
-const handleDailySubmitSuccess = () => {
+const handleDailySubmitSuccess = ({ images }: SubmissionReceipt) => {
   closeComposer()
+  showReceipt('今日签到完成', `已提交 ${images} 张照片，点日历上的今天可以查看。`)
+  // Until the calendar is read again, nothing says today is still open: no second check-in from here.
+  calendarView.value = null
   calendarRef.value?.refresh()
-  loadDetail()
+  loadDetail(true)
   emit('refresh')
 }
 
@@ -490,6 +525,7 @@ const openPreview = (paths: string[], idx: number) => {
 }
 
 watch(() => props.visible, (val) => {
+  receipt.value = null
   if (!val) closeComposer()
   if (val && props.homeworkId) {
     loadDetail()
@@ -497,6 +533,7 @@ watch(() => props.visible, (val) => {
 })
 
 watch(() => props.homeworkId, (val) => {
+  receipt.value = null
   closeComposer()
   if (val && props.visible) {
     loadDetail()
@@ -888,6 +925,57 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-accent-red);
 }
 
+/* Sits on the footer's top edge, so the whole send can be read at a glance. */
+.composer-progress {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+}
+
+.composer-progress i {
+  display: block;
+  height: 100%;
+  background: var(--color-brand);
+  transition: width 0.3s var(--ease-out-quart);
+}
+
+.submit-receipt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--color-accent-green-border);
+  border-radius: 14px;
+  background: var(--color-accent-green-bg);
+  scroll-margin-top: 12px;
+  animation: receipt-in 0.32s var(--ease-out-quart);
+}
+
+.receipt-mark { flex: none; color: var(--color-accent-green); }
+.receipt-mark path {
+  stroke-dasharray: 24;
+  animation: receipt-check 0.36s 0.18s var(--ease-out-quart) backwards;
+}
+
+.receipt-copy { min-width: 0; }
+.receipt-copy strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.receipt-copy p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+@keyframes receipt-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes receipt-check { from { stroke-dashoffset: 24; } }
+
 .composer-buttons {
   display: flex;
   gap: 10px;
@@ -926,6 +1014,9 @@ watch(() => props.homeworkId, (val) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .submit-receipt, .receipt-mark path { animation: none; }
+  .composer-progress i { transition: none; }
+
   .composer-enter-active,
   .composer-leave-active {
     transition: opacity 0.15s linear;
@@ -957,7 +1048,7 @@ watch(() => props.homeworkId, (val) => {
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .homework-detail-drawer > .drawer-body { padding: 22px var(--drawer-inset) 28px; }
-.homework-detail-drawer > .drawer-footer { padding: 14px var(--drawer-inset) max(14px, env(safe-area-inset-bottom)); }
+.homework-detail-drawer > .drawer-footer { position: relative; padding: 14px var(--drawer-inset) max(14px, env(safe-area-inset-bottom)); }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
   .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
