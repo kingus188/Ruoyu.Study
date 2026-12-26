@@ -12,6 +12,7 @@ export { default as AnalysisReports } from '@shared/components/data/AnalysisRepo
 export { default as MistakeBook } from '@shared/components/data/MistakeBook.vue'
 export { default as ProfilePanel } from '@shared/components/layout/ProfilePanel.vue'
 export { default as McpGrants } from './components/McpGrants.vue'
+export { default as McpAuthorization } from './components/McpAuthorization.vue'
 export { default as RecordList } from './components/RecordList.vue'
 export { default as VocabularyStats } from './components/VocabularyStats.vue'
 export { default as VocabularyPlans } from './components/VocabularyPlans.vue'
