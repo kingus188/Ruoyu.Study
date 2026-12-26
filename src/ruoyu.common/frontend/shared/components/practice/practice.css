@@ -52,7 +52,7 @@
   border-color:transparent;background:var(--color-brand);color:var(--color-on-brand);
   min-height:44px;padding-inline:18px;
 }
-.rp :is(button:disabled,.is-busy):not(:where(.list-pagination *)) {opacity:.5;cursor:default}
+.rp :is(button:disabled,.is-busy):not(:where(.list-pagination *)),.rp button[aria-disabled=true]:not(:where(.list-pagination *)) {opacity:.5;cursor:default}
 .rp :is(button,select,input,textarea,summary):focus-visible:not(:where(.list-pagination *)),.rp-picker:focus-within {
   outline:2px solid var(--color-brand);outline-offset:3px;
 }
@@ -69,6 +69,8 @@
 .rp textarea {min-height:96px;resize:vertical}
 .rp-card {padding:clamp(14px,2.2vw,22px);min-width:0}
 .rp .ip-alert {position:sticky;top:0;z-index:3}
+/* Recovery buttons keep the shared alert's pill inside these dialogs too. */
+.rp .ip-alert.ip-alert > button {min-height:34px;padding:0 14px;border-color:color-mix(in srgb,var(--color-accent-red) 30%,transparent);border-radius:var(--radius-full);color:var(--color-accent-red);font-size:13px;white-space:nowrap}
 
 /* Only the content scrolls. Footers stay reachable even on a short screen. */
 .rp-dialog {
@@ -78,10 +80,10 @@
   width:100%;height:100dvh;max-height:100dvh;max-width:100%;
   margin:0;padding:0;overflow:hidden;
 }
+.rp-dialog > header .dialog-title:focus {outline:none}
 .rp-dialog[open] {display:flex;flex-direction:column}
 .rp-dialog::backdrop {background:var(--color-overlay)}
 .rp-dialog.panel {width:min(520px,100%);margin-left:auto;--rp-gutter:clamp(14px,4vw,24px);box-shadow:var(--shadow-elevated)}
-.rp-dialog:has(.rp-composer) {--rp-width:1160px}
 .rp-dialog > main {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scroll-padding-block:18px}
 .rp-wrap {width:100%;max-width:var(--rp-width);margin:auto;padding-inline:var(--rp-gutter)}
 .rp-dialog main > .rp-wrap {padding-block:22px max(32px,env(safe-area-inset-bottom));gap:18px}
@@ -146,9 +148,13 @@
 /* Composition and print preview */
 .rp-composer {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:24px;align-items:start}
 .rp-settings {grid-column:2;grid-row:1;position:sticky;top:0}
+/* Below the alert, which sticks to the same edge. */
+.ip-alert ~ .rp-composer .rp-settings {top:70px}
 .rp-questions {grid-column:1;grid-row:1}
-.rp-tools {gap:4px;border-top:1px solid var(--line);padding-top:6px}
-.rp-questions .rp-tools {margin-bottom:-8px}
+.rp-tools {gap:4px}
+.rp-tools h3 {text-wrap:wrap;word-break:keep-all;overflow-wrap:normal}
+.rp-tools h3 .rp-muted {white-space:nowrap}
+.rp-tools .rp-soft {margin-left:6px}
 .rp-item {gap:10px;padding-block:10px 14px}
 .rp-item .rp-pick svg {cursor:grab;stroke-width:3}
 .rp-item {position:relative;transition:opacity .2s var(--ease-out-quart)}
@@ -167,17 +173,36 @@
   .rp-answers[data-fit="pair"] {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .rp-answers b {color:var(--color-brand)}
-.rp-spacing {border-top:1px solid var(--color-border-subtle);padding-top:12px;color:var(--color-text-secondary);font-size:13px}
-.rp-stepper {display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper-high)}
-.rp-stepper button.rp-flat {width:36px;font-size:18px;line-height:1;min-height:36px}
+/* Each card says how it will be printed and leads straight to its own controls. */
+.rp .rp-item button.rp-item-layout {
+  display:flex;width:calc(100% + 16px);min-height:36px;margin:2px -8px -6px;padding:4px 8px;border-radius:var(--radius-sm);
+  color:var(--color-text-secondary);font-size:13px;
+}
+.rp-item-layout svg {width:16px;height:16px;color:var(--color-brand-deep)}
+.rp-item-layout b {flex:none;font-weight:600;color:var(--color-brand-deep)}
+@media (hover:hover) {
+  .rp .rp-item button.rp-item-layout:enabled:hover {background:var(--color-surface-subtle)}
+}
+.rp-stepper {display:inline-flex;align-items:stretch;width:150px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper-high)}
+.rp .rp-stepper button.rp-flat {flex:none;width:36px;padding:0;min-height:36px;touch-action:manipulation;user-select:none;-webkit-touch-callout:none;border-radius:calc(var(--radius-md) - 2px)}
+@media (hover:hover) {
+  .rp .rp-stepper button.rp-flat:enabled:hover {border-color:transparent;background-color:var(--role-accent-soft)}
+}
+.rp .rp-stepper button.rp-flat:active {background-color:color-mix(in srgb,var(--color-brand) 22%,var(--paper-high))}
+.rp .rp-stepper svg {width:16px;height:16px;stroke-width:2}
+/* The number and its unit read as one, and the whole space between the buttons takes the tap. */
+.rp .rp-stepper label:not(.rp-field) {flex:1;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;cursor:text}
+.rp-stepper span {flex:none;color:var(--color-text-secondary);font-size:12px}
 /* Text inputs with a numeric keypad: a wheel over a focused number input would silently change the value. */
-.rp .rp-stepper input {padding:0 2px;width:45px;min-height:32px;text-align:center;border:none;font-weight:600}
+.rp .rp-stepper input {padding:0;width:auto;min-width:1ch;max-width:100%;flex:0 1 auto;field-sizing:content;text-overflow:ellipsis;min-height:100%;text-align:center;border:none;background:none;font-weight:600}
+.rp .rp-stepper button:focus-visible {outline-offset:-2px}
 .rp .rp-mini {position:relative;background:var(--paper-deep);padding:16px;border-radius:var(--radius-sm)}
 .rp .rp-mini > button.rp-plain {display:block;width:100%;padding:0;min-height:0}
-.rp-mini :is(img,.rp-mini-blank) {display:block;margin:auto;max-width:100%;height:clamp(150px,32dvh,320px);aspect-ratio:210/297;object-fit:contain;box-shadow:var(--shadow-hover)}
-.rp-mini-blank {background:var(--paper-high)}
+.rp-mini :is(img,.rp-mini-blank) {display:block;margin:auto;max-width:100%;height:clamp(150px,28dvh,320px);aspect-ratio:210/297;object-fit:contain;box-shadow:var(--shadow-hover)}
+.rp-mini-blank {background:#fff}
+.rp .rp-mini > button:disabled {opacity:1}
 /* A second sheet peeks out when the paper runs over one page. */
-.rp-mini.is-stacked img {box-shadow:5px 5px 0 -1px var(--paper-high),5px 5px 0 0 var(--line),var(--shadow-hover)}
+.rp-mini.is-stacked img {box-shadow:0 0 0 1px var(--line),5px 5px 0 0 var(--paper-high),5px 5px 0 1px var(--line),var(--shadow-hover)}
 .rp-mini-open {
   position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:34px;height:34px;
   border-radius:var(--radius-full);background:var(--paper-high);color:var(--color-brand-deep);box-shadow:var(--shadow-hover);
@@ -188,44 +213,97 @@
 }
 
 /* Print preview: page rail, one whole page on the stage, and what happens next. Only the stage scrolls. */
-.rp-dialog:has(.rp-viewer) {--rp-width:1160px}
+/* A taller window can show a larger page, so the working area widens with it. */
+.rp-dialog:is(:has(.rp-viewer),:has(.rp-composer)) {--rp-width:clamp(1160px,128dvh,1480px)}
 .rp-dialog main > .rp-wrap:has(> .rp-viewer) {height:100%;padding-block:0;gap:0}
-.rp-wrap > :is(.ip-alert,.rp-conflict):has(~ .rp-viewer) {margin-top:16px}
-.rp-conflict {justify-content:space-between;padding-block:14px;border-color:var(--color-accent-red-border)}
+.rp-conflict:has(~ .rp-viewer) {margin-top:16px}
+.rp-stage-note {grid-area:stage;z-index:1;align-self:start;justify-self:center;max-width:100%;margin-top:12px}
+.rp .rp-viewer-alert {grid-area:stage;z-index:2;align-self:start;justify-self:center;max-width:min(100%,520px);margin:12px 0 0;box-shadow:var(--shadow-elevated)}
+.rp .rp-conflict.ip-panel {justify-content:space-between;padding-block:14px;border-color:var(--color-accent-red-border)}
+.rp-conflict:focus {outline:none}
 .rp-conflict strong {display:block;color:var(--color-accent-red)}
 .rp .rp-conflict .rp-grow {flex-basis:260px}
 .rp .rp-conflict button {min-height:40px}
-.rp-viewer {flex:1;min-height:260px;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr) 284px;gap:28px}
-.rp-viewer.has-thumbs {grid-template-columns:92px minmax(0,1fr) 284px}
-.rp-thumbs {display:flex;flex-direction:column;gap:14px;overflow:auto;padding:24px 8px;scrollbar-width:none}
-.rp .rp-thumbs button {flex:none;display:grid;justify-items:center;gap:5px;min-height:0;padding:0;font-size:12px;color:var(--color-text-secondary);opacity:1}
+.rp-viewer {
+  flex:1;min-height:260px;display:grid;column-gap:28px;
+  grid-template:"thumbs stage brief" auto "thumbs stage side" minmax(0,1fr) / 92px minmax(0,1fr) 344px;
+}
+.rp-thumbs {grid-area:thumbs;display:flex;flex-direction:column;gap:14px;overflow:auto;margin-left:-4px;padding:24px 10px 24px 6px;scrollbar-width:none}
+.rp .rp-thumbs button {position:relative;flex:none;display:grid;grid-template-columns:100%;justify-items:center;border-radius:5px;gap:5px;min-height:0;padding:0;font-size:12px;color:var(--color-text-secondary);opacity:1}
 .rp-thumbs :is(img,.rp-mini-blank) {
-  display:block;width:100%;aspect-ratio:210/297;background:var(--paper-high);border-radius:3px;
+  display:block;width:100%;aspect-ratio:210/297;background:#fff;border-radius:3px;
   box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s var(--ease-out-quart);
 }
 .rp-thumbs [aria-current] :is(img,.rp-mini-blank) {box-shadow:0 0 0 2px var(--color-brand)}
 .rp-thumbs button[aria-current] {color:var(--color-brand-deep);font-weight:600}
+/* Changed since it was last looked at. */
+.rp-thumbs .is-fresh::after {content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border:2px solid var(--paper);border-radius:var(--radius-full);background:var(--color-brand)}
 @media (hover:hover) {
   .rp-thumbs button:enabled:not([aria-current]):hover :is(img,.rp-mini-blank) {box-shadow:0 0 0 1px var(--color-brand-lighter)}
 }
-.rp-stage {container-type:size;display:flex;overflow:auto;overscroll-behavior:contain;padding:24px 12px}
-.rp-sheet {position:relative;flex:none;margin:auto;box-shadow:0 0 0 1px var(--color-border-subtle),var(--shadow-hover);background:var(--paper-high)}
+.rp-stage {grid-area:stage;container-type:size;display:flex;overflow:auto;overscroll-behavior:contain;padding:24px 12px}
+.rp-sheet {position:relative;flex:none;margin:auto;box-shadow:0 0 0 1px var(--color-border-subtle),var(--shadow-hover);background:#fff}
 /* The whole page fits the stage; a very short window keeps it readable and scrolls instead. */
 .rp-stage .rp-sheet {width:max(min(100cqw,100cqh * 210 / 297),min(100cqw,300px));cursor:zoom-in}
-.rp-stage.is-zoomed .rp-sheet {width:100cqw;cursor:zoom-out}
-.rp-sheet .rp-mini-blank {display:block;width:100%;aspect-ratio:210/297;background:var(--paper-high)}
-.rp-brief {align-self:center;display:flex;flex-direction:column;gap:6px;min-width:0}
-.rp-brief-title {font:600 19px/1.45 var(--font-display)}
-.rp-next {margin-top:16px;padding-top:18px;border-top:1px solid var(--line)}
-.rp .rp-next h3 {font-size:14px;margin-bottom:14px}
-.rp-steps {display:grid;gap:16px}
-.rp-steps li {display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;align-items:start}
-.rp-steps i {
-  display:grid;place-items:center;width:24px;height:24px;border-radius:var(--radius-full);
-  font:600 12px var(--font-sans);color:var(--color-brand-deep);background:var(--role-accent-soft);
+.rp-stage:focus-visible {outline:2px solid var(--color-brand);outline-offset:-3px}
+/* Always a clear step up from the whole page, also where the stage is hardly wider than it. */
+.rp-stage.is-zoomed .rp-sheet {width:max(100cqw,min(100cqw,100cqh * 210 / 297) * 1.8);cursor:zoom-out}
+.rp-sheet .rp-mini-blank {display:block;width:100%;aspect-ratio:210/297}
+.rp-brief {grid-area:brief;padding:24px 0 16px;min-width:0}
+.rp-brief-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 19px/1.45 var(--font-display)}
+.rp .rp-publish-note {margin-left:auto}
+.rp-dialog > footer:has(.rp-publish) .rp-wrap {gap:16px}
+/* Docked on a wide screen, so these two only appear where the panel has to be opened. */
+.rp .rp-adjust-toggle {display:none}
+
+/* Layout controls: one question open at a time, labels on the left and steppers lined up on the right. */
+.rp-side {grid-area:side;min-height:0;margin-bottom:24px;overflow:hidden;align-self:start;max-height:calc(100% - 24px)}
+.rp-layout {display:flex;flex-direction:column;min-width:0}
+.rp-layout-head {flex:none;min-height:52px;padding:6px 10px 6px 16px;border-bottom:1px solid var(--color-border-subtle);gap:8px}
+.rp .rp-layout-head h3 {font-size:15px}
+.rp .rp-layout-head .rp-flat {min-height:36px;font-size:13px}
+.rp-layout-list {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.rp .rp-layout-head h3:focus {outline:none}
+/* Rows run under a fade at the foot, which clears as the last one arrives. */
+.rp-layout-list {scroll-padding-bottom:20px;list-style:none}
+.rp-layout-list::after {
+  content:'';position:sticky;bottom:0;display:block;height:20px;margin-top:-20px;pointer-events:none;opacity:0;
+  background:linear-gradient(transparent,var(--paper-high) 90%);
+  animation:rp-list-fade linear both;animation-timeline:scroll();animation-range:calc(100% - 20px) 100%;
 }
-.rp-steps strong {display:block;font-weight:600;line-height:24px}
-.rp-steps p {line-height:1.55}
+@keyframes rp-list-fade {from {opacity:1} to {opacity:0}}
+.rp-layout-list > li + li {border-top:1px solid var(--color-border-subtle)}
+.rp .rp-layout-list button.rp-layout-row {display:flex;width:100%;min-height:58px;padding:9px 16px;gap:12px}
+.rp-layout-row i {
+  flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:var(--radius-full);
+  font:600 12px var(--font-sans);color:var(--color-text-secondary);background:var(--color-surface-subtle);
+}
+.rp-layout-row strong {display:block;overflow:hidden;font-weight:500;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+/* One line whatever it says: a second would push the controls away from under the finger. */
+.rp-layout-row .ip-facts {--facts-gap:12px;flex-wrap:nowrap;overflow:hidden;font-size:12px;line-height:1.6;white-space:nowrap}
+/* Each dot sits inside its own fact here, so the last one can be cut short without losing it. */
+.rp-layout-row .ip-facts.ip-facts {margin-left:0;clip-path:none}
+.rp .rp-layout-row .ip-facts > * {margin-left:0}
+.rp .rp-layout-row .ip-facts > :not(:first-child) {padding-left:var(--facts-gap)}
+.rp .rp-layout-row .ip-facts > :not(:first-child)::before {left:calc(var(--facts-gap) / 2 - 1.5px)}
+.rp-layout-row .ip-facts > :last-child {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rp .is-adjusted {color:var(--color-brand-deep);font-weight:600}
+.rp-layout-row .ip-chevron {flex:none;color:var(--color-text-tertiary)}
+.rp-layout-list .is-open {background:color-mix(in srgb,var(--role-accent-soft) 45%,transparent)}
+.rp-layout-list .is-open i {color:var(--color-on-brand);background:var(--color-brand)}
+.rp-layout-list .is-open strong {font-weight:600}
+@media (hover:hover) {
+  .rp-layout-list > li:not(.is-open) .rp-layout-row:hover {background:var(--color-surface-subtle)}
+  .rp-layout-list > li:not(.is-open) .rp-layout-row:hover i {background:var(--paper-high)}
+}
+.rp .rp-layout-list button.rp-layout-row:focus-visible {outline-offset:-3px}
+.rp-layout-fields {display:grid;padding:0 16px 10px 52px}
+.rp .rp-layout-fields .rp-layout-field.rp-layout-field {min-height:54px}
+.rp .rp-layout-field {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:54px;font-size:13.5px}
+.rp-layout-field .rp-grow > * {display:block}
+.rp-layout-field small {font-size:12px;line-height:20px}
+.rp .rp-layout-field button.rp-reset {position:relative;min-height:20px;padding:0;border:0;font-size:12px;line-height:20px;text-decoration:underline;text-underline-offset:3px}
+.rp .rp-reset::after {content:'';position:absolute;inset:-12px -10px}
 
 /* Where this screen sits in the way from selection to a printed paper. */
 .rp-trail {display:flex;align-items:center;margin-left:auto;font-size:13px;color:var(--color-text-tertiary);white-space:nowrap}
@@ -289,20 +367,35 @@
 .rp-dialog.sheet main > .rp-wrap {padding-block:8px 16px;gap:20px}
 .rp-dialog.sheet > footer {padding-bottom:22px}
 /* Regenerating: the previous page stays in place, dimmed, under a status chip. */
-.rp :is(.rp-mini,.rp-sheet):is(.is-updating,.is-failed) img {opacity:.4;filter:grayscale(.5);transition:opacity .2s var(--ease-out-quart)}
+.rp .rp-mini:is(.is-updating,.is-failed) img {opacity:.4;filter:grayscale(.5);transition:opacity .2s var(--ease-out-quart)}
+/* In the open preview the reader keeps working from the page, so it stays legible. */
+.rp .rp-sheet:is(.is-updating,.is-failed) img {opacity:.62;transition:opacity .2s var(--ease-out-quart)}
 .rp .rp-mini-status {
   position:absolute;left:50%;bottom:24px;transform:translateX(-50%);
   display:flex;align-items:center;gap:8px;max-width:calc(100% - 16px);
   padding:6px 12px;border-radius:var(--radius-full);white-space:nowrap;
   background:var(--paper-high);box-shadow:var(--shadow-hover);color:var(--ink);font-size:13px;font-weight:600;
 }
-.rp .rp-sheet .rp-mini-status {top:20px;bottom:auto}
+/* Over the page's top edge, clear of the paper's own heading. */
+.rp .rp-stage-note .rp-mini-status {position:relative;left:auto;bottom:auto;transform:none;max-width:100%}
 .rp .rp-mini.is-failed .rp-mini-status {color:var(--color-accent-red)}
 .rp .rp-mini-status button {min-height:28px;padding:2px 10px;font-size:13px}
 .rp .global-spinner {width:14px;height:14px;flex:none;border-width:2px}
 .rp-footnote {display:flex;align-items:center;gap:6px}
-.rp-field-error {flex-basis:100%;color:var(--color-accent-red);font-size:12px}
-.rp .rp-stepper:has([aria-invalid=true]) {border-color:var(--color-accent-red)}
+.rp-field-error {color:var(--color-accent-red);font-size:12px;line-height:20px}
+.rp .rp-stage-note .rp-see {min-height:32px;padding:4px 12px;border:1px solid var(--color-brand-lighter);border-radius:var(--radius-full);color:var(--color-brand-deep);cursor:pointer}
+.rp .rp-see::after {content:'';position:absolute;inset:-6px}
+.rp .rp-see svg {width:14px;height:14px}
+.rp .rp-stepper:has([aria-invalid=true]) {animation:rp-rejected 1.8s var(--ease-out-quart)}
+@keyframes rp-rejected {from,60% {border-color:var(--color-accent-red)}}
+.rp .rp-field input[aria-invalid=true] {border-color:var(--color-accent-red);outline-color:var(--color-accent-red)}
+.rp .rp-page-controls button[aria-disabled=true]:focus-visible {opacity:1;color:var(--color-text-tertiary)}
+.rp-dot {font-style:normal;font-weight:400}
+/* The paper is being made from what is on screen: nothing here takes an edit any more. */
+.is-publishing .rp-side {opacity:.6}
+/* The field has no edge of its own; the whole stepper shows its focus. */
+.rp .rp-stepper input:focus-visible {outline:none}
+.rp-stepper:has(input:focus-visible) {border-color:var(--color-brand);box-shadow:var(--field-ring)}
 .rp-sheet img,.rp-original {display:block;width:100%;height:auto}
 .rp-page-controls {gap:8px}
 .rp .rp-page-controls button {padding:5px;min-width:40px}
@@ -345,13 +438,38 @@
 .rp-evidence summary {color:var(--color-brand-deep)}
 .rp-evidence dl {display:grid;grid-template-columns:auto 1fr;gap:10px 16px;padding-top:10px}
 .rp-evidence dt {color:var(--color-text-secondary);font-weight:600}
-@media(max-width:1080px) {
-  .rp-viewer {grid-template:auto minmax(0,1fr) / minmax(0,1fr);gap:0 16px}
-  .rp-viewer.has-thumbs {grid-template-columns:84px minmax(0,1fr)}
-  .rp-brief {grid-row:1;grid-column:1 / -1;align-self:start;flex-flow:row wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;padding-top:16px}
+@media(max-width:959px) {
+  .rp-viewer {column-gap:16px;grid-template:"brief brief" auto "thumbs stage" minmax(0,1fr) / 84px minmax(0,1fr)}
+  .rp-brief {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;padding:16px 0 0}
   .rp-brief-title {font-size:17px}
-  .rp-next {display:none}
-  .rp-stage.is-zoomed .rp-sheet {width:165cqw}
+  .rp-wide {display:none}
+  .rp .rp-publish-note {flex:1 1 0;min-width:0;margin:0;font-size:12px;line-height:1.5;text-wrap:pretty}
+  .rp .rp-page-controls button:not(.rp-plain) {min-width:44px;min-height:44px}
+  .rp .rp-stepper {width:172px}
+  .rp .rp-stepper button.rp-flat {width:44px;min-height:44px}
+  .rp button.rp-adjust-toggle:not(.rp-plain) {display:inline-flex;min-height:44px;margin-left:auto;padding-inline:16px}
+  .rp-side {display:none}
+  /* The rail turns into a row above the page: a question pushed onto the next page stays in sight. */
+  .rp-viewer.is-adjusting {grid-template:"brief brief" auto "thumbs side" auto "stage side" minmax(0,1fr) / minmax(0,1fr) 320px}
+  .is-adjusting .rp-thumbs {flex-direction:row;padding:24px 12px 0}
+  .is-adjusting .rp-thumbs button {width:58px}
+  .is-adjusting .rp-stage {padding-top:20px}
+  .is-adjusting .rp-sheet {margin-top:0}
+  .is-adjusting .rp-side {display:flex;margin-block:24px;max-height:calc(100% - 48px)}
+  .rp-layout-fields {padding-left:16px}
+}
+@media(min-width:601px) and (max-width:959px) {
+  /* Title, thumbnails and page share one left edge; the inset is for the ring of the open page. */
+  .is-adjusting .rp-thumbs {padding-left:6px}
+  .is-adjusting .rp-stage {padding-left:2px}
+}
+@media(min-width:601px) and (max-width:740px) {
+  .rp-publish-note.is-ready {display:none}
+}
+/* Not tall enough for a row of thumbnails as well; the note over the page says where to look. */
+@media(max-width:959px) and (max-height:800px) {
+  .rp-viewer.is-adjusting {grid-template:"brief brief" auto "stage side" minmax(0,1fr) / minmax(0,1fr) 320px}
+  .is-adjusting .rp-thumbs {display:none}
 }
 @media(max-width:850px) {
   /* The trail keeps its place as three marks; the open step is the long one. */
@@ -365,11 +483,12 @@
   .rp-settings,.rp-questions {position:static;grid-area:auto}
   .rp-settings {gap:10px}
   .rp .rp-desktop {display:none}
-  .rp-settings:has(.rp-mini) {display:grid;grid-template-columns:minmax(0,1fr) 70px}
-  .rp-settings .rp-mini {grid-column:2;grid-row:1 / span 2;padding:5px}
+  .rp-settings:has(.rp-mini) {display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:10px 14px}
+  .rp-settings .rp-mini {align-self:start;grid-column:2;grid-row:1 / span 2;padding:5px}
+  .rp-settings .rp-adjust {grid-column:1 / -1}
   .rp-mini :is(img,.rp-mini-blank) {height:78px}
   .rp-mini-open {display:none}
-  .rp-mini.is-stacked img {box-shadow:3px 3px 0 -1px var(--paper-high),3px 3px 0 0 var(--line)}
+  .rp-mini.is-stacked img {box-shadow:0 0 0 1px var(--line),3px 3px 0 0 var(--paper-high),3px 3px 0 1px var(--line)}
   /* The 70px thumbnail only fits the spinner or the retry button; the text sits beside it and in the footer. */
   .rp .rp-mini .rp-mini-status {bottom:50%;translate:0 50%;padding:5px;gap:0}
   .rp .rp-mini .rp-mini-status span {display:none}
@@ -384,15 +503,38 @@
   .rp .rp-flat:not(.rp-plain) {padding-inline:5px}
   .rp button.rp-primary {padding-inline:14px}
   .rp .rp-field :is(input,textarea),.rp textarea {font-size:16px}
-  .rp-questions .rp-tools {font-size:13px}
-  .rp-questions .rp-tools .rp-grow {display:none}
-  .rp-questions .rp-tools {justify-content:space-between}
-  .rp-spacing {gap:5px 8px}
-  .rp-spacing .rp-end {margin-left:0}
+  .rp-tools {font-size:13px}
+  .rp-tools .rp-soft {margin-left:auto}
   .rp-overview .rp-end,.rp-upload .rp-picker {width:100%}
-  .rp-viewer.has-thumbs {grid-template-columns:minmax(0,1fr)}
+  .rp-layout-fields {padding-left:52px}
+  .rp .rp-stepper {width:180px}
+  .rp-viewer {grid-template:"brief" auto "stage" minmax(0,1fr) / minmax(0,1fr)}
   .rp-thumbs {display:none}
   .rp-brief {padding-top:12px}
+  .rp-dialog > footer .rp-page-controls {flex:none}
+  .rp-dialog > footer:has(.rp-publish) .rp-wrap {gap:8px}
+  /* Turning pages and what 确认布置作业 does share a row; the two buttons take the next. */
+  .rp .rp-publish-note {flex:1 1 calc(100% - 210px)}
+  .rp :is(.rp-adjust-toggle,.rp-publish) {flex:1;white-space:nowrap}
+  /* The page stays whole above the controls, so every change is seen as it is made. */
+  .rp-viewer.is-adjusting {grid-template:"stage" minmax(150px,5fr) "side" minmax(220px,6fr) / minmax(0,1fr);min-height:390px}
+  .is-adjusting :is(.rp-brief,.rp-thumbs) {display:none}
+  .rp-dialog:has(.is-adjusting) .rp-publish-note {display:none}
+  .is-adjusting .rp-stage {padding-block:16px 12px}
+  /* The small page only takes the spinner; the panel's own status line has the words. */
+  .is-adjusting .rp-mini-status span {display:none}
+  .rp .is-adjusting .rp-mini-status:not(.rp-see) {padding:7px}
+  /* Low on the small page: clear of its heading and next to the controls that caused it. */
+  .rp-stage-note:has(.rp-see) {align-self:end;margin-bottom:18px}
+  /* An overlap found before the panel was opened waits until it is closed again. */
+  .rp-conflict:has(~ .rp-viewer.is-adjusting) {display:none}
+  /* Two ways out sit together under the message. */
+  .rp .ip-alert:has(> button ~ button) {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+  .rp .ip-alert:has(> button ~ button) > span {flex:1 0 calc(100% - 40px)}
+  .rp .ip-alert.ip-alert > button {min-height:36px}
+  .is-adjusting .rp-stage:not(.is-zoomed) .rp-sheet {width:min(100cqw,100cqh * 210 / 297)}
+  .is-adjusting .rp-side {align-self:stretch;max-height:none;margin:0 calc(-1 * var(--rp-gutter));border-width:1px 0 0;border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-elevated)}
+  .rp-dialog:has(.is-adjusting) .rp-publish {display:none}
   .rp-stage {margin-inline:calc(-1 * var(--rp-gutter));padding:14px var(--rp-gutter)}
   .rp-stage .rp-sheet {margin-top:0}
   .rp-stage.is-zoomed .rp-sheet {width:210cqw}
@@ -413,6 +555,43 @@
   .rp-upload .rp-grow {flex-basis:100%}
   .rp-evidence dl {display:block}
   .rp-evidence dd {margin-bottom:8px}
+}
+@media(max-width:480px) {
+  /* The heading keeps to one line beside 系统推荐; the other two take the next. */
+  .rp .rp-tools h3 {flex:1 0 calc(100% - 140px)}
+  .rp-tools > button:not(.rp-soft) {order:1}
+}
+@media(max-width:379px) {
+  .rp-layout-fields {padding-left:16px}
+  .rp .rp-stepper {width:172px}
+  .rp .rp-publish-note {display:none}
+  .rp-dialog:has(.rp-viewer:not(.is-adjusting)) > footer .rp-page-controls {flex:1 0 100%}
+}
+/* Where the page is taller than its window, 第 N 页有变化 lies over it: leave room to scroll clear. */
+@media(max-height:700px) and (max-width:600px) {
+  .rp-viewer:not(.is-adjusting) .rp-stage {padding-bottom:64px}
+}
+@media(max-height:520px) and (min-width:601px) {
+  .rp-stage-note:has(.rp-see) {align-self:end;margin-bottom:18px}
+  .rp-viewer .rp-stage.rp-stage {padding-bottom:64px}
+}
+/* A phone on its side: the page and its controls take the little height there is. */
+@media(max-height:520px) {
+  .rp-dialog > :is(header,footer) {padding-block:6px}
+}
+/* An upright phone whose keyboard takes half the window: the field being typed in comes first. */
+@media(max-height:520px) and (max-width:600px) {
+  .rp-viewer.is-adjusting {grid-template:"side" minmax(0,1fr) / minmax(0,1fr);min-height:0}
+  .is-adjusting :is(.rp-stage,.rp-stage-note) {display:none}
+  .rp .is-adjusting .rp-viewer-alert {grid-area:side;align-self:end;margin:0 0 10px}
+  /* The last question can still be scrolled clear of it. */
+  .rp-viewer:has(.rp-viewer-alert) .rp-layout-list {padding-bottom:108px}
+}
+@media(max-height:520px) and (min-width:601px) {
+  .rp-viewer.is-adjusting {grid-template:"stage side" minmax(0,1fr) / minmax(0,1fr) 340px}
+  .is-adjusting :is(.rp-brief,.rp-thumbs) {display:none}
+  .rp .is-adjusting .rp-side {margin-block:10px;max-height:calc(100% - 20px)}
+  .is-adjusting .rp-stage {padding-top:16px}
 }
 @media(max-width:360px) {
   .rp .rp-page-controls {gap:3px}
@@ -486,7 +665,15 @@
   padding: 3px 8px;
   border-radius: var(--radius-full);
 }
+/* Where the three steps are written out, the hills begin beside them instead of running behind the words. */
+@media (min-width: 851px) {
+  .rp-dialog > header:has(.rp-trail) .rp-landscape {
+    mask-image: linear-gradient(to left, currentColor calc(max(0px, (100vw - var(--rp-width)) / 2) - 30px), transparent calc(max(0px, (100vw - var(--rp-width)) / 2) + 30px));
+  }
+  .rp-landscape + .rp-wrap .rp-trail { padding: 0; background: none; }
+}
 :root[data-skin="rizhi"] .rp h3 { font-family: var(--font-display); }
+.rp h3 .rp-muted { font-family: var(--font-sans); }
 :root[data-skin="rizhi"] .rp-progress [aria-current] > span {
   text-decoration: underline .45em var(--rizhi-citrus);
   text-underline-offset: -.25em;

@@ -1308,6 +1308,8 @@ input[type="checkbox"]:not([data-switch]):indeterminate { background-image: url(
 
 /* Two ways to recover stack at the end of the row on a phone, leaving the message its width. */
 @media (max-width: 560px) {
+  /* Row flow, so the message stays beside the icon instead of dropping into the first free cell of column one. */
+  .ip-alert:has(> button ~ button) { grid-auto-flow: row; grid-template-columns: auto minmax(0, 1fr) auto; }
   .ip-alert.ip-alert > button ~ button { grid-area: 2 / 3; }
 }
 
