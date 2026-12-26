@@ -155,7 +155,7 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
       await nav.getByRole('button', { name: /作业/ }).click()
       await page.getByText('阅读理解练习', { exact: true }).first().waitFor()
       const filter = role === 'student' ? page.getByRole('button', { name: /待提交/ }).first()
-        : page.locator('.status-filter').getByRole('button', { name: /进行中/ })
+        : page.locator('.ip-tabs').getByRole('button', { name: /进行中/ })
       if (role === 'student') {
         await Promise.all([page.waitForResponse(/\/api\/homework\?.*status=1/), filter.click()])
       } else await filter.click()
@@ -165,7 +165,7 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         return groups?.className === 'list-groups' && getComputedStyle(groups).opacity === '1'
       })
       await verify('homework', ['homework'])
-      assert.match(await filter.getAttribute('class'), /active/)
+      assert.equal(await filter.getAttribute('aria-pressed'), 'true')
       await top()
       reads.length = 0
       await drag(35)

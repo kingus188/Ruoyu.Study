@@ -97,7 +97,7 @@
         <RizhiPageHead v-if="rizhi" eyebrow="作业与批阅" eyebrow-en="HOMEWORK" title="作业"
           :sub="homeworkHint" />
         <div v-else class="page-overline">
-          <span class="cn">作业与批阅</span>
+          <h1 class="cn">作业与批阅</h1>
           <span lang="en">HOMEWORK</span>
         </div>
         <RecordList ref="homework"
@@ -112,7 +112,7 @@
           {{ greeting }}<template v-if="selectedStudent?.name">，<mark>{{ selectedStudent.name }}</mark></template>
         </RizhiPageHead>
         <div v-else class="page-overline">
-          <span class="cn">每日学习</span>
+          <h1 class="cn">每日学习</h1>
           <span lang="en">DAILY</span>
         </div>
         <DailyModules :active="dailyModule" @select="setDailyModule" />
@@ -151,7 +151,7 @@
       <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="学生账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" />
         <div v-else class="page-overline">
-          <span class="cn">学生账号</span>
+          <h1 class="cn">我的</h1>
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
@@ -650,6 +650,9 @@ const dismissTip = () => {
   :global(.portal-view:has(.ai-tutor.is-inline)) { padding: 8px var(--portal-gutter) 16px; }
 }
 
+/* With the history docked at the left edge the conversation is full-bleed, and so is the top bar above it. */
+:global(.portal-shell:has(.ai-tutor.is-docked)) { --portal-column: 100vw; }
+
 /* Desktop study session: the card fills the content area; the heading and section tabs step aside. */
 .ip-page.is-session { height: 100%; }
 .ip-page.is-session > :not(.vocabulary-area),
@@ -667,6 +670,7 @@ const dismissTip = () => {
 .ip-page.is-session :deep(.notebook-page) { padding: 0; margin: 0; border: 0; background: transparent; }
 
 /* 日知 skin, wide desktop: 日常 takes a context column on the right; the session view keeps its own layout. */
+:global(.portal-shell:has(.rizhi-daily:not(.is-session))) { --portal-column: 1280px; }
 .ip-page.rizhi-daily:not(.is-session) {
   max-width: 1280px;
   display: grid;

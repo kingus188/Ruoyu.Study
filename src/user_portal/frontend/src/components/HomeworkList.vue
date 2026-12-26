@@ -2,9 +2,9 @@
   <div class="homework-list">
     <section class="homework-filters" aria-label="作业筛选">
       <div class="homework-toolbar">
-        <div class="homework-range" role="group" aria-labelledby="homework-time-label">
+        <div class="homework-range" :class="{ 'is-open': rangeOpen }" role="group" aria-labelledby="homework-time-label">
           <span class="homework-filter-label" id="homework-time-label">布置时间</span>
-          <div class="homework-range-fields">
+          <div id="homework-range-fields" class="homework-range-fields">
             <input v-model="startDate" type="date" aria-label="开始日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
             <span aria-hidden="true">至</span>
             <input v-model="endDate" type="date" aria-label="结束日期" :max="localDate()" aria-describedby="homework-range-help homework-range-error" @change="applyDates" />
@@ -12,24 +12,28 @@
           <div v-glide class="homework-shortcuts" role="group" aria-label="快捷日期范围">
             <button v-for="shortcut in shortcuts" :key="shortcut.days" type="button" class="shortcut-btn" :class="{ active: isRecent(shortcut.days) }" :aria-pressed="isRecent(shortcut.days)" @click="setRecent(shortcut.days)">{{ shortcut.label }}</button>
           </div>
+          <!-- A narrow toolbar folds the two date fields behind the range they hold; a wide one always shows them. -->
+          <button type="button" class="range-toggle" :aria-expanded="rangeOpen" aria-controls="homework-range-fields" :aria-label="`自选日期，当前 ${rangeText}`" @click="rangeOpen = !rangeOpen">
+            {{ rangeText }}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+          </button>
           <p id="homework-range-help" class="homework-range-help">单次最多查询 90 天</p>
           <p v-show="rangeError" id="homework-range-error" class="homework-range-error" role="alert">{{ rangeError }}</p>
         </div>
         <PracticeTypeSwitch v-model="practiceType" class="homework-type" />
       </div>
-      <div v-glide="'line'" class="status-tabs" role="group" aria-label="作业状态">
+      <div v-glide="'line'" class="ip-tabs" role="group" aria-label="作业状态">
         <button
           v-for="opt in statusFilters"
           :key="opt.value"
           type="button"
-          class="status-tab"
-          :class="[`status-${opt.value}`, { active: selectedStatus === opt.value }]"
+          :data-tone="opt.value === 1 ? 'yellow' : undefined"
           :aria-pressed="selectedStatus === opt.value"
           @click="setStatus(opt.value)"
         >
-          <span class="status-tab-label"><i class="status-tab-dot" aria-hidden="true"></i>{{ opt.label }}</span>
-          <span v-if="opt.count !== null" class="status-count" :class="{ 'is-zero': opt.count === 0 }">{{ opt.count }}</span>
-          <span v-else class="status-count is-unknown" aria-hidden="true">–</span>
+          {{ opt.label }}
+          <span v-if="opt.count !== null" class="ip-tab-count" :class="{ 'is-zero': opt.count === 0 }">{{ opt.count }}</span>
+          <span v-else class="ip-tab-count is-unknown" aria-hidden="true">–</span>
         </button>
       </div>
     </section>
@@ -50,12 +54,11 @@
       <div v-else key="list" class="list-groups" :class="{ 'is-refreshing': isLoading }">
         <!-- Group by status: each group is one surface with hairlines between rows. -->
         <section v-for="group in groupedItems" :key="group.status" class="list-group" :aria-label="group.total === null ? `${group.label} ${group.items.length + group.practice.length} 份` : `${group.label} 本页 ${group.items.length + group.practice.length} 份，共 ${group.total} 份`">
-          <div class="group-header" :class="`status-${group.status}`">
-            <span class="group-dot" aria-hidden="true"></span>
-            <span class="group-label">{{ group.label }}</span>
-            <span v-if="group.total === null" class="group-count">{{ group.items.length + group.practice.length }}</span>
-            <span v-else class="group-count is-partial">本页 {{ group.items.length + group.practice.length }}<i>·</i>共 {{ group.total }}</span>
-          </div>
+          <h2 class="ip-group-title" :data-tone="group.tone">
+            {{ group.label }}
+            <span v-if="group.total === null" class="ip-group-count">{{ group.items.length + group.practice.length }}</span>
+            <span v-else class="ip-group-count">本页 {{ group.items.length + group.practice.length }} · 共 {{ group.total }}</span>
+          </h2>
           <div class="group-items">
             <PracticeCard class="homework-card" v-for="task in group.practice" :key="task.id" :task="task"
                 @open="practiceId = task.id" />
@@ -135,6 +138,13 @@ const isRecent = (days: number) => {
   return appliedRange.value.start === range.start && appliedRange.value.end === range.end
 }
 
+/** The dates the list was read with, short enough to stand in for the two fields. */
+const rangeText = computed(() => [appliedRange.value.start, appliedRange.value.end]
+  .map(date => date.slice(5).split('-').map(Number).join('/')).join(' – '))
+const rangeOpen = ref(false)
+// A refused range explains itself under the fields, so they stay open until it is fixed.
+watch(rangeError, message => { if (message) rangeOpen.value = true })
+
 const showDetail = ref(false)
 const detailHomeworkId = ref<string | null>(null)
 
@@ -150,6 +160,7 @@ const statusFilters = computed(() => {
 interface ItemGroup {
   status: number
   label: string
+  tone: string
   items: HomeworkView[]
   practice: ReturnType<typeof practiceFor>
   /** The group's size across all pages, set only when this page shows part of it. */
@@ -161,7 +172,7 @@ const withTotal = (status: number, label: string, items: HomeworkView[]): ItemGr
   const all = countFor(status)
   if (practiceOnly.value) items=[]
   const practice = practiceOnly.value || currentPage.value === 1 ? practiceFor(status) : []
-  return { status, label, items, practice, total: typeof all === 'number' && all > items.length + practice.length ? all : null }
+  return { status, label, tone: ['', 'yellow', 'blue', 'green'][status], items, practice, total: typeof all === 'number' && all > items.length + practice.length ? all : null }
 }
 
 const groupedItems = computed<ItemGroup[]>(() => {
@@ -218,24 +229,24 @@ defineExpose({
   gap: 18px;
 }
 
-.homework-filters { display: flex; flex-direction: column; gap: 14px; }
+/* The toolbar lays itself out by its own width: the rail takes a third of a small desktop window. */
+.homework-filters { display: flex; flex-direction: column; gap: 14px; container: homework-filters / inline-size; }
 
-/* The range takes the spare width, so the type switch ends the line; once it no longer fits it starts
-   its own line at the left. Both are 36px high, and a range error only grows the range below them. */
-.homework-toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; min-width: 0; }
+/* One line: the date range at the left, the type switch at the end. Both are 36px high, and a range error
+   only grows the range below them. */
+.homework-toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; min-width: 0; }
 
-/* Date range: one quiet toolbar line (label · field · shortcuts · limit) above the status tiles.
-   The limit follows the shortcuts, so it reads as part of the range rather than a stray note at the far edge. */
 .homework-range {
   display: grid;
-  grid-template-columns: auto minmax(0, 320px) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 320px) auto auto;
   grid-template-areas: "label fields shortcuts help" ". error error error";
   align-items: center;
-  flex: 1 1 660px;
+  flex: 0 1 auto;
   gap: 4px 12px;
   min-width: 0;
 }
-.homework-filter-label { grid-area: label; color: var(--color-text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.homework-filter-label { grid-area: label; color: var(--color-text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.range-toggle { display: none; }
 .homework-range-fields {
   grid-area: fields;
   display: flex;
@@ -281,108 +292,66 @@ defineExpose({
 .shortcut-btn.active { background: var(--color-surface-elevated); color: var(--color-brand); font-weight: 600; box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent); }
 /* With the gliding thumb (ink-paper.css) the raised paper slides between the shortcuts. */
 .homework-shortcuts[data-glide] .shortcut-btn.active { background: transparent; box-shadow: none; }
-.shortcut-btn:focus-visible, .status-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.homework-range-help { grid-area: help; justify-self: start; margin: 0; color: var(--color-text-muted); font-size: 11.5px; white-space: nowrap; }
-.homework-range-error { grid-area: error; margin: 2px 0 0; color: var(--color-accent-red); font-size: 12px; }
-
-/* Status filters stay lighter than the work below: content-width underline tabs like the Daily section tabs. */
-.status-tabs {
-  display: flex;
-  align-items: flex-end;
-  gap: 28px;
-  padding: 0 2px;
-  border-bottom: 1px solid var(--color-border);
+.shortcut-btn:focus-visible, .range-toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.homework-range-help { grid-area: help; margin: 0; color: var(--color-text-muted); font-size: 12px; white-space: nowrap; }
+/* The limit is a side note: it shows while there is room beside the range, and the fields always describe it. */
+@container homework-filters (min-width: 812px) and (max-width: 959px) {
+  .homework-range { position: relative; grid-template-columns: auto minmax(0, 320px) auto; grid-template-areas: "label fields shortcuts" ". error error"; }
+  .homework-range-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
-.status-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 8px 0 11px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.2s var(--ease-out-quart);
-}
-.status-tab::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  border-radius: var(--radius-full);
-  background: var(--color-brand);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
-}
-.status-tab-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 500; letter-spacing: 0.03em; white-space: nowrap; }
-.status-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-muted); }
-.status-tab.status-0 .status-tab-dot { display: none; }
-.status-tab.status-1 .status-tab-dot { background: var(--color-accent-yellow); }
-.status-tab.status-2 .status-tab-dot { background: var(--color-accent-blue); }
-.status-tab.status-3 .status-tab-dot { background: var(--color-accent-green); }
-.status-count {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart);
-}
-.status-count.is-unknown,
-.status-count.is-zero { background: transparent; color: var(--color-text-muted); font-weight: 400; }
-.status-tab.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.status-tab.active .status-tab-label { color: var(--color-text-primary); font-weight: 600; }
-.status-tab.active::after { opacity: 1; transform: scaleX(1); }
-/* One underline slides along the rule (ink-paper.css) instead of each tab drawing its own. */
-.status-tabs[data-glide] .status-tab::after { display: none; }
-.status-tab.active .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-green-bg); color: var(--color-brand); }
-.status-tab.active.status-1 .status-count:not(.is-unknown, .is-zero) { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 @media (hover: hover) {
   .shortcut-btn:hover:not(.active) { color: var(--color-text-primary); }
-  .status-tab:hover:not(.active) { color: var(--color-text-primary); }
 }
 
-@media (max-width: 767px) {
-  .homework-toolbar { flex-direction: column; align-items: stretch; }
-  .homework-range { flex: none; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label shortcuts" "help shortcuts" "fields fields" "error error"; gap: 2px 8px; }
-  .homework-filter-label { align-self: end; }
-  .homework-range-help { align-self: start; justify-self: start; font-size: 11px; }
-  .homework-range-fields { margin-top: 8px; height: 40px; }
-  /* Four equal tabs fill a phone's width; each underline still spans only its own tab. */
-  .status-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .status-tab { justify-content: center; gap: 5px; padding: 8px 2px 11px; }
-  .status-tab-label { gap: 5px; font-size: 12.5px; letter-spacing: 0.02em; }
-  .status-tab-dot { width: 5px; height: 5px; }
-  .status-count { min-width: 18px; padding-inline: 5px; font-size: 11.5px; }
+/* Too narrow for the fields beside the type switch: they fold behind the range they hold. */
+@container homework-filters (max-width: 811px) {
+  .homework-range { position: relative; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "shortcuts toggle"; gap: 0 10px; width: 340px; }
+  .homework-range.is-open { grid-template-areas: "shortcuts toggle" "label help" "fields fields" "error error"; row-gap: 8px; }
+  .homework-range:not(.is-open) :is(.homework-range-fields, .homework-filter-label) { display: none; }
+  .homework-range-help { justify-self: end; }
+  .homework-range:not(.is-open) .homework-range-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .homework-range-error { margin: 0; }
+  .range-toggle {
+    grid-area: toggle;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: 500 13px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .range-toggle svg { color: var(--color-text-tertiary); transition: transform 0.2s var(--ease-out-quart); }
+  .range-toggle:hover, .range-toggle[aria-expanded="true"] { color: var(--color-brand); }
+  .range-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 }
+/* A phone: the type switch fills the first line, the range the second. */
+@container homework-filters (max-width: 599px) {
+  .homework-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .homework-type { order: -1; }
+  .homework-range { width: auto; }
+  .homework-range-fields { height: 42px; }
+  .range-toggle { justify-self: end; min-height: 40px; padding-right: 2px; }
+}
+@media (max-width: 767px) { .shortcut-btn { min-height: 34px; } }
 @media (max-width: 340px) {
   .homework-range-fields { padding: 0 2px; }
   .homework-range-fields input { padding: 0 4px; font-size: 12.5px; }
-  .status-tab-label { font-size: 11px; }
-  .status-tab-dot { display: none; }
+  .shortcut-btn { padding: 0 9px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .status-tab,
-  .status-tab::after { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .range-toggle svg { transition: none; } }
 
 .list-groups {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 26px;
   transition: opacity 0.2s var(--ease-out-quart);
 }
 .list-groups.is-refreshing { opacity: 0.6; }
@@ -390,50 +359,8 @@ defineExpose({
 .list-group {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 11px;
 }
-
-.group-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--color-text-secondary);
-}
-
-.group-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-border-hover); }
-.group-header.status-1 .group-dot { background: var(--color-accent-yellow); }
-.group-header.status-2 .group-dot { background: var(--color-accent-blue); }
-.group-header.status-3 .group-dot { background: var(--color-accent-green); }
-
-.group-count {
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-tertiary);
-  font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
-  font-weight: 500;
-  line-height: 18px;
-  text-align: center;
-  letter-spacing: 0;
-}
-.group-count.is-partial {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-.group-count.is-partial i { font-style: normal; color: var(--color-text-muted); }
 
 /* One surface per group; rows are separated by inset hairlines. */
 .group-items {
@@ -449,9 +376,6 @@ defineExpose({
 .group-items > :deep(.homework-card:first-child) { border-radius: 15px 15px 0 0; }
 .group-items > :deep(.homework-card:last-child) { border-radius: 0 0 15px 15px; }
 .group-items > :deep(.homework-card:only-child) { border-radius: 15px; }
-
-/* 明窗 draws the status tabs as the same grey track as the type switch, so the chosen label shares its colour. */
-:root[data-skin="mingchuang"] .status-tab.active .status-tab-label { color: var(--color-brand); }
 
 /* 明窗: each homework is its own white card, one column on a phone and two from 900px. */
 :root[data-skin="mingchuang"] .group-items {

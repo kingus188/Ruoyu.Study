@@ -39,7 +39,7 @@
         :action-text="filtered ? '查看全部' : undefined" @action="resetFilters" />
 
       <section v-for="(group, i) in groups" :key="group.term + i" class="term-group">
-        <h3><span>{{ group.term || '未注明学期' }}</span><small>{{ group.items.length }} 份</small></h3>
+        <h3 class="ip-group-title">{{ group.term || '未注明学期' }} <span class="ip-group-count">{{ group.items.length }} 份</span></h3>
         <ul class="ip-panel">
           <li v-for="row in group.items" :key="row.id">
             <button type="button" class="report" :data-report="row.id" :aria-busy="opening === row.id" @click="choose(row)">
@@ -466,9 +466,8 @@ defineExpose({ refresh })
 .active-filter button:hover { background: color-mix(in srgb, var(--color-brand) 14%, transparent); }
 
 /* Report rows, grouped by term */
-.term-group { display: grid; gap: 8px; min-width: 0; animation: reports-in .32s var(--ease-out-quart) both; }
-.term-group h3 { display: flex; align-items: baseline; gap: 8px; padding-inline: 2px; font: 600 14px/1.5 var(--font-display); color: var(--ink-soft); letter-spacing: .04em; }
-.term-group h3 small, .section-title small { color: var(--ink-muted); font: 500 12px var(--font-sans); letter-spacing: 0; }
+.term-group { display: grid; gap: 10px; min-width: 0; animation: reports-in .32s var(--ease-out-quart) both; }
+.section-title small { color: var(--ink-muted); font: 500 12px var(--font-sans); letter-spacing: 0; }
 .term-group ul { padding: 0; list-style: none; overflow: hidden; }
 .term-group li + li { border-top: 1px solid var(--line); }
 .report {

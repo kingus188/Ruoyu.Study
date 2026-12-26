@@ -382,6 +382,9 @@ const icons: Record<string, string> = {
 .portal-shell {
   /* One side margin for the top bar and the page, so the brand, the page eyebrow and every card start on one line. */
   --portal-gutter: 16px;
+  /* On a wide window the page is a centred column (`.ip-page`); the top bar insets its content to the same edges. */
+  --portal-column: 1120px;
+  --portal-inset: max(var(--portal-gutter), (100% - var(--portal-scrollbar-lane, 0px) - var(--portal-column)) / 2);
   display: flex;
   width: 100%;
   height: 100dvh;
@@ -1120,13 +1123,13 @@ const icons: Record<string, string> = {
   .is-collapsed .rail-account:hover { background: rgb(var(--rail-wash-rgb) / 0.06); }
 
   .portal-shell { --portal-gutter: 34px; }
-  .portal-topbar { min-height: 69px; padding-block: 0; }
+  .portal-topbar { min-height: 69px; padding: 0 var(--portal-inset); }
 
   .portal-topbar::after {
     content: "";
     position: absolute;
-    left: var(--portal-gutter);
-    right: calc(var(--portal-gutter) + var(--portal-scrollbar-lane, 0px));
+    left: var(--portal-inset);
+    right: calc(var(--portal-inset) + var(--portal-scrollbar-lane, 0px));
     bottom: -1px;
     height: 1px;
     background: linear-gradient(90deg, var(--color-border), transparent 72%);
@@ -1146,6 +1149,10 @@ const icons: Record<string, string> = {
 @media (min-width: 1280px) {
   .portal-rail { width: 286px; padding-left: 22px; padding-right: 22px; }
   .portal-shell { --portal-gutter: 44px; }
+}
+
+@media (min-width: 1024px) and (max-height: 700px) {
+  .portal-view { --portal-pad-top: 18px; }
 }
 
 .portal-topbar--bare,

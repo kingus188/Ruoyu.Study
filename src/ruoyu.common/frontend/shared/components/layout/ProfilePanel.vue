@@ -697,6 +697,10 @@ const visibleStudents = computed(() => {
   border-top: 1px solid var(--color-border-subtle);
 }
 
+/* An account without a password, a guide or a second site has no rows, so the skins come first. */
+.account-list:empty { display: none; }
+.account-list:empty + .profile-skin { margin-top: 0; padding-top: 0; border-top: 0; }
+
 .profile-logout {
   display: flex;
   align-items: center;

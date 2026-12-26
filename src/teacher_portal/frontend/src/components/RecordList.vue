@@ -17,9 +17,9 @@
       </div>
     </div>
 
-    <!-- Subject filter tags (teacher-specific) -->
-    <div v-if="(isHomeworkBoard || (isMistakeBook && !practiceReady)) && teacherSubjects.length > 1" class="subject-selector">
-      <div class="ip-chips" role="group" aria-label="按学科筛选">
+    <!-- Subject filter tags (teacher-specific). On the homework board the to-do summary and the type switch share their line. -->
+    <div v-if="showSubjects || (isHomeworkBoard && isLoggedIn)" class="list-controls">
+      <div v-if="showSubjects" class="ip-chips" role="group" aria-label="按学科筛选">
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
@@ -32,6 +32,10 @@
           <span v-if="subjectCounts?.[option.value] != null" class="subject-tag-count">{{ subjectCounts[option.value] }}</span>
         </button>
       </div>
+      <template v-if="isHomeworkBoard && isLoggedIn">
+        <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
+        <PracticeTypeSwitch v-model="practiceType" class="board-type" />
+      </template>
     </div>
 
     <!-- Login prompt -->
@@ -53,30 +57,24 @@
       :key="selectedStudent.id" ref="practiceBook" teacher
       :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
     <template v-if="activeCategory !== 'mistake' || !practiceReady">
-    <!-- Homework heading, a one-line to-do summary and the status filter; all read from the loaded page. -->
-    <div v-if="isHomeworkBoard" class="board-head">
-      <div class="board-title">
-        <h2 class="section-title">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
-        <p v-if="homeworkSummary" class="board-summary" :class="{ 'has-waiting': homeworkFilters[1].count > 0 }">{{ homeworkSummary }}</p>
+    <!-- The top bar and the page heading already name the student and the page; the board's own title is for screen readers. -->
+    <template v-if="isHomeworkBoard">
+      <h2 class="section-title board-name">{{ selectedStudent ? `${selectedStudent.name}的作业` : '作业' }}</h2>
+      <div v-glide="'line'" class="ip-tabs" role="group" aria-label="按状态筛选">
+        <button
+          v-for="filter in homeworkFilters"
+          :key="filter.value"
+          type="button"
+          class="status-filter-btn"
+          :data-tone="filter.value === 'submitted' ? 'blue' : undefined"
+          :aria-pressed="homeworkFilter === filter.value"
+          @click="homeworkFilter = filter.value"
+        >
+          {{ filter.label }}
+          <span class="ip-tab-count" :class="{ 'is-zero': !filter.count, 'is-unknown': countsUnknown }">{{ !countsUnknown ? filter.count : listError ? '–' : '' }}</span>
+        </button>
       </div>
-      <div class="board-filters">
-        <PracticeTypeSwitch v-model="practiceType" />
-        <div v-glide class="status-filter" role="group" aria-label="按状态筛选">
-          <button
-            v-for="filter in homeworkFilters"
-            :key="filter.value"
-            type="button"
-            class="status-filter-btn"
-            :class="[`filter-${filter.value}`, { active: homeworkFilter === filter.value, 'has-count': filter.count > 0, 'is-unknown': countsUnknown && listError }]"
-            :aria-pressed="homeworkFilter === filter.value"
-            @click="homeworkFilter = filter.value"
-          >
-            {{ filter.label }}
-            <span class="status-filter-count">{{ !countsUnknown ? filter.count : listError ? '–' : '' }}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </template>
 
     <div v-if="isMistakeBook" class="section-head ip-section-head">
       <h2 class="section-title ip-section-title">{{ sectionSubjectName }}</h2>
@@ -113,10 +111,9 @@
         />
         <div v-else-if="isHomeworkBoard" key="homework" class="homework-groups">
           <section v-for="group in homeworkGroups" :key="group.value" class="homework-group">
-            <h3 class="group-header" :class="`group-${group.value}`">
-              <i class="group-dot" aria-hidden="true"></i>
-              <span>{{ group.label }}</span>
-              <span class="group-count">{{ group.items.length + group.practice.length }}</span>
+            <h3 class="ip-group-title" :data-tone="{ submitted: 'blue', ongoing: 'yellow', reviewed: 'green' }[group.value]">
+              {{ group.label }}
+              <span class="ip-group-count">{{ group.items.length + group.practice.length }}</span>
             </h3>
             <div class="group-items">
               <PracticeCard v-for="task in group.practice" :key="task.id" class="homework-card-shell" :task="task" teacher
@@ -331,6 +328,7 @@ const homeworkFilters = computed(() => {
     ...(Object.keys(HOMEWORK_GROUP_LABELS) as HomeworkGroup[]).map(value => ({ value, label: HOMEWORK_GROUP_LABELS[value], count: counts[value] })),
   ]
 })
+const showSubjects = computed(() => (isHomeworkBoard.value || (isMistakeBook.value && !practiceReady.value)) && teacherSubjects.value.length > 1)
 /** Waiting submissions first, then overdue work the student has not handed in. */
 const homeworkSummary = computed(() => {
   if (isLoading.value || homeworkFilters.value[0]!.count === 0) return ''
@@ -867,15 +865,8 @@ const openImageViewer = (item: RecordItem) => {
   }
 }
 
-.subject-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  border: 0;
-}
+.list-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.board-type { margin-left: auto; }
 
 .subject-tag-count {
   font-variant-numeric: tabular-nums;
@@ -905,153 +896,44 @@ const openImageViewer = (item: RecordItem) => {
   color: var(--color-text-muted);
 }
 
-/* Homework board: heading and summary on the left, the status filter as one segmented control. */
-.board-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 20px;
-  margin-top: 2px;
-}
-.board-title { min-width: 0; }
+.board-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The homework board: what waits on the teacher, beside the subjects. */
 .board-summary {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin: 5px 0 0;
+  gap: 9px;
+  margin: 0;
   font-size: 13px;
   color: var(--color-text-tertiary);
 }
 .board-summary::before {
   content: "";
+  flex: none;
   width: 7px;
   height: 7px;
+  margin-left: 3px;
   border-radius: 50%;
   background: var(--color-accent-green);
 }
 .board-summary.has-waiting { color: var(--color-text-secondary); }
 .board-summary.has-waiting::before { background: var(--color-accent-blue); box-shadow: 0 0 0 3px var(--color-accent-blue-bg); }
 
-/* The type switch and the status filter share one line and one height (`.ip-segment`, ink-paper.css). */
-.board-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
-.status-filter {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-surface-subtle) 80%, transparent);
-  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
-  --glide-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px color-mix(in srgb, var(--color-brand) 14%, transparent);
-}
-.status-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.2s var(--ease-out-quart), color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
-}
-.status-filter-btn:hover:not(.active) { color: var(--color-text-primary); }
-.status-filter-btn.active {
-  background: var(--color-surface-elevated);
-  color: var(--color-brand);
-  font-weight: 600;
-  box-shadow: var(--glide-shadow);
-}
-/* The raised paper glides between filters (ink-paper.css). */
-.status-filter[data-glide] .status-filter-btn.active { background: transparent; box-shadow: none; }
-.status-filter-btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
-.status-filter-count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-/* A failed read leaves a dash, like the student's status tabs, rather than an empty dot that looks unfinished. */
-.is-unknown .status-filter-count { background: transparent; color: var(--color-text-muted); font-weight: 400; }
-/* Waiting submissions keep their count visible from any filter. */
-.filter-submitted.has-count .status-filter-count { background: var(--color-accent-blue); color: var(--color-surface-elevated); }
-@media (prefers-reduced-motion: reduce) { .status-filter-btn { transition: none; } }
-
 @media (max-width: 767px) {
-  .board-head { align-items: stretch; flex-direction: column; }
-  .board-filters { flex-direction: column; }
-  .status-filter-btn { flex: 1; min-height: 34px; padding: 0 6px; }
+  .list-controls { gap: 12px 14px; }
+  .board-type { width: 100%; }
 }
 
 .homework-groups {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding-top: 12px;
+  gap: 26px;
+  padding-top: 8px;
 }
 
 .homework-group {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.group-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--color-text-primary);
-}
-
-.group-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-text-muted);
-}
-.group-submitted .group-dot { background: var(--color-accent-blue); }
-.group-ongoing .group-dot { background: var(--color-accent-yellow); }
-.group-reviewed .group-dot { background: var(--color-accent-green); }
-
-.group-header::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  margin-left: 6px;
-  background: var(--color-border);
-}
-
-.group-count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-subtle);
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
+  gap: 11px;
 }
 
 /* One surface per group; rows are separated by inset hairlines. */
@@ -1069,7 +951,7 @@ const openImageViewer = (item: RecordItem) => {
 .group-items > :deep(.homework-card-shell:only-child) { border-radius: 15px; }
 
 /* The loading placeholder follows the board's own spacing. */
-.record-list-container :deep(.skeleton-homework) { gap: 12px; padding-top: 12px; }
+.record-list-container :deep(.skeleton-homework) { gap: 11px; padding-top: 8px; }
 
 
 .record-list-container {
