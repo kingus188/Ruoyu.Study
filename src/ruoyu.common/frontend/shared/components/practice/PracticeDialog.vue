@@ -5,7 +5,7 @@
       class="rp-dialog"
       :class="{ panel, sheet }"
       :aria-label="title"
-      @keydown="emit('keydown', $event)"
+      @keydown="!ask && emit('keydown', $event)"
       @cancel.prevent="ask ? answer(false) : emit('close', true)"
       @close.self="reopen"
     >
