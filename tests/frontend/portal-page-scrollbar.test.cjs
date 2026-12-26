@@ -49,7 +49,7 @@ test('the top bar and the page share one side margin, so the brand and the page 
   const shell = read('components/layout/PortalShell.vue')
   assert.match(rule(shell, '.portal-shell'), /--portal-gutter: 16px;/)
   assert.match(rule(shell, '.portal-topbar'), /padding: max\(8px, env\(safe-area-inset-top\)\) var\(--portal-gutter\) 8px;/)
-  assert.match(rule(shell, '.portal-view'), /padding: 18px var\(--portal-gutter\) 26px;/)
+  assert.match(rule(shell, '.portal-view'), /--portal-pad-top: 18px;\s*padding: var\(--portal-pad-top\) var\(--portal-gutter\) 26px;/)
   // Every breakpoint moves the shared variable, never one side alone.
   for (const width of ['12px', '22px', '34px', '44px']) {
     assert.match(shell, new RegExp(`\\.portal-shell \\{ --portal-gutter: ${width}; \\}`))

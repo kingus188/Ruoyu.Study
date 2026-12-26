@@ -136,7 +136,7 @@
             <VocabularyPlans :initial-edit="openScopeEditor" @learn="setVocabularySection('learning')" />
             <StudentNotebook v-if="selectedStudent" :student-id="selectedStudent.id" :fetcher="apiFetch" @session="vocabularySession = $event" />
           </div>
-          <VocabularyStats v-else embedded />
+          <VocabularyStats v-else @learn="setVocabularySection('learning')" />
         </section>
         <RizhiDailyAside v-if="rizhiAside" class="rizhi-daily-aside" :student-id="selectedStudent?.id || ''"
           :student-name="selectedStudent?.name || ''" :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
