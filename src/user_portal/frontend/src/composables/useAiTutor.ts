@@ -212,7 +212,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       const path = endpoint('executions/' + stopId + '/stop')
       const stopping = new AbortController()
       stopCheck = stopping; busy.value = true
-      void admissionRead(() => apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: stopping.signal }), stopping.signal, !running).then(async response => {
+      void admissionRead(() => apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: stopping.signal }), stopping.signal, running?.id !== stopId).then(async response => {
         if (!response.ok) throw new Error('停止状态尚未确认，请更新执行状态。')
         const result = readExecution(await response.json())
         if (sessionKey.value === owner && ownGeneration === generation && available.value) {
@@ -345,7 +345,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const previousPartial = resumeId ? messages.value.filter(message => message.role === 'assistant' && message.state === 'incomplete' && message.content) : []
     if (studentId) messages.value = history.value.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
     const own = operation(); phase.value = 'waiting'; retryInput.value = inputs.map(input => ({ ...input }))
-    own.runId = studentId ? resumeId ?? (supplied ? uncertainId : undefined) ?? newExecutionId() : undefined
+    // A retry has its own stop and recovery target before response headers arrive.
+    own.runId = studentId ? (supplied ? uncertainId : undefined) ?? newExecutionId() : undefined
     uncertainId = undefined
     let reconcile = false
     if (own.runId) bookmark(own.runId)
@@ -524,7 +525,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
         const result = await stateRequest('executions/' + id, previous, signal)
         if (!current(previous)) return
         run = readExecution(result)
-        // An explicit resume reuses the ID of the prior failed/stopped attempt.
+        // Only an admitted attempt may replace the pending upload.
         if (run.id !== id || (run.status !== 'running' && run.status !== 'completed')) return
       }
       cancel(previous); active = undefined; busy.value = false

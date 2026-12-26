@@ -61,10 +61,10 @@ public sealed class AiTutorChatClient(IHttpClientFactory factory, AiTutorOptions
                 Guid? proposed = null;
                 if (request.Headers.TryGetValue("X-Client-Execution-Id", out var ids))
                 {
-                    if (ids.Count != 1 || !Guid.TryParseExact(ids[0], "D", out var candidate) || candidate.Version != 4
-                        || (resumeExecution.HasValue && resumeExecution != candidate))
+                    if (ids.Count != 1 || !Guid.TryParseExact(ids[0], "D", out var candidate) || candidate.Version != 4)
                         return Error(400, "INVALID_REQUEST", "Invalid execution ID.");
-                    proposed = candidate;
+                    // Older clients echo the previous attempt ID. Let Studia assign a fresh ID in that case.
+                    if (resumeExecution != candidate) proposed = candidate;
                 }
                 // After upload, the admitted turn can finish even when the viewer leaves.
                 viewer.Dispose();

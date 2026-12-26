@@ -406,17 +406,40 @@ test('opening a saved conversation keeps the unsent question and its photos', as
 })
 
 test('waking before resume is admitted leaves the explicit resume request running', async () => {
-  const h = harness('a:s', {}, 's'), s = h.state
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
   const previous = {id:savedExecution, conversationId:savedConversation, status:'interrupted', answer:'', input:{role:'user', content:'题目'}}
   const opening = s.loadConversation(savedConversation)
   h.responses[0].resolve(Response.json({id:savedConversation, messages:[], execution:previous})); await opening
   const resuming = s.retry()
+  const next = h.requests[1].init.headers['X-Client-Execution-Id']
+  assert.ok(next)
+  assert.notEqual(next, savedExecution)
+  assert.ok(h.requests[1].url.includes('executions/' + savedExecution + '/resume'))
   const waking = s.reconnect()
-  h.responses[2].resolve(Response.json(previous)); await waking
+  assert.ok(h.requests[2].url.includes('executions/' + next))
+  h.responses[2].resolve(new Response('{}', { status: 404 })); await waking
   assert.equal(h.requests[1].init.signal.aborted, false)
-  const output = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':savedExecution,'X-Conversation-Id':savedConversation})
-  output.write(sseEvent('text', {text:'答案'}) + doneEvent()); output.end(); await resuming
+  const output = stream(h, 1, {'Content-Type':'text/event-stream','X-Execution-Id':next,'X-Conversation-Id':savedConversation})
+  output.write(sseEvent('text', {text:'答案'}) + sseEvent('done', {conversationId:savedConversation, executionId:next})); output.end(); await resuming
   assert.equal(last(h), '答案'); h.stop()
+})
+
+test('stop during resume targets the new attempt before the agent sends headers', async () => {
+  const h = harness('a:s', { crypto: require('node:crypto').webcrypto }, 's'), s = h.state
+  const previous = {id:savedExecution, conversationId:savedConversation, status:'failed', answer:'', input:{role:'user', content:'题目'}}
+  const opening = s.loadConversation(savedConversation)
+  h.responses[0].resolve(Response.json({id:savedConversation, messages:[], execution:previous})); await opening
+  const resuming = s.retry()
+  const next = h.requests[1].init.headers['X-Client-Execution-Id']
+  s.stop()
+  assert.notEqual(next, savedExecution)
+  assert.ok(h.requests[2].url.includes('executions/' + next + '/stop'))
+  h.responses[1].reject(new TypeError('cancelled')); await resuming
+  h.responses[2].resolve(Response.json({...previous, id:next, status:'cancelled'}))
+  await tick()
+  assert.equal(s.execution.value.id, next)
+  assert.equal(s.canRetry.value, true)
+  h.stop()
 })
 
 test('loaded running execution blocks the shared send entry, including Enter submission', async () => {

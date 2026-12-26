@@ -24,7 +24,7 @@ public sealed class TutoringGeneration(IHttpClientFactory clients, TutoringRoute
         var account = StudentAuthorizationService.GetAccountId(http.User);
         var path = retry.HasValue ? $"executions/{retry:D}/resume" : "chat";
         using var admission = route.Request(account, HttpMethod.Post, path, student);
-        if (!retry.HasValue && proposed.HasValue) admission.Headers.Add("X-Client-Execution-Id", proposed.Value.ToString("D"));
+        if (proposed.HasValue) admission.Headers.Add("X-Client-Execution-Id", proposed.Value.ToString("D"));
         admission.Content = Json(input);
         using var response = await archive.SendAsync(admission, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode != HttpStatusCode.OK)
@@ -48,7 +48,7 @@ public sealed class TutoringGeneration(IHttpClientFactory clients, TutoringRoute
         catch (JsonException) { return Unavailable(); }
         if (run == null || run.Id == Guid.Empty || run.ConversationId == Guid.Empty
             || conversation.HasValue && run.ConversationId != conversation
-            || !retry.HasValue && proposed.HasValue && proposed != run.Id) return Unavailable();
+            || proposed.HasValue && proposed != run.Id) return Unavailable();
 
         http.Response.Headers["X-Conversation-Id"] = run.ConversationId.ToString("D");
         http.Response.Headers["X-Execution-Id"] = run.Id.ToString("D");

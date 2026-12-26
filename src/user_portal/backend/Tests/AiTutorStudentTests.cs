@@ -480,7 +480,12 @@ public sealed class AiTutorStudentTests
     {
         using var f = Factory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) => Task.FromResult(Sse());
-        using var response = await client.SendAsync(Request($"executions/{Execution}/resume?studentId={Student}", HttpMethod.Post, "{\"studentContext\":{\"grade\":12},\"messages\":[]}"));
+        var next = Guid.NewGuid().ToString("D");
+        using var request = Request($"executions/{Execution}/resume?studentId={Student}", HttpMethod.Post, "{\"studentContext\":{\"grade\":12},\"messages\":[]}");
+        request.Headers.Add("X-Client-Execution-Id", next);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(next, f.Archive.Calls.First().Headers["X-Client-Execution-Id"]);
+        Assert.Equal(next, response.Headers.GetValues("X-Execution-Id").Single());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var call = Assert.Single(f.Handler.Calls);
         Assert.EndsWith($"/executions/{Execution}/resume", f.Archive.Calls.First().Uri.ToString());
