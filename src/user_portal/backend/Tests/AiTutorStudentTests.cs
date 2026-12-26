@@ -17,6 +17,15 @@ public sealed class AiTutorStudentTests
     private static AiTutorFactory Factory()
     {
         var factory = new AiTutorFactory();
+        factory.Archive.Respond = (request, _) =>
+        {
+            if (request.Method == HttpMethod.Put) return Task.FromResult(AiTutorFactory.Response("", 204));
+            var id = request.Headers.TryGetValues("X-Client-Execution-Id", out var ids) ? ids.Single() : Execution;
+            return Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new
+            {
+                id, conversationId = Conversation, messages = new[] { new { role = "user", content = "question" } }
+            })));
+        };
         factory.Students.Add(new StudentInfo { Id = Student, Name = "Trusted student", Grade = 7 });
         return factory;
     }
@@ -38,22 +47,218 @@ public sealed class AiTutorStudentTests
     }
 
     [Fact]
+    public async Task DefaultFlowAdmitsBeforeCallingExistingTutorAndCommitsBeforeDone()
+    {
+        using var f = Factory();
+        f.OriginalsConfiguration["StudentService:Url"] = "https://students.example.test/prefix/";
+        using var client = f.CreateClient();
+        var inputId = Guid.NewGuid().ToString();
+        f.Archive.Respond = (req, _) =>
+        {
+            if (req.Method == HttpMethod.Put)
+            {
+                Assert.EndsWith($"/executions/{inputId}/progress", req.RequestUri!.AbsolutePath);
+                return Task.FromResult(AiTutorFactory.Response("", 204));
+            }
+            Assert.Empty(f.Handler.Calls);
+            return Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new {
+                id = inputId, conversationId = Conversation, messages = new object[] {
+                    new { role = "user", content = "old question" },
+                    new { role = "assistant", content = "old answer" },
+                    new { role = "user", content = "", image = "data:image/png;base64,AQID" },
+                    new { role = "user", content = "question", image = "data:image/png;base64,BQYH" }
+                }
+            })));
+        };
+        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(
+            "event: reasoning\ndata: {\"text\":\"private\"}\n\nevent: text\ndata: {\"text\":\"answer\"}\n\nevent: done\ndata: {}\n\n",
+            media: "text/event-stream"));
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post,
+            $$"""{"conversationId":"{{Conversation}}","messages":[{"role":"user","content":"question"}]}""");
+        chat.Headers.Add("X-Client-Execution-Id", inputId);
+        chat.Headers.Add("X-Ruoyu-Account-Id", "forged");
+        using var answer = await client.SendAsync(chat);
+        var events = await answer.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Contains("event: done", events); Assert.Contains("event: reasoning", events);
+        Assert.Contains(inputId, events); Assert.Contains(Conversation, events);
+        var agent = Assert.Single(f.Handler.Calls);
+        Assert.Contains("old answer", agent.Body); Assert.Contains("AQID", agent.Body);
+        Assert.Contains("\"turnSize\":2", agent.Body);
+        Assert.False(agent.Headers.ContainsKey("X-Agent-Owner"));
+        Assert.False(agent.Headers.ContainsKey("X-Ruoyu-Account-Id"));
+        Assert.False(agent.Headers.ContainsKey("X-Client-Execution-Id"));
+        Assert.DoesNotContain("conversationId", agent.Body);
+        Assert.All(f.Archive.Calls, call =>
+        {
+            Assert.StartsWith($"https://students.example.test/prefix/api/students/{Student}/tutoring/", call.Uri.AbsoluteUri);
+            Assert.Equal("account-canary", call.Headers["X-Ruoyu-Account-Id"]);
+            Assert.False(call.Headers.ContainsKey("Authorization"));
+            Assert.DoesNotContain("private", call.Body);
+        });
+        Assert.Contains("\"status\":\"completed\"", f.Archive.Calls.Last().Body);
+        Assert.Contains("\"answer\":\"answer\"", f.Archive.Calls.Last().Body);
+    }
+
+    [Theory]
+    [InlineData(200, "Geometry")]
+    [InlineData(503, null)]
+    [InlineData(404, null)]
+    public async Task FirstAnswerReturnsBeforeNamingAndOnlyTextEvidenceGoesToTheAgent(int status, string? expected)
+    {
+        using var f = Factory();
+        using var client = f.CreateClient();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Archive.Respond = (req, _) =>
+        {
+            if (req.Method == HttpMethod.Post)
+                return Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new
+                {
+                    id = Execution, conversationId = Conversation, messages = new[]
+                    {
+                        new { role = "user", content = "figure", image = "data:image/png;base64,AQID" },
+                        new { role = "user", content = "compare", image = "data:image/png;base64,BQYH" }
+                    }
+                })));
+            var saved = AiTutorFactory.Response("", 204);
+            if (req.RequestUri!.AbsolutePath.EndsWith("/progress"))
+                saved.Headers.Add("X-Tutoring-Title-Requested", "1");
+            else finished.TrySetResult();
+            return Task.FromResult(saved);
+        };
+        f.Handler.Respond = async (req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath.EndsWith("/chat")) return Sse();
+            started.TrySetResult();
+            await release.Task.WaitAsync(ct);
+            return AiTutorFactory.Response("""{"title":"Geometry"}""", status);
+        };
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post,
+            """{"model":"m1","messages":[{"role":"user","content":"figure"}]}""");
+        using var response = await client.SendAsync(chat).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Contains("event: done", await response.Content.ReadAsStringAsync());
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(finished.Task.IsCompleted);
+        var title = f.Handler.Calls.Last();
+        Assert.Equal("/prefix/api/v1/tutoring/title", title.Uri.AbsolutePath);
+        Assert.DoesNotContain("base64", title.Body);
+        Assert.DoesNotContain("Trusted student", title.Body);
+        Assert.DoesNotContain(Conversation, title.Body);
+        Assert.False(title.Headers.ContainsKey("X-Ruoyu-Account-Id"));
+        Assert.False(title.Headers.ContainsKey("Authorization"));
+        using var json = JsonDocument.Parse(title.Body);
+        var input = json.RootElement;
+        Assert.Equal("m1", input.GetProperty("model").GetString());
+        Assert.Equal("answer", input.GetProperty("answer").GetString());
+        Assert.Equal(2, input.GetProperty("imageCount").GetInt32());
+        Assert.Equal(new[] { "figure", "compare" }, input.GetProperty("captions").EnumerateArray().Select(x => x.GetString()));
+        release.TrySetResult();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var update = f.Archive.Calls.Last();
+        Assert.EndsWith($"/students/{Student}/tutoring/conversations/{Conversation}/title", update.Uri.AbsolutePath);
+        Assert.Equal("account-canary", update.Headers["X-Ruoyu-Account-Id"]);
+        using var result = JsonDocument.Parse(update.Body);
+        Assert.Equal(expected, result.RootElement.GetProperty("title").GetString());
+        Assert.Equal(Execution, result.RootElement.GetProperty("executionId").GetString());
+    }
+
+    [Fact]
+    public async Task HistoryProjectsPendingTitleWithoutPrivateJobFields()
+    {
+        using var f = Factory();
+        using var client = f.CreateClient();
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new[]
+            { new { id = Conversation, title = "first", createdAt = "then", updatedAt = "now",
+                titlePending = true, titleExecutionId = Execution } })));
+        using var request = Request("conversations?studentId=" + Student);
+        using var response = await client.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"titlePending\":true", json);
+        Assert.DoesNotContain(Execution, json);
+    }
+
+    [Fact]
+    public async Task HistoryDoesNotNeedTutorAndMissingTutorStillRetainsQuestion()
+    {
+        using var f = Factory(); f.Url = null;
+        using var client = f.CreateClient();
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post, """{"messages":[{"role":"user","content":"question"}]}""");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.SendAsync(chat)).StatusCode);
+        Assert.Contains("AGENT_UNAVAILABLE", f.Archive.Calls.Last().Body);
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("[]"));
+        using var list = Request("conversations?studentId=" + Student);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(list)).StatusCode);
+        Assert.Empty(f.Handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TruncatedOrFencedOutputNeverSignalsDone(bool truncated)
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var original = f.Archive.Respond!;
+        f.Archive.Respond = (req, ct) => !truncated && req.Method == HttpMethod.Put
+            ? Task.FromResult(AiTutorFactory.Response("{}", 409)) : original(req, ct);
+        f.Handler.Respond = (_, _) => Task.FromResult(truncated
+            ? AiTutorFactory.Response("event: text\ndata: {\"text\":\"partial\"}\n\n", media: "text/event-stream") : Sse());
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post, """{"messages":[{"role":"user","content":"question"}]}""");
+        using var response = await client.SendAsync(chat);
+        var events = await response.Content.ReadAsStringAsync();
+        Assert.Contains("event: error", events); Assert.DoesNotContain("event: done", events);
+        if (truncated) Assert.Contains("\"status\":\"failed\"", f.Archive.Calls.Last().Body);
+    }
+
+    [Fact]
+    public async Task ArchiveAdmissionFailureNeverForwardsTheQuestion()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{}", 503));
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post, """{"messages":[{"role":"user","content":"question"}]}""");
+        using var result = await client.SendAsync(chat);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+        Assert.Empty(f.Handler.Calls);
+    }
+
+    [Fact]
+    public async Task StopInStudiaCancelsTheStatelessAgentWhileAwaitingHeaders()
+    {
+        using var f = Factory(); using var client = f.CreateClient();
+        var original = f.Archive.Respond!;
+        f.Archive.Respond = (req, ct) => req.Method == HttpMethod.Put
+            ? Task.FromResult(AiTutorFactory.Response("{}", 409)) : original(req, ct);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Handler.Respond = async (_, ct) =>
+        {
+            using var registration = ct.Register(() => cancelled.TrySetResult());
+            await Task.Delay(Timeout.Infinite, ct);
+            return Sse();
+        };
+        using var chat = Request("chat?studentId=" + Student, HttpMethod.Post, """{"messages":[{"role":"user","content":"question"}]}""");
+        using var result = await client.SendAsync(chat).WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
+        Assert.True(cancelled.Task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
     public async Task ReconnectReadsOnlyTheAuthorizedExecutionAndRelaysEvents()
     {
         using var f = Factory(); using var client = f.CreateClient();
         var path = $"executions/{Execution}/events";
         using var forbidden = Request(path + "?studentId=other");
         using var denied = await client.SendAsync(forbidden);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Handler.Calls);
-        f.Handler.Respond = (_, _) => Task.FromResult(Sse());
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Empty(f.Archive.Calls);
+        f.Archive.Respond = (_, _) => Task.FromResult(Sse());
         using var read = Request(path + "?studentId=" + Student);
         using var response = await client.SendAsync(read);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("event: text", await response.Content.ReadAsStringAsync());
-        var call = Assert.Single(f.Handler.Calls);
+        var call = Assert.Single(f.Archive.Calls);
         Assert.EndsWith(path, call.Uri.AbsolutePath); Assert.Equal(HttpMethod.Get, call.Original.Method);
         Assert.False(call.Headers.ContainsKey("X-Ruoyu-Learning-Token"));
-        Assert.StartsWith("ruoyu:student:", call.Headers["X-Agent-Owner"]);
+        Assert.Equal("account-canary", call.Headers["X-Ruoyu-Account-Id"]);
     }
 
     [Fact]
@@ -71,7 +276,8 @@ public sealed class AiTutorStudentTests
         using var response = await client.SendAsync(write);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Contains("UPSTREAM_BUSY", await response.Content.ReadAsStringAsync());
-        Assert.Equal(id, Assert.Single(f.Handler.Calls).Headers["X-Client-Execution-Id"]);
+        Assert.Equal(id, f.Archive.Calls.First().Headers["X-Client-Execution-Id"]);
+        Assert.Contains("UPSTREAM_BUSY", f.Archive.Calls.Last().Body);
     }
 
     [Fact]
@@ -183,7 +389,7 @@ public sealed class AiTutorStudentTests
     }
 
     [Fact]
-    public async Task Chat_UsesTrustedBackgroundAndOwnerWithoutForwardingBrowserIdentity()
+    public async Task Chat_UsesTrustedBackgroundWithoutProviderStateWithoutForwardingBrowserIdentity()
     {
         using var f = Factory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) => Task.FromResult(Sse());
@@ -195,8 +401,7 @@ public sealed class AiTutorStudentTests
         Assert.Equal(Conversation, response.Headers.GetValues("X-Conversation-Id").Single());
         Assert.False(response.Headers.Contains("X-Secret"));
         var call = Assert.Single(f.Handler.Calls);
-        Assert.StartsWith("ruoyu:student:", call.Headers["X-Agent-Owner"]);
-        Assert.NotEqual("forged-owner", call.Headers["X-Agent-Owner"]);
+        Assert.False(call.Headers.ContainsKey("X-Agent-Owner"));
         Assert.False(call.Headers.ContainsKey("Authorization")); Assert.False(call.Headers.ContainsKey("Cookie"));
         Assert.Equal("text/event-stream", call.Headers["Accept"]);
         Assert.Equal("https://provider.example.test/prefix/api/v1/tutoring/chat", call.Uri.ToString());
@@ -204,7 +409,7 @@ public sealed class AiTutorStudentTests
         Assert.Equal("Trusted student", json.RootElement.GetProperty("studentContext").GetProperty("displayName").GetString());
         Assert.Equal(7, json.RootElement.GetProperty("studentContext").GetProperty("grade").GetInt32());
         Assert.Equal("初中一年级", json.RootElement.GetProperty("studentContext").GetProperty("gradeName").GetString());
-        Assert.Equal(Conversation, json.RootElement.GetProperty("conversationId").GetString());
+        Assert.False(json.RootElement.TryGetProperty("conversationId", out _));
         Assert.DoesNotContain("forged", call.Body);
     }
 
@@ -226,14 +431,14 @@ public sealed class AiTutorStudentTests
     public async Task History_ProjectsFieldsAndRechecksRevokedAccess()
     {
         using var f = Factory(); using var client = f.CreateClient();
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("[{\"id\":\"" + Conversation + "\",\"title\":\"Question\",\"createdAt\":\"2026-11-02T00:00:00Z\",\"updatedAt\":\"2026-11-02T00:00:00Z\",\"secret\":\"do-not-forward\"}]"));
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("[{\"id\":\"" + Conversation + "\",\"title\":\"Question\",\"createdAt\":\"2026-11-02T00:00:00Z\",\"updatedAt\":\"2026-11-02T00:00:00Z\",\"secret\":\"do-not-forward\"}]"));
         using var response = await client.SendAsync(Request("conversations?studentId=" + Student));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.DoesNotContain("do-not-forward", await response.Content.ReadAsStringAsync());
-        Assert.EndsWith("/conversations?includeIncomplete=true", Assert.Single(f.Handler.Calls).Uri.ToString());
+        Assert.EndsWith("/conversations", Assert.Single(f.Archive.Calls).Uri.ToString());
         f.Students.Clear();
         using var denied = await client.SendAsync(Request("conversations?studentId=" + Student));
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Single(f.Handler.Calls);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode); Assert.Single(f.Archive.Calls);
     }
 
     [Fact]
@@ -242,7 +447,7 @@ public sealed class AiTutorStudentTests
         using var f = Factory(); using var client = f.CreateClient();
         const string fields = "\"id\":\"" + Execution + "\",\"conversationId\":\"" + Conversation + "\",\"status\":\"interrupted\",\"answer\":\"partial\",\"updatedAt\":\"now\"";
         const string inputs = "[{\"role\":\"user\",\"content\":\"\",\"image\":\"data:image/png;base64,AAAA\",\"secret\":\"drop\"},{\"role\":\"user\",\"content\":\"Both\",\"image\":\"data:image/png;base64,BBBB\"}]";
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + inputs + "}"));
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + inputs + "}"));
         using var response = await client.SendAsync(Request($"executions/{Execution}?studentId={Student}", HttpMethod.Get));
         Assert.Equal(200, (int)response.StatusCode);
         var text = await response.Content.ReadAsStringAsync();
@@ -251,7 +456,7 @@ public sealed class AiTutorStudentTests
         Assert.DoesNotContain("secret", text);
         foreach (var invalid in new[] { "[]", "{}", "[{\"role\":\"assistant\",\"content\":\"forged\"}]" })
         {
-            f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + invalid + "}"));
+            f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response("{" + fields + ",\"inputs\":" + invalid + "}"));
             using var rejected = await client.SendAsync(Request($"executions/{Execution}?studentId={Student}", HttpMethod.Get));
             Assert.Equal(502, (int)rejected.StatusCode);
         }
@@ -266,7 +471,7 @@ public sealed class AiTutorStudentTests
         using var request = Request(path + "?studentId=" + Student, HttpMethod.Delete);
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
-        Assert.Empty(f.Handler.Calls);
+        Assert.Empty(f.Archive.Calls);
         f.Mistakes.VerifyNoOtherCalls();
     }
 
@@ -275,12 +480,18 @@ public sealed class AiTutorStudentTests
     {
         using var f = Factory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) => Task.FromResult(Sse());
-        using var response = await client.SendAsync(Request($"executions/{Execution}/resume?studentId={Student}", HttpMethod.Post, "{\"studentContext\":{\"grade\":12},\"messages\":[]}"));
+        var next = Guid.NewGuid().ToString("D");
+        using var request = Request($"executions/{Execution}/resume?studentId={Student}", HttpMethod.Post, "{\"studentContext\":{\"grade\":12},\"messages\":[]}");
+        request.Headers.Add("X-Client-Execution-Id", next);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(next, f.Archive.Calls.First().Headers["X-Client-Execution-Id"]);
+        Assert.Equal(next, response.Headers.GetValues("X-Execution-Id").Single());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var call = Assert.Single(f.Handler.Calls);
-        Assert.EndsWith($"/executions/{Execution}/resume", call.Uri.ToString());
+        Assert.EndsWith($"/executions/{Execution}/resume", f.Archive.Calls.First().Uri.ToString());
+        Assert.EndsWith("/api/v1/tutoring/chat", call.Uri.ToString());
         using var body = JsonDocument.Parse(call.Body);
-        Assert.False(body.RootElement.TryGetProperty("messages", out _));
+        Assert.Equal("question", body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
         Assert.Equal(7, body.RootElement.GetProperty("studentContext").GetProperty("grade").GetInt32());
     }
 
@@ -305,7 +516,7 @@ public sealed class AiTutorStudentTests
             messages = new object[] { new { role = "user", content = "one", image = firstImage }, new { role = "assistant", content = "first" },
                 new { role = "user", content = "two", image = secondImage }, new { role = "assistant", content = new string('x', 20_000) } } });
         Assert.True(Encoding.UTF8.GetByteCount(payload) > 8 * 1024 * 1024);
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(payload));
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(payload));
         using var response = await client.SendAsync(Request($"conversations/{Conversation}?studentId={Student}"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -314,7 +525,7 @@ public sealed class AiTutorStudentTests
     }
 
     [Fact]
-    public async Task FailedAdmission_RetainsOnlyValidatedExecutionIdentityForRecovery()
+    public async Task AgentFailureRetainsStudiaExecutionIdentityForRecovery()
     {
         using var f = Factory(); using var client = f.CreateClient();
         f.Handler.Respond = (_, _) =>

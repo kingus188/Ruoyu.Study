@@ -79,7 +79,7 @@ public sealed class AiTutorQuestionTests
         var question = new { id, subject = 2, statement = "x+1=3", sourcePositions = new[] { 0 }, assetIds = Array.Empty<string>(), outcome = "unknown", knowledgePoints = Array.Empty<string>() };
         var message = new { role = "user", content = "Explain x+1=3", position = 0,
             meta = new { version = 1, status = "prepared", PRIVATE = "hidden", problems = new[] { question } } };
-        f.Handler.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new {
+        f.Archive.Respond = (_, _) => Task.FromResult(AiTutorFactory.Response(JsonSerializer.Serialize(new {
             id, title = "Question", createdAt = "2026-11-05T00:00:00Z", updatedAt = "2026-11-05T00:00:00Z",
             messages = new[] { message }
         })));

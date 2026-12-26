@@ -75,6 +75,7 @@ docs/
 | [`docs/contexts/`](./contexts/) | Terminology for contexts that span deployment units or are defined by a platform-level ADR; currently Teaching Staff and Vocabulary Learning |
 | [`docs/adr/`](./adr/) | Decisions on cross-context boundaries, data ownership and integration patterns |
 | [ADR-0037: Extract Studia](./adr/0037-extract-studia.md) | Learner service ownership, deployment and Portal integration |
+| [ADR 0051 Studia-managed tutoring](./adr/0051-studia-tutoring.md) | Conversation ownership and replaceable answer agents |
 | [ADR-0043 Learning analysis archive](./adr/0043-learning-analysis-archive.md) | Report ownership and portal integration |
 | [ADR-0044 Assign analysis exercises](./adr/0044-assign-analysis-exercises.md) | Versioned exercise links to ordinary homework |
 | [ADR-0045 Prevent duplicate worksheet and exam pages](./adr/0045-exact-page-deduplication.md) | Upload checks, archive ownership and indexed lookup |

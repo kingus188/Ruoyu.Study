@@ -28,6 +28,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
     private static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("ai-tutor-synthetic-signing-key-at-least-32"));
     private readonly Dictionary<string, string?> previous = new();
     internal AiTutorHandler Handler { get; } = new();
+    internal AiTutorHandler Archive { get; } = new();
     internal AiTutorLogs Logs { get; } = new();
     internal Mock<IMistakeHttpClient> Mistakes { get; } = new();
     internal Mock<IStudentHttpClient> Uploads { get; } = new();
@@ -78,6 +79,7 @@ internal sealed class AiTutorFactory : WebApplicationFactory<Program>
             services.AddSingleton(Emenda.Object);
             services.AddHttpClient(AiTutorMistakeReader.ImageClient).ConfigurePrimaryHttpMessageHandler(() => Images);
             services.AddHttpClient("StudentSharedOriginals").ConfigurePrimaryHttpMessageHandler(() => Originals);
+            services.AddHttpClient(TutoringRoute.Client).ConfigurePrimaryHttpMessageHandler(() => Archive);
             services.RemoveAll<IStudentInfoFetcher>();
             services.AddSingleton<IStudentInfoFetcher>(new StudentFetcher(Students));
             services.RemoveAll<AiTutorOptions>();

@@ -1,4 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
+using WebApi.Services;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -23,19 +27,23 @@ public sealed class AiTutorSharedOriginalTests
         if (enabled) f.OriginalsConfiguration["SharedOriginals:EnabledStudents:0"] = Student;
         return f;
     }
-    private static HttpRequestMessage Request(string path, object? body = null)
-    {
-        var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, "/api/ai-tutor/tutoring/" + path);
-        request.Headers.Authorization = new("Bearer", AiTutorFactory.Token());
-        request.Headers.Add(Shared, "forged"); request.Headers.Add(Capability, "forged");
-        if (body != null) request.Content = JsonContent.Create(body);
-        return request;
-    }
     private static async Task<HttpResponseMessage> Callback(HttpClient client, string path, string token, object body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ai-tutor/learning/" + path) { Content = JsonContent.Create(body) };
         request.Headers.Add(Capability, token); return await client.SendAsync(request);
     }
+    // The original-provider callbacks remain independently testable. New Studia admissions
+    // store photos directly and never grant the answer agent an attachment capability.
+    private static async Task<HttpResponseMessage> LegacyRequest(AiTutorFactory f, AiTutorLearningLeases.Operation operation)
+    {
+        var ctx = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "account-canary")], "fixture")) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://provider.example.test/legacy");
+        using var lease = f.Services.GetRequiredService<AiTutorLearningLeases>().ForRequest(request, ctx, Student, default,
+            Guid.Parse(Conversation), operation);
+        using var client = f.Services.GetRequiredService<IHttpClientFactory>().CreateClient("AiTutor");
+        return await client.SendAsync(request);
+    }
+
     [Theory]
     [InlineData("http://student.internal:8080", 40)]
     [InlineData("https://person@localhost:5005", 40)]
@@ -50,7 +58,7 @@ public sealed class AiTutorSharedOriginalTests
             Assert.False(req.Headers.Contains(Shared)); Assert.False(req.Headers.Contains(Capability));
             return Task.FromResult(AiTutorFactory.Response($$"""{"id":"{{Conversation}}","title":"t","createdAt":"now","updatedAt":"now","messages":[]}"""));
         };
-        using var response = await client.SendAsync(Request($"conversations/{Conversation}?studentId={Student}"));
+        using var response = await LegacyRequest(f, AiTutorLearningLeases.Operation.Detail);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Empty(f.Originals.Calls);
     }
 
@@ -93,12 +101,12 @@ public sealed class AiTutorSharedOriginalTests
             var sse = AiTutorFactory.Response("event: done\ndata: {}\n\n", media: "text/event-stream");
             sse.Headers.Add("X-Conversation-Id", Conversation); sse.Headers.Add("X-Execution-Id", ImageId); return sse;
         };
-        using var response = await client.SendAsync(Request($"chat?studentId={Student}", new { messages = new[] { new { role = "user", content = "explain", image = Image } } }));
+        using var response = await LegacyRequest(f, AiTutorLearningLeases.Operation.Chat);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Single(f.Originals.Calls); Assert.Empty(f.Uploads.Invocations);
     }
 
     [Theory]
-    [InlineData("assets")] [InlineData("execution")] [InlineData("stop")] [InlineData("resume")]
+    [InlineData("detail")] [InlineData("resume")]
     public async Task RestoreIssuesAFreshCapabilityThatCannotAttach(string operation)
     {
         using var f = Factory(true); using var client = f.CreateClient();
@@ -110,8 +118,8 @@ public sealed class AiTutorSharedOriginalTests
             attachStatus = attach.StatusCode;
             return AiTutorFactory.Response("{}", 404);
         };
-        var path = operation == "assets" ? $"conversations/{Conversation}/assets/{ImageId}" : $"executions/{ImageId}" + (operation == "execution" ? "" : "/" + operation);
-        using var response = await client.SendAsync(Request(path + $"?studentId={Student}", operation is "stop" or "resume" ? new { } : null));
+        using var response = await LegacyRequest(f, operation == "resume"
+            ? AiTutorLearningLeases.Operation.Resume : AiTutorLearningLeases.Operation.Detail);
         Assert.False(Assert.Single(f.Handler.Calls).Headers.ContainsKey(Shared));
         Assert.Equal(HttpStatusCode.Forbidden, attachStatus);
         Assert.Empty(f.Originals.Calls); Assert.Empty(f.Uploads.Invocations);
@@ -147,7 +155,7 @@ public sealed class AiTutorSharedOriginalTests
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
             return AiTutorFactory.Response($$"""{"id":"{{Conversation}}","title":"t","createdAt":"now","updatedAt":"now","messages":[]}""");
         };
-        using var response = await client.SendAsync(Request($"conversations/{Conversation}?studentId={Student}"));
+        using var response = await LegacyRequest(f, AiTutorLearningLeases.Operation.Detail);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var expired = await Callback(client, "originals/read", issued!, new { conversationId = Conversation, imageId = ImageId });
         Assert.Equal(HttpStatusCode.Unauthorized, expired.StatusCode); Assert.Single(f.Originals.Calls);

@@ -30,7 +30,7 @@
 
 ## Optional AI Tutor integration
 
-The authenticated routes call only fixed paths on the configured trusted provider. The student page uses [student-scoped Agent integration](../Integration/AiTutorAgent.md#9-当前实现合同): BFF-verified background and ownership, AI Tutor saved conversations, SSE, execution query/stop/resume and versioned tutoring-memory maintenance. Models extract and select text memories; the BFF checks student authorization on every read/write. The provider is a private backend or source-restricted listener; the BFF has no database. Recognition/solve and retained stateless chat follow the [legacy adapter contract](../modules/AiTutor/JsonAdapter.md).
+The User Portal authorizes [student tutoring](../Integration/ManagedTutoring.md), saves questions and answers in Studia and calls AI Tutor with complete context for stateless SSE generation. Recognition, solve and unscoped chat retain the [provider adapter](../modules/AiTutor/JsonAdapter.md).
 
 ## 失败语义总结
 

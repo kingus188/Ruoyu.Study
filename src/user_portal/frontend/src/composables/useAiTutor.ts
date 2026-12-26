@@ -85,6 +85,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
   const memoryNotice = ref('')
   const historyLoading = ref(false), historyError = ref('')
   let historyController: AbortController | undefined
+  let titleTimer: ReturnType<typeof setTimeout> | undefined
+  let titleChecks = 0
   const phase = ref<'idle' | 'image' | 'waiting' | 'thinking' | 'streaming' | 'complete' | 'incomplete'>('idle')
   const elapsedSeconds = ref(0)
   const conversationId = ref<string | null>(null), execution = ref<TutorExecution | null>(null), conversations = ref<TutorConversation[]>([])
@@ -210,7 +212,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       const path = endpoint('executions/' + stopId + '/stop')
       const stopping = new AbortController()
       stopCheck = stopping; busy.value = true
-      void admissionRead(() => apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: stopping.signal }), stopping.signal, !running).then(async response => {
+      void admissionRead(() => apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: stopping.signal }), stopping.signal, running?.id !== stopId).then(async response => {
         if (!response.ok) throw new Error('停止状态尚未确认，请更新执行状态。')
         const result = readExecution(await response.json())
         if (sessionKey.value === owner && ownGeneration === generation && available.value) {
@@ -343,7 +345,8 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     const previousPartial = resumeId ? messages.value.filter(message => message.role === 'assistant' && message.state === 'incomplete' && message.content) : []
     if (studentId) messages.value = history.value.map(turn => ({ ...turn, id: ++messageId, state: 'complete' as const }))
     const own = operation(); phase.value = 'waiting'; retryInput.value = inputs.map(input => ({ ...input }))
-    own.runId = studentId ? resumeId ?? (supplied ? uncertainId : undefined) ?? newExecutionId() : undefined
+    // A retry has its own stop and recovery target before response headers arrive.
+    own.runId = studentId ? (supplied ? uncertainId : undefined) ?? newExecutionId() : undefined
     uncertainId = undefined
     let reconcile = false
     if (own.runId) bookmark(own.runId)
@@ -522,7 +525,7 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
         const result = await stateRequest('executions/' + id, previous, signal)
         if (!current(previous)) return
         run = readExecution(result)
-        // An explicit resume reuses the ID of the prior failed/stopped attempt.
+        // Only an admitted attempt may replace the pending upload.
         if (run.id !== id || (run.status !== 'running' && run.status !== 'completed')) return
       }
       cancel(previous); active = undefined; busy.value = false
@@ -587,12 +590,15 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
     return response.json()
   }
   function cancelHistoryRequest() {
+    clearTimeout(titleTimer)
+    titleChecks = 0
     historyController?.abort()
     historyController = undefined; historyLoading.value = false; historyError.value = ''
   }
   // Browsing history must not detach a different conversation's live answer.
   async function refreshHistory() {
     if (!studentId?.value || !available.value || historyLoading.value) return false
+    clearTimeout(titleTimer)
     const controller = new AbortController()
     const { signal } = controller
     historyController = controller; historyLoading.value = true; historyError.value = ''
@@ -604,6 +610,13 @@ export function useAiTutor(sessionKey: Ref<string | null>, apiFetch: ApiFetch, s
       if (signal.aborted) return false
       if (!Array.isArray(rows) || rows.some(item => !uuid(item?.id) || typeof item.title !== 'string' || typeof item.createdAt !== 'string' || typeof item.updatedAt !== 'string')) throw new Error(unreadable)
       conversations.value = rows.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
+      // The first answer can finish before the title. Refresh summaries only, never the live transcript.
+      if (rows.some(item => item.titlePending === true)) {
+        if (titleChecks < 16) {
+          const delay = Math.min(15000, 1500 * 2 ** titleChecks++)
+          titleTimer = setTimeout(() => { void refreshHistory() }, delay)
+        }
+      } else titleChecks = 0
       return true
     } catch (failure) {
       if (!signal.aborted) historyError.value = (failure as Error).message
