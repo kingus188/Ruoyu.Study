@@ -33,7 +33,7 @@
         </button>
       </div>
       <VocabularyWordFamily v-if="familyOpen" :student-id="studentId" :fetcher="fetcher" :teacher="teacher" @close="familyOpen = false" @changed="load" />
-      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': showCandidates && !listOpen }" aria-label="拍照加词" @close="listOpen = false">
+      <dialog ref="photoDialog" class="photo-dialog" :class="{ 'show-preview': showCandidates && !listOpen }" aria-label="拍照加词" @close="photoDialogClosed">
         <header class="photo-dialog-head dialog-heading-row">
           <h2 class="dialog-title">拍照加词</h2>
           <CloseButton variant="quiet" aria-label="关闭拍照加词" autofocus @click="photoDialog?.close()" />
@@ -281,6 +281,10 @@ function openImportDialog(kind: 'photo' | 'family', event: MouseEvent) {
   taskNotice.value = ''
   photoDialog.value?.showModal()
   showList()
+}
+function photoDialogClosed() {
+  // The close event is queued, so it can arrive after the dialog has already been opened again.
+  if (!photoDialog.value?.open) listOpen.value = false
 }
 function resetDetail() {
   singleAddKey.value = null
