@@ -19,6 +19,26 @@ class PoolTests(unittest.TestCase):
         self.assertEqual(6, result["services"]["Quaestura"]["settings"]["Database__Pool__MaximumSize"])
         self.assertIn("merge_into", result["services"]["Emenda"]["settings"])
 
+    def test_idle_settings_are_private_and_optional(self):
+        result = pg.plan(self.profile)["services"]
+        self.assertEqual(60, result["Quaestura"]["settings"]["Database__Pool__IdleLifetimeSeconds"])
+        self.assertEqual(5, result["Quaestura"]["settings"]["Database__Pool__PruningIntervalSeconds"])
+        self.assertNotIn("Database__Pool__IdleLifetimeSeconds", result["Studia"]["settings"])
+        self.profile["services"]["Emenda"]["idle"] = self.service.pop("idle")
+        settings = pg.plan(self.profile)["services"]
+        self.assertNotIn("Database__Pool__IdleLifetimeSeconds", settings["Quaestura"]["settings"])
+        self.assertIn(";Connection Idle Lifetime=60;Connection Pruning Interval=5",
+                      settings["Emenda"]["settings"]["options"])
+
+    def test_invalid_idle_policy_fails_closed(self):
+        for invalid in (None, {}, {"lifetime_seconds": 10},
+                        {"lifetime_seconds": 4, "prune_seconds": 5},
+                        {"lifetime_seconds": True, "prune_seconds": 1},
+                        {"lifetime_seconds": 10, "prune_seconds": 0}):
+            with self.subTest(policy=invalid), self.assertRaises(ValueError):
+                self.service["idle"] = invalid
+                pg.plan(self.profile)
+
     def test_replica_and_pool_multipliers(self):
         for field in ("replicas", "pools", "surge"):
             with self.subTest(field=field), patch.dict(self.service, {field: 2}):

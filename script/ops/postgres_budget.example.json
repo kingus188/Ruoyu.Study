@@ -40,7 +40,11 @@
       "pools": 1,
       "minimum": 0,
       "maximum": 6,
-      "pooling": true
+      "pooling": true,
+      "idle": {
+        "lifetime_seconds": 60,
+        "prune_seconds": 5
+      }
     },
     "Doctheca": {
       "role": "shared",

@@ -39,7 +39,7 @@ python3 script/ops/postgres_budget.py script/ops/postgres_budget.example.json --
 Validation fails before printing settings for an incomplete inventory, disabled pooling,
 invalid limits or overcommit. The input is a declaration. Verify actual settings on each
 running replica. For Teacher Portal, Studia, Exercita, Quaestura and Doctheca, export the
-three printed variables privately for that service's updated launch script or supply them
+printed variables privately for that service's updated launch script or supply them
 directly to its container. See [shared PostgreSQL options](../src/ruoyu.common/docs/consul-shared.md).
 For Emenda, Lexarbor, StructaDoc and SignaCore, merge the reported Npgsql options into the
 existing protected PostgreSQL connection setting indicated by `merge_into`. Preserve all
@@ -47,6 +47,22 @@ credentials, TLS and product-specific options. Remove conflicting aliases first.
 the effective connection source in bootstrap-managed installations. The settings fragment
 alone is not a connection string. Roll back by restoring the previous private settings and
 image together. Avoid a shared Consul maximum across unrelated services.
+
+### Idle sessions after a burst
+
+The optional per-service `idle` object takes `lifetime_seconds` and `prune_seconds`.
+Both must be positive integers with the interval no greater than the lifetime.
+Omit the object to preserve existing settings. In the example only Quaestura uses
+60 seconds and a 5-second pruning interval. Validate this choice against the actual
+traffic pattern. A short lifetime can repeatedly drain a pool between small groups
+of requests. Increasing the minimum also keeps sessions allocated during long
+idle periods. Neither setting increases the approved maximum.
+
+After a peak, compare physical connection creation counts, checkout P95/P99 and
+the idle session count over several quiet intervals. Include the time to open
+a new physical connection in recovery tests. Verify that idle sessions return to
+the intended floor before the next burst. Restore the previous pair or remove
+both private overrides to roll back.
 
 ## Reclaim deleted volume data
 
