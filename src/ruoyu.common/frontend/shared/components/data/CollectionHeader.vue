@@ -1,6 +1,6 @@
 <template>
-  <section class="ip-page collection-header" :data-section="collection">
-    <div class="page-overline"><span class="cn">收录</span><span lang="en">COLLECTION</span></div>
+  <section class="ip-page page-overline-row collection-header" :data-section="collection">
+    <div class="page-overline"><h1 class="cn">收录</h1><span lang="en">COLLECTION</span></div>
     <div v-glide class="collection-switch" role="group" aria-label="收录分类">
       <button type="button" :aria-pressed="collection === 'book'" @click="collection = 'book'">错题本</button>
       <button type="button" :aria-pressed="collection === 'exams'" @click="collection = 'exams'">考试档案</button>
@@ -22,7 +22,7 @@ const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
   background: var(--paper);
 }
 .collection-header[data-section="exams"]:has(+ .exams > .topline) { display: none; }
-.collection-header { gap: 14px; margin-bottom: 18px; }
+.collection-header { flex-direction: row; margin-bottom: 22px; }
 .collection-switch {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -57,6 +57,11 @@ const collection = defineModel<'book' | 'exams' | 'reports'>({ required: true })
   box-shadow: 0 1px 2px rgba(32, 43, 38, 0.08), 0 0 0 1px var(--color-border-subtle);
 }
 .collection-switch button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+/* Beside the heading the switch is as high as the heading's line, so every page's heading sits at one height. */
+@media (min-width: 601px) {
+  .collection-switch { padding: 3px; }
+  .collection-switch button { min-height: 32px; }
+}
 @media (max-width: 600px) { .collection-switch { max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .collection-switch button { transition: none; } }
 </style>

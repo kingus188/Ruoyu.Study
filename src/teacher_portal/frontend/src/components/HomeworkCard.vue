@@ -28,9 +28,10 @@
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
         <span v-if="subjectName && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
-        <span v-if="statusLabel" class="hw-pill ip-tag" :data-tone="{ pending: 'yellow', submitted: 'blue', reviewed: 'green' }[statusKey]">{{ statusLabel }}</span>
+        <!-- 待批阅 and 已批阅 are the group headings above the rows, so only 进行中 says what it waits for. -->
+        <span v-if="status === 1 && !overdue" class="hw-pill ip-tag" data-tone="yellow">待学生提交</span>
+        <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone">{{ deadlineText }}</span>
         <span v-if="overdue" class="hw-pill ip-tag" data-tone="red">已过截止</span>
-        <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
         <span class="hw-meta-tail">
           <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
@@ -100,7 +101,6 @@ const emit = defineEmits<{
 
 const icon = (size: number, ...children: ReturnType<typeof h>[]) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, children)
 const ChevronIcon = () => icon(13, h('polyline', { points: '9 18 15 12 9 6' }))
-const ClockIcon = () => icon(13, h('circle', { cx: 12, cy: 12, r: 9 }), h('polyline', { points: '12 7 12 12 15 14' }))
 const PhotoIcon = () => icon(13, h('rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }), h('circle', { cx: 9, cy: 10, r: 1.6 }), h('path', { d: 'm21 16-5-5-9 8' }))
 const DocIcon = () => icon(18, h('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }), h('polyline', { points: '14 3 14 8 19 8' }), h('line', { x1: 9, y1: 13, x2: 15, y2: 13 }), h('line', { x1: 9, y1: 17, x2: 13, y2: 17 }))
 const ReviewIcon = () => icon(18, h('path', { d: 'M12 20h9' }), h('path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }))
@@ -116,7 +116,6 @@ const kind = computed(() => {
 const subjectName = computed(() => String(props.item.subjectName || ''))
 const status = computed(() => Number(props.item.status) || 0)
 const statusKey = computed(() => ({ 1: 'pending', 2: 'submitted', 3: 'reviewed' } as Record<number, string>)[status.value] || 'pending')
-const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[status.value] || '')
 const cardKind = computed(() => kind.value === 'normal' ? statusKey.value : kind.value)
 const actionText = computed(() => status.value === 2 ? '去批阅' : status.value === 3 ? '查看批阅' : '查看详情')
 
@@ -277,10 +276,8 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   background: var(--color-border-hover);
 }
 .hw-meta > :first-child::before,
-.hw-meta > .hw-pill + .hw-pill::before,
-.hw-meta > .ip-subject + .hw-pill::before { display: none; }
-.hw-meta > .hw-pill + .hw-pill,
-.hw-meta > .ip-subject + .hw-pill { margin-left: 6px; }
+.hw-meta > :is(.ip-subject, .hw-deadline) + .hw-pill::before { display: none; }
+.hw-meta > :is(.ip-subject, .hw-deadline) + .hw-pill { margin-left: 8px; }
 /* The tail moves to the next line as one unit; it breaks inside only when it alone is wider than a line.
    Its items carry the spacing and dots themselves, so a line it starts hides the dot like any other line. */
 .hw-meta > .hw-meta-tail { flex-wrap: wrap; row-gap: 4px; margin-left: 0; }
@@ -299,12 +296,9 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 }
 .hw-time { color: var(--color-text-muted); }
 
-.hw-deadline { gap: 4px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.hw-deadline svg { flex: none; color: var(--color-text-muted); }
-.hw-deadline.is-due-today,
-.hw-deadline.is-due-today svg { color: var(--color-accent-yellow); font-weight: 600; }
-.hw-deadline.is-overdue,
-.hw-deadline.is-overdue svg { color: var(--color-accent-red); font-weight: 600; }
+.hw-deadline { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.hw-deadline.is-due-today { color: var(--color-accent-yellow); font-weight: 600; }
+.hw-deadline.is-overdue { color: var(--color-accent-red); font-weight: 600; }
 .hw-grading { color: var(--color-text-muted); }
 
 /* The student's note (or the comment-only result): one quoted line under the meta. */

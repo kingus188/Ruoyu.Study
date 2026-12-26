@@ -245,7 +245,7 @@ test('while a first page is on its way, the totals read as unknown instead of ze
     const boardReading = board.ui.loadRecords()
     let view = board.render()
     assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部', '待批阅', '进行中', '已批阅'], 'the count pills stay blank')
-    assert.equal(view.classed('status-filter-count').length, 4, 'the pills keep their place')
+    assert.equal(view.classed('ip-tab-count').length, 4, 'the pills keep their place')
     await boardReading; await settle()
     view = board.render()
     assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
@@ -263,7 +263,7 @@ test('homework groups tasks by status within the selected teaching subject', asy
     assert.deepEqual(view.classed('status-filter-btn').map(textOf), ['全部 4', '待批阅 1', '进行中 2', '已批阅 1'])
     assert.equal(textOf(view.classed('section-title')[0]), '陈若愚的作业')
     assert.equal(textOf(view.classed('board-summary')[0]), '1 份待批阅 · 1 份已过截止未提交')
-    assert.deepEqual(view.classed('group-header').map(textOf), ['待批阅 1', '进行中 2', '已批阅 1'])
+    assert.deepEqual(view.classed('ip-group-title').map(textOf), ['待批阅 1', '进行中 2', '已批阅 1'])
     const groups = view.classed('homework-group').map(group => collect(group).filter(x => x?.type?.name?.endsWith('/HomeworkCard.vue')).map(card => card.props.item.id))
     assert.deepEqual(groups, [['hw-submitted'], ['hw-pending', 'hw-checkin'], ['hw-reviewed']])
     assert.equal(view.classed('list-stats').length, 0)
@@ -282,7 +282,7 @@ test('homework groups tasks by status within the selected teaching subject', asy
 
     board.ui.homeworkFilter.value = 'reviewed'; await settle()
     view = board.render()
-    assert.deepEqual(view.classed('group-header').map(textOf), ['已批阅 1'])
+    assert.deepEqual(view.classed('ip-group-title').map(textOf), ['已批阅 1'])
     view.classed('status-filter-btn').find(button => textOf(button) === '全部 4').props.onClick()
     view.classed('subject-tag-btn').find(button => textOf(button) === '英语').props.onClick()
     await settle()
@@ -312,7 +312,7 @@ test('homework cards show the deadline, grading, score, submission and progress'
   const base = { type: 'homework', subjectName: '数学', imageCount: 0 }
   try {
     const submitted = h.homeworkCard({ item: { ...base, id: 'a', taskType: 'Normal', status: '2', title: 'Equations', gradingType: 'Points', maxScore: 120, createdAt: '2026-10-15T08:00:00Z' }, detail: { imagePaths: ['a.jpg', 'b.jpg', 'a.jpg'], submissionComments: ' Question 6? ', submittedAt: '2026-10-15T12:00:00Z' } }).render()
-    assert.equal(textOf(submitted.classed('hw-pill')[0]), '待批阅')
+    assert.equal(submitted.classed('hw-pill').length, 0, 'the group heading already says 待批阅')
     assert.match(submitted.text, /不限截止/); assert.match(submitted.text, /分数制 · 满分 120 分/)
     assert.equal(textOf(submitted.classed('meta')[0]), '已提交 2 张图片')
     assert.match(textOf(submitted.classed('meta-time')[0]), /^10月15日 \d\d:\d\d 提交$/, 'the submission time has its own line under the count')
@@ -331,9 +331,11 @@ test('homework cards show the deadline, grading, score, submission and progress'
     assert.match(reviewed.text, /10月13日 批阅/)
 
     const overdue = h.homeworkCard({ item: { ...base, id: 'c', taskType: 'Normal', status: '1', title: 'Reading', gradingType: 'CommentOnly', deadline: '2020-01-01T10:00:00Z', createdAt: '2026-10-16T08:00:00Z' } }).render()
-    assert.equal(textOf(overdue.classed('hw-pill')[0]), '待学生提交')
-    assert.match(overdue.text, /已过截止/); assert.match(overdue.text, /不计分/)
-    assert.equal(overdue.classed('meta').length, 0, 'the status pill already says the student has not submitted')
+    assert.deepEqual(overdue.classed('hw-pill').map(textOf), ['已过截止'], 'one pill: late work is by definition not handed in')
+    assert.match(overdue.text, /不计分/)
+    assert.equal(overdue.classed('meta').length, 0, 'nothing was submitted, so the row shows no submission facts')
+    const waiting = h.homeworkCard({ item: { ...base, id: 'f', taskType: 'Normal', status: '1', title: 'Reading' } }).render()
+    assert.deepEqual(waiting.classed('hw-pill').map(textOf), ['待学生提交'], '进行中 also holds check-ins, so the row says what it waits for')
     assert.equal(overdue.classed('is-overdue').length, 1, 'an overdue deadline is marked')
 
     const commented = h.homeworkCard({ item: { ...base, id: 'e', taskType: 'Normal', status: '3', title: 'Essay', gradingType: 'CommentOnly', createdAt: '2026-10-09T08:00:00Z' }, detail: { imagePaths: ['a.jpg'], reviewComments: 'Clear structure', reviewedAt: '2026-10-13T09:00:00Z' } }).render()
@@ -683,6 +685,17 @@ test('homework rows stack by their own width, not by the viewport', () => {
 
 // A wrapped meta line breaks between whole facts, never before a lone date, and the submission column keeps
 // one width so scores and actions line up down the list.
+test('screen-reader text in a list is positioned by its own row or board, so it scrolls with it', () => {
+  const read = file => fs.readFileSync(path.resolve(__dirname, '../../src', file), 'utf8')
+  const board = read('teacher_portal/frontend/src/components/RecordList.vue')
+  assert.match(board, /\.board-name \{ position: absolute;/)
+  assert.match(board, /^<template>\s+<div class="record-list-wrapper"/, 'the board heading sits in the root')
+  assert.match(board, /\.record-list-wrapper \{\s+position: relative;/)
+  const row = read('ruoyu.common/frontend/shared/components/practice/PracticeCard.vue')
+  assert.match(row, /\.row-status\.is-heard \{ position: absolute;/)
+  assert.match(row, /\.practice-row \{ position: relative;/)
+})
+
 test('homework rows wrap the meta line before its last fact and keep the submission column one width', () => {
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
   const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\r?\n\s*<\/span>/g) ?? []

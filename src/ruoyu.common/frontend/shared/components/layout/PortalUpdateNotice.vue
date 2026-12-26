@@ -129,7 +129,7 @@ strong {
 }
 small {
   overflow: hidden;
-  color: var(--color-text-tertiary, #6c766f);
+  color: var(--color-text-tertiary, #57625b);
   font-size: 12.5px;
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -656,7 +656,7 @@ button.practice-entry:hover .practice-book { transform: rotate(-2deg) translateY
 .practice-book::before { content: ''; position: absolute; left: 6px; top: 12px; width: 12px; height: 6px; border-block: 1px solid var(--color-surface-elevated); }
 .practice-book i { position: absolute; top: 0; right: 4px; width: 6px; height: 10px; background: var(--color-accent-yellow-border); clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
 .entry-copy { display: grid; gap: 3px; min-width: 0; }
-.entry-kicker { display: none; font: 600 10px var(--font-sans); letter-spacing: .18em; color: var(--color-brand-lighter); }
+.entry-kicker { display: none; font: 600 10px var(--font-sans); letter-spacing: .18em; color: var(--color-brand); }
 .entry-copy strong { font: 600 19px var(--font-display); letter-spacing: .04em; }
 .entry-copy small { font: 13px var(--font-sans); color: var(--color-text-secondary); }
 .entry-arrow { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-left: auto; border-radius: var(--radius-full); color: var(--paper-high); background: var(--color-brand); transition: transform .25s var(--ease-out-quart); }

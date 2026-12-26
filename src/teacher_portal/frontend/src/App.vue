@@ -70,7 +70,7 @@
       <div v-else-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline-row">
           <div class="page-overline">
-            <span class="cn">作业与批阅</span>
+            <h1 class="cn">作业与批阅</h1>
             <span lang="en">HOMEWORK</span>
           </div>
           <button type="button" class="head-action" @click="homeworkList?.openCreateTask()">
@@ -87,7 +87,7 @@
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page" :class="{ 'rizhi-page rizhi-board': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="班级日常" eyebrow-en="CLASS JOURNAL" title="班级日常" sub="全班每日学习：昨天谁完成了，谁需要提醒。" tone="dai" />
         <div v-else class="page-overline">
-          <span class="cn">每日学习 · 全班</span>
+          <h1 class="cn">每日学习 · 全班</h1>
           <span lang="en">DAILY</span>
         </div>
         <DailyBoard ref="daily" />
@@ -96,7 +96,7 @@
       <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="教师账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" tone="dai" />
         <div v-else class="page-overline">
-          <span class="cn">教师账号</span>
+          <h1 class="cn">我的</h1>
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
@@ -324,9 +324,8 @@ watch(isLoggedIn, (signedIn) => {
 
 <style scoped>
 /* 日知 skin: the class board takes a context column on a wide desktop, so its page runs wider. */
+:global(.portal-shell:has(.rizhi-board)) { --portal-column: 1320px; }
 .ip-page.rizhi-board { max-width: 1320px; }
-
-.page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 
 .head-action {
   display: inline-flex;
@@ -353,6 +352,12 @@ watch(isLoggedIn, (signedIn) => {
 .head-action:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+/* A narrow phone keeps 新建任务 on the heading's line by dropping the decorative label. */
+@media (max-width: 389px) {
+  .page-overline-row .page-overline::before,
+  .page-overline-row .page-overline [lang="en"] { display: none; }
 }
 
 .app-tip {

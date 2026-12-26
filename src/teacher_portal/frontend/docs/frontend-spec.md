@@ -53,7 +53,7 @@ The console is a second Vite entry: `console/index.html` → `src/console/main.t
 
 ```
 src/teacher_portal/frontend/src/
-├── App.vue                          # 主应用：PortalShell + 双语眉题 + 五个一级页
+├── App.vue                          # 主应用：PortalShell + 页面标题 + 五个一级页
 ├── main.ts                          # 入口
 ├── components/                      # Portal 独有组件（共享组件见下方引用）
 │   ├── RecordCard.vue               # 错题本卡片（teacher_portal 独有）
@@ -104,14 +104,14 @@ PortalShell（共享布局）
 └─ 已登录
    ├─ 顶栏：学生切换（日常页不显示）/ 无外框的当前站点与账号菜单
    ├─ Mistakes: shared MistakeBook (confirmed archive)
-   ├─ 作业：双语眉题 + RecordList(category="homework", embedded)
+   ├─ 作业：页面标题 + RecordList(category="homework", embedded)
    ├─ 日常 → DailyBoard (vocabulary and listening rosters, inline check-in calendars, student plan and learning-status drawers)
-   └─ 我的：双语眉题 + ProfilePanel（关联学生、改密、退出）
+   └─ 我的：页面标题 + ProfilePanel（关联学生、改密、退出）
 ```
 
 The shared mistake book uses the teacher palette. The confirmed archive and homework still use the local embedded `RecordList`. Daily uses `DailyBoard`. Desktop uses the navigation rail and mobile uses the bottom navigation.
 
-各一级页仅保留带短横线的中英文眉题，省略重复的大标题、介绍说明与页头旁注。作业页保留眉题右侧的“新建任务”，沿用原有创建入口。
+Every primary page has one shared heading (`.page-overline`: the serif page name with a rule and its English label) and no introduction or side note. The homework page keeps 新建任务 at the end of the heading's line; below 390px the English label gives way to it.
 
 ### 账号菜单
 
@@ -154,7 +154,7 @@ When signed out, `PortalShell` hides the rail and bottom navigation. The header 
 | 一级页 | 说明 |
 |-------|------|
 | 收录 | Confirmed mistakes, exam papers and learning reports for the selected student. |
-| 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在双语眉题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
+| 作业 | 当前学生的普通作业与周期性打卡任务，按状态分组；“新建任务”在页面标题右侧（手机与桌面均显示），调用 `RecordList` 暴露的 `openCreateTask()` |
 | 日常 | Filter the attention-ranked vocabulary and listening rosters for all managed students. Tap a seven-day check-in to expand the calendar beneath the card or table row. 管理 opens the selected student’s 学习计划, with scope and notebook actions together. Listening rows open the listening calendar. The Daily header omits the student switcher. Summary-card explanatory notes wrap on phones instead of being truncated. A roster card's plan line (每日 30 词 · 教师安排) wraps between its parts instead of ending in an ellipsis; a part that moves to a new line starts flush, without the “·”. On a phone the filters wrap onto a second line rather than scrolling past the screen edge. On touch screens the module tabs, filters, check-in expansion and 管理 keep at least a 40px target; the seven-day target extends into the existing spacing rather than stretching the card. |
 | 我的 | 教师账号、关联学生、改密与退出 |
 
@@ -228,13 +228,13 @@ Teachers with multiple assigned subjects select a subject on the homework or con
 
 | 功能 | 说明 |
 |------|------|
-| Heading | “{student}的作业” with a one-line summary read from the loaded page: “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
-| 作业类型 | `PracticeTypeSwitch`, a segmented control (全部作业 / 普通作业 / 错题重练) of the same height, directly before the status filter. The two share one line where it fits and stack at full width on phones. |
-| 状态筛选 | A segmented control (`.status-filter`, buttons `.status-filter-btn` with `aria-pressed`) to the right of the heading on wide screens and full width under it on phones: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives, or when the first read fails, the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is filled blue while it is above zero. Switching student or logging out returns to “全部”. |
-| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers show a status-colored dot, the group name, a count badge and a hairline. Each group is one surface of list rows separated by hairlines; the loading placeholder is the shared `homework-rows` skeleton. |
-| Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: status label, deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). When the meta line wraps, the last fact goes down together with the assignment date, so the date never stands alone on a line. The trail holds the score, submission facts and the action. The submission facts keep one minimum width, so scores and actions line up down the list. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). When the row itself is narrower than 640px (a phone), the trail moves under the title and the submission facts run on one line. Re-practice papers use the shared `PracticeCard` with the same measurements, seal and tags. A check-in row names its start day the way other dates read (12月17日开始). |
+| First line | The subject chips, then a one-line summary read from the loaded page, and the type switch at the end. “{student}的作业” is a heading for screen readers only, since the top bar names the student. The summary reads “N 份待批阅” (or “没有待批阅的作业”), plus “N 份已过截止未提交” when ordinary homework still waiting for the student is past its deadline. The summary is hidden while loading and when the list is empty. |
+| 作业类型 | `PracticeTypeSwitch`, a segmented control (全部作业 / 普通作业 / 错题重练) at the end of the first line; full width on its own line on phones. |
+| 状态筛选 | The shared status tabs (`.ip-tabs`, the same as in the student portal; buttons `.status-filter-btn` with `aria-pressed`) directly above the list: “全部 / 待批阅 / 进行中 / 已批阅” with counts from the loaded page. Until the first page arrives, or when the first read fails, the count pills stay blank rather than showing 0, and the board opens on its skeleton, not on 「当前学生暂无作业」. The 待批阅 count is blue while it is above zero. Switching student or logging out returns to “全部”. |
+| 分组 | 待批阅：已提交的通用作业（status=2）；进行中：待学生提交的通用作业（status=1）、打卡任务；已批阅：已批阅的通用作业（status=3）。Group headers use the shared `.ip-group-title`: a status-colored dot, the group name, its count and a hairline. Each group is one surface of list rows separated by hairlines; the loading placeholder is the shared `homework-rows` skeleton. |
+| Row | `HomeworkCard` matches the student homework rows. A lead icon seal shows the state: a document in amber while the student has yet to submit (red once overdue), a pen in blue for review, a check in green once reviewed and a calendar for check-ins. Next comes the title over one meta line: deadline, grading method and latest assignment date (`assignedAt ?? createdAt`). When the meta line wraps, the last fact goes down together with the assignment date, so the date never stands alone on a line. The trail holds the score, submission facts and the action. The submission facts keep one minimum width, so scores and actions line up down the list. The subject label appears only when the board is not already scoped to one subject (the teacher has several subjects and none is selected). When the row itself is narrower than 640px (a phone), the trail moves under the title and the submission facts run on one line. Re-practice papers use the shared `PracticeCard` with the same measurements, seal and tags. A check-in row names its start day the way other dates read (12月17日开始). |
 | 列表读取失败 | 与错题本一致：显示错误行与「重试列表」，不显示「当前学生暂无作业」空状态，也不显示「当前筛选下没有任务」；已有记录时保留当前页，此时筛选为空仍显示该提示 |
-| 通用作业 | Deadline with a clock icon (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red and the meta line adds “已过截止”. A waiting submission (status=2) quotes the student's note under the meta line, and its “去批阅” action is a filled button. Reviewed work drops the deadline. It shows the score (“N%” for percentage, “N / 满分” for points) in place of the grading method, and “已提交 N 张图片” over the review date. Comment-only work quotes “评语：…” instead of a score. Waiting submissions show “已提交 N 张图片” over “{date time} 提交”. Work the student has not submitted shows no submission line, because its status label already says so. Actions read “去批阅 / 查看批阅 / 查看详情”. Below 480px the submission time is dropped, and so is the image count next to a score, so neither runs into the action. |
+| 通用作业 | The row does not repeat 待批阅 or 已批阅 from its group heading; only work in 进行中 that is not late carries a 待学生提交 tag. Deadline (“今天 / 明天 / 昨天 / M月D日 HH:mm”, or “不限截止”), then the grading method. For work still waiting for the student, a deadline later today is amber; a passed deadline is red with an “已过截止” tag beside it. A waiting submission (status=2) quotes the student's note under the meta line, and its “去批阅” action is a filled button. Reviewed work drops the deadline. It shows the score (“N%” for percentage, “N / 满分” for points) in place of the grading method, and “已提交 N 张图片” over the review date. Comment-only work quotes “评语：…” instead of a score. Waiting submissions show “已提交 N 张图片” over “{date time} 提交”. Work the student has not submitted shows no submission line. Actions read “去批阅 / 查看批阅 / 查看详情”. Below 480px the submission time is dropped, and so is the image count next to a score, so neither runs into the action. |
 | Check-in task | The meta line holds the start date, duration, student count, daily frequency and latest assignment date. The trail shows the current student's completion ratio over a progress bar, then 查看进度. |
 | 后台补充 | 列表不含提交图片、分数和逐人打卡进度：列表返回后，对已提交 / 已批阅的通用作业逐条读取 `GET /api/homework/{id}`，对打卡任务读取当前学生的 `students-progress`。请求随列表的取消信号与请求代次失效，切换学生、退出、换页或刷新后迟到的结果不回写；失败只让该卡片少显示这些信息 |
 

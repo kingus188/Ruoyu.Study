@@ -40,7 +40,11 @@ test('the top bar mirrors the measured scrollbar lane, so the account button end
   assert.match(shell, /laneObserver\?\.disconnect\(\)/)
   assert.match(rule(shell, '.topbar-account'), /margin-right: var\(--portal-scrollbar-lane, 0px\);/)
   // The underline under the desktop top bar ends at the same edge at both desktop gutters.
-  assert.match(shell, /left: var\(--portal-gutter\);\s*right: calc\(var\(--portal-gutter\) \+ var\(--portal-scrollbar-lane, 0px\)\);/)
+  assert.match(shell, /left: var\(--portal-inset\);\s*right: calc\(var\(--portal-inset\) \+ var\(--portal-scrollbar-lane, 0px\)\);/)
+  // On a wide window the bar's content keeps to the centred page column, whose width is the same 1120px.
+  assert.match(rule(shell, '.portal-shell'), /--portal-column: 1120px;\s*--portal-inset: max\(var\(--portal-gutter\), \(100% - var\(--portal-scrollbar-lane, 0px\) - var\(--portal-column\)\) \/ 2\);/)
+  assert.match(shell, /\.portal-topbar \{ min-height: 69px; padding: 0 var\(--portal-inset\); \}/)
+  assert.match(rule(read('styles/ink-paper.css'), '.ip-page'), /max-width: 1120px;/)
   // Clipping the bar would cut off that underline, which sits on the bar's bottom border.
   assert.doesNotMatch(rule(shell, '.portal-topbar'), /overflow:/)
 })
