@@ -1,5 +1,5 @@
 <template>
-  <section id="walkthrough" ref="root" class="walkthrough" aria-label="操作演示" @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)">
+  <section id="walkthrough" ref="root" class="walkthrough" aria-label="操作演示" @keydown.left.exact.prevent="move(-1)" @keydown.right.exact.prevent="move(1)">
     <div class="stage">
       <div class="phone">
         <!-- Swiping, the buttons and the highlighted spot all scroll the same strip of screens. -->
@@ -23,14 +23,14 @@
         <p class="caption-text">{{ frames[current]!.text }}</p>
       </div>
       <div class="controls">
-        <button type="button" class="round" aria-label="上一张" :disabled="current === 0" @click="move(-1)">
+        <button type="button" class="round" aria-label="上一张" :aria-disabled="current === 0" @click="move(-1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
         </button>
         <button type="button" class="play" @click="toggle">
           <svg viewBox="0 0 24 24" class="solid" aria-hidden="true"><path v-if="playing" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path v-else d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"/></svg>
           {{ playing ? '暂停' : finished ? '重新播放' : '自动播放' }}
         </button>
-        <button type="button" class="round" aria-label="下一张" :disabled="finished" @click="move(1)">
+        <button type="button" class="round" aria-label="下一张" :aria-disabled="finished" @click="move(1)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </div>
@@ -63,6 +63,8 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 function slide(index: number) {
   const next = Math.min(props.frames.length - 1, Math.max(0, index))
   const element = strip.value
+  // The screen being left becomes inert; keep the focus, and with it the arrow keys, inside the demo.
+  if (next !== current.value && element?.contains(document.activeElement)) element.focus({ preventScroll: true })
   current.value = next
   if (!element) return
   target = Math.abs(element.scrollLeft - next * element.clientWidth) < 2 ? null : next
@@ -187,13 +189,13 @@ button.spot { cursor: pointer; }
 .controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .controls .solid { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 .controls .play { border-color: var(--tint-brand-border); background: var(--tint-brand); color: var(--color-brand); }
-.controls button:disabled { opacity: 0.4; cursor: default; }
+.controls button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .controls button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .hint { margin-top: 12px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.6; text-align: center; }
 .hint a { color: var(--color-brand); text-underline-offset: 3px; }
 
 @media (hover: hover) {
-  .controls .round:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface-subtle); }
+  .controls .round:hover:not([aria-disabled="true"]) { border-color: var(--color-border-hover); background: var(--color-surface-subtle); }
   .controls .play:hover { background: var(--tint-brand-strong); }
   .segments button:hover i { background: color-mix(in srgb, var(--color-brand) 34%, var(--color-surface-elevated)); }
 }

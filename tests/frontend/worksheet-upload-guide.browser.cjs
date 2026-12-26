@@ -42,8 +42,17 @@ async function checkWalkthrough(page) {
   await button('自动播放').waitFor()
   await button('第 1 张：点「上传错题」').click()
   await shown(page, 1, 1)
-  // WebKit does not focus a clicked button.
-  await button('下一张').focus()
+  // The arrow keys keep working after the pressed control's screen has gone, and at either end.
+  await button('点「上传错题」，看下一张').focus()
+  await page.keyboard.press('Enter')
+  await shown(page, 2, 2)
+  await page.keyboard.press('ArrowLeft')
+  await shown(page, 1, 1)
+  await button('上一张').focus()
+  await page.keyboard.press('Enter')
+  await shown(page, 1, 1)
+  // Alt+Left stays the browser's Back.
+  assert.equal(await button('上一张').evaluate(el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }))), true)
   await page.keyboard.press('ArrowRight')
   await shown(page, 2, 2)
   await page.locator('#walkthrough .strip').evaluate(strip => strip.scrollTo({ left: strip.clientWidth * 2 }))
