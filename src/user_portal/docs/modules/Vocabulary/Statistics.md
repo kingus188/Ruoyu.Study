@@ -1,6 +1,6 @@
 # 学生词汇统计
 
-学生端“背单词 → 我的统计”提供词汇量、记忆阶段、全部到期复习和分页易错词义。统计不要求当前有计划，不改变每日学习或已判分结果。业务口径与历史覆盖唯一引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；具体响应分别引用 Student 的[概览](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/Overview.md)、[计划统计](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/PlanStats.md)、[易错词](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/ErrorProne.md)。
+学生端“日常 → 背单词 → 统计”提供词汇量、记忆阶段、全部到期复习和分页易错词义。统计不要求当前有计划，不改变每日学习或已判分结果。业务口径与历史覆盖唯一引用 [ADR-0019](../../../../../docs/adr/0019-vocabulary-learning-context.md)；具体响应分别引用 Student 的[概览](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/Overview.md)、[计划统计](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/PlanStats.md)、[易错词](https://github.com/philfanzhou/Studia/blob/main/docs/modules/VocabularyLearning/ErrorProne.md)。
 
 ## BFF 读取契约
 
@@ -29,9 +29,21 @@ coverage, error and cancellation behavior is unchanged. This contract adds no le
 
 ## 显示与隔离
 
-词汇量是系统内掌握词数；新词仅当前范围，其他阶段全部历史，阶段和不代表计划总数。易错词显示服务端阈值与入选依据、真实作答/错误次数、各题型正确率、最近作答、已记录真实“复习→重新学习”次数与窗口总次数。空比例显示“暂无作答”，窗口遗忘总次数为空显示未知，不能变成0。快照不完整明确显示键回退。
+词汇量是系统内掌握词数；新词仅当前范围，其他阶段全部历史，阶段和不代表计划总数。易错词显示服务端阈值与入选依据、真实作答/错误次数、各题型作答与正确率、最近作答、已记录真实“复习→重新学习”次数与窗口总次数。空比例显示“暂无作答”，窗口遗忘总次数为空显示未知，不能变成0。快照不完整明确标记。
 
-概览以分段条展示四个阶段分布，口径说明收入“数据说明”折叠区。易错词卡片默认显示错误次数/作答次数、错误率、各题型正确率条与入选理由标签，遗忘次数、覆盖起点和最近作答收入“详细记录”折叠区；页级判定依据与覆盖收入“判定依据与数据覆盖”折叠区，全局历史不足时在折叠区外另显提示。The bars sit under a 各题型正确率 caption so they are not read as error rates. Each correct-rate bar is coloured by its rate: below 50% red, below 80% amber, otherwise green; a direction with no attempts shows an empty grey bar. A ring next to the error count shows the error rate and is omitted when the rate is null. The due-review tile switches to amber when any review is due.整页与词义卡分别显示状态及作答覆盖起点；空起点显示“暂无可验证起点”，不足显示“历史数据不足”。全局覆盖直接使用服务端元数据，包含未入选、掌握和其他页，不从本页重算。无作答但真实遗忘入选仍显示，空页也保留全局不足提示。概览和易错词独立加载/重试，同学生失败保留已有数据并明确未刷新。 The current plan and 刷新 share one toolbar line above the overview. The overview places the two figures beside the stage bar, with a count per stage under it; pointing at a stage in the legend or the bar brings that stage forward. Error-prone meanings form one list with a row per meaning (word, ratio ring, correct-rate bars; 详细记录 opens under the word), and 反复遗忘 is tagged in blue beside the red 错误率高. Paging appears only when there is more than one page, shows the page count, and scrolls back to the list heading after a page turn. A first read shows placeholder shapes; a refresh keeps the shown data dimmed until it returns.
+The page answers three questions in order: how many words are learned, what to do next, and where the errors are.
+
+- **Overview.** The mastered-word figure sits above a bar of 掌握 / 熟悉 / 学习中. New words belong to the plan, not to the learning history, so they stay out of the bar and appear on the plan line (每组 N 词 · 范围共 N 词 · 还有 N 个新词没学). Beside it, the due-review count leads to daily study with 去今日学习. With nothing due the button is hidden; a student who has not learned anything yet sees it as the first step.
+- **Question types.** One tile per question type adds up the errors of the listed error-prone meanings: 英→中, 中→英, 填字母, and 词形词性 for part-of-speech, form choice, relation and form spelling together. A type nobody answered is left out. 最容易错 marks the highest error share among types with at least five answers. The figures cover the meanings the page has read, not the whole learning history.
+- **Filter.** Pressing a tile lists only the meanings answered wrong in that type, most errors first; pressing it again or 看全部 returns to the server order.
+- **List.** One row per meaning, with 错误次数/作答次数 for each core type. A cell is red from a 50% error share, amber below it, plain with no errors, and “–” with no answers. Wider pages add the total and the last answer day. The column names stay at the top while the list scrolls. Twenty rows show at a time and 再看 N 条 adds more.
+- **Record.** Opening a row shows every answered type with its counts and an accessible label holding attempts, errors and correct rate, then why the meaning is listed, the error rate, forgetting, the last answer and where the records start.
+
+The page reads up to 100 meanings at once (`size=100`), so the tiles and the filter normally cover the whole list. 上一页 / 下一页 appear only beyond that, and the tiles then describe the page shown. After a page turn the list heading scrolls back into view.
+
+Coverage follows ADR-0019 in plain words. A null rate reads 暂无作答 and never 0%. A null forgetting total reads 已记录 N 次，总次数未知. A null coverage start reads 无法确定. When global history is insufficient, a 历史数据不足 line stands above the list, including on an empty page; an affected meaning says so in its record. A meaning shown from its key is tagged 释义不完整. 这些数据怎么算, at the end of the page, holds the definitions, the server thresholds, the window, the global coverage starts and the number of unknown state logs. Global coverage comes from the server metadata and is never recalculated from the page.
+
+概览和易错词独立加载/重试，同学生失败保留已有数据并明确未刷新。 A first read shows placeholder shapes; a refresh keeps the shown data dimmed until it returns.
 
 作业列表仅展示普通作业和周期性打卡，不加载背单词参数或统计，不提供旧背单词卡片和每日学习跳转。批量统计 BFF 仍按既有归属边界提供只读响应，日常统计与历史打卡读取保持。
 
@@ -39,7 +51,7 @@ coverage, error and cancellation behavior is unchanged. This contract adds no le
 
 ## 验证
 
-UserPortal Release 构建和完整 WebApi.Tests；`VocabularyStatsBoundaryTests` 覆盖真实 HTTP 认证/归属、规范输入、白名单与错误/取消。前端 Node 测试执行实际 Vue 响应式、模板与取消竞态；构建页面使用受控 Chrome 手机/桌面验证，说明见[测试入口](../../../../../tests/frontend/README.md)。受控 fixture 不代替真实部署联测。
+UserPortal Release 构建和完整 WebApi.Tests；`VocabularyStatsBoundaryTests` 覆盖真实 HTTP 认证/归属、规范输入、白名单与错误/取消。前端 Node 测试执行实际 Vue 响应式、模板与取消竞态；`vocabulary-stats.browser.cjs` drives the built page at phone and desktop width；构建页面使用受控 Chrome 手机/桌面验证，说明见[测试入口](../../../../../tests/frontend/README.md)。受控 fixture 不代替真实部署联测。
 
 ```bash
 node --test tests/frontend/vocabulary-stats.test.cjs tests/frontend/vocabulary-plans.test.cjs tests/frontend/vocabulary-learning.test.cjs tests/frontend/portal-login.test.cjs

@@ -621,7 +621,9 @@ const icons: Record<string, string> = {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 18px var(--portal-gutter) 26px;
+  /* A sticky element inside starts below this padding; it subtracts the value to sit at the very top. */
+  --portal-pad-top: 18px;
+  padding: var(--portal-pad-top) var(--portal-gutter) 26px;
   /* Keep the scrollbar's lane even on short pages, so switching between a short and a long page
      does not shift the whole column sideways where scrollbars take up space (Windows, Linux). */
   scrollbar-gutter: stable;
@@ -1136,7 +1138,7 @@ const icons: Record<string, string> = {
   .student-switch, .topbar-account { gap: 10px; }
   .student-avatar, .account-avatar { width: 36px; height: 36px; font-size: 17px; }
   .student-copy b, .teacher-identity strong { font-size: 15px; }
-  .portal-view { padding-block: 28px 54px; }
+  .portal-view { --portal-pad-top: 28px; padding-bottom: 54px; }
   .portal-tabbar { display: none; }
   .tabbar-item, .tabbar-label { display: none; }
 }
@@ -1373,7 +1375,7 @@ const icons: Record<string, string> = {
     font-size: 16px;
   }
 
-  :root[data-skin="rizhi"] .portal-view { padding-top: 8px; }
+  :root[data-skin="rizhi"] .portal-view { --portal-pad-top: 8px; }
 }
 
 /* ---------- 明窗 (mingchuang) skin ----------

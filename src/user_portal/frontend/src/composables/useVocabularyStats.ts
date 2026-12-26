@@ -2,6 +2,9 @@ import { computed, ref, watch, onUnmounted } from 'vue'
 import { useAuth } from './useAuth'
 import type { VocabularyOverview, VocabularyErrorProne } from '../types/vocabularyStats'
 
+/** The BFF's largest page. The page groups and filters these meanings, so it reads as many as it can at once. */
+const PAGE_SIZE = 100
+
 export function useVocabularyStats() {
   const { isLoggedIn, selectedStudent, apiFetch } = useAuth()
   const studentId = computed(() => isLoggedIn.value ? selectedStudent.value?.id ?? '' : '')
@@ -37,7 +40,7 @@ export function useVocabularyStats() {
     const controller = new AbortController(); listRequest = controller
     errorProneLoading.value = true; errorProneError.value = ''
     try {
-      const data = await request<VocabularyErrorProne>(`students/${encodeURIComponent(id)}/error-prone?page=${page}&size=20`, controller)
+      const data = await request<VocabularyErrorProne>(`students/${encodeURIComponent(id)}/error-prone?page=${page}&size=${PAGE_SIZE}`, controller)
       if (current(epoch, id) && sequence === pageRequest && !controller.signal.aborted) errorProne.value = data
     } catch {
       if (current(epoch, id) && sequence === pageRequest && !controller.signal.aborted) errorProneError.value = errorProne.value ? '易错词统计暂时不可用，请重试；已显示的数据未刷新' : '易错词统计暂时不可用，请重试'
