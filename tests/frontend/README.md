@@ -70,6 +70,12 @@ loopback fixture and intercepted external link use synthetic data; no real backe
 or physical-device acceptance is implied. Re-run `homework-forms.browser.cjs` for
 the Teacher consumers of the shared attachment component.
 
+Run `node tests/frontend/student-homework-submit.browser.cjs` after the student build,
+with the same Playwright runtime, for the submission panels. Chromium and WebKit at 390
+(touch) and 1280px choose, reorder (buttons and dragging), enlarge, replace, remove, paste
+and drop synthetic pictures, then check a failed upload, the submitted order, the receipt
+and a check-in.
+
 学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`。日期按本地自然日转换边界，专项覆盖跨夏令时、90 天上限、筛选与分页、状态总计、无学科参数、刷新保留范围和过期响应隔离。
 
 `node tests/frontend/homework-fixture.cjs` 服务真实学生构建与虚构 BFF 响应，输出动态 loopback 地址。使用虚构账户/密码登录，检查作业默认 14 天、最近一月、自动日期筛选、无学科/汇总/查询按钮、状态总计和两页列表；切换学生后恢复默认范围与全部状态。`POST /__homework_control` 可设置 `fail` 和 `delay`，`GET /__homework_evidence` 返回仅虚构作业查询和错误计数，不记录凭据。此项不访问真实服务，不替代后端授权和真实 PostgreSQL 查询验证。契约见[查看与提交](../../src/user_portal/docs/modules/Homework/ViewAndSubmit.md)。
