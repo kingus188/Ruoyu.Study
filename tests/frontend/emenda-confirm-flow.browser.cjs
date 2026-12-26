@@ -127,7 +127,7 @@ async function run() {
       await p.locator('button[type=submit]').click()
       const detail = p.getByRole('dialog',{name:'上传记录详情'})
       portals.push({ role, p, detail, open: async () => {
-        if (await detail.isVisible()) await detail.getByRole('button',{name:'← 返回上传记录'}).click()
+        if (await detail.isVisible()) await detail.getByRole('button',{name:'返回上传记录'}).click()
         await p.locator('.sheet-row').filter({hasText:'待审核'}).click()
         await detail.locator('.question .decision, .question .confirmed-toggle').first().waitFor()
         assert(await detail.locator('.sheet-pages').isVisible())

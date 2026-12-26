@@ -1,6 +1,6 @@
 <template>
   <details class="ip-panel grants" :open="dedicated" @toggle="open">
-    <summary>智能助手授权 · MCP</summary>
+    <summary class="ip-disclosure ip-disclosure--row">智能助手授权 · MCP</summary>
     <p v-if="message" role="status">{{ message }}</p>
     <form v-if="enabled && students.length" @submit.prevent="approve">
       <p>请在 5 分钟内输入助手提供的配对码。<a href="/mcp/setup.html" target="_blank" rel="noopener">获取配对码</a></p>
@@ -11,7 +11,7 @@
         <option v-for="s in students" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select></label>
       <details>
-        <summary>只读权限 · {{ tools.length === 4 ? '全部错题内容（含原图）' : tools.map(t => labels[t]).join('、') || '请选择' }}</summary>
+        <summary class="ip-disclosure">只读权限 · {{ tools.length === 4 ? '全部错题内容（含原图）' : tools.map(t => labels[t]).join('、') || '请选择' }}</summary>
         <label v-for="(label, name) in labels" :key="name"><input v-model="tools" type="checkbox" :value="name" />{{ label }}</label>
       </details>
       <small>授权永久有效，可随时在这里撤销。</small>
@@ -126,17 +126,15 @@ async function revoke(id: string) {
 </script>
 
 <style scoped>
-.grants { margin-top: 16px; padding: 18px; font-size: 14px; line-height: 1.6; }
-summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; font-weight: 600; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
-form, section { display: grid; gap: 12px; margin-top: 14px; border-top: 1px solid #ddd; padding-top: 14px; }
+.grants { margin-top: 16px; padding: 8px 18px; font-size: 14px; line-height: 1.6; }
+.grants[open] { padding-bottom: 18px; }
+form, section { display: grid; gap: 12px; margin-top: 14px; border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
 p { margin: 0; }
 label { display: flex; align-items: center; gap: 10px; }
-select, input:not([type=checkbox]) { min-width: 0; padding: 8px; border: 1px solid #bbb; border-radius: 8px; font: inherit; }
+select, input:not([type=checkbox]) { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background-color: var(--field-bg); font: inherit; }
+:is(select, input:not([type=checkbox])):focus { outline: none; border-color: var(--color-brand); box-shadow: var(--field-ring); }
 form details label { margin-top: 8px; }
-button { justify-self: start; padding: 9px 16px; background: #265847; color: white; border-radius: 8px; }
+button { justify-self: start; min-height: 44px; padding: 9px 18px; border: 0; background: var(--color-brand); color: var(--color-on-brand); border-radius: var(--radius-md); font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .5; }
-section button { background: #913f34; }
+section button { background: var(--color-accent-red); }
 </style>

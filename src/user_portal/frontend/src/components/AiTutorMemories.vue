@@ -49,7 +49,7 @@ blockquote { margin: 8px 0; padding-left: 10px; border-left: 2px solid var(--col
 button { min-height: 40px; padding: 4px 10px; margin: 4px 4px 0 0; border: 1px solid var(--color-border-hover); border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 label { display: grid; gap: 4px; margin-bottom: 8px; }
-textarea, select { width: 100%; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
+textarea, select { width: 100%; padding: 8px 12px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); color: var(--color-text-primary); font: inherit; }
 textarea { resize: vertical; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 </style>

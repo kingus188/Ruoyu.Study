@@ -828,16 +828,16 @@ form {
   display: flex;
   align-items: center;
   padding: 4px 4px 4px 38px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--paper-high);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-md);
+  background: var(--field-bg);
   transition:
     border-color 0.18s var(--ease-out-quart),
     box-shadow 0.18s var(--ease-out-quart);
 }
 form:focus-within {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent);
+  box-shadow: var(--field-ring);
 }
 .search-icon {
   position: absolute;

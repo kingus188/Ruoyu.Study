@@ -239,7 +239,7 @@ function formatDuration(seconds: number) {
 .textbook-audio { container-type: inline-size; min-width: 0; color: var(--color-text-primary); }
 h2, h3, p { margin: 0; }
 label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--color-text-secondary); }
-select { min-width: 0; max-width: 100%; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; }
+select { min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); color: var(--color-text-primary); font: inherit; }
 button { padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); cursor: pointer; font: inherit; font-size: 13px; }
 button:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface-subtle); }
 button:disabled, select:disabled { opacity: 0.55; cursor: default; }

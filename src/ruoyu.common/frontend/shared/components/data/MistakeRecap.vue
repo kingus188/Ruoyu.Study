@@ -13,7 +13,7 @@
     </header>
     <MistakeAnswerAnalysis :answer-label="reviewer ? '学生作答' : '我的作答'" :student-answer="record.studentAnswer"
       :reference-answer="record.referenceAnswer" :outcome="record.worksheetOutcome" :evidence="record.evidence" :explanation="record.explanation" />
-    <section v-if="record.rootCause || record.description" class="cause"><h4>核对后的错因</h4><p>{{ record.rootCause || record.description }}</p></section>
+    <section v-if="record.rootCause || record.description" class="cause ip-note" data-tone="yellow"><h4>核对后的错因</h4><p>{{ record.rootCause || record.description }}</p></section>
     <p v-if="points.length" class="points"><b>知识点</b> {{ points.join(' · ') }}</p>
   </article>
 </template>
@@ -34,8 +34,8 @@ const points = computed(() => props.record.knowledgePoints?.length ? props.recor
 .state, h4, .points b { font: 600 .8125rem/1.5 var(--font-sans); color: var(--color-brand); }
 h3 { margin: 5px 0 0; font: 600 clamp(1.1rem, 2vw, 1.35rem)/1.5 var(--font-display); white-space: pre-wrap; }
 section p { white-space: pre-wrap; line-height: 1.7; }
-.cause { padding: 10px 14px; border-radius: 8px; background: var(--color-surface-subtle); }
-h4 { margin: 0 0 3px; }
+.cause h4 { color: color-mix(in srgb, var(--note-tone) 85%, var(--ink)); }
+h4 { margin: 0 0 5px; }
 p { margin: 0; }
 .points { font-size: .875rem; }
 .points b { margin-right: 6px; }

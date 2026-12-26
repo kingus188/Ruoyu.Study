@@ -19,9 +19,11 @@
 .rp p,.rp dd {white-space:pre-wrap}
 .rp-muted,.rp-stats {color:var(--color-text-secondary);font-size:13px;font-weight:400}
 .rp-warning,.rp .rp-danger {color:var(--color-accent-red)}
+/* The shape of .ip-tag (ink-paper.css); here the outcome picks the tone. */
 .rp-tag {
   display:inline-flex;align-items:center;justify-content:center;gap:4px;
-  padding:3px 9px;border-radius:var(--radius-sm);font-size:12px;font-weight:600;
+  height:20px;padding:0 7px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:6px;
+  font-size:11.5px;font-weight:600;line-height:18px;letter-spacing:.02em;white-space:nowrap;
   color:var(--color-brand-deep);background:var(--role-accent-soft);
 }
 .rp :is(.rp-tag, .rp-index button):is([data-state="new"],[data-state="blank"],[data-state="canceled"]) {color:var(--color-text-secondary);background:var(--color-surface-subtle)}
@@ -87,7 +89,6 @@
 .rp-dialog > header {border-bottom:1px solid var(--line);padding-block:max(12px,env(safe-area-inset-top)) 12px}
 /* The window title is the shared .dialog-title; it only gains a two-line clamp here. */
 .rp-dialog > header h2 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rp-dialog button.rp-back {padding-left:0;gap:3px;margin-right:6px}
 .rp-dialog > footer {border-top:1px solid var(--line);padding-block:12px max(12px,env(safe-area-inset-bottom));box-shadow:var(--shadow-active)}
 .rp-dialog > footer .rp-row {justify-content:space-between}
 .rp-options h3 {margin:20px 0 10px;font-size:15px}
@@ -120,7 +121,7 @@
 .rp-figure img {display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:var(--radius-sm)}
 .rp-stem .rp-figure img {max-height:84px}
 .rp-stats {display:flex;flex-wrap:wrap;gap:7px 10px;align-items:center;font-size:12.5px;line-height:1.5}
-.rp-stats .rp-tag {padding-block:2px;flex:none}
+.rp-stats .rp-tag {flex:none}
 .rp-stats .ip-facts {--facts-gap:13px}
 .rp-stats b {font-weight:600;color:var(--ink)}
 .rp-actions {border-top:1px solid var(--color-border-subtle);padding-top:10px;gap:6px}
@@ -321,8 +322,9 @@
 .rp-info {color:var(--color-text-secondary)}
 .rp summary {display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:600;list-style:none;min-height:36px}
 .rp summary::-webkit-details-marker {display:none}
-.rp summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px auto}
-.rp details[open] > summary::after {transform:rotate(225deg);margin-bottom:0}
+.rp summary::after {content:'';flex:none;width:15px;height:15px;margin-left:auto;background:currentColor;-webkit-mask:var(--ip-chevron-down) center/contain no-repeat;mask:var(--ip-chevron-down) center/contain no-repeat;opacity:.8;transition:transform .22s var(--ease-out-quart)}
+.rp details[open] > summary::after {transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce) {.rp summary::after {transition:none}}
 .rp-gallery > summary {font-size:17px}
 .rp-gallery:not([open]) {padding-block:10px}
 .rp-upload {margin:12px 0 16px;padding:16px;border-radius:var(--radius-md);background:var(--role-accent-soft)}

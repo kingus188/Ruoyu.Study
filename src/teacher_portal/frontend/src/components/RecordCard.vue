@@ -59,7 +59,7 @@
       <template v-else>
       <div class="info-header">
         <div v-if="getStatusLabel(record)" class="header-left">
-          <div class="status-tag" :class="getStatusTagClass(record)">
+          <div class="status-tag ip-tag" :class="getStatusTagClass(record)">
             {{ getStatusLabel(record) }}
           </div>
         </div>
@@ -213,7 +213,7 @@ const handleImageClick = () => {
 .record-card.status-returned {
   border-color: var(--color-accent-orange-border);
   background: var(--color-surface-elevated);
-  box-shadow: inset 3px 0 0 var(--color-accent-orange), var(--shadow-rest);
+  box-shadow: var(--shadow-rest);
 }
 
 .record-card.status-failed:hover,
@@ -309,22 +309,12 @@ const handleImageClick = () => {
   flex-wrap: wrap;
 }
 
-.status-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-muted); }
-.status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.status-tag.returned { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
-.status-tag.pending { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.status-tag.status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-muted); }
+.status-tag.status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.status-tag.status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.status-tag.status-tag.returned { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.status-tag.status-tag.pending { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.status-tag.status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .upload-time {
   flex-shrink: 0;

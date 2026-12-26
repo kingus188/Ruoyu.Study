@@ -5,7 +5,7 @@
       <strong><time :datetime="row.createdAt" :title="label">{{ moment }}</time></strong>
       <small>{{ row.pageCount }} 张照片</small>
     </span>
-    <span class="status" :class="row.status">{{ statusLabel[row.status] }}</span>
+    <span class="ip-tag" :data-tone="tones[row.status]">{{ statusLabel[row.status] }}</span>
     <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
   </button>
 </template>
@@ -18,6 +18,8 @@ import type { EmendaFetcher, WorksheetUpload } from '@shared/types/emenda'
 const props = defineProps<{ row: WorksheetUpload; path: string; fetcher: EmendaFetcher }>()
 const emit = defineEmits<{ open: [button: HTMLButtonElement] }>()
 const statusLabel = { saved: '已保存', pending: '待审核', complete: '已完成', available: '查看结果' }
+// Only the state that waits for the learner is red.
+const tones = { saved: undefined, pending: 'red', complete: 'green', available: 'brand' }
 const dates = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const times = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const days = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
@@ -56,11 +58,6 @@ const moment = computed(() => {
 .sheet-copy { flex: 1; min-width: 0; }
 .sheet-row strong { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sheet-row small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); }
-/* One quiet tag per state, in the tints of the homework tags; only the state that waits for the learner is red. */
-.status { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.pending { border-color: var(--color-accent-red-border); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.available { border-color: color-mix(in srgb, var(--color-brand) 24%, transparent); background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated)); color: var(--color-brand); }
-.complete { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 .chevron { flex: none; color: var(--color-text-muted); transition: transform 0.2s var(--ease-out-quart), color 0.2s; }
 .sheet-row:hover .chevron { color: var(--color-brand); transform: translateX(2px); }
 @media (max-width: 420px) {

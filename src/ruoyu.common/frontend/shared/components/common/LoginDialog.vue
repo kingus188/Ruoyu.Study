@@ -465,20 +465,19 @@ const handleLogin = async () => {
 .input-field {
   width: 100%;
   height: 48px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--field-line);
   border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 15px;
   color: var(--color-text-primary);
-  background: var(--color-surface);
+  background: var(--field-bg);
   transition: border-color 0.2s var(--ease-out-quart), background-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
   outline: none;
 }
 
 .input-field:focus {
   border-color: var(--color-brand);
-  background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent);
+  box-shadow: var(--field-ring);
 }
 
 .input-field::placeholder {

@@ -70,7 +70,7 @@ test('student mistake card shows the statement and labelled cause without the cr
   assert.match(html, /class="mistake-stem"[^>]*>解方程：2\(x − 1\) = 3x \+ 4</)
   assert.match(html, /错因<\/span>移项时没有变号/)
   assert.doesNotMatch(html, /mistake-slice|card-image|原图/)
-  assert.doesNotMatch(html, /subject-pill/, 'the list is already filtered by subject')
+  assert.doesNotMatch(html, /ip-subject/, 'the list is already filtered by subject')
   assert.match(html, /八年级/)
 })
 

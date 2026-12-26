@@ -36,7 +36,7 @@
         <section class="detail" aria-label="相关词义">
           <template v-if="activeSource">
             <header class="detail-head">
-              <button class="back" type="button" :disabled="saving" @click="back()"><i class="chevron reverse"/>返回已学词</button>
+              <button class="back ip-back" type="button" :disabled="saving" @click="back()">返回已学词</button>
               <span class="source-label">当前原词</span>
               <h3 ref="wordHeading" tabindex="-1" lang="en">{{ activeSource.word }}</h3>
               <div v-if="groups.length" class="filters" role="group" aria-label="筛选词形关系">
@@ -320,7 +320,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .source-head h3 small { color: var(--color-text-secondary); font-weight: 500; font-size: 13px; }
 .source-head p, .source-label, .usage, .pages, .pick-hint { color: var(--color-text-secondary); }
 .source-head p { margin: 3px 0 13px; font-size: 13px; }
-.source-head form { display: flex; border: 1px solid var(--line); border-radius: 9px; background: var(--paper-high); }
+.source-head form { display: flex; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); }
 .source-head input { flex: 1; min-width: 0; width: 100%; padding: 0 0 0 12px; border: none; border-radius: 8px; background: transparent; font-size: 16px; }
 .source-scroll, .detail-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .source-scroll { padding: 0 10px 12px; }
@@ -328,11 +328,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .source-list, .cards { list-style: none; margin: 0; padding: 0; }
 .family-source { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 8px; text-align: left; }
 .family-source:hover { background: var(--color-surface-subtle); }
-.family-source[aria-current=true] { color: var(--color-brand); background: var(--tint); box-shadow: inset 3px 0 var(--color-brand); }
+.family-source[aria-current=true] { color: var(--color-brand); background: var(--tint); }
 .family-source b { flex: 1; min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
 .family-source span, .card-head span, .definition small { font-size: 12px; color: var(--color-text-secondary); }
 .chevron { display: inline-block; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-.reverse { transform: rotate(-135deg); }
 .pages { flex: none; justify-content: space-between; padding: 3px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .detail-head { padding: 18px 28px 0; border-bottom: 1px solid var(--line); }
 .source-label { font-size: 12px; }
@@ -370,7 +369,7 @@ label.meaning:hover, .meaning.selected { background: var(--tint); }
 .result { margin: 0 0 6px; color: var(--color-brand); font-size: 14px; }
 [role=alert] { color: var(--color-accent-red); }
 .pick-hint { margin: auto; padding: 20px; }
-.back { display: none; }
+.back:not(#ip-back) { display: none; }
 @media (max-width: 760px) {
   .word-family { width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .window-head { padding: max(4px, env(safe-area-inset-top)) 12px 4px 16px; }
@@ -380,7 +379,7 @@ label.meaning:hover, .meaning.selected { background: var(--tint); }
   .workspace:not(.has-source) .detail, .has-source .sources { display: none; }
   .family-source { min-height: 54px; padding-inline: 14px; border-bottom: 1px solid var(--line); border-radius: 0; }
   .detail-head { padding: 0 18px; }
-  .back { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--color-brand); font-size: 13px; }
+  .back:not(#ip-back) { display: inline-flex; }
   .source-label { display: none; }
   .detail-head h3 { margin-bottom: 3px; }
   .detail-scroll { padding: 12px 16px 18px; }

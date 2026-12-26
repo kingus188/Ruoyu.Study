@@ -18,9 +18,7 @@
           class="rp-landscape"
         />
         <div class="rp rp-wrap rp-row">
-          <button v-if="!sheet" class="rp-flat rp-back" @click="emit('close')" :aria-label="back">
-            <PracticeIcon name="back" />{{ back }}
-          </button>
+          <button v-if="!sheet" class="rp-back ip-back" @click="emit('close')" :aria-label="back">{{ back }}</button>
           <h2 class="dialog-title rp-grow">{{ title }}</h2>
           <slot name="actions" />
           <CloseButton v-if="sheet" variant="quiet" aria-label="关闭" @click="emit('close')" />
@@ -55,7 +53,6 @@ import CloseButton from '../common/CloseButton.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import RizhiLandscape from '../layout/RizhiLandscape.vue'
-import PracticeIcon from './PracticeIcon.vue'
 const { skin } = usePortalSkin()
 withDefaults(defineProps<{ title: string; panel?: boolean; sheet?: boolean; back?: string; landscape?: 'qing' | 'dai' }>(), {
   back: '返回',

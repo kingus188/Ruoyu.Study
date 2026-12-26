@@ -10,8 +10,8 @@
           <h2 id="profile-name">{{ userName }}</h2>
           <p v-if="account && account !== userName">{{ account }}</p>
           <div v-if="showRole || subjects.length" class="profile-tags">
-            <span v-if="showRole" class="profile-role">{{ roleLabel }}</span>
-            <span v-for="subject in subjects" :key="subject" class="profile-subject">{{ subject }}</span>
+            <span v-if="showRole" class="profile-role ip-tag" data-tone="brand">{{ roleLabel }}</span>
+            <span v-for="subject in subjects" :key="subject" class="profile-subject ip-tag">{{ subject }}</span>
           </div>
         </div>
         <dl class="profile-facts">
@@ -60,7 +60,7 @@
               <small>{{ student.gradeName || student.grade || '年级未设置' }}<span v-if="student.isDefault" class="student-default">默认</span></small>
             </span>
             <span class="student-meta">
-              <span v-if="student.id === currentStudentId" class="student-badge">
+              <span v-if="student.id === currentStudentId" class="student-badge ip-tag" data-tone="brand">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>当前
               </span>
               <button
@@ -294,28 +294,6 @@ const visibleStudents = computed(() => {
   margin-top: 7px;
 }
 
-.profile-role,
-.profile-subject {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.profile-role {
-  background: color-mix(in srgb, var(--color-brand) 12%, transparent);
-  color: var(--color-brand);
-}
-
-.profile-subject {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-}
-
 .profile-facts {
   position: relative;
   flex: none;
@@ -497,9 +475,9 @@ const visibleStudents = computed(() => {
 }
 
 .student-card.current {
-  border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-border));
+  border-color: var(--color-brand);
   background: color-mix(in srgb, var(--color-brand) 6%, var(--color-surface-elevated));
-  box-shadow: inset 3px 0 0 var(--color-brand);
+  box-shadow: inset 0 0 0 0.5px var(--color-brand);
 }
 
 .student-initial {
@@ -559,19 +537,6 @@ const visibleStudents = computed(() => {
   flex: none;
   align-items: center;
   gap: 6px;
-}
-
-.student-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-brand);
-  color: var(--paper-high);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 .student-badge svg {

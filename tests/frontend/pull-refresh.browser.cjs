@@ -141,7 +141,7 @@ test('mobile page refresh runs once on release and stays outside dialogs', async
         await touch('touchEnd')
         assert.equal(await status.count(), 0)
         assert.deepEqual(reads, [])
-        await page.getByRole('button', { name: '← 返回上传记录' }).click()
+        await page.getByRole('button', { name: '返回上传记录' }).click()
         const archive = page.getByRole('region', { name: '错题本', exact: true })
         failArchivePage = true
         await archive.getByRole('button', { name: '第 2 页', exact: true }).click()

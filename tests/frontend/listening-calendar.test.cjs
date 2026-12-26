@@ -110,7 +110,7 @@ test('open month marks today, meters unfinished days, explains the goal per day 
  assert.match(html,/10月27日 周二 · 今天/);assert.match(html,/今日未完成/);assert.match(html,/再听超过 5分30秒 即可打卡/)
  assert.match(html,/教材 · Unit 1 &gt; Section A/);assert.doesNotMatch(html,/Unit 1 · Unit 1/)
  await p.ui.select('2026-10-26');html=await p.html();assert.match(html,/未打卡/);assert.match(html,/当天未超过 10 分钟/)
- await p.ui.select('2026-10-25');html=await p.html();assert.match(html,/暂无统计数据/);assert.doesNotMatch(html,/status-pill/)
+ await p.ui.select('2026-10-25');html=await p.html();assert.match(html,/暂无统计数据/);assert.doesNotMatch(html,/ip-tag/)
  days[2][1]=600000;await p.ui.select('2026-10-27');assert.match(await p.html(),/再多听一会儿即可打卡/)
  p.dispose()
 })

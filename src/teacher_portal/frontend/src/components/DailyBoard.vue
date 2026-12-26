@@ -160,7 +160,7 @@
               </div>
               <div class="rr-flagcol">
                 <span v-if="entry.flags.length" class="rr-flags">
-                  <span v-for="flag in entry.flags.slice(0, 2)" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
+                  <span v-for="flag in entry.flags.slice(0, 2)" :key="flag.key" class="rr-flag ip-tag" :class="`rr-flag--${flag.tone}`" :data-tone="flag.tone === 'bad' ? 'red' : 'yellow'">{{ flag.label }}</span>
                 </span>
                 <span v-else class="rr-ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>正常</span>
               </div>
@@ -258,7 +258,7 @@
       </template>
       <div v-if="drawerEntry" class="sd-body">
         <span v-if="drawerEntry.flags.length" class="rr-flags">
-          <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag" :class="`rr-flag--${flag.tone}`">{{ flag.label }}</span>
+          <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag ip-tag" :class="`rr-flag--${flag.tone}`" :data-tone="flag.tone === 'bad' ? 'red' : 'yellow'">{{ flag.label }}</span>
         </span>
         <ListeningCalendar :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
       </div>
@@ -680,9 +680,6 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-flagcol { margin-top: -4px; }
 .rr-flagcol:not(:has(.rr-flags)) { display: none; }
 .rr-flags { display: flex; flex-wrap: wrap; gap: 4px; }
-.rr-flag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-full); font-size: 11px; font-weight: 600; white-space: nowrap; }
-.rr-flag--bad { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.rr-flag--warn { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
 .rr-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-accent-green); }
 .rr-go { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
 .rr-edit { height: 28px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface-elevated); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--color-brand); cursor: pointer; }

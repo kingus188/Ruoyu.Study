@@ -462,8 +462,8 @@ const submitReview = async () => {
 .student-note { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--color-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-form { display: flex; flex-direction: column; gap: 8px; }
 .comment-field { position: relative; display: block; }
-.comment-field textarea { display: block; width: 100%; box-sizing: border-box; min-height: 92px; padding: 11px 12px 24px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-primary); font: inherit; font-size: 13.5px; line-height: 1.65; resize: vertical; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
-.comment-field textarea:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
+.comment-field textarea { display: block; width: 100%; box-sizing: border-box; min-height: 92px; padding: 11px 12px 24px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--field-bg); color: var(--color-text-primary); font: inherit; font-size: 13.5px; line-height: 1.65; resize: vertical; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.comment-field textarea:focus { outline: none; border-color: var(--color-brand); box-shadow: var(--field-ring); }
 .comment-count { position: absolute; right: 10px; bottom: 6px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: 10.5px; pointer-events: none; }
 .comment-count.is-near { color: var(--color-accent-red); }
 .review-note { margin: 0; color: var(--color-text-tertiary); font-size: 11.5px; line-height: 1.6; }
@@ -474,7 +474,7 @@ const submitReview = async () => {
 .grade-dock-copy b { font-size: 13px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
 .grade-dock-copy small { font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
 .grade-dock.is-invalid .grade-dock-copy small { color: var(--color-accent-red); }
-.grade-stepper { display: inline-flex; align-items: stretch; height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
+.grade-stepper { display: inline-flex; align-items: stretch; height: 44px; border: 1px solid var(--field-line); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; transition: border-color .2s var(--ease-out-quart), box-shadow .2s var(--ease-out-quart); }
 .grade-stepper:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 14%, transparent); }
 .grade-dock.is-invalid .grade-stepper { border-color: var(--color-accent-red); box-shadow: 0 0 0 3px var(--color-accent-red-bg); }
 .grade-step { display: grid; place-items: center; width: 36px; padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: background .2s var(--ease-out-quart), color .2s var(--ease-out-quart); }

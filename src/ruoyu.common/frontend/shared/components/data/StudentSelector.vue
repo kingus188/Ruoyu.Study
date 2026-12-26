@@ -48,7 +48,7 @@
                     <template v-if="match">{{ match.before }}<mark>{{ match.text }}</mark>{{ match.after }}</template>
                     <template v-else>{{ student.name }}</template>
                   </b>
-                  <span v-if="student.id === selectedStudent?.id" class="student-tag--current">当前</span>
+                  <span v-if="student.id === selectedStudent?.id" class="student-tag--current ip-tag" data-tone="brand">当前</span>
                 </span>
                 <small class="student-meta">
                   <span v-if="student.isDefault" class="student-default">
@@ -308,11 +308,11 @@ const formatMeta = (student: SharedStudent): string => {
   gap: 10px;
   padding-left: 12px;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: var(--field-bg);
+  box-shadow: inset 0 0 0 1px var(--field-line);
   color: var(--color-text-secondary);
 }
-.student-search:focus-within { box-shadow: inset 0 0 0 1px var(--color-brand), 0 0 0 3px color-mix(in srgb, var(--color-brand) 12%, transparent); }
+.student-search:focus-within { box-shadow: inset 0 0 0 1px var(--color-brand), var(--field-ring); }
 .student-search input { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font-size: 14px; }
 .student-search input::-webkit-search-cancel-button { display: none; }
 .student-search input::placeholder { color: var(--color-text-tertiary); }
@@ -327,7 +327,7 @@ const formatMeta = (student: SharedStudent): string => {
 }
 .student-card.active {
   background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated));
-  box-shadow: inset 3px 0 var(--color-brand), inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 32%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--color-brand);
 }
 .student-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radius-full); background: var(--color-surface-subtle); color: var(--color-brand); font-family: var(--font-display); font-size: 17px; }
 .student-card.active .student-avatar { background: var(--color-brand); color: var(--paper-high); }
@@ -344,7 +344,6 @@ const formatMeta = (student: SharedStudent): string => {
   line-height: 1.4;
 }
 .student-name mark { background: color-mix(in srgb, var(--gold) 28%, transparent); color: inherit; border-radius: 3px; }
-.student-tag--current { flex: none; padding: 1px 7px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-brand) 10%, transparent); color: var(--color-brand); font-size: 11px; font-weight: 500; line-height: 16px; }
 .student-meta { display: flex; align-items: center; gap: 7px; color: var(--color-text-secondary); font-size: 12px; white-space: nowrap; }
 .student-default { flex: none; display: inline-flex; gap: 3px; align-items: center; padding-right: 7px; border-right: 1px solid var(--color-border-hover); color: var(--color-accent-yellow); font-weight: 500; line-height: 1; }
 .student-details { overflow: hidden; text-overflow: ellipsis; }

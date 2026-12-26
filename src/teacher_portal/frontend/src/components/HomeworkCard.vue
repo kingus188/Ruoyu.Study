@@ -14,9 +14,9 @@
 
       <!-- 打卡任务 -->
       <span v-if="kind === 'checkin'" class="hw-meta">
-        <span v-if="subjectName && !hideSubject" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
-        <span class="hw-pill status-checkin"><i aria-hidden="true"></i>打卡任务</span>
-        <span v-if="item.startDate" class="hw-meta-item">{{ item.startDate }} 开始</span>
+        <span v-if="subjectName && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span class="hw-pill ip-tag" data-tone="brand">打卡任务</span>
+        <span v-if="item.startDate" class="hw-meta-item">{{ startText }}</span>
         <span v-if="item.periodDays" class="hw-meta-item">连续 {{ item.periodDays }} 天</span>
         <!-- The last fact and the 布置 time wrap as one unit, so a wrapped line never holds the date alone. -->
         <span class="hw-meta-tail">
@@ -27,9 +27,9 @@
 
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
-        <span v-if="subjectName && !hideSubject" class="subject-pill" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
-        <span v-if="statusLabel" class="hw-pill" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}</span>
-        <span v-if="overdue" class="hw-pill warn">已过截止</span>
+        <span v-if="subjectName && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
+        <span v-if="statusLabel" class="hw-pill ip-tag" :data-tone="{ pending: 'yellow', submitted: 'blue', reviewed: 'green' }[statusKey]">{{ statusLabel }}</span>
+        <span v-if="overdue" class="hw-pill ip-tag" data-tone="red">已过截止</span>
         <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
         <span class="hw-meta-tail">
           <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
@@ -127,6 +127,8 @@ const checkinPercent = computed(() => {
 })
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+/** A date without a time is read in local time, or the day would shift west of UTC. */
+const startText = computed(() => `${dayLabel(`${String(props.item.startDate).slice(0, 10)}T00:00:00`)}开始`)
 const headTime = computed(() => {
   const assignedAt = props.item.assignedAt || props.item.createdAt
   return assignedAt ? `${dayLabel(new Date(assignedAt))} 布置` : ''
@@ -276,9 +278,9 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 }
 .hw-meta > :first-child::before,
 .hw-meta > .hw-pill + .hw-pill::before,
-.hw-meta > .subject-pill + .hw-pill::before { display: none; }
+.hw-meta > .ip-subject + .hw-pill::before { display: none; }
 .hw-meta > .hw-pill + .hw-pill,
-.hw-meta > .subject-pill + .hw-pill { margin-left: 6px; }
+.hw-meta > .ip-subject + .hw-pill { margin-left: 6px; }
 /* The tail moves to the next line as one unit; it breaks inside only when it alone is wider than a line.
    Its items carry the spacing and dots themselves, so a line it starts hides the dot like any other line. */
 .hw-meta > .hw-meta-tail { flex-wrap: wrap; row-gap: 4px; margin-left: 0; }
@@ -296,34 +298,6 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   background: var(--color-border-hover);
 }
 .hw-time { color: var(--color-text-muted); }
-
-.subject-pill {
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.subject-pill { border-color: var(--subject-line, var(--color-border)); background: var(--subject-tint, var(--color-surface-subtle)); color: var(--subject-ink, var(--color-text-secondary)); }
-
-.hw-pill {
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-}
-.hw-pill > i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.hw-pill.status-reviewed { border-color: var(--color-accent-green-border); background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.hw-pill.status-pending { border-color: var(--color-accent-yellow-border); background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
-.hw-pill.status-submitted { border-color: var(--color-accent-blue-border); background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
-.hw-pill.status-checkin { border-color: color-mix(in srgb, var(--color-brand) 28%, transparent); background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface-elevated)); color: var(--color-brand); }
-.hw-pill.warn { border-color: var(--color-accent-red-border); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 
 .hw-deadline { gap: 4px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .hw-deadline svg { flex: none; color: var(--color-text-muted); }

@@ -60,7 +60,7 @@
         <section v-if="selectedDate" class="details" aria-label="每日听课文明细" :aria-busy="detailLoading">
           <header class="details-head">
             <h3>{{ dayTitle(selectedDate) }}</h3>
-            <span v-if="selectedStatus" class="status-pill" :class="selectedStatus.tone">{{ selectedStatus.text }}</span>
+            <span v-if="selectedStatus" class="ip-tag" :data-tone="({ done: 'green', pending: 'brand' } as Record<string, string>)[selectedStatus.tone]">{{ selectedStatus.text }}</span>
           </header>
           <p v-if="detailError" class="ip-alert" role="alert">{{ detailError }} <button type="button" @click="select(selectedDate, page)">重试</button></p>
           <div v-else-if="detailLoading" class="detail-skeleton" role="status"><span class="sr-only">正在加载收听明细…</span><i></i><i></i></div>
@@ -320,9 +320,6 @@ h2, h3, p { margin: 0; }
 .details { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-border); }
 .details-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 12px; }
 .details-head h3 { font-size: 16px; font-weight: 600; }
-.status-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; background: var(--color-surface-subtle); color: var(--color-text-secondary); }
-.status-pill.done { background: var(--color-accent-green-bg); color: var(--color-accent-green); box-shadow: inset 0 0 0 1px var(--color-accent-green-border); }
-.status-pill.pending { background: color-mix(in srgb, var(--color-brand) 10%, transparent); color: var(--color-brand); }
 .detail-note { font-size: 13px; line-height: 1.6; color: var(--color-text-tertiary); }
 .detail-skeleton { display: grid; gap: 8px; }
 .detail-skeleton i { height: 44px; border-radius: var(--radius-md); background: linear-gradient(90deg, var(--color-surface-subtle) 0%, color-mix(in srgb, var(--color-surface-subtle) 40%, transparent) 50%, var(--color-surface-subtle) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }

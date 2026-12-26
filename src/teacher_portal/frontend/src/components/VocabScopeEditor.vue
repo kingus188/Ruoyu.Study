@@ -192,7 +192,7 @@ p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; margi
 fieldset { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 14px 0 0; border: none; border-top: 1px solid var(--color-border-subtle); }
 legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; float: left; width: 100%; }
 legend + * { clear: both; }
-input[type="number"] { font: inherit; font-size: 14px; padding: 8px 10px; min-width: 0; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+input[type="number"] { font: inherit; font-size: 14px; padding: 8px 10px; min-width: 0; background: var(--field-bg); color: var(--color-text-primary); border: 1px solid var(--field-line); border-radius: var(--radius-md); }
 .daily { display: flex; align-items: center; gap: 8px; }
 .daily input { width: 88px; text-align: center; font-size: 18px; font-weight: 600; }
 .unit-label { font-size: 13px; color: var(--color-text-tertiary); }

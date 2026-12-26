@@ -343,7 +343,7 @@ test('homework cards show the deadline, grading, score, submission and progress'
 
     const checkin = h.homeworkCard({ item: { ...base, id: 'd', taskType: 'PeriodicCheckIn', title: 'Morning reading', startDate: '2026-10-05', periodDays: 21, studentCount: 3, createdAt: '2026-10-04T08:00:00Z' }, progress: { studentId: 's', studentName: '陈若愚', actualDays: 10, requiredDays: 21, completionRate: 0.48, lastSubmittedOn: null }, studentName: '陈若愚' }).render()
     assert.equal(textOf(checkin.classed('hw-time')[0]), '10月4日 布置')
-    assert.match(checkin.text, /2026-10-05 开始/)
+    assert.match(checkin.text, /10月5日开始/)
     assert.match(checkin.text, /3 名学生 · 每人每天一次/); assert.match(checkin.text, /陈若愚 10 \/ 21 天/)
     assert.equal(textOf(checkin.classed('hw-meta-tail')[0]), '3 名学生 · 每人每天一次 10月4日 布置')
     assert.equal(textOf(checkin.classed('hw-progress')[0]), '48%')

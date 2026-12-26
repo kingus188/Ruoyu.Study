@@ -56,7 +56,7 @@ async function run(browser, mobile, base, photos) {
   await capture(page, name + '-upload')
 
   const detail = page.getByRole('dialog', { name: '上传记录详情' })
-  const close = detail.getByRole('button', { name: '← 返回上传记录' })
+  const close = detail.getByRole('button', { name: '返回上传记录' })
   await activate(recognized)
   const question = detail.locator('[data-question-id=q1]')
   await activate(question.getByRole('button', { name:'修改', exact:true }))

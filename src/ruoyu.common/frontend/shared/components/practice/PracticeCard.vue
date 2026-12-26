@@ -11,8 +11,8 @@
         <span class="row-facts ip-facts">
           <span v-if="teacher && subject && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subject)">{{ subject }}</span>
           <span class="row-status" :data-state="task.state"><i aria-hidden="true"></i>{{ states[task.state] }}</span>
-          <span class="row-kind">错题重练</span>
-          <span v-if="task.late" class="row-late">逾期提交</span>
+          <span class="row-kind ip-tag" data-tone="brand">错题重练</span>
+          <span v-if="task.late" class="row-late ip-tag" data-tone="red">逾期提交</span>
           <span v-if="task.state === 'completed'">
             共 {{ task.total }} 题 · 正确 {{ task.correct }} · 错误 {{ task.wrong }} · 未作答 {{ task.blank }}
           </span>
@@ -149,12 +149,10 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
 
 .row-status { display: inline-flex; align-items: center; gap: 6px; color: var(--tone); font-weight: 600; }
 .row-status > i { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
-.is-teacher .row-status { gap: 5px; height: 20px; padding: 0 8px; border: 1px solid var(--tone-line); border-radius: var(--radius-full); background: var(--tone-bg); font-size: 11px; }
-.is-teacher .row-status > i { width: 6px; height: 6px; margin-left: 0; box-shadow: none; }
-.row-kind, .row-late { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 11px; font-weight: 600; }
-.row-kind { border-color: color-mix(in srgb, var(--color-brand) 26%, transparent); background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated)); color: var(--color-brand); }
-.row-late { border-color: var(--color-accent-red-border); background: var(--color-accent-red-bg); color: var(--color-accent-red); }
-.is-teacher :is(.row-kind, .row-late) { margin-left: 6px; padding: 0 8px; border-radius: var(--radius-full); }
+/* The teacher list labels the state with a tag, in the shape of .ip-tag. */
+.is-teacher .row-status { height: 20px; padding: 0 7px; border: 1px solid var(--tone-line); border-radius: 6px; background: var(--tone-bg); font-size: 11.5px; letter-spacing: 0.02em; }
+.is-teacher .row-status > i { display: none; }
+.is-teacher :is(.row-kind, .row-late) { margin-left: 6px; }
 .is-teacher :is(.row-kind, .row-late)::before { display: none; }
 
 .row-trail { grid-area: trail; display: flex; align-items: center; justify-content: flex-end; }
