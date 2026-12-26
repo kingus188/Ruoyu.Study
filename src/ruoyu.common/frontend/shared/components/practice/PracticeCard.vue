@@ -83,7 +83,7 @@ const statusInHeading = computed(() => (props.teacher ? ['submitted', 'completed
 const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value === 'waiting' || tone.value === 'closed' ? 'paper' : 'edit'))
 </script>
 <style scoped>
-.practice-row { min-width: 0; border-radius: inherit; container: practice-row / inline-size; }
+.practice-row { position: relative; min-width: 0; border-radius: inherit; container: practice-row / inline-size; }
 .tone-waiting { --tone: var(--color-accent-yellow); --tone-bg: var(--color-accent-yellow-bg); --tone-line: var(--color-accent-yellow-border); }
 .tone-working { --tone: var(--color-accent-blue); --tone-bg: var(--color-accent-blue-bg); --tone-line: var(--color-accent-blue-border); }
 .tone-failed { --tone: var(--color-accent-red); --tone-bg: var(--color-accent-red-bg); --tone-line: var(--color-accent-red-border); }

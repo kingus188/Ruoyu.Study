@@ -380,7 +380,7 @@ const icons: Record<string, string> = {
 .default-portal-choice input:focus-visible { outline: none; }
 
 .portal-shell {
-  /* One side margin for the top bar and the page, so the brand, the page eyebrow and every card start on one line. */
+  /* One side margin for the top bar and the page, so the brand, the page heading and every card start on one line. */
   --portal-gutter: 16px;
   /* On a wide window the page is a centred column (`.ip-page`); the top bar insets its content to the same edges. */
   --portal-column: 1120px;

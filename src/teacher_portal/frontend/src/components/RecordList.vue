@@ -756,7 +756,9 @@ const openImageViewer = (item: RecordItem) => {
 </script>
 
 <style scoped>
+/* Positioned, so the screen-reader heading scrolls with the board. */
 .record-list-wrapper {
+  position: relative;
   width: min(720px, 92vw);
   display: flex;
   flex-direction: column;

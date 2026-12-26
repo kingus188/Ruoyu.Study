@@ -685,6 +685,17 @@ test('homework rows stack by their own width, not by the viewport', () => {
 
 // A wrapped meta line breaks between whole facts, never before a lone date, and the submission column keeps
 // one width so scores and actions line up down the list.
+test('screen-reader text in a list is positioned by its own row or board, so it scrolls with it', () => {
+  const read = file => fs.readFileSync(path.resolve(__dirname, '../../src', file), 'utf8')
+  const board = read('teacher_portal/frontend/src/components/RecordList.vue')
+  assert.match(board, /\.board-name \{ position: absolute;/)
+  assert.match(board, /^<template>\s+<div class="record-list-wrapper"/, 'the board heading sits in the root')
+  assert.match(board, /\.record-list-wrapper \{\s+position: relative;/)
+  const row = read('ruoyu.common/frontend/shared/components/practice/PracticeCard.vue')
+  assert.match(row, /\.row-status\.is-heard \{ position: absolute;/)
+  assert.match(row, /\.practice-row \{ position: relative;/)
+})
+
 test('homework rows wrap the meta line before its last fact and keep the submission column one width', () => {
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')
   const tails = sfc.match(/<span class="hw-meta-tail">[\s\S]*?<\/span>\r?\n\s*<\/span>/g) ?? []
