@@ -36,21 +36,25 @@ internal sealed class EmendaReadProvider(IHttpClientFactory clients, EmendaServi
         using var stream = typeof(EmendaReadProvider).Assembly.GetManifestResourceStream("Ruoyu.Mcp.Emenda.v1")
             ?? throw new InvalidOperationException("Missing Emenda admission policy.");
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        return ExamOperations.AppendPolicy(reader.ReadToEnd());
     }
 
-    private Task<McpClient> ConnectAsync(HttpClient http, ProviderAccess access, string operation, CancellationToken ct)
+    private Task<McpClient> ConnectAsync(HttpClient http, ProviderAccess access, string operation, CancellationToken ct,
+        string? delegation = null)
     {
+        var headers = new Dictionary<string, string>
+        {
+            ["X-Emenda-Api-Key"] = options.ApiKey,
+            ["X-Emenda-Mcp-Operation"] = operation,
+            ["X-Emenda-Student-Assertion"] = delegation == null ? signer.SignMcpRead(access.Grant.StudentId, operation)
+                : signer.SignMcpExam(access.Grant.StudentId, operation, delegation)
+        };
+        if (delegation != null) headers["X-Emenda-Mcp-Delegation"] = delegation;
         var transport = new HttpClientTransportOptions
         {
             Endpoint = Contract.Endpoint,
             TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string>
-            {
-                ["X-Emenda-Api-Key"] = options.ApiKey,
-                ["X-Emenda-Mcp-Operation"] = operation,
-                ["X-Emenda-Student-Assertion"] = signer.SignMcpRead(access.Grant.StudentId, operation)
-            }
+            AdditionalHeaders = headers
         };
         return McpClient.CreateAsync(new HttpClientTransport(transport, http), cancellationToken: ct);
     }
@@ -78,13 +82,18 @@ internal sealed class EmendaReadProvider(IHttpClientFactory clients, EmendaServi
     // These four grants always represent a linked family account, including an owner who
     // also teaches. Emenda enforces item ownership and confirmed status for that learner.
     public bool Allows(ProviderAccess access, ProviderContract.Operation operation, IDictionary<string, JsonElement>? arguments) =>
-        EmendaTools.Names.Contains(operation.Name) && operation.Effect == "read";
+        EmendaTools.Names.Contains(operation.Name) && operation.Effect == "read" ||
+        ExamOperations.Find(operation.Permission) != null && access.RecheckExamAsync != null &&
+        ExamOperations.Eligible(access.Membership, access.Grant.Owner);
 
     public async Task<CallToolResult> CallAsync(ProviderAccess access, ProviderContract.Operation operation,
         IDictionary<string, JsonElement> arguments, CancellationToken ct)
     {
         using var http = clients.CreateClient(McpAccessMiddleware.ClientName);
-        await using var client = await ConnectAsync(http, access, operation.Name, ct);
+        var delegation = ExamOperations.Find(operation.Permission) != null ? ExamOperations.Delegation(access, arguments) : null;
+        await using var client = await ConnectAsync(http, access, operation.Name, ct, delegation);
+        if (delegation != null && !await access.RecheckExamAsync!(access.ExamSubject!.Value, ct))
+            throw new InvalidOperationException("Exam delegation revoked.");
         return await client.CallToolAsync(operation.Name,
             arguments.ToDictionary(p => p.Key, p => (object?)p.Value), cancellationToken: ct);
     }

@@ -70,7 +70,8 @@ internal sealed class PostgresMcpGrants(string connectionString)
             var grant = item.Value.Deserialize<Grant>();
             if (grant == null || grant.Id == Guid.Empty || string.IsNullOrWhiteSpace(grant.Owner)
                 || string.IsNullOrWhiteSpace(grant.StudentId) || grant.DeviceSuffix is not { Length: 4 }
-                || grant.Tools is not { Length: > 0 } || grant.Tools.Any(tool => !EmendaTools.Names.Contains(tool))
+                || grant.Tools is not { Length: > 0 } || grant.Tools.Any(tool =>
+                    !EmendaTools.Names.Contains(tool) && ExamOperations.Find(tool) == null)
                 || grant.Tools.Distinct().Count() != grant.Tools.Length || !result.TryAdd(item.Name, grant)
                 || result.Count > 4096)
                 throw new InvalidDataException("Invalid legacy MCP grant.");

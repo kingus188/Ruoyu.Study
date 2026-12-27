@@ -4,7 +4,7 @@
       <span class="tile" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M12 3.5 13.9 10 20.5 12 13.9 14 12 20.5 10.1 14 3.5 12 10.1 10zM19 3v4M17 5h4"/></svg>
       </span>
-      <span class="grants-title"><b>智能助手授权 · MCP</b><small>让你信任的助手读取错题本，只能查看</small></span>
+      <span class="grants-title"><b>智能助手授权 · MCP</b><small>管理助手可访问的学生和操作</small></span>
       <span class="ip-chevron" aria-hidden="true"></span>
     </summary>
 
@@ -22,7 +22,7 @@
           <dl>
             <div><dt>学生</dt><dd>{{ approved.name }}</dd></div>
             <div><dt>配对码尾号</dt><dd class="mono">{{ approved.suffix }}</dd></div>
-            <div><dt>可以查看</dt><dd>{{ describe(approved.tools) }}</dd></div>
+            <div><dt>允许操作</dt><dd>{{ describe(approved.tools) }}</dd></div>
           </dl>
           <button type="button" class="btn btn-quiet" @click="startAnother">再授权一个助手</button>
         </div>
@@ -71,7 +71,7 @@
             <legend class="sr-only">允许查看的内容</legend>
             <header>
               <span class="step-no" aria-hidden="true">03</span><h2 aria-hidden="true">允许查看的内容</h2>
-              <button type="button" class="text-btn" @click="tools = allTools ? ['mistake_summary'] : [...TOOLS]">{{ allTools ? '只留统计' : '全部允许' }}</button>
+              <button type="button" class="text-btn" @click="toggleReads">{{ allTools ? '只留统计' : '全部允许' }}</button>
             </header>
             <div class="scopes">
               <label v-for="tool in TOOLS" :key="tool" class="scope" :class="{ on: tools.includes(tool) }">
@@ -86,10 +86,22 @@
             </p>
           </fieldset>
 
+          <fieldset v-if="examOperations.length" class="step" :disabled="!!replacing || !chosen">
+            <legend class="sr-only">试卷操作</legend>
+            <header><span class="step-no" aria-hidden="true">04</span><h2>试卷操作</h2></header>
+            <p class="hint">仅限所选学生和当前任教学科。标有“写入”的操作会修改数据或生成文件，请逐项确认。</p>
+            <div class="scopes">
+              <label v-for="op in examOperations" :key="op.name" class="scope" :class="{ on: tools.includes(op.name) }">
+                <span aria-hidden="true" class="effect" :class="{ write: op.writes }">{{ op.writes ? '写入' : '读取' }}</span>
+                <span><b>{{ op.label }}</b></span>
+                <input v-model="tools" type="checkbox" :value="op.name" :aria-label="op.label" />
+              </label>
+            </div>
+          </fieldset>
           <footer class="submit" :class="{ sticky: dedicated && !missing }">
             <p v-if="submitError" class="submit-note bad" role="alert">{{ submitError }}</p>
             <p v-else class="submit-note">
-              <b>{{ missing || `助手将能查看${chosen?.name ?? ''}的${describe(tools)}` }}</b>
+              <b>{{ missing || summary }}</b>
               <small>授权永久有效，可随时在这里撤销</small>
             </p>
             <button class="btn btn-primary" :disabled="busy || !!missing" :aria-busy="approving">
@@ -126,7 +138,7 @@
       :visible="!!revoking"
       managed-focus
       title="撤销这个助手的授权？"
-      :description="revoking ? `尾号 ${revoking.deviceSuffix} 的助手会立即无法查看这位学生的错题。要再次使用，需要重新配对。` : ''"
+      :description="revoking ? `尾号 ${revoking.deviceSuffix} 的助手将失去这位学生的全部已授权权限。要再次使用，需要重新配对。` : ''"
       confirm-text="撤销授权"
       confirm-loading-text="正在撤销…"
       :confirm-disabled="busy"
@@ -162,9 +174,11 @@ const SCOPES = {
   get_mistake: { label: '题目、作答和解析', detail: '单道错题的完整内容', icon: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4' },
   get_mistake_image: { label: '错题原图', detail: '题目对应的照片', icon: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM4 17l5-5 4 4 2.5-2.5L20 18M15.5 9h.01' },
 }
-type Tool = keyof typeof SCOPES
+type Tool = string
+interface ExamOption { name: string; label: string; writes: boolean }
+const examOperations = ref<ExamOption[]>([])
 interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string; pending?: boolean }
-const TOOLS = Object.keys(SCOPES) as Tool[]
+const TOOLS = Object.keys(SCOPES) as (keyof typeof SCOPES)[]
 
 const uid = useId()
 const ids = { code: `${uid}-code`, hint: `${uid}-hint`, student: `${uid}-student`, scope: `${uid}-scope`, list: `${uid}-list` }
@@ -202,7 +216,14 @@ watch([code, student, tools], () => { codeError.value = ''; submitError.value = 
 
 const chosen = computed(() => students.value.find(s => s.id === student.value))
 const codeReady = computed(() => code.value.length === PAIRING_CODE_LENGTH)
-const allTools = computed(() => tools.value.length === TOOLS.length)
+const allTools = computed(() => TOOLS.every(t => tools.value.includes(t)))
+function toggleReads() {
+  const exams = tools.value.filter(t => t.startsWith('emenda_'))
+  tools.value = [...(allTools.value ? ['mistake_summary'] : TOOLS), ...exams]
+}
+watch(student, () => {
+  if (!replacing.value) tools.value = tools.value.filter(t => !t.startsWith('emenda_'))
+})
 const needsList = computed(() => !tools.value.includes('list_mistakes') && tools.value.some(t => t === 'get_mistake' || t === 'get_mistake_image'))
 const missing = computed(() => !codeReady.value ? '还需输入完整的配对码'
   : !chosen.value ? '还需选择学生'
@@ -218,8 +239,15 @@ const blocked = computed(() => {
 
 // A grant outlives the link to its learner, and stays here to be revoked.
 const nameOf = (grant: Grant) => students.value.find(s => s.id === grant.studentId)?.name || (props.students || lookedUp.value ? '已取消关联的学生' : '未知学生')
-const describe = (list: Tool[]) => TOOLS.every(t => list.includes(t)) ? '全部错题内容（含原图）'
-  : TOOLS.filter(t => list.includes(t)).map(t => SCOPES[t].label).join('、')
+function describe(list: Tool[]) {
+  const reads = TOOLS.every(t => list.includes(t)) ? ['全部错题内容（含原图）']
+    : TOOLS.filter(t => list.includes(t)).map(t => SCOPES[t].label)
+  const exam = list.filter(t => t.startsWith('emenda_')).map(t => examOperations.value.find(op => op.name === t)?.label ?? t)
+  return [...reads, ...exam].join('、')
+}
+const summary = computed(() => tools.value.some(t => t.startsWith('emenda_'))
+  ? `为${chosen.value?.name ?? ''}授权：${describe(tools.value)}`
+  : `助手将能查看${chosen.value?.name ?? ''}的${describe(tools.value)}`)
 
 function open(event: Event) {
   if (event.target instanceof HTMLDetailsElement && event.target.open && !busy.value) void refresh()
@@ -232,7 +260,12 @@ async function refresh() {
   try {
     const response = await props.fetcher('/api/mcp/grants')
     if (!response.ok) throw new Error()
-    const data: { enabled: boolean; grants: Grant[] } = await response.json()
+    const data: { enabled: boolean; grants: Grant[]; examOperations?: ExamOption[] } = await response.json()
+    examOperations.value = data.examOperations ?? []
+    if (!replacing.value) {
+      const allowed = tools.value.filter(t => !t.startsWith('emenda_') || examOperations.value.some(op => op.name === t))
+      if (allowed.length !== tools.value.length) tools.value = allowed
+    }
     if (data.enabled && !props.students) await loadLinkedStudents()
     grants.value = data.grants
     phase.value = data.enabled ? 'ready' : 'closed'
@@ -345,6 +378,8 @@ async function revoke(id: string) {
 </script>
 
 <style scoped>
+.effect { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.effect.write { color: var(--color-accent-red); font-weight: 650; }
 .grants { container: grants / inline-size; font-size: 14px; line-height: 1.6; }
 .grants.ip-panel { overflow: clip; margin-top: 18px; border-radius: var(--radius-xl); }
 

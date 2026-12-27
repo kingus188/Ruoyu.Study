@@ -26,7 +26,7 @@
         </span>
       </div>
       <h1>授权智能助手</h1>
-      <p>让你信任的助手读取错题本。它只能查看，不能修改，你可以随时撤销。</p>
+      <p>选择学生，再逐项确认助手可以执行的操作。你可以随时撤销授权。</p>
     </div>
 
     <McpGrants dedicated :students="students" :current="current" :fetcher="fetcher" />

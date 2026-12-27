@@ -61,8 +61,30 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             return;
         }
         context.Features.Set(grant);
-        context.Features.Set(new ProviderAccess(grant, membership, context.TraceIdentifier,
-            async token => (await grants.FindAsync(key, token))?.Id == grant.Id));
+        async Task<bool> Active(CancellationToken token)
+        {
+            var current = await grants.FindAsync(key, token);
+            return current?.Id == grant.Id && current.Owner == grant.Owner && current.StudentId == grant.StudentId &&
+                current.Tools.SequenceEqual(grant.Tools);
+        }
+        var access = new ProviderAccess(grant, membership, context.TraceIdentifier, Active);
+        if (ExamOperations.Enabled(config) && ExamOperations.Eligible(membership, grant.Owner) &&
+            grant.Tools.Any(name => ExamOperations.Find(name) != null))
+        {
+            access = access with
+            {
+                Exams = context.RequestServices.GetRequiredService<IEmendaHttpClient>(),
+                RecheckExamAsync = async (subject, token) =>
+                {
+                    if (!ExamOperations.Enabled(config) || !await Active(token) ||
+                        !(await students.FetchStrictAsync(grant.Owner, token)).Any(s => s.Id == grant.StudentId)) return false;
+                    var staff = await TeacherMembership.ReadMcpAsync(clients, grant.Owner, grant.Phone,
+                        config["MistakeService:ApiKey"], token);
+                    return staff is { IsTeacher: true } && staff.Subjects.Contains(subject) && await Active(token);
+                }
+            };
+        }
+        context.Features.Set(access);
         await next(context);
     }
 

@@ -89,3 +89,19 @@ Enable EMENDA_MCP_GATEWAY_ONLY=true on the matching Emenda build with the corres
 Set `MCP_TEST_ADMIN_CONNECTION` to an isolated PostgreSQL admin database with database creation rights for the full database clone and recovery test. Run `dotnet test src/user_portal/backend/Tests/WebApi.Tests.csproj -c Release --filter FullyQualifiedName~Mcp`. Verify with two synthetic student accounts, disjoint tools, image access, ownership removal and revocation. Confirm direct Emenda setup and MCP requests fail and existing private consumers remain reachable.
 
 [ADR-0049](../../../../docs/adr/0049-portal-mcp.md)
+
+## Exam operation consent and delegation v1
+
+Leave `Mcp__ExamOperations` off until the signed Teacher Portal membership endpoint, Ruoyu gateway and private provider catalog are compatible. Enable it with `Mcp__ProviderDiscovery=true`. The gateway exposes only the intersection of local [operation policy](../../backend/WebApi/Mcp/Contracts/emenda.exam.v1.json), provider discovery and exact device permissions. The policy can precede provider delivery. An absent operation remains unavailable. Disable the flag to stop exam invocations, leaving the original four read grants unchanged.
+
+The exam adapter requires a current staff account with assigned subjects and a current learner link. The signed internal Teacher Portal membership response adds an integer `subjects` array. Only the account ID can establish a subject assignment. A phone match, an earlier server omitting subjects, an empty assignment or a failed lookup cannot enable exam work. `GET /api/mcp/grants` returns eligible `examOperations` with a public name, label and writes flag. Select each separately and pair a new device grant for new permissions. Reconnection preserves the original scopes.
+
+Send the private operation name without the public `emenda_` prefix. Every request uses a nonempty canonical UUID `requestId` and a string `payload` containing one JSON object. Include `examId` except for `list_exams`, which accepts the assigned `subject` number. The gateway resolves the current paper subject through the signed collection API. Keep payloads within 48,000 characters and tool arguments within 60,000 serialized bytes. The 64 KiB HTTP envelope limit still applies. Use the same tool for its upload parts, commit, receipt and artifact reads. Every dispatch has its own identity and scope checks. Preserve the request UUID and exact payload across retries.
+
+The private request carries `X-Emenda-Mcp-Operation` and `X-Emenda-Mcp-Delegation`. The latter is the dot-separated sequence below. Use lowercase hyphenated UUIDs, zero exam UUID only for a subject list, an integer subject and the lowercase SHA-256 of the UTF-8 payload string.
+
+```text
+v1.<grant>.<account>.<exam>.<subject>.<requestId>.<invocation>.<payloadDigest>
+```
+
+The portal student assertion binds the exact purpose `mcp-exam:<operation>:<delegation>`, learner, registered caller and `/api/mcp` path. Emenda must verify all bindings again against the actual operation and evidence before use. It cannot rely on an agent-supplied actor or a read assertion. The current grant, student link and staff assignment are checked around each dispatch. The application logs server correlation and invocation IDs, grant reference, approved operation, provider, version, outcome and duration. The `Ruoyu.Study.Mcp` meter counts `ruoyu.mcp.operation.calls` by approved operation and outcome. Keep payloads, images, answers and credentials out of telemetry.

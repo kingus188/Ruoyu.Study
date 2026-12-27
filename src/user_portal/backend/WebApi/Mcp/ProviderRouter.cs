@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -8,6 +9,15 @@ namespace WebApi.Mcp;
 
 internal sealed class ProviderRouter
 {
+    private static readonly Meter Metrics = new("Ruoyu.Study.Mcp");
+    private static readonly Counter<long> Calls = Metrics.CreateCounter<long>("ruoyu.mcp.operation.calls");
+    private static bool AllowedEffect(ProviderContract.Operation tool, ProviderAccess access)
+    {
+        var exam = ExamOperations.Find(tool.Permission);
+        return exam == null ? tool.Effect == "read" :
+            exam.Writes == (tool.Effect == "write") && access.RecheckExamAsync != null &&
+            ExamOperations.Eligible(access.Membership, access.Grant.Owner);
+    }
     private sealed record Snapshot(DateTimeOffset Until, FrozenDictionary<string, ProviderContract.Route> Routes);
     private sealed class Slot(IReadProvider provider)
     {
@@ -76,7 +86,7 @@ internal sealed class ProviderRouter
                 try
                 {
                     return snapshot.Routes.Values
-                        .Where(r => r.Tool.Effect == "read" && grant.Tools.Contains(r.Tool.Permission)
+                        .Where(r => AllowedEffect(r.Tool, access) && grant.Tools.Contains(r.Tool.Permission)
                             && slot.Provider.Allows(access, r.Tool, null))
                         .Select(r =>
                         {
@@ -84,7 +94,8 @@ internal sealed class ProviderRouter
                             return new Tool
                             {
                                 Name = r.Tool.Permission, InputSchema = r.Tool.InputSchema,
-                                Description = local?.Description, Annotations = local?.Annotations
+                                Description = local?.Description ?? ExamOperations.Find(r.Tool.Permission)?.Label,
+                                Annotations = local?.Annotations
                             };
                         }).ToArray();
                 }
@@ -101,6 +112,7 @@ internal sealed class ProviderRouter
     public async Task<CallToolResult> InvokeAsync(ProviderAccess access, CallToolRequestParams request, CancellationToken ct)
     {
         var started = Stopwatch.GetTimestamp();
+        access = access with { Invocation = Guid.NewGuid() };
         var name = request.Name;
         var slot = slots.SingleOrDefault(s => s.Provider.Contract.Permissions.Contains(name, StringComparer.Ordinal));
         var outcome = "denied";
@@ -114,16 +126,24 @@ internal sealed class ProviderRouter
                 return Failure("Provider unavailable.");
             }
             var args = request.Arguments ?? new Dictionary<string, JsonElement>();
-            if (!snapshot.Routes.TryGetValue(name, out var route) || route.Tool.Effect != "read" ||
+            if (!snapshot.Routes.TryGetValue(name, out var route) || !AllowedEffect(route.Tool, access) ||
                 !ValidInput(route.Tool, args) || !slot.Provider.Allows(access, route.Tool, args) ||
                 !await access.StillGrantedAsync(ct) || snapshot.Until <= clock.GetUtcNow())
                 return Failure("Tool access denied.");
 
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(TimeSpan.FromSeconds(route.Tool.TimeoutSeconds));
+            if (ExamOperations.Find(name) != null)
+            {
+                var subject = await ExamOperations.ResolveAsync(access, route.Tool.Name, args, budget.Token);
+                if (subject == null || snapshot.Until <= clock.GetUtcNow()) return Failure("Tool access denied.");
+                access = access with { ExamSubject = subject };
+            }
             var result = await slot.Provider.CallAsync(access, route.Tool, args, budget.Token);
             budget.Token.ThrowIfCancellationRequested();
-            if (!await access.StillGrantedAsync(ct)) return Failure("Tool access denied.");
+            if (!await access.StillGrantedAsync(ct) || access.ExamSubject is int authorized &&
+                await ExamOperations.ResolveAsync(access, route.Tool.Name, args, budget.Token) != authorized)
+                return Failure("Tool access denied.");
             outcome = result.IsError == true ? "failed" : "ok";
             return result.IsError == true ? Failure("Provider rejected the request.") : result;
         }
@@ -134,8 +154,10 @@ internal sealed class ProviderRouter
         }
         finally
         {
-            log.LogInformation("MCP {Trace} grant {Grant} provider {Provider} operation {Operation} v1 {Outcome} {ElapsedMs}ms",
-                access.CorrelationId, access.Grant.Id, slot?.Provider.Contract.Key ?? "unknown",
+            Calls.Add(1, new KeyValuePair<string, object?>("operation", slot == null ? "unknown" : name),
+                new KeyValuePair<string, object?>("outcome", outcome));
+            log.LogInformation("MCP {Trace} invocation {Invocation} grant {Grant} provider {Provider} operation {Operation} v1 {Outcome} {ElapsedMs}ms",
+                access.CorrelationId, access.Invocation, access.Grant.Id, slot?.Provider.Contract.Key ?? "unknown",
                 slot == null ? "unknown" : name, outcome, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
     }
@@ -143,7 +165,7 @@ internal sealed class ProviderRouter
     private static CallToolResult Failure(string message) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 
-    // v1 readers only admit closed, flat inputs with UUIDs and bounded or nullable integers.
+    // The only new string field is a bounded payload checked again before signing.
     private static bool ValidInput(ProviderContract.Operation operation, IDictionary<string, JsonElement> args)
     {
         var schema = operation.InputSchema;
@@ -157,8 +179,14 @@ internal sealed class ProviderRouter
             bool HasType(string type) => types.ValueKind == JsonValueKind.Array
                 ? types.EnumerateArray().Any(t => t.ValueEquals(type)) : types.ValueEquals(type);
             if (value.ValueKind == JsonValueKind.Null && HasType("null")) continue;
-            if (value.ValueKind == JsonValueKind.String && HasType("string") &&
-                field.GetProperty("format").ValueEquals("uuid") && value.TryGetGuid(out _)) continue;
+            if (value.ValueKind == JsonValueKind.String && HasType("string"))
+            {
+                if (field.TryGetProperty("format", out var format) && format.ValueEquals("uuid") &&
+                    value.TryGetGuid(out var id) && (id != Guid.Empty || ExamOperations.Find(operation.Permission) == null)) continue;
+                if (key == "payload" && ExamOperations.Find(operation.Permission) != null &&
+                    field.TryGetProperty("maxLength", out var limit) && value.GetString()!.Length <= limit.GetInt32()) continue;
+                return false;
+            }
             if (!HasType("integer") || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) ||
                 (field.TryGetProperty("minimum", out var min) && number < min.GetInt32()) ||
                 (field.TryGetProperty("maximum", out var max) && number > max.GetInt32())) return false;

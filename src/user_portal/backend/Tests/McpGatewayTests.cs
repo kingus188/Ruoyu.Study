@@ -161,6 +161,96 @@ public sealed class McpGatewayTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task ExamGrantsRequireSeparateConsentAndCurrentSubjectForEveryPartAsync()
+    {
+        using var directory = new TempDirectory();
+        var owner = Guid.NewGuid();
+        var learner = Guid.NewGuid();
+        var exam = Guid.NewGuid();
+        int[] subjects = [];
+        using var fixture = new CustomWebApplicationFactory { AllowedStudents = [new StudentInfo { Id = learner.ToString(), Name = "Learner" }] };
+        fixture.MockTeacherHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = JsonContent.Create(new { isTeacher = true, studentPortalEnabled = false, subjects }) });
+        using var signing = new EmendaBoundaryTests.SigningConfiguration();
+        using var upstream = new EmendaHandler(true) { Student = learner.ToString(), Actor = owner };
+        var exams = new Mock<IEmendaHttpClient>();
+        var current = 2;
+        exams.Setup(c => c.CollectionAsync(learner, HttpMethod.Get, $"exams/{exam}", null, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new EmendaCollectionResponse(JsonSerializer.SerializeToUtf8Bytes(
+                new { data = new { id = exam, subject = current } }), "application/json"));
+        using var factory = fixture.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
+            s.AddSingleton(signing.Options);
+            s.AddSingleton(exams.Object);
+            s.AddSingleton(_ => new EmendaStudentAssertionSigner(signing.Options));
+            s.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
+        }));
+        var config = factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        config["MistakeService:ApiKey"] = "fixture-key";
+        config["Mcp:ProviderDiscovery"] = "true";
+        config["Mcp:ExamOperations"] = "true";
+        using var human = factory.CreateClient();
+        using var agent = factory.CreateClient();
+        Login(human, owner.ToString());
+        using var started = await agent.PostAsync("/api/mcp/device", null);
+        var pair = await started.Content.ReadFromJsonAsync<JsonElement>();
+        const string tool = "emenda_save_exam_report";
+        var approval = new { code = pair.GetProperty("code"), studentId = learner, tools = new[] { tool } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await human.PostAsJsonAsync("/api/mcp/approve", approval)).StatusCode);
+        subjects = [2];
+        var choices = await human.GetFromJsonAsync<JsonElement>("/api/mcp/grants");
+        Assert.Contains(choices.GetProperty("examOperations").EnumerateArray(),
+            op => op.GetProperty("name").ValueEquals(tool) && op.GetProperty("writes").GetBoolean());
+        var issued = await human.PostAsJsonAsync("/api/mcp/approve", approval);
+        issued.EnsureSuccessStatusCode();
+        var grant = (await issued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var token = await agent.PostAsJsonAsync("/api/mcp/token", pair);
+        agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            (await token.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString());
+        var options = new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(agent.BaseAddress!, "/mcp"), TransportMode = HttpTransportMode.StreamableHttp
+        };
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent));
+        Assert.Equal(tool, Assert.Single(await client.ListToolsAsync()).Name);
+        var requestId = Guid.NewGuid();
+        ValueTask<CallToolResult> Call(string payload, string name = tool) => client.CallToolAsync(name,
+            new Dictionary<string, object?> { ["requestId"] = requestId, ["examId"] = exam, ["payload"] = payload });
+        Assert.True((await Call("""{"author":{"actor":"other"}}""")).IsError);
+        Assert.True((await Call("""{"studentId":"another"}""")).IsError);
+        Assert.True((await Call("{}", "emenda_publish_exam_report")).IsError);
+        Assert.Empty(upstream.Delegations);
+        const string part = """{"stage":"part","index":1}""";
+        Assert.False((await Call(part)).IsError is true);
+        Assert.False((await Call(part)).IsError is true);
+        Assert.Equal(2, upstream.Delegations.Count);
+        Assert.NotEqual(upstream.Delegations[0], upstream.Delegations[1]);
+        foreach (var value in upstream.Delegations)
+            Assert.StartsWith($"v1.{grant}.{owner}.{exam}.2.{requestId}.", value);
+        current = 3;
+        Assert.True((await Call(part)).IsError);
+        current = 2;
+        subjects = [3];
+        Assert.True((await Call("""{"stage":"receipt"}""")).IsError);
+        subjects = [2];
+        upstream.Fail = true;
+        Assert.True((await Call(part)).IsError);
+        upstream.Fail = false;
+        upstream.AfterCall = () => current = 3;
+        Assert.True((await Call(part)).IsError);
+        current = 2;
+        upstream.AfterCall = () => subjects = [];
+        Assert.True((await Call(part)).IsError);
+        Assert.Empty(await client.ListToolsAsync());
+        Assert.Equal(4, upstream.Delegations.Count);
+        Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync($"/api/mcp/grants/{grant}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { })).StatusCode);
+    }
+
     private sealed class FutureClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow.AddYears(10);
@@ -174,6 +264,11 @@ public sealed class McpGatewayTests
 
     private sealed class EmendaHandler(bool discovery) : HttpMessageHandler
     {
+        public string Student { get; init; } = "student-a";
+        public Guid? Actor { get; init; }
+        public List<string> Delegations { get; } = [];
+        public Action? AfterCall { get; set; }
+        public bool Fail { get; set; }
         public SkillFixture Package { get; } = new();
         public int Requests;
         public Guid ImageId { get; private set; }
@@ -186,9 +281,11 @@ public sealed class McpGatewayTests
             Assert.False(request.Headers.Contains("Cookie"));
             Assert.True(request.Headers.Contains("X-Emenda-Api-Key"));
             var assertion = new JwtSecurityTokenHandler().ReadJwtToken(request.Headers.GetValues("X-Emenda-Student-Assertion").Single());
-            Assert.Equal("student-a", assertion.Subject);
+            Assert.Equal(Student, assertion.Subject);
             var operation = discovery ? request.Headers.GetValues("X-Emenda-Mcp-Operation").Single() : null;
-            Assert.Equal(discovery ? "mcp-read:" + operation : "mcp-read", assertion.Payload["purpose"]);
+            var delegation = request.Headers.TryGetValues("X-Emenda-Mcp-Delegation", out var values) ? values.Single() : null;
+            Assert.Equal(delegation != null ? $"mcp-exam:{operation}:{delegation}" :
+                discovery ? "mcp-read:" + operation : "mcp-read", assertion.Payload["purpose"]);
             Assert.Equal("/api/mcp", assertion.Payload["route"]);
             if (request.Method != HttpMethod.Post) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
             var rpc = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
@@ -213,8 +310,8 @@ public sealed class McpGatewayTests
             else if (rpc.GetProperty("method").GetString() == "tools/list")
             {
                 Assert.Equal("tools/list", operation);
-                var descriptor = JsonSerializer.Deserialize<JsonElement>(
-                    await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/emenda.v1.json"), ct));
+                var policy = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures/emenda.v1.json"), ct);
+                var descriptor = JsonSerializer.Deserialize<JsonElement>(Actor != null ? ExamOperations.AppendPolicy(policy) : policy);
                 result = new
                 {
                     tools = descriptor.GetProperty("operations").EnumerateArray().Select(o =>
@@ -227,7 +324,15 @@ public sealed class McpGatewayTests
                 Assert.Equal("tools/call", rpc.GetProperty("method").GetString());
                 var name = parameters.GetProperty("name").GetString();
                 if (discovery) Assert.Equal(name, operation);
-                if (name == "get_mistake_image")
+                if (name == "save_exam_report")
+                {
+                    if (Fail) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    Assert.NotNull(delegation);
+                    Delegations.Add(delegation);
+                    AfterCall?.Invoke();
+                    result = new { content = new[] { new { type = "text", text = "accepted" } } };
+                }
+                else if (name == "get_mistake_image")
                 {
                     var args = parameters.GetProperty("arguments");
                     ImageId = args.GetProperty("id").GetGuid();
