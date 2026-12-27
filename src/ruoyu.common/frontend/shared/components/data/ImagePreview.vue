@@ -1,7 +1,8 @@
 <template>
   <Teleport to="body" :disabled="inline">
     <Transition name="preview">
-      <div v-if="visible" class="image-preview-overlay">
+      <div v-if="visible" ref="overlayRef" class="image-preview-overlay" :role="inline ? undefined : 'dialog'" :aria-modal="inline ? undefined : true"
+        :aria-label="inline ? undefined : '图片预览'" :tabindex="inline ? undefined : -1">
         <div class="preview-backdrop" />
 
         <div ref="toolbarRef" class="preview-toolbar">
@@ -135,9 +136,9 @@
 <script setup lang="ts">
 import CloseButton from '../common/CloseButton.vue'
 import MistakeImage from '@shared/components/common/MistakeImage.vue'
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { useModalManager } from '@/composables/useModalManager'
-import { useFrameTransform, type ViewTransform } from '@shared/composables/useFrameTransform'
+import { useFrameTransform, wheelZoomFactor, type ViewTransform } from '@shared/composables/useFrameTransform'
 
 const props = withDefaults(defineProps<{
   inline?: boolean
@@ -249,10 +250,36 @@ const lockScroll = (lock: boolean) => {
 // Esc closes the picture only. It is caught on window before the drawer or dialog underneath sees it
 // (BaseDrawer listens on document, a modal <dialog> cancels on the key's default action).
 const handleEscape = (e: KeyboardEvent) => {
+  if (e.key === 'Tab') { trapTab(e); return }
   if (e.key !== 'Escape' || !props.visible || toolbarRef.value?.querySelector('dialog[open]')) return
   e.preventDefault()
   e.stopImmediatePropagation()
   close()
+}
+// The picture covers the page, so the keyboard stays with it and goes back to the control that opened it.
+const overlayRef = ref<HTMLElement | null>(null)
+const trapTab = (e: KeyboardEvent) => {
+  const root = overlayRef.value
+  if (!root || !props.visible || document.querySelector('dialog:modal')) return
+  e.stopImmediatePropagation()
+  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:enabled, a[href], [tabindex="0"]')).filter(el => el.getClientRects().length)
+  const index = controls.indexOf(document.activeElement as HTMLElement)
+  if (index >= 0 && (e.shiftKey ? index > 0 : index < controls.length - 1)) return
+  e.preventDefault()
+  ;(controls[e.shiftKey ? controls.length - 1 : 0] ?? root).focus()
+}
+let opener: HTMLElement | null = null
+const holdFocus = async (hold: boolean) => {
+  if (props.inline || !globalThis.document?.body) return
+  if (hold) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    await nextTick()
+    if (props.visible) overlayRef.value?.focus({ preventScroll: true })
+    return
+  }
+  const back = opener
+  opener = null
+  if (back?.isConnected) back.focus({ preventScroll: true })
 }
 let listening = false
 const listenForEscape = (on: boolean) => {
@@ -271,6 +298,7 @@ watch(() => props.visible, (val) => {
   }
   lockScroll(val)
   listenForEscape(val && !props.inline)
+  void holdFocus(val)
 })
 
 // 打开状态下被卸载时归还滚动锁
@@ -371,7 +399,7 @@ const measureContainer = () => {
 const handleWheel = (e: WheelEvent) => {
   e.preventDefault()
   measureContainer()
-  const nextScale = clampScale(view.scale + (e.deltaY > 0 ? -zoomStep : zoomStep))
+  const nextScale = clampScale(view.scale * wheelZoomFactor(e))
   zoomAround(nextScale, e.clientX - containerCenter.x, e.clientY - containerCenter.y)
 }
 

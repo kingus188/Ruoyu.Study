@@ -26,7 +26,7 @@ The text speaks to the student by full name and ends with the link. Rules live i
 - 背单词: 连续 N 天未完成 (N ≥ 3, the same run as the roster reminder) → 昨天未完成 → 今天还没完成;
   a review backlog adds “还有 X 个单词待复习”.
 - 听课文: 近 7 天没听 → today's minutes so far → not started today. Each text asks for the row's `goalMs`
-  (“10 分钟”, or “7 分 30 秒” for a goal that is not whole minutes).
+  (“10 分钟” or “7 分 30 秒”), retaining fractional seconds when present. Positive listening under a minute is described as 已听不足 1 分钟.
 - Normal homework: past the deadline → 截止今天 / 明天 / M月D日 HH:mm → no deadline.
 - Check-in: today's task title with days done so far (`actualDays/requiredDays`).
 

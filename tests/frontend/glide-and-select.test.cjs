@@ -124,12 +124,12 @@ test('ink-paper.css draws the marker under the items and keeps it still when ask
 const glides = [
   ['src/ruoyu.common/frontend/shared/components/data/CollectionHeader.vue', /<div v-glide class="collection-switch"/, /\.collection-switch\[data-glide\] button\[aria-pressed=true\] \{ background: transparent; box-shadow: none; \}/],
   ['src/ruoyu.common/frontend/shared/components/common/LoginDialog.vue', /v-glide class="login-methods"/, /\.login-methods\[data-glide\] button\[aria-pressed="true"\] \{ background: transparent; box-shadow: none; \}/],
-  ['src/user_portal/frontend/src/components/HomeworkList.vue', /<div v-glide="'line'" class="status-tabs"/, /\.status-tabs\[data-glide\] \.status-tab::after \{ display: none; \}/],
+  ['src/user_portal/frontend/src/components/HomeworkList.vue', /<div v-glide="'line'" class="ip-tabs"/, null],
   ['src/user_portal/frontend/src/components/HomeworkList.vue', /<div v-glide class="homework-shortcuts"/, /\.homework-shortcuts\[data-glide\] \.shortcut-btn\.active \{ background: transparent; box-shadow: none; \}/],
   ['src/user_portal/frontend/src/App.vue', /<nav v-glide="'line'" class="vocabulary-tabs"/, /\.vocabulary-tabs:not\(\[data-glide\]\) button\.active::after/],
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<nav v-glide="'line'" class="dz-tabs"/, /\.dz-tabs:not\(\[data-glide\]\) \.dz-tab\.on::after/],
   ['src/teacher_portal/frontend/src/components/DailyBoard.vue', /<div v-glide class="dz-filters"/, /\.dz-filters\[data-glide\] \.dz-filter\.on \{ background: transparent; \}/],
-  ['src/teacher_portal/frontend/src/components/RecordList.vue', /<div v-glide class="status-filter"/, /\.status-filter\[data-glide\] \.status-filter-btn\.active \{ background: transparent; box-shadow: none; \}/],
+  ['src/teacher_portal/frontend/src/components/RecordList.vue', /<div v-glide="'line'" class="ip-tabs"/, null],
   ['src/ruoyu.common/frontend/shared/components/data/ExamScoreFields.vue', /<div v-if="model\.scoreToken" v-glide class="ip-segment modes"/, null],
   ['src/ruoyu.common/frontend/shared/components/practice/PracticeTypeSwitch.vue', /<div v-glide class="ip-segment"/, null],
   // Homework creation picks its type with cards; the student drawer's 学习计划 / 学习情况 tabs keep the segmented bar.

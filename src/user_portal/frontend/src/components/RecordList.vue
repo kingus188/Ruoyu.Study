@@ -19,7 +19,7 @@
     </div>
 
     <!-- Subject filter (mistake category only; hidden when student has only 1 subject) -->
-    <div v-if="activeCategory === 'mistake' && !practiceReady && openSubjects.length > 1" class="subject-selector">
+    <div v-if="activeCategory === 'mistake' && showArchive && openSubjects.length > 1" class="subject-selector">
       <div class="ip-chips" role="group" aria-label="按学科筛选">
         <button
           v-for="opt in openSubjects"
@@ -42,8 +42,8 @@
     <template v-else>
     <PracticeBook v-if="activeCategory === 'mistake' && selectedStudent && isLoggedIn"
       :key="selectedStudent.id" ref="practiceBook" :exam-id="props.examId"
-      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @original="openOriginal"/>
-    <template v-if="activeCategory !== 'mistake' || !practiceReady">
+      :student-id="selectedStudent.id" :fetcher="apiFetch" @ready="practiceReady=$event" @probing="practiceProbing=$event" @original="openOriginal"/>
+    <template v-if="showArchive">
     <div v-if="activeCategory !== 'pending'" class="list-stats">
       <span class="stats-total">共 <strong :class="{ 'ip-unknown': countsUnknown }">{{ countsUnknown ? '–' : totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">{{ selectedStudent.name }}</span>
@@ -302,6 +302,9 @@ const previewOriginalUrls = ref<string[]>([])
 const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 const practiceReady = ref(false)
+const practiceProbing = ref(false)
+/** The plain archive stands in only once the re-practice book is known to be missing. */
+const showArchive = computed(() => activeCategory.value !== 'mistake' || !(practiceReady.value || practiceProbing.value))
 const practiceBook = ref<InstanceType<typeof PracticeBook> | null>(null)
 const practiceRow = computed(() => selectedRecord.value?.type === 'mistake' ? practiceBook.value?.find(selectedRecord.value.id) : undefined)
 const openOriginal = (id: string) => openDetail({id, type: 'mistake', status: '', imageCount: 0} as RecordItem)

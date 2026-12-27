@@ -10,21 +10,21 @@ namespace WebApi.Mcp;
 public sealed class McpController(McpGrants grants, StudentAuthorizationService students,
     EmendaServiceOptions emenda, TimeProvider clock, IConfiguration config) : ControllerBase
 {
-    public sealed record Approval(string Code, string StudentId, string[] Tools);
+    public sealed record Approval(string Code, string StudentId, string[] Tools, Guid? ReplaceGrantId = null);
     public sealed record Redemption(string Code, string Device);
     private bool Enabled => emenda.Enabled && emenda.CanUpload && !string.IsNullOrWhiteSpace(config["MistakeService:ApiKey"]);
     private string Owner => StudentAuthorizationService.GetAccountId(User)!;
 
     [AllowAnonymous, HttpPost("device")]
-    public IResult Begin()
+    public async Task<IResult> BeginAsync(CancellationToken ct)
     {
         if (Request.Headers.ContainsKey("Origin")) return Results.StatusCode(403);
-        return Enabled ? grants.Begin() : Results.StatusCode(503);
+        return Enabled ? await grants.BeginAsync(ct) : Results.StatusCode(503);
     }
 
     [AllowAnonymous, HttpPost("token")]
-    public IResult Redeem(Redemption request) => Request.Headers.ContainsKey("Origin")
-        ? Results.StatusCode(403) : grants.Redeem(request.Code, request.Device);
+    public async Task<IResult> RedeemAsync(Redemption request, CancellationToken ct) => Request.Headers.ContainsKey("Origin")
+        ? Results.StatusCode(403) : await grants.RedeemAsync(request.Code, request.Device, ct);
 
     [HttpGet("students")]
     public async Task<IActionResult> LinkedStudentsAsync([FromServices] IStudentInfoFetcher fetcher, CancellationToken ct)
@@ -53,17 +53,17 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
         var student = await students.ValidateAsync(User, request.StudentId, ct);
         if (student == null) return Forbid();
         var phone = User.FindFirst("phone")?.Value ?? User.FindFirst("phone_number")?.Value;
-        var grant = new McpGrants.Grant(Guid.NewGuid(), Owner, student, phone, request.Tools, request.Code[^4..]);
-        return grants.Approve(request.Code, grant) ? Ok(new { grant.Id }) : Conflict();
+        var grant = new McpGrants.Grant(request.ReplaceGrantId ?? Guid.NewGuid(), Owner, student, phone, request.Tools, request.Code[^4..]);
+        return await grants.ApproveAsync(request.Code, grant, request.ReplaceGrantId.HasValue, ct) ? Ok(new { grant.Id }) : Conflict();
     }
 
     [HttpGet("grants")]
-    public IActionResult List() => Ok(new
+    public async Task<IActionResult> ListAsync(CancellationToken ct) => Ok(new
     {
         enabled = Enabled,
-        grants = grants.List(Owner).Select(g => new { g.Id, g.StudentId, g.Tools, g.DeviceSuffix })
+        grants = (await grants.ListAsync(Owner, ct)).Select(g => new { g.Id, g.StudentId, g.Tools, g.DeviceSuffix, g.Pending })
     });
 
     [HttpDelete("grants/{id:guid}")]
-    public IActionResult Revoke(Guid id) => grants.Revoke(Owner, id) ? NoContent() : NotFound();
+    public async Task<IActionResult> RevokeAsync(Guid id, CancellationToken ct) => await grants.RevokeAsync(Owner, id, ct) ? NoContent() : NotFound();
 }

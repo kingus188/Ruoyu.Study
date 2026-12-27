@@ -1,7 +1,7 @@
 <template>
   <!-- One row of the board. 催一下 sits beside the row button, not inside it: a button cannot contain another button. -->
   <div class="homework-card-shell" :class="{ 'has-nudge': !!nudge }">
-  <button type="button" class="homework-card" :class="[`kind-${cardKind}`, { 'is-late': overdue }]" @click="emit('click', item)">
+  <button type="button" class="homework-card" :data-homework-id="item.id" :class="[`kind-${cardKind}`, { 'is-late': overdue }]" @click="emit('click', item)">
     <span class="hw-mark" aria-hidden="true">
       <CalendarIcon v-if="kind === 'checkin'" />
       <ReviewIcon v-else-if="status === 2" />
@@ -28,9 +28,11 @@
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
         <span v-if="subjectName && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subjectName)">{{ subjectName }}</span>
-        <span v-if="statusLabel" class="hw-pill ip-tag" :data-tone="{ pending: 'yellow', submitted: 'blue', reviewed: 'green' }[statusKey]">{{ statusLabel }}</span>
+        <!-- 待批阅 and 已批阅 are the group headings above the rows, so only 进行中 says what it waits for. -->
+        <span v-if="status === 1 && !overdue" class="hw-pill ip-tag" data-tone="yellow">待学生提交</span>
+        <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone">{{ deadlineText }}</span>
         <span v-if="overdue" class="hw-pill ip-tag" data-tone="red">已过截止</span>
-        <span v-if="status !== 3" class="hw-meta-item hw-deadline" :class="deadlineTone"><ClockIcon />{{ deadlineText }}</span>
+        <span v-if="status === 2 && detail?.annotations?.some(item => hasAnnotationMarks(item.documentJson))" class="hw-pill ip-tag" data-tone="blue">已开始批改</span>
         <span class="hw-meta-tail">
           <span v-if="!scoreText" class="hw-meta-item hw-grading">{{ gradingText }}</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
@@ -59,7 +61,7 @@
         </span>
         <span v-if="status > 1" class="hw-submission">
           <!-- What was handed in, then when: the submission or review time sits on its own line, like the review date. -->
-          <span class="meta"><PhotoIcon />{{ submissionText }}</span>
+          <span class="meta"><NoteIcon v-if="textOnly" /><PhotoIcon v-else />{{ submissionText }}</span>
           <span v-if="reviewedText" class="hw-score-note">{{ reviewedText }}</span>
           <span v-else-if="submittedText" class="hw-score-note meta-time">{{ submittedText }}</span>
         </span>
@@ -73,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasAnnotationMarks } from '@shared/utils/homeworkAnnotation'
 import { computed, h } from 'vue'
 import type { RecordItem } from '@/types'
 import type { HomeworkCardDetail, HomeworkCardProgress } from '@/composables/useHomework'
@@ -98,7 +101,6 @@ const emit = defineEmits<{
 
 const icon = (size: number, ...children: ReturnType<typeof h>[]) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, children)
 const ChevronIcon = () => icon(13, h('polyline', { points: '9 18 15 12 9 6' }))
-const ClockIcon = () => icon(13, h('circle', { cx: 12, cy: 12, r: 9 }), h('polyline', { points: '12 7 12 12 15 14' }))
 const PhotoIcon = () => icon(13, h('rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }), h('circle', { cx: 9, cy: 10, r: 1.6 }), h('path', { d: 'm21 16-5-5-9 8' }))
 const DocIcon = () => icon(18, h('path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }), h('polyline', { points: '14 3 14 8 19 8' }), h('line', { x1: 9, y1: 13, x2: 15, y2: 13 }), h('line', { x1: 9, y1: 17, x2: 13, y2: 17 }))
 const ReviewIcon = () => icon(18, h('path', { d: 'M12 20h9' }), h('path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }))
@@ -114,7 +116,6 @@ const kind = computed(() => {
 const subjectName = computed(() => String(props.item.subjectName || ''))
 const status = computed(() => Number(props.item.status) || 0)
 const statusKey = computed(() => ({ 1: 'pending', 2: 'submitted', 3: 'reviewed' } as Record<number, string>)[status.value] || 'pending')
-const statusLabel = computed(() => ({ 1: '待学生提交', 2: '待批阅', 3: '已批阅' } as Record<number, string>)[status.value] || '')
 const cardKind = computed(() => kind.value === 'normal' ? statusKey.value : kind.value)
 const actionText = computed(() => status.value === 2 ? '去批阅' : status.value === 3 ? '查看批阅' : '查看详情')
 
@@ -155,9 +156,11 @@ const scoreText = computed(() => {
 const scoreUnit = computed(() => gradingType.value === 'Percentage' ? '正确率' : `/ ${maxScore.value} 分`)
 const reviewedText = computed(() => props.detail?.reviewedAt ? `${dayLabel(new Date(props.detail.reviewedAt))} 批阅` : '')
 
+const submissionImageCount = computed(() => props.detail?.imageCount ?? new Set(props.detail?.imagePaths ?? []).size)
+const textOnly = computed(() => !!props.detail && !submissionImageCount.value && !!(props.detail.submissionComments || props.detail.comments))
 const submissionText = computed(() => {
-  const count = props.detail?.imageCount ?? new Set(props.detail?.imagePaths ?? []).size
-  return count > 0 ? `已提交 ${count} 张图片` : '已提交'
+  const count = submissionImageCount.value
+  return count > 0 ? `已提交 ${count} 张图片` : textOnly.value ? '已提交文字' : '已提交'
 })
 const submittedText = computed(() => {
   const at = status.value > 1 ? props.detail?.submittedAt : undefined
@@ -275,10 +278,8 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   background: var(--color-border-hover);
 }
 .hw-meta > :first-child::before,
-.hw-meta > .hw-pill + .hw-pill::before,
-.hw-meta > .ip-subject + .hw-pill::before { display: none; }
-.hw-meta > .hw-pill + .hw-pill,
-.hw-meta > .ip-subject + .hw-pill { margin-left: 6px; }
+.hw-meta > :is(.ip-subject, .hw-deadline) + .hw-pill::before { display: none; }
+.hw-meta > :is(.ip-subject, .hw-deadline) + .hw-pill { margin-left: 8px; }
 /* The tail moves to the next line as one unit; it breaks inside only when it alone is wider than a line.
    Its items carry the spacing and dots themselves, so a line it starts hides the dot like any other line. */
 .hw-meta > .hw-meta-tail { flex-wrap: wrap; row-gap: 4px; margin-left: 0; }
@@ -297,12 +298,9 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
 }
 .hw-time { color: var(--color-text-muted); }
 
-.hw-deadline { gap: 4px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.hw-deadline svg { flex: none; color: var(--color-text-muted); }
-.hw-deadline.is-due-today,
-.hw-deadline.is-due-today svg { color: var(--color-accent-yellow); font-weight: 600; }
-.hw-deadline.is-overdue,
-.hw-deadline.is-overdue svg { color: var(--color-accent-red); font-weight: 600; }
+.hw-deadline { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.hw-deadline.is-due-today { color: var(--color-accent-yellow); font-weight: 600; }
+.hw-deadline.is-overdue { color: var(--color-accent-red); font-weight: 600; }
 .hw-grading { color: var(--color-text-muted); }
 
 /* The student's note (or the comment-only result): one quoted line under the meta. */
@@ -407,7 +405,8 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
     column-gap: 12px;
   }
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; margin-top: 1px; }
-  .hw-title { font-size: 15px; }
+  /* A long title takes a second line on a phone, where one line would hide what the work is. */
+  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
   .hw-meta { margin-left: -12px; font-size: 11.5px; }
   .hw-meta > *,
   .hw-meta-tail > * { margin-left: 12px; }
@@ -417,7 +416,10 @@ const reviewCommentText = computed(() => status.value === 3 && gradingType.value
   .hw-trail { justify-content: flex-start; gap: 12px; min-height: 28px; }
   .hw-trail > .hw-link { margin-left: auto; }
   /* Under the title there is width to spare, so the submission facts run on one line. */
-  .hw-submission { flex-direction: row; align-items: center; gap: 0; min-width: 0; overflow: hidden; }
+  .hw-submission { flex-flow: row wrap; flex: 1 1 0; align-items: center; gap: 0; min-width: 0; height: 20px; overflow: hidden; }
+  /* A fact that does not fit whole wraps below this and is left out, never cut in the middle of a date. */
+  .hw-submission::before { content: ""; width: 0; height: 20px; }
+  .hw-submission > * { line-height: 20px; }
   .hw-submission > .hw-score-note::before { content: "·"; margin: 0 5px 0 4px; }
   .hw-link { flex: none; }
   .hw-checkin { flex: 1; align-items: stretch; }

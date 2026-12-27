@@ -38,6 +38,15 @@ The same synthetic-backend and physical-device limits apply. If only one engine
 is installed, set `HOMEWORK_GRADING_BROWSERS=chromium` or `webkit` and report the
 unrun engine explicitly; the default runs both.
 
+### Teacher homework review
+
+Run `node tests/frontend/teacher-homework-review.browser.cjs` after the Teacher build,
+with the external Playwright runtime on `NODE_PATH` when needed. Synthetic homework
+responses drive Chromium at 320, 390, 768 and 1280px through one teacher's review of
+several submissions: a rejected grade, leaving with a draft, a dropped connection, a
+changed homework, the next submission, a correction, a detail that cannot be read, the
+drawer's keyboard, someone else's review or edit in between, slow and lost answers, marks on a weak connection, the browser's Back, the edit form's messages, a teacher of several subjects and a board of several pages. Typing a grade also runs in WebKit. No live data is changed.
+
 ### Teacher dialog actions
 
 Run `node tests/frontend/teacher-task-actions.browser.cjs` after the Teacher build,
@@ -69,6 +78,12 @@ Set `STUDENT_HOMEWORK_SCREENSHOT_DIR` to retain images for visual review. The ow
 loopback fixture and intercepted external link use synthetic data; no real backend
 or physical-device acceptance is implied. Re-run `homework-forms.browser.cjs` for
 the Teacher consumers of the shared attachment component.
+
+Run `node tests/frontend/student-homework-submit.browser.cjs` after the student build,
+with the same Playwright runtime, for the submission panels. Chromium and WebKit at 390
+(touch) and 1280px choose, reorder (buttons and dragging), enlarge, replace, remove, paste
+and drop synthetic pictures, then check a failed upload, the submitted order, the receipt
+and a check-in.
 
 学生端执行 `npm ci && npm run build`，仓库根执行 `node --test tests/frontend/homework-cards.test.cjs tests/frontend/student-mistakes-landing.test.cjs`。日期按本地自然日转换边界，专项覆盖跨夏令时、90 天上限、筛选与分页、状态总计、无学科参数、刷新保留范围和过期响应隔离。
 
@@ -308,7 +323,7 @@ Check both account menus at widths from 320 to 1440 pixels. Verify positioning, 
 
 ## 两端学生选择器
 
-两端分别 `npm ci && npm run build` 后，在仓库根执行 `node tests/frontend/student-selector.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。脚本复用 `login-fixture.cjs` 并在浏览器内注入两名虚构学生，检查两端 1440×900、390×844、320×568：桌面下拉面板贴近顶栏学生按钮、手机底部面板、无横向溢出、滚动锁定、当前学生标记、焦点循环、Escape 与外部点击关闭后焦点返回、先选中后确认切换，以及“设为默认”提交所选学生。
+Build both portals, then run `node tests/frontend/student-selector.browser.cjs` with Playwright available on `NODE_PATH`. The login fixture supplies synthetic rosters in both portals. The scenarios exercise the desktop popover, bottom sheet, short landscape view, keyboard navigation, focus restoration, duplicate names, filtered selections, switching from the profile, and delayed or unsuccessful default writes followed by either retry or a plain switch. They also cover expired sessions, teacher roster refresh during selection or saving, the cached default, empty-roster recovery, keyboard focus after resizing and the desktop grade label in the Mingchuang skin.
 
 ## 学生答疑（AI Tutor）
 
@@ -354,6 +369,8 @@ The current contract is [ADR-0024](../../docs/adr/0024-vocabulary-continuous-dai
 The same routine checks the photo import in mobile WebKit and desktop Chromium with a loopback API. It measures the dialog's own scroll width and control bounds during upload, recognition, corrections, confirmation and recovery. The narrowest preview is 320 px. Set `VOCABULARY_SCREENSHOTS` to save the rendered states.
 
 ### Listening calendar and server dates
+
+After building the teacher frontend, run `node tests/frontend/teacher-listening.browser.cjs` with Playwright and Chromium. It serves the synthetic Daily fixture on loopback. The test covers the yesterday filter, keyboard date selection, a failed day and retry, long recording names, student navigation and focus on close at 390, 768 and 1280 pixels.
 
 Run `node --test tests/frontend/listening-calendar.test.cjs tests/frontend/textbook-audio.test.cjs tests/frontend/vocabulary-checkins.test.cjs tests/frontend/vocabulary-learning.test.cjs` after student frontend npm ci. Shared calendar tests execute the actual Vue script/template for both portal paths, date detail, separate passes, history exclusion, errors and stale students. Meter tests cover native wrap, skipped short recordings, final unsampled progress at pause/hide/stop/track change/student switch/unmount, and the original student/visit ownership of closing loop passes. Build both frontends. Server PostgreSQL and BFF permissions remain separate required checks; see [Student calendar](https://github.com/philfanzhou/Studia/blob/main/docs/modules/ListeningCalendar.md).
 

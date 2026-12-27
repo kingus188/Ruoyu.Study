@@ -18,7 +18,7 @@ Both portals present the [exam archive](src/user_portal/docs/modules/ExamArchive
 
 For manually graded papers, follow the [image reference checks](docs/release-and-deployment.md#manually-reviewed-exam-images) before importing results. Verify the review links through Emenda after the import.
 
-The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. Its first provider is Emenda.
+The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mcp.md) at `/mcp` on its existing listener. Its first provider is Emenda. The Portal owns the `portal_mcp` PostgreSQL schema for redeemed device grants. Configure `USER_MCP_DATABASE_CONNECTION_STRING` for migration and database-only recovery.
 
 ## 子项目清单
 
@@ -27,7 +27,7 @@ The User Portal hosts the [Ruoyu MCP server](src/user_portal/docs/Integration/Mc
 | 子项目 | 目录 | 职责 | 后端协议/端口 | 前端端口 | 数据库 | 后端入口 |
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理、作业编排、独立日常背单词设置与学生听课文日历；SignaCore 管理员管理端 `/teacher/console/`（ADR-0030：教师、错题与登录页激励语管理） | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/TeacherWebApi/Program.cs` |
-| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Emenda、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科、上传记录与登录页激励语） | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/WebApi/Program.cs` |
+| User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Emenda、教材录音学生授权、只读转发、匿名能力型字节转发、听课记录上报与日历展示、可选 AI Tutor recognize/明文 solve JSON 与学生端详细增量 chat，SSO 至教师门户；SignaCore 管理员管理端 `/console/`（独立会话，[ADR-0030](docs/adr/0030-portal-hosted-administration.md)：学生档案、关联账户、开放学科、上传记录与登录页激励语） | HTTP | :5173 | PostgreSQL `ruoyu_user_mcp` (device grants only, legacy file mode without an MCP connection) | `src/user_portal/backend/WebApi/Program.cs` |
 
 ### 共享库
 
@@ -201,6 +201,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_study_homework` | PostgreSQL | 作业数据 | Exercita |
 | `doctheca`（原 `ruoyu_study_doclibrary`） | PostgreSQL | 文档检索数据 | Doctheca（外部仓库；ADR-0012 迁出，数据库随产品更名 `doctheca`，数据主责归该仓库） |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
+| `ruoyu_user_mcp` (recommended name) | PostgreSQL | MCP device grants | User Portal |
 
 ## 部署概览
 

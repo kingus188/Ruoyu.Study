@@ -453,7 +453,7 @@ async function main() {
           ...archived, questionText: 'x'.repeat(220), explanation: null, studentAnswer: 'a'.repeat(512),
           imageUrls: [archiveImage + '&size=medium', '/sample-legacy-13.png']
         } } }))
-        await drawer.getByRole('button', { name: '重新读取' }).click()
+        await drawer.getByRole('button', { name: '重试' }).click()
         await drawer.getByText('a'.repeat(512), { exact: true }).waitFor()
         assert.equal(await drawer.locator('.image-counter').innerText(), '1 / 2')
         await drawer.locator('.nav-btn.next').click()

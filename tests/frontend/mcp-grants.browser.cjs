@@ -26,7 +26,7 @@ for (const width of [390, 1280]) {
         approvals.push(body)
         if (approveStatus !== 200) return route.fulfill({ status: approveStatus })
         if (body.code !== CODE) return route.fulfill({ status: 409 })
-        grants = [...grants, { id: 'new', studentId: body.studentId, tools: body.tools, deviceSuffix: body.code.slice(-4) }]
+        grants = [...grants.filter(g => g.id !== body.replaceGrantId), { id: 'new', pending: false, studentId: body.studentId, tools: body.tools, deviceSuffix: body.code.slice(-4) }]
         return route.fulfill({ json: { id: 'new' } })
       }
       if (request.method() === 'DELETE') {
@@ -122,6 +122,18 @@ for (const width of [390, 1280]) {
     assert.equal(approvals.at(-1).studentId, '22222222-2222-2222-2222-222222222222')
     assert.equal(approvals.at(-1).code, CODE)
     await fits()
+
+    // Reconnect reuses a single existing grant with locked scope.
+    await page.getByRole('button', { name: '重新连接', exact: true }).click()
+    await page.getByText(/请填写新配对码/).waitFor()
+    assert.ok(await page.getByLabel('错题原图').isDisabled())
+    assert.ok(await page.getByRole('radio', { name: /验收学生乙/ }).isDisabled())
+    await code.fill(CODE)
+    await page.getByRole('button', { name: '确认重新连接' }).click()
+    await page.getByRole('heading', { name: '已授权，请回到助手完成连接' }).waitFor()
+    assert.equal(approvals.at(-1).replaceGrantId, 'new')
+    assert.equal(approvals.at(-1).studentId, approvals.at(-2).studentId)
+    assert.deepEqual(approvals.at(-1).tools, approvals.at(-2).tools)
 
     // Revoking asks first, reports a failure, and only then removes the assistant.
     const revoke = page.getByRole('button', { name: /撤销授权：验收学生乙/ }), dialog = page.getByRole('dialog')

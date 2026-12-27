@@ -6,7 +6,7 @@ Current authority: [ADR-0024](../../../../../docs/adr/0024-vocabulary-continuous
 
 Homework list APIs exclude VocabularyPlan before counts and pagination, including legacy rows. Only Normal and PeriodicCheckIn appear in the student homework list. Vocabulary is reached and configured from the daily page. This supersedes the VocabularyPlan card description below; historical references stay stored.
 
-学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。页面沿用纸间主题与紧凑眉题。Each status group is one surface of list rows. A row shows the subject mark, the title with one meta line and the next step on the right: **去提交** for pending work (red once past its deadline), the score for reviewed work, otherwise a detail arrow. On phones a check-in row puts its seven days on a second line.
+学生端“作业”由 `App → RecordList → HomeworkList → HomeworkCard` 展示当前选中学生的作业。The page uses the shared page heading. Each status group is one surface of list rows. A row shows the subject mark, the title with one meta line and the next step on the right: **去提交** for pending work (a passed deadline is marked red on the meta line, not on the button), the score for reviewed work, otherwise a detail arrow. On phones a check-in row puts its seven days on a second line.
 
 ## 时间与状态筛选
 
@@ -17,7 +17,7 @@ Homework list APIs exclude VocabularyPlan before counts and pagination, includin
 - 日期缺失、无效、倒置、结束日期晚于今天或跨度超过 90 天时就地提示，保留之前有效的结果，不发送无界查询。
 - 不提供学科过滤、不加载学科筛选选项，也不继承错题页选中的学科；卡片仍显示其学科标签。
 - 状态筛选为全部、待提交、已提交、已批阅。按钮数量来自整个日期范围内当前学生的状态计数，不是当前页的卡片数量；分组标题数量表示本页该组卡片数。When the status counts show that a group has more cards on other pages, its header reads “本页 N · 共 M”, where M is that status count.不重复显示日期范围或总数汇总行。
-- The date range is one line above the status filter; its two shortcuts form one segmented control. The type switch (全部作业 / 普通作业 / 错题重练) ends the same line, and takes its own line on a tablet or phone. The status filter is four count tiles directly above the list. A zero count is muted and an unknown count shows a dash. A thin bar under **全部** shows the share of pending, submitted and reviewed work in the range. Empty status groups are not drawn.
+- The date range is one line above the status filter; its two shortcuts form one segmented control. The type switch (全部作业 / 普通作业 / 错题重练) ends the same line, and takes its own line on a phone. On a tablet or phone the two date fields fold behind a button that shows the current range. The status filter is a row of underline tabs directly above the list. A zero count is muted and an unknown count shows a dash. Empty status groups are not drawn.
 - 切换时间或状态回到第一页；翻页和提交后的刷新保留有效筛选。切换学生重置为最近 2 周和全部状态，关闭原学生详情；退出、切学生、重查和卸载取消旧请求并拒绝迟到结果。
 
 ## 作业导航角标

@@ -7,7 +7,9 @@
 “今日签到”, or a click on today in the calendar, expands a check-in panel inside the
 homework detail drawer. The student can take a photo or choose up to 9 from the
 album. Each photo is staged through `/api/image/upload-part` as soon as it is
-chosen. A failed photo can be retried in place or removed. “签到” stays disabled
+chosen. Photos can be enlarged, replaced and reordered as in
+[normal homework](./NormalHomeworkSubmission.md); a replacement is staged at once.
+A failed photo can be retried in place or removed. “签到” stays disabled
 until every photo is staged. If the sign-in fails, the photos are staged again
 before the next attempt. Verification:
 `node --test tests/frontend/student-homework-submit.test.cjs`.

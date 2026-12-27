@@ -22,11 +22,12 @@
 
       <!-- 普通作业 -->
       <span v-else class="hw-meta">
-        <span class="hw-status" :class="`status-${statusKey}`"><i aria-hidden="true"></i>{{ statusLabel }}<template v-if="imageCount"> · {{ imageCount }} 张图片</template></span>
-        <span v-if="!scoreText" class="hw-pill ip-tag grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
+        <!-- The group heading shows the status; the row keeps the word for screen readers and shows what was handed in. -->
+        <span class="hw-status" :class="`status-${statusKey}`" :data-bare="!imageCount || undefined"><span class="hw-status-name">{{ statusLabel }}<template v-if="imageCount"> · </template></span><template v-if="imageCount">{{ imageCount }} 张图片</template></span>
+        <span v-if="item.status === 1" class="hw-meta-item hw-deadline" :class="{ 'is-soon': dueSoon, 'is-overdue': overdue }">{{ deadlineText }}</span>
+        <span v-if="overdue" class="hw-pill ip-tag" data-tone="red">已过截止</span>
         <span class="hw-meta-tail">
-          <span v-if="item.status === 1" class="hw-meta-item hw-deadline" :class="{ 'is-soon': dueSoon }">{{ deadlineText }}</span>
-          <span v-if="overdue" class="hw-pill late ip-tag" data-tone="red">已过截止</span>
+          <span v-if="!scoreText" class="hw-meta-item grading-badge" :aria-label="`批阅方式：${gradingText}`">{{ gradingText }}</span>
           <span v-if="reviewedText" class="hw-meta-item">{{ reviewedText }}</span>
           <span class="hw-meta-item hw-time">{{ headTime }}</span>
         </span>
@@ -299,20 +300,20 @@ const handleClick = () => {
   border-radius: 50%;
   background: var(--color-border-hover);
 }
-/* Pills sit next to the fact they qualify without a dot between them. */
-.hw-meta > :first-child::before { display: none; }
-.hw-meta-tail > .hw-pill.late::before,
-.hw-meta > .hw-pill + .hw-pill::before { display: none; }
-.hw-meta-tail > .hw-pill.late { margin-left: 7px; }
+/* A pill sits next to the fact it qualifies without a dot between them. */
+.hw-meta > :first-child::before,
+.hw-meta > .hw-deadline + .hw-pill::before { display: none; }
+.hw-meta > .hw-deadline + .hw-pill { margin-left: 8px; }
 .hw-time { color: var(--color-text-muted); }
 
+.hw-deadline { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .hw-deadline.is-soon { color: var(--color-accent-yellow); font-weight: 600; }
+.hw-deadline.is-overdue { color: var(--color-accent-red); font-weight: 600; }
 
-.hw-status { gap: 6px; font-weight: 600; color: var(--color-text-secondary); }
-.hw-status i { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
-.hw-status.status-pending { color: var(--color-accent-yellow); }
-.hw-status.status-submitted { color: var(--color-accent-blue); }
-.hw-status.status-reviewed { color: var(--color-accent-green); }
+.hw-status { color: var(--color-text-secondary); }
+.hw-status-name,
+.hw-status[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hw-status[data-bare]::before { display: none; }
 
 /* Trail: the one next step for this row. */
 .hw-trail {
@@ -340,11 +341,6 @@ const handleClick = () => {
   box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition: background-color 0.2s var(--ease-out-quart);
 }
-.is-overdue .hw-cta { background: var(--color-accent-red); box-shadow: 0 1px 2px color-mix(in srgb, var(--color-accent-red) 30%, transparent); }
-@media (hover: hover) {
-  .homework-card.is-overdue:hover .hw-cta { background: color-mix(in srgb, var(--color-accent-red) 86%, black); }
-}
-
 .hw-link {
   display: inline-flex;
   align-items: center;
@@ -386,7 +382,7 @@ const handleClick = () => {
 }
 .checkin-day .wd {
   font-variant-numeric: tabular-nums;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   color: var(--color-text-muted);
 }
@@ -400,7 +396,7 @@ const handleClick = () => {
   background: var(--color-surface-subtle);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
+  font-size: 11px;
 }
 .checkin-day .d.ok {
   border-color: var(--color-accent-green-border);
@@ -453,7 +449,8 @@ const handleClick = () => {
     padding: 13px 14px 13px 12px;
   }
   .hw-mark { width: 40px; height: 40px; border-radius: 11px; font-size: 12px; align-self: start; margin-top: 1px; }
-  .hw-title { font-size: 15px; }
+  /* A long title takes a second line on a phone, where one line would hide what the work is. */
+  .hw-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .hw-meta { font-size: 11.5px; }
   .hw-meta { margin-left: -12px; }
   .hw-meta > *,

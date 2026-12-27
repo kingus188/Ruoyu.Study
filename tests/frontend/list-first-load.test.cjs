@@ -21,7 +21,7 @@ for (const file of ['src/teacher_portal/frontend/src/components/RecordList.vue',
 
 test('the teacher homework filter keeps blank count pills while the first page loads and a dash after a failed read', () => {
   const { template } = parts('src/teacher_portal/frontend/src/components/RecordList.vue')
-  assert.match(template, /<span class="status-filter-count">\{\{ !countsUnknown \? filter\.count : listError \? '–' : '' \}\}<\/span>/)
+  assert.match(template, /<span class="ip-tab-count"[^>]*>\{\{ !tabsUnknown \? filter\.count : listError \|\| practiceOnly \? '–' : '' \}\}<\/span>/)
 })
 
 test('the student archive counts as loading from before its open-subject read', () => {

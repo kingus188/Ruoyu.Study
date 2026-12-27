@@ -40,21 +40,29 @@
 }
 .teacher-task-drawer .task-button svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .teacher-task-drawer .task-button--primary { min-width: 136px; border-color: var(--color-brand); background: var(--color-brand); color: var(--color-surface-elevated); box-shadow: var(--shadow-rest); }
-.teacher-task-drawer .task-button--primary:hover:not(:disabled) { background: var(--color-brand-light); border-color: var(--color-brand-light); }
+@media (hover: hover) {
+  .teacher-task-drawer .task-button--primary:hover:not(:disabled) { background: var(--color-brand-light); border-color: var(--color-brand-light); }
+}
 .teacher-task-drawer .task-button--secondary { border-color: var(--color-border); background: var(--color-surface-elevated); color: var(--color-text-secondary); }
-.teacher-task-drawer .task-button--secondary:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface); }
+@media (hover: hover) {
+  .teacher-task-drawer .task-button--secondary:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-surface); }
+}
 .teacher-task-drawer .task-button--danger { border-color: var(--color-accent-red-border); background: var(--color-surface-elevated); color: var(--color-accent-red); }
-.teacher-task-drawer .task-button--danger:hover:not(:disabled) { background: var(--color-accent-red-bg); }
+@media (hover: hover) {
+  .teacher-task-drawer .task-button--danger:hover:not(:disabled) { background: var(--color-accent-red-bg); }
+}
 .teacher-task-drawer .task-button--compact { min-width: 0; padding: 9px 12px; font-size: 13px; gap: 6px; }
 .teacher-task-drawer .task-button:active:not(:disabled) { box-shadow: inset 0 1px 3px color-mix(in srgb, var(--color-text-primary) 12%, transparent); }
 .teacher-task-drawer .task-button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-.teacher-task-drawer .task-button:disabled { opacity: .48; box-shadow: none; cursor: not-allowed; }
+.teacher-task-drawer .task-button:is(:disabled, [aria-disabled="true"]) { opacity: .48; box-shadow: none; cursor: not-allowed; }
 .task-button-spinner { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; border-radius: 50%; animation: task-button-spin .8s linear infinite; }
 .teacher-task-drawer .task-secondary-action { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); }
 .task-secondary-action h3 { margin: 0 0 5px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
 .task-secondary-action p { margin: 0; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.6; }
 .task-dialog-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .task-dialog-pager > span { color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* From 768px the dialog sits in the middle of the page, so there is no sheet to drag away. */
+@media (min-width: 768px) { .teacher-task-drawer.drawer-container > .drawer-handle { display: none; } }
 @keyframes task-button-spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
   .teacher-task-drawer.drawer-container { --drawer-inset: 20px; }

@@ -51,7 +51,7 @@ for (const teacher of [false, true]) {
     await page.getByLabel('分析版本').selectOption('1')
     await page.locator('.analysis-archive [role=alert]').waitFor()
     assert.equal(await page.getByLabel('分析版本').inputValue(), '2')
-    await page.getByRole('button', { name: '重新加载', exact: true }).click()
+    await page.getByRole('button', { name: '重试', exact: true }).click()
     await page.getByLabel('分析版本').locator('option:checked[value="1"]').waitFor({ state: 'attached' })
     await page.getByText('首次分析', { exact: true }).waitFor()
     const download = page.waitForEvent('download')

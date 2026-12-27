@@ -12,7 +12,7 @@
     :refresh-page="refreshPage"
     :is-authenticated="isLoggedIn"
     :student-name="selectedStudent?.name || ''"
-    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :student-sub="currentGrade"
     :can-switch="students.length > 1"
     :student-menu-open="showStudentSelector"
     :hide-student-switch="activeTab === 'vocabulary' || students.length === 0"
@@ -37,9 +37,16 @@
         :student-id="selectedStudent.id" :name="selectedStudent.name" :fetcher="apiFetch" :launch="agentLaunch"
         :subjects="teacherSubjects" :labels="SUBJECT_NAMES" :active-subject="selectedSubject" @subject="setSelectedSubject" />
       <CollectionHeader v-if="activeTab === 'mistakes'" v-model="collection" />
-      <template v-if="activeTab === 'mistakes' && collection === 'reports'">
-        <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看学情分析</button>
-        <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
+      <div v-if="!selectedStudent && (activeTab === 'mistakes' || activeTab === 'homework')" class="ip-page">
+        <div v-if="activeTab === 'homework'" class="page-overline">
+          <h1 class="cn">作业与批阅</h1>
+          <span lang="en">HOMEWORK</span>
+        </div>
+        <EmptyState icon="people" title="暂无可选学生" description="请刷新页面重试，或检查账号是否已关联学生。"
+          action-text="如何关联" @action="openStudentSelector" />
+      </div>
+      <template v-else-if="activeTab === 'mistakes' && selectedStudent && collection === 'reports'">
+        <p v-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
         <AnalysisReports v-else ref="reports" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join(), authToken].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch"
           :teacher-subjects="teacherSubjects" :initial-subject="selectedSubject" @subject="setSelectedSubject">
@@ -49,9 +56,8 @@
           </template>
         </AnalysisReports>
       </template>
-      <template v-else-if="activeTab === 'mistakes' && collection === 'exams'">
-        <button v-if="!selectedStudent" class="ip-panel" type="button" @click="openStudentSelector">选择学生后查看考试档案</button>
-        <p v-else-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
+      <template v-else-if="activeTab === 'mistakes' && selectedStudent && collection === 'exams'">
+        <p v-if="!teacherSubjects.length" class="ip-page">暂无任教学科</p>
         <!-- A same-account token renewal during autosave must keep the editor mounted. -->
         <ExamBrowser v-else ref="exams" :key="[userInfo?.userId, selectedStudent.id, teacherSubjects.join()].join(':')"
           :student-id="selectedStudent.id" :fetcher="apiFetch" :teacher-subjects="teacherSubjects"
@@ -70,7 +76,7 @@
       <div v-else-if="activeTab === 'homework'" class="ip-page">
         <div class="page-overline-row">
           <div class="page-overline">
-            <span class="cn">作业与批阅</span>
+            <h1 class="cn">作业与批阅</h1>
             <span lang="en">HOMEWORK</span>
           </div>
           <button type="button" class="head-action" @click="homeworkList?.openCreateTask()">
@@ -87,7 +93,7 @@
       <div v-else-if="activeTab === 'vocabulary'" class="ip-page" :class="{ 'rizhi-page rizhi-board': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="班级日常" eyebrow-en="CLASS JOURNAL" title="班级日常" sub="全班每日学习：昨天谁完成了，谁需要提醒。" tone="dai" />
         <div v-else class="page-overline">
-          <span class="cn">每日学习 · 全班</span>
+          <h1 class="cn">每日学习 · 全班</h1>
           <span lang="en">DAILY</span>
         </div>
         <DailyBoard ref="daily" />
@@ -96,7 +102,7 @@
       <div v-else-if="activeTab === 'me'" class="ip-page" :class="{ 'rizhi-page': rizhi }">
         <RizhiPageHead v-if="rizhi" eyebrow="教师账号" eyebrow-en="ACCOUNT" title="我的" sub="账号、学生与显示偏好" tone="dai" />
         <div v-else class="page-overline">
-          <span class="cn">教师账号</span>
+          <h1 class="cn">我的</h1>
           <span lang="en">ACCOUNT</span>
         </div>
         <ProfilePanel
@@ -148,6 +154,8 @@ import { useWorkspace } from '@shared/composables/useWorkspace'
 import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
+import { studentGrades } from '@shared/utils/studentDisplay'
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAgentContext } from '@shared/composables/useAgentContext'
@@ -305,6 +313,8 @@ watch(isLoggedIn, loggedIn => {
 
 watch(() => [isLoggedIn.value, selectedStudent.value?.id, selectedSubject.value] as const, () => { void refreshBadges(activeTab.value !== 'homework') }, { immediate: true })
 
+const currentGrade = computed(() => selectedStudent.value ? studentGrades(students.value).get(selectedStudent.value.id) ?? '' : '')
+
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)
   if (target) selectStudent(target)
@@ -324,9 +334,10 @@ watch(isLoggedIn, (signedIn) => {
 
 <style scoped>
 /* 日知 skin: the class board takes a context column on a wide desktop, so its page runs wider. */
+:global(.portal-shell:has(.rizhi-board)) { --portal-column: 1320px; }
 .ip-page.rizhi-board { max-width: 1320px; }
-
-.page-overline-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+/* DailyBoard supplies the reporting date from the service. A local date could disagree across time zones. */
+.rizhi-board :deep(.rizhi-head-date) { display: none; }
 
 .head-action {
   display: inline-flex;
@@ -345,6 +356,11 @@ watch(isLoggedIn, (signedIn) => {
   transition: background 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart);
 }
 
+/* 34px to the eye, 44px to a finger. */
+@media (pointer: coarse) {
+  .head-action { position: relative; }
+  .head-action::after { content: ""; position: absolute; inset: -5px 0; }
+}
 .head-action:hover {
   background: var(--color-brand-light);
   transform: translateY(-1px);
@@ -353,6 +369,12 @@ watch(isLoggedIn, (signedIn) => {
 .head-action:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+/* A narrow phone keeps 新建任务 on the heading's line by dropping the decorative label. */
+@media (max-width: 389px) {
+  .page-overline-row .page-overline::before,
+  .page-overline-row .page-overline [lang="en"] { display: none; }
 }
 
 .app-tip {
