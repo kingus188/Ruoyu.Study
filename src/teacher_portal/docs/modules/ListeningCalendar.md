@@ -8,7 +8,7 @@ Selecting a date takes priority over an automatic month refresh. On short phones
 
 If a student finishes listening between requests, the latest daily response updates the calendar's time and check-in result. The roster uses the newly read days for the same student, including the status that controls reminder availability. A recovered calendar can restore a missing roster row when it covers all eight reporting dates. Otherwise the board requests the roster again.
 
-If the reporting date changes between the month and day responses, the board refreshes the roster and requests the month again. If the dates still disagree, the calendar offers a retry. A keyboard user can retry a failed month or page request directly from 重试.
+If the reporting date changes between the month and day responses, the board refreshes the roster and requests the month again. While opening 昨天未达标, it recalculates yesterday from the day response before requesting that month. An explicit date selection stays on the day the teacher chose. If the dates still disagree, the calendar offers a retry. A keyboard user can retry a failed month or page request directly from 重试.
 
 During automatic refresh the calendar keeps keyboard focus on the refresh and month controls. If the new daily totals conflict with the open details, the calendar immediately drops the old details. A failed detail request leaves the latest calendar status visible. Closing the drawer brings the original student back into view even after the roster has been reordered.
 

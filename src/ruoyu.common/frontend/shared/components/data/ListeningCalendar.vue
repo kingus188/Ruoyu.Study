@@ -206,6 +206,7 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   if (body?.success !== true || typeof body.data?.studentId !== 'string' || body.data.studentId.toLowerCase() !== props.studentId.toLowerCase()) throw new Error()
   return body.data as T
 }
+const previousDay = (today: string) => new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
 async function load(month?: string, background = false, expectedToday?: string) {
   requestedMonth.value = month
   request?.abort(); const epoch = generation, controller = request = new AbortController()
@@ -217,8 +218,9 @@ async function load(month?: string, background = false, expectedToday?: string) 
     if (epoch !== generation || controller.signal.aborted) return
     if ((month && data.month !== month) || (expectedToday && data.today !== expectedToday)) throw new Error()
     // The roster's yesterday is a hint for the first month request. The server may have crossed midnight.
-    if (props.teacher && !calendar.value && props.initialDate && selectedDate.value) {
-      const yesterday = new Date(Date.parse(data.today) - 86_400_000).toISOString().slice(0, 10)
+    const openingYesterday = !!(props.teacher && !calendar.value && props.initialDate && selectedDate.value)
+    if (openingYesterday) {
+      const yesterday = previousDay(data.today)
       selectedDate.value = yesterday
       if (!yesterday.startsWith(data.month)) {
         await load(yesterday.slice(0, 7), false, data.today)
@@ -228,7 +230,7 @@ async function load(month?: string, background = false, expectedToday?: string) 
     calendar.value = data
     if (props.teacher) emit('calendarRead', data)
     const date = selectedDate.value && selectedDate.value.slice(0, 7) === data.month ? selectedDate.value : data.today.slice(0, 7) === data.month ? data.today : data.days.find(d => d.state !== 'noData' && d.state !== 'future')?.date
-    if (open.value && date) void select(date, selectedDate.value === date ? page.value : 1, background)
+    if (open.value && date) void select(date, selectedDate.value === date ? page.value : 1, background, openingYesterday)
   } catch {
     if (epoch !== generation || controller.signal.aborted) return
     if (background) rememberReadingPosition()
@@ -304,7 +306,7 @@ async function changePage(nextPage: number) {
     }
   }
 }
-async function select(date: string, nextPage = 1, background = false) {
+async function select(date: string, nextPage = 1, background = false, openingYesterday = false) {
   detailRequest?.abort(); const epoch = generation, token = ++sequence, controller = detailRequest = new AbortController()
   if (date !== selectedDate.value || nextPage !== page.value) interruptedScroll = undefined
   selectedDate.value = date; page.value = nextPage; detailError.value = ''
@@ -323,9 +325,10 @@ async function select(date: string, nextPage = 1, background = false) {
     if (data.date !== date || data.page !== nextPage) throw new Error()
     if (epoch !== generation || token !== sequence || controller.signal.aborted) return
     if (props.teacher && calendar.value && data.today !== calendar.value.today) {
-      // Midnight between the two reads. Reopen this date only after the month agrees with the service.
+      // Only the initial yesterday filter is relative. Preserve a date the teacher explicitly selected.
       emit('reportingDateChanged')
-      await load(calendar.value.month, false, data.today)
+      if (openingYesterday) selectedDate.value = previousDay(data.today)
+      await load(selectedDate.value.slice(0, 7), false, data.today)
       return
     }
     details.value = data

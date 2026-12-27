@@ -73,6 +73,31 @@ test('opening the yesterday filter after midnight uses the latest service date e
   }
 })
 
+test('yesterday follows midnight between the first month and day reads, including a month change', async () => {
+  for (const [before, after, hint] of [
+    ['2026-10-17', '2026-10-18', '2026-10-16'],
+    ['2026-11-01', '2026-11-02', '2026-10-31'],
+  ]) {
+    let months = 0
+    const p = page(true, (url, options, id) => {
+      if (url.includes('/days/')) {
+        const date = url.match(/\d{4}-\d{2}-\d{2}/)[0]
+        return reply({ ...detail(id, date), today: after, listenedMs: 0, completed: false, totalCount: 0, items: [] })
+      }
+      const month = new URL(url, 'http://fixture').searchParams.get('month')
+      const days = [hint, before].filter(date => date.startsWith(month))
+        .map(date => ({ date, state: 'missed', listenedMs: 0, completed: false }))
+      return reply({ ...calendar(id), today: ++months === 1 ? before : after, month, days })
+    }, hint)
+    await flush()
+    assert.equal(months, 2)
+    assert.equal(p.ui.calendar.value.month, before.slice(0, 7))
+    assert.equal(p.ui.details.value.date, before)
+    assert.match(await p.html(), /· 昨天/)
+    p.dispose()
+  }
+})
+
 test('a teacher selection takes priority over a slow automatic refresh', async () => {
   const pending = Promise.withResolvers()
   let months = 0
