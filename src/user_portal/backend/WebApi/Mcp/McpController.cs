@@ -8,12 +8,17 @@ namespace WebApi.Mcp;
 
 [ApiController, Authorize, Route("api/mcp"), RequestSizeLimit(8192)]
 public sealed class McpController(McpGrants grants, StudentAuthorizationService students,
-    EmendaServiceOptions emenda, TimeProvider clock, IConfiguration config) : ControllerBase
+    EmendaServiceOptions emenda, TimeProvider clock, IConfiguration config, IHttpClientFactory clients) : ControllerBase
 {
     public sealed record Approval(string Code, string StudentId, string[] Tools, Guid? ReplaceGrantId = null);
     public sealed record Redemption(string Code, string Device);
     private bool Enabled => emenda.Enabled && emenda.CanUpload && !string.IsNullOrWhiteSpace(config["MistakeService:ApiKey"]);
     private string Owner => StudentAuthorizationService.GetAccountId(User)!;
+    private string? Phone => User.FindFirst("phone")?.Value ?? User.FindFirst("phone_number")?.Value;
+    private Task<TeacherMembership?> ExamStaffAsync(CancellationToken ct) =>
+        Enabled && ExamOperations.Enabled(config) ?
+            TeacherMembership.ReadMcpAsync(clients, Owner, Phone, config["MistakeService:ApiKey"], ct) :
+            Task.FromResult<TeacherMembership?>(null);
 
     [AllowAnonymous, HttpPost("device")]
     public async Task<IResult> BeginAsync(CancellationToken ct)
@@ -46,14 +51,17 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
     {
         if (!Enabled) return StatusCode(503);
         if (string.IsNullOrWhiteSpace(request.StudentId) || request.Code.Length != 12
-            || request.Tools.Length == 0 || request.Tools.Any(tool => !EmendaTools.Names.Contains(tool))
+            || request.Tools.Length == 0 || request.Tools.Any(tool =>
+                !EmendaTools.Names.Contains(tool) && ExamOperations.Find(tool) == null)
             || request.Tools.Distinct().Count() != request.Tools.Length) return BadRequest();
         if (!long.TryParse(User.FindFirst("exp")?.Value, out var exp) || exp <= clock.GetUtcNow().ToUnixTimeSeconds())
             return Unauthorized();
         var student = await students.ValidateAsync(User, request.StudentId, ct);
         if (student == null) return Forbid();
-        var phone = User.FindFirst("phone")?.Value ?? User.FindFirst("phone_number")?.Value;
-        var grant = new McpGrants.Grant(request.ReplaceGrantId ?? Guid.NewGuid(), Owner, student, phone, request.Tools, request.Code[^4..]);
+        if (request.Tools.Any(t => ExamOperations.Find(t) != null) &&
+            (!Guid.TryParse(student, out var id) || id == Guid.Empty ||
+             !ExamOperations.Eligible(await ExamStaffAsync(ct), Owner))) return Forbid();
+        var grant = new McpGrants.Grant(request.ReplaceGrantId ?? Guid.NewGuid(), Owner, student, Phone, request.Tools, request.Code[^4..]);
         return await grants.ApproveAsync(request.Code, grant, request.ReplaceGrantId.HasValue, ct) ? Ok(new { grant.Id }) : Conflict();
     }
 
@@ -61,6 +69,7 @@ public sealed class McpController(McpGrants grants, StudentAuthorizationService 
     public async Task<IActionResult> ListAsync(CancellationToken ct) => Ok(new
     {
         enabled = Enabled,
+        examOperations = ExamOperations.For(await ExamStaffAsync(ct), Owner),
         grants = (await grants.ListAsync(Owner, ct)).Select(g => new { g.Id, g.StudentId, g.Tools, g.DeviceSuffix, g.Pending })
     });
 

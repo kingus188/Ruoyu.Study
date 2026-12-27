@@ -797,3 +797,7 @@ The eligible learner's 收录 page exposes 学习问答. The dialog uses the por
 ## Exam report reading
 
 Classified papers in 考试档案 use the [shared report reader](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#exam-report-reader). 试卷分析 shows authorized published versions and labels changes since publication. 关联错题 shows confirmed corrections from this paper. Families retain the existing results and mistake detail actions under 原卷与批注. Draft and publication actions are unavailable to families.
+
+## Optional exam permissions on MCP consent
+
+For eligible teachers the [exam consent policy](../../docs/Integration/Mcp.md#exam-operation-consent-and-delegation-v1) supplies separate read and write choices. All exam permissions start unchecked. 全部允许 in the read-only group only toggles the four original scopes. Changing the learner clears exam choices. The visible summary names the learner and every selected operation. Reconnection retains the exact learner and scopes.

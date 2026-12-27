@@ -217,9 +217,12 @@ public class AuthController : PortalSsoControllerBase
     {
         if (!request.IsValid(config["MistakeService:ApiKey"], Request.Headers[McpMembershipRequest.Header].ToString()))
             return Unauthorized();
-        var isTeacher = _teacherDb.IsTeacherByUserId(request.UserId)
+        var assigned = _teacherDb.IsTeacherByUserId(request.UserId);
+        var isTeacher = assigned
             || (!string.IsNullOrWhiteSpace(request.Phone) && _teacherDb.IsTeacherByPhone(request.Phone));
-        return Ok(new { isTeacher, studentPortalEnabled = isTeacher && _teacherDb.HasStudentPortalAccess(request.UserId) });
+        // Phone-based compatibility never conveys the authority to delegate a subject.
+        var subjects = assigned ? _teacherDb.GetSubjectsByUserId(request.UserId).Distinct().Order().ToArray() : [];
+        return Ok(new { isTeacher, subjects, studentPortalEnabled = isTeacher && _teacherDb.HasStudentPortalAccess(request.UserId) });
     }
 
     [HttpGet("check-teacher")]

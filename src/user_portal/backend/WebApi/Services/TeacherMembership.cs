@@ -7,6 +7,7 @@ namespace WebApi.Services;
 
 internal sealed record TeacherMembership(bool IsTeacher, bool StudentPortalEnabled)
 {
+    internal int[] Subjects { get; init; } = [];
     public static async Task<TeacherMembership?> ReadAsync(IHttpClientFactory clients, string userId, string? phone,
         string authorization, CancellationToken ct)
     {
@@ -40,7 +41,11 @@ internal sealed record TeacherMembership(bool IsTeacher, bool StudentPortalEnabl
             if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("isTeacher", out var value)) return null;
             if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
             var enabled = result.TryGetProperty("studentPortalEnabled", out var grant) && grant.ValueKind == JsonValueKind.True;
-            return new(value.GetBoolean(), value.GetBoolean() && enabled);
+            var subjects = value.GetBoolean() && result.TryGetProperty("subjects", out var list) &&
+                list.ValueKind == JsonValueKind.Array && list.GetArrayLength() <= 9 &&
+                list.EnumerateArray().All(s => s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out var id) && id is >= 1 and <= 9)
+                ? list.EnumerateArray().Select(s => s.GetInt32()).Distinct().Order().ToArray() : [];
+            return new(value.GetBoolean(), value.GetBoolean() && enabled) { Subjects = subjects };
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or JsonException or OperationCanceledException)
         {

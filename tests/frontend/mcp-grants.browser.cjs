@@ -36,7 +36,10 @@ for (const width of [390, 1280]) {
       }
       await listGate
       if (listFails) return route.fulfill({ status: 503 })
-      return route.fulfill({ json: { enabled: true, grants } })
+      return route.fulfill({ json: { enabled: true, grants, examOperations: [
+        { name: 'emenda_save_exam_report', label: '保存报告草稿', writes: true },
+        { name: 'emenda_publish_exam_report', label: '向学生发布报告', writes: true },
+      ] } })
     })
     const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll')
 
@@ -95,6 +98,12 @@ for (const width of [390, 1280]) {
     assert.deepEqual(approvals.at(-1).tools, ['mistake_summary'])
     assert.equal(approvals.at(-1).studentId, '11111111-1111-1111-1111-111111111111')
 
+    await page.getByRole('button', { name: '全部允许' }).click()
+    assert.equal(await page.getByLabel('保存报告草稿').isChecked(), false)
+    assert.equal(await page.getByLabel('向学生发布报告').isChecked(), false)
+    await page.getByRole('button', { name: '只留统计' }).click()
+    await page.getByLabel('保存报告草稿').check()
+    assert.equal(await page.getByLabel('向学生发布报告').isChecked(), false)
     await page.getByLabel('错题原图').check()
     await page.getByRole('button', { name: '一并允许列表' }).click()
     assert.ok(await page.getByLabel('错题列表').isChecked())
