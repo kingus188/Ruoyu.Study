@@ -305,6 +305,7 @@ app.UseLoginOptionsNoStore();
 app.UseAdminConsole();
 app.UsePortalSessions();
 app.UseMiddleware<McpAccessMiddleware>();
+app.UseMiddleware<SkillProtocol>();
 app.UseAgentContext();
 app.UseAuthentication();
 app.UseAuthorization();

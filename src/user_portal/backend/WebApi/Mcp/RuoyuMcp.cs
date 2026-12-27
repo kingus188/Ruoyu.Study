@@ -36,6 +36,9 @@ internal static class RuoyuMcp
     internal static void AddRuoyuMcp(this IServiceCollection services)
     {
         services.AddSingleton<McpGrants>();
+        services.AddSingleton<SkillDirectory>();
+        services.AddSingleton(new SkillPackage.Policy("emenda", "emenda-mistake-summary", "1.0.0",
+            "a6dc4e599447a9216c0606f62933b0b8648319f86499fa1716125c3083cb4c13", ["mistake_summary"]));
         services.AddSingleton<ProviderRouter>(sp =>
         {
             var providers = sp.GetServices<IReadProvider>().ToList();
@@ -73,14 +76,26 @@ internal static class RuoyuMcp
                     var grant = http?.Features.Get<McpGrants.Grant>();
                     var result = await next(context, ct);
                     if (Router(http) is { } router)
-                        return await router.ListAsync(Access(http), result.Tools, context.Params?.Cursor, ct);
+                    {
+                        var visible = await router.ListAsync(Access(http), result.Tools, context.Params?.Cursor, ct);
+                        if (Skills(http) is { } skills &&
+                            (await skills.AvailableAsync(Access(http), visible.Tools, ct)).Length > 0)
+                            foreach (var tool in SkillDirectory.Fallback) visible.Tools.Add(tool);
+                        return visible;
+                    }
                     return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
                 });
                 filters.AddCallToolFilter(next => async (context, ct) =>
                 {
                     var http = context.Services?.GetRequiredService<IHttpContextAccessor>().HttpContext;
                     if (Router(http) is { } router && context.Params is { } request)
+                    {
+                        if (Skills(http) is { } skills)
+                            return SkillDirectory.Fallback.Any(t => t.Name == request.Name)
+                                ? await skills.FallbackAsync(Access(http), request, ct)
+                                : await skills.InvokeAsync(Access(http), request, ct);
                         return await router.InvokeAsync(Access(http), request, ct);
+                    }
                     return await next(context, ct);
                 });
             });
@@ -92,4 +107,8 @@ internal static class RuoyuMcp
 
     private static ProviderAccess Access(HttpContext? http) =>
         http?.Features.Get<ProviderAccess>() ?? throw new ModelContextProtocol.McpException("Access denied.");
+
+    private static SkillDirectory? Skills(HttpContext? http) =>
+        http?.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Mcp:Skills") == true
+            ? http.RequestServices.GetRequiredService<SkillDirectory>() : null;
 }

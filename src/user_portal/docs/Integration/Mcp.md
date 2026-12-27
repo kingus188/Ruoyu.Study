@@ -35,6 +35,20 @@ On every request the portal checks device, account linkage and current teacher m
 
 Provider adapters must enforce applicable role, subject and resource checks during authorization. The v1 read router accepts UUIDs and bounded or nullable integers from reviewed schemas. Keep other shapes unavailable until the validator supports them. Audit lines record correlation and grant identifiers, admitted names, contract version, outcome and duration. Never log raw arguments or upstream errors.
 
+## Optional Skills over MCP
+
+Use a provider that serves approved teaching resources and enable both `Mcp__ProviderDiscovery=true` and `Mcp__Skills=true` on the User Portal. Restart the process. Both switches default to off. Keep the same bearer and public `/mcp` connection. A user needs all the grants listed by a package, including `mistake_summary` for the first [Emenda release](https://github.com/philfanzhou/Emenda/tree/06c483d/src/Host/Mcp/Skills/emenda-mistake-summary).
+
+- **Native hosts** follow the [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) with [per-request HTTP metadata](https://modelcontextprotocol.io/specification/draft/basic/transports/streamable-http) for revision `2026-07-28`. Use `server/discover`, inspect `io.modelcontextprotocol/skills`, then use `skills/list`, `skills/get` by entry URI and `resources/read` on exact listed URIs. No directory reads are advertised. This adapter handles the listed modern methods separately from the SDK’s legacy initialization.
+- **Tool-only hosts** initialize normally, call `list_skills` and take the manifest SHA-256 from `_meta["ruoyu.study/release"].sha256`. Pass the exact `uri` and that `sha256` to `get_skill` or `get_skill_reference`. Refresh the list if the release changed. A host must decide whether to activate the instructions it reads.
+- **Local hosts** install the complete Emenda skill directory. Compare its manifest SHA-256 and version with the remote entry at the beginning of a run. Keep the same release throughout the workflow. A local installation changes no permissions.
+
+The gateway pins provider, package name, version, required grants and manifest digest in reviewed policy. It verifies the manifest and UTF-8 contents on each lookup. There is no shared content cache. Responses are private with zero lifetime, and the single-page skill catalog rejects cursors. If a provider ships an incompatible bundle, its skill disappears until the matching policy is admitted. Other packages and mistake readers remain independent.
+
+For a skill run, copy the entry’s `_meta["ruoyu.study/release"]` object into the same field on each `tools/call` request. Both transports check its version, digest, granted capabilities and current availability before forwarding. A stale pin returns an explicit incompatibility error. Existing unpinned family reads still work. No writes are enabled by this release.
+
+To exercise the exact Emenda release, set `RUOYU_TEST_SUMMARY_PACKAGE` to its absolute built package directory and run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~McpGatewayTests`. Without the variable the tests use a synthetic package.
+
 ## Device protocol
 
 1. The agent sends an empty POST to /api/mcp/device. Display the 12-character code and keep the device secret private. Pending requests expire after five minutes.

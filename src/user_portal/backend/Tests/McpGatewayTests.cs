@@ -43,15 +43,18 @@ public sealed class McpGatewayTests
         }
         using var signing = new EmendaBoundaryTests.SigningConfiguration();
         using var upstream = new EmendaHandler(discovery);
+        bool skills = discovery && !teacherWithoutStudentAccess;
         using var factory = fixture.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new McpGrants(TimeProvider.System, directory.Path));
             services.AddSingleton(signing.Options);
+            if (skills && upstream.Package.Policy.Name == "emenda-exercise") services.AddSingleton(upstream.Package.Policy);
             services.AddSingleton(_ => new EmendaStudentAssertionSigner(signing.Options));
             services.AddHttpClient(McpAccessMiddleware.ClientName).ConfigurePrimaryHttpMessageHandler(() => upstream);
         }));
         factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["MistakeService:ApiKey"] = "fixture-key";
         factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Mcp:ProviderDiscovery"] = discovery.ToString();
+        factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Mcp:Skills"] = skills.ToString();
         using var human = factory.CreateClient();
         using var agent = factory.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -104,8 +107,10 @@ public sealed class McpGatewayTests
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(options, agent), cancellationToken: ct);
         Assert.Equal("ruoyu", client.ServerInfo.Name);
         var listed = await client.ListToolsAsync(cancellationToken: ct);
-        Assert.Equal(tools.Order(), listed.Select(t => t.Name).Order());
+        var expected = skills ? tools.Concat(SkillDirectory.Fallback.Select(t => t.Name)) : tools;
+        Assert.Equal(expected.Order(), listed.Select(t => t.Name).Order());
         Assert.All(listed, tool => Assert.DoesNotContain("studentId", tool.JsonSchema.ToString()));
+        if (skills) await upstream.Package.CompareAsync(agent, client, ct);
         var requests = upstream.Requests;
         Assert.Equal(discovery, requests > 0);
         Assert.True((await client.CallToolAsync("list_mistakes", cancellationToken: ct)).IsError);
@@ -169,6 +174,7 @@ public sealed class McpGatewayTests
 
     private sealed class EmendaHandler(bool discovery) : HttpMessageHandler
     {
+        public SkillFixture Package { get; } = new();
         public int Requests;
         public Guid ImageId { get; private set; }
 
@@ -191,8 +197,18 @@ public sealed class McpGatewayTests
             object result;
             if (rpc.GetProperty("method").GetString() == "initialize")
             {
-                result = new { protocolVersion = parameters.GetProperty("protocolVersion"), capabilities = new { tools = new { } },
+                result = new { protocolVersion = parameters.GetProperty("protocolVersion"), capabilities = new { tools = new { }, resources = new { } },
                     serverInfo = new { name = "test-emenda", version = "1" } };
+            }
+            else if (rpc.GetProperty("method").GetString() == "resources/list")
+            {
+                Assert.Equal("resources/list", operation);
+                result = Package.Resources();
+            }
+            else if (rpc.GetProperty("method").GetString() == "resources/read")
+            {
+                Assert.Equal("resources/read", operation);
+                result = Package.Read(parameters.GetProperty("uri").GetString()!);
             }
             else if (rpc.GetProperty("method").GetString() == "tools/list")
             {
