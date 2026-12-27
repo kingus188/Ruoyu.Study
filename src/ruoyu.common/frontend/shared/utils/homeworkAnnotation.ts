@@ -66,8 +66,43 @@ export const parseAnnotationDocument = (documentJson?: string | null): Annotatio
   }
 }
 
+/** Undoing the last mark leaves an empty record behind, which is not an annotated picture. */
+export const hasAnnotationMarks = (documentJson?: string | null) => parseAnnotationDocument(documentJson).marks.length > 0
+const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1).map(([key, item]) => [key, canonical(item)])
+  : value
+/** The same marks, however the stored JSON is spaced and ordered. */
+export const sameAnnotationDocument = (a?: string | null, b?: string | null) =>
+  JSON.stringify(canonical(parseAnnotationDocument(a).marks)) === JSON.stringify(canonical(parseAnnotationDocument(b).marks))
+
 export const defaultAnnotationFontSize = .035
 export const annotationFont = (size: number) => `600 ${size}px sans-serif`
+
+/** Lines of a text mark sit this far apart, as a share of the font size. */
+export const annotationLineHeight = 1.25
+/** The lines a text mark is drawn in; a break is stored as a newline that adds nothing to the words. */
+export const annotationTextLines = (text?: string) => (text ?? '').split('\n')
+/** The words of a text mark for reading, without the breaks that keep it on the picture. */
+export const annotationPlainText = (text?: string) => annotationTextLines(text).join('')
+/**
+ * Breaks a note into lines that fit. Latin words stay whole while they fit a line, and closing
+ * punctuation never starts one. Joining the lines gives the text back unchanged.
+ */
+export const wrapAnnotationText = (text: string, fits: (line: string) => boolean): string[] => {
+  const closing = '，。！？；：、）》」』”’…'
+  const lines: string[] = []
+  let line = ''
+  const add = (part: string) => {
+    if (!line || fits((line + part).trimEnd())) line += part
+    else { lines.push(line); line = part }
+  }
+  for (const part of text.match(new RegExp(`(?:[!-~]+ *|[^!-~])[${closing}]*`, 'gu')) ?? []) {
+    if (fits(part.trimEnd())) add(part)
+    else for (const char of part) add(char)
+  }
+  if (line) lines.push(line)
+  return lines
+}
 
 export const drawAnnotationMark = (
   ctx: CanvasRenderingContext2D,
@@ -110,9 +145,12 @@ export const drawAnnotationMark = (
     if (options.textHalo) {
       ctx.lineWidth = fontSize * .16
       ctx.strokeStyle = '#fff'
-      ctx.strokeText(mark.text ?? '', x, y)
     }
-    ctx.fillText(mark.text ?? '', x, y)
+    annotationTextLines(mark.text).forEach((line, index) => {
+      const lineY = y + index * fontSize * annotationLineHeight
+      if (options.textHalo) ctx.strokeText(line, x, lineY)
+      ctx.fillText(line, x, lineY)
+    })
   }
   ctx.restore()
 }

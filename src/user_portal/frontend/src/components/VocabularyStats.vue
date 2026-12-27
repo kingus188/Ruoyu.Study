@@ -3,7 +3,7 @@
     <EmptyState v-if="!studentId" icon="chart" title="请登录并选择学生后查看统计" />
     <template v-else>
       <p class="sr-only" role="status">{{ statusText }}</p>
-      <p v-if="overviewError" class="ip-alert" role="alert">{{ overviewError }} <button @click="loadOverview">重试概览</button></p>
+      <p v-if="overviewError" class="ip-alert" role="alert">{{ overviewError }} <button aria-label="重试概览" @click="loadOverview">重试</button></p>
 
       <section v-if="overview" class="panel overview" :class="{ stale: overviewLoading }" aria-labelledby="stats-size">
         <div class="overview-main">
@@ -40,7 +40,7 @@
           <h2 id="stats-errors">易错词</h2>
           <p v-if="errorProne">近 {{ errorProne.thresholds.windowDays }} 天 · {{ number(errorProne.total) }} 条释义</p>
         </header>
-        <p v-if="errorProneError" class="ip-alert" role="alert">{{ errorProneError }} <button @click="loadPage()">重试易错词</button></p>
+        <p v-if="errorProneError" class="ip-alert" role="alert">{{ errorProneError }} <button aria-label="重试易错词" @click="loadPage()">重试</button></p>
         <template v-if="errorProne">
           <p v-if="errorProne.historyInsufficient" class="history-note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>历史数据不足，可能还有易错词没有列出来。</p>
           <EmptyState v-if="!errorProne.items.length" compact icon="check" :class="{ stale: errorProneLoading }"

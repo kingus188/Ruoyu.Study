@@ -10,9 +10,18 @@ Submitting expands a panel inside the homework detail drawer; no second drawer
 opens. Chosen pictures are uploaded one by one after the footer's “提交作业” is
 pressed, and each picture shows its state. If some fail, nothing is submitted. The student can tap a
 failed picture to re-send only that one, or remove it, and then submit. Pictures
-already sent are not sent again. On desktop, pictures can also be dropped on the
-upload area under the same 9 and 30 limits. Verification: run
-`node --test tests/frontend/student-homework-submit.test.cjs` from the repository root.
+already sent are not sent again. While pictures failed, the footer button reads
+“重试并提交” and does the re-sending itself.
+
+Before submitting, the student can open any chosen picture at full size, replace it
+there without losing its place, remove it, or change the order. `partIds` follow the
+order on screen. On desktop, pictures can also be dropped anywhere on the page or
+pasted, under the same 9 and 30 limits. Files that are not pictures are skipped with a
+message. After success a receipt at the top of the detail names what was sent.
+
+Verification, from the repository root: `node --test tests/frontend/student-homework-submit.test.cjs`,
+and `node tests/frontend/student-homework-submit.browser.cjs` after the student build
+(Chromium and WebKit through the external Playwright runtime).
 
 In “我的提交”, submitted and reviewed homework shows the latest successful
 submission date and time (`detail.submittedAt`) in the student's device time

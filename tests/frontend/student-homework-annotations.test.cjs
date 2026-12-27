@@ -149,7 +149,7 @@ test('submitting expands inside the detail drawer and its footer sends the panel
     const review = nodes.findIndex(node => node?.props?.class === 'detail-section review-section')
     assert(panelOf(nodes) >= 0 && panelOf(nodes) < review, 'the panel opens near the top, above the review')
     assert.equal(buttons(nodes).length, 2, 'the footer holds only 取消 and the submit button')
-    assert.equal(nodes.find(node => node?.props?.class === 'composer-summary').children, '添加图片或填写备注后即可提交')
+    assert.equal(nodes.find(node => node?.props?.class === 'composer-summary').children, '添加图片或写下留言后即可提交')
     assert.equal(buttons(nodes).find(node => /composer-submit/.test(node.props.class)).props.disabled, true)
 
     const discardDialog = () => detail.render().nodes.find(node => node?.type?.name?.endsWith('/ConfirmDialog.vue'))
@@ -163,7 +163,7 @@ test('submitting expands inside the detail drawer and its footer sends the panel
     assert.equal(detail.ui.composer.value, 'normal', 'closing the drawer keeps a draft unless the student confirms')
     let dialog = discardDialog()
     assert.equal(dialog.props.visible, true, 'the portal asks in its own dialog')
-    assert.equal(dialog.props.title, '放弃已选的图片和备注？')
+    assert.equal(dialog.props.title, '放弃已选的图片和留言？')
     assert.equal(dialog.props['confirm-text'], '放弃')
     assert.ok('managed-focus' in dialog.props, 'the dialog keeps focus and answers Escape')
     dialog.props.onCancel()

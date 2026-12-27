@@ -65,7 +65,7 @@ function harness(portal = 'user', { realTimers = false } = {}) {
       if (name === '@/composables/useModalManager') return { useModalManager: () => ({ openModal: () => {}, closeModal: () => {} }) }
       if (name === '@shared/components/practice/feed') return {
         providePractice: () => vue.ref(0),
-        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]) }),
+        usePractice: () => ({ type: vue.ref('all'), only: vue.ref(false), active: vue.ref([]), state: vue.ref('ready') }),
       }
       if (name === '@shared/components/practice/practice') return {}
       if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
@@ -148,12 +148,12 @@ for (const portal of ['user', 'teacher']) {
         return predicate(node) ? node : findNode(node.children, predicate)
       }
       const markup = textOf(view.nodes)
-      assert.equal(view.button('切换当前学生').props.class, 'profile-current-switch')
+      assert.equal(view.button('更换当前学生').props.class, 'profile-current-switch')
       assert.equal(markup.includes('仅保留真实可用的账号与登录操作'), false)
       assert.equal(markup.includes('学生名单与账号权限由管理员维护'), false)
       assert.equal(markup.includes('名单、账号和科目权限由管理员维护'), true)
       assert.equal(markup.includes('七年级'), true)
-      view.button('切换当前学生').props.onClick()
+      view.button('更换当前学生').props.onClick()
       assert.deepEqual(events, [['open-students']])
       const alternate = findNode(view.nodes, node => node.props?.class === 'student-switch-btn')
       assert.equal(alternate.type, 'button')
@@ -164,7 +164,7 @@ for (const portal of ['user', 'teacher']) {
       findNode(view.nodes, node => node.props?.class === 'profile-logout').props.onClick()
       assert.deepEqual(events.slice(2), [['change-password'], ['teacher-portal'], ['logout']])
       const empty = h.profile({ students: [], currentStudentId: null })
-      assert.equal(empty.render().button('选择学生').props.class, 'profile-current-switch')
+      assert.equal(empty.render().button('如何关联').props.class, 'profile-current-switch')
     } finally { h.stop() }
   })
   test(`${portal}: actual App render gates exact-case claim and fresh /me; accessible entry opens shared dialog`, async () => {

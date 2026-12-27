@@ -10,6 +10,15 @@ export interface ViewTransform {
 export const transformCss = ({ x, y, scale }: ViewTransform) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`
 
 /**
+ * How much one wheel event zooms. A notch of a mouse wheel (100–120px) is about a quarter; a trackpad sends many small
+ * events, which add up by distance, and marks a pinch with ctrlKey and smaller figures. A sideways scroll changes nothing.
+ */
+export const wheelZoomFactor = (event: WheelEvent) => {
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 120 : 1) * (event.ctrlKey ? 4 : 1)
+  return Math.exp(-Math.max(-120, Math.min(120, pixels)) * .002)
+}
+
+/**
  * Writes a pan/zoom transform straight to `target.style.transform`, bypassing component re-render.
  *
  * Touch and pointer moves arrive at the input rate, which can exceed the display rate. Routing each

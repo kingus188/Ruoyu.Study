@@ -197,6 +197,24 @@ test('mistake previews stop at the fitted size for buttons, wheel and pinch', as
   } finally { h.stop() }
 })
 
+test('a wheel zooms by the distance it turns, and a sideways scroll leaves the picture alone', async () => {
+  const h = harness()
+  try {
+    const p = await open(h, {})
+    const wheel = event => p.ui.handleWheel({ deltaY: 0, clientX: 80, clientY: 70, preventDefault() {}, ...event })
+    wheel({ deltaX: 40 })
+    assert.equal(p.ui.scale.value, 1)
+    for (let i = 0; i < 8; i++) wheel({ deltaY: -3 })
+    assert.ok(p.ui.scale.value > 1 && p.ui.scale.value < 1.1, 'a light trackpad stroke zooms a little')
+    const before = p.ui.scale.value
+    wheel({ deltaY: -100 })
+    const notch = p.ui.scale.value / before
+    assert.ok(notch > 1.2 && notch < 1.3, 'one notch of a mouse wheel is about a quarter')
+    wheel({ deltaY: -4000 })
+    assert.ok(p.ui.scale.value / before / notch < 1.3, 'no single event runs to the limit')
+  } finally { h.stop() }
+})
+
 test('a touch swipe selects one adjacent image on release and stops at either end', async () => {
   const h = harness()
   try {

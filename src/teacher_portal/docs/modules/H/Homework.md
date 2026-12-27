@@ -11,6 +11,8 @@ Normal access, review and annotation rules are maintained in
 
 ## List and creation form
 
+Without a student, the teacher sees roster help and can reload the page. The student-specific list and new assignment form become available once a student is selected.
+
 `RecordList.vue` uses `useHomework.fetchTeacherTasks` to request
 `GET /api/homework?studentId=...&page=...&size=...`. The BFF verifies managed-student
 access and the persisted subject assignment regardless of the creator. Lists, counts and pagination use one assigned subject at a time. The first assigned subject opens by default. Teachers can select another assigned subject on the page.

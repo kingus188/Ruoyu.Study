@@ -126,7 +126,7 @@ test('time elements beside short labels carry the exact moment as a tooltip', ()
     'src/user_portal/frontend/src/components/TutorHistory.vue': 1,
     'src/user_portal/frontend/src/components/TutorRecents.vue': 1,
     'src/user_portal/frontend/src/components/AiTutorMemories.vue': 1,
-    'src/teacher_portal/frontend/src/components/NormalHomeworkReviewModal.vue': 1,
+    'src/teacher_portal/frontend/src/components/NormalHomeworkReviewModal.vue': 2,
   }
   for (const [file, count] of Object.entries(files)) {
     const text = fs.readFileSync(path.join(root, file), 'utf8')

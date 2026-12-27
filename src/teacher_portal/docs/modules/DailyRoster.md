@@ -32,6 +32,16 @@ The drawer also has a second tab, 学习情况 (learning status). The 已掌握,
 
 Daily settings and listening details follow the [Teacher dialog action rules](../../frontend/docs/frontend-spec.md#teacher-task-dialog-actions). Scope saves in place and revoke sits below the editor. The listening details keep previous/next student navigation and position in the fixed footer.
 
+### Reviewing listening records
+
+The Daily board uses the service's Beijing date across skins. It omits the device's decorative date in 日知. Positive listening times under one minute appear as `<1 分` in the roster. The weekly chart describes these days as 不足 1 分钟.
+
+On phones the class summary shows yesterday's calendar date next to the result. The seven daily bars share a single headcount scale based on the largest tracked group in the week. An empty bar labelled 0 means no one checked in. A dash means no tracking data was available for that day.
+
+When the batch contains more than one reporting date, the board requests the roster once more. Only rows matching the most recent service date contribute to the counts, filters and reminders. Older rows remain accessible in the full list with a warning and a retry action.
+
+In 听课文, 查看名单 focuses the 昨天未达标 filter and brings the matching students into view. The roster shows the result count. Select a student to open the [listening calendar](./ListeningCalendar.md). 催一下 remains a separate action. If some records are unavailable, the summary covers only readable records and a warning offers a retry. If all records are unavailable, the roster remains accessible and the class summary is hidden.
+
 ## 验证入口
 
 ```bash

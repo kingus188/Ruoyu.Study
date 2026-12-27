@@ -9,7 +9,7 @@
         <CloseButton variant="quiet" aria-label="关闭本页批注" @click="panel?.close()" />
       </header>
       <ol tabindex="0">
-        <li v-for="note in notes" :key="note.id">{{ note.text }}</li>
+        <li v-for="note in notes" :key="note.id">{{ annotationPlainText(note.text) }}</li>
       </ol>
     </dialog>
   </template>
@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import { parseAnnotationDocument, type AnnotationMark } from '@shared/utils/homeworkAnnotation'
+import { annotationPlainText, parseAnnotationDocument, type AnnotationMark } from '@shared/utils/homeworkAnnotation'
 
 const props = defineProps<{
   marks?: AnnotationMark[]

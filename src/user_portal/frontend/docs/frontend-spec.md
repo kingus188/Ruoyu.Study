@@ -4,9 +4,13 @@ The student portal and its administration console share the [frontend release no
 
 The signed-in pages load as a [separate chunk](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#sign-in-page-loading). Add new ones to `src/workspace.ts`, not as direct imports in `App.vue`.
 
-The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. The guide includes a text walkthrough and an opt-in GIF captured from the screening UI using sample vocabulary. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab. Both the header and footer link to the screening card under Daily → Vocabulary → Learning plan. Following either link focuses the card in the same tab so the learner can select a book or resume saved progress.
+The student profile links to the public topic directory at `/guides/index.html`. The question mark on the Book Screening card opens `/guides/book-screening.html` in a new tab. Readers can copy the article URL without any query string or fragment, or copy it manually if clipboard access fails. A signed-out recipient signs in at that address and automatically sees the article in the same tab. Both the header and footer link to the screening card under Daily → Vocabulary → Learning plan. Following either link focuses the card in the same tab so the learner can select a book or resume saved progress.
 
-The upload card and guide directory link to the signed-in article at `/guides/worksheet-upload.html`. The optional demo covers photo order, submission and opening saved originals.
+The upload card and guide directory link to the signed-in article at `/guides/worksheet-upload.html`. It covers photo order, submission and reviewing the questions found in an upload.
+
+The directory is its own small entry (`src/guides.ts`): it needs no sign-in and does not load the portal. It and both articles follow the reader's skin. Titles, captions and screens for all three pages live in `src/utils/guides.ts`.
+
+Each article pairs its numbered steps with a demo of five screens captured from the current student UI with sample data (`public/guides/*.webp`, 780 × 1360). An orange frame marks the control to press. Pressing it, swiping, the arrow buttons, the left and right arrow keys, the progress segments and the 图示 buttons in the steps all change the screen; the caption and the highlighted step follow. **自动播放** advances every 3.2 seconds and stops at the last screen or as soon as the reader takes over. With reduced motion, screens change without sliding. The demo stays beside the steps from 741px and sits above them on phones, where a 图示 button scrolls back to it. **保存 GIF** downloads the same screens as one animation. When the screens of either feature change, recapture its images and GIF and update the `spot` positions.
 
 A question-bank worksheet appears as a named PDF download in the normal homework detail attachment list. It uses the active learner's authenticated homework download route.
 
@@ -18,13 +22,13 @@ Confirming or removing the last pending question closes the result and refreshes
 
 The public /mcp/setup.html page provides terminal-first instructions, a WorkBuddy installer and a copyable prompt. The /mcp/authorize route keeps users on the consent page through login and shows the grant form beside the connected assistants for eligible accounts. Teachers without student portal access can grant read-only access to an account-linked learner here. The panel loads their choices from /api/mcp/students and keeps them local to the consent page. A single learner is selected automatically. Teachers with multiple choices must select one. With no linked learners, teachers can retry the lookup, revoke existing grants or switch accounts.
 
-The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The current learner and summary permission are selected initially. The code field accepts a pasted code with spaces, dashes or surrounding text. All four read-only scopes stay visible before confirming permanent access, and the submit bar names the learner and the scopes being granted. A rejected code keeps the entry and explains the error at the field. The panel lists pending and redeemed approvals. Revoking one asks for confirmation first. Device secrets and issued MCP tokens stay with the agent.
+The student profile links to this page and exposes MCP device consent under **我的 → 智能助手授权 · MCP**. The current learner and summary permission are selected initially. The code field accepts a pasted code with spaces, dashes or surrounding text. All four read-only scopes stay visible before confirming permanent access, and the submit bar names the learner and the scopes being granted. A rejected code keeps the entry and explains the error at the field. The panel lists pending and redeemed approvals. Revoking one asks for confirmation first. A redeemed grant for a linked learner offers **重新连接**. The owner enters a fresh pairing code with the original learner and scopes locked. Redemption invalidates the previous device token. Device secrets and issued MCP tokens stay with the agent.
 
 ## Student collection
 
 The student navigation label is **收录**. Its default **错题本** section preserves the existing mistake workspace. The sibling **考试档案** section stores ordered exam pages and scores via Emenda. See [Exam Archive](../../docs/modules/ExamArchive.md).
 
-The page shows the shared **收录 COLLECTION** eyebrow above a three-option switch. The embedded mistake book omits its own eyebrow there. **学情分析** opens [read-only learning reports](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) with subject and term filters, revision history and permitted materials.
+The page shows the shared **收录 COLLECTION** heading with a three-option switch at the end of its line, or under it on a phone. The embedded mistake book omits its own heading there. **学情分析** opens [read-only learning reports](../../../ruoyu.common/docs/bff-shared/AnalysisArchive.md) with subject and term filters, revision history and permitted materials.
 
 **考试档案** uses the shared collection switch, exam browser and gallery. The student view uses a compact `WorksheetPhotoUpload` above the list. The whole upload area opens the photo picker and expands into the page organizer after selection. Select and order 1–60 pages, then press 保存 N 页. Progress covers the whole set and each individual page. There is no metadata form during upload. The saved view offers 继续上传, optional subject assignment and 编辑考试资料. Editing preserves the page in view. Changing student or account discards the draft.
 
@@ -137,7 +141,9 @@ src/user_portal/frontend/src/
 │   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
 │   ├── HomeworkSubmitPanel.vue      # Normal homework submit/append panel inside the detail drawer
 │   ├── CheckInSubmitPanel.vue       # Today's check-in panel inside the detail drawer
-│   ├── UploadThumbGrid.vue          # Numbered upload thumbnails with state, retry and remove
+│   ├── PhotoPicker.vue              # Choose, check, order and replace pictures; used by both submission panels
+│   ├── PhotoCount.vue               # Chosen count against the limit in the panel headers
+│   ├── UploadThumbGrid.vue          # Numbered, reorderable upload tiles with state, retry and remove
 │   └── VocabularyPlans.vue          # 学生词汇计划管理
 ├── composables/
 │   ├── useAiTutor.ts                 # 请求隔离、完整历史与增量回复 / 取消
@@ -186,7 +192,7 @@ PortalShell（共享布局）
 ├─ Signed out: LoginLanding + LoginDialog
 └─ 已登录
    ├─ 顶栏：学生切换 / 无外框的当前站点与账号菜单
-   ├─ 错题 / 作业 / 日常 / 我的：保留短横线与中英文眉题，省略重复的大标题、介绍说明和页头旁注
+   ├─ 收录 / 作业 / 日常 / 我的: one shared page heading (`.page-overline`, serif page name with a rule and English label), without an introduction or side note
    ├─ 答疑（导航首位）：AiTutor（同源认证对话、首条详细解答）
    ├─ 错题（登录后默认）：WorksheetPhotoUpload + EmendaWorkspace→ 处理中 RecordList(category="pending", embedded, compact-empty) → 已确认错题 RecordList(category="mistake", embedded, compact-empty)
    ├─ 作业：RecordList(category="homework", embedded)
@@ -194,7 +200,7 @@ PortalShell（共享布局）
    └─ 我的：ProfilePanel（关联学生、改密、退出）
 ```
 
-`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片（错题本从 640px 起按每列至少 280px 自动排列，同行卡片等高）；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空时显示一行紧凑空状态（`EmptyState` 的 `compact`），首次读取时只显示读取提示；归档区的提示引导先核对上传结果。The first read starts before the first render. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
+`RecordList` 仍保留原有分类、筛选、分页、详情、删除/补拍等全部行为；`category` 属性由父级指定并随页面挂载初始化，`embedded` 仅隐藏内部一级分类条、把宽度交给 `.ip-page` 并在桌面使用双列卡片（错题本从 640px 起按每列至少 280px 自动排列，同行卡片等高）；`compact-empty` 用于错题页“处理中”区和“错题本”归档区，列表为空时显示一行紧凑空状态（`EmptyState` 的 `compact`），首次读取时只显示读取提示；归档区的提示引导先核对上传结果。The first read starts before the first render. While the re-practice book makes its first read, the 错题本 section shows only a skeleton, for at most 3 seconds, so the page does not change layout when the book arrives; the plain archive described here appears when the book is unavailable or slower than that. The archive counts as loading while it reads the open subjects, so it shows 「正在读取错题…」 and “共 — 条记录” rather than an empty archive and a zero total. A failed read, of the subjects or of the records, shows the list error with a retry and nothing else: no empty line or empty state, and the total stays “共 — 条记录”. 考试档案 loads its first page into `homework-rows` placeholders. The upload panel is available during that read. “处理中”区不显示“共 N 条记录”统计行，条数显示在区块标题旁（App 读取 RecordList 暴露的 `totalCount`）。移动端使用底部五项导航，桌面（≥1024px）使用左侧 rail。
 
 The student switcher selects a linked student. On the shared account page the current student's name, grade and 更换 action form one compact context block; the linked-student count belongs to the list below. Administrative ownership is explained once, and sign-out stays secondary. All existing student-selection, password, guide and sign-out events remain unchanged; see the [shared profile contract](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#布局组件componentslayout). The shared mistake book displays that student's upload panel, upload records and confirmed archive. Active upload records refresh automatically.
 
@@ -316,11 +322,11 @@ Returned upload details offer deletion or a new complete-set extraction.
 
 列表上方只保留布置时间范围、“最近 2 周 / 最近一月”快捷按钮和作业类型切换（全部作业 / 普通作业 / 错题重练），默认包含今天的 14 个自然日，选定有效日期后自动更新，最多 90 天。没有学科筛选、错题页学科联动、独立查询按钮或重复日期/总数汇总行；状态按钮数量来自整个日期范围，分组数量来自当前页。A group that continues on another page shows “本页 N · 共 M” in its header.筛选、授权、分页和过期请求隔离的完整契约见[查看与提交](../../docs/modules/Homework/ViewAndSubmit.md)。
 
-The date range sits on one line: the 布置时间 label, a rounded range field holding the two native date inputs, the two shortcut pills and the 90-day limit. On phones the label and limit stack on the left with the shortcuts on the right, and the field spans the full width below. The active shortcut uses a light brand tint. The status filter sits directly above the cards as underline tabs in the same style as the Daily page section tabs. Each tab shows its count, and the 待提交 count is amber. Group headings start with a dot in their status color.
+The filters take two lines. The first holds the date range (the 布置时间 label, a rounded range field with the two native date inputs and the two shortcuts) and ends with the type switch. The second is the status filter, shared underline tabs (`.ip-tabs`) with their counts; the 待提交 count is amber. The toolbar follows its own width through a container query. Below 960px the 90-day limit is read only by screen readers. Below 812px (a tablet, or a small window beside the rail) the two date fields fold behind a button that shows the range they hold, such as 12/13 – 12/26; pressing it opens the fields and the limit, and a refused range keeps them open. Below 600px the type switch takes its own full-width line above the range. Group headings use the shared `.ip-group-title` with a dot in their status color.
 
 “作业”一级导航显示待提交数字角标：数量是当前查询窗口内 `statusCounts[1]`（与页内“待提交”筛选计数同源同义，含尚未首次打卡的打卡任务）。角标随已有的列表往返合并刷新：挂载的作业页在列表响应后发布计数，提交或刷新后免费更新；登录或切换学生发生在其他一级页时，才用 `GET /api/homework?status=1&page=1&size=1`（默认两周窗口）补一次计数查询。退出登录立即归零；读取失败或为 0 时隐藏角标，旧服务无 `statusCounts` 时保持原值。
 
-- Normal homework shows a compact grading badge beside the subject: “N 分制” (including the maximum), “正确率” or “不计分”. The deadline stays on its own metadata line; overdue unreviewed work keeps its warning. Reviewed cards show the actual numeric result and review date when available; CommentOnly never invents a score. The footer names the status once, as a colored dot with 待提交, 已提交 or 已批阅, followed by “· N 张图片” when the detail is known. Its action is a filled 去提交 pill for pending work and a 查看详情 link otherwise. Missing legacy grading fields default to 100-point grading.
+- The meta line of normal homework starts with what matters now: the deadline while the work is pending (amber within 36 hours, red with an 已过截止 tag once passed), or “N 张图片” after submission. The grading method follows as plain text, “N 分制” (including the maximum), “正确率” or “不计分”, and wraps together with the assignment date. Reviewed cards show the actual numeric result and review date when available; CommentOnly never invents a score. The group heading shows the status; the row repeats 待提交, 已提交 or 已批阅 only for screen readers. Its action is a filled 去提交 pill for pending work and a 查看详情 link otherwise. Missing legacy grading fields default to 100-point grading.
 - Check-in tasks show assignment time in the header and the task window on a separate
   line. They retain the “今天待打卡 / 今天已打卡” hint, the seven-day calendar ending
   today, completion counts and the “查看日历” action.
@@ -336,7 +342,7 @@ The date range sits on one line: the 布置时间 label, a rounded range field h
 | 多学生切换 | 一个 Identity 账户可关联多个学生 |
 | 默认学生 | 自动选择 `isDefault=true` 的学生 |
 | 记忆选择 | localStorage 记住最后选中的学生 |
-| 设置默认 | 调用 `/api/student/set-default` 设置默认学生 |
+| Save default | Wait for `/api/student/set-default` to succeed before applying the default and switching. On failure keep the candidate for retry or switching without saving. See [student selector](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#学生选择器). |
 
 ### 5. 教师门户跳转
 
@@ -566,7 +572,7 @@ The homework and mistake detail drawers load with `variant="detail"` (mistakes a
 
 ## 词汇计划入口
 
-App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）保留带短横线的“每日学习 DAILY”眉题，不显示“日常”大标题和介绍说明，眉题下方由 `DailyModules` 列出日常学习模块：背单词与听课文是按钮，当前模块标记 `aria-current`，点击切换其下内容（默认背单词，不引入路由）；每日知识点显示“即将上线”、不可操作。On phones a module card’s subtitle that does not fit wraps between phrases (每日新词 / 与复习) instead of ending in an ellipsis, and every card keeps its icon and name aligned at the top. 桌面答题时眉题与模块卡片一起让位；切到听课文会结束答题布局，背单词内“今日 / 学习计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供按学习顺序的多本书与有序单元、持续学习设置创建与修改，不显示旧计划卡片；词书部分使用与教师端共用的 `@shared` `VocabularyScopeBooks`：平时只列在学的书，点“调整单元”才展开该书单元，点“＋ 添加词书 / 换书”才出现书名搜索、词库原文分类 / 学段 / 年级筛选和只显示书名的书单。教师控制计划只能追加词书或单元（老师安排的书与单元锁定）、提高每日数量，不能结束；409 刷新后重新核对。新词学完后计划不结束，学习页在当天没有任务时提示去追加范围。切换学生、退出或卸载会取消请求并拒绝迟到响应。“今日”顶部的打卡摘要条与可展开月历使用 VocabularyCheckIns/useVocabularyCheckIns，见[打卡日历](../../docs/modules/Vocabulary/CheckIns.md)。Today and the study layer share one daily word counter. 开始学习 continues directly into assigned reviews. 再来一组 opens an eligible extra batch. Without a plan, 开始学习 opens free review. See [daily learning](../../docs/modules/Vocabulary/DailyLearning.md#页面) and [free review](../../docs/modules/Vocabulary/FreeReview.md). 三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
+App 一级导航依次为答疑 / 错题 / 作业 / 日常 / 我的。“日常”页（tab id `daily`）shows the shared “每日学习 DAILY” heading without an introduction，标题下方由 `DailyModules` 列出日常学习模块：背单词与听课文是按钮，当前模块标记 `aria-current`，点击切换其下内容（默认背单词，不引入路由）；每日知识点显示“即将上线”、不可操作。On phones a module card’s subtitle that does not fit wraps between phrases (每日新词 / 与复习) instead of ending in an ellipsis, and every card keeps its icon and name aligned at the top. 桌面答题时眉题与模块卡片一起让位；切到听课文会结束答题布局，背单词内“今日 / 学习计划 / 统计”使用纸面下划线式 tab（与设计参考一致），切换时回到词汇页顶部，不引入路由。计划管理使用 VocabularyPlans 组件与 useVocabularyPlans。页面提供按学习顺序的多本书与有序单元、持续学习设置创建与修改，不显示旧计划卡片；词书部分使用与教师端共用的 `@shared` `VocabularyScopeBooks`：平时只列在学的书，点“调整单元”才展开该书单元，点“＋ 添加词书 / 换书”才出现书名搜索、词库原文分类 / 学段 / 年级筛选和只显示书名的书单。教师控制计划只能追加词书或单元（老师安排的书与单元锁定）、提高每日数量，不能结束；409 刷新后重新核对。新词学完后计划不结束，学习页在当天没有任务时提示去追加范围。切换学生、退出或卸载会取消请求并拒绝迟到响应。“今日”顶部的打卡摘要条与可展开月历使用 VocabularyCheckIns/useVocabularyCheckIns，见[打卡日历](../../docs/modules/Vocabulary/CheckIns.md)。Today and the study layer share one daily word counter. 开始学习 continues directly into assigned reviews. 再来一组 opens an eligible extra batch. Without a plan, 开始学习 opens free review. See [daily learning](../../docs/modules/Vocabulary/DailyLearning.md#页面) and [free review](../../docs/modules/Vocabulary/FreeReview.md). 三种题型保留手动英音/美音：英译中题干旁随时可听，中译英与填字母判分后显示正确答案读音。当前题目收到判分后、进度刷新前静默尝试一次美音 en-US；成功手动播放过则跳过，在途手动请求优先，手动点击可取代自动请求。自动失败不改变提示或其约3秒计时，快照重试与下一题失败不重播。发音请求独立，切题/切学生/退出/离开时取消并释放播放器；手动缺失或失败提示约3秒，不缓存或记录签名链接。自由复习同样适用。状态与重试边界见[每日学习能力](../../docs/modules/Vocabulary/DailyLearning.md)。“我的统计”使用 VocabularyStats/useVocabularyStats，实际作业列表通过 useHomeworkList 消费批量计划进度；历史覆盖、空比例与学生隔离见[统计与作业进度](../../docs/modules/Vocabulary/Statistics.md)。
 
 FillLetters questions display the Chinese prompt and the server's `pattern` as visible scalar text and one input per null slot, without a visible instruction or word-count label. Visible whitespace separates whole-word groups; punctuation stays in its word and original pattern positions and blank order remain intact. Phrases prefer one centered word per row when the entire prompt, audio and answer feedback fit vertically; shorter visual viewports use compact rows without splitting a word. Long words reduce letter size to fit. Compact spacing follows visual height even when layout-viewport media queries do not change; unused pre-answer gaps collapse, and the active blank is kept visible by scrolling only the question area, whose beginning remains reachable. Resize observation is disconnected on unmount. Accessible labels identify the word and blank. Choice `options` is optional; scored fill answers have a nullable `correctOptionId` and `correctWord`. English text in the study layer (English prompts, fill letters and the scored correct word) uses Inter through the component's `--font-latin` token instead of the monospaced or serif display stacks. Known and entered letters share that typeface, size and baseline; known letters keep their natural width, while each blank is a fixed-width rounded tile separated from its neighbours, so consecutive blanks stay countable. Each word sits on its own chip; compact visual heights reduce only the chip's vertical padding. Empty tiles are neutral, filled tiles are tinted with brand-colored letters, the focused tile has a brand ring, and scoring tints each tile green or red. Each inline input accepts one Unicode letter scalar without changing case, autocomplete, capitalization, correction or spellcheck. Focus starts at the first blank; typing advances, typing into a filled blank replaces it with the new letter, empty Backspace clears and returns to the previous blank, and paste distributes only letters over the following blanks. A page cannot switch the input method. IME composition (including a Latin keystroke a Chinese IME is still composing) is committed only at compositionend, which then advances, and suppresses submission/shortcuts until then; focus never moves mid-composition, because WeChat's WebView then also commits the pending keystroke into the next blank. Students who want one-key advance use an English keyboard. Supplementary letters are not split by UTF-16 limits. The [focus study layer](../../docs/modules/Vocabulary/DailyLearning.md#专注答题层) follows the visual viewport, so the fixed “提交” button stays above the on-screen keyboard. A full-screen backdrop beneath the layer hides the page while the visual viewport moves ahead of the layer.
 
@@ -739,20 +745,32 @@ is scrolled into view only when needed. While it is open, the footer shows a
 one-line summary above “取消” and the submit or “签到” button. The summary says
 what is missing, what will be sent, or how many pictures failed. Cancelling,
 closing the drawer, or switching panels asks before discarding chosen pictures
-or a note. Closing is locked while a submission is in flight. After success the
-panel collapses and the detail reloads.
+or a note. Closing is locked while a submission is in flight. While pictures are
+sent, a thin bar on the footer's top edge shows the progress. After success the
+panel collapses, the detail is re-read in place without its skeleton, and a green
+receipt at the top says what was sent (“作业已交给老师”, “补充内容已交给老师” or
+“今日签到完成”). The receipt stays until the next upload starts or the drawer closes.
 
 The homework panel is titled “提交作业” for first submissions and “继续上传” when
 appending. Appending names how many pictures are already in and that a review
-stays. With no pictures yet, it shows one “拍照或选择图片” dropzone; desktop pointers
-may also drop pictures on it. The note shows a 500-character count. The check-in
-panel shows the date and keeps separate “拍照” and “相册” buttons; its photos upload
-as soon as they are chosen. Both panels use `UploadThumbGrid`. Pictures are
-numbered after the ones already submitted, so the numbers match the detail. Each
-shows its upload state: a spinner while sending, a check when sent, or a red
-“上传失败 · 点按重试” cover that re-sends only that picture. Its remove button is
-24px with a 40px touch target. The submit button reads “上传中 N/M” while homework
-pictures are sent and stays disabled while a retry or check-in upload is running.
+stays. “给老师留言” shows a 500-character count. The check-in panel shows the date, and
+its photos upload as soon as they are chosen. `PhotoCount` in both headers shows the
+chosen count against the limit.
+
+Both panels choose pictures through `PhotoPicker`. With none chosen, a mouse gets one
+dropzone (“选择图片，或拖到这里”) and a touch screen gets “拍照” and “从相册选” side by
+side. Files may be dropped anywhere on the page while a panel is open, so a missed drop
+never replaces the portal with the picture, and pictures can be pasted. `UploadThumbGrid`
+shows each picture uncropped at 3:4 with its number underneath, between a “前移” and a
+“后移” button; a mouse can also drag a tile. Tiles slide to their new place, and focus
+follows the moved tile. Numbers continue after the pictures already submitted, so they
+match the detail. Tapping a tile opens the shared `ImagePreview`, whose toolbar adds
+“换一张” (keeps the place) and “移除”. Each tile shows its upload state: a spinner while
+sending, a check when sent, or a red “上传失败 · 点按重试” cover that re-sends only that
+picture. Its remove button is 24px with a 40px touch target. Order, removal and
+replacement are off while a submission is in flight. The submit button reads
+“上传中 N/M” while homework pictures are sent, “重试并提交” after a failure, and stays
+disabled while a retry or check-in upload is running.
 
 Shared `HomeworkAttachments` labels images “附件” and links “相关链接”, with counts,
 contained image thumbnails, keyboard-accessible full-image preview, and labelled

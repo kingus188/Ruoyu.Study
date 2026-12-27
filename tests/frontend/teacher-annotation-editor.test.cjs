@@ -31,7 +31,8 @@ function harness() {
   FakeURL.createObjectURL = () => 'blob:fixture'
   FakeURL.revokeObjectURL = () => {}
   class FakeImage { decode() { return Promise.resolve() } }
-  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : prop === 'measureText' ? () => ({ width: 52 }) : () => ctxStub), set: () => true })
+  let measure = null
+  const ctxStub = new Proxy({}, { get: (target, prop) => (prop === 'canvas' ? {} : prop === 'measureText' ? text => ({ width: measure ? measure(text) : 52 }) : () => ctxStub), set: () => true })
   // Vue refs deep-proxy plain objects (toReactive), which would break the editor's
   // `event.target !== canvasRef.value` guard; a real DOM element is tagged and left
   // raw, so the fake canvas carries the same Symbol.toStringTag.
@@ -107,7 +108,8 @@ function harness() {
   }
   const pointer = (pointerId, clientX, clientY) => ({ pointerType: 'mouse', button: 0, target: canvas, pointerId, clientX, clientY })
   const drawCheck = (ed, pointerId, clientX, clientY) => { ed.ui.activateTool('check'); ed.ui.pointerDown(pointer(pointerId, clientX, clientY)) }
-  return { auth, posts, toasts, emitted, confirmCalls: () => confirmCalls, canvas, stop: () => scope.stop(), editor, drawCheck,
+  return { annotation: load(path.join(shared, 'utils/homeworkAnnotation.ts')), auth, posts, toasts, emitted, confirmCalls: () => confirmCalls, canvas, stop: () => scope.stop(), editor, drawCheck,
+    setMeasure: value => { measure = value },
     setAnnotationFailure: value => { annotationFails = value },
     hold: () => { holdPosts = true }, release: () => { holdPosts = false; heldPosts.splice(0).forEach(resolve => resolve()) },
     login: () => auth.login({ method: 'password', username: 'fixture', password: 'fictional-login' }) }
@@ -298,6 +300,7 @@ test('a failed automatic save is retried before closing instead of asking to dis
     ed.ui.requestClose()
     await settle()
     assert.equal(h.emitted.filter(([name]) => name === 'close').length, 0, 'closing waits for the retried save')
+    assert.match(textOf(ed.render().classed('save-error')[0]), /还没存上。 放弃未保存的批注，关闭/, 'and says why, with a way out')
 
     h.setAnnotationFailure(false)
     ed.ui.requestClose()
@@ -341,6 +344,147 @@ test('pan and pinch draw the surface once per frame and report the zoom when the
     ed.ui.resetViewport()
     assert.equal(ed.ui.zoom.value, 1)
     assert.equal(surface.style.transform, 'translate3d(0px, 0px, 0) scale(1)', 'reset recentres at once')
+  } finally { h.stop() }
+})
+
+test('a note breaks into lines that fit, whole words together and no line starting with a comma', async () => {
+  const h = harness()
+  const { wrapAnnotationText, annotationPlainText } = h.annotation
+  const wrap = (text, width) => wrapAnnotationText(text, line => [...line].length <= width)
+  const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected)
+  same(wrap('注意时态', 10), ['注意时态'])
+  same(wrap('这里要用一般过去时，注意时间状语', 9), ['这里要用一般过去', '时，注意时间状语'])
+  same(wrap('use the past tense here', 12), ['use the past ', 'tense here'])
+  same(wrap('abcdefghij', 4), ['abcd', 'efgh', 'ij'])
+  same(wrap('', 4), [])
+  assert.equal(annotationPlainText(wrap('use the past tense here', 12).join('\n')), 'use the past tense here', 'the break is not part of the words')
+  h.stop()
+})
+
+test('a long note is kept to 200 characters with its line breaks, which is all the exam service stores', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    h.setMeasure(text => [...text].length * 100)
+    ed.ui.activateTool('text')
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '好'.repeat(200)
+    await settle()
+    const shown = ed.ui.textDraft.value.value
+    assert.ok(shown.length < 200 && shown.length > 185, 'the field already shows what will be kept')
+    await ed.ui.commitText()
+    const { text } = ed.ui.marks.value[0]
+    assert.ok(text.includes('\n') && text.length <= 200)
+    assert.equal(h.annotation.annotationPlainText(text), shown, 'nothing more is lost on adding it')
+    // An emoji is never cut in half.
+    ed.ui.pointerDown({ pointerType: 'mouse', button: 0, target: h.canvas, pointerId: 1, clientX: 100, clientY: 50 })
+    ed.ui.textDraft.value.value = '😀'.repeat(100)
+    await ed.ui.commitText()
+    assert.match(ed.ui.marks.value[1].text, /^[😀\n]+$/u)
+    assert.ok(ed.ui.marks.value[1].text.length <= 200)
+  } finally { h.stop() }
+})
+
+test('closing with the pen still on the glass does not lock out the finger afterwards', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.surfaceRef.value = { style: {} }
+    ed.ui.shellRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }), setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} }
+    ed.ui.pointerDown({ pointerType: 'pen', button: 0, target: h.canvas, pointerId: 1, clientX: 40, clientY: 40 })
+    const picture = ed.ui.image.value
+    await ed.ui.load()
+    await settle()
+    // The fixture answers one picture read; the page is the same.
+    ed.ui.image.value = picture
+    ed.ui.loadError.value = false
+    h.drawCheck(ed, 2, 80, 60)
+    assert.equal(ed.ui.marks.value.length, 1)
+  } finally { h.stop() }
+})
+
+test('two fingers zoom under any tool and leave no mark behind', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.surfaceRef.value = { style: {} }
+    ed.ui.shellRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }), setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} }
+    const touch = (pointerId, clientX, clientY, type = 'pointerup') => ({ pointerType: 'touch', button: 0, target: h.canvas, pointerId, clientX, clientY, type })
+    for (const tool of ['pen', 'check', 'text']) {
+      ed.ui.resetViewport(); ed.ui.activateTool(tool)
+      ed.ui.pointerDown(touch(1, 100, 100)); ed.ui.pointerMove(touch(1, 104, 100))
+      ed.ui.pointerDown(touch(2, 300, 100)); ed.ui.pointerMove(touch(2, 500, 100))
+      ed.ui.pointerUp(touch(2, 500, 100)); ed.ui.pointerMove(touch(1, 130, 120)); ed.ui.pointerUp(touch(1, 130, 120))
+      await settle()
+      assert(ed.ui.zoom.value > 1.9, `${tool}: the picture zooms`)
+      assert.equal(ed.ui.marks.value.length, 0, `${tool}: nothing is drawn`)
+      assert.equal(ed.ui.textDraft.value, null)
+    }
+    assert.equal(h.posts.length, 0)
+    ed.ui.resetViewport(); ed.ui.activateTool('check')
+    ed.ui.pointerDown(touch(1, 100, 100)); ed.ui.pointerUp(touch(1, 100, 100)); await settle()
+    assert.equal(ed.ui.marks.value.length, 1, 'one finger still marks')
+  } finally { h.stop() }
+})
+
+test('a hand resting on the glass does not join a line the pen is drawing', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    ed.ui.surfaceRef.value = { style: {} }
+    ed.ui.shellRef.value = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }), setPointerCapture: () => {}, hasPointerCapture: () => true, releasePointerCapture: () => {} }
+    const at = (pointerType, pointerId, clientX, clientY, type = 'pointerup') => ({ pointerType, button: 0, target: h.canvas, pointerId, clientX, clientY, type })
+    ed.ui.activateTool('pen')
+    ed.ui.pointerDown(at('pen', 1, 40, 40)); ed.ui.pointerMove(at('pen', 1, 80, 40))
+    ed.ui.pointerDown(at('touch', 2, 380, 190)); ed.ui.pointerMove(at('touch', 2, 370, 185))
+    ed.ui.pointerDown(at('touch', 3, 360, 190)); ed.ui.pointerUp(at('touch', 2, 370, 185))
+    ed.ui.pointerMove(at('pen', 1, 120, 40)); ed.ui.pointerUp(at('pen', 1, 120, 40)); ed.ui.pointerUp(at('touch', 3, 360, 190))
+    const [line, ...rest] = ed.ui.marks.value
+    assert.equal(rest.length, 0)
+    assert.deepEqual(Array.from(line.points, point => Math.round(point.x * 10)), [1, 2, 3], 'the whole line and nothing but the pen')
+    assert.equal(ed.ui.pinching.value, false)
+    ed.ui.pointerDown(at('touch', 4, 40, 80)); ed.ui.pointerMove(at('touch', 4, 80, 80)); ed.ui.pointerUp(at('touch', 4, 80, 80))
+    assert.equal(ed.ui.marks.value.length, 2, 'a finger draws again once the pen is lifted')
+    // Two contacts of a hand that was there first have begun a pinch: the pen takes over from it.
+    ed.ui.pointerDown(at('touch', 5, 300, 150)); ed.ui.pointerDown(at('touch', 6, 340, 150))
+    assert.equal(ed.ui.pinching.value, true)
+    ed.ui.pointerDown(at('pen', 7, 40, 120)); ed.ui.pointerMove(at('pen', 7, 80, 120)); ed.ui.pointerMove(at('touch', 5, 200, 150))
+    ed.ui.pointerUp(at('touch', 6, 340, 150)); ed.ui.pointerUp(at('pen', 7, 80, 120)); ed.ui.pointerUp(at('touch', 5, 200, 150))
+    assert.equal(ed.ui.marks.value.length, 3, 'what the pen wrote is kept')
+    assert.deepEqual([ed.ui.pinching.value, ed.ui.drawingMark.value], [false, null], 'nothing is left that keeps the page from being closed')
+  } finally { h.stop() }
+})
+
+test('an unsaved page can be given up, a slow save is waited for, and paging keeps the tool', async () => {
+  const h = harness()
+  try {
+    await h.login()
+    const ed = makeEditor(h)
+    await settle()
+    h.hold(); h.drawCheck(ed, 1, 80, 60)
+    const next = ed.ui.navigateBy(1); ed.ui.navigateBy(1); await settle()
+    assert.deepEqual(h.emitted, [])
+    h.release(); await next
+    assert.deepEqual(h.emitted, [['navigate', 1]], 'one press is enough, and a second does not skip a page')
+    await ed.ui.load(true)
+    assert.equal(ed.ui.tool.value, 'check')
+    ed.ui.canvasRef.value = h.canvas
+
+    h.setAnnotationFailure(true); h.drawCheck(ed, 1, 80, 60); await settle()
+    await ed.ui.requestClose()
+    assert.equal(h.emitted.length, 1)
+    ed.ui.discardAndLeave()
+    assert.deepEqual(h.emitted.at(-1), ['close'])
+    await ed.ui.load()
+    assert.equal(ed.ui.tool.value, 'pan', 'a page opens for looking')
   } finally { h.stop() }
 })
 

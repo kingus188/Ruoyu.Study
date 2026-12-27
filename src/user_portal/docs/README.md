@@ -1,5 +1,8 @@
 # User Portal 文档
 
+[MCP device consent, PostgreSQL migration and lost-token recovery](Integration/Mcp.md)
+
+
 User Portal 是面向学生用户的 BFF 服务，负责聚合前端访问入口并代理到 Identity、Student、Mistake 等下游服务。
 
 ## 入口

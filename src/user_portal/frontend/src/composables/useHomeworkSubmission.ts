@@ -18,6 +18,12 @@ export interface UploadItem {
   status: UploadStatus
 }
 
+/** What a finished submission contained, for the receipt in the detail drawer. */
+export interface SubmissionReceipt {
+  images: number
+  hasNote: boolean
+}
+
 export const MAX_BATCH_COUNT = 9
 export const MAX_TOTAL_COUNT = 30
 export const MAX_COMMENT_LENGTH = 500
@@ -36,9 +42,13 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
 
   onBeforeUnmount(reset)
 
+  const isImage = (file: File) => file.type.startsWith('image/')
+  const toItem = (file: File): UploadItem => ({ file, previewUrl: URL.createObjectURL(file), partId: null, status: 'pending' })
+
   /** Adds the image files within the limits and returns how many were added. */
   const addFiles = (selected: File[]): number => {
-    const files = selected.filter(f => f.type.startsWith('image/'))
+    const files = selected.filter(isImage)
+    if (files.length < selected.length) showToast('只能添加图片文件', 'warning')
     if (files.length === 0) return 0
     const remaining = maxBatchCount() - images.value.length
     if (remaining <= 0) {
@@ -48,7 +58,7 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
     const accepted = files.slice(0, remaining)
     if (files.length > remaining) showToast(`仅添加前 ${remaining} 张，已达上限`, 'warning')
     for (const file of accepted) {
-      images.value.push({ file, previewUrl: URL.createObjectURL(file), partId: null, status: 'pending' })
+      images.value.push(toItem(file))
     }
     return accepted.length
   }
@@ -60,7 +70,33 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
     images.value.splice(idx, 1)
   }
 
-  const uploadOne = async (item: UploadItem): Promise<boolean> => {
+  /** Pictures are submitted in this order, so the teacher reads them in it. */
+  const moveImage = (from: number, to: number): boolean => {
+    const count = images.value.length
+    if (from === to || from < 0 || to < 0 || from >= count || to >= count) return false
+    images.value.splice(to, 0, ...images.value.splice(from, 1))
+    return true
+  }
+
+  /**
+   * Swaps one picture for another and keeps its place; the new one still has to be uploaded.
+   * An upload of the old picture that is already running finishes on its own and is never submitted.
+   */
+  const replaceImage = (idx: number, file: File): boolean => {
+    const item = images.value[idx]
+    if (!item) return false
+    if (!isImage(file)) {
+      showToast('只能添加图片文件', 'warning')
+      return false
+    }
+    URL.revokeObjectURL(item.previewUrl)
+    images.value[idx] = toItem(file)
+    return true
+  }
+
+  const uploadOne = async (item: UploadItem, quiet = false): Promise<boolean> => {
+    // A picture replaced meanwhile has no failure left to report.
+    const report = (message: string) => { if (!quiet && images.value.includes(item)) showToast(message, 'warning') }
     item.status = 'uploading'
     item.partId = null
     try {
@@ -70,7 +106,7 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
       const result = response.ok ? await response.json() : null
       if (!result?.partId) {
         item.status = 'error'
-        showToast('图片上传失败', 'warning')
+        report('图片上传失败')
         return false
       }
       item.partId = result.partId
@@ -78,7 +114,7 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
       return true
     } catch {
       item.status = 'error'
-      showToast('图片上传失败，请重试', 'warning')
+      report('图片上传失败，请重试')
       return false
     }
   }
@@ -86,14 +122,14 @@ function useUploadList(maxBatchCount: () => number, limitMessage: () => string) 
   const failedCount = computed(() => images.value.filter(i => i.status === 'error').length)
   const uploadingCount = computed(() => images.value.filter(i => i.status === 'uploading').length)
 
-  return { images, reset, addFiles, removeImage, uploadOne, failedCount, uploadingCount, showToast }
+  return { images, reset, addFiles, removeImage, moveImage, replaceImage, uploadOne, failedCount, uploadingCount, showToast }
 }
 
 /**
  * Normal homework: pictures are staged only when the student submits, then the part IDs
  * and optional note are submitted together. Later uploads append to the earlier submission.
  */
-export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmitted: () => void) {
+export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmitted: (receipt: SubmissionReceipt) => void) {
   const { submitHomework } = useHomework()
   const existingImageCount = computed(() => new Set(homework.value?.detail?.imagePaths ?? []).size)
   const maxBatchCount = computed(() => Math.min(MAX_BATCH_COUNT, Math.max(0, MAX_TOTAL_COUNT - existingImageCount.value)))
@@ -127,16 +163,20 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
   const submitSummary = computed(() => {
     if (isSubmitting.value) return '提交完成前请不要关闭'
     if (failedCount.value > 0) return `${failedCount.value} 张上传失败，重试或移除后再提交`
-    if (!canSubmit.value) return '添加图片或填写备注后即可提交'
+    if (!canSubmit.value) return '添加图片或写下留言后即可提交'
     const count = images.value.length
-    if (count === 0) return '只提交备注'
-    return comments.value.trim() ? `本次 ${count} 张图片 · 附备注` : `本次 ${count} 张图片`
+    if (count === 0) return '只提交留言'
+    return comments.value.trim() ? `本次 ${count} 张图片 · 附留言` : `本次 ${count} 张图片`
   })
   const submitLabel = computed(() => {
-    if (!isSubmitting.value) return '提交作业'
+    if (!isSubmitting.value) return failedCount.value > 0 ? '重试并提交' : '提交作业'
     if (isUploading.value) return `上传中 ${uploadProgress.value.done}/${uploadProgress.value.total}`
     return '提交中…'
   })
+  /** 0–100 while the pictures are being sent, otherwise null. */
+  const progress = computed(() => isUploading.value
+    ? Math.round(uploadProgress.value.done / uploadProgress.value.total * 100)
+    : null)
   const isError = computed(() => failedCount.value > 0 && !isSubmitting.value)
   const canSubmitNow = computed(() => canSubmit.value && !isSubmitting.value && !isRetrying.value)
 
@@ -155,6 +195,9 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
     if (!isSubmitting.value) list.removeImage(idx)
   }
 
+  const moveImage = (from: number, to: number) => !isSubmitting.value && list.moveImage(from, to)
+  const replaceImage = (idx: number, file: File) => !isSubmitting.value && list.replaceImage(idx, file)
+
   const submit = async () => {
     const current = homework.value
     if (!canSubmit.value || isSubmitting.value || isRetrying.value || !current) return
@@ -165,7 +208,8 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
         isUploading.value = true
         uploadProgress.value = { done: 0, total: toUpload.length }
         for (const item of toUpload) {
-          await list.uploadOne(item)
+          // The tile and the message after the loop report a failure; one toast per picture would only repeat it.
+          await list.uploadOne(item, true)
           uploadProgress.value.done++
         }
         isUploading.value = false
@@ -179,9 +223,9 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
         comments: comments.value.trim() || undefined,
       })
       if (result.success) {
-        showToast('提交成功', 'success')
+        const receipt = { images: images.value.length, hasNote: comments.value.trim().length > 0 }
         reset()
-        onSubmitted()
+        onSubmitted(receipt)
       } else {
         // A failed submission may already have consumed the staged copies; stage them again.
         for (const item of images.value) { item.partId = null; item.status = 'pending' }
@@ -197,8 +241,8 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
 
   return {
     images, comments, isSubmitting, existingImageCount, maxBatchCount, isAppending, appendNote,
-    pictureNumber, hasDraft, canSubmit, canSubmitNow, isRetrying, failedCount, submitSummary, submitLabel, isError,
-    addFiles: list.addFiles, removeImage, retryUpload, submit, reset,
+    pictureNumber, hasDraft, canSubmit, canSubmitNow, isRetrying, failedCount, submitSummary, submitLabel, isError, progress,
+    addFiles: list.addFiles, removeImage, moveImage, replaceImage, retryUpload, submit, reset,
   }
 }
 
@@ -206,7 +250,7 @@ export function useNormalSubmission(homework: Ref<HomeworkView | null>, onSubmit
  * Daily check-in: each photo is staged as soon as it is chosen, so the student can sign in
  * once every photo is ready.
  */
-export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Readonly<Ref<string>>, onSubmitted: () => void) {
+export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Readonly<Ref<string>>, onSubmitted: (receipt: SubmissionReceipt) => void) {
   const { dailySubmit } = useHomework()
   const list = useUploadList(() => MAX_BATCH_COUNT, () => `最多只能上传 ${MAX_BATCH_COUNT} 张图片`)
   const { images, failedCount, uploadingCount, showToast } = list
@@ -236,6 +280,12 @@ export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Re
     return `${images.value.length} 张照片已就绪`
   })
   const submitLabel = computed(() => isSubmitting.value ? '签到中…' : '签到')
+  /** 0–100 while chosen photos are being sent, otherwise null. */
+  const progress = computed(() => {
+    const total = images.value.length
+    const waiting = images.value.filter(i => i.status === 'uploading' || i.status === 'pending').length
+    return waiting ? Math.round((total - waiting) / total * 100) : null
+  })
   const isError = computed(() => failedCount.value > 0 && !isSubmitting.value)
   const canSubmitNow = computed(() => canSubmit.value && !isSubmitting.value)
 
@@ -259,6 +309,14 @@ export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Re
     list.removeImage(idx)
   }
 
+  const moveImage = (from: number, to: number) => !isSubmitting.value && list.moveImage(from, to)
+
+  const replaceImage = (idx: number, file: File) => {
+    if (isSubmitting.value || !list.replaceImage(idx, file)) return false
+    uploadPending()
+    return true
+  }
+
   const timezoneOffsetMinutes = () => -new Date().getTimezoneOffset()
 
   const submit = async () => {
@@ -271,9 +329,9 @@ export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Re
         timezoneOffsetMinutes: timezoneOffsetMinutes(),
       })
       if (result.success) {
-        showToast('签到成功', 'success')
+        const receipt = { images: images.value.length, hasNote: false }
         list.reset()
-        onSubmitted()
+        onSubmitted(receipt)
       } else {
         // A failed submission may already have consumed the staged copies; stage them again.
         for (const item of images.value) { item.partId = null; item.status = 'pending' }
@@ -288,8 +346,8 @@ export function useCheckInSubmission(homeworkId: Readonly<Ref<string>>, date: Re
   }
 
   return {
-    images, isSubmitting, hasDraft, canSubmit, canSubmitNow, failedCount, submitSummary, submitLabel, isError,
-    addFiles, removeImage, retryUpload, submit, reset: list.reset,
+    images, isSubmitting, hasDraft, canSubmit, canSubmitNow, failedCount, submitSummary, submitLabel, isError, progress,
+    addFiles, removeImage, moveImage, replaceImage, retryUpload, submit, reset: list.reset,
   }
 }
 

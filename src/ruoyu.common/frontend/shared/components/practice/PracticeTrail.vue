@@ -1,7 +1,7 @@
 <template>
   <ol class="rp-trail" aria-label="组卷步骤">
     <li
-      v-for="(step, i) in ['选题排版', '预览确认', '转发打印']"
+      v-for="(step, i) in ['选题', '试卷预览', '转发打印']"
       :key="step"
       :class="{ 'is-done': i + 1 < current }"
       :aria-current="i + 1 === current ? 'step' : undefined"

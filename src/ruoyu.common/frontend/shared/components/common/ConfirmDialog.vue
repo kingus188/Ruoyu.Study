@@ -29,7 +29,7 @@
           <p :id="descriptionId" class="confirm-desc">{{ description }}</p>
           <slot name="extra" />
           <div class="confirm-actions">
-            <button type="button" class="btn-cancel" :disabled="cancelDisabled" @click="handleCancel">取消</button>
+            <button type="button" class="btn-cancel" :disabled="cancelDisabled" @click="handleCancel">{{ cancelText }}</button>
             <button type="button" class="btn-confirm" :class="confirmBtnClass" :disabled="confirmDisabled" :aria-busy="confirmDisabled" @click="handleConfirm">
               <span v-if="confirmDisabled" class="global-spinner" aria-hidden="true"></span>
               {{ confirmDisabled ? confirmLoadingText : confirmText }}
@@ -51,6 +51,7 @@ const props = withDefaults(defineProps<{
   icon?: 'warning' | 'info' | 'switch' | null
   iconType?: string
   confirmText?: string
+  cancelText?: string
   confirmLoadingText?: string
   confirmDisabled?: boolean
   confirmBtnClass?: string
@@ -59,7 +60,7 @@ const props = withDefaults(defineProps<{
   managedFocus?: boolean
   /** Keep the confirmation inside a native modal dialog in the browser top layer. */
   inline?: boolean
-}>(), { icon: 'warning' })
+}>(), { icon: 'warning', cancelText: '取消' })
 
 const descriptionId = useId()
 const emit = defineEmits<{

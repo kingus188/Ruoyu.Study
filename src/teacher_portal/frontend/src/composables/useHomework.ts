@@ -67,6 +67,8 @@ export interface CalendarViewModel {
 }
 
 export interface HomeworkCardDetail {
+  annotations?: HomeworkAnnotation[]
+  comments?: string
   imageCount?: number
   imagePaths?: string[]
   submissionComments?: string | null
@@ -190,6 +192,21 @@ export function getHomeworkErrorMessage(errorCode: string | undefined, fallback:
 
 // ===== API functions =====
 
+/** A request without an answer in this time counts as lost, so a panel waiting for it can be used or left again. */
+const ANSWER_TIMEOUT_MS = 30_000
+export const withTimeout = async <T>(run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal, ms = ANSWER_TIMEOUT_MS): Promise<T> => {
+  const controller = new AbortController(), abort = () => controller.abort()
+  let late = false
+  if (outer?.aborted) abort()
+  outer?.addEventListener('abort', abort)
+  const timer = setTimeout(() => { late = true; abort() }, ms)
+  try { return await run(controller.signal) } catch (error) {
+    // Told apart from a request the page itself called off, which is no failure.
+    if (late) throw Object.assign(new Error('No answer in time.'), { name: 'TimeoutError' })
+    throw error
+  } finally { clearTimeout(timer); outer?.removeEventListener('abort', abort) }
+}
+
 export function useHomework() {
   const { apiFetch } = useAuth()
 
@@ -311,7 +328,7 @@ export function useHomework() {
     status?: number
     page?: number
     size?: number
-  }, signal?: AbortSignal): Promise<HomeworkListResult> => {
+  }, outer?: AbortSignal): Promise<HomeworkListResult> => withTimeout(async signal => {
     const query = new URLSearchParams()
     query.set('studentId', params.studentId)
     if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
@@ -320,70 +337,73 @@ export function useHomework() {
     query.set('size', String(params.size ?? 20))
     const response = await apiFetch(`/api/homework?${query.toString()}`, { signal })
     const result = await response.json()
-    if (response.ok && result.success) {
+    // An answer without rows is a failed read, not a student without homework.
+    if (response.ok && result.success && Array.isArray(result.data?.items)) {
       return {
         success: true,
-        items: (result.data?.items ?? []) as HomeworkListItem[],
+        items: result.data.items as HomeworkListItem[],
         totalCount: result.data?.pageMeta?.totalCount ?? 0,
         totalPages: result.data?.pageMeta?.totalPages ?? 0,
         statusCounts: result.data?.statusCounts ?? null,
       }
     }
     return { success: false, errorCode: result.errorCode, message: result.message || '获取作业列表失败' }
-  }
+  }, outer)
 
-  const fetchHomeworkDetail = async (id: string, signal?: AbortSignal) => {
+  const fetchHomeworkDetail = async (id: string, outer?: AbortSignal) => withTimeout(async signal => {
     const response = await apiFetch(`/api/homework/${id}`, { signal })
     const result = await response.json()
-    return response.ok && result.success
+    return response.ok && result.success && result.data?.id
       ? { success: true, data: result.data as HomeworkListItem }
       : { success: false, errorCode: result.errorCode, message: result.message || '获取作业详情失败' }
-  }
+  }, outer)
 
   const updateAssignment = async (id: string, payload: {
     title: string; assignmentInstructions: string; expectedVersion?: number; deadline?: string;
     gradingType?: GradingType; maxScore?: number; confirmResetForUpdatedAt?: string;
     startDate?: string; periodDays?: number; assignmentImagePartIds: string[];
     assignmentImagePaths: string[]; assignmentLinks: string[];
-  }) => {
-    const response = await apiFetch(`/api/homework/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+  }) => withTimeout(async signal => {
+    const response = await apiFetch(`/api/homework/${id}`, { method: 'PUT', body: JSON.stringify(payload), signal })
     const result = await response.json()
-    return { success: response.ok && result.success, message: getHomeworkErrorMessage(result.errorCode, '保存作业失败') }
-  }
+    return { success: response.ok && result.success, errorCode: result.errorCode as string | undefined, message: getHomeworkErrorMessage(result.errorCode, '保存作业失败') }
+  })
 
-  const deleteAssignment = async (id: string) => {
-    const response = await apiFetch(`/api/homework/${id}`, { method: 'DELETE' })
+  const deleteAssignment = async (id: string) => withTimeout(async signal => {
+    const response = await apiFetch(`/api/homework/${id}`, { method: 'DELETE', signal })
     const result = await response.json()
     return { success: response.ok && result.success, cleanupPending: !!result.data?.cleanupPending,
       message: getHomeworkErrorMessage(result.errorCode, '删除作业失败') }
-  }
+  })
 
-  const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string, expectedVersion?: number) => {
+  const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string, expectedVersion?: number) => withTimeout(async signal => {
     const response = await apiFetch(`/api/homework/${id}/review`, {
       method: 'POST',
       body: JSON.stringify({ gradeValue, reviewComments, expectedVersion }),
+      signal,
     })
     const result = await response.json()
     return response.ok && result.success
       ? { success: true }
       : { success: false, errorCode: result.errorCode, message: getHomeworkErrorMessage(result.errorCode, result.message || '批阅失败') }
-  }
+  })
 
   const saveHomeworkAnnotation = async (
     id: string,
     sourceImagePath: string,
     documentJson: string,
     baseEditToken?: string
-  ) => {
+  ) => withTimeout(async signal => {
     const response = await apiFetch(`/api/homework/${id}/annotations`, {
       method: 'POST',
       body: JSON.stringify({ sourceImagePath, documentJson, baseEditToken }),
+      signal,
     })
     const result = await response.json()
     return response.ok && result.success
       ? { success: true, data: result.data as HomeworkAnnotation }
       : { success: false, errorCode: result.errorCode, message: result.message || '保存批注失败' }
-  }
+  })
 
   /**
    * 查询某个学生在打卡任务中的日历（含每日提交的图片路径），供教师查看打卡照片。

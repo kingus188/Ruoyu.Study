@@ -1,5 +1,5 @@
 <template>
-  <section class="daily-board" aria-label="日常：全班学生">
+  <section class="daily-board" :class="{ 'is-listening': module === 'listening' }" aria-label="日常：全班学生">
     <nav v-glide="'line'" class="dz-tabs" role="tablist" aria-label="每日学习模块">
       <button
         v-for="tab in tabs"
@@ -65,14 +65,23 @@
       <EmptyState v-if="hasRows && !entries.length" icon="people" title="还没有关联学生" description="管理员为你关联学生后，这里会列出每名学生的日常情况。" />
 
       <template v-else-if="entries.length">
+        <p v-if="unavailable && !error" class="ip-alert dz-error" role="alert">
+          <span v-if="mixedDates">部分记录的日期不一致，仅统计 {{ asOf }} 的可读记录</span>
+          <span v-else>{{ unavailable === entries.length ? '全班收听记录暂时无法读取' : '有 ' + unavailable + ' 位学生的记录暂时无法读取，统计仅含可读记录' }}</span>
+          <button type="button" :disabled="loading" @click="reload">重试</button>
+        </p>
         <!-- Summary: yesterday at a glance, the class trend and three filtering numbers. -->
-        <section class="dz-hero" aria-label="昨日汇总">
+        <section v-if="unavailable < entries.length" class="dz-hero" aria-label="昨日汇总">
           <div class="dz-hero-main">
             <RizhiLandscape v-if="rizhi" class="rizhi-scene" tone="dai" :width="300" :height="124" :sun-x="246" :sun-y="34" />
             <div>
-              <div class="dz-kicker">{{ hero.kicker }}</div>
+              <div class="dz-kicker">
+                {{ hero.kicker }}
+                <time v-if="module === 'listening' && reportDay" class="dz-report-date" :datetime="reportDay">· {{ reportDayLabel }}</time>
+              </div>
               <div class="dz-big" :class="{ 'dz-big--ok': hero.total > 0 && hero.done === hero.total }">
-                <b>{{ hero.done }}</b><i>/ {{ hero.total }}</i><small>人</small>
+                <template v-if="module === 'listening' && !hero.total"><b class="ip-unknown">–</b></template>
+                <template v-else><b>{{ hero.done }}</b><i>/ {{ hero.total }}</i><small>人</small></template>
               </div>
               <div class="dz-faces">
                 <span v-for="face in hero.faces" :key="face.id" class="dz-face" :class="`s-${face.state}`" :title="`${face.name} · ${face.label}`">
@@ -84,19 +93,19 @@
               </div>
               <p class="dz-hero-note">
                 <template v-if="hero.missed.length">
-                  <b>{{ hero.missed.join('、') }}</b> {{ hero.missedText }}
-                  <button type="button" class="text-link" @click="setFilter('missed')">只看{{ hero.missed.length > 1 ? '他们' : 'TA' }}</button>
+                  <b>{{ missedNames }}</b> {{ hero.missedText }}
+                  <button type="button" class="text-link" @click="showMatches('missed')">{{ module === 'listening' ? '查看名单' : hero.missed.length > 1 ? '只看他们' : '只看TA' }}</button>
                 </template>
                 <template v-else-if="hero.total">{{ hero.allDoneText }}</template>
-                <template v-else>昨天没有需要完成的学生</template>
+                <template v-else>{{ module === 'listening' ? '昨天暂无收听统计' : '昨天没有需要完成的学生' }}</template>
               </p>
             </div>
             <div class="dz-trend">
               <div class="dz-kicker">{{ hero.trendLabel }}</div>
               <div class="dz-trend-bars">
-                <div v-for="day in hero.trend" :key="day.date" class="dz-tb" :class="{ 'is-today': day.today }" :title="`${day.date} ${day.done}/${day.total}`">
-                  <b>{{ day.done }}</b>
-                  <span class="dz-tb-track"><i :style="{ height: `${day.total ? Math.max(6, day.done / day.total * 100) : 0}%` }"></i></span>
+                <div v-for="day in trendBars" :key="day.date" class="dz-tb" :class="{ 'is-today': day.today }" :title="day.label" role="img" :aria-label="day.label">
+                  <b>{{ day.count }}</b>
+                  <span class="dz-tb-track"><i :style="{ height: day.height + '%' }"></i></span>
                   <em>{{ day.today ? '今' : weekdayLabel(day.date) }}</em>
                 </div>
               </div>
@@ -111,7 +120,7 @@
               class="dz-stat"
               :class="[stat.tone ? `dz-stat--${stat.tone}` : '', { on: stat.filter && filter === stat.filter, 'dz-stat--static': !stat.filter }]"
               :aria-pressed="stat.filter ? filter === stat.filter : undefined"
-              @click="stat.filter && setFilter(filter === stat.filter ? 'all' : stat.filter)"
+              @click="stat.filter && showMatches(filter === stat.filter ? 'all' : stat.filter)"
             >
               <span class="dz-stat-label">{{ stat.label }}</span>
               <span class="dz-stat-value"><b>{{ stat.value }}</b><i v-if="stat.of !== undefined">/ {{ stat.of }}</i><small>{{ stat.unit }}</small></span>
@@ -120,7 +129,7 @@
           </div>
         </section>
 
-        <div class="dz-toolbar">
+        <div ref="toolbar" class="dz-toolbar">
           <div v-glide class="dz-filters" role="group" aria-label="筛选">
             <button v-for="item in filters" :key="item.id" type="button" class="dz-filter" :class="{ on: filter === item.id }" :aria-pressed="filter === item.id" @click="setFilter(item.id)">
               {{ item.label }}<span>{{ item.count }}</span>
@@ -128,6 +137,10 @@
           </div>
         </div>
 
+        <p v-if="module === 'listening'" class="listen-guide">
+          <span v-if="visible.length">{{ filter === 'missed' ? '选择学生，查看昨天的收听明细' : '选择学生，查看日历和逐次收听明细' }}</span>
+          <span role="status">{{ visible.length }} 位学生</span>
+        </p>
         <div class="roster" :class="{ 'roster--listen': module === 'listening' }">
           <div class="rr rr--head" aria-hidden="true">
             <span>学生</span>
@@ -145,18 +158,15 @@
             <div
               class="rr"
               :class="{ 'is-expanded': expandedId === entry.id, 'rr--link': !!entry.listening }"
-              :role="entry.listening ? 'button' : undefined"
-              :tabindex="entry.listening ? 0 : undefined"
-              :aria-label="entry.listening ? `查看 ${entry.name}` : undefined"
-              @click="activate(entry)"
-              @keydown.enter.self.prevent="activate(entry)"
-              @keydown.space.self.prevent="activate(entry)"
+              @click="activate(entry, $event)"
             >
               <div class="rr-who">
                 <span class="dz-avatar">{{ entry.name.slice(0, 1) }}</span>
                 <!-- Each " · " part stays whole, so a narrow table column wraps between parts instead of cutting the line.
                      The dot sits in the gap before its part, so a part that starts a new line drops it. -->
-                <span class="rr-name"><b>{{ entry.name }}</b><small :title="entry.sub"><span v-for="(part, index) in entry.sub.split(' · ')" :key="index" class="rr-sub-part"><span v-if="index" class="rr-sub-dot">·</span>{{ part }}</span></small></span>
+                <span class="rr-name">
+                  <button v-if="entry.listening" type="button" class="listen-open" aria-haspopup="dialog" :aria-label="`查看 ${entry.name} 的收听明细`">{{ entry.name }}</button>
+                  <b v-else>{{ entry.name }}</b><small :title="entry.sub"><span v-for="(part, index) in entry.sub.split(' · ')" :key="index" class="rr-sub-part"><span v-if="index" class="rr-sub-dot">·</span>{{ part }}</span></small></span>
               </div>
               <div class="rr-flagcol">
                 <span v-if="entry.flags.length" class="rr-flags">
@@ -212,8 +222,8 @@
               </template>
 
               <template v-else-if="entry.listening">
-                <div class="wk-row wk-row--bars" :aria-label="`近 7 天：${entry.weekText}`">
-                  <span class="wb-line" aria-hidden="true"></span>
+                <div class="wk-row wk-row--bars" role="img" :aria-label="entry.listening.available ? `近 7 天：${entry.weekText}` : '近 7 天暂时无法读取'">
+                  <span v-if="entry.listening.available" class="wb-line" aria-hidden="true"></span>
                   <span v-for="day in entry.week" :key="day.date" class="wk" :title="`${day.date} ${day.label}`">
                     <span class="wb-track"><i :class="day.className" :style="{ height: `${day.height}%` }"></i></span>
                     <em>{{ day.date === today ? '今' : weekdayLabel(day.date) }}</em>
@@ -240,35 +250,33 @@
             </div>
           </template>
 
-          <EmptyState v-if="!visible.length" plain class="dz-empty" icon="search" title="没有符合条件的学生" action-text="查看全部" @action="setFilter('all')" />
+          <EmptyState v-if="!visible.length" plain class="dz-empty" icon="search" :title="unavailable ? '可读记录中暂无符合条件的学生' : '没有符合条件的学生'" action-text="查看全部" @action="showMatches('all')" />
         </div>
       </template>
     </template>
 
-    <BaseDrawer :visible="!!drawerEntry" max-width="760px" drawer-class="teacher-task-drawer daily-student-drawer" @close="closeDrawer">
+    <BaseDrawer :visible="!!drawerEntry" max-width="944px" dialog-label="听课文收听详情" drawer-class="teacher-task-drawer daily-student-drawer" @close="closeDrawer">
       <template #header>
         <div v-if="drawerEntry" class="sd-head">
           <span class="dz-avatar dz-avatar--lg">{{ drawerEntry.name.slice(0, 1) }}</span>
-          <div class="sd-title">
+          <div class="sd-title" aria-live="polite">
             <b class="dialog-title">{{ drawerEntry.name }}</b>
-            <small>听课文<template v-if="drawerEntry.sub"> · {{ drawerEntry.sub }}</template></small>
+            <small>听课文 · {{ studentOf(drawerEntry.id)?.gradeName || '收听详情' }}<template v-if="drawerEntry.flags.length && drawerEntry.listening?.available"> · {{ drawerEntry.flags[0]?.label }}</template></small>
           </div>
           <CloseButton variant="quiet" aria-label="关闭听课详情" @click="closeDrawer" />
         </div>
       </template>
-      <div v-if="drawerEntry" class="sd-body">
-        <span v-if="drawerEntry.flags.length" class="rr-flags">
-          <span v-for="flag in drawerEntry.flags" :key="flag.key" class="rr-flag ip-tag" :class="`rr-flag--${flag.tone}`" :data-tone="flag.tone === 'bad' ? 'red' : 'yellow'">{{ flag.label }}</span>
-        </span>
-        <ListeningCalendar :student-id="drawerEntry.id" :fetcher="apiFetch" teacher />
+      <div v-if="drawerEntry" ref="drawerBody" class="sd-body">
+        <ListeningCalendar :student-id="drawerEntry.id" :fetcher="apiFetch" teacher @calendar-read="syncListening" @reporting-date-changed="reload"
+          :initial-date="filter === 'missed' && drawerEntry.listening?.today ? shiftDate(drawerEntry.listening.today, -1) : undefined" />
       </div>
       <template #footer>
         <nav class="task-dialog-pager" aria-label="切换学生">
           <button type="button" class="task-button task-button--secondary" aria-label="上一位学生" :disabled="drawerIndex <= 0" @click="stepDrawer(-1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>上一位
           </button>
-          <span>{{ drawerIndex + 1 }} / {{ visible.length }}</span>
-          <button type="button" class="task-button task-button--secondary" aria-label="下一位学生" :disabled="drawerIndex >= visible.length - 1" @click="stepDrawer(1)">
+          <span>{{ drawerIndex + 1 }} / {{ reviewIds.length }}</span>
+          <button type="button" class="task-button task-button--secondary" aria-label="下一位学生" :disabled="drawerIndex >= reviewIds.length - 1" @click="stepDrawer(1)">
             下一位<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
           </button>
         </nav>
@@ -293,7 +301,7 @@
 
 <script setup lang="ts">
 import EmptyState from '@shared/components/data/EmptyState.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ListeningCalendar from '@shared/components/data/ListeningCalendar.vue'
@@ -301,7 +309,7 @@ import { vGlide } from '@shared/utils/glide'
 import { useAuth } from '@/composables/useAuth'
 import { useDailyRoster } from '@/composables/useDailyRoster'
 import { planSegments } from '@/composables/useVocabulary'
-import type { ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
+import type { ListeningRosterDay, ListeningRosterRow, VocabularyRosterRow } from '@/types/dailyRoster'
 import type { LearningStatusView } from '@/types/vocabularyWords'
 import {
   BACKLOG_GROUPS, MANY_ERRORS, listenGoalLabel, listenGoalMs, LISTENING_FILTERS, VOCABULARY_FILTERS,
@@ -341,7 +349,23 @@ const { skin } = usePortalSkin()
 const rizhi = computed(() => skin.value === 'rizhi')
 // Read only the visible module; opening Daily must not fan out both full class rosters.
 const vocabulary = useDailyRoster<VocabularyRosterRow>('/api/admin/vocabulary/roster', computed(() => module.value === 'vocabulary'))
-const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', computed(() => module.value === 'listening'))
+// Listening reports partial availability from live rows, including recoveries from the drawer.
+const listening = useDailyRoster<ListeningRosterRow>('/api/admin/textbook-audio/roster', computed(() => module.value === 'listening'), { reportPartial: false })
+const mixedDates = ref(false)
+watch(listening.rows, rows => {
+  // A batch of individual reads can straddle Beijing midnight. Never mix two definitions of yesterday.
+  const latest = rows?.reduce((date, row) => row.available && row.today && row.today > date ? row.today : date, '')
+  const retry = !mixedDates.value
+  mixedDates.value = false
+  if (!latest || !rows) return
+  rows.forEach((row, index) => {
+    if (row.available && row.today !== latest) {
+      rows[index] = { studentId: row.studentId, available: false }
+      mixedDates.value = true
+    }
+  })
+  if (mixedDates.value && retry) void listening.load()
+})
 const roster = computed(() => module.value === 'vocabulary' ? vocabulary : listening)
 const hasEnglish = vocabulary.hasEnglish
 const error = computed(() => roster.value.error.value)
@@ -350,6 +374,8 @@ const hasRows = computed(() => roster.value.rows.value !== null)
 const reload = () => roster.value.load()
 defineExpose({ refresh: reload })
 
+const unavailable = computed(() => module.value === 'listening' ? listening.rows.value?.filter(row => !row.available).length ?? 0 : 0)
+const toolbar = ref<HTMLElement>()
 const filter = ref<string>('all')
 const drawerId = ref<string | null>(null)
 type StudentView = 'settings' | 'status'
@@ -370,6 +396,11 @@ const today = computed(() => {
   return listening.rows.value?.find(item => item.today)?.today ?? ''
 })
 const headDates = computed(() => today.value ? recentDates(today.value) : [])
+const reportDay = computed(() => today.value ? shiftDate(today.value, -1) : '')
+const reportDayLabel = computed(() => {
+  const [, month, day] = reportDay.value.split('-').map(Number)
+  return `${month}月${day}日 周${weekdayLabel(reportDay.value)}`
+})
 const asOf = computed(() => {
   if (!today.value) return ''
   const [y, m, d] = today.value.split('-').map(Number)
@@ -406,7 +437,7 @@ const listeningEntry = (row: ListeningRosterRow): Entry => {
     const ms = day?.listenedMs ?? null
     return {
       date,
-      label: ms === null ? '未开始记录' : `${Math.floor(ms / 60000)} 分钟${day?.completed ? ' · 达标' : ''}`,
+      label: !row.available ? '暂时无法读取' : ms === null ? '未开始记录' : `${ms > 0 && ms < 60000 ? '不足 1' : Math.floor(ms / 60000)} 分钟${day?.completed ? ' · 达标' : ''}`,
       className: day?.completed ? 's-checkedIn' : ms ? 's-short' : '',
       // The dashed line sits at the check-in goal, two thirds up the track.
       height: ms === null ? 0 : Math.min(100, ms / listenGoalMs(row) * 66),
@@ -420,7 +451,7 @@ const listeningEntry = (row: ListeningRosterRow): Entry => {
   return {
     id: row.studentId,
     name: student?.name || '学生',
-    sub: !row.available ? '暂时无法读取' : silentWeek(row) ? '最近一周没有收听记录' : student?.gradeName || student?.grade || '听课文',
+    sub: student?.gradeName || String(student?.grade || '听课文'),
     flags: listeningFlags(row),
     week,
     weekText: week.map(day => `${day.date} ${day.label}`).join('，'),
@@ -446,7 +477,7 @@ const filters = computed(() => (module.value === 'vocabulary' ? VOCABULARY_FILTE
   .map(item => ({ ...item, count: entries.value.filter(entry => matches(entry, item.id)).length })))
 
 const hero = computed(() => {
-  const yesterday = today.value ? shiftDate(today.value, -1) : ''
+  const yesterday = reportDay.value
   if (module.value === 'vocabulary') {
     const rows = vocabulary.rows.value ?? []
     const faces = entries.value.map(entry => {
@@ -476,17 +507,18 @@ const hero = computed(() => {
   const faces = entries.value.map(entry => {
     const day = entry.listening ? listeningDay(entry.listening, yesterday) : null
     const face = day?.completed ? 'done' : day && day.listenedMs !== null ? 'missed' : day ? 'idle' : 'unknown'
-    return { id: entry.id, name: entry.name, state: face, label: day?.completed ? '达标' : day && day.listenedMs !== null ? '未达标' : '未开始记录' }
+    return { id: entry.id, name: entry.name, state: face, label: !day ? '暂时无法读取' : day.completed ? '达标' : day && day.listenedMs !== null ? '未达标' : '未开始记录' }
   })
   const tracked = rows.flatMap(row => row.today ? recentDates(row.today).map(date => listeningDay(row, date)).filter(day => day && day.listenedMs !== null) : [])
-  const average = tracked.length ? Math.round(tracked.reduce((sum, day) => sum + (day!.listenedMs ?? 0), 0) / tracked.length / 60000) : 0
+  const average = tracked.length ? tracked.reduce((sum, day) => sum + (day!.listenedMs ?? 0), 0) / tracked.length / 60000 : 0
   const todayDone = rows.filter(row => row.today && listeningDay(row, row.today)?.completed).length
   const silent = rows.filter(silentWeek).length
+  const goals = new Set(rows.filter(row => row.available).map(row => listenGoalMs(row)))
   const goal = listenGoalLabel(listenGoalMs(rows.find(row => row.available)))
   const stats: Stat[] = [
-    { label: '今天已达标', value: todayDone, of: rows.filter(row => row.available).length, unit: '人', sub: `有效收听超过 ${goal}`, filter: 'today' },
-    { label: '近 7 天没听', value: silent, unit: '人', sub: silent ? '一周都没有收听记录' : '每人最近都听过', filter: 'silent', tone: silent ? 'bad' : undefined },
-    { label: '人均每天', value: average, unit: '分钟', sub: '近 7 天已记录的日子' },
+    { label: '今天已达标', value: todayDone, of: rows.filter(row => row.available).length, unit: '人', sub: goals.size > 1 ? '按个人目标统计' : `收听超过 ${goal}`, filter: 'today' },
+    { label: '近 7 天没听', value: silent, unit: '人', sub: '无有效收听', filter: 'silent', tone: silent ? 'bad' : undefined },
+    { label: '人均每天', value: tracked.length ? compactMinutes(average) : '—', unit: '分钟', sub: '近 7 天统计' },
   ]
   return {
     kicker: '昨天听课文达标', faces, stats, trendLabel: '近 7 天达标人数',
@@ -494,10 +526,31 @@ const hero = computed(() => {
     done: faces.filter(face => face.state === 'done').length,
     total: faces.filter(face => face.state === 'done' || face.state === 'missed').length,
     missed: faces.filter(face => face.state === 'missed').map(face => face.name),
-    missedText: `昨天没听够 ${goal}`, allDoneText: `昨天每人都听够了 ${goal}`,
+    missedText: '昨天未达标', allDoneText: '昨天有统计的学生均已达标',
   }
 })
 
+const trendBars = computed(() => {
+  const days = hero.value.trend
+  // Compare counts on one scale even if students started tracking on different days.
+  const listening = module.value === 'listening'
+  const maximum = Math.max(1, ...days.map(day => day.total))
+  return days.map(day => {
+    const missing = listening && !day.total
+    const result = missing ? '暂无统计' : `${day.done}/${day.total}`
+    return {
+      date: day.date, today: day.today, count: missing ? '—' : day.done,
+      label: `${day.date} ${result}`,
+      height: listening ? day.done / maximum * 100 : day.total ? Math.max(6, day.done / day.total * 100) : 0,
+    }
+  })
+})
+
+const missedNames = computed(() => {
+  const names = hero.value.missed
+  const text = names.join('、')
+  return module.value === 'listening' && (names.length > 4 || text.length > 18) ? `${names.length} 位学生` : text
+})
 const yesterdaySummary = (rows: { done: number; total: number } | null) => rows && rows.total ? `昨天 ${rows.done}/${rows.total}` : ''
 const tabs = computed(() => {
   const vocabularyDay = vocabulary.rows.value && today.value ? vocabularyTrend(vocabulary.rows.value, today.value)[5] ?? null : null
@@ -517,7 +570,13 @@ const progressNote = (row: VocabularyRosterRow) => {
   if (!planSegments(row.plan).length) return '未设置词书'
   return '进度暂不可用'
 }
-const minutes = (row: ListeningRosterRow, offset: number) => row.today ? num(listenedMinutes(row, shiftDate(row.today, offset))) : '—'
+const compactMinutes = (value: number) => value > 0 && value < 1 ? '<1' : Math.round(value)
+function minutes(row: ListeningRosterRow, offset: number) {
+  if (!row.today) return '—'
+  const date = shiftDate(row.today, offset)
+  const value = listenedMinutes(row, date)
+  return value === 0 && listeningDay(row, date)?.listenedMs ? '<1' : num(value)
+}
 
 const setModule = (id: Module) => {
   if (module.value === id) return
@@ -525,8 +584,24 @@ const setModule = (id: Module) => {
   filter.value = 'all'
 }
 const setFilter = (id: string) => { filter.value = id }
-// Only a listening card opens its drawer; a vocabulary card is reached through 管理.
-const activate = (entry: Entry) => { if (entry.listening) openDrawer(entry.id) }
+async function showMatches(id: string) {
+  setFilter(id)
+  if (module.value !== 'listening') return
+  await nextTick()
+  const bar = toolbar.value
+  bar?.querySelector<HTMLButtonElement>('button.on')?.focus({ preventScroll: true })
+  bar?.scrollIntoView({ block: 'start' })
+}
+
+function activate(entry: Entry, event: MouseEvent) {
+  if (!entry.listening) return
+  // The reminder and the detail trigger are siblings. Clicking elsewhere on the row uses the same focus return target.
+  const row = event.currentTarget as HTMLElement
+  row.querySelector<HTMLButtonElement>('.listen-open')?.focus({ preventScroll: true })
+  // New listening data can change a student's sort order or filter membership during this review.
+  reviewIds.value = visible.value.map(item => item.id)
+  drawerId.value = entry.id
+}
 
 // 背单词：管理打开学生抽屉的学习计划；打开时先选中该学生。
 const openStudent = (id: string, view: StudentView = 'settings', statusView?: LearningStatusView) => {
@@ -554,13 +629,55 @@ const closeStudent = () => {
 
 // 听课文详情抽屉：上一位 / 下一位翻看当前筛选结果。
 const drawerEntry = computed(() => entries.value.find(entry => entry.id === drawerId.value) ?? null)
-const drawerIndex = computed(() => visible.value.findIndex(entry => entry.id === drawerId.value))
-const openDrawer = (id: string) => { drawerId.value = id }
-const stepDrawer = (step: number) => {
-  const next = visible.value[drawerIndex.value + step]
-  if (next) openDrawer(next.id)
+const reviewIds = ref<string[]>([])
+const drawerIndex = computed(() => reviewIds.value.findIndex(id => id === drawerId.value))
+function syncListening(calendar: { studentId: string; today: string; month: string; trackingFrom: string; goalMs?: number; days: ListeningRosterDay[] }) {
+  const row = drawerEntry.value?.listening
+  if (!row || row.studentId.toLowerCase() !== calendar.studentId.toLowerCase()) return
+  if (today.value && today.value !== calendar.today) {
+    if (!loading.value) void reload()
+    return
+  }
+  if (!row.available && calendar.month === calendar.today.slice(0, 7)) {
+    // A recovered calendar can supply the full roster window unless it spans two months.
+    const dates = [shiftDate(calendar.today, -7), ...recentDates(calendar.today)]
+    const days = dates.map(date => calendar.days.find(day => day.date === date))
+    if (days.every((day): day is ListeningRosterDay => !!day)) {
+      row.days = days.map(day => ({ ...day }))
+      row.available = true
+      row.today = calendar.today
+      row.trackingFrom = calendar.trackingFrom
+    }
+  }
+  if (!row.available || !row.days || row.today !== calendar.today) {
+    if (!loading.value) void reload()
+    return
+  }
+  if (calendar.goalMs !== undefined) row.goalMs = calendar.goalMs
+  for (const day of row.days) {
+    const fresh = calendar.days.find(item => item.date === day.date)
+    if (fresh) Object.assign(day, fresh)
+  }
+  if (calendar.month === row.today.slice(0, 7)) row.monthCheckIns = calendar.days.filter(day => day.completed).length
 }
-const closeDrawer = () => { drawerId.value = null }
+const drawerBody = ref<HTMLElement>()
+const stepDrawer = async (step: number) => {
+  const next = reviewIds.value[drawerIndex.value + step]
+  if (!next) return
+  drawerId.value = next
+  await nextTick()
+  drawerBody.value?.parentElement?.scrollTo({ top: 0 })
+  const pager = drawerBody.value?.closest('.drawer-container')?.querySelector('.task-dialog-pager')
+  if (pager && !pager.querySelector('button:enabled:focus')) pager.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true })
+}
+async function closeDrawer() {
+  drawerId.value = null
+  await nextTick()
+  if (document.activeElement === document.body) toolbar.value?.querySelector<HTMLButtonElement>('button.on')?.focus()
+  // The original row may have moved after a fresh check-in changed the sort order.
+  const trigger = document.activeElement
+  if (trigger?.matches('.listen-open')) trigger.scrollIntoView({ block: 'nearest' })
+}
 watch(module, () => { drawerId.value = null; expandedId.value = null })
 </script>
 
@@ -601,6 +718,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .dz-hero { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-elevated); box-shadow: var(--shadow-rest); overflow: hidden; }
 .dz-hero-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px 22px 18px; background: radial-gradient(520px 260px at -6% -20%, var(--color-accent-green-bg), transparent 70%); }
 .dz-kicker { font-size: 12.5px; color: var(--color-text-secondary); letter-spacing: .04em; }
+.dz-report-date { display: none; }
 .dz-big { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; font-family: var(--font-display); }
 .dz-big b { font-size: 54px; line-height: .95; font-weight: 600; letter-spacing: -.03em; }
 .dz-big--ok b { color: var(--color-accent-green); }
@@ -646,7 +764,7 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 
 /* toolbar */
 .dz-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 12px; }
-/* Six short filters: on a phone they wrap onto a second line, so none hides past the screen edge. */
+/* Six short filters: a narrow board wraps them, a phone sets them in three columns, so none hides past the edge. */
 .dz-filters { display: flex; flex-wrap: wrap; gap: 4px 2px; min-width: 0; --glide-bg: var(--color-brand); }
 .dz-filter { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-full); background: transparent; font: inherit; font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; transition: color var(--glide-duration, .2s) var(--ease-out-expo), background-color .2s var(--ease-out-quart); }
 .dz-filter span { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--color-text-muted); }
@@ -731,13 +849,36 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 /* student drawer */
 .sd-head { display: flex; align-items: center; gap: 12px; width: 100%; }
 .sd-title { min-width: 0; flex: 1; }
-.sd-title b { display: block; }
+.sd-title b { display: block; overflow-wrap: anywhere; max-height: 18vh; overflow: auto; }
 .sd-title small { display: block; font-size: 12px; color: var(--color-text-tertiary); }
-.sd-body { display: flex; flex-direction: column; gap: 16px; }
-/* The per-student overview keeps its own layout but stacks inside the drawer. */
-
+.sd-body { width: min(896px, calc(100vw - 96px)); max-width: 100%; }
+:global(.daily-student-drawer > .drawer-handle) { order: -1; margin-top: 10px; }
+@media (max-width: 767px) { .sd-body { width: 100%; } }
+.listen-open { display: block; padding: 0; border: none; background: transparent; text-align: left; color: var(--color-brand); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.rr--link:has(.listen-open:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.listen-open:focus-visible { outline: none; }
+.listen-open { scroll-margin-block: 88px; }
+.listen-guide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 10px; color: var(--color-text-secondary); font-size: 13px; }
+.listen-guide span:last-child { font-variant-numeric: tabular-nums; }
+.is-listening .dz-faces { column-gap: 8px; max-height: 156px; overflow-y: auto; padding: 4px; margin: 12px -4px -4px; }
+.is-listening .dz-face { flex: 0 0 auto; min-width: 38px; }
+.is-listening .dz-face i { left: calc(50% + 5px); }
+.is-listening .dz-face em { font-size: 12px; }
+.is-listening .dz-toolbar { scroll-margin-top: 80px; }
+.is-listening .dz-hero-note { overflow-wrap: anywhere; }
+.is-listening .dz-hero-note .text-link { display: inline-flex; align-items: center; min-height: 36px; margin: 0 0 0 6px; font-size: 13px; }
+.is-listening .dz-stat-sub { white-space: normal; text-wrap: pretty; }
+.is-listening .dz-filter { min-height: 40px; }
+.is-listening .dz-filter:not(.on) span { color: var(--color-text-secondary); }
+.is-listening .dz-filter.on span { opacity: 1; }
+.is-listening .roster--listen { align-items: stretch; }
+.is-listening .rr--link .rr-nums { align-self: center; }
 @media (min-width: 560px) {
+  .is-listening .rr--link .rr-flagcol:not(:has(.rr-flags)) { display: block; }
 }
+.is-listening .rr--link .rr-go { color: var(--color-brand); }
+@media (pointer: coarse) { .rr--link .rr-go :deep(.nudge-chip) { min-height: 40px; } }
+
 @container daily-board (min-width: 620px) {
   .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -798,6 +939,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   /* Keep 催一下 and 管理 inside the action column of the table. */
   .rr-go :deep(.nudge-chip) { padding: 0 8px; font-size: 12px; }
   .rr-num > span { display: none; }
+  .rr--link .rr-num > span { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .rr-num b { font-size: 17px; }
   .rr-prog { grid-column: auto; }
   .rr-prog-label { display: none; }
@@ -814,6 +956,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-nums { grid-template-columns: minmax(44px, .8fr) minmax(60px, 1.1fr) minmax(52px, 1fr) minmax(48px, .9fr) minmax(96px, 1.4fr); column-gap: 8px; }
   .roster--listen .rr-nums { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .wk-row { gap: 4px; }
+}
+@media (max-width: 599px) {
+  .dz-filters { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-lg); background: var(--color-surface-subtle); }
+  .dz-filter, .dz-waiting-filter { grid-column: span 2; }
+  /* Five filters fill the second row with two. */
+  .dz-filter:nth-child(4):nth-last-child(2), .dz-filter:nth-child(5):last-child { grid-column: span 3; }
+  .dz-filter { justify-content: center; padding: 0 4px; border-radius: var(--radius-md); }
 }
 @media (pointer: coarse) {
   .dz-filter { height: 40px; }
@@ -865,14 +1014,17 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 @media (min-width: 1280px) {
   :root[data-skin="rizhi"] .daily-board { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 26px; align-items: start; }
   :root[data-skin="rizhi"] .daily-board > * { grid-column: 1; }
+  :root[data-skin="rizhi"] .is-listening:not(:has(.dz-hero)) { grid-template-columns: minmax(0, 1fr); }
   :root[data-skin="rizhi"] .daily-board > .dz-tabs { grid-column: 1 / -1; }
   :root[data-skin="rizhi"] .daily-board > .dz-hero { grid-column: 2; grid-row: 2 / -1; position: sticky; top: 0; margin-bottom: 0; }
   :root[data-skin="rizhi"] .dz-hero,
   :root[data-skin="rizhi"] .dz-hero-main { grid-template-columns: minmax(0, 1fr); }
+  :root[data-skin="rizhi"] .is-listening .dz-faces { column-gap: 5px; }
   :root[data-skin="rizhi"] .dz-hero-main { padding: 22px 22px 20px; }
   :root[data-skin="rizhi"] .dz-hero-main::after { background: linear-gradient(180deg, rgba(255, 255, 255, .45) 0, rgba(255, 255, 255, .25) 64px, rgba(255, 255, 255, .7) 100px, #fff 124px); }
   :root[data-skin="rizhi"] .dz-hero-main .rizhi-scene { top: 0; height: 124px; bottom: auto; }
   :root[data-skin="rizhi"] .dz-big b { font-size: 50px; }
+  :root[data-skin="rizhi"] .is-listening .dz-hero-note .text-link { display: flex; margin-left: 0; }
   :root[data-skin="rizhi"] .dz-trend { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px dashed var(--color-border); }
   :root[data-skin="rizhi"] .dz-tb-track { height: 56px; background: var(--color-surface-subtle); }
   :root[data-skin="rizhi"] .dz-hero-stats { border-left: 0; border-top: 1px solid var(--color-border-subtle); }
@@ -885,6 +1037,7 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 @media (max-width: 559px) {
   .dz-tabs { gap: 20px; }
   .dz-asof { display: none; }
+  .dz-report-date { display: inline; white-space: nowrap; }
   .dz-hero-main { padding: 16px 16px 14px; }
   .dz-big b { font-size: 44px; }
   .dz-faces { gap: 8px 10px; }

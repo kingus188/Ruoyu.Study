@@ -1,6 +1,6 @@
 <template>
   <div v-if="discoveryError" class="ip-alert discovery-alert" role="alert">
-    <span>{{ discoveryError }}</span> <button type="button" @click="discover">重新加载</button>
+    <span>{{ discoveryError }}</span> <button type="button" @click="discover">重试</button>
   </div>
   <div v-else-if="!reviewer && options && !options.enabled" class="emenda-discovery" role="status">
     错题资料暂不可用。<button type="button" @click="discover">重新检查</button>
