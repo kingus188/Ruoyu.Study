@@ -1,13 +1,32 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 const buildId = randomUUID()
 
 export default defineConfig({
   define: { 'import.meta.env.VITE_PORTAL_BUILD_ID': JSON.stringify(buildId) },
   plugins: [vue(), {
+    name: 'portal-mcp-installer',
+    apply: 'build',
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing portal build output directory')
+      // Vite copies public/ verbatim, including CRLF from Windows source archives.
+      const installer = resolve(dir, 'mcp/install.py')
+      const source = readFileSync(installer, 'utf8')
+      const canonical = source.replace(/\r\n/g, '\n')
+      if (source !== canonical) writeFileSync(installer, canonical)
+
+      const setup = readFileSync(resolve(dir, 'mcp/setup.html'), 'utf8')
+      const published = setup.match(/SHA-256[^<]*<code>([a-f0-9]{64})<\/code>/)?.[1]
+      const actual = createHash('sha256').update(readFileSync(installer)).digest('hex')
+      if (published !== actual) {
+        throw new Error('MCP installer SHA-256 mismatch. Review install.py and update public/mcp/setup.html.')
+      }
+    },
+  }, {
     name: 'portal-release-manifest',
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ buildId }) })
