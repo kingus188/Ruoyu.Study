@@ -125,3 +125,15 @@ gunzip -c backup_teacher_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 ## 登录页激励语 AI（可选）
 
 管理端的“激励语”可调用 OpenAI 兼容服务生成候选（`LoginQuoteAi:ApiKey` / `BaseUrl` / `Model`，环境变量 `LoginQuoteAi__*`）。`start-api.sh` 从 `LOGIN_QUOTE_AI_API_KEY` / `_BASE_URL` / `_MODEL` 传入，未设置时沿用错题分析的 `VL_API_KEY` / `VL_API_BASE_URL` / `VL_MODEL`；没有可用的 key、地址和模型时服务照常启动，只能手动添加。规则见 [LoginQuotes.Shared](../../../ruoyu.common/docs/bff-shared/LoginQuotes.md)。
+
+## Pool budget in the launch script
+
+Export `Database__Pool__MaximumSize`, `Database__Pool__MinimumSize` and
+`Database__ApplicationName` per service before calling `start-api.sh`.
+For example, a maximum of 6 and minimum of 0 allow one pooled data source per
+replica to use up to six physical sessions. Include all replicas and rollout
+overlap in the server budget. The script accepts positive maxima and nonnegative
+minima in decimal without leading zeros (up to nine digits). Set both together.
+Confirm pooling is enabled and inspect the effective settings at startup and in
+`pg_stat_activity`. Unset these variables and recreate the container with its
+previous configuration to roll back.

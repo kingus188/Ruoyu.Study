@@ -1,0 +1,86 @@
+# PostgreSQL and SeaweedFS capacity checks
+
+Run these tools with Python 3.10+ from the repository root. They do not deploy services.
+Follow [release and deployment](release-and-deployment.md) for environment selection,
+backups, exact artifact versions and rollback. Keep credentials out of profiles and reports.
+
+## Size a PostgreSQL server
+
+Copy [the example](../script/ops/postgres_budget.example.json) to a private planning
+directory. Use one profile for the nine PostgreSQL clients sharing one server. The User
+Portal forwards requests without a local pool. Use actual server values and login limits.
+
+```sql
+SHOW max_connections;
+SHOW superuser_reserved_connections;
+SELECT rolname, rolconnlimit FROM pg_roles WHERE rolcanlogin;
+SELECT application_name, state, count(*) FROM pg_stat_activity
+WHERE backend_type = 'client backend' GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+- Include all reserved slots in `reserved`. Allow for monitoring, migrations, maintenance
+  databases, emergency access and unrelated applications in `other`.
+- Group services using the same login under one role alias. Set the role budget to the
+  sessions available to these services after other consumers. Give unlimited roles a
+  finite operational budget. Check per-database limits separately.
+- Use peak replicas before rollout, additional simultaneous instances in `surge`, and
+  independent physical pools per instance in `pools`. Count separate data sources,
+  distinct connection strings and independent worker pools. If sizes differ, budget
+  each at the largest maximum. Include old instances with larger limits during migration.
+- The example has 42 normal slots and 84 during simultaneous replacement. From 100
+  slots it protects 3 reserved and 12 other sessions. This is an example for a small
+  server. Measure checkout time, request latency and database CPU before adopting it.
+
+```sh
+python3 script/ops/postgres_budget.py script/ops/postgres_budget.example.json
+python3 script/ops/postgres_budget.py script/ops/postgres_budget.example.json --env Quaestura
+```
+
+Validation fails before printing settings for an incomplete inventory, disabled pooling,
+invalid limits or overcommit. The input is a declaration. Verify actual settings on each
+running replica. For Teacher Portal, Studia, Exercita, Quaestura and Doctheca, export the
+three printed variables privately for that service's updated launch script or supply them
+directly to its container. See [shared PostgreSQL options](../src/ruoyu.common/docs/consul-shared.md).
+For Emenda, Lexarbor, StructaDoc and SignaCore, merge the reported Npgsql options into the
+existing protected PostgreSQL connection setting indicated by `merge_into`. Preserve all
+credentials, TLS and product-specific options. Remove conflicting aliases first. Confirm
+the effective connection source in bootstrap-managed installations. The settings fragment
+alone is not a connection string. Roll back by restoring the previous private settings and
+image together. Avoid a shared Consul maximum across unrelated services.
+
+## Reclaim deleted volume data
+
+Use this procedure only with the single local SeaweedFS 4.21 server in
+[the infrastructure script](../script/env-script/02-seaweedfs/start.sh). The script reads
+inventory via Docker on the host. Keep the master and filer ports private. For a native
+test server use `--weed PATH --data DIRECTORY --master HTTP.GRPC --filer HTTP.GRPC`
+with loopback port pairs. Supply the literal collection from the volume listing.
+A logical object deletion can leave bytes in the volume until compaction.
+
+```sh
+python3 script/ops/seaweed_vacuum.py my-collection
+# Example for reviewed volume 7, with a 10 GiB reserve
+python3 script/ops/seaweed_vacuum.py my-collection --apply 7 --reserve-gib 10
+```
+
+1. Inspect the report first. Verify a restorable backup, the actual data mount and free
+   space. Stop writers and other maintenance, wait for storage heartbeats and record
+   expected object counts and representative read digests. Use a quiet window to limit
+   compaction CPU and I/O.
+2. Select one volume above the default 30 percent deleted threshold. The tool checks
+   the collection, inventory, local file length and space for twice the existing volume
+   plus reserve. It asks the master to vacuum an explicit ID under the shell lock.
+   Run only one maintenance process. Check server logs for completion before continuing.
+3. Recheck the listing after heartbeat convergence, actual disk usage, object counts
+   and read digests. Stop on any inconsistency. A timeout can leave server work in
+   progress. A master reporting `Vacuum is already running` may finish the selected
+   volume later in its automatic cycle. Wait for a commit record, then inspect both
+   inventory and data-file length before considering another invocation.
+   Recovery from data loss requires a backup.
+
+This procedure never enumerates keys for deletion. It cannot identify unreferenced
+live files, safely purge historical references, or reclaim space retained by filesystem
+snapshots. Multi-node, replicated, TTL, remote and erasure-coded deployments need their
+own procedure. Compaction is irreversible. Reverting the application cannot undo it.
+
+Run offline guard tests with `python3 -B -m unittest discover -s script/ops -p test_capacity.py`.

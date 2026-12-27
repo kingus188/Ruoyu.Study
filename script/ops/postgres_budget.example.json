@@ -1,0 +1,91 @@
+{
+  "max_connections": 100,
+  "reserved": 3,
+  "other": 12,
+  "roles": {
+    "shared": 90
+  },
+  "services": {
+    "TeacherPortal": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 4,
+      "pooling": true
+    },
+    "Studia": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 6,
+      "pooling": true
+    },
+    "Exercita": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 5,
+      "pooling": true
+    },
+    "Quaestura": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 6,
+      "pooling": true
+    },
+    "Doctheca": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 4,
+      "pooling": true
+    },
+    "SignaCore": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 6,
+      "pooling": true
+    },
+    "StructaDoc": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 3,
+      "pooling": true
+    },
+    "Lexarbor": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 4,
+      "pooling": true
+    },
+    "Emenda": {
+      "role": "shared",
+      "replicas": 1,
+      "surge": 1,
+      "pools": 1,
+      "minimum": 0,
+      "maximum": 4,
+      "pooling": true
+    }
+  }
+}

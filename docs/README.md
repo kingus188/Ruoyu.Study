@@ -116,6 +116,7 @@ StorageReferences v1, the reference observation contract for the retired Storage
 
 | File | Purpose |
 |------|------|
+| [Capacity checks](./capacity.md) | PostgreSQL pool budgets and single-node SeaweedFS compaction |
 | [`release-and-deployment.md`](./release-and-deployment.md) | Release identity, deployment scope, dependency order, acceptance, rollback and current enforcement limits |
 | `PROJECT.md` | Index of repository structure facts |
 | `CONTEXT-MAP.md` | Index of domain contexts, terminology entries and relationships |
