@@ -32,6 +32,7 @@ public sealed class ProviderRouterTests
         public ProviderContract Contract { get; } = new(key, new Uri($"https://{key}.invalid/api/mcp"), key + ":ApiKey", Policy(key));
         public bool Offline;
         public bool Drift;
+        public bool ScopeUnavailable;
         public int Discoveries;
         public List<string> Students { get; } = [];
         public Action? OnCall;
@@ -55,6 +56,7 @@ public sealed class ProviderRouterTests
         }
 
         public bool Allows(ProviderAccess access, ProviderContract.Operation operation, IDictionary<string, JsonElement>? args) =>
+            ScopeUnavailable ? throw new HttpRequestException("private-scope") :
             key == "emenda" || (access.Membership.IsTeacher && access.Grant.StudentId == "learner-a" &&
                 (args == null || args["id"].GetGuid() == AllowedItem));
 
@@ -115,6 +117,19 @@ public sealed class ProviderRouterTests
         await Assert.ThrowsAsync<McpException>(() => router.ListAsync(expiring, [], null, default));
         Assert.NotEmpty(audit.Lines);
         Assert.DoesNotContain(audit.Lines, s => s.Contains("private-") || s.Contains("learner-"));
+    }
+
+    [Fact]
+    public async Task PermissionLookupFailureHidesOnlyThatProviderAsync()
+    {
+        var audit = new Audit();
+        var failed = new Provider("sample") { ScopeUnavailable = true };
+        var router = new ProviderRouter([failed, new Provider("emenda")], new Clock(), audit);
+        var access = Access("learner-a");
+        Assert.Equal("get_mistake", Assert.Single((await router.ListAsync(access, [], null, default)).Tools).Name);
+        Assert.True((await router.InvokeAsync(access, Request("sample_get_mistake"), default)).IsError);
+        Assert.Empty(failed.Students);
+        Assert.DoesNotContain(audit.Lines, s => s.Contains("private-scope"));
     }
 
     [Fact]

@@ -72,18 +72,26 @@ internal sealed class ProviderRouter
             {
                 var snapshot = await LoadAsync(slot, access, ct);
                 if (snapshot == null) return Array.Empty<Tool>();
-                return snapshot.Routes.Values
-                    .Where(r => r.Tool.Effect == "read" && grant.Tools.Contains(r.Tool.Permission)
-                        && slot.Provider.Allows(access, r.Tool, null))
-                    .Select(r =>
-                    {
-                        var local = existing.FirstOrDefault(t => t.Name == r.Tool.Permission);
-                        return new Tool
+                try
+                {
+                    return snapshot.Routes.Values
+                        .Where(r => r.Tool.Effect == "read" && grant.Tools.Contains(r.Tool.Permission)
+                            && slot.Provider.Allows(access, r.Tool, null))
+                        .Select(r =>
                         {
-                            Name = r.Tool.Permission, InputSchema = r.Tool.InputSchema,
-                            Description = local?.Description, Annotations = local?.Annotations
-                        };
-                    }).ToArray();
+                            var local = existing.FirstOrDefault(t => t.Name == r.Tool.Permission);
+                            return new Tool
+                            {
+                                Name = r.Tool.Permission, InputSchema = r.Tool.InputSchema,
+                                Description = local?.Description, Annotations = local?.Annotations
+                            };
+                        }).ToArray();
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    log.LogWarning("MCP {Trace} {Provider} visibility unavailable", access.CorrelationId, slot.Provider.Contract.Key);
+                    return Array.Empty<Tool>();
+                }
             }));
         if (!await access.StillGrantedAsync(ct)) throw new McpException("Access denied.");
         return new ListToolsResult { Tools = groups.SelectMany(g => g).OrderBy(t => t.Name, StringComparer.Ordinal).ToList() };
@@ -113,6 +121,7 @@ internal sealed class ProviderRouter
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(TimeSpan.FromSeconds(route.Tool.TimeoutSeconds));
             var result = await slot.Provider.CallAsync(access, route.Tool, args, budget.Token);
+            budget.Token.ThrowIfCancellationRequested();
             if (!await access.StillGrantedAsync(ct)) return Failure("Tool access denied.");
             outcome = result.IsError == true ? "failed" : "ok";
             return result.IsError == true ? Failure("Provider rejected the request.") : result;
