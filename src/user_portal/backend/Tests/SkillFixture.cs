@@ -43,13 +43,13 @@ internal sealed class SkillFixture
     public object Read(string uri) => new { contents = new[] { new { uri, text = Damaged ? "invalid" : contents[uri] } } };
 
     internal static async Task<JsonElement> NativeAsync(HttpClient http, string method, string? uri, CancellationToken ct,
-        string? cursor = null, bool mismatch = false, CallToolRequestParams? call = null)
+        string? cursor = null, bool mismatch = false, CallToolRequestParams? call = null, string version = SkillProtocol.Revision)
     {
         var args = new Dictionary<string, object>
         {
             ["_meta"] = new Dictionary<string, object>
             {
-                ["io.modelcontextprotocol/protocolVersion"] = SkillProtocol.Revision,
+                ["io.modelcontextprotocol/protocolVersion"] = version,
                 ["io.modelcontextprotocol/clientInfo"] = new { name = "test", version = "1" },
                 ["io.modelcontextprotocol/clientCapabilities"] = new { }
             }
@@ -66,12 +66,12 @@ internal sealed class SkillFixture
         {
             Content = JsonContent.Create(new { jsonrpc = "2.0", method, id = 9, @params = args })
         };
-        request.Headers.Add("MCP-Protocol-Version", SkillProtocol.Revision);
+        request.Headers.Add("MCP-Protocol-Version", version);
         request.Headers.Add("Mcp-Method", method);
         if (call != null) request.Headers.Add("Mcp-Name", call.Name);
         if (method == "resources/read") request.Headers.Add("Mcp-Name", mismatch ? "wrong" : uri);
         using var response = await http.SendAsync(request, ct);
-        Assert.Equal(mismatch ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(mismatch || version != SkillProtocol.Revision ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 

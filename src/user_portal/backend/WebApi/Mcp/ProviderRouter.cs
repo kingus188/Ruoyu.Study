@@ -11,6 +11,10 @@ internal sealed class ProviderRouter
 {
     private static readonly Meter Metrics = new("Ruoyu.Study.Mcp");
     private static readonly Counter<long> Calls = Metrics.CreateCounter<long>("ruoyu.mcp.operation.calls");
+    private static readonly Counter<long> Compatibility = Metrics.CreateCounter<long>("ruoyu.mcp.compatibility");
+    internal enum ClientPath { LegacyList, GatewayList, SkillTool, Native, UnsupportedVersion }
+    internal static void Observe(ClientPath path) =>
+        Compatibility.Add(1, new KeyValuePair<string, object?>("path", path.ToString()));
     private static bool AllowedEffect(ProviderContract.Operation tool, ProviderAccess access)
     {
         var exam = ExamOperations.Find(tool.Permission);

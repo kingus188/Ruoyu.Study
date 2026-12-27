@@ -93,8 +93,10 @@ internal static class RuoyuMcp
                         if (Skills(http) is { } skills &&
                             (await skills.AvailableAsync(Access(http), visible.Tools, ct)).Length > 0)
                             foreach (var tool in SkillDirectory.Fallback) visible.Tools.Add(tool);
+                        ProviderRouter.Observe(ProviderRouter.ClientPath.GatewayList);
                         return visible;
                     }
+                    ProviderRouter.Observe(ProviderRouter.ClientPath.LegacyList);
                     return new ListToolsResult { Tools = result.Tools.Where(t => grant?.Tools.Contains(t.Name) == true).ToList() };
                 });
                 filters.AddCallToolFilter(next => async (context, ct) =>
@@ -103,9 +105,14 @@ internal static class RuoyuMcp
                     if (Router(http) is { } router && context.Params is { } request)
                     {
                         if (Skills(http) is { } skills)
-                            return SkillDirectory.Fallback.Any(t => t.Name == request.Name)
-                                ? await skills.FallbackAsync(Access(http), request, ct)
-                                : await skills.InvokeAsync(Access(http), request, ct);
+                        {
+                            if (SkillDirectory.Fallback.Any(t => t.Name == request.Name))
+                            {
+                                ProviderRouter.Observe(ProviderRouter.ClientPath.SkillTool);
+                                return await skills.FallbackAsync(Access(http), request, ct);
+                            }
+                            return await skills.InvokeAsync(Access(http), request, ct);
+                        }
                         return await router.InvokeAsync(Access(http), request, ct);
                     }
                     return await next(context, ct);
