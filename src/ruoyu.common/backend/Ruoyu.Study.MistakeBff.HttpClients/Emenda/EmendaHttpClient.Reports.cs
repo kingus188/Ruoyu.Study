@@ -49,6 +49,10 @@ public sealed partial class EmendaHttpClient
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
             int status = (int)response.StatusCode;
+            // The portal has already checked the current paper. An older or gated
+            // renderer must leave its independent standard export available.
+            if (call.Export?.Action == ExamExportAction.Options && status is 403 or 404)
+                throw Failure(503, "EXAM_EXPORT_DISABLED");
             if (status is 401 or 403) throw Failure(403, "REPORT_ACCESS_DENIED");
             if (status >= 500) throw Failure(503, "EMENDA_UNAVAILABLE");
             if (!response.Headers.TryGetValues("X-Emenda-Report-Version", out var versions) || !versions.SequenceEqual(["1"]))

@@ -35,7 +35,7 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
   let draft = { number: 2, body: '# 教师草稿' }
   const fingerprint = 'b'.repeat(64)
   const writes = []
-  let previewReady = false, cancelled = 0, outcome = 'rendering', mode, jobId, compilation = false
+  let previewReady = false, cancelled = 0, outcome = 'rendering', mode, jobId, compilation = false, slow = false
   const pdf = process.env.EXAM_PDF_SAMPLE ? require('node:fs').readFileSync(process.env.EXAM_PDF_SAMPLE)
     : Buffer.from('%PDF-1.7\nsynthetic report\n%%EOF')
   const sha256 = require('node:crypto').createHash('sha256').update(pdf).digest('hex')
@@ -68,6 +68,7 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
       assert.equal(input.revision, mode === 'draft' ? 4 : mode === 'published' ? 2 : null)
       if (mode === 'draft') assert(teacher)
       jobId = randomUUID()
+      if (slow) await new Promise(resolve => setTimeout(resolve, 600))
       return ok({ jobId, mode, revision: input.revision ?? undefined })
     }
     if (resource === 'exports/' + jobId) {
@@ -132,6 +133,15 @@ for (const teacher of [false, true]) test(teacher ? 'teacher keeps edits across 
   await button('取消导出').click()
   await deletion
   assert.equal(cancelled, 1)
+  slow = true
+  const accepted = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/exports'))
+  await button('完整分析版').click()
+  await accepted
+  const late = page.waitForResponse(r => r.request().method() === 'DELETE')
+  await button('取消导出').click()
+  await late
+  assert.equal(cancelled, 2)
+  slow = false
   outcome = 'failed'
   await button('完整分析版').click()
   await page.getByText(/原卷读取失败/).waitFor()

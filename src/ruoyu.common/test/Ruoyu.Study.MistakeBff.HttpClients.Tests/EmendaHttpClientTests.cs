@@ -29,6 +29,8 @@ public sealed class EmendaHttpClientTests
         bool wrong = false;
         using var http = new HttpClient(new Handler(request =>
         {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/options"))
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
             Assert.EndsWith(path, request.RequestUri!.PathAndQuery);
             fixture.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), call.Student.ToString(),
                 "exam-report:GET:family", path);
@@ -40,6 +42,11 @@ public sealed class EmendaHttpClientTests
         var client = new EmendaHttpClient(http, fixture.Options, signer);
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
         fixture.Options.ExamExportsEnabled = true;
+        var disabled = await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call with
+        {
+            Export = new(transfer.Binding, ExamExportAction.Options)
+        }, default));
+        Assert.Equal(503, disabled.StatusCode);
         Assert.Equal("application/pdf", (await client.ReportAsync(call, default)).ContentType);
         wrong = true;
         await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));

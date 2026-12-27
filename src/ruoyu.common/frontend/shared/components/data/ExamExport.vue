@@ -86,13 +86,17 @@ function wait(signal: AbortSignal) {
   })
 }
 
+function discard(id: string) {
+  void request('exports/' + id, new AbortController().signal, 'DELETE').catch(() => {
+    if (!lifetime.signal.aborted && !busy.value) progress.value = '已停止下载，服务端任务状态请稍后核对。'
+  })
+}
+
 function cancel() {
   const id = job
   active?.abort()
   progress.value = '已停止下载。'
-  if (id) void request('exports/' + id, new AbortController().signal, 'DELETE').catch(() => {
-    if (!lifetime.signal.aborted && !busy.value) progress.value = '已停止下载，服务端任务状态请稍后核对。'
-  })
+  if (id) discard(id)
   key = ''
 }
 
@@ -115,8 +119,11 @@ async function start(mode: Mode, revision?: number) {
       const version = mode + '/' + revision
       if (!key || previous !== version) key = crypto.randomUUID()
       previous = version
-      const receipt = await request<Receipt>('exports', signal, 'POST', { mode, revision: revision ?? null, requestKey: key })
+      // An accepted request may return its ID just after a cancellation.
+      const receipt = await request<Receipt>('exports', new AbortController().signal, 'POST',
+        { mode, revision: revision ?? null, requestKey: key })
       if (receipt.mode !== mode || receipt.revision !== revision || !/^[a-f\d-]{36}$/i.test(receipt.jobId)) throw new Error()
+      if (signal.aborted) { discard(receipt.jobId); return }
       job = receipt.jobId
       const path = 'exports/' + job
       while (true) {
@@ -145,7 +152,7 @@ async function start(mode: Mode, revision?: number) {
   } catch (e) {
     if (signal.aborted) return
     const denied = e instanceof ReportFailure && [401, 403, 404].includes(e.status)
-    if (denied || (e instanceof ReportFailure && e.status === 409)) {
+    if (denied || (e instanceof ReportFailure && [409, 410].includes(e.status))) {
       key = ''
       error.value = denied ? '访问权限已变化，请重新打开试卷。' : '试卷资料已变化，请重新选择版本。'
     } else {
