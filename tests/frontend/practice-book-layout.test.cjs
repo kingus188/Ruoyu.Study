@@ -55,7 +55,7 @@ function load(page) {
       return vue.h('stub', { 'data-stub': name, 'data-props': { ...this.$props }, onChange: p => this.$emit('change', p) })
     },
   })
-  const context = vm.createContext({ console, Error, Promise, Date, JSON, Map, Set, Object, Array, String, Number, Boolean, parseFloat, confirm: () => true, ...page.globals })
+  const context = vm.createContext({ console, Error, Promise, Date, JSON, Map, Set, Object, Array, String, Number, Boolean, parseFloat, setTimeout, clearTimeout, confirm: () => true, ...page.globals })
   const run = (file, code) => {
     if (modules.has(file)) return modules.get(file)
     const exports = {}
@@ -69,6 +69,7 @@ function load(page) {
       if (name === './practice') return run('practice', transpile(fs.readFileSync(path.join(practiceDir, 'practice.ts'), 'utf8')))
       if (name === '../../composables/useStickyBar') return run('sticky', transpile(fs.readFileSync(path.join(shared, 'composables/useStickyBar.ts'), 'utf8')))
       if (name === '../data/EmptyState.vue') return emptyStateModule(vue)
+      if (name === '../common/SkeletonCard.vue') return { __esModule: true, default: stub('SkeletonCard') }
       if (name === '../common/ListPagination.vue') return { __esModule: true, default: stub('ListPagination') }
       if (name === '../common/ConfirmDialog.vue' || /^\.\/Practice\w+\.vue$/.test(name)) return { __esModule: true, default: stub(name) }
       throw new Error(`Unexpected import ${name}`)
@@ -204,6 +205,43 @@ test('a mistake card names its grade the way the backend does, high school inclu
   const heads = byClass(view, 'rp-card').map(text)
   for (const [i, name] of ['六年级', '初二', '高一', '高三', '年级未设置'].entries()) assert.ok(heads[i].includes(name), `${name}: ${heads[i]}`)
   app.unmount()
+})
+
+test('the first read holds the host back with a skeleton, but not for longer than the limit', async () => {
+  const start = async () => {
+    const page = createPage()
+    const timers = []
+    page.globals = { ...page.globals, setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length }, clearTimeout: id => { if (id) timers[id - 1].run = () => {} } }
+    const events = []
+    let answer
+    const reply = new Promise(resolve => { answer = resolve })
+    const view = element('main')
+    view.props.class = 'portal-view'
+    const app = vue.createRenderer(ops).createApp(load(page), { studentId: 'student-a', fetcher: () => reply,
+      onProbing: on => events.push('probing ' + on), onReady: on => events.push('ready ' + on) })
+    app.mount(view)
+    await settle()
+    return { view, app, events, timers, answer: async response => { answer(response); await settle() } }
+  }
+  const quick = await start()
+  assert.deepEqual(quick.events, ['probing true'])
+  assert.equal(byClass(quick.view, 'rp-book').length, 0)
+  await quick.answer(new Response(JSON.stringify(book)))
+  assert.deepEqual(quick.events, ['probing true', 'ready true', 'probing false'], 'the book is ready before the host is released, so the plain archive never flashes')
+  quick.app.unmount()
+
+  const missing = await start()
+  await missing.answer(new Response('', { status: 503 }))
+  assert.deepEqual(missing.events, ['probing true', 'probing false'], 'without a book the plain archive takes over')
+  missing.app.unmount()
+
+  const slow = await start()
+  assert.equal(slow.timers[0].ms, 3000)
+  slow.timers[0].run()
+  assert.deepEqual(slow.events, ['probing true', 'probing false'])
+  await slow.answer(new Response(JSON.stringify(book)))
+  assert.deepEqual(slow.events, ['probing true', 'probing false', 'ready true'], 'a late book still replaces the archive')
+  slow.app.unmount()
 })
 
 test('the practice styles leave the shared pagination its own controls and pin the toolbar by the gap', () => {

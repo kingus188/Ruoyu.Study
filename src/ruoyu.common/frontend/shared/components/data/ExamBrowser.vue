@@ -14,7 +14,7 @@
       <EmptyState v-else-if="!rows.length && !error" icon="paper" :title="`暂无${subject ? subjectName(subject) : ''}考试档案`"
         :description="subject && filters.length > 1 ? '换个学科看看。' : '试卷归档后，会按考试月份出现在这里。'" />
       <section v-for="(group, i) in groups" :key="group.month + i" class="month">
-        <h3>{{ group.label }}</h3>
+        <h3 class="ip-group-title">{{ group.label }}</h3>
         <ul class="ip-panel">
           <li v-for="exam in group.items" :key="exam.id">
             <button type="button" class="record" :disabled="busy || opening" @click="choose(exam)">
@@ -62,10 +62,12 @@
           <template v-else>{{ scoreText(selected) }}</template>
         </strong>
       </header>
-      <TeacherExamScore v-if="teacherSubjects && selected.scoreToken" :key="selected.id" :exam="selected"
-        :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
       <div class="detail-body" :class="{ split: !!$slots.side }">
         <ExamGallery :exam="selected" :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
+          <template v-if="teacherSubjects && selected.scoreToken" #actions>
+            <TeacherExamScore :key="selected.id" :exam="selected"
+              :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
+          </template>
           <template v-if="$slots.editor" #editor="editor"><slot name="editor" v-bind="editor" /></template>
         </ExamGallery>
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
@@ -238,10 +240,9 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 .toolbar, .topline, .heading, .record { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }
 .heading h2 { margin: 0; font: 600 19px/1.4 var(--font-display); overflow-wrap: anywhere; }
-h3 { margin: 0 0 7px 2px; font: 500 13px/1.5 var(--font-sans); color: var(--color-text-tertiary); }
 .record .meta > * { white-space: nowrap; }
 .more { border-radius: var(--radius-full); padding: 7px 14px; background: var(--paper-high); border: 1px solid var(--line); color: var(--ink-soft); font-size: 13px; cursor: pointer; }
-.month { min-width: 0; }
+.month { display: grid; gap: 10px; min-width: 0; }
 ul { padding: 0; margin: 0; list-style: none; overflow: hidden; }
 li + li { border-top: 1px solid var(--line); }
 .record { width: 100%; padding: 12px 14px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
@@ -280,6 +281,6 @@ li + li { border-top: 1px solid var(--line); }
 @container (max-width: 420px) {
   .record { padding: 10px; gap: 8px; }
   .meta { --facts-gap: 12px; font-size: 12px; }
-  .summary strong { font-size: 15px; }
+  .summary strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
 }
 </style>

@@ -190,7 +190,7 @@ async function checkGuideSharing(guide, browser, base, width) {
 async function openScreeningFromGuide(page, base, section, action) {
   await page.goto(base + '/guides/book-screening.html')
   const shortcut = page.locator(section).getByRole('link', { name: '去单词筛查', exact: true })
-  await page.locator('#demo').evaluate(img => img.decode())
+  await page.locator('#walkthrough img').first().evaluate(img => img.decode())
   await shortcut.click()
   const card = page.getByRole('region', { name: '单词筛查', exact: true })
   await card.getByRole('button', { name: action, exact: true }).waitFor()
@@ -278,13 +278,9 @@ async function main() {
       await help.click()
       const guide = await guideOpened
       await guide.getByRole('heading', { name: '用单词筛查整理生词本' }).waitFor()
-      await guide.getByRole('button', { name: '播放动图' }).click()
-      await guide.waitForFunction(() => {
-        const image = document.querySelector('#demo')
-        return image.src.endsWith('.gif') && image.complete && image.naturalWidth > 0
-      })
-      await guide.getByRole('button', { name: '停止动图' }).click()
-      assert(await guide.locator('#demo').evaluate(img => img.src.endsWith('.png')))
+      await guide.getByRole('button', { name: '图示 3', exact: true }).click()
+      await guide.getByText('3/5判断词义', { exact: true }).waitFor()
+      assert.equal(await guide.locator('.guide-step.active .step-number').innerText(), '2')
       assert(await guide.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await checkGuideSharing(guide, browser, base, width)
       await guide.close()

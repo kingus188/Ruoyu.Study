@@ -88,7 +88,7 @@ public sealed class McpGatewayTests
         var token = (await issued.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString();
         Assert.Equal(HttpStatusCode.Unauthorized, (await RedeemAsync()).StatusCode);
         var restored = new McpGrants(new FutureClock(), directory.Path);
-        Assert.Equal(id, restored.Find(token!)?.Id);
+        Assert.Equal(id, (await restored.FindAsync(token!, ct))?.Id);
         Assert.DoesNotContain(token!, await File.ReadAllTextAsync(Path.Combine(directory.Path, "grants.json"), ct));
         agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         agent.DefaultRequestHeaders.Add("Origin", "https://browser.example");
@@ -111,6 +111,21 @@ public sealed class McpGatewayTests
         var image = await client.CallToolAsync("get_mistake_image", new Dictionary<string, object?> { ["id"] = item, ["index"] = 2 }, cancellationToken: ct);
         Assert.IsType<ImageContentBlock>(Assert.Single(image.Content));
         Assert.Equal(item, upstream.ImageId);
+        using var reconnect = await agent.PostAsync("/api/mcp/device", null, ct);
+        var second = await reconnect.Content.ReadFromJsonAsync<JsonElement>(ct);
+        code = second.GetProperty("code").GetString();
+        device = second.GetProperty("device").GetString();
+        var replacement = new { code, studentId = "student-a", tools, replaceGrantId = id };
+        Login(human, "other");
+        Assert.Equal(HttpStatusCode.Conflict, (await human.PostAsJsonAsync("/api/mcp/approve", replacement, ct)).StatusCode);
+        Login(human, "owner");
+        Assert.Equal(HttpStatusCode.OK, (await human.PostAsJsonAsync("/api/mcp/approve", replacement, ct)).StatusCode);
+        using var reissued = await RedeemAsync();
+        var result = await reissued.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal(id, result.GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
+        token = result.GetProperty("token").GetString();
+        agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         fixture.AllowedStudents = [];
         var remaining = await human.GetFromJsonAsync<JsonElement>("/api/mcp/students", ct);
         Assert.Empty(remaining.EnumerateArray());
@@ -126,7 +141,7 @@ public sealed class McpGatewayTests
         Assert.Contains(id.ToString(), listing);
         Assert.DoesNotContain(token!, listing);
         Assert.Equal(HttpStatusCode.NoContent, (await human.DeleteAsync(path, ct)).StatusCode);
-        Assert.Null(new McpGrants(TimeProvider.System, directory.Path).Find(token!));
+        Assert.Null(await new McpGrants(TimeProvider.System, directory.Path).FindAsync(token!, ct));
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.PostAsJsonAsync("/mcp", new { }, ct)).StatusCode);
     }
 

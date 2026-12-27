@@ -2,7 +2,6 @@ import type { CheckInState, ListeningRosterRow, VocabularyRosterRow } from '@/ty
 
 /** Time units shared by the roster helpers. */
 const MS_PER_SECOND = 1_000
-const SECONDS_PER_MINUTE = 60
 const MS_PER_MINUTE = 60_000
 /** The roster and the class trend cover the seven days ending today. */
 const RECENT_DAYS = 7
@@ -31,7 +30,7 @@ export function listenGoalMs(row?: ListeningRosterRow | null): number {
 
 /** "10 分钟", "7 分 30 秒" or "45 秒". */
 export function listenGoalLabel(ms: number): string {
-  const total = Math.ceil(ms / MS_PER_SECOND), minutes = Math.floor(total / SECONDS_PER_MINUTE), seconds = total % SECONDS_PER_MINUTE
+  const minutes = Math.floor(ms / MS_PER_MINUTE), seconds = (ms % MS_PER_MINUTE) / MS_PER_SECOND
   return minutes ? (seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`) : `${seconds} 秒`
 }
 

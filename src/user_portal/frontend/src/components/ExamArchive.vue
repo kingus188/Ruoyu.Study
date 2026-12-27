@@ -404,7 +404,7 @@ button:disabled { opacity: .55; cursor: default; }
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
   font-size: 14px;
@@ -418,7 +418,7 @@ button:disabled { opacity: .55; cursor: default; }
   min-height: 44px;
   padding: 0 20px;
   border: 1px solid var(--color-brand);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--color-brand);
   color: var(--paper-high);
   font-size: 14px;

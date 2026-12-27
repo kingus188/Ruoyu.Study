@@ -14,6 +14,13 @@ IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 : "${IDENTITY_APP_SECRET:?IDENTITY_APP_SECRET must come from the User Portal deployment secret}"
 echo "Using User Portal Identity AppId ${IDENTITY_APP_ID:0:4}...${IDENTITY_APP_ID: -4}"
 
+# Use the existing volume for one-time migration when PostgreSQL is configured.
+mcp_args=()
+if [[ -v USER_MCP_DATABASE_CONNECTION_STRING ]]; then
+    : "${USER_MCP_DATABASE_CONNECTION_STRING:?MCP database connection must not be empty}"
+    mcp_args+=(-e "ConnectionStrings__Mcp=$USER_MCP_DATABASE_CONNECTION_STRING")
+fi
+
 # Omit empty overrides so an operator's Consul URL remains effective.
 ai_tutor_args=()
 if [ -n "${AI_TUTOR_URL:-}" ]; then
@@ -93,6 +100,7 @@ docker run -d \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
+  ${mcp_args[@]+"${mcp_args[@]}"} \
   ${ai_tutor_args[@]+"${ai_tutor_args[@]}"} \
   ${mistake_api_key_args[@]+"${mistake_api_key_args[@]}"} \
   ${emenda_signing_args[@]+"${emenda_signing_args[@]}"} \

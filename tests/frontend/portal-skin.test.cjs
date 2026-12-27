@@ -73,6 +73,9 @@ test('applying a skin sets the root attribute and the browser chrome colour, and
 const entries = [
   'src/user_portal/frontend/index.html',
   'src/user_portal/frontend/console/index.html',
+  'src/user_portal/frontend/guides/index.html',
+  'src/user_portal/frontend/guides/worksheet-upload.html',
+  'src/user_portal/frontend/guides/book-screening.html',
   'src/teacher_portal/frontend/index.html',
   'src/teacher_portal/frontend/console/index.html',
 ]
@@ -104,7 +107,7 @@ test('the boot script agrees with the module on every stored value and survives 
 })
 
 test('every entry starts the shared skin listener (other tabs)', () => {
-  for (const file of ['src/user_portal/frontend/src/main.ts', 'src/user_portal/frontend/src/console/main.ts',
+  for (const file of ['src/user_portal/frontend/src/guides.ts', 'src/user_portal/frontend/src/main.ts', 'src/user_portal/frontend/src/console/main.ts',
     'src/teacher_portal/frontend/src/main.ts', 'src/teacher_portal/frontend/src/console/main.ts']) {
     const source = read(file)
     assert.match(source, /import \{ usePortalSkin \} from '@shared\/composables\/usePortalSkin'/, file)
@@ -119,6 +122,26 @@ function tokens(css, selector) {
   const body = css.slice(start, css.indexOf('\n}', start))
   return new Map([...body.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map(m => [m[1], m[2].trim()]))
 }
+
+test('text and accent tokens stay readable on every surface of their own skin', () => {
+  const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')
+  const luminance = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a, b) => { const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (light + 0.05) / (dark + 0.05) }
+  const paper = tokens(css, ':root')
+  for (const selector of [':root', ':root[data-skin="rizhi"]', ':root[data-skin="mingchuang"]']) {
+    const own = tokens(css, selector)
+    const value = name => { const raw = own.get(name) ?? paper.get(name); const ref = raw.match(/^var\((--[\w-]+)\)$/); return ref ? value(ref[1]) : raw }
+    const check = (ink, surface) => assert.ok(ratio(value(ink), value(surface)) >= 4.5,
+      `${selector}: ${ink} on ${surface} is ${ratio(value(ink), value(surface)).toFixed(2)}:1`)
+    for (const ink of ['--color-text-secondary', '--color-text-tertiary', '--color-text-muted', '--ink-muted']) {
+      for (const surface of ['--paper', '--paper-deep', '--color-surface', '--color-surface-elevated', '--color-surface-subtle']) check(ink, surface)
+    }
+    for (const hue of ['green', 'red', 'yellow', 'orange', 'blue']) check(`--color-accent-${hue}`, `--color-accent-${hue}-bg`)
+  }
+})
 
 test('日知 is a visual scheme of its own: colour, shape, depth and the rail all change, not only colour', () => {
   const css = read('src/ruoyu.common/frontend/shared/styles/ink-paper.css')

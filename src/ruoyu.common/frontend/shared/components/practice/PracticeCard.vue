@@ -10,7 +10,7 @@
         <strong class="row-title">{{ task.title }}</strong>
         <span class="row-facts ip-facts">
           <span v-if="teacher && subject && !hideSubject" class="ip-subject" :data-subject="getSubjectClass(subject)">{{ subject }}</span>
-          <span class="row-status" :data-state="task.state"><i aria-hidden="true"></i>{{ states[task.state] }}</span>
+          <span class="row-status" :class="{ 'is-heard': statusInHeading }" :data-state="task.state"><i aria-hidden="true"></i>{{ states[task.state] }}</span>
           <span class="row-kind ip-tag" data-tone="brand">错题重练</span>
           <span v-if="task.late" class="row-late ip-tag" data-tone="red">逾期提交</span>
           <span v-if="task.state === 'completed'">
@@ -78,10 +78,12 @@ const tone = computed(() => {
       return 'working'
   }
 })
+/** The group heading above the row already reads 待提交 / 待批阅 / 已批阅; only a state it does not name is drawn. */
+const statusInHeading = computed(() => (props.teacher ? ['submitted', 'completed'] : ['pending', 'completed']).includes(props.task.state))
 const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value === 'waiting' || tone.value === 'closed' ? 'paper' : 'edit'))
 </script>
 <style scoped>
-.practice-row { min-width: 0; border-radius: inherit; container: practice-row / inline-size; }
+.practice-row { position: relative; min-width: 0; border-radius: inherit; container: practice-row / inline-size; }
 .tone-waiting { --tone: var(--color-accent-yellow); --tone-bg: var(--color-accent-yellow-bg); --tone-line: var(--color-accent-yellow-border); }
 .tone-working { --tone: var(--color-accent-blue); --tone-bg: var(--color-accent-blue-bg); --tone-line: var(--color-accent-blue-border); }
 .tone-failed { --tone: var(--color-accent-red); --tone-bg: var(--color-accent-red-bg); --tone-line: var(--color-accent-red-border); }
@@ -149,11 +151,13 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
 
 .row-status { display: inline-flex; align-items: center; gap: 6px; color: var(--tone); font-weight: 600; }
 .row-status > i { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
+.row-status.is-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* The teacher list labels the state with a tag, in the shape of .ip-tag. */
-.is-teacher .row-status { height: 20px; padding: 0 7px; border: 1px solid var(--tone-line); border-radius: 6px; background: var(--tone-bg); font-size: 11.5px; letter-spacing: 0.02em; }
+.is-teacher .row-status:not(.is-heard) { height: 20px; padding: 0 7px; border: 1px solid var(--tone-line); border-radius: 6px; background: var(--tone-bg); font-size: 11.5px; letter-spacing: 0.02em; }
 .is-teacher .row-status > i { display: none; }
 .is-teacher :is(.row-kind, .row-late) { margin-left: 6px; }
 .is-teacher :is(.row-kind, .row-late)::before { display: none; }
+.is-teacher .row-status.is-heard + .row-kind { margin-left: var(--facts-gap); }
 
 .row-trail { grid-area: trail; display: flex; align-items: center; justify-content: flex-end; }
 .row-action {
@@ -199,7 +203,7 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
 @media (max-width: 767px) {
   .is-student .rp-homework { column-gap: 12px; min-height: 68px; padding: 13px 14px 13px 12px; }
   .is-student .row-mark { align-self: start; width: 40px; height: 40px; margin-top: 1px; border-radius: 11px; font-size: 12px; }
-  .is-student .row-title { font-size: 15px; }
+  .is-student .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .is-student .row-facts { --facts-gap: 12px; font-size: 11.5px; }
   .is-student .row-action:not(.is-primary) .row-action-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .is-student .row-action.is-primary { height: 30px; padding: 0 8px 0 12px; font-size: 12px; letter-spacing: 0.04em; }
@@ -214,7 +218,7 @@ const sealIcon = computed(() => (tone.value === 'done' ? 'check' : tone.value ==
     column-gap: 12px;
   }
   .is-teacher .row-mark { width: 40px; height: 40px; margin-top: 1px; border-radius: 11px; }
-  .is-teacher .row-title { font-size: 15px; }
+  .is-teacher .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; white-space: normal; text-wrap: balance; }
   .is-teacher .row-facts { --facts-gap: 12px; font-size: 11.5px; }
   .is-teacher .row-trail { min-height: 28px; }
 }

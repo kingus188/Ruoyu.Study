@@ -32,7 +32,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
         if (headers.Count != 1 || !AuthenticationHeaderValue.TryParse(headers[0], out var auth)
             || !auth.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
             || auth.Parameter is not { Length: 69 } key || !key.StartsWith("rmcp_", StringComparison.Ordinal)
-            || grants.Find(key) is not { } grant)
+            || await grants.FindAsync(key, context.RequestAborted) is not { } grant)
         {
             Challenge(context.Response);
             return;
@@ -55,7 +55,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
-        if (grants.Find(key) == null)
+        if (await grants.FindAsync(key, context.RequestAborted) == null)
         {
             Challenge(context.Response);
             return;

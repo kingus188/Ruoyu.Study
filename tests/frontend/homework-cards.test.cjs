@@ -65,7 +65,7 @@ test('normal pending card shows deadline, grading, its status once and a 去提�
   assert.match(html, /数学/)
   assert.match(html, /120 分制/)
   assert.match(html, /截止 明天 22:00/)
-  assert.equal((html.match(/待提交/g) || []).length, 1, 'the status appears once, in the footer')
+  assert.equal((html.match(/待提交/g) || []).length, 1, 'the status appears once, for screen readers; the group heading shows it')
   assert.match(raw, /class="hw-status status-pending"/)
   assert.match(raw, /class="hw-cta">去提交/)
   assert.doesNotMatch(html, /尚未提交|查看详情|已过截止/)
@@ -74,7 +74,7 @@ test('normal pending card shows deadline, grading, its status once and a 去提�
 test('normal cards label grading compactly and retain the legacy Points default', async () => {
   for (const [gradingType, expected] of [['Percentage', '正确率'], ['CommentOnly', '不计分'], [undefined, '100 分制']]) {
     const html = await renderCard({ item: { ...base, id: 'grading', subject: 2, homeworkType: 'Normal', status: 1, gradingType } })
-    assert.match(html, /class="hw-pill ip-tag grading-badge"/)
+    assert.match(html, /class="hw-meta-item grading-badge"/)
     assert(html.includes(`aria-label="批阅方式：${expected}"`))
     assert.doesNotMatch(text(html), /不打分|0–100%/)
   }
@@ -143,19 +143,22 @@ const listResponse = () => ok({ items, pageMeta: { page: 1, size: 20, totalCount
 test('the list toolbar keeps one date range line above underline status tabs', () => {
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkList.vue'), 'utf8')
   const template = sfc.slice(0, sfc.indexOf('<script'))
-  assert(template.indexOf('class="homework-range"') < template.indexOf('class="status-tabs"'), 'dates come first, the status tabs sit right above the cards')
+  assert(template.indexOf('class="homework-range"') < template.indexOf('class="ip-tabs"'), 'dates come first, the status tabs sit right above the cards')
   assert.match(template, /aria-label="开始日期"[^>]*aria-describedby="homework-range-help homework-range-error"/)
   assert.match(template, /id="homework-range-help"[^>]*>单次最多查询 90 天</)
   assert.match(template, /class="homework-shortcuts" role="group" aria-label="快捷日期范围"/)
-  assert.match(template, /class="status-tabs" role="group" aria-label="作业状态"/)
-  assert.match(template, /class="status-tab"[\s\S]*?:aria-pressed="selectedStatus === opt.value"/)
+  assert.match(template, /class="ip-tabs" role="group" aria-label="作业状态"/)
+  assert.match(template, /class="ip-tabs"[\s\S]*?:aria-pressed="selectedStatus === opt.value"/)
+  assert.match(template, /class="range-toggle" :aria-expanded="rangeOpen" aria-controls="homework-range-fields"/, 'a narrow toolbar folds the fields behind the range they hold')
+  assert.match(sfc, /watch\(rangeError, message => \{ if \(message\) rangeOpen\.value = true \}\)/, 'a refused range never hides the fields that explain it')
   assert.doesNotMatch(sfc, /homework-filter-row|filter-bar|homework-range-icon/, 'the old two-row layout and duplicate calendar icon are gone')
-  assert.match(template, /class="status-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
+  assert.match(template, /class="ip-tab-count" :class="\{ 'is-zero': opt.count === 0 \}"/, 'each status tab shows its range total, muted at zero')
   assert.match(template, /<SkeletonCard variant="homework-rows"/, 'the placeholder mirrors the grouped rows')
   assert.match(sfc, /\]\.filter\(group => group\.items\.length \+ group\.practice\.length > 0\)/, 'empty status groups draw no surface')
   assert.doesNotMatch(sfc, /status-progress/, 'the counts carry the distribution; no extra bar sits inside the 全部 tab')
-  assert.match(sfc, /\.status-tabs \{\s*display: flex;/, 'desktop tabs take their content width, like the Daily section tabs')
-  assert.match(sfc, /@media \(max-width: 767px\)[\s\S]*?\.status-tabs \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'phones split the width into four equal tabs')
+  const css = fs.readFileSync(path.join(shared, 'styles/ink-paper.css'), 'utf8')
+  assert.match(css, /\.ip-tabs \{\s*display: flex;/, 'desktop tabs take their content width, like the Daily section tabs')
+  assert.match(css, /@media \(max-width: 767px\) \{\s*\.ip-tabs \{ display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/, 'phones split the width into equal tabs')
 })
 
 async function renderList(state) {
@@ -171,7 +174,7 @@ async function renderList(state) {
     if (name.endsWith('useHomeworkList')) return { useHomeworkList: () => list }
     if (name.endsWith('practice/feed')) return { usePractice: () => ({
       type: vue.ref(state.type ?? 'all'), only: vue.ref(state.type === 'practice'),
-      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []),
+      active: vue.ref(state.type === 'ordinary' ? [] : state.practice ?? []), state: vue.ref(state.feed ?? 'ready'),
     }) }
     if (name.endsWith('useLinkedHomework')) return { useLinkedHomework: () => vue.ref(null) }
     if (name.endsWith('.vue')) return { __esModule: true, default: stub(path.basename(name, '.vue')) }
@@ -183,7 +186,7 @@ async function renderList(state) {
   return renderToString(vue.createSSRApp(component))
 }
 const page = (status, count, offset = 0) => Array.from({ length: count }, (_, i) => ({ id: `s${status}-${offset + i}`, homeworkType: 'Normal', status }))
-const headers = html => [...html.matchAll(/<section class="list-group" aria-label="([^"]+)"[\s\S]*?<\/div>/g)].map(([block, label]) => ({ label, text: text(block).trim() }))
+const headers = html => [...html.matchAll(/<section class="list-group" aria-label="([^"]+)"[\s\S]*?<\/h2>/g)].map(([block, label]) => ({ label, text: text(block).trim() }))
 
 test('the page heading counts only pending items in the current date and type filters', async () => {
   const practice = ['pending', 'review', 'pending'].map((state, i) => ({
@@ -211,6 +214,22 @@ test('group headers say when a status group continues on another page', async ()
   assert.deepEqual(unknown, [{ label: '待提交 2 份', text: '待提交 2' }], 'without range counts the header keeps the page count only')
 })
 
+test('the 错题重练 tabs show a dash until their own feed is read, never a zero or an empty state', async () => {
+  const practice = [{ id: 'p', state: 'pending', assignedAt: day(-2) + 'T12:00:00' }]
+  const counts = html => [...html.matchAll(/class="ip-tab-count[^"]*"[^>]*>([^<]*)</g)].map(match => match[1])
+  const render = (feed, rows = []) => renderList({ items: [], statusCounts: { 0: 0 }, type: 'practice', practice: rows, feed })
+  const loading = await render('loading')
+  assert.deepEqual(counts(loading), ['–', '–', '–', '–'])
+  assert.match(loading, /class="SkeletonCard"/)
+  const failed = await render('failed')
+  assert.deepEqual(counts(failed), ['–', '–', '–', '–'])
+  assert.match(text(failed), /暂时读不到错题重练 重试/)
+  assert.doesNotMatch(failed, /class="(EmptyState|SkeletonCard)"/, 'a failed read is not an empty list')
+  const ready = await render('ready', practice)
+  assert.deepEqual(counts(ready), ['1', '1', '0', '0'])
+  assert.match(await render('ready'), /class="EmptyState"/)
+})
+
 test('rows keep one meta line: deadlines only while pending, grading only until a score replaces it', async () => {
   const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
   const item = { ...base, id: 's', subject: 2, title: '周末卷', homeworkType: 'Normal', deadline, gradingType: 'Points', maxScore: 120, detail: null }
@@ -232,8 +251,8 @@ test('a wrapped meta line keeps the assignment date with the fact before it', as
   const tailOf = raw => text(raw.slice(raw.indexOf('class="hw-meta-tail"'), raw.indexOf('</span></span>', raw.indexOf('class="hw-meta-tail"'))))
   const deadline = new Date(Date.now() + 3 * 86400e3).toISOString()
   const pending = await renderCard({ item: { ...base, id: 't', subject: 2, homeworkType: 'Normal', status: 1, deadline, detail: null } })
-  assert.match(tailOf(pending), /^[^>]*> 截止 .+ 今天 布置 ?$/, 'the deadline and the date wrap together')
-  assert.doesNotMatch(tailOf(pending), /待提交|分制/, 'status and grading stay on the first line')
+  assert.match(tailOf(pending), /^[^>]*> 100 分制 今天 布置 ?$/, 'the grading and the date wrap together')
+  assert.doesNotMatch(tailOf(pending), /待提交|截止/, 'the deadline stays on the first line')
   const checkin = await renderCard({ item: { ...base, id: 'c', subject: 2, homeworkType: 'PeriodicCheckIn', status: 1, detail: null } })
   assert.match(tailOf(checkin), /每天传一张照片 .*今天 布置/)
   const sfc = fs.readFileSync(path.join(frontend, 'src/components/HomeworkCard.vue'), 'utf8')

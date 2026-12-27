@@ -35,6 +35,10 @@
         </div>
 
         <form v-else novalidate @submit.prevent="approve">
+          <p v-if="replacing" class="notice" role="status">
+            <span>重新连接尾号 {{ replacing.deviceSuffix }} 的助手。请填写新配对码，学生和权限保持不变。新设备连接后，旧令牌立即失效。</span>
+            <button type="button" class="text-btn" :disabled="busy" @click="cancelReplacement">取消重新连接</button>
+          </p>
           <section class="step">
             <header>
               <span class="step-no" aria-hidden="true">01</span>
@@ -50,7 +54,7 @@
             </p>
           </section>
 
-          <fieldset class="step">
+          <fieldset class="step" :disabled="!!replacing">
             <legend class="sr-only">选择学生</legend>
             <header aria-hidden="true"><span class="step-no">02</span><h2>选择学生</h2><span class="step-aside">每次授权一位</span></header>
             <div class="students">
@@ -63,7 +67,7 @@
             </div>
           </fieldset>
 
-          <fieldset class="step">
+          <fieldset class="step" :disabled="!!replacing">
             <legend class="sr-only">允许查看的内容</legend>
             <header>
               <span class="step-no" aria-hidden="true">03</span><h2 aria-hidden="true">允许查看的内容</h2>
@@ -89,7 +93,7 @@
               <small>授权永久有效，可随时在这里撤销</small>
             </p>
             <button class="btn btn-primary" :disabled="busy || !!missing" :aria-busy="approving">
-              <span v-if="approving" class="global-spinner" aria-hidden="true"></span>{{ approving ? '正在授权…' : '确认永久授权' }}
+              <span v-if="approving" class="global-spinner" aria-hidden="true"></span>{{ approving ? '正在授权…' : replacing ? '确认重新连接' : '确认永久授权' }}
             </button>
           </footer>
         </form>
@@ -109,6 +113,8 @@
               <button type="button" class="revoke" :disabled="busy" :aria-label="`撤销授权：${nameOf(grant)}，配对码尾号 ${grant.deviceSuffix}`" @click="revoking = grant">撤销</button>
             </div>
             <p class="grant-tools">{{ describe(grant.tools) }}</p>
+            <button v-if="grant.pending === false && !blocked && students.some(s => s.id === grant.studentId)"
+              type="button" class="text-btn" :disabled="busy" @click="replace(grant)">重新连接</button>
           </li>
         </TransitionGroup>
         <p v-else-if="phase === 'loading'" class="empty">正在加载…</p>
@@ -157,7 +163,7 @@ const SCOPES = {
   get_mistake_image: { label: '错题原图', detail: '题目对应的照片', icon: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM4 17l5-5 4 4 2.5-2.5L20 18M15.5 9h.01' },
 }
 type Tool = keyof typeof SCOPES
-interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string }
+interface Grant { id: string; studentId: string; tools: Tool[]; deviceSuffix: string; pending?: boolean }
 const TOOLS = Object.keys(SCOPES) as Tool[]
 
 const uid = useId()
@@ -175,6 +181,7 @@ const submitError = ref('')
 const unreadable = ref(false)
 const notice = ref<{ text: string; bad?: boolean; retry?: boolean } | null>(null)
 const approved = ref<{ id?: string; name: string; suffix: string; tools: Tool[] } | null>(null)
+const replacing = ref<Grant | null>(null)
 const revoking = ref<Grant | null>(null)
 const codeField = ref<InstanceType<typeof McpCodeInput>>()
 const doneHeading = ref<HTMLElement>()
@@ -187,7 +194,7 @@ const lookedUp = ref(false)
 const students = computed(() => props.students ?? linked.value)
 // Follow the portal's learner, but keep one already chosen here when only the profile refreshes.
 watch([() => props.current, students], ([current, choices], [previous]) => {
-  const wanted = props.students && current !== previous ? current : student.value
+  const wanted = replacing.value?.studentId ?? (props.students && current !== previous ? current : student.value)
   if (choices.length === 1) student.value = choices[0]!.id
   else student.value = choices.some(s => s.id === wanted) ? wanted : ''
 }, { immediate: true })
@@ -254,11 +261,27 @@ async function loadLinkedStudents() {
   }
 }
 
+function cancelReplacement() {
+  replacing.value = null
+  code.value = ''
+  tools.value = ['mistake_summary']
+  submitError.value = codeError.value = ''
+}
+
+function replace(grant: Grant) {
+  if (busy.value) return
+  cancelReplacement()
+  replacing.value = grant
+  student.value = grant.studentId
+  tools.value = [...grant.tools]
+  startAnother()
+}
+
 async function approve() {
   if (busy.value || missing.value) return
   busy.value = approving.value = true
   codeError.value = submitError.value = ''
-  const request = { code: cleanPairingCode(code.value), studentId: student.value, tools: [...tools.value] }
+  const request = { replaceGrantId: replacing.value?.id, code: cleanPairingCode(code.value), studentId: student.value, tools: [...tools.value] }
   const name = chosen.value!.name
   try {
     const response = await props.fetcher('/api/mcp/approve', {
@@ -266,7 +289,7 @@ async function approve() {
     })
     if (!response.ok) {
       if (response.status === 400 || response.status === 409) {
-        codeError.value = '配对码不对、已过期或已经用过。请核对，或让助手重新生成。'
+        codeError.value = replacing.value ? '请检查新配对码和原授权是否仍然有效。' : '配对码不对、已过期或已经用过。请核对，或让助手重新生成。'
         void nextTick(() => codeField.value?.focus())
       } else if (response.status === 403) submitError.value = `当前账号不能授权${name}，请确认学生关联关系。`
       else if (response.status === 503) submitError.value = '当前服务暂未开放配对。'
@@ -275,8 +298,7 @@ async function approve() {
     }
     const result = await response.json().catch(() => null) as { id?: string } | null
     approved.value = { id: result?.id, name, suffix: request.code.slice(-4), tools: request.tools }
-    code.value = ''
-    tools.value = ['mistake_summary']
+    cancelReplacement()
     void nextTick(() => doneHeading.value?.focus())
     await refresh()
   } catch {
@@ -311,6 +333,7 @@ async function revoke(id: string) {
   }
   if (!done) return
   grants.value = grants.value.filter(g => g.id !== grant.id)
+  if (replacing.value?.id === grant.id) cancelReplacement()
   if (approved.value?.id === grant.id) approved.value = null
   // Its button is gone, so focus would otherwise fall back to the top of the page. Moving it after the
   // reload could take it from a field the user has gone on to.

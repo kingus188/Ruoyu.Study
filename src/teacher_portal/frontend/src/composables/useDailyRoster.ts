@@ -6,7 +6,7 @@ import { useAuth } from '@/composables/useAuth'
  * says so; logout, losing English or leaving the module cancels and clears. Generations reject late
  * responses even from transports that ignore abort.
  */
-export function useDailyRoster<Row extends { studentId: string }>(path: string, active: Ref<boolean>) {
+export function useDailyRoster<Row extends { studentId: string }>(path: string, active: Ref<boolean>, { reportPartial = true } = {}) {
   const { apiFetch, isLoggedIn, teacherSubjects } = useAuth()
   const rows = ref<Row[] | null>(null) as Ref<Row[] | null>
   const error = ref('')
@@ -43,7 +43,7 @@ export function useDailyRoster<Row extends { studentId: string }>(path: string, 
         return
       }
       rows.value = body.data.students as Row[]
-      if (body.data.unavailableCount > 0) error.value = '部分日常数据暂时无法读取，已显示可读取的记录'
+      if (reportPartial && body.data.unavailableCount > 0) error.value = '部分日常数据暂时无法读取，已显示可读取的记录'
     } catch {
       if (current()) error.value = '日常数据暂时不可用，请重试'
     } finally {

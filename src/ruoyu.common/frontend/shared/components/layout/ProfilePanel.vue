@@ -20,11 +20,11 @@
             <dd>
               <span class="profile-current-name">
                 <b>{{ currentStudent?.name || '未选择学生' }}</b>
-                <small>{{ currentStudent ? currentStudent.gradeName || currentStudent.grade || '年级未设置' : '选择学生后开始学习' }}</small>
+                <small>{{ currentStudent ? grades.get(currentStudent.id) : students.length ? '选择学生后开始学习' : '暂无可选学生' }}</small>
               </span>
-              <button type="button" class="profile-current-switch" :aria-label="currentStudent ? '切换当前学生' : '选择学生'" @click="$emit('open-students')">
+              <button type="button" class="profile-current-switch" :aria-label="currentStudent ? '更换当前学生' : students.length ? '选择学生' : '如何关联'" @click="$emit('open-students')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg>
-                {{ currentStudent ? '更换' : '选择' }}
+                {{ currentStudent ? '更换' : students.length ? '选择' : '如何关联' }}
               </button>
             </dd>
           </div>
@@ -51,13 +51,14 @@
             v-for="student in visibleStudents"
             :key="student.id"
             class="student-card"
+            :tabindex="student.id === currentStudentId ? -1 : undefined"
             :class="{ current: student.id === currentStudentId }"
             :aria-current="student.id === currentStudentId ? 'true' : undefined"
           >
-            <span class="student-initial" aria-hidden="true">{{ student.name.slice(0, 1) }}</span>
+            <span class="student-initial" aria-hidden="true">{{ nameInitial(student.name, '学') }}</span>
             <span class="student-info">
               <b>{{ student.name }}</b>
-              <small>{{ student.gradeName || student.grade || '年级未设置' }}<span v-if="student.isDefault" class="student-default">默认</span></small>
+              <small>{{ grades.get(student.id) }}<span v-if="student.isDefault" class="student-default">默认</span></small>
             </span>
             <span class="student-meta">
               <span v-if="student.id === currentStudentId" class="student-badge ip-tag" data-tone="brand">
@@ -67,8 +68,8 @@
                 v-if="student.id !== currentStudentId"
                 type="button"
                 class="student-switch-btn"
-                :aria-label="`切换到${student.name}`"
-                @click="$emit('select-student', student)"
+                :aria-label="`切换到${student.name}，${grades.get(student.id)}`"
+                @click="switchStudent(student, $event)"
               >
                 切换
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -80,7 +81,7 @@
           <span class="profile-empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>
           </span>
-          <p>尚未关联学生，请联系管理员绑定学生账号。</p>
+          <p>刷新后仍无学生？请联系管理员关联账号。</p>
         </div>
         <p class="profile-note">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>
@@ -127,7 +128,8 @@
 
 <script setup lang="ts">
 import { nameInitial } from '../../utils/nameInitial'
-import { computed, ref } from 'vue'
+import { announceStudent, studentGrades } from '@shared/utils/studentDisplay'
+import { computed, nextTick, ref } from 'vue'
 import SkinPicker from '../common/SkinPicker.vue'
 import RizhiLandscape from './RizhiLandscape.vue'
 import { usePortalSkin } from '../../composables/usePortalSkin'
@@ -163,13 +165,25 @@ const props = withDefaults(defineProps<{
   guideUrl: '',
 })
 
-defineEmits<{
+const emit = defineEmits<{
   'open-students': []
   'select-student': [student: ProfileStudent]
   'change-password': []
   'teacher-portal': []
   logout: []
 }>()
+
+const grades = computed(() => studentGrades(props.students))
+function switchStudent(student: ProfileStudent, event?: MouseEvent) {
+  const card = (event?.currentTarget as HTMLElement | null)?.closest('li')
+  emit('select-student', student)
+  // The activated button is replaced by the current badge.
+  if (card) void nextTick(() => {
+    if (props.currentStudentId !== student.id) return
+    card.focus({ preventScroll: true })
+    announceStudent('已切换到', student.name, grades.value.get(student.id) || '年级未设置')
+  })
+}
 
 const showRole = computed(() => props.userName !== props.roleName + '账号')
 const initial = computed(() => nameInitial(props.userName, props.roleLabel.slice(0, 1)))
@@ -323,27 +337,25 @@ const visibleStudents = computed(() => {
 }
 
 .profile-current-name {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .profile-current-name b {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .profile-current-name small {
-  overflow: hidden;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .profile-current-switch {
@@ -507,11 +519,9 @@ const visibleStudents = computed(() => {
 }
 
 .student-info b {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .student-info small {
@@ -697,6 +707,10 @@ const visibleStudents = computed(() => {
   border-top: 1px solid var(--color-border-subtle);
 }
 
+/* An account without a password, a guide or a second site has no rows, so the skins come first. */
+.account-list:empty { display: none; }
+.account-list:empty + .profile-skin { margin-top: 0; padding-top: 0; border-top: 0; }
+
 .profile-logout {
   display: flex;
   align-items: center;
@@ -737,6 +751,7 @@ const visibleStudents = computed(() => {
   outline-offset: 2px;
 }
 
+.student-card:focus-visible,
 .student-card:has(.student-switch-btn:focus-visible) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
@@ -809,7 +824,7 @@ const visibleStudents = computed(() => {
 @media (pointer: coarse) {
   .profile-expand,
   .profile-current-switch {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 

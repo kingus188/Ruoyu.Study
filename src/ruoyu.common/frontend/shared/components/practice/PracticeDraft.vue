@@ -18,29 +18,29 @@
         :aria-pressed="s === subject"
         @click="s !== subject && switchTo(s)"
       >
-        {{ subjects[s] }} · {{ lists.find((l) => l.subject === s)?.draft.items.length || 0 }}
+        {{ subjects[s] }}<i class="rp-dot"> · </i>{{ lists.find((l) => l.subject === s)?.draft.items.length || 0 }}
       </button>
     </div>
-    <p v-if="error && !preview" class="ip-alert" role="alert">
-      {{ error }}
+    <p v-if="error && !viewing" class="ip-alert" role="alert">
+      <span>{{ error }}</span>
       <!-- Offer only the recovery that fits the failure; a local rule needs none. -->
       <button v-if="errorKind === 'save' && dirty" @click="save">重试保存</button>
       <button v-if="errorKind === 'save' || errorKind === 'load'" @click="refreshList">重新读取</button>
-      <button v-if="errorKind === 'preview'" @click="previewPaper">重新预览</button>
     </p>
     <div v-if="current" class="rp-composer" :inert="adding">
       <aside class="ip-panel rp-card rp-stack rp-settings">
         <label class="rp-field"
           >试卷名称
-          <input maxlength="100" v-model="current.draft.title" @input="save" placeholder="填写试卷名称" />
+          <input maxlength="100" v-model="current.draft.title" @input="save" placeholder="填写试卷名称" :aria-invalid="!current.draft.title.trim() || undefined" />
+          <span v-if="!current.draft.title.trim()" class="rp-field-error" role="alert">填写名称后才能预览和布置</span>
         </label>
         <label v-if="teacher" class="rp-field"
-          >截止日期（可选）<input type="date" v-model="deadline"
-        /></label>
-        <div class="rp-row rp-muted">
-          <strong class="rp-grow">A4 · 单栏</strong>
-          <span :class="{ 'rp-warning': liveState === 'failed' }">{{ pageNote }}</span>
-        </div>
+          >截止日期（可选）<input type="date" :min="today" v-model="deadline" />
+          <span v-if="deadline && deadline < today" class="rp-field-error" role="alert">这个日期已经过去</span></label
+        >
+        <p class="ip-facts rp-muted">
+          <span>A4 单栏</span><span :class="{ 'rp-warning': liveState === 'failed' }">{{ pageNote }}</span>
+        </p>
         <!-- The last good page stays visible, dimmed, while the edited layout is being regenerated. -->
         <div
           v-if="shown || liveState !== 'idle'"
@@ -50,9 +50,9 @@
         >
           <button
             class="rp-plain"
-            :disabled="busy || !live"
-            :aria-label="live ? '查看试卷预览' : '试卷预览更新中'"
-            @click="previewPaper"
+            :disabled="adding || !live"
+            :aria-label="live ? '查看试卷预览' : ready ? '试卷预览更新中' : '填写试卷名称后可查看预览'"
+            @click="previewPaper()"
           >
             <span
               ><img v-if="shown" v-image-state :src="shown.image" alt="排版缩略图" /><i v-else class="rp-mini-blank"></i
@@ -60,35 +60,33 @@
             <em v-if="live" class="rp-mini-open" aria-hidden="true"><PracticeIcon name="zoomIn" /></em>
           </button>
           <p v-if="updating" class="rp-mini-status" role="status">
-            <i class="global-spinner" aria-hidden="true"></i><span>{{ stale ? '正在更新预览…' : '正在生成预览…' }}</span>
+            <i class="global-spinner" aria-hidden="true"></i><span>{{ updateNote }}</span>
           </p>
           <p v-else-if="liveState === 'failed'" class="rp-mini-status" role="alert">
-            <span>预览更新失败</span>
-            <button class="rp-soft" @click="retryLive">重试</button>
+            <span>{{ failNote }}</span>
+            <!-- An unsaved edit has its own 重试保存 above the list. -->
+            <button v-if="!dirty" class="rp-soft" @click="retryLive">重试</button>
           </p>
         </div>
-        <p class="rp-muted rp-desktop">
-          {{ shown ? '点击缩略图查看完整试卷。' : '' }}拖动题目调整顺序。未选题目会保留在清单中。
-        </p>
+        <button v-if="items.length" class="rp-soft rp-adjust" :disabled="adding || !ready" @click="previewPaper(true)">
+          <PracticeIcon name="sliders" />调整排版
+        </button>
+        <p v-if="items.length > 1" class="rp-muted rp-desktop">拖动左侧题目，可以调整顺序。</p>
       </aside>
       <div class="rp-stack rp-questions">
-        <div class="rp-row">
+        <div class="rp-row rp-tools">
           <h3 class="rp-grow">
             {{ subjects[subject] }}题目 <span class="rp-muted">共 {{ items.length }} 道</span>
           </h3>
+          <template v-if="items.length">
+            <button class="rp-flat" :disabled="items.length < 2" @click="shuffle">
+              <PracticeIcon name="shuffle" />打乱顺序
+            </button>
+            <button class="rp-flat rp-quiet" @click="clear"><PracticeIcon name="trash" />清空列表</button>
+          </template>
           <button class="rp-soft" @click="openRecommendations" :disabled="busy || dirty">
             <PracticeIcon name="stars" />系统推荐
           </button>
-        </div>
-        <div v-if="items.length" class="rp-row rp-tools">
-          <button class="rp-flat" :aria-pressed="layout" @click="layout = !layout">
-            <PracticeIcon name="paper" />{{ layout ? '收起排版' : '调整排版' }}
-          </button>
-          <span class="rp-grow"></span>
-          <button class="rp-flat" :disabled="items.length < 2" @click="shuffle">
-            <PracticeIcon name="shuffle" />打乱顺序
-          </button>
-          <button class="rp-flat rp-quiet" @click="clear"><PracticeIcon name="trash" />清空列表</button>
         </div>
         <article
           class="ip-panel rp-card rp-stack rp-item"
@@ -132,72 +130,24 @@
             </button>
           </div>
           <PracticeQuestion :question="questions[item.id]" />
-          <div v-if="!layout && (item.spaceMm != null || item.breakBefore)" class="rp-row rp-muted">
-            <span v-if="item.spaceMm != null">留白 {{ mm(item) }} mm</span>
-            <span v-if="item.breakBefore">从新的一页开始</span>
-          </div>
-          <template v-if="layout">
-            <div v-for="(picture, index) in questions[item.id]?.pictures" :key="picture.key" class="rp-row rp-spacing">
-              <span>图 {{ index + 1 }} 打印宽度</span>
-              <div class="rp-stepper">
-                <button class="rp-flat" :aria-label="'图 ' + (index + 1) + ' 减少 5 毫米'"
-                  :disabled="widthMm(item, picture) <= 1"
-                  @click="setWidth(item, picture, Math.max(1, widthMm(item, picture) - 5))">−</button>
-                <input
-                  :aria-label="'图 ' + (index + 1) + ' 打印宽度毫米'"
-                  type="text" inputmode="decimal" autocomplete="off"
-                  :aria-invalid="fieldError?.key === widthKey(item, picture)"
-                  :value="widthMm(item, picture)"
-                  @change="editWidth(item, picture, $event)"
-                />mm
-                <button class="rp-flat" :aria-label="'图 ' + (index + 1) + ' 增加 5 毫米'"
-                  :disabled="widthMm(item, picture) >= 182"
-                  @click="setWidth(item, picture, Math.min(182, widthMm(item, picture) + 5))">＋</button>
-              </div>
-              <button v-if="item.pictureWidthsMm?.[picture.key] != null" class="rp-flat"
-                :aria-label="'图 ' + (index + 1) + ' 恢复默认'" @click="setWidth(item, picture, null)">恢复默认</button>
-              <span v-if="fieldError?.key === widthKey(item, picture)" class="rp-field-error" role="alert">{{
-                fieldError.text
-              }}</span>
-            </div>
-          </template>
-          <div v-if="layout" class="rp-row rp-spacing">
-            <span>作答留白</span>
-            <div class="rp-stepper">
-              <button
-                class="rp-flat"
-                aria-label="减少 5 毫米"
-                :disabled="mm(item) <= 0"
-                @click="space(item, mm(item) - 5)"
-              >
-                −
-              </button>
-              <input
-                aria-label="作答留白毫米"
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                :aria-invalid="fieldError?.key === item.id + ':space'"
-                :value="mm(item)"
-                @change="editSpace(item, $event)"
-              />mm
-              <button class="rp-flat" aria-label="增加 5 毫米" @click="space(item, mm(item) + 5)">＋</button>
-            </div>
-            <button v-if="item.spaceMm != null" class="rp-flat" @click="space(item, null)">恢复默认</button>
-            <span v-if="fieldError?.key === item.id + ':space'" class="rp-field-error" role="alert">{{
-              fieldError.text
-            }}</span>
-            <label class="rp-end"
-              ><input type="checkbox" v-model="item.breakBefore" @change="save" />从新的一页开始</label
-            >
-          </div>
+          <button
+            v-if="item.selected"
+            class="rp-plain rp-item-layout"
+            :disabled="adding || !ready"
+            :aria-label="'调整第 ' + numbers.get(item.id) + ' 题排版，' + layoutSummary(item, questions[item.id])"
+            @click="previewPaper(true, item.id)"
+          >
+            <PracticeIcon name="sliders" /><span class="rp-grow ip-facts"
+              ><span v-for="fact in layoutFacts(item, questions[item.id])" :key="fact.text" :class="{ 'is-adjusted': fact.adjusted }">{{ fact.text }}</span></span
+            ><b>调整</b>
+          </button>
         </article>
         <EmptyState
           v-if="!items.length"
           icon="paper"
           :title="`还没有${subjects[subject]}题目`"
           description="试试系统推荐，或回到错题本手动选题。"
-          action-text="返回选题"
+          action-text="返回错题本"
           @action="close"
         />
       </div>
@@ -212,11 +162,11 @@
             !current?.draft.title.trim()
               ? '请填写试卷名称'
               : !checked
-                ? '请勾选入卷题目'
+                ? items.length ? '请勾选入卷题目' : '请先添加题目'
                 : updating
-                  ? '正在按最新设置更新预览…'
+                  ? updateNote
                   : liveState === 'failed'
-                    ? '预览更新失败，可点击“预览试卷”重试'
+                    ? dirty ? '修改未保存，请重试保存' : failNote + '，点“预览试卷”可重试'
                     : live
                       ? '共 ' + live.count + ' 页 · 预览已是最新'
                       : '修改后会自动更新预览'
@@ -225,10 +175,10 @@
       </div>
       <button
         class="rp-primary"
-        :disabled="busy || !checked || !current?.draft.title.trim()"
-        @click="previewPaper"
+        :disabled="adding || !ready"
+        @click="previewPaper()"
       >
-        {{ adding ? '准备中…' : '预览试卷' }}<PracticeIcon name="next" />
+        预览试卷<PracticeIcon name="next" />
       </button>
     </template>
     <PracticeDialog v-if="recommend" title="系统推荐" panel @close="!busy && (recommend = false)">
@@ -283,35 +233,39 @@
     </PracticeDialog>
     <PracticeDialog
       ref="viewer"
-      v-if="preview"
+      v-if="viewing"
       title="试卷预览"
-      back="编辑"
-      @close="!busy && closePreview()"
-      @keydown="pageByKey"
+      back="返回选题"
+      :locked="publishing"
+      @close="closePreview"
+      @keydown="onKey"
     >
       <template #actions><PracticeTrail :current="2" /></template>
-      <p v-if="error" class="ip-alert" role="alert">
-        {{ error }} <button v-if="!image" :disabled="busy" @click="showPage(requestedPage)">重试</button>
-      </p>
-      <div v-if="conflict" class="ip-panel rp-card rp-row rp-conflict" role="alert">
+      <div v-if="conflict" ref="overlap" class="ip-panel rp-card rp-row rp-conflict" role="alert" tabindex="-1">
         <p class="rp-grow">
           <strong>第 {{ duplicateNumbers }} 题已有未完成的重练作业</strong>
           <span class="rp-muted">继续布置会让这些题重复练习。</span>
         </p>
         <div class="rp-row">
-          <button :disabled="busy" @click="removeDuplicates">从本卷移除并重新预览</button>
-          <button class="rp-primary" :disabled="busy" @click="publish(conflict.challenge)">继续布置</button>
+          <button :disabled="publishing" @click="publish(conflict.challenge)">继续布置</button>
+          <button class="rp-primary" :disabled="publishing" @click="removeDuplicates">从本卷移除并重新预览</button>
         </div>
       </div>
-      <!-- Keep the current page in place while the next one loads, so the sheet does not collapse. -->
-      <div class="rp-viewer" :class="{ 'has-thumbs': preview.count > 1 }">
-        <nav v-if="preview.count > 1" ref="thumbs" class="rp-thumbs" aria-label="试卷页面">
+      <!-- The layout controls share the screen with the page they change: docked beside it on a wide screen,
+           opened next to or under it on a smaller one. -->
+      <div
+        class="rp-viewer"
+        :class="{ 'is-adjusting': adjusting, 'is-publishing': publishing }"
+        :inert="publishing"
+      >
+        <!-- There from the start and for a single page too, so the paper never jumps sideways. -->
+        <nav ref="thumbs" class="rp-thumbs" aria-label="试卷页面">
           <button
-            v-for="n in preview.count"
+            v-for="n in pageCount || 1"
             :key="n"
             class="rp-plain"
-            :disabled="busy"
-            :aria-label="'第 ' + n + ' 页'"
+            :class="{ 'is-fresh': fresh.includes(n) }"
+            :aria-label="'第 ' + n + ' 页' + (fresh.includes(n) ? '，有变化' : '')"
             :aria-current="n === requestedPage ? 'page' : undefined"
             @click="showPage(n)"
           >
@@ -323,10 +277,14 @@
           ref="stage"
           class="rp-stage"
           :class="{ 'is-zoomed': zoomed }"
+          tabindex="0"
+          role="region"
+          aria-label="试卷页面"
           @touchstart.passive="swipeStart"
           @touchend.passive="swipeEnd"
         >
-          <div v-if="image || turning" class="rp-sheet" :class="{ 'is-updating': turning }" :aria-busy="turning">
+          <!-- Keep the current page in place while the next one loads, so the sheet does not collapse. -->
+          <div class="rp-sheet" :class="{ 'is-updating': turning || updating, 'is-failed': liveState === 'failed' }" :aria-busy="turning || updating">
             <img
               v-if="image"
               v-image-state
@@ -336,53 +294,78 @@
               @click="zoom"
             />
             <i v-else class="rp-mini-blank"></i>
-            <p v-if="turning" class="rp-mini-status" role="status">
-              <i class="global-spinner" aria-hidden="true"></i><span>正在加载第 {{ requestedPage }} 页…</span>
-            </p>
           </div>
         </div>
-        <aside class="rp-brief">
+        <!-- Beside the stage, not in it: an enlarged page scrolls away under these. -->
+        <div class="rp-stage-note" role="status">
+          <p v-if="turning || updating" class="rp-mini-status">
+            <i class="global-spinner" aria-hidden="true"></i
+            ><span>{{ turning ? '正在加载第 ' + requestedPage + ' 页…' : updateNote }}</span>
+          </p>
+          <!-- An edit often shows on another page only: the question moved on, or was never on this one. -->
+          <button v-else-if="nextFresh" class="rp-mini-status rp-see" @click="see(nextFresh)">
+            <PracticeIcon v-if="nextFresh < requestedPage" name="back" />{{ freshNote }}<PracticeIcon v-if="nextFresh > requestedPage" name="next" />
+          </button>
+        </div>
+        <!-- Over the page rather than above it, so a failure never moves the control being used. -->
+        <p v-if="error" class="ip-alert rp-viewer-alert" role="alert">
+          <span>{{ error }}</span>
+          <button v-if="errorKind === 'save' && dirty" @click="save">重试保存</button>
+          <button v-if="errorKind === 'save' || errorKind === 'load'" @click="refreshList">重新读取</button>
+          <button v-if="errorKind === 'preview'" @click="retryLive">重试</button>
+          <button v-if="errorKind === 'page'" @click="showPage(requestedPage)">重试</button>
+          <button v-if="errorKind === 'publish'" @click="publish()">重试</button>
+        </p>
+        <div class="rp-brief">
           <strong class="rp-brief-title">{{ current?.draft.title }}</strong>
           <p class="ip-facts rp-muted">
-            <span>{{ checked }} 道题</span><span>{{ preview.count }} 页</span><span>A4 单栏</span
+            <span>{{ checked }} 道题</span><span v-if="pageCount">{{ pageCount }} 页</span><span>A4 单栏</span
             ><span v-if="deadline">{{ dayLabel(deadline + 'T12:00:00') }}截止</span>
           </p>
-          <div class="rp-next">
-            <h3>确认布置后</h3>
-            <ol class="rp-steps">
-              <li v-for="(step, i) in after" :key="step.title">
-                <i aria-hidden="true">{{ i + 1 }}</i>
-                <div>
-                  <strong>{{ step.title }}</strong>
-                  <p class="rp-muted">{{ step.text }}</p>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </aside>
+        </div>
+        <PracticeLayout
+          ref="controls"
+          v-model:open="opened"
+          class="ip-panel rp-side"
+          :items="printed"
+          :questions="questions"
+          @edit="edit"
+          @reset="resetLayout"
+        >
+          <span :class="liveState === 'failed' ? 'rp-warning' : 'rp-muted'" role="status">{{ layoutNote }}</span>
+        </PracticeLayout>
       </div>
       <template #footer>
         <div class="rp-row rp-page-controls">
-          <button aria-label="上一页" :disabled="page <= 1 || busy" @click="showPage(page - 1)">
+          <!-- Not `disabled` at either end: that would drop the keyboard focus on the last step. -->
+          <button aria-label="上一页" :aria-disabled="requestedPage <= 1" @click="turn(-1)">
             <PracticeIcon name="back" />
           </button>
-          <span aria-live="polite">{{ turning ? requestedPage : page }} / {{ preview.count }}</span>
-          <button aria-label="下一页" :disabled="page >= preview.count || busy" @click="showPage(page + 1)">
+          <span aria-live="polite">{{ requestedPage }} / {{ pageCount || '–' }}</span>
+          <button aria-label="下一页" :aria-disabled="requestedPage >= pageCount" @click="turn(1)">
             <PracticeIcon name="next" />
           </button>
           <button :aria-label="zoomed ? '适合窗口' : '放大'" :disabled="!image" :aria-pressed="zoomed" @click="zoom()">
             <PracticeIcon :name="zoomed ? 'zoomOut' : 'zoomIn'" />
           </button>
         </div>
+        <p class="rp-muted rp-publish-note" :class="{ 'is-ready': !publishNote }">
+          <template v-if="publishNote">{{ publishNote }}</template>
+          <template v-else>确认后生成<span class="rp-wide">带二维码的</span>正式 PDF<span class="rp-wide">，可转发微信或打印</span></template>
+        </p>
+        <button class="rp-soft rp-adjust-toggle" :aria-expanded="adjusting" :disabled="publishing" @click="toggleLayout">
+          <PracticeIcon :name="adjusting ? 'check' : 'sliders'" />{{ adjusting ? '完成调整' : '调整排版' }}
+        </button>
         <button
-          class="rp-primary rp-end"
+          class="rp-primary rp-publish"
           :class="{ 'is-working': publishing }"
-          :disabled="busy || !image || !!conflict"
+          :disabled="(adding && !publishing) || !live || !image || turning || !!conflict"
+          :aria-disabled="publishing || undefined"
           :aria-busy="publishing"
-          @click="publish()"
+          @click="confirmPublish"
         >
           <i v-if="publishing" class="global-spinner" aria-hidden="true"></i
-          >{{ publishing ? '正在生成正式试卷…' : '确认布置作业' }}
+          >{{ publishing ? '正在生成…' : '确认布置作业' }}
         </button>
       </template>
     </PracticeDialog>
@@ -393,6 +376,7 @@
 import EmptyState from '../data/EmptyState.vue'
 import { computed, nextTick, reactive, ref, onBeforeUnmount, watch } from 'vue'
 import PracticeIcon from './PracticeIcon.vue'
+import PracticeLayout from './PracticeLayout.vue'
 import PracticeQuestion from './PracticeQuestion.vue'
 import { vGlide } from '@shared/utils/glide'
 import { vScrollFade } from '@shared/utils/scrollFade'
@@ -403,13 +387,15 @@ import PracticeTrail from './PracticeTrail.vue'
 import {
   changed,
   day,
+  layoutFacts,
+  layoutSummary,
   message,
   outcomes,
   request,
+  samePage,
   subjects,
   type Book,
   type Choice,
-  type Picture,
   type Context,
   type List,
 } from './practice'
@@ -417,6 +403,9 @@ const props = defineProps<Context & { book: Book; initial: number }>()
 const emit = defineEmits<{ close: []; published: [id: string, cover: string] }>()
 const editor = ref<InstanceType<typeof PracticeDialog>>()
 const viewer = ref<InstanceType<typeof PracticeDialog>>()
+const controls = ref<InstanceType<typeof PracticeLayout>>()
+/** The dialog in front, where messages and confirmations belong. */
+const surface = () => viewer.value || editor.value
 const requestedPage = ref(1)
 const lists = ref<List[]>(structuredClone(JSON.parse(JSON.stringify(props.book.lists))))
 const subject = ref(props.initial)
@@ -429,23 +418,24 @@ const available = computed(() =>
   ].sort(),
 )
 const questions = computed(() => Object.fromEntries(props.book.questions.map((x) => [x.id, x])))
-const layout = ref(false)
 const adding = ref(false),
   saving = ref(false),
   saved = ref(false),
   error = ref(''),
   /** Which recovery the editor alert offers: none for a local rule, retry/reload for the server. */
-  errorKind = ref<'' | 'local' | 'save' | 'load' | 'preview'>(''),
+  errorKind = ref<'' | 'local' | 'save' | 'load' | 'preview' | 'page' | 'publish'>(''),
   deadline = ref('')
-/** An invalid width or answer space is reported beside its own field, where the user is looking. */
-const fieldError = ref<{ key: string; text: string }>()
+const today = day(new Date().toISOString())
 const busy = computed(() => adding.value || saving.value)
 const current = computed(() => lists.value.find((x) => x.subject === subject.value))
 const items = computed(() => current.value?.draft.items || [])
 const numbers = computed(() => new Map(items.value.filter((x) => x.selected).map((x, i) => [x.id, i + 1])))
 const checked = computed(() => numbers.value.size)
 const ready = computed(() => !!checked.value && !!current.value?.draft.title.trim())
-const preview = ref<{ id: string; count: number } | null>(null),
+/** The paper as it will be printed: the questions the preview lays out and the layout panel adjusts. */
+const printed = computed(() => items.value.filter((x) => x.selected))
+/** The preview is open. It follows `live`, so an edit made there redraws the page the reader is on. */
+const viewing = ref(false),
   image = ref(''),
   page = ref(1)
 const conflict = ref<{ duplicates: string[]; challenge: string } | null>(null)
@@ -462,17 +452,106 @@ const stale = ref<Live>()
 /** pending: saving or waiting out the debounce; loading: the layout is being generated. */
 const liveState = ref<'idle' | 'pending' | 'loading' | 'failed'>('idle')
 const shown = computed(() => live.value || stale.value)
+const pageCount = computed(() => shown.value?.count || 0)
 const updating = computed(() => liveState.value === 'pending' || liveState.value === 'loading')
+const updateNote = computed(() => (shown.value ? '正在更新预览…' : '正在生成预览…'))
+const failNote = computed(() => (dirty.value ? '修改未保存' : shown.value ? '预览更新失败' : '预览生成失败'))
 const pageNote = computed(() =>
   liveState.value === 'failed'
-    ? '预览未更新'
+    ? dirty.value ? '修改未保存' : stale.value ? '预览未更新' : '预览未生成'
     : updating.value
       ? stale.value
         ? '共 ' + stale.value.count + ' 页 · 更新中'
         : '排版中…'
-      : live.value
-        ? '共 ' + live.value.count + ' 页'
+      : shown.value
+        ? '共 ' + shown.value.count + ' 页'
         : '自动排版',
+)
+/**
+ * Pages already rendered for the current paper, so paging back is instant. After an edit the previous
+ * paper's pages stand in until the new ones arrive, so neither the rail nor the sheet goes blank.
+ */
+const pages = { id: '', images: reactive(new Map<number, string>()), old: reactive(new Map<number, string>()), loading: new Map<number, Promise<string>>() }
+function renewPages(id: string, count: number, first: string) {
+  if (pages.id !== id) {
+    pages.old.clear()
+    pages.images.forEach((picture, n) => pages.old.set(n, picture))
+    pages.images.clear()
+    pages.loading.clear()
+    pages.id = id
+  }
+  if (!baseline) baseline = { id, count }
+  changedPages.clear()
+  store(id, 1, first)
+}
+function store(id: string, n: number, picture: string) {
+  pages.images.set(n, picture)
+  if (baseline?.id === id) looked.set(n, picture)
+  else void judge(id, n, picture)
+}
+/**
+ * What each page looked like when the reader last saw it: the paper the preview opened with, then every
+ * page looked at since. A page that differs has something new on it. The service only returns a page count,
+ * so this is also the one way to say where an edited question went.
+ */
+const looked = new Map<number, string>(),
+  changedPages = reactive(new Set<number>())
+let baseline: { id: string; count: number } | undefined
+const freshNote = computed(() =>
+  fresh.value.length > 2 ? fresh.value.length + ' 页有变化，先看第 ' + nextFresh.value + ' 页' : '第 ' + fresh.value.join('、') + ' 页有变化',
+)
+function startReading() {
+  looked.clear()
+  changedPages.clear()
+  baseline = live.value && { id: live.value.id, count: live.value.count }
+  if (live.value) pages.images.forEach((picture, n) => looked.set(n, picture))
+}
+async function judge(id: string, n: number, picture: string) {
+  const before = looked.get(n)
+  if (before ? await samePage(before, picture) : n <= baseline!.count) return
+  if (pages.id === id && looked.get(n) !== picture) changedPages.add(n)
+}
+function look(n: number, picture: string) {
+  looked.set(n, picture)
+  changedPages.delete(n)
+}
+const fresh = computed(() => (live.value ? [...changedPages].filter((n) => n !== requestedPage.value).sort((a, b) => a - b) : []))
+/** The page to look at next: the first changed one further on, where an edit pushes a question, else the first. */
+const nextFresh = computed(() => fresh.value.find((n) => n > requestedPage.value) ?? fresh.value[0])
+function forgetPages() {
+  pages.id = ''
+  pages.images.clear()
+  pages.old.clear()
+  pages.loading.clear()
+}
+/** An edit can push a question off the page in view, so a changed page count is said beside the controls. */
+const formerCount = ref(0)
+/** Whether anything was changed since the preview was opened; before that there is no update to report. */
+const edited = ref(false)
+const layoutNote = computed(() =>
+  saving.value
+    ? '保存中…'
+    : liveState.value === 'failed'
+      ? dirty.value ? '保存失败' : shown.value ? '更新失败' : '生成失败'
+    : updating.value
+      ? shown.value ? '更新中…' : '生成中…'
+      : !edited.value || !live.value
+        ? ''
+        : formerCount.value && formerCount.value !== live.value.count
+          ? '已更新 · ' + formerCount.value + ' 页变 ' + live.value.count + ' 页'
+          : '已更新 · 共 ' + live.value.count + ' 页',
+)
+/** Why 确认布置作业 has to wait; empty when it is ready, and the line says what it will do. */
+const publishNote = computed(() =>
+  publishing.value
+    ? '正在生成正式试卷，请稍候'
+    : conflict.value
+      ? '请先处理上方的重复题目'
+      : updating.value
+        ? '预览更新完成后即可布置'
+        : liveState.value === 'failed'
+          ? '预览更新成功后才能布置'
+          : '',
 )
 let revision = 0,
   refreshTimer: number | undefined
@@ -480,14 +559,20 @@ function invalidate(keep = true) {
   revision++
   clearTimeout(refreshTimer)
   if (live.value) stale.value = live.value
-  if (!keep) stale.value = undefined
+  if (!keep) {
+    stale.value = undefined
+    forgetPages()
+  }
+  // An edited paper is a new question to the server: an earlier overlap warning no longer describes it.
+  conflict.value = null
   live.value = undefined
   liveState.value = 'idle'
 }
 onBeforeUnmount(() => invalidate(false))
 function schedulePreview(delay = 850) {
   if (!ready.value || !current.value) {
-    stale.value = undefined
+    // Only the name is missing: the pages themselves are still right.
+    if (!checked.value) stale.value = undefined
     liveState.value = 'idle'
     return
   }
@@ -502,16 +587,27 @@ function schedulePreview(delay = 850) {
       if (turn !== revision) return
       const first = await request<{ image: string }>(props, 'preview-page', { id: pdf.id, page: 1 })
       if (turn !== revision) return
+      renewPages(pdf.id, pdf.count, first.image)
+      formerCount.value = stale.value?.count || 0
       live.value = { ...pdf, ...first }
       stale.value = undefined
       liveState.value = 'idle'
-    } catch {
-      /* The thumbnail and footer show the failure; explicit preview reports the reason. */
-      if (turn === revision) liveState.value = 'failed'
+      if (errorKind.value === 'preview') error.value = ''
+      if (viewing.value) void showPage(Math.min(requestedPage.value, pdf.count))
+    } catch (e) {
+      if (turn !== revision) return
+      liveState.value = 'failed'
+      // The composer shows the failure on the thumbnail and in the footer; the open preview says why.
+      if (viewing.value) fail(e, 'preview')
     }
   }, delay)
 }
+function fail(e: unknown, kind: typeof errorKind.value) {
+  error.value = message(e)
+  errorKind.value = kind // The alert sticks to the top edge, so the reader keeps their place in the list.
+}
 function retryLive() {
+  error.value = ''
   if (dirty.value) void save()
   else {
     invalidate()
@@ -539,7 +635,6 @@ const subjectRow = ref<HTMLElement>()
 watch([subject, subjectRow], () => subjectRow.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), { flush: 'post' })
 async function save() {
   invalidate()
-  fieldError.value = undefined
   dirty.value = true
   if (ready.value) liveState.value = 'pending'
   if (saving.value) return
@@ -561,9 +656,7 @@ async function save() {
     saved.value = true
     schedulePreview()
   } catch (e) {
-    editor.value?.top()
-    error.value = message(e)
-    errorKind.value = 'save'
+    fail(e, 'save')
     dirty.value = true
     if (ready.value) liveState.value = 'failed'
   } finally {
@@ -585,12 +678,13 @@ async function close() {
 async function refreshList() {
   if (
     dirty.value &&
-    !(await editor.value?.confirmAction('重新读取列表？', '本次未保存的编辑将丢失。', '重新读取'))
+    !(await surface()?.confirmAction('重新读取列表？', '本次未保存的编辑将丢失。', '重新读取'))
   )
     return
   adding.value = true
   await reload()
   adding.value = false
+  if (viewing.value && !ready.value) closePreview()
 }
 async function reload() {
   try {
@@ -633,7 +727,6 @@ async function clear() {
 function toggle(i: Choice, event: Event) {
   if (!i.selected && checked.value >= 20) {
     ;(event.target as HTMLInputElement).checked = false
-    editor.value?.top()
     error.value = '每份试卷最多 20 道题，请先取消勾选其他题目'
     errorKind.value = 'local'
     return
@@ -641,67 +734,26 @@ function toggle(i: Choice, event: Event) {
   i.selected = !i.selected
   void save()
 }
-function widthMm(item: Choice, picture: Picture) {
-  return item.pictureWidthsMm?.[picture.key] ?? picture.printWidthMm
-}
-function widthKey(item: Choice, picture: Picture) {
-  return item.id + ':' + picture.key
-}
-/**
- * Reads a typed millimetre value. The fields are text inputs (numeric keypad via inputmode) so a mouse
- * wheel or trackpad over a focused field cannot change the value behind the user's back and trigger a
- * save and a new layout. An empty or invalid entry is rejected rather than read as 0.
- */
-function typedMm(input: HTMLInputElement) {
-  const raw = input.value.trim().replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-  return /^\d+(\.\d+)?$|^\.\d+$/.test(raw) ? Number(raw) : NaN
-}
-function rejectMm(input: HTMLInputElement, key: string, current: number, rule: string) {
-  input.value = String(current)
-  fieldError.value = { key, text: rule + '，已恢复为 ' + current + ' mm' }
-}
-function editWidth(item: Choice, picture: Picture, event: Event) {
-  const input = event.target as HTMLInputElement
-  const width = typedMm(input),
-    current = widthMm(item, picture)
-  if (!Number.isFinite(width) || width < 1 || width > 182)
-    return rejectMm(input, widthKey(item, picture), current, '请输入 1 至 182 毫米')
-  input.value = String(width)
-  fieldError.value = undefined
-  // The same value written another way (80.0, ０８０) changes nothing, so nothing is saved or regenerated.
-  if (width !== current) setWidth(item, picture, width)
-}
-function editSpace(item: Choice, event: Event) {
-  const input = event.target as HTMLInputElement
-  const n = typedMm(input),
-    current = mm(item)
-  if (!Number.isFinite(n)) return rejectMm(input, item.id + ':space', current, '请输入 0 或更大的毫米数')
-  input.value = String(n)
-  fieldError.value = undefined
-  if (n !== current) space(item, n)
-}
-function setWidth(item: Choice, picture: Picture, width: number | null) {
-  const widths = { ...item.pictureWidthsMm }
-  if (width === null || width === picture.printWidthMm) delete widths[picture.key]
-  else widths[picture.key] = width
-  item.pictureWidthsMm = Object.keys(widths).length ? widths : null
+function edit(item: Choice, change: Partial<Choice>) {
+  if (publishing.value) return
+  edited.value = true
+  Object.assign(item, change)
   void save()
 }
-function mm(i: Choice) {
-  return i.spaceMm ?? questions.value[i.id]?.answerSpaceMm ?? 0
+async function resetLayout() {
+  if (!(await surface()?.confirmAction('全部恢复默认？', '每道题的留白、图片宽度和分页都会回到默认设置。', '全部恢复', true))) return
+  edited.value = true
+  printed.value.forEach((item) => Object.assign(item, { spaceMm: null, pictureWidthsMm: null, breakBefore: false }))
+  void save()
 }
 function remove(index: number) {
   items.value.splice(index, 1)
   void save()
 }
 function previewFailed() {
-  pageCache().delete(page.value)
+  pages.images.delete(page.value)
   image.value = ''
-  error.value = '试卷预览加载失败'
-}
-function space(i: Choice, n: number | null) {
-  i.spaceMm = n === null ? null : Math.max(0, n || 0)
-  void save()
+  fail(new Error('试卷预览加载失败'), 'page')
 }
 
 const groups = ref(['wrong', 'blank', 'new'])
@@ -777,25 +829,13 @@ async function accept() {
     adding.value = false
   }
 }
-/** Pages already rendered for the open preview, so paging back is instant. */
-const pages = { id: '', images: reactive(new Map<number, string>()), loading: new Map<number, Promise<string>>() }
-function pageCache() {
-  const id = preview.value?.id || ''
-  if (pages.id !== id) {
-    pages.id = id
-    pages.images.clear()
-    pages.loading.clear()
-  }
-  return pages.images
-}
 /** A page already being fetched ahead is waited for, not asked for twice. */
 function loadPage(id: string, n: number) {
-  const images = pageCache()
   const known = pages.loading.get(n)
   if (known) return known
   const loading = request<{ image: string }>(props, 'preview-page', { id, page: n })
     .then(({ image }) => {
-      if (pages.id === id) images.set(n, image)
+      if (pages.id === id) store(id, n, image)
       return image
     })
     .finally(() => {
@@ -806,13 +846,13 @@ function loadPage(id: string, n: number) {
 }
 let aheadTimer: number | undefined
 /** Once the open page is on screen, the others follow one by one for the page rail and instant paging. */
-watch([preview, image], ([paper, shownPage]) => {
+watch([live, viewing, image], ([paper, open, shownPage]) => {
   clearTimeout(aheadTimer)
-  if (!paper || paper.count < 2 || !shownPage) return
+  if (!paper || !open || paper.count < 2 || !shownPage) return
   aheadTimer = window.setTimeout(async () => {
     for (let n = 1; n <= paper.count; n++) {
-      if (preview.value?.id !== paper.id) return
-      if (pageCache().has(n)) continue
+      if (!viewing.value || live.value?.id !== paper.id) return
+      if (pages.images.has(n)) continue
       try {
         await loadPage(paper.id, n)
       } catch {
@@ -822,7 +862,7 @@ watch([preview, image], ([paper, shownPage]) => {
   }, 150)
 })
 onBeforeUnmount(() => clearTimeout(aheadTimer))
-const thumbOf = (n: number) => pages.images.get(n)
+const thumbOf = (n: number) => pages.images.get(n) || pages.old.get(n)
 
 const stage = ref<HTMLElement>(),
   thumbs = ref<HTMLElement>(),
@@ -841,16 +881,40 @@ async function zoom(event?: MouseEvent) {
   zoomed.value = !zoomed.value
   await nextTick()
   const view = stage.value
+  if (zoomed.value) view?.focus?.({ preventScroll: true }) // The arrow keys scroll it from here.
   if (zoomed.value) view?.scrollTo?.(x * view.scrollWidth - view.clientWidth / 2, y * view.scrollHeight - view.clientHeight / 2)
 }
-function pageByKey(event: KeyboardEvent) {
-  const step = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[event.key]
-  if (!step || busy.value || event.altKey || event.ctrlKey || event.metaKey) return
-  if (zoomed.value) return // The keys scroll the enlarged page.
+function turn(step: number) {
   const next = requestedPage.value + step
-  if (next < 1 || next > (preview.value?.count || 0)) return
-  event.preventDefault()
+  if (next < 1 || next > pageCount.value) return false
   void showPage(next)
+  return true
+}
+/** The offer goes with the last changed page; the keyboard stays on the paper. */
+async function see(n: number) {
+  await showPage(n)
+  await nextTick()
+  if (!nextFresh.value) stage.value?.focus?.({ preventScroll: true })
+}
+/** Escape undoes one thing at a time: the enlargement, then the opened controls, and only then the preview. */
+function stepBack() {
+  if (zoomed.value) zoomed.value = false
+  else if (adjusting.value && window.matchMedia?.('(max-width: 959px)').matches) toggleLayout()
+  else return false
+  return true
+}
+function onKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Escape') {
+    if (stepBack()) event.preventDefault()
+    return
+  }
+  const step = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[event.key]
+  const target = event.target as HTMLElement
+  if (!step || target.closest?.('input')) return
+  if (event.key.startsWith('Page') && target.closest?.('.rp-side')) return // They scroll the question list.
+  if (zoomed.value) return // The keys scroll the enlarged page.
+  if (turn(step)) event.preventDefault()
 }
 let touch: { x: number; y: number } | undefined
 function swipeStart(event: TouchEvent) {
@@ -860,106 +924,123 @@ function swipeStart(event: TouchEvent) {
 }
 function swipeEnd(event: TouchEvent) {
   const t = event.changedTouches[0]
-  if (!touch || !t || busy.value) return
+  if (!touch || !t) return
   const dx = t.clientX - touch.x,
     dy = t.clientY - touch.y
   touch = undefined
   if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return
-  const next = page.value + (dx < 0 ? 1 : -1)
-  if (next >= 1 && next <= (preview.value?.count || 0)) void showPage(next)
+  turn(dx < 0 ? 1 : -1)
 }
-function closePreview() {
-  preview.value = null
+/** The questions whose controls are open, and whether the panel is up on a screen too narrow to dock it. */
+const opened = ref<string[]>([]),
+  adjusting = ref(false)
+function toggleLayout() {
+  dropPublishError()
+  adjusting.value = !adjusting.value
   zoomed.value = false
+  settledAt = Date.now()
 }
-const after = computed(() => [
-  { title: '生成正式 PDF', text: '每页页眉带专属二维码。' },
-  { title: '转发到微信或打印', text: props.teacher ? '发给学生、家长，或直接打印。' : '发给家长、打印店，或直接打印。' },
-  { title: '纸上作答，拍照提交', text: '照片按二维码自动归页，再开始批改。' },
-])
+/**
+ * 确认布置作业 appears where 预览试卷 or 完成调整 was just pressed. The second half of a double click there
+ * must not assign a paper nobody has looked at.
+ */
+let settledAt = 0
+/** A failed 确认布置作业 is over once the reader moves on; it must not keep covering the paper. */
+function dropPublishError() {
+  if (errorKind.value === 'publish') error.value = ''
+}
+/** A message or a button that goes away takes the keyboard focus with it; pass it on to what matters next. */
+const overlap = ref<HTMLElement>()
+watch([error, conflict], () => {
+  if (conflict.value) overlap.value?.focus?.()
+  else if (viewing.value && typeof document !== 'undefined' && document.activeElement === document.body) stage.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
+function confirmPublish(event?: MouseEvent) {
+  if (publishing.value || (event?.detail || 0) > 1 || Date.now() - settledAt < 600) return
+  void publish()
+}
+function closePreview(dismissed = false) {
+  if (publishing.value || (dismissed && stepBack())) return
+  viewing.value = zoomed.value = adjusting.value = false
+  conflict.value = null
+  // A failed save concerns the list behind as well; the other messages end with the preview.
+  if (errorKind.value !== 'save' && errorKind.value !== 'load') error.value = ''
+}
 const turning = ref(false)
 async function showPage(n: number) {
+  if (n !== requestedPage.value) stage.value?.scrollTo?.(0, 0)
+  if (n !== requestedPage.value) dropPublishError()
   requestedPage.value = n
-  viewer.value?.top()
-  stage.value?.scrollTo?.(0, 0)
-  error.value = ''
-  const cached = pageCache().get(n)
-  if (cached) {
-    image.value = cached
+  turning.value = false
+  if (errorKind.value === 'page') error.value = ''
+  const paper = live.value
+  // While the paper is being laid out again its last pages can still be read; the new one opens on this page.
+  const known = paper ? pages.images.get(n) : thumbOf(n)
+  if (known) {
+    image.value = known
     page.value = n
-    return
+    if (paper) look(n, known)
   }
-  adding.value = true
+  if (known || !paper) return
   turning.value = true
+  const isCurrent = () => requestedPage.value === n && live.value?.id === paper.id
   try {
-    const next = await loadPage(preview.value?.id || '', n)
+    const next = await loadPage(paper.id, n)
+    if (!isCurrent()) return
     image.value = next
     page.value = n
+    look(n, next)
   } catch (e) {
+    if (!isCurrent()) return
     image.value = ''
-    error.value = message(e)
+    fail(e, 'page')
   } finally {
-    adding.value = false
-    turning.value = false
+    if (requestedPage.value === n) turning.value = false
   }
 }
-async function previewPaper() {
-  if (!current.value || busy.value) return
+/** Opens the preview at once, on the last good page if the new layout is still on its way. */
+function previewPaper(adjust = false, question = '') {
+  if (!current.value || adding.value || !ready.value) return
   error.value = ''
-  requestedPage.value = page.value = 1
-  if (live.value && !dirty.value) {
-    conflict.value = null
-    preview.value = { id: live.value.id, count: live.value.count }
-    page.value = 1
-    image.value = live.value.image
-    pageCache().set(1, live.value.image)
-    return
-  }
-  if (!saved.value || dirty.value) await save()
-  if (dirty.value) return
-  invalidate()
-  const turn = revision
-  if (ready.value) liveState.value = 'loading'
-  adding.value = true
-  image.value = ''
   conflict.value = null
-  try {
-    preview.value = await request(props, 'preview', {
-      subject: subject.value,
-      version: current.value.version,
-    })
-    await showPage(1)
-    // The explicit preview is also the freshest thumbnail for the editor.
-    if (turn === revision && image.value && preview.value) {
-      live.value = { ...preview.value, image: image.value }
-      stale.value = undefined
-      liveState.value = 'idle'
-    } else if (turn === revision) liveState.value = 'failed'
-  } catch (e) {
-    editor.value?.top()
-    error.value = message(e)
-    errorKind.value = 'preview'
-    if (turn === revision && ready.value) liveState.value = 'failed'
-  } finally {
-    adding.value = false
-  }
+  viewing.value = true
+  settledAt = Date.now()
+  startReading()
+  edited.value = false
+  adjusting.value = adjust
+  opened.value = question ? [question] : opened.value.filter((id) => numbers.value.has(id))
+  if (!opened.value.length) opened.value = [printed.value[0]!.id]
+  image.value = ''
+  void showPage(1)
+  if (adjust) void showControls()
+  if (live.value || saving.value || liveState.value === 'loading') return
+  // Nothing was asked for yet: the list still carries its suggested name, which the paper needs saved.
+  if (liveState.value === 'idle') void save()
+  else retryLive()
 }
-async function removeDuplicates() {
+/** Whoever asked for one question's controls starts on them, not back at the top of the dialog. */
+async function showControls() {
+  await nextTick()
+  await nextTick() // The dialog takes the focus as it opens.
+  controls.value?.focus()
+}
+function removeDuplicates() {
+  const duplicates = conflict.value?.duplicates || []
   items.value.forEach((i) => {
-    if (conflict.value?.duplicates.includes(i.id)) i.selected = false
+    if (duplicates.includes(i.id)) i.selected = false
   })
-  closePreview()
-  await save()
-  if (checked.value && !dirty.value) await previewPaper()
+  if (!checked.value) closePreview()
+  void save()
 }
 const publishing = ref(false)
 async function publish(override?: string) {
+  if (!live.value) return
   adding.value = publishing.value = true
   error.value = ''
   try {
     const result = await request<{ id: string; duplicates: string[]; challenge: string }>(props, 'publish', {
       subject: subject.value,
-      id: preview.value?.id,
+      id: live.value.id,
       version: current.value?.version,
       override,
       deadline: deadline.value ? new Date(deadline.value + 'T23:59:59.999').toISOString() : null,
@@ -972,7 +1053,7 @@ async function publish(override?: string) {
     changed()
     emit('published', result.id, pages.images.get(1) || '')
   } catch (e) {
-    error.value = message(e)
+    fail(e, 'publish')
   } finally {
     adding.value = publishing.value = false
   }
