@@ -14,6 +14,7 @@ internal sealed record ProviderAccess(McpGrants.Grant Grant, TeacherMembership M
 
     internal ProviderAccess For(ProviderContract provider) => this with
     {
+        Membership = Membership with { Subjects = [.. Membership.Subjects] },
         Grant = Grant with
         {
             Phone = null, DeviceSuffix = string.Empty,
