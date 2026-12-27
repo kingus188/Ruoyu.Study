@@ -435,3 +435,31 @@ and when target pronunciation is available.
 ## Exam reports
 
 Build both portal frontends, then run `node --test tests/frontend/exam-report.browser.cjs tests/frontend/exam-archive.browser.cjs tests/frontend/teacher-exam-archive.browser.cjs` with the external Playwright runtime. The report fixture exercises keyboard and touch navigation, safe text and math rendering, draft conflicts, explicit publication, history, revocation and gallery state. Set `EXAM_REPORT_SCREENSHOTS` to a local output directory to capture synthetic reader states.
+
+### Cross-repository acceptance
+
+Use a sibling Emenda checkout containing [the synthetic fixture generator](https://github.com/philfanzhou/Emenda/pull/217). Build both portal frontends first and configure Playwright as above. From the Ruoyu root in PowerShell run the following with a fresh scratch directory. Keep the files outside source control.
+
+```powershell
+$env:EMENDA_PORTAL_FIXTURES = (New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+$env:EXAM_REPORT_SCREENSHOTS = $env:EMENDA_PORTAL_FIXTURES
+dotnet test ../Emenda/src/Tests/Emenda.Service.Tests -c Release --filter "FullyQualifiedName~PortalExamFixturesTests|FullyQualifiedName~ExamPdfTests"
+if ($LASTEXITCODE) { throw "Synthetic generation failed" }
+node --test tests/frontend/exam-archive.test.cjs tests/frontend/exam-archive-upload-swipe.test.cjs tests/frontend/exam-archive.browser.cjs tests/frontend/teacher-exam-archive.browser.cjs tests/frontend/exam-report.browser.cjs tests/frontend/portal-workspace.test.cjs tests/frontend/portal-workspace.browser.cjs  tests/frontend/exam-acceptance.browser.cjs
+```
+
+The acceptance test skips without the fixture directory. Require all twelve portal combinations and zero skips for sign-off. Authentication, BFF responses and export job transitions are local fixtures. The published document, original bytes and PDF come from Emenda. Reconcile within one run since identifiers and file digests vary. Verify signed calls, database behavior and real grants in the separate integration suites.
+
+#### Reviewed baseline
+
+Windows, Ruoyu 02a5a7a8d portal builds, Emenda 0351228, contract 1, skill 1.0.0, .NET SDK 10.0.403, Node 26.13.0 and Chromium 159.0.8154.6. Nine renderer tests and 49 portal checks passed. At 390 × 844 touch and 1280 × 880 desktop, both roles showed matching normalized report text and downloaded the same bytes after hiding annotations.
+
+| Synthetic publication | Score and recovery | Originals / red marks / corrections | PDF pages |
+| --- | --- | --- | --- |
+| Physics | 88/100 + 13/18 = 101/118. Conditional 2 + 2 + 1 stays separate. | 14 / 169 / 10 | 16 |
+| Chemistry | 36/45 + 22/55 = 58/100. Separate 22 lost from 6 conditional. | 8 + 2 answer cards / 120 / 7 | 12 |
+| Long | 88/100, B and total pending, one unanswered, review complete | 60 / 180 / 0 | 68 |
+
+- [x] Inspected learner phone and teacher desktop captures for score, navigation, recovery prose and math. No viewport overflow in the twelve cases.
+- [x] Inspected PDF report openings, the last landscape answer card with red text and strokes, and the long table ending at row 180 with repeated headers and wrapped linear math. Rotation patterns exercise geometry only. Handwriting still needs pilot review.
+- [x] The last corrupt original aborted rendering. Revocation at file fetch prevented a second download and cleared the teacher archive. Companion suites cover cancellation, retry, conflicting saves, pending review, missing reports and standard export with complete export unavailable.
