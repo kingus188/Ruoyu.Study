@@ -4,6 +4,7 @@ namespace Ruoyu.Study.MistakeBff.HttpClients.Emenda;
 
 public interface IEmendaHttpClient
 {
+    Task<EmendaCollectionResponse> ReportAsync(ExamReportCall call, CancellationToken ct);
     Task<EmendaCollectionResponse> CollectionAsync(Guid student, HttpMethod method, string resource,
         HttpContent? body, bool image, CancellationToken ct);
     Task<List<EmendaJob>> ListJobsAsync(string studentId, int page, CancellationToken ct = default);

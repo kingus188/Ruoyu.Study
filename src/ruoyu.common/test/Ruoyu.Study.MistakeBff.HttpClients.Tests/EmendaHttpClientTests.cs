@@ -19,6 +19,108 @@ public sealed class EmendaHttpClientTests
     private const string Canary = "private-body-token-url-student-canary";
 
     [Fact]
+    public async Task PublishedReportSignsExactReadAndProjectsOnlyStudentContent()
+    {
+        using var fixture = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(fixture.Options);
+        var call = new ExamReportCall(Guid.NewGuid(), Guid.NewGuid(), 2, null, ExamReportAction.Published, 3);
+        var path = $"/api/exam-reports/{call.Student}/{call.Exam}/2/published";
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.EndsWith(path + "?revision=3", request.RequestUri!.PathAndQuery);
+            Assert.Equal("family", request.Headers.GetValues("X-Emenda-Report-Actor").Single());
+            fixture.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), call.Student.ToString(),
+                "exam-report:GET:family", path);
+            var response = Response(new
+            {
+                publication = new { revision = 3, publishedAt = DateTime.UtcNow, stale = true, actor = Canary },
+                document = new { version = 1, blocks = new[] { new { kind = "exam-score", line = 1, value = new { earned = 87 } } } },
+                sources = new { subject = 2, score = new { earned = 87 }, corrections = Array.Empty<object>(),
+                    originals = new[] { new { id = Guid.NewGuid(), position = 1, width = 20, height = 30, mime = "image/jpeg", path = Canary } }, job = Canary },
+                body = Canary, profile = "exam-analysis-v1"
+            });
+            response.Headers.Add("X-Emenda-Report-Version", "1");
+            return response;
+        }));
+        var client = new EmendaHttpClient(http, fixture.Options, signer);
+        var result = await client.ReportAsync(call, default);
+        var json = Encoding.UTF8.GetString(result.Bytes);
+        Assert.DoesNotContain(Canary, json);
+        Assert.Contains("\"earned\":87", json);
+        Assert.Contains("\"stale\":true", json);
+        await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call with { Action = ExamReportAction.Draft }, default));
+    }
+
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("order")]
+    [InlineData("scope")]
+    [InlineData("freshness")]
+    public async Task ReportRejectsInconsistentPublication(string problem)
+    {
+        using var fixture = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(fixture.Options);
+        var call = new ExamReportCall(Guid.NewGuid(), Guid.NewGuid(), 2, null, ExamReportAction.Published);
+        var id = Guid.NewGuid();
+        object Page(Guid key, int position) => new { id = key, position, mime = "image/png", width = 23, height = 42 };
+        var publication = new JsonObject { ["revision"] = 3, ["publishedAt"] = DateTime.UtcNow };
+        if (problem != "freshness") publication["stale"] = false;
+        using var http = new HttpClient(new Handler(_ =>
+        {
+            var response = Response(new
+            {
+                publication, profile = "exam-analysis-v1", document = new { version = 1, blocks = Array.Empty<object>() },
+                sources = new { subject = problem == "scope" ? 3 : 2, score = new { }, corrections = Array.Empty<object>(),
+                    originals = new[] { Page(id, 1), Page(problem == "duplicate" ? id : Guid.NewGuid(), problem == "order" ? 3 : 2) } }
+            });
+            response.Headers.Add("X-Emenda-Report-Version", "1");
+            return response;
+        }));
+        var client = new EmendaHttpClient(http, fixture.Options, signer);
+        var error = await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
+        Assert.Equal(502, error.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(404, false, 503)]
+    [InlineData(200, false, 503)]
+    [InlineData(503, false, 503)]
+    [InlineData(409, true, 409)]
+    [InlineData(422, true, 422)]
+    [InlineData(200, true, 502)]
+    public async Task TeacherReportHandlesOldProvidersOutagesAndDiagnostics(int status, bool current, int expected)
+    {
+        using var fixture = new EmendaSigningFixture();
+        using var signer = new EmendaStudentAssertionSigner(fixture.Options);
+        var call = new ExamReportCall(Guid.NewGuid(), Guid.NewGuid(), 2, Guid.NewGuid(), ExamReportAction.Save,
+            Edit: new(2, Guid.NewGuid(), 1, "Body", "Reason"));
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.Equal(call.Teacher.ToString(), request.Headers.GetValues("X-Emenda-Report-Actor").Single());
+            fixture.Verify(request.Headers.GetValues("X-Emenda-Student-Assertion").Single(), call.Student.ToString(),
+                "exam-report:PUT:" + call.Teacher, $"/api/exam-reports/{call.Student}/{call.Exam}/2/draft");
+            var response = Raw(JsonSerializer.Serialize(new { success = false, errorCode = "report_revision_changed",
+                currentRevision = 5, line = 2, column = 3, body = Canary }), (HttpStatusCode)status);
+            if (current) response.Headers.Add("X-Emenda-Report-Version", "1");
+            return response;
+        }));
+        var client = new EmendaHttpClient(http, fixture.Options, signer);
+        if (expected >= 500)
+        {
+            var error = await Assert.ThrowsAsync<EmendaFailureException>(() => client.ReportAsync(call, default));
+            Assert.Equal(expected, error.StatusCode);
+            return;
+        }
+        var response = await client.ReportAsync(call, default);
+        Assert.Equal(expected, response.StatusCode);
+        var json = Encoding.UTF8.GetString(response.Bytes);
+        Assert.DoesNotContain(Canary, json);
+        Assert.Contains("\"currentRevision\":5", json);
+        Assert.Contains("\"line\":2", json);
+    }
+
+    [Fact]
     public async Task OnlyAnnotationDocumentsReceiveTheLargerCollectionBudget()
     {
         using var signing = new EmendaSigningFixture();

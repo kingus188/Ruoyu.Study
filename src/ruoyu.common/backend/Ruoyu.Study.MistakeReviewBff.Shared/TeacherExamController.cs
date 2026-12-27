@@ -108,6 +108,52 @@ public sealed class TeacherExamController(
             return File(result.Bytes, "application/json");
         }, ct);
 
+    [HttpGet("{id:guid}/corrections")]
+    public Task<IActionResult> CorrectionsAsync(Guid student, Guid id, [FromServices] IMistakeHttpClient mistakes,
+        [Range(1, 100000)] int page = 1, CancellationToken ct = default) =>
+        WithScopeAsync(student, async allowed =>
+        {
+            var paper = await AuthorizedPaperAsync(student, id, allowed, ct);
+            return Ok(await ExamCorrections.ReadAsync(mistakes, student, id, paper.Subject!.Value, page, ct));
+        }, ct);
+
+    [HttpGet("{id:guid}/report/published")]
+    public Task<IActionResult> PublishedAsync(Guid student, Guid id, [Range(1, int.MaxValue)] int? revision, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Published, ct, revision);
+
+    [HttpGet("{id:guid}/report/history")]
+    public Task<IActionResult> HistoryAsync(Guid student, Guid id, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.History, ct);
+
+    [HttpGet("{id:guid}/report/draft")]
+    public Task<IActionResult> DraftAsync(Guid student, Guid id, [Range(1, int.MaxValue)] int? revision, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Draft, ct, revision);
+
+    [HttpPut("{id:guid}/report/draft"), Consumes("application/json"), RequestSizeLimit(7 * 1024 * 1024)]
+    public Task<IActionResult> SaveDraftAsync(Guid student, Guid id, ExamDraftEdit edit, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Save, ct, edit: edit);
+
+    [HttpGet("{id:guid}/report/preview")]
+    public Task<IActionResult> PreviewAsync(Guid student, Guid id, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Preview, ct);
+
+    [HttpPost("{id:guid}/report/publish"), Consumes("application/json"), RequestSizeLimit(2048)]
+    public Task<IActionResult> PublishAsync(Guid student, Guid id, ExamPublish publication, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Publish, ct, publication: publication);
+
+    private Task<IActionResult> ReportAsync(Guid student, Guid id, ExamReportAction action, CancellationToken ct,
+        int? revision = null, ExamDraftEdit? edit = null, ExamPublish? publication = null) =>
+        WithScopeAsync(student, async allowed =>
+        {
+            var account = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+            if (!Guid.TryParse(account, out var actor) || actor == Guid.Empty) return Forbid();
+            var paper = await AuthorizedPaperAsync(student, id, allowed, ct);
+            var result = await emenda.ReportAsync(new(student, id, paper.Subject!.Value, actor, action,
+                revision, edit, publication), ct);
+            Response.StatusCode = result.StatusCode;
+            return File(result.Bytes, "application/json");
+        }, ct);
+
     private async Task<Paper> AuthorizedPaperAsync(Guid student, Guid id, int[] allowed, CancellationToken ct)
     {
         var paper = await GetAsync<Paper>(student, $"exams/{id:D}", ct);
@@ -134,6 +180,8 @@ public sealed class TeacherExamController(
         }
         catch (EmendaResourceException e) { return StatusCode(e.StatusCode, new { success = false, errorCode = e.ErrorCode }); }
         catch (EmendaFailureException e) { return StatusCode(e.StatusCode, new { success = false, errorCode = e.ErrorCode }); }
+        catch (MistakeFailureException e) when (e.Kind == "exam_filter_unsupported")
+        { return StatusCode(503, new { success = false, errorCode = "EXAM_FILTER_UNSUPPORTED" }); }
         catch (JsonException) { return StatusCode(502, new { success = false, errorCode = "EMENDA_INVALID_RESPONSE" }); }
     }
 }

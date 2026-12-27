@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeBff.HttpClients.Emenda;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using WebApi.Services;
 
 namespace WebApi.Controllers;
@@ -62,6 +64,48 @@ public sealed class ExamArchiveController(StudentAuthorizationService authorizat
     [HttpGet("{id:guid}/analysis")]
     public Task<IActionResult> ResultAsync(Guid student, Guid id, CancellationToken ct) =>
         ForwardAsync(student, HttpMethod.Get, $"exams/{id:D}/analysis", ct);
+
+    [HttpGet("{id:guid}/report/published")]
+    public Task<IActionResult> PublishedAsync(Guid student, Guid id, [Range(1, int.MaxValue)] int? revision, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.Published, revision, ct);
+
+    [HttpGet("{id:guid}/report/history")]
+    public Task<IActionResult> HistoryAsync(Guid student, Guid id, CancellationToken ct) =>
+        ReportAsync(student, id, ExamReportAction.History, null, ct);
+
+    [HttpGet("{id:guid}/corrections")]
+    public Task<IActionResult> CorrectionsAsync(Guid student, Guid id, [FromServices] IMistakeHttpClient mistakes,
+        [Range(1, 100000)] int page = 1, CancellationToken ct = default) =>
+        WithPaperAsync(student, id, async subject =>
+            Ok(await ExamCorrections.ReadAsync(mistakes, student, id, subject, page, ct)), ct);
+
+    private Task<IActionResult> ReportAsync(Guid student, Guid id, ExamReportAction action, int? revision, CancellationToken ct) =>
+        WithPaperAsync(student, id, async subject =>
+        {
+            var result = await emenda.ReportAsync(new(student, id, subject, null, action, revision), ct);
+            Response.StatusCode = result.StatusCode;
+            return File(result.Bytes, "application/json");
+        }, ct);
+
+    private sealed record Paper(Guid Id, int? Subject);
+    private sealed record PaperResponse(Paper? Data);
+
+    private async Task<IActionResult> WithPaperAsync(Guid student, Guid id, Func<int, Task<IActionResult>> read, CancellationToken ct)
+    {
+        if (await authorization.ValidateAsync(User, student.ToString("D"), ct) == null)
+            return StudentAuthorizationService.StudentForbidden();
+        try
+        {
+            var response = await emenda.CollectionAsync(student, HttpMethod.Get, $"exams/{id:D}", null, false, ct);
+            var paper = JsonSerializer.Deserialize<PaperResponse>(response.Bytes, JsonSerializerOptions.Web)?.Data;
+            if (paper?.Id != id || paper.Subject is not (>= 1 and <= 9)) return NotFound();
+            return await read(paper.Subject.Value);
+        }
+        catch (MistakeFailureException e) when (e.Kind == "exam_filter_unsupported")
+        { return StatusCode(503, new { success = false, errorCode = "EXAM_FILTER_UNSUPPORTED" }); }
+        catch (JsonException) { return StatusCode(502, new { success = false, errorCode = "EMENDA_INVALID_RESPONSE" }); }
+        catch (EmendaFailureException e) { return StatusCode(e.StatusCode, new { success = false, errorCode = e.ErrorCode }); }
+    }
 
     private const string Worksheets = "~/api/students/{student:guid}/worksheets";
 
