@@ -65,7 +65,7 @@
       </template>
       <ExamArchive v-if="selectedStudent && ((activeTab === 'mistakes' && collection === 'exams') || examDraft)"
         v-show="activeTab === 'mistakes' && collection === 'exams'"
-        :key="selectedStudent.id" ref="exams" :student-id="selectedStudent.id" :fetcher="apiFetch"
+        :key="[userInfo?.userId, selectedStudent.id].join(':')" ref="exams" :student-id="selectedStudent.id" :fetcher="apiFetch"
         @review="openExamReview" @draft="examDraft = $event" />
       <button v-else-if="activeTab === 'mistakes' && collection === 'exams'" class="ip-panel" @click="openStudentSelector">选择学生后查看考试档案</button>
       <MistakeBook ref="mistakes" v-if="workspaceMounted" v-show="activeTab === 'mistakes' && collection === 'book'" :key="userInfo?.userId"

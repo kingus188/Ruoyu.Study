@@ -58,12 +58,20 @@
           </div>
         </div>
         <strong v-if="selected.score != null || selected.maxScore != null" class="score-figure">
+          <span v-if="section">当前成绩</span>
           <template v-if="selected.score != null"><b>{{ selected.score }}</b> {{ selected.maxScore != null ? '/ ' + selected.maxScore + ' 分' : '分' }}</template>
           <template v-else>{{ scoreText(selected) }}</template>
         </strong>
       </header>
-      <div class="detail-body" :class="{ split: !!$slots.side }">
-        <ExamGallery :exam="selected" :key="selected.id" :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
+      <div v-if="selected.subject" class="paper-tabs" role="tablist" aria-label="试卷详情">
+        <button v-for="(label, i) in sections" :key="label" type="button" role="tab" :id="'paper-tab-' + i"
+          :aria-selected="section === i" :tabindex="section === i ? 0 : -1" aria-controls="paper-panel"
+          @click="switchSection(i)" @keydown="moveTab($event, i)">{{ label }}</button>
+      </div>
+      <div id="paper-panel" :role="selected.subject ? 'tabpanel' : undefined" :aria-labelledby="selected.subject ? 'paper-tab-' + section : undefined">
+      <div v-show="section === 0" class="detail-body" :class="{ split: !!$slots.side }">
+        <ExamGallery ref="gallery" v-model:index="paperIndex" :exam="selected" :key="selected.id + ':' + selected.subject"
+          :path="base + '/' + selected.id" :count="selected.pageCount" :fetcher="fetchPaper" annotations>
           <template v-if="teacherSubjects && selected.scoreToken" #actions>
             <TeacherExamScore :key="selected.id" :exam="selected"
               :path="base + '/' + selected.id" :fetcher="fetchPaper" @saved="applyScores" />
@@ -72,14 +80,18 @@
         </ExamGallery>
         <aside v-if="$slots.side" class="detail-side"><slot name="side" /></aside>
       </div>
-      <slot name="below" />
+      <div v-show="section === 0"><slot name="below" /></div>
+      <ExamReport v-if="visited && selected.subject" v-show="section !== 0" :key="selected.id + ':' + selected.subject"
+        :path="base + '/' + selected.id" :fetcher="fetcher" :teacher="!!teacherSubjects" :section="section"
+        :page-count="selected.pageCount" @page="showPage" @denied="clearTeacherArchive" />
+      </div>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import EmptyState from './EmptyState.vue'
-import { computed, nextTick, onBeforeMount, onBeforeUnmount, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue'
 import SkeletonCard from '../common/SkeletonCard.vue'
 import ExamCover from './ExamCover.vue'
 import TeacherExamScore from './TeacherExamScore.vue'
@@ -97,6 +109,34 @@ const props = defineProps<{
   initialSubject?: number | null
 }>()
 const selected = defineModel<Exam | null>({ default: null })
+const ExamReport = defineAsyncComponent(() => import('./ExamReport.vue'))
+const gallery = ref<InstanceType<typeof ExamGallery>>()
+const paperIndex = ref(0)
+const sections = ['原卷与批注', '试卷分析', '关联错题']
+const section = ref(0)
+const visited = ref(false)
+watch(() => [selected.value?.id, selected.value?.subject] as const, (now, old) => {
+  if (now[0] === old[0] && now[1] === old[1]) return
+  if (now[0] !== old[0]) paperIndex.value = 0
+  section.value = 0
+  visited.value = false
+})
+function switchSection(i: number) {
+  section.value = i
+  if (i) visited.value = true
+}
+function moveTab(event: KeyboardEvent, i: number) {
+  const next = ({ ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 } as Record<string, number>)[event.key]
+  if (next == null) return
+  event.preventDefault()
+  switchSection(next)
+  root.value?.querySelector<HTMLButtonElement>('#paper-tab-' + next)?.focus()
+}
+function showPage(position: number) {
+  switchSection(0)
+  gallery.value?.showPage(position)
+  void nextTick(() => root.value?.querySelector<HTMLButtonElement>('#paper-tab-0')?.focus())
+}
 const emit = defineEmits<{ subject: [id: number] }>()
 const root = ref<HTMLElement>()
 const base = '/api/students/' + encodeURIComponent(props.studentId) + '/exams'
@@ -236,6 +276,11 @@ defineExpose({ open, back, refresh, markChanged: () => { dirty = true } })
 <style scoped>
 .section-scores { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .exams { overflow-anchor: none; container-type: inline-size; gap: 12px; }
+#paper-panel { min-width: 0; }
+.paper-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); }
+.paper-tabs button { padding: 0 2px; min-height: 44px; background: transparent; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink-soft); }
+.paper-tabs button[aria-selected="true"] { border-color: var(--color-brand); color: var(--color-brand); font-weight: 650; }
+.paper-tabs button:hover { color: var(--color-brand); }
 .paper-list { display: grid; gap: 16px; min-width: 0; }
 .toolbar, .topline, .heading, .record { display: flex; align-items: center; gap: 10px; }
 .toolbar, .topline, .heading { justify-content: space-between; flex-wrap: wrap; }

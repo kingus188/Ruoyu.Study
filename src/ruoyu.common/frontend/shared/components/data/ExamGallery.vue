@@ -55,7 +55,7 @@ import RecordPhotoGallery from './RecordPhotoGallery.vue'
 import type { EmendaFetcher } from '../../types/emenda'
 
 const props = defineProps<{ path: string; count: number; fetcher: EmendaFetcher; annotations?: boolean; exam?: Exam }>()
-const index = ref(0)
+const index = defineModel<number>('index', { default: 0 })
 const zoom = ref(false)
 const failed = ref(false)
 const pages = ref<string[]>(Array(props.count).fill(''))
@@ -92,6 +92,13 @@ const pagePath = (i: number) => props.path + '/pages/' + (i + 1)
 let revision = 0
 let summaryRevision = 0
 function navigate(i: number) { index.value = i }
+defineExpose({
+  showPage(position: number) {
+    if (position < 1 || position > props.count) return
+    showMarks.value = true
+    navigate(position - 1)
+  },
+})
 function closeEditor() {
   editing.value = false
   showMarks.value = true

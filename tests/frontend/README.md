@@ -431,3 +431,7 @@ Run `node tests/frontend/vocabulary-linked-review.browser.cjs` with the built Us
 Portal and the same Playwright runtime. It verifies all three linked question
 types in daily and free review at 375 px, including the relation diagram, English labels before scoring, Chinese labels after scoring, keyboard input, answer reveal
 and when target pronunciation is available.
+
+## Exam reports
+
+Build both portal frontends, then run `node --test tests/frontend/exam-report.browser.cjs tests/frontend/exam-archive.browser.cjs tests/frontend/teacher-exam-archive.browser.cjs` with the external Playwright runtime. The report fixture exercises keyboard and touch navigation, safe text and math rendering, draft conflicts, explicit publication, history, revocation and gallery state. Set `EXAM_REPORT_SCREENSHOTS` to a local output directory to capture synthetic reader states.

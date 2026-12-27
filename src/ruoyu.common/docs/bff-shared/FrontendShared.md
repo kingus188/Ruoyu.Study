@@ -546,3 +546,9 @@ The four entries check on entry, when the page becomes visible, after a Vite pre
 After building both frontends, run `node --test tests/frontend/portal-update.browser.cjs` with the repository's external Playwright runtime.
 
 Managed sessions use a per-portal handle and same-origin credentials. A successful server renewal must echo the same handle. Discard late results after logout or an account change. See [the contract](PortalAuthBff.md#managed-renewal-contract).
+
+## Exam report reader
+
+The shared ExamBrowser keeps the gallery mounted when switching between 原卷与批注, 试卷分析 and 关联错题. Use arrow keys, Home or End on the tabs. The list retains its position on return. ExamReport uses the [signed portal projections](MistakeReviewBff.md#exam-report-and-corrections-routes). The teacher editor reads the latest saved version for preview and reuses a stable request key on transport retries. Draft bodies remain in memory. A denied request closes the paper. Changes to account, learner or subject dispose the report and gallery, abort outstanding requests and release image URLs.
+
+ExamReportReader renders version 1 nodes as Vue text and elements. It uses the installed portal KaTeX with trust disabled. The heading outline collapses on phones. Original references open the current gallery and enable marks. Scores inside the report are frozen at publication. The archive heading labels the current score. Corrections in their own tab are the currently confirmed items, paged independently of report history.
