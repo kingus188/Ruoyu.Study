@@ -45,6 +45,7 @@ function harness({ catalog = books, catalogSuccess = true, catalogUnits = units 
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
+      if (name === '@/utils/vocabularyTabs') return load(path.join(frontend, 'src/utils/vocabularyTabs.ts'))
       if (name === '@/composables/useVocabulary') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src/composables/useVocabulary.ts')))
         return cache.get(name)

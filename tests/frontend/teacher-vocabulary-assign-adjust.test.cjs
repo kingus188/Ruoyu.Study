@@ -67,7 +67,7 @@ function harness({ withPlan = ['student-b'], failing = [], hold = false, assignR
     const resolve = name => {
       if (name === 'vue') return { ...vue, onUnmounted: fn => vue.onScopeDispose(fn) }
       if (name === '@/composables/useAuth') return { useAuth: () => auth }
-      if (name === '@/composables/useVocabulary' || name === '@/composables/useHomework') {
+      if (name === '@/composables/useVocabulary' || name === '@/composables/useHomework' || name === '@/utils/vocabularyTabs') {
         if (!cache.has(name)) cache.set(name, load(path.join(frontend, 'src', name.slice(2) + '.ts')))
         return cache.get(name)
       }

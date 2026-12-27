@@ -141,6 +141,10 @@
           <span v-if="visible.length">{{ filter === 'missed' ? '选择学生，查看昨天的收听明细' : '选择学生，查看日历和逐次收听明细' }}</span>
           <span role="status">{{ visible.length }} 位学生</span>
         </p>
+        <p v-else-if="visible.length" class="roster-guide">
+          <span>点击词数，查看单词和复习记录</span>
+          <span role="status">{{ visible.length }} 位学生</span>
+        </p>
         <div class="roster" :class="{ 'roster--listen': module === 'listening' }">
           <div class="rr rr--head" aria-hidden="true">
             <span>学生</span>
@@ -207,8 +211,8 @@
                     :type="entry.vocabulary.available ? 'button' : undefined"
                     class="rr-num"
                     :class="[stat.className, { 'rr-num--link': entry.vocabulary.available }]"
-                    :aria-label="entry.vocabulary.available ? `查看 ${entry.name} ${stat.label}的单词：${num(stat.value)}` : undefined"
-                    @click.stop="entry.vocabulary.available && openStudent(entry.id, 'status', stat.view)"
+                    :aria-label="entry.vocabulary.available ? `查看 ${entry.name} ${stat.label}的${stat.view === 'mastered' ? '单词' : '词义'}：${num(stat.value)}` : undefined"
+                    @click.stop="entry.vocabulary.available && openWords($event, entry.id, stat.view)"
                   ><b>{{ num(stat.value) }}<small>{{ stat.unit }}</small></b><span>{{ stat.label }}</span></component>
                   <span class="rr-prog">
                     <span class="rr-prog-label">词书进度</span>
@@ -586,10 +590,13 @@ const setModule = (id: Module) => {
 const setFilter = (id: string) => { filter.value = id }
 async function showMatches(id: string) {
   setFilter(id)
-  if (module.value !== 'listening') return
   await nextTick()
   const bar = toolbar.value
   bar?.querySelector<HTMLButtonElement>('button.on')?.focus({ preventScroll: true })
+  if (bar && module.value === 'vocabulary') {
+    const first = bar.parentElement?.querySelector('.roster .rr:not(.rr--head)')
+    if (first && bar.getBoundingClientRect().top >= 80 && first.getBoundingClientRect().bottom <= window.innerHeight - 80) return
+  }
   bar?.scrollIntoView({ block: 'start' })
 }
 
@@ -615,6 +622,11 @@ const openStudent = (id: string, view: StudentView = 'settings', statusView?: Le
   }
 }
 type StatusCounts = { mastered?: number | null; due?: number | null; errorProne?: number | null }
+function openWords(event: MouseEvent, id: string, view: LearningStatusView) {
+  // A tap in Safari does not focus the button that should regain focus on close.
+  if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus({ preventScroll: true })
+  openStudent(id, 'status', view)
+}
 // The mastered, due and error-prone numbers on a vocabulary card, each opening that list.
 const learningStats = (row: VocabularyRosterRow) => [
   { view: 'mastered' as const, label: '已掌握', unit: '词', value: row.vocabularySize, className: '' },
@@ -622,9 +634,15 @@ const learningStats = (row: VocabularyRosterRow) => [
   { view: 'errorProne' as const, label: '易错词', unit: '个', value: row.errorProne?.total, className: (row.errorProne?.total ?? 0) >= MANY_ERRORS ? 'rr-num--bad' : '' },
 ]
 // Closing re-reads the roster: settings, hand-back or notebook changes may alter the row.
-const closeStudent = () => {
+const closeStudent = async () => {
   studentPanel.value = null
-  void reload()
+  await reload()
+  await nextTick()
+  // The student may no longer match the active filter after completing reviews.
+  if (!studentPanel.value && module.value === 'vocabulary' && document.activeElement === document.body) {
+    toolbar.value?.querySelector<HTMLButtonElement>('button.on')?.focus({ preventScroll: true })
+    toolbar.value?.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 // 听课文详情抽屉：上一位 / 下一位翻看当前筛选结果。
@@ -811,10 +829,11 @@ watch(module, () => { drawerId.value = null; expandedId.value = null })
 .rr-num--warn b { color: var(--color-accent-yellow); }
 .rr-num--bad b { color: var(--color-accent-red); }
 /* Learning numbers are buttons: a full-height tap target on phones, a quiet underline cue on desktop. */
-button.rr-num { align-items: flex-start; min-height: 44px; margin: -6px -6px; padding: 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.rr-num { align-items: flex-start; min-height: 44px; margin: -6px -3px; padding: 6px 3px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; scroll-margin-block: 86px; }
 button.rr-num:active { background: var(--color-surface-subtle); }
 button.rr-num:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 0; }
-button.rr-num > span { text-decoration: underline dotted; text-underline-offset: 3px; }
+button.rr-num > span { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--color-brand); }
+button.rr-num > span::after { content: ''; width: 12px; height: 12px; background: currentColor; mask: var(--ip-chevron-down) center / contain no-repeat; transform: rotate(-90deg); }
 @media (hover: hover) { button.rr-num:hover { background: var(--color-surface-subtle); } }
 .rr-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rr-prog-label { font-size: 11px; color: var(--color-text-tertiary); flex: none; }
@@ -858,13 +877,13 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
 .rr--link:has(.listen-open:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: -2px; }
 .listen-open:focus-visible { outline: none; }
 .listen-open { scroll-margin-block: 88px; }
-.listen-guide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 10px; color: var(--color-text-secondary); font-size: 13px; }
-.listen-guide span:last-child { font-variant-numeric: tabular-nums; }
+.listen-guide, .roster-guide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 10px; color: var(--color-text-secondary); font-size: 13px; }
+.listen-guide span:last-child, .roster-guide span:last-child { font-variant-numeric: tabular-nums; }
 .is-listening .dz-faces { column-gap: 8px; max-height: 156px; overflow-y: auto; padding: 4px; margin: 12px -4px -4px; }
 .is-listening .dz-face { flex: 0 0 auto; min-width: 38px; }
 .is-listening .dz-face i { left: calc(50% + 5px); }
 .is-listening .dz-face em { font-size: 12px; }
-.is-listening .dz-toolbar { scroll-margin-top: 80px; }
+.dz-toolbar { scroll-margin-top: 80px; }
 .is-listening .dz-hero-note { overflow-wrap: anywhere; }
 .is-listening .dz-hero-note .text-link { display: inline-flex; align-items: center; min-height: 36px; margin: 0 0 0 6px; font-size: 13px; }
 .is-listening .dz-stat-sub { white-space: normal; text-wrap: pretty; }
@@ -938,7 +957,8 @@ button.rr-num > span { text-decoration: underline dotted; text-underline-offset:
   .rr-go { justify-content: flex-end; flex-wrap: nowrap; }
   /* Keep 催一下 and 管理 inside the action column of the table. */
   .rr-go :deep(.nudge-chip) { padding: 0 8px; font-size: 12px; }
-  .rr-num > span { display: none; }
+  .rr-num > span, button.rr-num > span { display: none; }
+  button.rr-num b { text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 4px; }
   .rr--link .rr-num > span { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .rr-num b { font-size: 17px; }
   .rr-prog { grid-column: auto; }

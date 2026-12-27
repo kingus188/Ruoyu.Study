@@ -4,7 +4,7 @@ import type { VocabularyErrorProne } from '@/types/vocabularyErrorProne'
 
 /** Independent paged snapshots; cancellation plus generations reject late results. */
 /** `student` overrides the page's current student, e.g. a roster drawer showing one student. */
-export function useVocabularyErrorProne(student?: () => string | null | undefined) {
+export function useVocabularyErrorProne(student?: () => string | null | undefined, onDenied?: () => void) {
   const { apiFetch, isLoggedIn, selectedStudent, teacherSubjects } = useAuth()
   const snapshot = ref<VocabularyErrorProne | null>(null)
   const error = ref('')
@@ -37,11 +37,17 @@ export function useVocabularyErrorProne(student?: () => string | null | undefine
     error.value = ''
     try {
       const response = await apiFetch(`/api/admin/vocabulary/students/${encodeURIComponent(id)}/error-prone?page=${requestedPage}&size=${size}`, { signal: request.signal })
+      if (!current()) return
+      if (response.status === 403 || response.status === 404) {
+        snapshot.value = null
+        error.value = response.status === 404 ? '学生不存在' : '无权查看该学生的易错词'
+        onDenied?.()
+        return
+      }
       const body = await response.json()
       if (!current()) return
       if (response.status !== 200 || body?.success !== true || !body.data) {
-        if (response.status === 403 || response.status === 404) snapshot.value = null
-        error.value = response.status === 404 ? '学生不存在' : response.status === 403 ? '无权查看该学生的易错词' : '易错词暂时不可用，请重试'
+        error.value = '易错词暂时不可用，请重试'
         return
       }
       const data = body.data as VocabularyErrorProne

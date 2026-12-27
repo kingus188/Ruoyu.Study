@@ -1,5 +1,5 @@
 <template>
-  <BaseDrawer :visible="visible" :max-width="taskType === 'vocabulary' ? '680px' : '960px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer homework-create-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
+  <BaseDrawer :visible="visible" :dialog-label="vocabularyLabel" :max-width="taskType === 'vocabulary' ? '680px' : '960px'" :drawer-class="taskType === 'vocabulary' ? 'teacher-task-drawer create-task-drawer vocab-settings-drawer' : 'teacher-task-drawer create-task-drawer homework-form-drawer homework-create-drawer'" :dismissal-locked="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @close="handleClose">
     <template #header>
       <div v-if="taskType !== 'vocabulary'" class="hw-form-header">
         <h2 class="dialog-title">新建任务</h2>
@@ -14,11 +14,11 @@
         <h2 class="dialog-title">{{ studentTabs ? studentName(vocabSingle!) : vocabTitle }}</h2>
         <p>{{ studentTabs ? studentSubtitle : '按顺序选择教材，设置每组词数' }}</p>
       </div>
-      <CloseButton variant="quiet" :aria-label="taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
+      <CloseButton variant="quiet" :aria-label="studentTabs && studentView === 'status' ? '关闭学习情况' : taskType === 'vocabulary' ? '关闭学习计划' : '关闭新建任务'" :disabled="isSubmitting || attachmentDraft.busy || showHandBack || handingBack" @click="handleClose" />
     </template>
 
     <!-- Daily roster: one student's vocabulary in one drawer, the settings form being one of its tabs. -->
-    <nav v-if="studentTabs" ref="studentTabsNav" v-glide class="segmented-bar" role="tablist" aria-label="学生背单词">
+    <nav v-if="studentTabs" ref="studentTabsNav" v-glide class="segmented-bar" role="tablist" aria-label="学生背单词" @keydown="navigateVocabularyTabs">
       <button
         v-for="tab in STUDENT_TABS"
         :key="tab.id"
@@ -27,15 +27,18 @@
         class="segmented-btn"
         :class="{ active: studentView === tab.id }"
         :aria-selected="studentView === tab.id"
+        :tabindex="studentView === tab.id ? 0 : -1"
+        :data-initial-focus="studentView === tab.id ? '' : undefined"
         :disabled="isSubmitting || handingBack"
         @click="studentView = tab.id"
       >{{ tab.label }}</button>
     </nav>
-    <VocabularyLearningStatus v-if="studentTabs && studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
-    <template v-else>
+    <VocabularyLearningStatus v-if="studentTabs && visitedStatus" v-show="studentView === 'status'" :key="`status:${vocabSingle!}`" :student-id="vocabSingle!" :initial-view="initialStatusView" :initial-counts="statusCounts" />
+    <!-- A word lookup must not unmount an unfinished count or textbook edit. -->
+    <template v-if="showSettings || editingScope || editingCount">
 
     <!-- Result panel: kept under the title so it is visible without scrolling. -->
-    <div v-if="resultPanel" class="result-panel" :class="{ 'result-panel--inset': taskType !== 'vocabulary', success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
+    <div v-if="resultPanel && showSettings" class="result-panel" :class="{ 'result-panel--inset': taskType !== 'vocabulary', success: resultPanel.success, fail: !resultPanel.success && !resultPanel.notice, notice: !resultPanel.success && !!resultPanel.notice }">
       <div class="result-header">
         <div class="result-icon">
           <svg v-if="resultPanel.success" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -290,11 +293,11 @@
         背单词任务需要英语学科权限，当前账号未授权英语学科
       </div>
       <template v-else>
-        <VocabularyPlanCount v-if="studentTabs && scopeReadable" :value="vocabPrefill?.dailyNewWords ?? initialCount"
+        <VocabularyPlanCount v-if="studentTabs && scopeReadable" v-show="showSettings" :value="vocabPrefill?.dailyNewWords ?? initialCount"
           :persisted="!!vocabPrefill" :save="saveCount" @editing="editingCount = $event"
           :disabled="isSubmitting || handingBack || (!!vocabPrefill && editingScope)"
           :note="!vocabPrefill ? '选好词书并创建计划后生效。' : vocabPrefill.controller === 'Student' ? '保存后，计划转为由你管理，学习和打卡记录保留。' : undefined" />
-        <component :is="studentTabs ? VocabularyPlanScope : 'section'" :editing="editingScope"
+        <component :is="studentTabs ? VocabularyPlanScope : 'section'" v-show="showSettings" :editing="editingScope"
           :action="studentTabs && scopeReadable ? (editingScope ? '取消调整' : vocabPrefill ? '调整范围' : '选择词书') : undefined"
           :disabled="isSubmitting || handingBack || editingCount" @toggle="editingScope = !editingScope">
           <p v-if="!vocabEditorReady" class="empty-hint ip-loading ip-loading--center" role="status">正在读取当前设置…</p>
@@ -345,7 +348,7 @@
             </section>
           </template>
         </component>
-        <VocabularyNotebook v-if="studentTabs" :key="`${userInfo?.userId}:${vocabSingle}`" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
+        <VocabularyNotebook v-if="studentTabs && showSettings" :key="`${userInfo?.userId}:${vocabSingle}`" :student-id="vocabSingle!" :fetcher="apiFetch" teacher />
       </template>
     </template>
     </template>
@@ -409,6 +412,7 @@ import VocabularyPlanCount from '@shared/components/data/VocabularyPlanCount.vue
 import VocabularyPlanScope from '@shared/components/data/VocabularyPlanScope.vue'
 import VocabularyNotebook from '@shared/components/data/VocabularyNotebook.vue'
 import VocabularyLearningStatus from './VocabularyLearningStatus.vue'
+import { navigateVocabularyTabs } from '@/utils/vocabularyTabs'
 import type { LearningStatusView } from '@/types/vocabularyWords'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 
@@ -460,6 +464,8 @@ const STUDENT_TABS: { id: StudentView; label: string }[] = [
   { id: 'status', label: '学习情况' },
 ]
 const studentView = ref<StudentView>('settings')
+const visitedStatus = ref(false)
+watch(studentView, view => { if (view === 'status') visitedStatus.value = true })
 const studentTabsNav = ref<HTMLElement | null>(null)
 // Each tab starts at the top of the drawer rather than where the previous tab was scrolled to.
 watch(studentView, () => { studentTabsNav.value?.closest('.drawer-body')?.scrollTo({ top: 0 }) })
@@ -519,7 +525,11 @@ const vocabEditorReady = computed(() => !savesSettings.value || !vocabSingle.val
 const scopeReadable = computed(() => vocabEditorReady.value && !!vocabSingle.value && vocabPlanStates.value[vocabSingle.value] !== 'error')
 const vocabEditorKey = computed(() => `${vocabEditorEpoch.value}:${vocabTargets.value.join('|')}:${vocabPrefill.value?.id ?? ''}`)
 const studentTabs = computed(() => !!props.initialView && taskType.value === 'vocabulary' && !!vocabSingle.value)
-watch(studentView, () => { editingCount.value = false })
+// The roster keeps the drawer mounted between students. Keep modal focus management enabled on close too.
+const vocabularyLabel = computed(() => props.initialTaskType === 'vocabulary'
+  ? (studentTabs.value ? `${studentName(vocabSingle.value!)}的背单词` : '背单词')
+  : undefined)
+const showSettings = computed(() => !studentTabs.value || studentView.value === 'settings')
 const studentSubtitle = computed(() => ['背单词', props.studentSub].filter(Boolean).join(' · '))
 const vocabTitle = computed(() => vocabPrefill.value ? '调整背单词设置' : '开启背单词')
 const VOCAB_PLAN_READ_CONCURRENCY = 4
@@ -856,6 +866,7 @@ watch(() => props.visible, (newVal) => {
     editingCount.value = false
     initialCount.value = 20
     studentView.value = props.initialView ?? 'settings'
+    visitedStatus.value = studentView.value === 'status'
     showHandBack.value = false
     // Vocabulary is only opened for given students; a homework open never resumes it.
     if (props.initialTaskType) taskType.value = props.initialTaskType
@@ -1258,6 +1269,7 @@ const handleSubmit = async () => {
 .scope-summary li strong { align-self: end; font-size: 15px; font-weight: 600; }
 .scope-summary li > :last-child { align-self: start; font-size: 13px; color: var(--color-text-tertiary); }
 .vocabulary-notebook { margin-top: 14px; }
+.vocabulary-notebook :deep(:is(button, input, summary)) { scroll-margin-block: 8px; }
 
 :global(.drawer-overlay > .drawer-container.create-task-drawer) {
   width: min(560px, 100%);
@@ -1295,6 +1307,27 @@ const handleSubmit = async () => {
 
 .segmented-bar.segmented-sm {
   margin-bottom: 0;
+}
+nav.segmented-bar[role="tablist"] { margin-bottom: 12px; }
+nav.segmented-bar[role="tablist"] .segmented-btn { min-height: 40px; }
+
+/* Leave room for the first response without scrolling the active tab off a landscape phone. */
+@media (max-height: 400px) {
+  :global(.drawer-overlay > .drawer-container.create-task-drawer.vocab-settings-drawer) {
+    height: calc(100dvh - 6px);
+    max-height: calc(100dvh - 6px);
+  }
+  :global(.teacher-task-drawer.drawer-container.vocab-settings-drawer > .drawer-header) {
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  :global(.vocab-settings-drawer .hw-form-header) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  nav.segmented-bar[role="tablist"] { margin-bottom: 6px; }
 }
 
 .segmented-btn {
