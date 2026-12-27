@@ -18,12 +18,22 @@ Teachers can open `/mcp/authorize` and manage read-only grants for students link
 
 The [descriptor schema](../../../../docs/integrations/mcp-provider-v1.schema.json) and [Emenda v1 fixture](../../backend/WebApi/Mcp/Contracts/emenda.v1.json) define the contract for private discovery. The fixture contains only reviewed operation metadata. Copy it unchanged into the provider contract tests and compare parsed JSON on both sides before releasing a change. The [second provider fixture](../../backend/Tests/Fixtures/sample.v1.json) exercises namespace isolation. This admission library does not enable new routes by itself.
 
-1. Register a lower-case provider key, an operator-approved absolute private Streamable HTTP endpoint, a dedicated credential configuration reference and a reviewed policy. Emenda uses the existing MistakeService base URL with `/api/mcp` and `MistakeService:ApiKey`. Never accept connection settings from a request or a descriptor. Disable redirects and cookies in the transport. Keep `ruoyu` reserved.
+1. Register a lower-case provider key, an operator-approved absolute private Streamable HTTP endpoint, a dedicated credential configuration reference and a reviewed policy. Emenda uses the existing `EmendaService:BaseUrl` with `/api/mcp` and `EmendaService:ApiKey`. Never accept connection settings from a request or a descriptor. Disable redirects and cookies in the transport. Keep `ruoyu` reserved.
 2. Validate the whole registry before use. Each new operation has one exact grant and public name formed from the key, an underscore and the local name. Only Emenda retains the four unprefixed read names below. Reserve them even while Emenda is offline. Duplicate keys, grants or credential references invalidate registration.
 3. Use authenticated MCP `tools/list` discovery. Return the descriptor under `result._meta["ruoyu.study/provider"]` on the private transport. Match the advertised names and input schemas with the standard tools across all pages before admission. Use closed object inputs. Version 1 allows up to 128 operations, 64 KiB per request including framing and a 45-second deadline. Discovery cannot raise these limits or change a reviewed schema, effect, permission or version. Treat every new operation as a policy change.
 4. On malformed or unapproved discovery, discard that entire candidate catalog. Never combine partially verified entries with the previous snapshot. Expire stale metadata and invalidate removed policy immediately. Treat a redirect, unavailable provider or expired catalog as unavailable for that provider alone. Deny unknown or ungranted calls without forwarding. Never return a credential, raw upstream failure or learner data in a catalog.
 
 Run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~ProviderContractTests` from the User Portal backend. The synthetic provider needs no running service.
+
+## Opt-in catalog routing
+
+Deploy a compatible private provider first. Set `Mcp__ProviderDiscovery=true` in the User Portal process and restart to route through the v1 catalog. The default is off for compatibility with older providers. Turning it off restores the four static readers. Do not change device grants during a rollback. No write permission is enabled by discovery.
+
+The router collects private pages under a ten-second deadline. The public read catalog fits in one page and rejects cursors. Only approved operation metadata is cached for two minutes per provider. A failed refresh hides that provider until a valid discovery succeeds. To remove a policy immediately, restart with the revised registration. There is no fallback to another provider or to the static readers while routing is enabled.
+
+On every request the portal checks device, account linkage and current teacher membership. The four family grants cover the linked learner’s confirmed mistakes across subjects, including when the account also belongs to a teacher. They convey no staff access. The device grant is checked again after discovery and around dispatch. The gateway signs the selected student and the exact `mcp-read:<operation>` purpose. Emenda verifies the matching `X-Emenda-Mcp-Operation` header and restricts item lookups to the signed learner. Discovery uses `tools/list` as its own operation.
+
+Provider adapters must enforce applicable role, subject and resource checks during authorization. The v1 read router accepts UUIDs and bounded or nullable integers from reviewed schemas. Keep other shapes unavailable until the validator supports them. Audit lines record correlation and grant identifiers, admitted names, contract version, outcome and duration. Never log raw arguments or upstream errors.
 
 ## Device protocol
 

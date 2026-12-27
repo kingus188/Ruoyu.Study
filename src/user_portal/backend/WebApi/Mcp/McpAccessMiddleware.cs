@@ -44,7 +44,7 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
         var ct = context.RequestAborted;
         var membership = await TeacherMembership.ReadMcpAsync(clients, grant.Owner, grant.Phone,
             config["MistakeService:ApiKey"], ct);
-        if (!emenda.Enabled || !emenda.CanUpload || membership == null)
+        if (membership == null || (!config.GetValue<bool>("Mcp:ProviderDiscovery") && (!emenda.Enabled || !emenda.CanUpload)))
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             return;
@@ -61,6 +61,8 @@ internal sealed class McpAccessMiddleware(RequestDelegate next)
             return;
         }
         context.Features.Set(grant);
+        context.Features.Set(new ProviderAccess(grant, membership, context.TraceIdentifier,
+            async token => (await grants.FindAsync(key, token))?.Id == grant.Id));
         await next(context);
     }
 

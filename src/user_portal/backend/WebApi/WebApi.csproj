@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="WebApi.Tests" />
+    <EmbeddedResource Include="Mcp/Contracts/emenda.v1.json" LogicalName="Ruoyu.Mcp.Emenda.v1" />
+    <Content Remove="Mcp/Contracts/emenda.v1.json" />
   </ItemGroup>
 
   <ItemGroup>
