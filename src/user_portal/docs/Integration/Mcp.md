@@ -14,6 +14,17 @@ Configure one native Streamable HTTP server named **ruoyu** at `https://<user-po
 
 Teachers can open `/mcp/authorize` and manage read-only grants for students linked to their own account even when student portal access is disabled. In that case the page loads only `id` and `name` through authenticated `GET /api/mcp/students`. An empty list still allows revocation. A failed mapping lookup returns 503. Approval and tool calls independently verify the account link. Removing the link blocks the next call. Changing the student portal switch alone does not revoke an MCP grant.
 
+## Private provider contract v1
+
+The [descriptor schema](../../../../docs/integrations/mcp-provider-v1.schema.json) and [Emenda v1 fixture](../../backend/WebApi/Mcp/Contracts/emenda.v1.json) define the contract for private discovery. The fixture contains only reviewed operation metadata. Copy it unchanged into the provider contract tests and compare parsed JSON on both sides before releasing a change. The [second provider fixture](../../backend/Tests/Fixtures/sample.v1.json) exercises namespace isolation. This admission library does not enable new routes by itself.
+
+1. Register a lower-case provider key, an operator-approved absolute private Streamable HTTP endpoint, a dedicated credential configuration reference and a reviewed policy. Emenda uses the existing MistakeService base URL with `/api/mcp` and `MistakeService:ApiKey`. Never accept connection settings from a request or a descriptor. Disable redirects and cookies in the transport. Keep `ruoyu` reserved.
+2. Validate the whole registry before use. Each new operation has one exact grant and public name formed from the key, an underscore and the local name. Only Emenda retains the four unprefixed read names below. Reserve them even while Emenda is offline. Duplicate keys, grants or credential references invalidate registration.
+3. Use authenticated MCP `tools/list` discovery. Return the descriptor under `result._meta["ruoyu.study/provider"]` on the private transport. Match the advertised names and input schemas with the standard tools across all pages before admission. Use closed object inputs. Version 1 allows up to 128 operations, 64 KiB per request including framing and a 45-second deadline. Discovery cannot raise these limits or change a reviewed schema, effect, permission or version. Treat every new operation as a policy change.
+4. On malformed or unapproved discovery, discard that entire candidate catalog. Never combine partially verified entries with the previous snapshot. Expire stale metadata and invalidate removed policy immediately. Treat a redirect, unavailable provider or expired catalog as unavailable for that provider alone. Deny unknown or ungranted calls without forwarding. Never return a credential, raw upstream failure or learner data in a catalog.
+
+Run `dotnet test UserPortal.sln -c Release --filter FullyQualifiedName~ProviderContractTests` from the User Portal backend. The synthetic provider needs no running service.
+
 ## Device protocol
 
 1. The agent sends an empty POST to /api/mcp/device. Display the 12-character code and keep the device secret private. Pending requests expire after five minutes.

@@ -27,6 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="../WebApi/Mcp/Contracts/emenda.v1.json" Link="Fixtures/emenda.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures/sample.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\WebApi\WebApi.csproj" />
   </ItemGroup>
 
