@@ -23,7 +23,7 @@
     </section>
     <section v-if="images.length" class="attachment-section" aria-label="附件">
       <h3 class="ip-group-title">附件<span class="ip-group-count">{{ images.length }} 张</span></h3>
-      <div class="attachment-images" :class="{ pair: images.length <= 2, quartet: images.length === 4 }">
+      <div ref="grid" class="attachment-images" :class="{ pair: images.length <= 2, quartet: images.length === 4 }">
         <button v-for="(item, index) in images" :key="item.imagePath!" type="button"
           :aria-label="`查看附件图片 ${index + 1}${item.displayName ? `：${item.displayName}` : ''}`" @click="previewIndex = index; preview = true">
           <span class="image-frame">
@@ -53,7 +53,9 @@
         </li>
       </ul>
     </section>
-    <ImagePreview v-model:visible="preview" :image-urls="images.map(item => imageUrl(item.imagePath!, 'full'))" :initial-index="previewIndex" />
+    <ImagePreview v-model:visible="preview" :image-urls="images.map(item => imageUrl(item.imagePath!, 'full'))"
+      :thumbnail-urls="images.map(item => imageUrl(item.imagePath!, 'medium'))" :initial-index="previewIndex"
+      :return-to="index => grid?.querySelectorAll('button')[index]" />
   </div>
 </template>
 <script setup lang="ts">
@@ -63,10 +65,8 @@ import ImagePreview from './ImagePreview.vue'
 import { resolveImageUrl } from '../../utils/url'
 export interface HomeworkAttachment { id?: string; kind: string; imagePath?: string | null; url?: string | null; displayName?: string | null; sortOrder?: number }
 const props = defineProps<{ attachments?: HomeworkAttachment[] | null; fetcher?: (url: string) => Promise<Response>; studentId?: string }>()
-const emit = defineEmits<{ 'preview-change': [open: boolean] }>()
+const grid = ref<HTMLElement | null>(null)
 const preview = ref(false)
-watch(preview, open => emit('preview-change', open))
-defineExpose({ closePreview: () => { preview.value = false } })
 const previewIndex = ref(0)
 const images = computed(() => (props.attachments ?? []).filter(a => a.kind === 'image' && a.imagePath))
 const assignmentLinks = computed(() => (props.attachments ?? []).flatMap(item => {

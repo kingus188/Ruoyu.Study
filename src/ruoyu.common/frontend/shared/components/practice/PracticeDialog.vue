@@ -6,7 +6,7 @@
       :class="{ panel, sheet }"
       :aria-label="title"
       @keydown="!ask && emit('keydown', $event)"
-      @cancel.prevent="ask ? answer(false) : emit('close', true)"
+      @cancel.prevent="stepBack"
       @close.self="reopen"
     >
       <header>
@@ -53,6 +53,7 @@
 import { nextTick, ref, onMounted, onBeforeUnmount } from 'vue'
 import CloseButton from '../common/CloseButton.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 import { usePortalSkin } from '@shared/composables/usePortalSkin'
 import RizhiLandscape from '../layout/RizhiLandscape.vue'
 const { skin } = usePortalSkin()
@@ -74,6 +75,12 @@ function answer(yes: boolean) {
   ask.value?.resolve(yes)
   ask.value = undefined
 }
+/** Escape and Back: a question on top is declined first. */
+function stepBack() {
+  if (ask.value) answer(false)
+  else emit('close', true)
+}
+useBackClose(ref(true), stepBack)
 function confirmAction(title: string, description: string, action: string, primary = false) {
   return new Promise<boolean>((resolve) => {
     ask.value = { title, description, action, primary, resolve }

@@ -156,6 +156,12 @@ async function run() {
       if (secondPage) {
         // Older pages load in the history; a pending group found there joins the page.
         await openHistory()
+        // The drawer lies over the page: Back takes it away and stays in the portal.
+        const address = page.url()
+        await page.evaluate(() => window.history.back())
+        await history.waitFor({ state: 'detached' })
+        assert.equal(page.url(), address)
+        await openHistory()
         await history.locator('.more').click()
         await finished.waitFor()
         await closeHistory()

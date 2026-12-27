@@ -15,7 +15,7 @@
           <span class="source-icon" aria-hidden="true"><svg v-bind="icon" width="24" height="24"><path :d="cameraPath"/><circle cx="12" cy="13" r="4"/></svg></span>
           <span>拍照</span>
         </button>
-        <button type="button" class="source-tile" :disabled="isLocked" @click="albumInput?.click()">
+        <button ref="albumButton" type="button" class="source-tile" :disabled="isLocked" @click="albumInput?.click()">
           <span class="source-icon" aria-hidden="true"><svg v-bind="icon" width="24" height="24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
           <span>从相册选</span>
         </button>
@@ -55,16 +55,18 @@
 
     <div v-if="isDragOver" class="drop-veil" aria-hidden="true"><span>松开即可添加{{ noun }}</span></div>
 
-    <ImagePreview v-model:visible="previewOpen" v-model:index="previewIndex" :initial-index="previewIndex" :image-urls="draft.images.map(item => item.previewUrl)">
+    <ImagePreview v-model:visible="previewOpen" v-model:index="previewIndex" :initial-index="previewIndex" :image-urls="draft.images.map(item => item.previewUrl)"
+      :return-to="index => grid?.tile(index)">
       <template v-if="canEditPreview" #tools>
         <div class="preview-edit" role="group" :aria-label="`处理这张${noun}`">
-          <button type="button" :aria-label="`换掉第 ${startNumber + previewIndex} 张`" @click.stop="replaceInput?.click()">
+          <button v-if="!confirmingRemoval" type="button" :aria-label="`换掉第 ${startNumber + previewIndex} 张`" @click.stop="replaceInput?.click()">
             <svg v-bind="icon" width="18" height="18" stroke-width="1.9"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>
             <span>换一张</span>
           </button>
-          <button type="button" :aria-label="`移除第 ${startNumber + previewIndex} 张`" @click.stop="remove(previewIndex)">
+          <button type="button" class="preview-remove" :class="{ 'is-confirming': confirmingRemoval }"
+            :aria-label="`${confirmingRemoval ? '确认移除' : '移除'}第 ${startNumber + previewIndex} 张`" @click.stop="removeInPreview">
             <svg v-bind="icon" width="18" height="18" stroke-width="1.9"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>
-            <span>移除</span>
+            <span>{{ confirmingRemoval ? '确认移除' : '移除' }}</span>
           </button>
         </div>
       </template>
@@ -74,7 +76,7 @@
 
 <script setup lang="ts">
 // Choosing, checking and ordering pictures, shared by the homework and check-in submission panels.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import UploadThumbGrid from './UploadThumbGrid.vue'
 import type { UploadItem } from '@/composables/useHomeworkSubmission'
@@ -102,6 +104,7 @@ const cameraPath = 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6
 const cameraInput = ref<HTMLInputElement | null>(null)
 const albumInput = ref<HTMLInputElement | null>(null)
 const replaceInput = ref<HTMLInputElement | null>(null)
+const albumButton = ref<HTMLButtonElement | null>(null)
 const grid = ref<InstanceType<typeof UploadThumbGrid> | null>(null)
 const announcement = ref('')
 
@@ -153,10 +156,35 @@ const remove = (index: number) => {
   const left = props.draft.images.length
   if (left === before) return
   announcement.value = `已移除第 ${props.startNumber + index} 张，还有 ${left} 张`
-  if (left === 0) previewOpen.value = false
-  else if (previewIndex.value >= left) previewIndex.value = left - 1
+  if (left === 0) {
+    previewOpen.value = false
+    void nextTick(() => albumButton.value?.focus({ preventScroll: true }))
+  } else if (previewIndex.value >= left) previewIndex.value = left - 1
   if (left > 0 && !previewOpen.value) grid.value?.focusTile(index)
 }
+
+// The bin sits among the zoom buttons and the picture may exist nowhere else, so the first tap only arms it.
+const confirmingRemoval = ref(false)
+let armedAt = 0
+let disarm: ReturnType<typeof setTimeout> | undefined
+const cancelRemoval = () => {
+  clearTimeout(disarm)
+  confirmingRemoval.value = false
+}
+const removeInPreview = () => {
+  if (!confirmingRemoval.value) {
+    confirmingRemoval.value = true
+    armedAt = performance.now()
+    disarm = setTimeout(cancelRemoval, 4000)
+    return
+  }
+  // The second half of an accidental double tap confirms nothing.
+  if (performance.now() - armedAt < 350) return
+  cancelRemoval()
+  remove(previewIndex.value)
+}
+watch([previewIndex, previewOpen], cancelRemoval)
+onBeforeUnmount(cancelRemoval)
 
 const replaced = (event: Event) => {
   const [file] = takeFiles(event)
@@ -402,12 +430,18 @@ onBeforeUnmount(() => listeners.forEach(([name, handler]) => window.removeEventL
 }
 
 .preview-edit button + button { border-left: 1px solid rgb(255 255 255 / 16%); }
-.preview-edit button:hover { background: #414242; }
+@media (hover: hover) { .preview-edit button:hover { background: #414242; } }
+.preview-edit .is-confirming, .preview-edit .is-confirming:hover { background: #b3372c; color: #fff; }
 .preview-edit button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 
-@media (max-width: 720px) {
+/* Icons alone on a phone, held either way: beside the picture there is no room for words. */
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   .preview-edit button { padding: 0 12px; }
   .preview-edit span { display: none; }
+  /* Takes the width of both buttons, so nothing in the toolbar moves. */
+  .preview-edit .is-confirming { width: 89px; padding: 0 8px; gap: 4px; }
+  .preview-edit .is-confirming span { display: inline; font-size: 12px; }
+  .preview-edit .is-confirming svg { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

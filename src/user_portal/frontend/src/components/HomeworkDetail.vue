@@ -90,7 +90,7 @@
       <!-- Submitted content -->
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="ip-group-title section-heading">我的提交<span v-if="homework.detail.imagePaths?.length" class="ip-group-count">{{ normalImageCount }} 张</span></h3>
-        <div v-if="homework.detail.imagePaths?.length" class="image-grid">
+        <div v-if="homework.detail.imagePaths?.length" ref="photoGridRef" class="image-grid">
           <div v-for="(path, idx) in homework.detail.imagePaths" :key="idx" class="image-item">
             <HomeworkAnnotationThumbnail
               class="image-thumb"
@@ -188,6 +188,7 @@
       :image-urls="previewUrls"
       :thumbnail-urls="previewThumbUrls"
       :initial-index="previewIndex"
+      :return-to="returnToPhoto"
     >
       <template #tools>
         <HomeworkPageNotes :key="previewIndex" :document-json="annotationFor(previewPaths[previewIndex])?.documentJson" />
@@ -217,9 +218,10 @@
 import { useAuth } from '@/composables/useAuth'
 const { apiFetch } = useAuth()
 import HomeworkAttachments from '@shared/components/data/HomeworkAttachments.vue'
-import { ref, computed, watch, reactive, nextTick } from 'vue'
+import { ref, computed, watch, reactive, nextTick, toRef } from 'vue'
 import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
+import { useBackClose } from '@shared/composables/useBackClose'
 import { getSubjectClass } from '@/utils/record'
 import { dayLabel, exactLabel, momentLabel, weekdayLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
@@ -470,6 +472,9 @@ const handleClose = () => afterDiscard(() => {
   emit('close')
 })
 
+// Back leaves one layer at a time, and asks before a draft goes, as the close button does.
+useBackClose(toRef(props, 'visible'), () => handleClose())
+
 const onDayClick = (day: CalendarDay) => {
   // Note: CalendarGrid only emits clickable days — an already-submitted day, or today.
   if (day.status === 'submitted') {
@@ -515,6 +520,11 @@ const openImagePreview = (idx: number) => {
   if (!paths?.length) return
   openPreview(paths, idx)
 }
+
+const photoGridRef = ref<HTMLElement | null>(null)
+/** The viewer also shows check-in photos, which have no picture in this grid. */
+const returnToPhoto = (index: number) => previewPaths.value[index] === homework.value?.detail?.imagePaths?.[index]
+  ? photoGridRef.value?.querySelectorAll<HTMLElement>('.homework-thumbnail')[index] : null
 
 /** 大图看全尺寸，缩略图先占位，复用 ImagePreview 的渐进加载 */
 const openPreview = (paths: string[], idx: number) => {
@@ -1050,9 +1060,9 @@ watch(() => props.homeworkId, (val) => {
 }
 .homework-detail-drawer > .drawer-body { padding: 22px var(--drawer-inset) 28px; }
 .homework-detail-drawer > .drawer-footer { position: relative; padding: 14px var(--drawer-inset) max(14px, env(safe-area-inset-bottom)); }
+.homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
 @media (max-width: 767px) {
   .drawer-overlay > .homework-detail-drawer { width: 100%; }
-  .homework-detail-drawer > .drawer-handle { order: -1; margin: 10px auto 0; }
   .homework-detail-drawer.drawer-container { --drawer-inset: 20px; }
   .homework-detail-drawer > .drawer-header { padding: 10px calc(var(--drawer-inset) - 14px) 14px var(--drawer-inset); gap: 12px; }
   .homework-detail-drawer > .drawer-body { padding: 20px var(--drawer-inset) 24px; }

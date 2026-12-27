@@ -134,7 +134,13 @@ const focusTile = async (idx: number, step = 0) => {
   target?.focus({ preventScroll: true })
 }
 
-defineExpose({ focusTile })
+/** The button that opens a picture, for a viewer that goes back to it. */
+const tile = (idx: number) => {
+  const grid = gridRef.value?.$el
+  return grid instanceof HTMLElement ? grid.querySelectorAll<HTMLElement>('.upload-thumb:not(.page-leave-active) .thumb-open')[idx] : null
+}
+
+defineExpose({ focusTile, tile })
 </script>
 
 <style scoped>

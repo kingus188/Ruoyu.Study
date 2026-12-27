@@ -4,21 +4,28 @@
       <h3>原图</h3>
       <span class="counter" aria-live="polite">{{ index + 1 }} / {{ sources.length }}</span>
     </header>
-    <button v-if="currentImage?.url" class="photo" type="button" :aria-label="`放大第 ${index + 1} 张原图`" title="查看大图" @click="openViewer">
-      <img :src="currentImage.url" :alt="`第 ${index + 1} 张原图`">
-      <PhotoZoomIcon badge />
-    </button>
-    <div v-else class="photo placeholder" :aria-busy="!currentImage?.error">
-      <template v-if="currentImage?.error">
-        <p role="alert">{{ currentImage.error }}</p>
-        <button type="button" @click="loadSource(sources[index]!.id, 'detailUrl')">重新加载此图</button>
-      </template>
-      <template v-else>
-        <img v-if="thumbnail" :src="thumbnail" alt="">
-        <span role="status" :class="{ 'preview-caption': thumbnail }">正在加载预览图…</span>
-      </template>
+    <div class="frame" :class="{ swipes: sources.length > 1 }" @pointerdown="swipeStart" @pointermove="swipeMove" @pointerup="swipeEnd"
+      @pointercancel="swipeCancel" @click.capture="swallowSwipeClick">
+      <div ref="trackRef" class="track">
+        <div v-for="slide in slides" :key="keyOf(slide)" class="slide" :class="{ 'is-current': keyOf(slide) === current }"
+          :style="slideStyle(slide)" :inert="keyOf(slide) !== current || undefined" :aria-hidden="keyOf(slide) !== current || undefined">
+          <button v-if="stored(slide.index)?.url" class="photo" type="button" :aria-label="`放大第 ${slide.index + 1} 张原图`" title="查看大图" @click="openViewer">
+            <img :src="stored(slide.index)!.url" :alt="`第 ${slide.index + 1} 张原图`" draggable="false">
+            <PhotoZoomIcon badge />
+          </button>
+          <div v-else class="photo placeholder" :aria-busy="!stored(slide.index)?.error">
+            <template v-if="stored(slide.index)?.error">
+              <p role="alert">{{ stored(slide.index)!.error }}</p>
+              <button type="button" @click="loadSource(sources[slide.index]!.id, 'detailUrl')">重新加载此图</button>
+            </template>
+            <template v-else>
+              <img v-if="stored(slide.index, 'thumbnailUrl')?.url" :src="stored(slide.index, 'thumbnailUrl')!.url" alt="" draggable="false">
+              <span v-if="slide.index === index" role="status" :class="{ 'preview-caption': stored(slide.index, 'thumbnailUrl')?.url }">正在加载预览图…</span>
+            </template>
+          </div>
+        </div>
+      </div>
     </div>
-    <p v-if="fullImage?.error" role="alert">大图加载失败，请再次点图重试。</p>
     <nav v-if="sources.length > 1" aria-label="原图翻页">
       <button type="button" class="arrow" aria-label="上一张原图" :disabled="index === 0" @click="index--">‹</button>
       <div class="thumbs">
@@ -33,7 +40,7 @@
 
     <dialog ref="viewer" class="viewer" aria-label="原图大图" @cancel.prevent="closeViewer" @close="onViewerClose">
       <ImagePreview inline :visible="viewing" :initial-index="index" :image-urls="urls" :thumbnail-urls="previews"
-        :original-urls="originals" :load-original="i => loadSource(sources[i]!.id, 'originalUrl')"
+        :load-image="(i, again) => loadSource(sources[i]!.id, 'fullscreenUrl', again)" :original-urls="originals" :load-original="i => loadSource(sources[i]!.id, 'originalUrl')"
         @update:index="index = $event" @update:visible="closeViewer" />
     </dialog>
   </section>
@@ -41,6 +48,7 @@
 
 <script setup lang="ts">
 import { useLazyImage } from '../../composables/useLazyImage'
+import { keyOf, useSwipeFrame } from '../../composables/useSwipeTrack'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { computed, ref, watch } from 'vue'
 import ImagePreview from './ImagePreview.vue'
@@ -49,7 +57,7 @@ import type { EmendaImagePurpose, EmendaImageState, EmendaSource } from '../../t
 const props = defineProps<{
   sources: EmendaSource[]
   images: Record<string, EmendaImageState>
-  loadSource: (id: string, size?: EmendaImagePurpose) => Promise<void>
+  loadSource: (id: string, size?: EmendaImagePurpose, again?: boolean) => Promise<void>
 }>()
 const index = ref(0)
 const gallery = ref<HTMLElement | null>(null)
@@ -61,13 +69,23 @@ function focusGallery() {
 defineExpose({ focusGallery })
 const viewer = ref<HTMLDialogElement>()
 const viewing = ref(false)
-const previews = computed(() => props.sources.map(source => props.images['source:' + source.id + '@detailUrl']?.url || ''))
-const urls = computed(() => props.sources.map(source => props.images['source:' + source.id + '@fullscreenUrl']?.url || ''))
-const originals = computed(() => props.sources.map(source => props.images['source:' + source.id + '@originalUrl']?.url || ''))
+/** What has been read of a picture in one size, if anything. */
+const stored = (i: number, size: EmendaImagePurpose = 'detailUrl') => props.images['source:' + props.sources[i]?.id + '@' + size]
+const previews = computed(() => props.sources.map((_, i) => stored(i)?.url || stored(i, 'thumbnailUrl')?.url || ''))
+const urls = computed(() => props.sources.map((_, i) => stored(i, 'fullscreenUrl')?.url || ''))
+const originals = computed(() => props.sources.map((_, i) => stored(i, 'originalUrl')?.url || ''))
+/** Somebody is about to turn pages: the small pictures on either side come first. */
+const touched = ref(false)
+const { trackRef, slides, current, slideStyle, swipeStart, swipeMove, swipeEnd, swipeCancel, swallowSwipeClick }
+  = useSwipeFrame(index, () => props.sources.length, { gap: 12, approach: () => { touched.value = true } })
+watch([index, () => touched.value || viewing.value], ([i, near]) => {
+  if (!near) return
+  for (const beside of [i - 1, i + 1]) {
+    if (props.sources[beside] && !stored(beside, 'thumbnailUrl')) void props.loadSource(props.sources[beside]!.id, 'thumbnailUrl')
+  }
+})
 const currentId = computed(() => props.sources[index.value]?.id)
-const thumbnail = computed(() => props.images['source:' + currentId.value + '@thumbnailUrl']?.url)
-const fullImage = computed(() => props.images['source:' + currentId.value + '@fullscreenUrl'])
-const currentImage = computed(() => props.images['source:' + currentId.value + '@detailUrl'])
+const currentImage = computed(() => stored(index.value))
 const stripSize = 3
 const start = computed(() => Math.floor(index.value / stripSize) * stripSize)
 const strip = computed(() => props.sources.slice(start.value, start.value + stripSize))
@@ -83,11 +101,12 @@ function closeViewer() {
 }
 function onViewerClose() {
   // A delayed native close event may arrive after the user has retried.
-  if (!viewer.value?.open) viewing.value = false
+  if (viewer.value?.open) return
+  viewing.value = false
+  // Paging may have replaced the button that opened the viewer.
+  const photo = gallery.value?.querySelector<HTMLElement>('.is-current button.photo') ?? gallery.value
+  photo?.focus({ preventScroll: true })
 }
-watch([currentId, viewing], ([id, open]) => {
-  if (id && open) void props.loadSource(id, 'fullscreenUrl')
-})
 watch([currentId, currentImage, shouldLoad], ([id, state, visible]) => {
   if (visible && id && !state) void props.loadSource(id, 'detailUrl')
 }, { immediate: true })
@@ -101,7 +120,6 @@ watch([() => currentImage.value?.url, () => strip.value.map(source => source.id)
     if (!props.images['source:' + source.id + '@thumbnailUrl']) await props.loadSource(source.id, 'thumbnailUrl')
   }
 }, { immediate: true })
-watch(() => fullImage.value?.error, error => { if (error && viewer.value?.open) closeViewer() })
 </script>
 
 <style scoped>
@@ -112,7 +130,13 @@ header { margin-bottom: 12px; }
 h3 { font: 600 .9375rem/1.5 var(--font-sans); }
 .counter { color: var(--ink-muted); font: 12px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; cursor: pointer; }
-.photo { position: relative; display: grid; place-items: center; width: 100%; height: 156px; overflow: hidden; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); cursor: zoom-in; }
+.frame { position: relative; height: 156px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-deep); }
+.frame.swipes { touch-action: pan-y pinch-zoom; }
+/* Moves with the finger, then arrives in `slideMs`. */
+.track { position: absolute; inset: 0; transition: transform .32s var(--ease-out-quart); }
+.slide { position: absolute; top: 0; bottom: 0; width: 100%; }
+.photo { position: relative; display: grid; place-items: center; width: 100%; height: 100%; padding: 4px; border: 0; background: none; cursor: zoom-in; }
+.photo:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; border-radius: 7px; }
 .photo img { height: 100%; width: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 1px 3px rgb(32 43 38 / 15%)); }
 .placeholder { align-content: center; gap: 10px; padding: 18px; cursor: default; color: var(--color-text-secondary); font-size: 14px; text-align: center; }
 .placeholder:has(img) { grid-template-rows: minmax(0, 1fr); padding: 10px; }
@@ -128,6 +152,7 @@ nav { margin-top: 10px; }
 .arrow:disabled { opacity: .4; cursor: default; }
 .viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; background: var(--ink); }
 @media (max-width: 959px) {
-  .photo { height: 112px; }
+  .frame { height: 112px; }
 }
+@media (prefers-reduced-motion: reduce) { .track { transition: none; } }
 </style>

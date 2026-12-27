@@ -62,8 +62,10 @@
         </div>
 
         <RecordPhotoGallery
+          ref="gallery"
           v-if="!isTask && imageUrls.length"
           :key="displayRecord.id"
+          v-model:index="photo"
           :images="imageUrls"
           :thumbnails="thumbnailUrls"
           :can-delete="showDelete && canDelete"
@@ -106,12 +108,13 @@
 <script setup lang="ts">
 import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
-import { computed } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import type { RecordItem } from '@/types'
 import { getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
@@ -119,6 +122,8 @@ const props = defineProps<{
   record: RecordItem | null
   detailData: RecordItem | null
   loading: boolean
+  /** Picture shown in the viewer over this record; the photo here follows it. */
+  previewIndex?: number
   showDelete: boolean
   error?: string
   drawerClass?: string
@@ -148,6 +153,12 @@ const taskEmoji = computed(() => {
   return getTaskEmoji(displayRecord.value.taskType)
 })
 
+const photo = ref(0)
+const gallery = ref<InstanceType<typeof RecordPhotoGallery> | null>(null)
+defineExpose({ resume: () => gallery.value?.resume() })
+watch(() => displayRecord.value.id, () => { photo.value = 0 })
+watch(() => props.previewIndex, index => { if (index !== undefined && index < imageUrls.value.length) photo.value = index })
+
 const imageUrls = computed(() => {
   if (props.detailData?.imageUrls) return props.detailData.imageUrls
   if (props.record?.imageUrl) return [props.record.imageUrl]
@@ -165,6 +176,7 @@ const thumbnailUrls = computed(() => {
 const handleClose = () => {
   emit('close')
 }
+useBackClose(toRef(props, 'visible'), handleClose)
 
 const printPdf = () => {
   const r = displayRecord.value

@@ -88,7 +88,8 @@
     </template>
     <!-- A link cannot sit inside the dropzone button, so the guide badge is laid over its right edge. -->
     <a v-if="compact && !exam" class="capture-guide" href="/guides/worksheet-upload.html" target="_blank" rel="noopener" aria-label="上传错题使用说明" title="上传错题使用说明">?</a>
-    <ImagePreview v-model:visible="previewOpen" :initial-index="previewIndex" :image-urls="previews.map(page => page.url)" />
+    <ImagePreview v-model:visible="previewOpen" :initial-index="previewIndex" :image-urls="previews.map(page => page.url)"
+      :return-to="index => panel?.querySelectorAll<HTMLElement>('.photo-preview')[index]" />
     <ConfirmDialog
       :visible="!!pendingReset"
       :title="pendingReset?.title ?? ''"
@@ -144,6 +145,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageMatch } from '@shared/composables/worksheetPages'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
+import { useLeaveGuard } from '@shared/composables/useLeaveGuard'
 
 const props = defineProps<{ duplicates?: PageMatch[]; exam?: boolean; files: File[]; busy: boolean; percent: number; pageProgress?: { page: number; pagePercent: number }; uploadStatus?: string; receipt: { id: string; count: number } | null; error: string }>()
 const limit = computed(() => props.exam ? 60 : 30)
@@ -161,6 +163,8 @@ function openPreview(index: number) {
   previewIndex.value = index
   previewOpen.value = true
 }
+// Leaving the page, by the browser's Back for one, would throw away pages already put in order.
+useLeaveGuard(computed(() => props.files.length > 0))
 const urls = new Map<File, string>()
 const previews = computed(() => props.files.map(file => ({ file, url: urls.get(file)! })))
 watch(() => props.files, files => {
@@ -530,7 +534,8 @@ button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2p
 .pages li.is-dragged { opacity: 0.4; transform: scale(0.97); }
 .pages li.is-target { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 22%, transparent); }
 
-.photo-preview { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+/* Scrolled to after the viewer, a page and its buttons stay clear of the sticky action bar. */
+.photo-preview { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; scroll-margin-bottom: 140px; }
 .pages img {
   display: block;
   width: 100%;

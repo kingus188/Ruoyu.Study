@@ -30,12 +30,12 @@ function page(handler, extra = {}) {
   const scope = vue.effectScope()
   function child(name) {
     // The native lightbox and zoom gestures run in emenda-gallery.browser.cjs.
-    if (name === '../common/MistakeImage.vue') return { __esModule:true, default:{ inheritAttrs:false, setup:(_, {attrs}) => () => vue.h('img', attrs) } }
+    if (/\/MistakeImage\.vue$/.test(name)) return { __esModule:true, default:{ inheritAttrs:false, setup:(_, {attrs}) => () => vue.h('img', attrs) } }
     if (name === './ImagePreview.vue') return { __esModule: true, default: { render: () => null } }
     const childFile = name.startsWith('@shared/')
       ? path.resolve(root, 'src/ruoyu.common/frontend/shared', name.slice('@shared/'.length))
       : path.resolve(path.dirname(filename), name)
-    if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), () => vueRuntime)
+    if (!name.endsWith('.vue')) return evaluate(fs.readFileSync(childFile + '.ts', 'utf8'), inner => inner === 'vue' ? vueRuntime : evaluate(fs.readFileSync(path.join(path.dirname(childFile), inner + '.ts'), 'utf8'), () => vueRuntime))
     const parsed = compiler.parse(fs.readFileSync(childFile, 'utf8')).descriptor
     const compiled = compiler.compileScript(parsed, { id: name, inlineTemplate: true })
     return evaluate(compiled.content, dependency => dependency === 'vue' ? vueRuntime : child(dependency))

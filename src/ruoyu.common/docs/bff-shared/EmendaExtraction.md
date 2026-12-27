@@ -14,11 +14,11 @@ From emenda-extraction-v17, a newly collected question has one `primaryImage` an
 
 When releasing the User Portal API and web app separately, update the API first. The previous web app can display the normalized `images` list. The updated web app relies on the API to include the composed picture in that list.
 
-Both Portal BFFs read the display links provided by Emenda and bind them to the authorized Portal resource. The mistake list uses the list response’s `displayUrl` (200px). The detail uses its `displayUrl` (400px) and `thumbnailUrl` for the 200px strip. The shared viewer reads only the selected image’s `fullscreenUrl` (800px). **查看原图** loads its `originalUrl`; moving to another image or reopening the viewer starts in preview mode.
+Both Portal BFFs read the display links provided by Emenda and bind them to the authorized Portal resource. The mistake list uses the list response’s `displayUrl` (200px). The detail uses its `displayUrl` (400px) and `thumbnailUrl` for the 200px strip. The shared viewer reads the selected image’s `fullscreenUrl` (800px) first, then those on either side. **查看原图** loads its `originalUrl`; moving to another image or reopening the viewer starts in preview mode.
 
 Mouse and touch users see the current preview and a loading spinner while the original is being read. The original-image button disappears once the browser loads the original and offers a retry if the read fails.
 
-In mistake details and question crop galleries, the whole image is a keyboard-accessible button. The fullscreen preview opens at its minimum zoom, with the image fitted to the available space. Drag left for the next image or right for the previous one. Release after a predominantly horizontal drag of at least 64 CSS pixels past the image's pan limit to change images. At either end of the gallery, dragging farther leaves the current image selected.
+In mistake details and question crop galleries, the whole image is a keyboard-accessible button. The fullscreen preview opens at its minimum zoom, with the image fitted to the available space. The crops, and the original gallery below them, also turn pages by swiping in place. [Paging and zoom](FrontendShared.md) work as in every other viewer.
 
 Legacy mistake images keep the temporary signing redirect. Managed images stay on the session-authenticated image routes with student ownership and teacher subject checks. Full extraction reads retain length and SHA-256 verification. The BFF uses only supported variants of the expected Emenda image resource. For older v11 responses that omit display links, the BFF supplies the same four stages during rollout.
 
@@ -66,7 +66,7 @@ The first original supplies an authenticated thumbnail in the upload list.
 
 Saved, pending and completed uploads share the worksheet archive detail and paper gallery. The portal reads ordered pages from the student's worksheet routes in every state. It uses the extraction job for review cards and their crops while the job is available. Archived uploads require no extraction requests.
 
-The paper gallery loads a medium preview for the selected page and thumbnails for the visible strip. Thumbnails, arrows and swipes switch pages in upload order. A magnifier marks the page preview. Activating a page or question crop opens the zoom and pan viewer. Reading the original requires a second action in the viewer.
+The paper gallery loads a medium preview for the selected page and thumbnails for the visible strip. Thumbnails, arrows and swipes switch pages in upload order. A magnifier marks the page preview. Activating a page or question crop opens the zoom and pan viewer. A large picture that fails to load says so there and can be loaded again without leaving the viewer. Reading the original requires a second action in the viewer.
 
 On wide screens the paper stays on the left while the learner reviews questions on the right. On phones the cards come first and **查看原卷** jumps to the paper. Confirming a question preserves the selected page while other questions remain. **← 返回上传记录** returns to the upload list. Closing the detail restores focus to its upload row or the button for the full history when that control is still available.
 

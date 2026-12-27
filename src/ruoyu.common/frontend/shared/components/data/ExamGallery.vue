@@ -13,17 +13,17 @@
     </div>
     <p v-if="annotationError || summaryError" role="alert" class="ip-alert">批注暂时无法读取 <button type="button" @click="refreshAnnotations">重试</button></p>
     <p v-if="exportError" role="alert" class="ip-alert">{{ exportError }}</p>
-    <RecordPhotoGallery v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
-      @thumbnail-visible="loadThumbnail" @preview="zoom = true">
-      <template #overlay>
-        <HomeworkAnnotationOverlay v-if="showMarks && currentDocument" :document-json="currentDocument" :minimum-line-width="2" />
+    <RecordPhotoGallery ref="gallery" v-model:index="index" paper lazy-thumbnails :images="pages" :thumbnails="thumbs"
+      @thumbnail-visible="loadThumbnail" @preview="zoom = true" @reload="i => i === index ? loadCurrent(true) : loadPage(i, true).catch(() => {})" @approach="near = true">
+      <template #overlay="{ index: i }">
+        <HomeworkAnnotationOverlay v-if="showMarks && documents[i]" :document-json="documents[i]" :minimum-line-width="2" />
       </template>
       <template #badge="{ index: i }">
         <span v-if="marked.has(i + 1)" class="mark-dot" :aria-label="`第 ${i + 1} 页有批注`" />
       </template>
-      <template #unavailable>
+      <template #unavailable="{ index: i }">
         <div class="placeholder">
-          <button v-if="failed" class="ip-alert" type="button" @click="loadCurrent">本页读取失败，点击重试</button>
+          <button v-if="failed && i === index" class="ip-alert" type="button" @click="loadCurrent()">本页读取失败，点击重试</button>
           <span v-else role="status">正在读取照片…</span>
         </div>
       </template>
@@ -33,9 +33,10 @@
       <p v-for="note in notes" :key="note.id">{{ annotationPlainText(note.text) }}</p>
     </section>
     <ImagePreview v-model:visible="zoom" v-model:index="index" gallery-gestures :initial-index="index"
-      :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-original="loadOriginal">
+      :image-urls="pages" :thumbnail-urls="thumbs" :original-urls="originals" :load-image="loadPage" :load-original="loadOriginal"
+      :return-to="() => gallery?.resume()">
       <template #overlay="{ index: i, scale }">
-        <HomeworkAnnotationOverlay v-if="i === index && showMarks && currentDocument" :document-json="currentDocument" :scale="scale" :minimum-line-width="2" />
+        <HomeworkAnnotationOverlay v-if="showMarks && documents[i]" :document-json="documents[i]" :scale="scale" :minimum-line-width="2" />
       </template>
     </ImagePreview>
     <slot v-if="editing" name="editor" :page="pagePath(index)" :fetcher="fetcher" :thumbnail="pages[index] || thumbs[index]"
@@ -57,6 +58,7 @@ import type { EmendaFetcher } from '../../types/emenda'
 const props = defineProps<{ path: string; count: number; fetcher: EmendaFetcher; annotations?: boolean; exam?: Exam }>()
 const index = defineModel<number>('index', { default: 0 })
 const zoom = ref(false)
+const gallery = ref<InstanceType<typeof RecordPhotoGallery> | null>(null)
 const failed = ref(false)
 const pages = ref<string[]>(Array(props.count).fill(''))
 const thumbs = ref<string[]>(Array(props.count).fill(''))
@@ -83,13 +85,15 @@ async function download() {
   }
 }
 const marked = ref(new Set<number>())
-const currentDocument = ref('')
+/** Marks by page. A page seen before shows its last ones at once while they are read again. */
+const documents = ref<Record<number, string>>({})
+const currentDocument = computed(() => documents.value[index.value] || '')
 const notes = computed(() => parseAnnotationDocument(currentDocument.value).marks
   .filter(mark => mark.type === 'text' && mark.text?.trim()))
 const annotationError = ref(false)
 const summaryError = ref(false)
 const pagePath = (i: number) => props.path + '/pages/' + (i + 1)
-let revision = 0
+const revisions = new Map<number, number>()
 let summaryRevision = 0
 function navigate(i: number) { index.value = i }
 defineExpose({
@@ -102,6 +106,7 @@ defineExpose({
 function closeEditor() {
   editing.value = false
   showMarks.value = true
+  documents.value = {}
   void refreshAnnotations()
 }
 async function refreshAnnotations() {
@@ -124,34 +129,36 @@ async function refreshAnnotations() {
   }
 }
 async function loadMarks(i: number) {
-  const ticket = ++revision
-  currentDocument.value = ''
-  annotationError.value = false
+  const ticket = (revisions.get(i) ?? 0) + 1
+  revisions.set(i, ticket)
+  if (i === index.value) annotationError.value = false
   try {
     const page = await readExamAnnotation(props.fetcher, pagePath(i), life.signal)
-    if (ticket !== revision) return
-    if (page.marked) {
-      marked.value.add(i + 1)
-      currentDocument.value = page.documentJson
-    } else marked.value.delete(i + 1)
+    if (ticket !== revisions.get(i)) return
+    documents.value[i] = page.marked ? page.documentJson : ''
+    if (page.marked) marked.value.add(i + 1)
+    else marked.value.delete(i + 1)
   } catch {
-    if (ticket === revision) annotationError.value = true
+    if (ticket === revisions.get(i) && i === index.value) annotationError.value = true
   }
 }
 void refreshAnnotations()
 watch(index, i => {
+  annotationError.value = false
   if (props.annotations && !editing.value) void loadMarks(i)
-  else currentDocument.value = ''
 })
 
 // Each mounted gallery belongs to one paper. Zoom and inline paging share the same index and display bytes.
-async function load(target: string[], i: number, suffix: string) {
-  if (i < 0 || i >= target.length || target[i]) return
+// `again` replaces bytes that arrived but could not be shown.
+async function load(target: string[], i: number, suffix: string, again = false) {
+  if (i < 0 || i >= target.length || (target[i] && !again)) return
+  if (target[i]) { URL.revokeObjectURL(target[i]!); target[i] = '' }
   const path = pagePath(i) + suffix
   if (pending.has(path)) return pending.get(path)
   const request = props.fetcher(path, { signal: life.signal }).then(async response => {
     if (!response.ok) throw new Error('Page unavailable')
     const blob = await response.blob()
+    if (!blob.size) throw new Error('Empty page')
     if (!life.signal.aborted) target[i] = URL.createObjectURL(blob)
   }).finally(() => pending.delete(path))
   pending.set(path, request)
@@ -163,20 +170,24 @@ function loadThumbnail(i: number) {
 function loadOriginal(i: number) {
   return load(originals.value, i, '')
 }
-async function loadCurrent() {
+const loadPage = (i: number, again = false) => load(pages.value, i, '?size=medium', again)
+async function loadCurrent(again = false) {
   failed.value = false
   const page = index.value
-  try { await load(pages.value, page, '?size=medium') }
+  try { await loadPage(page, again) }
   catch {
-    if (page === index.value) {
-      failed.value = true
-      zoom.value = false
-    }
+    if (page === index.value) failed.value = true
   }
 }
-watch(index, loadCurrent, { immediate: true })
-watch([index, zoom], ([i, open]) => {
-  if (open) for (const n of [i - 1, i + 1]) void load(pages.value, n, '?size=medium').catch(() => {})
+watch(index, () => loadCurrent(), { immediate: true })
+/** Somebody is paging by hand, so the pages on either side are about to be seen, with their marks. */
+const near = ref(false)
+watch([index, near, zoom], ([i, paging, open]) => {
+  if (paging || open) for (const n of [i - 1, i + 1]) {
+    if (n < 0 || n >= props.count) continue
+    void loadPage(n).catch(() => {})
+    if (props.annotations && !editing.value && marked.value.has(n + 1) && !documents.value[n]) void loadMarks(n)
+  }
 })
 onBeforeUnmount(() => {
   exportTask?.abort()
@@ -217,6 +228,11 @@ onBeforeUnmount(() => {
   .annotation-actions button { padding: 0 12px; font-size: 13px; }
 }
 @media (min-width: 768px) {
-  .record-photos :deep(.detail-image-wrapper) { height: clamp(320px, 66svh, 800px); }
+  /* Leaves room for the heading above and the page numbers below, so both are on the first screen. */
+  .record-photos :deep(.detail-image-wrapper) { height: clamp(320px, min(66svh, 100svh - 463px), 800px); }
+}
+/* The portal's bottom bar is gone here. */
+@media (min-width: 1024px) {
+  .record-photos :deep(.detail-image-wrapper) { height: clamp(320px, min(66svh, 100svh - 418px), 800px); }
 }
 </style>

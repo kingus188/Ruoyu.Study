@@ -40,6 +40,7 @@
 <script setup lang="ts">
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import WorksheetUploadRow from './WorksheetUploadRow.vue'
@@ -64,6 +65,7 @@ const more = ref(false)
 const page = ref(1)
 const error = ref('')
 const historyOpen = ref(false)
+useBackClose(historyOpen, () => { historyOpen.value = false })
 const historyLink = ref<HTMLButtonElement>()
 // A group saved without a result stays on the page for a few days, so a fresh upload is visibly kept.
 const RECENT_SAVE_MS = 3 * 86400000

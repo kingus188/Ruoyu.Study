@@ -50,7 +50,7 @@
             <article v-for="{ message, asked } in turns" :key="message.id" class="tutor-message" :class="`tutor-message--${message.role}`" :aria-label="message.role === 'assistant' ? 'AI 回答' : '我的提问'">
               <template v-if="message.role === 'user'">
                 <div v-if="photosOf(asked).length" class="tutor-photos" :class="{ 'is-set': photosOf(asked).length > 1 }">
-                  <button v-for="(image, index) in photosOf(asked)" :key="index" type="button" class="tutor-message-image" :aria-label="photosOf(asked).length > 1 ? `放大查看题目图片，第 ${index + 1} 张` : '放大查看题目图片'" data-tutor-zoom @click="viewSourceImages(photosOf(asked), index)">
+                  <button v-for="(image, index) in photosOf(asked)" :key="index" type="button" class="tutor-message-image" :aria-label="photosOf(asked).length > 1 ? `放大查看题目图片，第 ${index + 1} 张` : '放大查看题目图片'" data-tutor-zoom @click="viewSourceImages(photosOf(asked), index, { event: $event })">
                     <img :src="image" alt="本次提交的题目图片">
                   </button>
                 </div>
@@ -124,7 +124,7 @@
           <div class="tutor-column">
             <div v-if="previews.length" class="tutor-previews">
               <div v-for="(preview, index) in previews" :key="preview.url" class="tutor-preview">
-                <button type="button" class="tutor-preview-open" :aria-label="`放大查看 ${preview.name}`" @click="viewSourceImages(previews.map(item => item.image), index)"><img :src="preview.url" alt="待发送的题目图片" @error="imageFailed"></button><span>{{ preview.name }}</span>
+                <button type="button" class="tutor-preview-open" :aria-label="`放大查看 ${preview.name}`" @click="viewSourceImages(previews.map(item => item.image), index, { event: $event })"><img :src="preview.url" alt="待发送的题目图片" @error="imageFailed"></button><span>{{ preview.name }}</span>
                 <button type="button" class="tutor-remove" :disabled="busy" :aria-label="`移除图片 ${preview.name}`" data-tutor-remove @click="removeImage(preview.url)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
@@ -170,8 +170,9 @@
       <p class="tutor-sr" aria-live="polite">{{ announcement }}</p>
     </section>
   </Teleport>
-  <RecordDetail v-if="sourceVisible" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="(_, index) => viewSourceImages(sourceRecord?.fullscreenUrls || [], index, sourceRecord?.originalUrls)" />
-  <ImagePreview v-model:visible="viewingImage" :image-urls="viewedImages" :original-urls="viewedOriginals" :initial-index="viewedImageIndex" />
+  <RecordDetail v-if="sourceVisible" ref="sourceDetail" :preview-index="viewedImageIndex" drawer-class="tutor-source-drawer" :visible="sourceVisible" :record="sourceRecord" :detail-data="sourceRecord" :loading="sourceLoading" :show-delete="false" @close="closeMistakeSource" @open-preview="(_, index) => viewSourceImages(sourceRecord?.fullscreenUrls || [], index, { originals: sourceRecord?.originalUrls, thumbnails: sourceRecord?.thumbnailUrls })" />
+  <ImagePreview v-model:visible="viewingImage" v-model:index="viewedImageIndex" :image-urls="viewedImages" :thumbnail-urls="viewedThumbnails" :original-urls="viewedOriginals" :initial-index="viewedImageIndex"
+    :return-to="index => sourceVisible ? sourceDetail?.resume() : viewedFrom[index]" />
 </template>
 
 <script setup lang="ts">
@@ -308,7 +309,9 @@ const draftLength = computed(() => draft.value.length <= LENGTH_NOTICE ? draft.v
 const root = ref<HTMLElement | null>(null), thread = ref<HTMLElement | null>(null), column = ref<HTMLElement | null>(null), stayButton = ref<HTMLButtonElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false), confirmingExit = ref(false), awayFromLatest = ref(false)
-const viewedOriginals = ref<string[]>([])
+const viewedOriginals = ref<string[]>([]), viewedThumbnails = ref<string[]>([]), sourceDetail = ref<InstanceType<typeof RecordDetail> | null>(null)
+/** The buttons of the pictures being viewed, so closing goes back to the one last seen. */
+let viewedFrom: HTMLElement[] = []
 const viewingImage = ref(false), viewedImages = ref<string[]>([]), viewedImageIndex = ref(0)
 watch(() => [props.sessionKey, conversationId.value], () => { viewingImage.value = false; viewedImages.value = [] })
 const viewport = ref<{ top: number; height: number } | null>(null), windowHeight = ref(window.innerHeight)
@@ -384,7 +387,11 @@ function imageFailed(event: Event) {
   const image = event.currentTarget
   if (image instanceof HTMLImageElement) previewFailed(image.getAttribute('src') || '')
 }
-function viewSourceImages(images: string[], index: number, originals: string[] = []) { viewedOriginals.value = originals; viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true }
+function viewSourceImages(images: string[], index: number, { originals = [], thumbnails = [], event }: { originals?: string[]; thumbnails?: string[]; event?: Event } = {}) {
+  const group = (event?.currentTarget as HTMLElement | undefined)?.closest('.tutor-previews, .tutor-photos')
+  viewedFrom = Array.from(group?.querySelectorAll<HTMLElement>('.tutor-preview-open, .tutor-message-image') ?? [])
+  viewedOriginals.value = originals; viewedThumbnails.value = thumbnails; viewedImageIndex.value = index; viewedImages.value = images; viewingImage.value = true
+}
 // Photos can be dropped anywhere on the page. Dragged text keeps the browser's own handling.
 const carriesFiles = (event: DragEvent) => !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
 function trackDrag(event: DragEvent) {

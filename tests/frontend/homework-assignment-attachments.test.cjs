@@ -24,7 +24,7 @@ function component(filename, props, overrides = {}) {
       useHomework: () => methods,
     }
     if (name === '@/composables/useAuth') return { useAuth: () => ({ apiFetch: methods.apiFetch }) }
-    if (/^@\/composables\/use(LeaveGuard|BackClose)$/.test(name)) return load(fs.readFileSync(path.join(frontend, `src${name.slice(1)}.ts`), 'utf8'))
+    if (['@shared/composables/useBackClose', '@shared/composables/useLeaveGuard'].includes(name)) return load(fs.readFileSync(path.join(__dirname, `../../src/ruoyu.common/frontend/shared${name.slice(7)}.ts`), 'utf8'))
     if (name === '@shared/composables/useToast') return { useToast: () => ({ showToast: (...args) => toasts.push(args) }) }
     if (name.endsWith('/utils/url')) return { resolveImageUrl: value => value }
     if (name.endsWith('/utils/imageState')) return { vImageState: {} }

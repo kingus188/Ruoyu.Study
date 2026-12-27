@@ -27,15 +27,15 @@ export const wheelZoomFactor = (event: WheelEvent) => {
  * written at most once per animation frame. Discrete changes (buttons, wheel, gesture end) call
  * `apply`, which writes immediately and drops any frame still pending, so a stale gesture position
  * can never overwrite the final one. The last transform is re-applied when the element is
- * replaced, e.g. when a `v-if` mounts it again.
+ * replaced, e.g. when a `v-if` mounts it again. `css` turns the transform into its CSS value.
  */
-export function useFrameTransform(target: Ref<HTMLElement | null>) {
+export function useFrameTransform(target: Ref<HTMLElement | null>, css: (transform: ViewTransform) => string = transformCss) {
   let frame = 0
   let latest: ViewTransform = { x: 0, y: 0, scale: 1 }
 
   const write = () => {
     frame = 0
-    if (target.value) target.value.style.transform = transformCss(latest)
+    if (target.value) target.value.style.transform = css(latest)
   }
 
   const cancel = () => {

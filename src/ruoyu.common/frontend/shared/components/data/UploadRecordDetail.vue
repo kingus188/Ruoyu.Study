@@ -115,17 +115,20 @@
 <script setup lang="ts">
 import { vImageState } from '@shared/utils/imageState'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, toRef, watch } from 'vue'
 import type { RecordItem } from '@/types'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
   visible: boolean
   record: RecordItem | null
   detailData: RecordItem | null
+  /** Picture shown in the viewer over this record; the photo here follows it. */
+  previewIndex?: number
   loading: boolean
   showDelete: boolean
   canUpload?: boolean
@@ -191,6 +194,11 @@ const statusLabel = computed(() => {
   return map[r.status] || r.status || ''
 })
 
+watch(() => props.previewIndex, index => {
+  if (index === undefined || !props.visible || index >= imageUrls.value.length) return
+  currentImageIndex.value = index
+  scrollThumbnailIntoView(index)
+})
 watch(() => props.visible, (newVal) => {
   if (newVal) {
     currentImageIndex.value = 0
@@ -200,6 +208,7 @@ watch(() => props.visible, (newVal) => {
 const handleClose = () => {
   emit('close')
 }
+useBackClose(toRef(props, 'visible'), handleClose)
 
 const scrollThumbnailIntoView = (index: number) => {
   if (!thumbnailStrip.value || !thumbnailItems.value[index]) return

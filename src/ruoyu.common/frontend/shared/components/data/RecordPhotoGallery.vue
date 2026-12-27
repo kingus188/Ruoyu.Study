@@ -1,19 +1,33 @@
 <template>
   <section class="record-photos" :aria-label="paper ? '试卷照片' : '题目图片'">
-    <div class="detail-image-wrapper" :class="{ paper }" @pointerdown="swipeStart" @pointerup="swipeEnd"
-      @pointercancel="swipeCancel" @click.capture="swallowSwipeClick">
-      <button v-if="images[index]" type="button" class="preview-photo" :aria-label="paper ? '放大原卷' : `放大第 ${index + 1} 张图片`"
-        title="查看大图" @click="emit('preview', index)">
-        <template v-if="paper">
-          <span class="paper-frame" :style="{ '--ratio': ratio }">
-            <img :key="images[index]" v-image-state :src="images[index]" :alt="`原卷第 ${index + 1} 页`" @load="fitPaper" />
-            <slot name="overlay" :index="index" />
-          </span>
-          <PhotoZoomIcon badge />
-        </template>
-        <MistakeImage v-else :src="images[index]" :alt="`第 ${index + 1} 张题图`" />
-      </button>
-      <slot v-else name="unavailable" :index="index" />
+    <div ref="frame" class="detail-image-wrapper" :class="{ paper, swipes: images.length > 1 }" @pointerdown="swipeStart" @pointermove="swipeMove"
+      @pointerup="swipeEnd" @pointercancel="swipeCancel" @click.capture="swallowSwipeClick">
+      <div ref="trackRef" class="photo-track">
+        <div v-for="slide in slides" :key="keyOf(slide)" class="photo-slide" :class="{ 'is-current': keyOf(slide) === current }"
+          :style="slideStyle(slide)" :inert="keyOf(slide) !== current || undefined" :aria-hidden="keyOf(slide) !== current || undefined">
+          <button v-if="shown(slide.index)" type="button" class="preview-photo" :aria-label="paper ? '放大原卷' : `放大第 ${slide.index + 1} 张图片`"
+            title="查看大图" @click="emit('preview', slide.index)">
+            <template v-if="paper">
+              <span class="paper-frame" :class="{ 'is-broken': broken.get(images[slide.index]!) === false }" :style="{ '--ratio': ratios[slide.index] || 1 }">
+                <img v-image-state :src="shown(slide.index)" :alt="`原卷第 ${slide.index + 1} 页`" draggable="false"
+                  @load="fitPaper($event, slide.index)" @error="failPaper(slide.index)" />
+                <slot v-if="broken.get(images[slide.index]!) !== false" name="overlay" :index="slide.index" />
+              </span>
+              <PhotoZoomIcon badge />
+            </template>
+            <MistakePhoto v-else :key="attempts[slide.index]" :src="images[slide.index]!" :placeholder="thumbnails[slide.index]"
+              :alt="`第 ${slide.index + 1} 张题图`" @loaded="broken.delete(images[slide.index]!); renewTile(slide.index)"
+              @failed="covered => broken.set(images[slide.index]!, covered)" />
+          </button>
+          <div v-if="broken.has(images[slide.index]!)" class="photo-notice" :class="{ 'over-photo': broken.get(images[slide.index]!) }" role="alert">
+            <span>{{ broken.get(images[slide.index]!) ? '大图' : paper ? '本页' : '题图' }}没有加载出来 <button type="button" @click="reload(slide.index)">重新加载</button></span>
+          </div>
+          <!-- The small page already in the strip stands in for the large one, with word of how that is doing. -->
+          <div v-if="!images[slide.index]" class="photo-pending" :class="{ 'over-photo': shown(slide.index) }">
+            <slot name="unavailable" :index="slide.index" />
+          </div>
+        </div>
+      </div>
       <button v-if="canDelete" type="button" class="delete-photo" aria-label="删除当前图片" @click="emit('delete', index)">×</button>
     </div>
     <div v-if="images.length > 1" class="gallery-controls">
@@ -22,7 +36,8 @@
           <button type="button" v-lazy-thumbnail="i" class="thumbnail-item" :class="{ active: i === index }"
             :aria-label="paper ? `显示第 ${i + 1} 页` : `显示第 ${i + 1} 张题图`" :aria-pressed="i === index" @click="index = i">
             <img v-if="paper && (thumbnails[i] || url)" v-image-state :src="thumbnails[i] || url" alt="" />
-            <MistakeImage v-else-if="thumbnails[i] || url" :src="thumbnails[i] || url" alt="" loading="lazy" />
+            <MistakePhoto v-else-if="thumbnails[i] || url" :key="`${attempts[i]}-${tileAttempts[i]}`" :src="thumbnails[i] || url" alt="" loading="lazy"
+              @loaded="lostTiles.delete(i)" @failed="lostTiles.add(i)" />
             <span v-else>{{ i + 1 }}</span>
           </button>
           <slot name="badge" :index="i" />
@@ -44,20 +59,57 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount, watch, type ObjectDirective } from 'vue'
+import { reactive, ref, watch, type ObjectDirective } from 'vue'
 import { observeImage } from '../../composables/useLazyImage'
+import { keyOf, useSwipeFrame } from '../../composables/useSwipeTrack'
 import PhotoZoomIcon from '../common/PhotoZoomIcon.vue'
 import { vImageState } from '../../utils/imageState'
-import MistakeImage from '../common/MistakeImage.vue'
+import MistakePhoto from '../common/MistakePhoto.vue'
 
 const props = defineProps<{ paper?: boolean; images: string[]; thumbnails: string[]; canDelete?: boolean; lazyThumbnails?: boolean }>()
-const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; select: [index: number]; thumbnailVisible: [index: number] }>()
+const emit = defineEmits<{ preview: [index: number]; delete: [index: number]; reload: [index: number]; thumbnailVisible: [index: number]; approach: [] }>()
 const index = defineModel<number>('index', { default: 0 })
-const ratio = ref(1)
-function fitPaper(event: Event) {
+const ratios = ref<Record<number, number>>({})
+function fitPaper(event: Event, i: number) {
   const image = event.target as HTMLImageElement
-  if (image.naturalHeight) ratio.value = image.naturalWidth / image.naturalHeight
+  if (image.naturalHeight) ratios.value[i] = image.naturalWidth / image.naturalHeight
+  // After a page that cannot be shown, what loads here is the small one.
+  if (broken.has(props.images[i]!)) broken.set(props.images[i]!, true)
 }
+/** Pictures that did not arrive, and whether the small one shows in their place. */
+const broken = reactive(new Map<string, boolean>())
+const attempts = reactive<Record<number, number>>({})
+function shown(i: number) {
+  const url = props.images[i] || ''
+  return props.paper && (!url || broken.has(url)) ? props.thumbnails[i] || url : url
+}
+/** A page that cannot be shown leaves the small one of the strip in its place, unless that has failed as well. */
+function failPaper(i: number) {
+  const url = props.images[i]
+  if (url) broken.set(url, !broken.has(url) && !!props.thumbnails[i] && props.thumbnails[i] !== url)
+}
+/** Tiles of the strip that did not arrive. */
+const lostTiles = new Set<number>()
+const tileAttempts = reactive<Record<number, number>>({})
+function renewTile(i: number) {
+  if (lostTiles.delete(i)) tileAttempts[i] = (tileAttempts[i] ?? 0) + 1
+}
+/** Asks for both sizes again: where one did not arrive, the other often has not either. */
+function reload(i: number) {
+  broken.delete(props.images[i]!)
+  attempts[i] = (attempts[i] ?? 0) + 1
+  emit('reload', i)
+}
+/** The viewer over the page has closed: what had failed gets another try, and the photo in view is the place to go on from. */
+function resume() {
+  props.images.forEach((url, i) => {
+    if (broken.has(url)) reload(i)
+    else renewTile(i)
+  })
+  return frame.value?.querySelector<HTMLElement>('.is-current .preview-photo') ?? null
+}
+defineExpose({ resume })
+const frame = ref<HTMLElement | null>(null)
 const strip = ref<HTMLElement | null>(null)
 
 const observers = new WeakMap<HTMLElement, () => void>()
@@ -68,53 +120,14 @@ const vLazyThumbnail: ObjectDirective<HTMLElement, number> = {
   unmounted(el) { observers.get(el)?.() },
 }
 
-// The viewer turns pages on a horizontal touch swipe, as the zoom does; vertical drags keep scrolling the page.
-const swipeDistance = 48
-// A click that follows a swipe never acts on the viewer; the guard only covers the gesture that produced it.
-const swipeGuardMs = 300
-const swiped = ref(false)
-let swipe: { id: number; x: number; y: number } | null = null
-let swipeGuard: ReturnType<typeof setTimeout> | undefined
-function swipeStart(e: PointerEvent) {
-  swiped.value = false
-  if (!props.paper || !e.isPrimary || e.pointerType === 'mouse') return swipeCancel()
-  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }
-}
-function swipeEnd(e: PointerEvent) {
-  if (!swipe || e.pointerId !== swipe.id) return
-  const dx = e.clientX - swipe.x
-  const dy = e.clientY - swipe.y
-  swipe = null
-  if (Math.abs(dx) < swipeDistance || Math.abs(dx) <= Math.abs(dy)) return
-  swiped.value = true
-  clearTimeout(swipeGuard)
-  swipeGuard = setTimeout(() => { swiped.value = false }, swipeGuardMs)
-  // One swipe turns one page, and stops at either end like the pager.
-  const delta = -Math.sign(dx)
-  step(delta)
-}
-function swipeCancel() {
-  swipe = null
-}
-function swallowSwipeClick(e: MouseEvent) {
-  if (!swiped.value) return
-  swiped.value = false
-  clearTimeout(swipeGuard)
-  e.stopPropagation()
-}
-onBeforeUnmount(() => clearTimeout(swipeGuard))
-
-function step(offset: number) {
+const { trackRef, slides, current, turn, slideStyle, swipeStart, swipeMove, swipeEnd, swipeCancel, swallowSwipeClick }
+  = useSwipeFrame(index, () => props.images.length, { gap: 12, approach: () => emit('approach') })
+function step(offset: 1 | -1) {
   if (props.paper && (index.value + offset < 0 || index.value + offset >= props.images.length)) return
-  index.value = (index.value + offset + props.images.length) % props.images.length
+  turn(offset)
 }
-
-watch(() => props.images.length, length => {
-  index.value = Math.min(index.value, Math.max(0, length - 1))
-})
 
 watch(index, () => {
-  emit('select', index.value)
   const track = strip.value
   const cell = track?.children[index.value]
   if (!track || !cell) return
@@ -147,6 +160,9 @@ watch(index, () => {
 }
 @media (max-width: 767px) {
   .detail-drawer:has(.recap) .detail-image-wrapper { aspect-ratio: 1.9; }
+  /* Clear of the floating close button, on the same edges as the cards below. */
+  .detail-drawer .detail-main > .record-photos,
+  .detail-drawer:not(.legacy-upload) .skeleton-detail--media > .bone-media { width: auto; margin-top: 14px; margin-inline: 4px; }
 }
 </style>
 
@@ -165,7 +181,39 @@ watch(index, () => {
   border-radius: 10px;
   background: var(--paper);
 }
-.detail-image-wrapper.paper { touch-action: pan-y pinch-zoom; }
+.detail-image-wrapper.swipes { touch-action: pan-y pinch-zoom; }
+/* Moves with the finger, then arrives in `slideMs`. */
+.photo-track { position: absolute; inset: 0; transition: transform .32s var(--ease-out-quart); }
+.photo-slide { position: absolute; top: 0; bottom: 0; width: 100%; }
+.photo-pending { height: 100%; }
+.photo-pending.over-photo {
+  position: absolute;
+  inset: auto 0 10px;
+  width: fit-content;
+  height: auto;
+  max-width: calc(100% - 20px);
+  margin: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--paper-high);
+  animation: pending-in .2s ease-out .3s backwards;
+}
+.photo-notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.paper-frame.is-broken::before, .paper-frame.is-broken::after, .preview-photo :deep(.mistake-photo)::before, .preview-photo :deep(.mistake-photo)::after { display: none; }
+.photo-notice.over-photo { align-items: end; padding-bottom: 8px; }
+.photo-notice > span { display: inline-flex; align-items: center; gap: 4px; padding-left: 14px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--paper-high); }
+.photo-notice button { min-height: 40px; padding: 0 14px 0 8px; border: 0; background: none; color: var(--color-brand); font: inherit; font-weight: 600; cursor: pointer; pointer-events: auto; }
+@keyframes pending-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-track { transition: none; } }
 .preview-photo {
   position: absolute;
   inset: 0;
@@ -178,7 +226,9 @@ watch(index, () => {
 }
 .paper .preview-photo { container-type: size; display: grid; place-items: center; }
 .paper-frame { display: block; position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
-.preview-photo:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; }
+/* Drawn over the picture, which would cover an outline of the button itself. */
+.preview-photo:focus-visible { outline: none; }
+.preview-photo:focus-visible::after { content: ''; position: absolute; inset: 0; outline: 2px solid var(--color-brand); outline-offset: -3px; border-radius: 9px; }
 .preview-photo img {
   display: block;
   width: 100%;
@@ -212,6 +262,10 @@ watch(index, () => {
   background: var(--paper-high);
   cursor: pointer;
 }
+.thumbnail-item { position: relative; --photo-fit: cover; --photo-position: left top; }
+.thumbnail-item :deep(.mistake-photo) { inset: 2px; border-radius: 4px; overflow: hidden; }
+.thumbnail-item :deep([data-image-state="failed"])::before { top: calc(50% - 11px); }
+.thumbnail-item :deep([data-image-state="failed"])::after { display: none; }
 .thumbnail-item img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4px; }
 .thumbnail-item.active { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
 .image-navigation { display: flex; flex: none; align-items: center; gap: 2px; }

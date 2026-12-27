@@ -10,8 +10,10 @@
     <div v-else-if="record" class="detail-content">
       <div class="detail-main">
         <RecordPhotoGallery
+          ref="gallery"
           v-if="imageUrls.length"
           :key="displayRecord.id"
+          v-model:index="photo"
           :images="imageUrls"
           :thumbnails="thumbnailUrls"
           @preview="$emit('open-preview', imageUrls, $event)"
@@ -36,11 +38,12 @@
 <script setup lang="ts">
 import MistakeRecap from '@shared/components/data/MistakeRecap.vue'
 import RecordPhotoGallery from '@shared/components/data/RecordPhotoGallery.vue'
-import { computed } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import type { RecordItem } from '@/types'
 import { exactLabel, momentLabel } from '@shared/utils/dateTime'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const props = defineProps<{
@@ -49,6 +52,8 @@ const props = defineProps<{
   detailData: RecordItem | null
   error?: string
   loading: boolean
+  /** Picture shown in the viewer over this record; the photo here follows it. */
+  previewIndex?: number
 }>()
 
 const emit = defineEmits<{
@@ -60,6 +65,12 @@ const emit = defineEmits<{
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || {} as RecordItem
 })
+
+const photo = ref(0)
+const gallery = ref<InstanceType<typeof RecordPhotoGallery> | null>(null)
+defineExpose({ resume: () => gallery.value?.resume() })
+watch(() => displayRecord.value.id, () => { photo.value = 0 })
+watch(() => props.previewIndex, index => { if (index !== undefined && index < imageUrls.value.length) photo.value = index })
 
 const imageUrls = computed(() => {
   if (props.detailData?.imageUrls) return props.detailData.imageUrls
@@ -78,6 +89,7 @@ const thumbnailUrls = computed(() => {
 const handleClose = () => {
   emit('close')
 }
+useBackClose(toRef(props, 'visible'), handleClose)
 </script>
 
 <style>

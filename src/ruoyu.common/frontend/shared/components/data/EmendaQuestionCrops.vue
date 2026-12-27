@@ -1,17 +1,17 @@
 <template>
   <div ref="gallery" class="crop-parts" :style="{ '--crop-aspect': aspect }">
-    <RecordPhotoGallery :images="previews" :thumbnails="thumbnails" lazy-thumbnails @thumbnail-visible="loadThumbnail" @select="active = $event" @preview="previewPart">
+    <RecordPhotoGallery ref="photos" v-model:index="active" :images="previews" :thumbnails="thumbnails" lazy-thumbnails @thumbnail-visible="loadThumbnail" @preview="previewPart"
+      @reload="i => loadCrop(view.question.id, i, 'detailUrl', true)">
       <template #unavailable="{ index }">
         <div class="placeholder" role="status">
-          <template v-if="details[index]?.error">题图加载失败 <button type="button" @click="loadCrop(view.question.id, index, 'detailUrl')">重试</button></template>
+          <template v-if="details[index]?.error">题图加载失败<button type="button" @click="loadCrop(view.question.id, index, 'detailUrl')">重试</button></template>
           <template v-else>正在加载题图…</template>
         </div>
       </template>
     </RecordPhotoGallery>
-    <p v-if="enlarged[active]?.error" role="alert">大图加载失败，请再次点图重试。</p>
-    <dialog ref="lightbox" class="part-dialog" aria-label="错题裁图大图" @close="viewing = false">
+    <dialog ref="lightbox" class="part-dialog" aria-label="错题裁图大图" @close="leaveViewer">
       <ImagePreview inline gallery-gestures :visible="viewing" :initial-index="active" :image-urls="fullscreenUrls" :thumbnail-urls="previews"
-        :original-urls="originalUrls" :load-original="i => loadCrop(view.question.id, i, 'originalUrl')"
+        :load-image="(i, again) => loadCrop(view.question.id, i, 'fullscreenUrl', again)" :original-urls="originalUrls" :load-original="i => loadCrop(view.question.id, i, 'originalUrl')"
         @update:index="active = $event" @update:visible="lightbox?.close()" />
     </dialog>
   </div>
@@ -26,7 +26,7 @@ import type { EmendaImagePurpose, EmendaImageState, EmendaQuestionView } from '.
 const props = defineProps<{
   view: EmendaQuestionView; images: Record<string, EmendaImageState>
   cropKey: (id: string, index: number, size?: EmendaImagePurpose) => string
-  loadCrop: (id: string, index: number, size?: EmendaImagePurpose) => Promise<void>
+  loadCrop: (id: string, index: number, size?: EmendaImagePurpose, again?: boolean) => Promise<void>
 }>()
 const gallery = ref<HTMLElement | null>(null)
 const { state: { shouldLoad } } = useLazyImage(gallery)
@@ -47,20 +47,21 @@ function loadThumbnail(index: number) {
 watch([active, shouldLoad], ([index, visible]) => {
   if (visible && props.view.images[index]) void props.loadCrop(props.view.question.id, index, 'detailUrl')
 }, { immediate: true })
-const enlarged = computed(() => parts('fullscreenUrl'))
-const fullscreenUrls = computed(() => enlarged.value.map(part => part?.url || ''))
+const fullscreenUrls = computed(() => parts('fullscreenUrl').map(part => part?.url || ''))
 const originalUrls = computed(() => parts('originalUrl').map(part => part?.url || ''))
 const lightbox = ref<HTMLDialogElement>()
 const viewing = ref(false)
+const photos = ref<InstanceType<typeof RecordPhotoGallery> | null>(null)
+// Paging replaced the button that opened the viewer, so the browser has nowhere to send the focus back to.
+function leaveViewer() {
+  viewing.value = false
+  photos.value?.resume()?.focus({ preventScroll: true })
+}
 function previewPart(target: number) {
   active.value = target
   lightbox.value?.showModal()
   viewing.value = true
 }
-watch([viewing, active], ([open, i]) => {
-  if (open) void props.loadCrop(props.view.question.id, i, 'fullscreenUrl')
-})
-watch(() => enlarged.value[active.value]?.error, error => { if (error && lightbox.value?.open) lightbox.value.close() })
 </script>
 <style scoped>
 .crop-parts { min-width: 0; }
@@ -74,6 +75,7 @@ watch(() => enlarged.value[active.value]?.error, error => { if (error && lightbo
   .crop-parts :deep(.thumbnail-item) { width: 48px; }
 }
 .placeholder { height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink-muted); font-size: 14px; }
-[role=alert] { color: var(--seal); font-size: 14px; }
+.placeholder { flex-wrap: wrap; align-content: center; gap: 0 4px; }
+.placeholder button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--color-brand); font: inherit; font-weight: 600; cursor: pointer; }
 .part-dialog { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; overflow: hidden; background: #0e1724; }
 </style>

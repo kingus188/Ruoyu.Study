@@ -33,7 +33,7 @@ const handlePop = () => {
 
 /** Back (the phone's gesture or the browser's button) closes this layer the way its own close button does, instead of leaving the portal. */
 export function useBackClose(open: Ref<boolean>, close: () => void) {
-  if (!window.history?.pushState) return
+  if (typeof window === 'undefined' || !window.history?.pushState) return
   if (!listening) {
     listening = true
     // The entries of a page that was reloaded with a layer open.

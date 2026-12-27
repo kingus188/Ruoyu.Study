@@ -42,7 +42,8 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, useId, watch, onBeforeUnmount } from 'vue'
+import { nextTick, ref, toRef, useId, watch, onBeforeUnmount } from 'vue'
+import { useBackClose } from '@shared/composables/useBackClose'
 
 const props = withDefaults(defineProps<{
   visible: boolean
@@ -75,6 +76,9 @@ const handleConfirm = () => {
 const handleCancel = () => {
   if (props.visible && !props.cancelDisabled) emit('cancel')
 }
+
+// Asked over a drawer or a picture, Back answers the question; it does not close what lies underneath.
+useBackClose(toRef(props, 'visible'), handleCancel)
 
 const handleOverlayClick = (e: MouseEvent) => {
   if (e.target === e.currentTarget) {
