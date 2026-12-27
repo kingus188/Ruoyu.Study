@@ -23,7 +23,7 @@
     :update-deferred="activeTab === 'tutor' || vocabularySession || examDraft || !!worksheetDraft.length || !!worksheetSubmission"
     :is-authenticated="isLoggedIn && studentLanding === 'ready'"
     :student-name="selectedStudent?.name || ''"
-    :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+    :student-sub="currentGrade"
     :can-switch="students.length > 1"
     :student-menu-open="showStudentSelector"
     :immersive="workspaceState === 'ready' && isLoggedIn && !desktop && (activeTab === 'tutor' || activeTab === 'daily' && vocabularySession)"
@@ -134,7 +134,7 @@
           <VocabularyStats v-else @learn="setVocabularySection('learning')" />
         </section>
         <RizhiDailyAside v-if="rizhiAside" class="rizhi-daily-aside" :student-id="selectedStudent?.id || ''"
-          :student-name="selectedStudent?.name || ''" :student-sub="selectedStudent?.gradeName || selectedStudent?.grade || ''"
+          :student-name="selectedStudent?.name || ''" :student-sub="currentGrade"
           :can-switch="students.length > 1" @students="openStudentSelector" @homework="openHomeworkFromAside" />
       </div>
 
@@ -207,6 +207,7 @@ import { useWorkspace } from '@shared/composables/useWorkspace'
 import { LANDING } from './landing'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import ChangePasswordDialog from '@shared/components/common/ChangePasswordDialog.vue'
+import { studentGrades } from '@shared/utils/studentDisplay'
 import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { unlockTextbookAudio } from './composables/useTextbookAudio'
@@ -562,6 +563,8 @@ const handleLogout = () => {
 }
 
 
+
+const currentGrade = computed(() => selectedStudent.value ? studentGrades(students.value).get(selectedStudent.value.id) ?? '' : '')
 
 const selectProfileStudent = (student: { id: string }) => {
   const target = students.value.find(item => item.id === student.id)

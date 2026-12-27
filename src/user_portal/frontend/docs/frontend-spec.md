@@ -342,7 +342,7 @@ The filters take two lines. The first holds the date range (the 布置时间 lab
 | 多学生切换 | 一个 Identity 账户可关联多个学生 |
 | 默认学生 | 自动选择 `isDefault=true` 的学生 |
 | 记忆选择 | localStorage 记住最后选中的学生 |
-| 设置默认 | 调用 `/api/student/set-default` 设置默认学生 |
+| Save default | Wait for `/api/student/set-default` to succeed before applying the default and switching. On failure keep the candidate for retry or switching without saving. See [student selector](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#学生选择器). |
 
 ### 5. 教师门户跳转
 

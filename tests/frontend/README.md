@@ -314,7 +314,7 @@ Check both account menus at widths from 320 to 1440 pixels. Verify positioning, 
 
 ## 两端学生选择器
 
-两端分别 `npm ci && npm run build` 后，在仓库根执行 `node tests/frontend/student-selector.browser.cjs`（使用既有 Playwright，必要时设置 `NODE_PATH`）。脚本复用 `login-fixture.cjs` 并在浏览器内注入两名虚构学生，检查两端 1440×900、390×844、320×568：桌面下拉面板贴近顶栏学生按钮、手机底部面板、无横向溢出、滚动锁定、当前学生标记、焦点循环、Escape 与外部点击关闭后焦点返回、先选中后确认切换，以及“设为默认”提交所选学生。
+Build both portals, then run `node tests/frontend/student-selector.browser.cjs` with Playwright available on `NODE_PATH`. The login fixture supplies synthetic rosters in both portals. The scenarios exercise the desktop popover, bottom sheet, short landscape view, keyboard navigation, focus restoration, duplicate names, filtered selections, switching from the profile, and delayed or unsuccessful default writes followed by either retry or a plain switch. They also cover expired sessions, teacher roster refresh during selection or saving, the cached default, empty-roster recovery, keyboard focus after resizing and the desktop grade label in the Mingchuang skin.
 
 ## 学生答疑（AI Tutor）
 

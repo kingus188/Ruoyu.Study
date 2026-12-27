@@ -384,7 +384,7 @@ The 学习计划 tab includes 补充生词 (`VocabularyNotebook`, teacher mode) 
 |------|------|
 | 多学生切换 | 教师可关联多个学生（家长角色） |
 | 默认学生 | 自动选择 `isDefault=true` 的学生 |
-| 设为默认 | 可将选中学生设为默认 |
+| Save default | Wait for `/api/student/set-default` to succeed before applying the default and switching. On failure keep the candidate for retry or switching without saving. See [student selector](../../../ruoyu.common/docs/bff-shared/FrontendShared.md#学生选择器). |
 | 影响范围 | 切换学生后刷新列表 |
 
 ---
