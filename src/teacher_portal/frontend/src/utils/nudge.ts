@@ -34,6 +34,7 @@ export function listeningNudge(row: ListeningRosterRow, name: string, link: stri
   if (silentWeek(row)) return `${name}，已经一周没听课文了，今天记得听 ${goal}以上哦：${link}`
   const minutes = Math.floor(today.listenedMs / MS_PER_MINUTE)
   if (minutes > 0) return `${name}，今天的听课文还没达标（已听 ${minutes} 分钟），记得听 ${goal}以上哦：${link}`
+  if (today.listenedMs > 0) return `${name}，今天的听课文还没达标（已听不足 1 分钟），记得听 ${goal}以上哦：${link}`
   return `${name}，今天还没听课文，记得听 ${goal}以上哦：${link}`
 }
 
